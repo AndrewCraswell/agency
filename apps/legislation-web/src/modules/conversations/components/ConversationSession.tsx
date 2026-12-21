@@ -2,6 +2,7 @@
 
 import { Chat, useChat } from "@ai-sdk/react"
 import { useDebouncedValue } from "@mantine/hooks"
+import { isDataObject } from "@repo/legislation-core/input"
 import { withActiveSpan } from "@sentry/core"
 import { captureException } from "@sentry/nextjs"
 import { DefaultChatTransport, type UIMessage } from "ai"
@@ -52,7 +53,7 @@ function createChatSession(snapshot?: DevelopmentConversation, ownerKey?: string
       const attempt = diagnostics.begin(isRetry)
 
       const headers = new Headers(
-        init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined)
+        init?.headers ?? ((input === null || isDataObject(input)) && "headers" in input ? input.headers : undefined)
       )
 
       headers.set("x-rostra-request-id", attempt.id)
@@ -588,7 +589,7 @@ export function ConversationSession({ children }: ConversationSessionProps) {
       const payload: unknown = await result.json()
 
       const accepted = clarificationResponseSchema.parse(
-        payload !== null && typeof payload === "object" && "response" in payload ? payload.response : undefined
+        isDataObject(payload) && "response" in payload ? payload.response : undefined
       )
 
       controller.signal.throwIfAborted()

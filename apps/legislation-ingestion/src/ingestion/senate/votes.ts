@@ -7,6 +7,7 @@ import {
   organizationId,
   personId
 } from "@repo/legislation-core/domain/identifiers"
+import { isDataObject } from "@repo/legislation-core/input"
 import { XMLParser } from "fast-xml-parser"
 import { z } from "zod"
 import type { SenateVoteReference } from "./client.js"
@@ -24,7 +25,7 @@ const optionalString = z.preprocess(
 )
 
 const voteCastSchema = z.preprocess(
-  (value) => (typeof value === "object" && value !== null ? Reflect.get(value, "#text") : value),
+  (value) => (isDataObject(value) ? Reflect.get(value, "#text") : value),
   z.string().trim().min(1)
 )
 

@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type { OrganizationRow } from "../../legislation/persistence/queries/organization-relationships"
 import { projectOrganizationSummary, type OrganizationSummary, type ProjectionContext } from "./canonical-projection"
 
@@ -83,7 +84,7 @@ function canonicalChamber(value: string | null): OrganizationSummary["chamber"] 
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 
@@ -99,5 +100,5 @@ function requiredText(value: string | null, name: string): string {
 }
 
 function isNonemptyString(value: string | null): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }

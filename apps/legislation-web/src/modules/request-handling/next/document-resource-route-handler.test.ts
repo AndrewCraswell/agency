@@ -1,3 +1,4 @@
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -106,7 +107,7 @@ describe("document resource route handler", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected the handler to create a composite handler")
     }
 

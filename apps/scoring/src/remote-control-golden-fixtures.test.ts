@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
+import { isDataObject } from "./input.js"
 import {
   GOLDEN_APPLIED_EVENTS,
   GOLDEN_APPLICATION_SUPERVISOR_AUTHORITY,
@@ -350,7 +351,7 @@ function withoutKey(value: object, key: string): Record<string, unknown> {
 }
 
 function assertDeepFrozen(value: unknown): void {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return
   }
 

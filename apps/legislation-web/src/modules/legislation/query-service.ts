@@ -46,6 +46,7 @@ import {
   embeddingRouteFor,
   type EmbeddingSearchTool
 } from "@repo/legislation-core/embeddings/embedding-routing"
+import { isDataObject } from "@repo/legislation-core/input"
 import { analyzeLegislation } from "@repo/legislation-core/research/analytics"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
 import type { AnalyticsQuery } from "@repo/legislation-core/research/analytics-contract"
@@ -69,6 +70,7 @@ import {
   type SQLWrapper
 } from "drizzle-orm"
 import { alias, unionAll } from "drizzle-orm/pg-core"
+import { isNumber, isString } from "es-toolkit"
 import type { RetrievalModelClient } from "../../services/openrouter/openrouter-retrieval"
 import {
   observeDatabaseQueryWithoutTelemetry,
@@ -1112,12 +1114,12 @@ export function decodeSupportingMaterialSearchCursor(
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof value !== "object" ||
+      !isDataObject(value) ||
       value === null ||
       !("binding" in value) ||
       value.binding !== supportingMaterialSearchCursorBinding(input) ||
       !("offset" in value) ||
-      typeof value.offset !== "number" ||
+      !isNumber(value.offset) ||
       !Number.isSafeInteger(value.offset) ||
       value.offset < 0 ||
       value.offset >= LEXICAL_SUPPORTING_MATERIAL_CANDIDATE_LIMIT ||
@@ -1162,12 +1164,12 @@ export function decodeSupportingMaterialCollectionCursor(
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof value !== "object" ||
+      !isDataObject(value) ||
       value === null ||
       !("binding" in value) ||
       value.binding !== supportingMaterialSearchCursorBinding(input) ||
       !("offset" in value) ||
-      typeof value.offset !== "number" ||
+      !isNumber(value.offset) ||
       !Number.isSafeInteger(value.offset) ||
       value.offset < 0 ||
       !("version" in value) ||
@@ -1664,12 +1666,12 @@ export function decodeBillBrowseCursor(cursor: string | undefined, input: BillBr
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof value !== "object" ||
+      !isDataObject(value) ||
       value === null ||
       !("binding" in value) ||
       value.binding !== billBrowseCursorBinding(input) ||
       !("offset" in value) ||
-      typeof value.offset !== "number" ||
+      !isNumber(value.offset) ||
       !Number.isSafeInteger(value.offset) ||
       value.offset < 0 ||
       !("version" in value) ||
@@ -1770,10 +1772,10 @@ function decodeOffset(cursor: string | undefined): number {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof parsed !== "object" ||
+      !isDataObject(parsed) ||
       parsed === null ||
       !("offset" in parsed) ||
-      typeof parsed.offset !== "number" ||
+      !isNumber(parsed.offset) ||
       !Number.isSafeInteger(parsed.offset) ||
       parsed.offset < 0
     ) {
@@ -1799,12 +1801,12 @@ function decodeChangeCursor(cursor: string | undefined): { id?: string; observed
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof parsed !== "object" ||
+      !isDataObject(parsed) ||
       parsed === null ||
       !("id" in parsed) ||
-      typeof parsed.id !== "string" ||
+      !isString(parsed.id) ||
       !("observedAt" in parsed) ||
-      typeof parsed.observedAt !== "string"
+      !isString(parsed.observedAt)
     ) {
       throw new Error("invalid")
     }

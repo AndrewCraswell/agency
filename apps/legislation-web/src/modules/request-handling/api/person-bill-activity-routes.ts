@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import type {
   BillActivityRole,
   PersonBillActivity,
@@ -132,16 +134,16 @@ function isBillSummaryRead(value: unknown): value is import("./canonical-read").
   return (
     isStringArray(value.classification) &&
     isDateValue(value.createdAt) &&
-    typeof value.id === "string" &&
-    typeof value.identifier === "string" &&
+    isString(value.id) &&
+    isString(value.identifier) &&
     isNullableDateValue(value.introducedAt) &&
-    typeof value.jurisdictionId === "string" &&
+    isString(value.jurisdictionId) &&
     isNullableDateValue(value.latestActionAt) &&
-    typeof value.sessionId === "string" &&
-    (typeof value.status === "string" || value.status === null) &&
-    typeof value.sourceUrl === "string" &&
+    isString(value.sessionId) &&
+    (isString(value.status) || value.status === null) &&
+    isString(value.sourceUrl) &&
     isStringArray(value.subjects) &&
-    typeof value.title === "string" &&
+    isString(value.title) &&
     isDateValue(value.updatedAt) &&
     (value.upstreamIds === undefined || isStringRecord(value.upstreamIds))
   )
@@ -264,7 +266,7 @@ function queryText(url: URL, name: string, maximum: number): string | undefined 
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function isDate(value: unknown): value is Date {
@@ -272,7 +274,7 @@ function isDate(value: unknown): value is Date {
 }
 
 function isDateValue(value: unknown): value is Date | string {
-  return value instanceof Date || typeof value === "string"
+  return value instanceof Date || isString(value)
 }
 
 function isNullableDateValue(value: unknown): value is Date | string | null {
@@ -280,9 +282,9 @@ function isNullableDateValue(value: unknown): value is Date | string | null {
 }
 
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
+  return Array.isArray(value) && value.every((item) => isString(item))
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
-  return isRecord(value) && Object.values(value).every((item) => typeof item === "string")
+  return isRecord(value) && Object.values(value).every((item) => isString(item))
 }

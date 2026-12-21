@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
 import type { LegislationErrorCategory } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { clarificationResponseSchema } from "../conversations/clarification"
 
@@ -183,7 +185,7 @@ export function canonicalJson(value: unknown): string {
     return `[${value.map(canonicalJson).join(",")}]`
   }
 
-  if (value !== null && typeof value === "object") {
+  if (isDataObject(value)) {
     return `{${Object.entries(value)
       .filter(([, item]) => item !== undefined)
       .sort(([left], [right]) => left.localeCompare(right))
@@ -206,7 +208,7 @@ export function assertSafeArtifact(value: unknown) {
   }
 
   function visit(item: unknown): void {
-    if (typeof item === "string" && /^https?:\/\//i.test(item)) {
+    if (isString(item) && /^https?:\/\//i.test(item)) {
       const url = new URL(item)
 
       if (
@@ -220,7 +222,7 @@ export function assertSafeArtifact(value: unknown) {
 
     if (Array.isArray(item)) {
       item.forEach(visit)
-    } else if (item !== null && typeof item === "object") {
+    } else if (isDataObject(item)) {
       for (const [key, child] of Object.entries(item)) {
         if (/^(authorization|password|secret|api.?key)$/i.test(key)) {
           throw new Error("Unsafe evaluation field.")

@@ -1,3 +1,4 @@
+import { isNumber, isString } from "es-toolkit"
 import {
   projectDocumentAmendment,
   projectStructuredAmendment
@@ -88,7 +89,7 @@ function validateCandidate(candidate: AmendmentSearchCandidate, mode: AmendmentS
     throw new CanonicalProjectionError("amendment search matched field is unsupported")
   }
 
-  if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
+  if (candidate.snippet !== null && !isString(candidate.snippet)) {
     throw new CanonicalProjectionError("amendment search snippet must be a string or null")
   }
 
@@ -130,7 +131,7 @@ function isMatchedField(value: string): value is AmendmentSearchMatchedField {
 }
 
 function finite(value: number | null, label: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
+  if (!isNumber(value) || !Number.isFinite(value)) {
     throw new CanonicalProjectionError(`amendment search ${label} must be finite`)
   }
 }

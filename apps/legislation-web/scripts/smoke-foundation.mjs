@@ -1,3 +1,9 @@
+import { isFunction } from "es-toolkit"
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const baseUrl = process.env.LEGISLATION_WEB_SMOKE_BASE_URL?.trim()
 
 if (baseUrl === undefined || baseUrl === "") {
@@ -306,7 +312,8 @@ function requireEtag(response, name) {
 function isExactJsonObject(value, key, expectedValue) {
   return (
     value !== null &&
-    typeof value === "object" &&
+    Object(value) === value &&
+    !(value instanceof Function) &&
     !Array.isArray(value) &&
     Object.keys(value).length === 1 &&
     value[key] === expectedValue
@@ -314,7 +321,7 @@ function isExactJsonObject(value, key, expectedValue) {
 }
 
 function isRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
+  return value !== null && Object(value) === value && !(value instanceof Function) && !Array.isArray(value)
 }
 
 function hasExactKeys(value, expectedKeys) {
@@ -322,13 +329,13 @@ function hasExactKeys(value, expectedKeys) {
 }
 
 function requireNonEmptyString(value, description) {
-  if (typeof value !== "string" || value === "") {
+  if (!isTextValue(value) || value === "") {
     throw new Error(`${description} must be a non-empty string`)
   }
 }
 
 function requireStringArray(value, description) {
-  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+  if (!Array.isArray(value) || value.some((entry) => !isTextValue(entry))) {
     throw new Error(`${description} must be an array of strings`)
   }
 }
@@ -343,7 +350,7 @@ function requireSourceReferences(value, description) {
         !isSafeNonEmptyMessage(source.provider) ||
         !isSafeNonEmptyMessage(source.retrievedAt) ||
         !isSafeNonEmptyMessage(source.sourceUrl) ||
-        typeof source.isOfficial !== "boolean" ||
+        !(source.isOfficial === true || source.isOfficial === false) ||
         !(source.sourceUpdatedAt === null || isSafeNonEmptyMessage(source.sourceUpdatedAt))
     )
   ) {
@@ -353,7 +360,7 @@ function requireSourceReferences(value, description) {
 
 function isSafeNonEmptyMessage(value) {
   return (
-    typeof value === "string" &&
+    isTextValue(value) &&
     value.trim() !== "" &&
     ![...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   )
@@ -373,11 +380,11 @@ function requirePageEnvelope(body, name, expectedCorrelationId) {
     !hasExactKeys(body.links, ["next", "self"]) ||
     body.meta.correlationId !== expectedCorrelationId ||
     body.meta.limit !== 1 ||
-    (body.meta.nextCursor !== null && (typeof body.meta.nextCursor !== "string" || body.meta.nextCursor === "")) ||
-    typeof body.meta.truncated !== "boolean" ||
+    (body.meta.nextCursor !== null && (!isTextValue(body.meta.nextCursor) || body.meta.nextCursor === "")) ||
+    !(body.meta.truncated === true || body.meta.truncated === false) ||
     !Array.isArray(body.meta.warnings) ||
-    typeof body.links.self !== "string" ||
-    (body.links.next !== null && (typeof body.links.next !== "string" || body.links.next === ""))
+    !isTextValue(body.links.self) ||
+    (body.links.next !== null && (!isTextValue(body.links.next) || body.links.next === ""))
   ) {
     throw new Error(`${name} did not return a valid Page envelope`)
   }
@@ -397,7 +404,7 @@ function requireResourceEnvelope(body, name, expectedCorrelationId, expectedId) 
     body.data.id !== expectedId ||
     body.meta.correlationId !== expectedCorrelationId ||
     !Array.isArray(body.meta.warnings) ||
-    typeof body.links.self !== "string"
+    !isTextValue(body.links.self)
   ) {
     throw new Error(`${name} did not return the expected Resource envelope`)
   }
@@ -423,7 +430,7 @@ function requireBatchEnvelope(
     body.meta.correlationId !== expectedCorrelationId ||
     body.meta.requested !== 1 ||
     body.meta.returned !== 1 ||
-    typeof body.links.self !== "string"
+    !isTextValue(body.links.self)
   ) {
     throw new Error(`${name} did not return an exact Batch envelope`)
   }
@@ -489,7 +496,7 @@ function requireBatchEnvelope(
 
   if (
     item.error.category !== "not_found" ||
-    typeof item.error.message !== "string" ||
+    !isTextValue(item.error.message) ||
     item.error.message === "" ||
     item.error.retryable !== false
   ) {
@@ -509,7 +516,7 @@ function requireResourceBatchEnvelope(body, name, expectedCorrelationId, expecte
     body.meta.correlationId !== expectedCorrelationId ||
     body.meta.requested !== expectedItems.length ||
     body.meta.returned !== expectedItems.length ||
-    typeof body.links.self !== "string"
+    !isTextValue(body.links.self)
   ) {
     throw new Error(`${name} did not return an exact resource Batch envelope`)
   }
@@ -565,7 +572,7 @@ function requireCanonicalNotFound(body, name, expectedCorrelationId) {
     !hasExactKeys(body.error, expectedErrorKeys) ||
     body.error.category !== "not_found" ||
     body.error.correlationId !== expectedCorrelationId ||
-    typeof body.error.message !== "string" ||
+    !isTextValue(body.error.message) ||
     body.error.message === "" ||
     body.error.retryable !== false
   ) {
@@ -577,9 +584,7 @@ function requireCanonicalNotFound(body, name, expectedCorrelationId) {
     (!Array.isArray(body.error.details) ||
       body.error.details.some(
         (detail) =>
-          !hasExactKeys(detail, ["field", "reason"]) ||
-          typeof detail.field !== "string" ||
-          typeof detail.reason !== "string"
+          !hasExactKeys(detail, ["field", "reason"]) || !isTextValue(detail.field) || !isTextValue(detail.reason)
       ))
   ) {
     throw new Error(`${name} did not return valid ErrorResponse details`)
@@ -739,8 +744,8 @@ function requireSearchPageEnvelope(body, name, expectedCorrelationId, mode, prod
     body.meta.correlationId !== expectedCorrelationId ||
     body.meta.limit !== 1 ||
     body.meta.mode !== mode ||
-    typeof body.meta.isReranked !== "boolean" ||
-    typeof body.meta.truncated !== "boolean" ||
+    !(body.meta.isReranked === true || body.meta.isReranked === false) ||
+    !(body.meta.truncated === true || body.meta.truncated === false) ||
     (body.meta.nextCursor !== null && !isSafeNonEmptyMessage(body.meta.nextCursor)) ||
     (body.links.next !== null && !isSafeNonEmptyMessage(body.links.next)) ||
     !isSafeNonEmptyMessage(body.links.self)
@@ -812,7 +817,7 @@ function requireDocumentDiffEnvelope(body, name, expectedCorrelationId, expected
     body.data.leftDocument.id !== expected.diffLeftDocumentId ||
     body.data.rightDocument.id !== expected.diffRightDocumentId ||
     (body.data.nextCursor !== null && !isSafeNonEmptyMessage(body.data.nextCursor)) ||
-    typeof body.data.truncated !== "boolean" ||
+    !(body.data.truncated === true || body.data.truncated === false) ||
     !hasExactKeys(body.data.counts, ["added", "changed", "removed", "unchanged"])
   ) {
     throw new Error(`${name} did not return a valid document diff Resource`)
@@ -855,7 +860,7 @@ function requireDocumentDiffEnvelope(body, name, expectedCorrelationId, expected
         !isRecord(operation) ||
         !hasExactKeys(operation, ["classification", "leftEnd", "leftStart", "rightEnd", "rightStart", "text"]) ||
         !["delete", "equal", "insert"].includes(operation.classification) ||
-        typeof operation.text !== "string" ||
+        !isTextValue(operation.text) ||
         !validDiffRange(operation.leftStart, operation.leftEnd) ||
         !validDiffRange(operation.rightStart, operation.rightEnd)
       ) {
@@ -1270,7 +1275,7 @@ async function smokeLegislativeRecordsRoutes(root) {
       continue
     }
 
-    const path = typeof route.path === "function" ? route.path(fixtureId) : route.path
+    const path = isFunction(route.path) ? route.path(fixtureId) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `legislative-records-smoke-${index + 1}`
@@ -1443,7 +1448,7 @@ async function smokeDocumentsResourcesRoutes(root) {
       continue
     }
 
-    const path = typeof route.path === "function" ? route.path(documentsResourcesFixtures) : route.path
+    const path = isFunction(route.path) ? route.path(documentsResourcesFixtures) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `documents-resources-smoke-${index + 1}`
@@ -1655,7 +1660,7 @@ async function smokePeopleOrganizationsRoutes(root) {
       continue
     }
 
-    const path = typeof route.path === "function" ? route.path(peopleOrganizationsFixtures) : route.path
+    const path = isFunction(route.path) ? route.path(peopleOrganizationsFixtures) : route.path
     const url = new URL(path, root)
     const correlationId = `people-organizations-smoke-${index + 1}`
     const name = `GET ${route.name}`
@@ -1797,7 +1802,7 @@ async function smokeMeetingsCalendarsRoutes(root) {
       continue
     }
 
-    const path = typeof route.path === "function" ? route.path(meetingsCalendarsFixtures) : route.path
+    const path = isFunction(route.path) ? route.path(meetingsCalendarsFixtures) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `meetings-calendars-smoke-${index + 1}`

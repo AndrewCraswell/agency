@@ -6,6 +6,7 @@ import { analyticsQuerySchema } from "@repo/legislation-core/research/analytics-
 import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { PgDialect } from "drizzle-orm/pg-core"
+import { isNumber, isString } from "es-toolkit"
 import pg from "pg"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
@@ -352,7 +353,7 @@ describe("mention discovery", () => {
       expect(execute).toHaveBeenCalledOnce()
       const statement = execute.mock.calls[0]?.[0]
 
-      if (statement === undefined || typeof statement === "string") {
+      if (statement === undefined || isString(statement)) {
         throw new Error("Missing analytics query")
       }
 
@@ -1343,7 +1344,7 @@ describe("lexical supporting material candidate search", () => {
   it("keeps source samples fixed across cursor pages before ranking", () => {
     const firstPage = renderCandidateSearch({ query: "Build the Wall" }, 20, 0)
     const secondPage = renderCandidateSearch({ query: "Build the Wall" }, 20, 20)
-    const numericParams = (params: readonly unknown[]) => params.filter((value) => typeof value === "number")
+    const numericParams = (params: readonly unknown[]) => params.filter((value) => isNumber(value))
 
     expect(numericParams(firstPage.params)).toEqual([251, 250, 251, 250, 25, 250, 250, 25, 21, 0])
     expect(numericParams(secondPage.params)).toEqual([251, 250, 251, 250, 41, 250, 250, 41, 21, 20])

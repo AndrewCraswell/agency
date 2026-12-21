@@ -12,6 +12,7 @@ import {
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools } from "@repo/legislation-core/research/tools"
 import { and, asc, eq, isNotNull, like } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import invariant from "tiny-invariant"
 import { z } from "zod"
 import { loadConfig } from "../src/modules/configuration/config"
@@ -79,7 +80,7 @@ async function capture(toolName: string, input: Record<string, z.infer<ReturnTyp
       sessionKey,
       toolName,
       data,
-      typeof input.query === "string" ? input.query : undefined,
+      isString(input.query) ? input.query : undefined,
       async () => {
         throw new Error("Captured stories do not fetch live pages.")
       }
@@ -120,10 +121,7 @@ try {
     const person = dataset.captures.find((item) => item.toolName === "get_person")?.input.id
     const organization = dataset.captures.find((item) => item.toolName === "get_organization")?.input.id
     const document = dataset.captures.find((item) => item.toolName === "get_bill_text")?.input.documentId
-    invariant(
-      typeof person === "string" && typeof organization === "string" && typeof document === "string",
-      "Missing retained capture identities"
-    )
+    invariant(isString(person) && isString(organization) && isString(document), "Missing retained capture identities")
 
     const requests: Array<[string, Record<string, z.infer<ReturnType<typeof z.json>>>]> = [
       ["describe_analytics", { datasets: ["bills"] }],

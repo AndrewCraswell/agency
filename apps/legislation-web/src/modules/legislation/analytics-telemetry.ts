@@ -3,6 +3,7 @@ import { normalizeLegislationError, postgresErrorCode } from "@repo/legislation-
 import { sanitizeTelemetry } from "@repo/legislation-core/observability/sanitize-telemetry"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import * as Sentry from "@sentry/core"
+import { isNumber } from "es-toolkit"
 import { z } from "zod"
 import { currentTelemetryCorrelation } from "../../services/sentry/requestTelemetry"
 
@@ -56,7 +57,7 @@ export function createAnalyticsTelemetry(): Telemetry {
                   rowCount: "analytics.row_count",
                   resultBytes: "analytics.result_bytes"
                 })) {
-                  if (typeof metadata[field] === "number") {
+                  if (isNumber(metadata[field])) {
                     span.setAttribute(attribute, metadata[field])
                   }
                 }

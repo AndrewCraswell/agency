@@ -19,16 +19,18 @@ import {
   organizationMembershipId,
   personId
 } from "@repo/legislation-core/domain/identifiers"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import type { EntitySnapshot } from "../entity-snapshot.js"
 
 const optionalString = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
 
 const optionalHttpsUrl = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https$/ }).optional()
 )
 
@@ -174,7 +176,7 @@ function canonicalOrganizationClassification(
 }
 
 function rawObjectHasOwn(input: unknown, key: string): boolean {
-  return typeof input === "object" && input !== null && Object.hasOwn(input, key)
+  return isDataObject(input) && Object.hasOwn(input, key)
 }
 
 function profileFactsWereSupplied(input: unknown): boolean {

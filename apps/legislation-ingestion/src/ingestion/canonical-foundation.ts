@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { jurisdictions, legislativeSessions, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { and, eq, inArray } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { z } from "zod"
 import { createJobCounts } from "./job-result.js"
 import type { JobCounts } from "./job.js"
@@ -240,7 +241,7 @@ export async function importCanonicalFoundationRecords(
 
   const startingIndex =
     existingCursor?.contentHash === contentHash &&
-    typeof existingCursor.index === "number" &&
+    isNumber(existingCursor.index) &&
     Number.isSafeInteger(existingCursor.index) &&
     existingCursor.index >= 0
       ? Math.min(existingCursor.index, records.length)

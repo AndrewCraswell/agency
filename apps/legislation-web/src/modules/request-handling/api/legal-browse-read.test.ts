@@ -1,6 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
 import { createLegalBrowser } from "./legal-browse-read"
@@ -143,9 +144,7 @@ it("reads a provision in an authorized exact edition and refuses mismatched sele
   f.rows()
   await expect(f.run(() => f.browser.getProvision(provisionId, { editionId, versionId }))).resolves.toEqual(provision)
 
-  const selection = f.query.mock.calls.find(
-    (call) => typeof call[0] === "string" && call[0].includes("m.edition_id=COALESCE")
-  )
+  const selection = f.query.mock.calls.find((call) => isString(call[0]) && call[0].includes("m.edition_id=COALESCE"))
 
   expect(selection?.[1]).toEqual([provisionId, editionId, versionId])
 
@@ -236,7 +235,7 @@ it("lists exact edition memberships for one provision version", async () => {
   expect(result.items).toEqual([membership])
 
   const catalogQuery = f.query.mock.calls.find(
-    (call) => typeof call[0] === "string" && call[0].includes("'provisionId',m.provision_id")
+    (call) => isString(call[0]) && call[0].includes("'provisionId',m.provision_id")
   )
 
   expect(catalogQuery?.[1]).toEqual([provisionId, ["official"], versionId, "ecfr"])
@@ -282,9 +281,7 @@ it("returns annual manifest context and authorizes before reading it", async () 
   f.rows()
   expect(await f.run(() => f.browser.getEdition(editionId))).toMatchObject({ annualVolume })
 
-  const detailQuery = f.query.mock.calls.find(
-    (call) => typeof call[0] === "string" && call[0].includes("publishedMembers")
-  )
+  const detailQuery = f.query.mock.calls.find((call) => isString(call[0]) && call[0].includes("publishedMembers"))
 
   expect(detailQuery?.[1]).toEqual([editionId, "official"])
 })
@@ -297,9 +294,7 @@ it("does not read exact-edition metadata when API rights are denied", async () =
   f.rows([{ policy, policy_hash: digest(JSON.stringify(policy)) }])
   f.rows()
   await expect(f.run(() => f.browser.getEdition(editionId))).rejects.toMatchObject({ category: "forbidden" })
-  expect(f.query.mock.calls.some((call) => typeof call[0] === "string" && call[0].includes("publishedMembers"))).toBe(
-    false
-  )
+  expect(f.query.mock.calls.some((call) => isString(call[0]) && call[0].includes("publishedMembers"))).toBe(false)
 })
 
 it("pins default-head continuation to the original edition and preserves source order", async () => {
@@ -316,9 +311,7 @@ it("pins default-head continuation to the original edition and preserves source 
 
   expect(next.truncated).toBe(false)
 
-  const selection = f.query.mock.calls.filter(
-    (call) => typeof call[0] === "string" && call[0].includes("legal_code_heads")
-  )
+  const selection = f.query.mock.calls.filter((call) => isString(call[0]) && call[0].includes("legal_code_heads"))
 
   expect(selection[0]?.[1]).toEqual([codeId, null])
   expect(selection[1]?.[1]).toEqual([codeId, editionId])
@@ -343,9 +336,7 @@ it("refuses changed caller, explicit selection and page size before querying mem
     ).rejects.toMatchObject({ category: "conflict" })
   }
 
-  expect(
-    f.query.mock.calls.filter((call) => typeof call[0] === "string" && call[0].includes("v.heading"))
-  ).toHaveLength(1)
+  expect(f.query.mock.calls.filter((call) => isString(call[0]) && call[0].includes("v.heading"))).toHaveLength(1)
 })
 
 it("checks text rights before returning headings or checking parent membership", async () => {
@@ -359,9 +350,9 @@ it("checks text rights before returning headings or checking parent membership",
   await expect(f.run(() => f.browser.listProvisions(codeId, { parentId: codeId }))).rejects.toMatchObject({
     category: "forbidden"
   })
-  expect(
-    f.query.mock.calls.some((call) => typeof call[0] === "string" && call[0].includes("legal_edition_provisions"))
-  ).toBe(false)
+  expect(f.query.mock.calls.some((call) => isString(call[0]) && call[0].includes("legal_edition_provisions"))).toBe(
+    false
+  )
 })
 
 it("rejects unsupported asOf and parents absent from the pinned edition", async () => {

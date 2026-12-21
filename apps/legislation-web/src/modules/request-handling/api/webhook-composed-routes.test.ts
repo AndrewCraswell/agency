@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { AmendmentSearchApi } from "./amendment-search"
 import type { CivicSearchApi } from "./civic-search"
@@ -307,13 +309,13 @@ async function request(baseUrl: string, path: string, init: RequestInit = {}): P
 }
 
 function resourceBody(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     throw new Error("Expected an API resource envelope")
   }
 
   const data = (value as Record<string, unknown>).data
 
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+  if (!isDataObject(data) || Array.isArray(data)) {
     throw new Error("Expected API resource data")
   }
 
@@ -324,13 +326,13 @@ function webhookFrom(value: unknown): Readonly<{ id: string; revision: string }>
   const data = resourceBody(value)
   const webhook = data.webhook ?? data
 
-  if (typeof webhook !== "object" || webhook === null || Array.isArray(webhook)) {
+  if (!isDataObject(webhook) || Array.isArray(webhook)) {
     throw new Error("Expected a webhook resource")
   }
 
   const record = webhook as Record<string, unknown>
 
-  if (typeof record.id !== "string" || typeof record.revision !== "string") {
+  if (!isString(record.id) || !isString(record.revision)) {
     throw new Error("Expected webhook identity and revision")
   }
 
@@ -342,12 +344,12 @@ function expectNoSecret(value: unknown): void {
   expect(serialized).not.toContain("secretCiphertext")
   expect(serialized).not.toContain("encrypted:")
 
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     throw new Error("Expected an API envelope")
   }
 
   const data = (value as Record<string, unknown>).data
-  const dataRecord = typeof data === "object" && data !== null && !Array.isArray(data) ? data : {}
+  const dataRecord = isDataObject(data) && !Array.isArray(data) ? data : {}
   expect(dataRecord).not.toHaveProperty("secret")
   expect(dataRecord).not.toHaveProperty("secretCiphertext")
 }
@@ -385,7 +387,7 @@ describe("composed webhook routes", () => {
     expect(createdData).toHaveProperty("secret")
     expect(createdData).not.toHaveProperty("secretCiphertext")
     const secret = createdData.secret
-    expect(typeof secret).toBe("string")
+    expect(secret).toBeTypeOf("string")
     const createdWebhook = webhookFrom(created.body)
     const path = `/api/webhooks/${encodeURIComponent(createdWebhook.id)}`
 
@@ -568,7 +570,7 @@ describe("composed webhook routes", () => {
     expectNoSecret(deleted.body)
     const deletedData = resourceBody(deleted.body)
     expect(deletedData).toMatchObject({ id: firstWebhook.id })
-    expect(typeof deletedData.finalRevision).toBe("string")
+    expect(deletedData.finalRevision).toBeTypeOf("string")
 
     const deleteReplay = await request(baseUrl, deletePath, {
       headers: { ...deleteHeaders, "if-match": "later-revision" },

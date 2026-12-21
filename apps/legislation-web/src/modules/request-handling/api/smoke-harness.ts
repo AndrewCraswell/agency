@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "./canonical-projection"
 
 export type SmokeCheckStatus = "blocked" | "failed" | "passed" | "skipped"
@@ -47,7 +49,7 @@ export type SmokeReport = Readonly<{
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 type CheckDefinition = Readonly<{
@@ -779,13 +781,13 @@ function skippedCheck(definition: CheckDefinition, detail: string, status: Smoke
 }
 
 function responseDetail(body: unknown, secret: string | undefined): string | undefined {
-  if (typeof body !== "object" || body === null) {
+  if (!isDataObject(body)) {
     return undefined
   }
 
   const error = "error" in body ? body.error : undefined
 
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+  if (isDataObject(error) && "message" in error && isString(error.message)) {
     if (secret === undefined || secret === "") {
       return error.message
     }
@@ -811,7 +813,7 @@ async function parseJson(response: Response): Promise<unknown> {
 }
 
 function isAbsoluteHttpUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.trim() === "") {
+  if (!isString(value) || value.trim() === "") {
     return false
   }
 
@@ -829,21 +831,21 @@ function isRfc3339(value: unknown): value is string {
 }
 
 function isNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
+  return Array.isArray(value) && value.every((item) => isString(item))
 }
 
 function hasSourceReference(value: unknown): boolean {
   if (
     !isRecord(value) ||
-    typeof value.provider !== "string" ||
+    !isString(value.provider) ||
     value.provider.trim() === "" ||
     !isAbsoluteHttpUrl(value.sourceUrl) ||
     !isRfc3339(value.retrievedAt) ||
-    typeof value.isOfficial !== "boolean"
+    !isBoolean(value.isOfficial)
   ) {
     return false
   }
@@ -857,7 +859,7 @@ function hasCanonicalRecord(value: unknown): boolean {
   }
 
   if (
-    typeof value.id !== "string" ||
+    !isString(value.id) ||
     value.id.trim() === "" ||
     !isAbsoluteHttpUrl(value.canonicalUrl) ||
     !isRfc3339(value.updatedAt) ||
@@ -876,13 +878,13 @@ function hasPageEnvelope(body: Record<string, unknown>, itemsMustBeCanonical: bo
 
   if (
     !isRecord(links) ||
-    typeof links.self !== "string" ||
-    !(links.next === null || typeof links.next === "string") ||
+    !isString(links.self) ||
+    !(links.next === null || isString(links.next)) ||
     !isRecord(meta) ||
-    typeof meta.correlationId !== "string" ||
+    !isString(meta.correlationId) ||
     !isNonnegativeInteger(meta.limit) ||
-    !(meta.nextCursor === null || typeof meta.nextCursor === "string") ||
-    typeof meta.truncated !== "boolean" ||
+    !(meta.nextCursor === null || isString(meta.nextCursor)) ||
+    !isBoolean(meta.truncated) ||
     !isStringArray(meta.warnings) ||
     !Array.isArray(body.data) ||
     (expectedSelf !== undefined && links.self !== expectedSelf)
@@ -900,12 +902,12 @@ function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
 
   if (
     value.type !== "bill" ||
-    typeof value.jurisdictionId !== "string" ||
-    typeof value.sessionId !== "string" ||
-    typeof value.identifier !== "string" ||
-    typeof value.title !== "string" ||
+    !isString(value.jurisdictionId) ||
+    !isString(value.sessionId) ||
+    !isString(value.identifier) ||
+    !isString(value.title) ||
     !isStringArray(value.classification) ||
-    !(value.status === null || typeof value.status === "string") ||
+    !(value.status === null || isString(value.status)) ||
     !isStringArray(value.subjects) ||
     !(value.introducedDate === null || isIsoDate(value.introducedDate)) ||
     !(value.latestActionAt === null || isRfc3339(value.latestActionAt))
@@ -918,7 +920,7 @@ function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   }
 
   return (
-    typeof value.id === "string" &&
+    isString(value.id) &&
     value.canonicalUrl === new URL(`/api/bills/${encoded(value.id)}`, canonicalApiBaseUrl).toString()
   )
 }
@@ -967,9 +969,9 @@ function hasSearchMatch(
     (value.mode !== "hybrid" && value.mode !== "lexical" && value.mode !== "semantic") ||
     !Array.isArray(value.matchedFields) ||
     value.matchedFields.length === 0 ||
-    !value.matchedFields.every((field) => typeof field === "string" && field.trim() !== "") ||
+    !value.matchedFields.every((field) => isString(field) && field.trim() !== "") ||
     new Set(value.matchedFields).size !== value.matchedFields.length ||
-    !(value.snippet === null || typeof value.snippet === "string") ||
+    !(value.snippet === null || isString(value.snippet)) ||
     value.explanation !== null
   ) {
     return false
@@ -987,7 +989,7 @@ function hasSearchMatch(
   const lexical = value.lexicalScore
   const semantic = value.semanticScore
   const rerank = value.rerankScore
-  const finite = (score: unknown): score is number => typeof score === "number" && Number.isFinite(score)
+  const finite = (score: unknown): score is number => isNumber(score) && Number.isFinite(score)
 
   if (recordType === "bill") {
     if (value.mode === "lexical") {
@@ -1021,11 +1023,11 @@ function hasSupportingMaterialSummary(value: unknown, canonicalApiBaseUrl: URL |
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "supporting-material" ||
-    typeof value.jurisdictionId !== "string" ||
+    !isString(value.jurisdictionId) ||
     value.jurisdictionId.trim() === "" ||
-    typeof value.classification !== "string" ||
+    !isString(value.classification) ||
     value.classification.trim() === "" ||
-    typeof value.title !== "string" ||
+    !isString(value.title) ||
     value.title.trim() === "" ||
     !isStringArray(value.billIds) ||
     !isStringArray(value.amendmentIds) ||
@@ -1033,7 +1035,7 @@ function hasSupportingMaterialSummary(value: unknown, canonicalApiBaseUrl: URL |
     !isStringArray(value.organizationIds) ||
     !(value.documentDate === null || isIsoDate(value.documentDate)) ||
     !isAbsoluteHttpUrl(value.sourceUrl) ||
-    !(value.mimeType === null || typeof value.mimeType === "string") ||
+    !(value.mimeType === null || isString(value.mimeType)) ||
     (value.processingStatus !== "pending" &&
       value.processingStatus !== "processing" &&
       value.processingStatus !== "processed" &&
@@ -1076,13 +1078,12 @@ function hasVoteSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "vote" ||
-    (value.billId !== null && (typeof value.billId !== "string" || value.billId.trim() === "")) ||
-    (value.organizationId !== null &&
-      (typeof value.organizationId !== "string" || value.organizationId.trim() === "")) ||
-    typeof value.motion !== "string" ||
+    (value.billId !== null && (!isString(value.billId) || value.billId.trim() === "")) ||
+    (value.organizationId !== null && (!isString(value.organizationId) || value.organizationId.trim() === "")) ||
+    !isString(value.motion) ||
     value.motion.trim() === "" ||
-    (value.question !== null && typeof value.question !== "string") ||
-    (value.classification !== null && typeof value.classification !== "string") ||
+    (value.question !== null && !isString(value.question)) ||
+    (value.classification !== null && !isString(value.classification)) ||
     (value.heldAt !== null && !isRfc3339(value.heldAt)) ||
     !isIsoDate(value.date) ||
     (value.result !== "passed" && value.result !== "failed" && value.result !== "other") ||
@@ -1099,13 +1100,13 @@ function hasVotePositionPerson(value: unknown, canonicalApiBaseUrl: URL | undefi
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "person" ||
-    typeof value.name !== "string" ||
+    !isString(value.name) ||
     value.name.trim() === "" ||
-    (value.givenName !== null && typeof value.givenName !== "string") ||
-    (value.familyName !== null && typeof value.familyName !== "string") ||
-    (value.party !== null && typeof value.party !== "string") ||
+    (value.givenName !== null && !isString(value.givenName)) ||
+    (value.familyName !== null && !isString(value.familyName)) ||
+    (value.party !== null && !isString(value.party)) ||
     (value.imageUrl !== null && !isAbsoluteHttpUrl(value.imageUrl)) ||
-    typeof value.isActive !== "boolean" ||
+    !isBoolean(value.isActive) ||
     !isStringArray(value.jurisdictionIds) ||
     value.jurisdictionIds.length === 0 ||
     value.jurisdictionIds.some((id) => id.trim() === "") ||
@@ -1126,11 +1127,11 @@ function hasVotePosition(value: unknown, voteId: string, canonicalApiBaseUrl: UR
     value.type === "vote-position" &&
     value.voteId === voteId &&
     (value.person === null || hasVotePositionPerson(value.person, canonicalApiBaseUrl)) &&
-    typeof value.option === "string" &&
+    isString(value.option) &&
     options.has(value.option) &&
-    typeof value.sourceName === "string" &&
+    isString(value.sourceName) &&
     value.sourceName.trim() !== "" &&
-    (value.sourcePersonId === null || typeof value.sourcePersonId === "string")
+    (value.sourcePersonId === null || isString(value.sourcePersonId))
   )
 }
 
@@ -1146,8 +1147,8 @@ function hasVoteDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): bo
     isRecord(page) &&
     isNonnegativeInteger(page.limit) &&
     page.limit > 0 &&
-    (page.nextCursor === null || typeof page.nextCursor === "string") &&
-    typeof page.truncated === "boolean"
+    (page.nextCursor === null || isString(page.nextCursor)) &&
+    isBoolean(page.truncated)
   )
 }
 
@@ -1171,19 +1172,19 @@ function hasChangeEvent(value: unknown, canonicalApiBaseUrl: URL | undefined): b
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "change" ||
-    typeof value.recordType !== "string" ||
+    !isString(value.recordType) ||
     value.recordType.trim() === "" ||
-    typeof value.recordId !== "string" ||
+    !isString(value.recordId) ||
     value.recordId.trim() === "" ||
-    typeof value.classification !== "string" ||
+    !isString(value.classification) ||
     !classifications.has(value.classification) ||
     !isStringArray(value.changedFields) ||
     new Set(value.changedFields).size !== value.changedFields.length ||
     (value.before !== null && !isRecord(value.before)) ||
     (value.after !== null && !isRecord(value.after)) ||
-    (value.jurisdictionId !== null && typeof value.jurisdictionId !== "string") ||
-    (value.organizationId !== null && typeof value.organizationId !== "string") ||
-    (value.personId !== null && typeof value.personId !== "string") ||
+    (value.jurisdictionId !== null && !isString(value.jurisdictionId)) ||
+    (value.organizationId !== null && !isString(value.organizationId)) ||
+    (value.personId !== null && !isString(value.personId)) ||
     !isRfc3339(value.observedAt) ||
     (value.sourceUpdatedAt !== null && !isRfc3339(value.sourceUpdatedAt))
   ) {
@@ -1244,23 +1245,22 @@ function hasDocumentSummary(value: unknown, canonicalApiBaseUrl: URL | undefined
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "document" ||
-    (typeof value.billId !== "string" && value.billId !== null) ||
+    (!isString(value.billId) && value.billId !== null) ||
     (value.classification !== "version" &&
       value.classification !== "amendment" &&
       value.classification !== "fiscal-note" &&
       value.classification !== "analysis" &&
       value.classification !== "supplemental") ||
-    typeof value.title !== "string" ||
+    !isString(value.title) ||
     value.title.trim() === "" ||
     (value.documentDate !== null && !isIsoDate(value.documentDate)) ||
-    (value.versionCode !== null && typeof value.versionCode !== "string") ||
-    (value.mimeType !== null && typeof value.mimeType !== "string") ||
+    (value.versionCode !== null && !isString(value.versionCode)) ||
+    (value.mimeType !== null && !isString(value.mimeType)) ||
     !isAbsoluteHttpUrl(value.sourceUrl) ||
     (value.storedUrl !== null && !isAbsoluteHttpUrl(value.storedUrl)) ||
     !isDocumentProcessingStatus(value.processingStatus) ||
     !isDocumentOcrStatus(value.ocrStatus) ||
-    (value.contentHash !== null &&
-      (typeof value.contentHash !== "string" || !/^[a-f0-9]{64}$/i.test(value.contentHash)))
+    (value.contentHash !== null && (!isString(value.contentHash) || !/^[a-f0-9]{64}$/i.test(value.contentHash)))
   ) {
     return false
   }
@@ -1276,7 +1276,7 @@ function hasDocumentDetail(value: unknown, canonicalApiBaseUrl: URL | undefined)
     !isNullableNonnegativeInteger(value.pageCount) ||
     !isNonnegativeInteger(value.sectionCount) ||
     !isNonnegativeInteger(value.textCharacterCount) ||
-    (value.failureCategory !== null && typeof value.failureCategory !== "string")
+    (value.failureCategory !== null && !isString(value.failureCategory))
   ) {
     return false
   }
@@ -1289,18 +1289,18 @@ function hasDocumentSection(value: unknown, canonicalApiBaseUrl: URL | undefined
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
     value.type !== "document-section" ||
-    typeof value.documentId !== "string" ||
-    (typeof value.billId !== "string" && value.billId !== null) ||
+    !isString(value.documentId) ||
+    (!isString(value.billId) && value.billId !== null) ||
     !isNonnegativeInteger(value.ordinal) ||
-    (value.heading !== null && typeof value.heading !== "string") ||
-    typeof value.text !== "string" ||
+    (value.heading !== null && !isString(value.heading)) ||
+    !isString(value.text) ||
     !isNonnegativeInteger(value.startOffset) ||
     !isNonnegativeInteger(value.endOffset) ||
     value.endOffset < value.startOffset ||
     (value.pageStart !== null && !isNonnegativeInteger(value.pageStart)) ||
     (value.pageEnd !== null && !isNonnegativeInteger(value.pageEnd)) ||
-    (typeof value.pageStart === "number" && typeof value.pageEnd === "number" && value.pageEnd < value.pageStart) ||
-    typeof value.contentHash !== "string" ||
+    (isNumber(value.pageStart) && isNumber(value.pageEnd) && value.pageEnd < value.pageStart) ||
+    !isString(value.contentHash) ||
     !/^[a-f0-9]{64}$/i.test(value.contentHash) ||
     !isAbsoluteHttpUrl(value.sourceUrl)
   ) {
@@ -1363,9 +1363,9 @@ const SMOKE_EVENT_TYPES = new Set([
 function hasSubscriptionOwner(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.userId === "string" &&
+    isString(value.userId) &&
     value.userId.trim() !== "" &&
-    (value.organizationId === null || (typeof value.organizationId === "string" && value.organizationId.trim() !== ""))
+    (value.organizationId === null || (isString(value.organizationId) && value.organizationId.trim() !== ""))
   )
 }
 
@@ -1376,9 +1376,9 @@ function hasSubscriptionTarget(value: unknown): boolean {
 
   if (value.type === "record") {
     return (
-      typeof value.recordId === "string" &&
+      isString(value.recordId) &&
       value.recordId.trim() !== "" &&
-      typeof value.recordType === "string" &&
+      isString(value.recordType) &&
       value.recordType.trim() !== ""
     )
   }
@@ -1396,22 +1396,22 @@ function hasSubscriptionTarget(value: unknown): boolean {
 function hasSubscription(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
-    typeof value.id !== "string" ||
+    !isString(value.id) ||
     value.id.trim() === "" ||
     !hasSubscriptionOwner(value.owner) ||
-    typeof value.name !== "string" ||
+    !isString(value.name) ||
     value.name.trim() === "" ||
     !hasSubscriptionTarget(value.target) ||
     !Array.isArray(value.eventTypes) ||
-    value.eventTypes.some((eventType) => typeof eventType !== "string" || !SMOKE_EVENT_TYPES.has(eventType)) ||
+    value.eventTypes.some((eventType) => !isString(eventType) || !SMOKE_EVENT_TYPES.has(eventType)) ||
     new Set(value.eventTypes).size !== value.eventTypes.length ||
     !Array.isArray(value.delivery) ||
     !value.delivery.every(hasDeliveryPreference) ||
     (value.frequency !== "daily" && value.frequency !== "hourly" && value.frequency !== "immediate") ||
-    typeof value.timezone !== "string" ||
+    !isString(value.timezone) ||
     value.timezone.trim() === "" ||
     (value.status !== "active" && value.status !== "paused" && value.status !== "cancelled") ||
-    typeof value.revision !== "string" ||
+    !isString(value.revision) ||
     value.revision.trim() === "" ||
     !isRfc3339(value.createdAt) ||
     !isRfc3339(value.updatedAt) ||
@@ -1424,7 +1424,7 @@ function hasSubscription(value: unknown, canonicalApiBaseUrl: URL | undefined): 
 }
 
 function hasDeliveryPreference(value: unknown): boolean {
-  if (!isRecord(value) || typeof value.isEnabled !== "boolean") {
+  if (!isRecord(value) || !isBoolean(value.isEnabled)) {
     return false
   }
 
@@ -1433,28 +1433,28 @@ function hasDeliveryPreference(value: unknown): boolean {
   }
 
   if (value.channel === "email") {
-    return value.destinationId === null || typeof value.destinationId === "string"
+    return value.destinationId === null || isString(value.destinationId)
   }
 
-  return value.channel === "webhook" && typeof value.destinationId === "string" && value.destinationId.trim() !== ""
+  return value.channel === "webhook" && isString(value.destinationId) && value.destinationId.trim() !== ""
 }
 
 function hasSubscriptionEvent(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.id === "string" &&
+    isString(value.id) &&
     value.id.trim() !== "" &&
-    typeof value.subscriptionId === "string" &&
+    isString(value.subscriptionId) &&
     value.subscriptionId.trim() !== "" &&
-    typeof value.eventType === "string" &&
+    isString(value.eventType) &&
     SMOKE_EVENT_TYPES.has(value.eventType) &&
-    (value.changeEventId === null || typeof value.changeEventId === "string") &&
-    typeof value.recordType === "string" &&
+    (value.changeEventId === null || isString(value.changeEventId)) &&
+    isString(value.recordType) &&
     value.recordType.trim() !== "" &&
-    typeof value.recordId === "string" &&
+    isString(value.recordId) &&
     value.recordId.trim() !== "" &&
-    typeof value.title === "string" &&
-    typeof value.summary === "string" &&
+    isString(value.title) &&
+    isString(value.summary) &&
     isRfc3339(value.occurredAt) &&
     isRfc3339(value.matchedAt) &&
     Array.isArray(value.sourceUrls) &&
@@ -1465,15 +1465,15 @@ function hasSubscriptionEvent(value: unknown): boolean {
 function hasDelivery(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.id === "string" &&
+    isString(value.id) &&
     value.id.trim() !== "" &&
-    typeof value.subscriptionId === "string" &&
+    isString(value.subscriptionId) &&
     value.subscriptionId.trim() !== "" &&
     Array.isArray(value.subscriptionEventIds) &&
     value.subscriptionEventIds.length > 0 &&
-    value.subscriptionEventIds.every((id) => typeof id === "string" && id.trim() !== "") &&
+    value.subscriptionEventIds.every((id) => isString(id) && id.trim() !== "") &&
     (value.channel === "email" || value.channel === "webhook" || value.channel === "in-app") &&
-    (value.destinationId === null || typeof value.destinationId === "string") &&
+    (value.destinationId === null || isString(value.destinationId)) &&
     (value.status === "pending" ||
       value.status === "processing" ||
       value.status === "delivered" ||
@@ -1482,7 +1482,7 @@ function hasDelivery(value: unknown): boolean {
     isNonnegativeInteger(value.attemptCount) &&
     (value.nextAttemptAt === null || isRfc3339(value.nextAttemptAt)) &&
     (value.deliveredAt === null || isRfc3339(value.deliveredAt)) &&
-    (value.failureCategory === null || typeof value.failureCategory === "string") &&
+    (value.failureCategory === null || isString(value.failureCategory)) &&
     isRfc3339(value.createdAt)
   )
 }
@@ -1490,26 +1490,26 @@ function hasDelivery(value: unknown): boolean {
 function hasWebhook(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
-    typeof value.id !== "string" ||
+    !isString(value.id) ||
     value.id.trim() === "" ||
     !hasSubscriptionOwner(value.owner) ||
-    typeof value.name !== "string" ||
+    !isString(value.name) ||
     value.name.trim() === "" ||
     !isAbsoluteHttpUrl(value.url) ||
     !value.url.startsWith("https://") ||
     !Array.isArray(value.eventTypes) ||
-    value.eventTypes.some((eventType) => typeof eventType !== "string" || !SMOKE_EVENT_TYPES.has(eventType)) ||
+    value.eventTypes.some((eventType) => !isString(eventType) || !SMOKE_EVENT_TYPES.has(eventType)) ||
     new Set(value.eventTypes).size !== value.eventTypes.length ||
     (value.status !== "pending-verification" &&
       value.status !== "active" &&
       value.status !== "paused" &&
       value.status !== "cancelled") ||
-    typeof value.revision !== "string" ||
+    !isString(value.revision) ||
     value.revision.trim() === "" ||
-    typeof value.secretLastFour !== "string" ||
+    !isString(value.secretLastFour) ||
     value.secretLastFour.length > 4 ||
     !Array.isArray(value.activeKeyIds) ||
-    value.activeKeyIds.some((keyId) => typeof keyId !== "string" || keyId.trim() === "") ||
+    value.activeKeyIds.some((keyId) => !isString(keyId) || keyId.trim() === "") ||
     (value.overlapEndsAt !== null && !isRfc3339(value.overlapEndsAt)) ||
     (value.lastSucceededAt !== null && !isRfc3339(value.lastSucceededAt)) ||
     (value.lastFailedAt !== null && !isRfc3339(value.lastFailedAt)) ||
@@ -1535,12 +1535,12 @@ function hasSupportingMaterialSection(
     value.type !== "supporting-material-section" ||
     value.materialId !== materialId ||
     !isNonnegativeInteger(value.ordinal) ||
-    !(value.heading === null || typeof value.heading === "string") ||
-    typeof value.text !== "string" ||
+    !(value.heading === null || isString(value.heading)) ||
+    !isString(value.text) ||
     !(value.pageStart === null || isNonnegativeInteger(value.pageStart)) ||
     !(value.pageEnd === null || isNonnegativeInteger(value.pageEnd)) ||
-    (typeof value.pageStart === "number" && typeof value.pageEnd === "number" && value.pageEnd < value.pageStart) ||
-    typeof value.contentHash !== "string" ||
+    (isNumber(value.pageStart) && isNumber(value.pageEnd) && value.pageEnd < value.pageStart) ||
+    !isString(value.contentHash) ||
     !isAbsoluteHttpUrl(value.sourceUrl)
   ) {
     return false
@@ -1557,16 +1557,11 @@ function hasSupportingMaterialSection(
 }
 
 function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
-  if (!isRecord(value) || typeof value.recordId !== "string" || value.recordId.trim() === "") {
+  if (!isRecord(value) || !isString(value.recordId) || value.recordId.trim() === "") {
     return false
   }
 
-  if (
-    !isNonnegativeInteger(value.rank) ||
-    value.rank < 1 ||
-    typeof value.score !== "number" ||
-    !Number.isFinite(value.score)
-  ) {
+  if (!isNonnegativeInteger(value.rank) || value.rank < 1 || !isNumber(value.score) || !Number.isFinite(value.score)) {
     return false
   }
 
@@ -1645,7 +1640,7 @@ function hasSearchEnvelope(
     return false
   }
 
-  if (typeof meta.isReranked !== "boolean" || !Array.isArray(meta.models)) {
+  if (!isBoolean(meta.isReranked) || !Array.isArray(meta.models)) {
     return false
   }
 
@@ -1653,7 +1648,7 @@ function hasSearchEnvelope(
     if (
       !isRecord(model) ||
       (model.provider !== "openai" && model.provider !== "voyageai" && model.provider !== "cohere") ||
-      typeof model.model !== "string" ||
+      !isString(model.model) ||
       model.model.trim() === "" ||
       (model.purpose !== "embedding" && model.purpose !== "reranking" && model.purpose !== "generation") ||
       !(model.dimensions === null || isNonnegativeInteger(model.dimensions))
@@ -1674,7 +1669,7 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
     !isRecord(links) ||
     links.self !== expectedSelf ||
     !isRecord(meta) ||
-    typeof meta.correlationId !== "string" ||
+    !isString(meta.correlationId) ||
     !isNonnegativeInteger(meta.requested) ||
     !isNonnegativeInteger(meta.returned) ||
     !isStringArray(meta.warnings) ||
@@ -1694,7 +1689,7 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
 
     const itemId = item.id ?? item.billId
 
-    if (typeof itemId !== "string" || itemId.trim() === "") {
+    if (!isString(itemId) || itemId.trim() === "") {
       return false
     }
 
@@ -1714,9 +1709,9 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
       (item.error.category === "not_found" ||
         item.error.category === "forbidden" ||
         item.error.category === "dependency_unavailable") &&
-      typeof item.error.message === "string" &&
+      isString(item.error.message) &&
       item.error.message.trim() !== "" &&
-      typeof item.error.retryable === "boolean"
+      isBoolean(item.error.retryable)
     )
   })
 }
@@ -1734,7 +1729,7 @@ function hasVoteBatchEnvelope(
     (item) =>
       isRecord(item) &&
       item.status === "ok" &&
-      typeof item.id === "string" &&
+      isString(item.id) &&
       isRecord(item.data) &&
       item.data.id === item.id &&
       hasVoteDetail(item.data, canonicalApiBaseUrl)
@@ -1760,18 +1755,18 @@ function hasErrorEnvelope(body: unknown, header: string | null, category: string
   }
 
   return (
-    typeof body.error.category === "string" &&
+    isString(body.error.category) &&
     SMOKE_ERROR_CATEGORIES.has(body.error.category) &&
     (category === undefined || body.error.category === category) &&
-    typeof body.error.message === "string" &&
+    isString(body.error.message) &&
     body.error.message.trim() !== "" &&
     body.error.correlationId === header &&
-    typeof body.error.retryable === "boolean"
+    isBoolean(body.error.retryable)
   )
 }
 
 function hasRevisionEtag(body: unknown, etag: string | null): boolean {
-  if (!isRecord(body) || !isRecord(body.data) || typeof body.data.revision !== "string") {
+  if (!isRecord(body) || !isRecord(body.data) || !isString(body.data.revision)) {
     return false
   }
 
@@ -2316,9 +2311,9 @@ function webhookWithSecretData(
 
   if (
     data === undefined ||
-    typeof data.keyId !== "string" ||
+    !isString(data.keyId) ||
     data.keyId.trim() === "" ||
-    typeof data.secret !== "string" ||
+    !isString(data.secret) ||
     !/^[A-Za-z0-9_-]{43}$/.test(data.secret) ||
     !isRecord(data.webhook) ||
     !hasWebhook(data.webhook, canonicalApiBaseUrl)
@@ -2332,7 +2327,7 @@ function webhookWithSecretData(
 function webhookFixtureIdentity(body: unknown): Readonly<{ id: string; revision: string }> | undefined {
   const data = webhookData(body)
 
-  if (!isRecord(data?.webhook) || typeof data.webhook.id !== "string" || typeof data.webhook.revision !== "string") {
+  if (!isRecord(data?.webhook) || !isString(data.webhook.id) || !isString(data.webhook.revision)) {
     return undefined
   }
 
@@ -2383,7 +2378,7 @@ async function cancelLifecycleSubscription(
 
   const subscription = subscriptionData(read.body)
 
-  if (read.check.status !== "passed" || subscription === undefined || typeof subscription.revision !== "string") {
+  if (read.check.status !== "passed" || subscription === undefined || !isString(subscription.revision)) {
     return [
       read.check,
       lifecycleCheckBlocked(
@@ -2412,7 +2407,7 @@ async function cancelLifecycleSubscription(
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-cleanup", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )
@@ -2503,7 +2498,7 @@ async function runSubscriptionLifecycleSmoke(input: {
   const postCreateCheckStart = checks.length
   const createdData = subscriptionData(created.body)
 
-  if (createdData === undefined || typeof createdData.id !== "string" || typeof createdData.revision !== "string") {
+  if (createdData === undefined || !isString(createdData.id) || !isString(createdData.revision)) {
     checks.push(
       lifecycleCheckBlocked(
         "subscription-lifecycle-dependent-checks",
@@ -2627,7 +2622,7 @@ async function runSubscriptionLifecycleSmoke(input: {
           ) &&
           data?.id === id &&
           data.name === `${subscriptionName} updated` &&
-          typeof data.revision === "string" &&
+          isString(data.revision) &&
           data.revision !== createdData.revision &&
           response.headers.get("etag") === data.revision
         )
@@ -2642,7 +2637,7 @@ async function runSubscriptionLifecycleSmoke(input: {
   const patchedData = subscriptionData(patch.body)
   const patchedRevision = patchedData?.revision
 
-  if (patch.check.status !== "passed" || typeof patchedRevision !== "string") {
+  if (patch.check.status !== "passed" || !isString(patchedRevision)) {
     checks.push(...(await cancelLifecycleSubscription(input, id, path)))
 
     return checks
@@ -2712,7 +2707,7 @@ async function runSubscriptionLifecycleSmoke(input: {
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-delete", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )
@@ -2739,7 +2734,7 @@ async function runSubscriptionLifecycleSmoke(input: {
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-delete-replay", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )
@@ -2832,12 +2827,7 @@ async function cancelLifecycleWebhook(
 
   const webhook = webhookData(read.body)
 
-  if (
-    read.check.status !== "passed" ||
-    webhook === undefined ||
-    webhook.id !== id ||
-    typeof webhook.revision !== "string"
-  ) {
+  if (read.check.status !== "passed" || webhook === undefined || webhook.id !== id || !isString(webhook.revision)) {
     return [
       read.check,
       lifecycleCheckBlocked(
@@ -2867,7 +2857,7 @@ async function cancelLifecycleWebhook(
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-cleanup", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )
@@ -3009,11 +2999,7 @@ async function runWebhookLifecycleSmoke(input: {
   const id = fixtureIdentity.id
   const path = `/api/webhooks/${encoded(id)}`
 
-  if (
-    created.check.status !== "passed" ||
-    createdData === undefined ||
-    typeof createdData.webhook.revision !== "string"
-  ) {
+  if (created.check.status !== "passed" || createdData === undefined || !isString(createdData.webhook.revision)) {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
 
     return checks
@@ -3128,7 +3114,7 @@ async function runWebhookLifecycleSmoke(input: {
           ) &&
           data?.id === id &&
           data.name === updatedName &&
-          typeof data.revision === "string" &&
+          isString(data.revision) &&
           data.revision !== createdRevision &&
           response.headers.get("etag") === data.revision
         )
@@ -3143,7 +3129,7 @@ async function runWebhookLifecycleSmoke(input: {
   const patchedData = webhookData(patch.body)
   const patchedRevision = patchedData?.revision
 
-  if (patch.check.status !== "passed" || typeof patchedRevision !== "string") {
+  if (patch.check.status !== "passed" || !isString(patchedRevision)) {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
 
     return checks
@@ -3249,7 +3235,7 @@ async function runWebhookLifecycleSmoke(input: {
   const rotatedData = webhookWithSecretData(rotate.body, input.canonicalApiBaseUrl)
   const rotatedRevision = rotatedData?.webhook.revision
 
-  if (rotate.check.status !== "passed" || rotatedData === undefined || typeof rotatedRevision !== "string") {
+  if (rotate.check.status !== "passed" || rotatedData === undefined || !isString(rotatedRevision)) {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
 
     return checks
@@ -3329,7 +3315,7 @@ async function runWebhookLifecycleSmoke(input: {
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-delete", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )
@@ -3357,7 +3343,7 @@ async function runWebhookLifecycleSmoke(input: {
         const finalRevision = response.headers.get("etag")
 
         return (
-          typeof finalRevision === "string" &&
+          isString(finalRevision) &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-delete-replay", path, (value) =>
             isCancellationReceipt(value, id, finalRevision)
           )

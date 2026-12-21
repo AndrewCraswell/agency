@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { gunzipSync, unzipSync } from "fflate"
 
 const textDecoder = new TextDecoder("utf-8", { fatal: true })
@@ -81,7 +82,7 @@ function decodeJsonRecords(content: Uint8Array, lineDelimited: boolean): unknown
     return parsed
   }
 
-  if (typeof parsed === "object" && parsed !== null && "bills" in parsed && Array.isArray(parsed.bills)) {
+  if (isDataObject(parsed) && "bills" in parsed && Array.isArray(parsed.bills)) {
     return parsed.bills
   }
 

@@ -1,4 +1,6 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { load } from "cheerio"
+import { isString } from "es-toolkit"
 import { unzipSync } from "fflate"
 import { DocumentExtractionError, MAX_DOCUMENT_BYTES } from "./extract.js"
 import { documentTransportUrl } from "./transport-url.js"
@@ -1135,13 +1137,13 @@ function documentNetworkError(error: unknown): Error {
 }
 
 function networkErrorField(error: unknown, field: string): string | undefined {
-  if (typeof error !== "object" || error === null || !(field in error)) {
+  if (!isDataObject(error) || !(field in error)) {
     return undefined
   }
 
   const value = Reflect.get(error, field)
 
-  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined
+  return isString(value) && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined
 }
 
 function safeNetworkDetail(value: string): string {

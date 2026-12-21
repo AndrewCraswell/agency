@@ -1,5 +1,6 @@
 "use client"
 
+import { isString } from "es-toolkit"
 import {
   CalendarDays,
   CalendarClock,
@@ -443,10 +444,9 @@ function AmendmentCardBody({ record }: Readonly<{ record: EntityCard }>) {
   const date = record.amendmentSummary?.submittedDate
   const latest = storedFact(record, "latestAction")
 
-  const latestDetail =
-    typeof latest.detail === "string"
-      ? latest.detail.replace(/^House amendment offered\b/i, "Amendment proposed")
-      : latest.detail
+  const latestDetail = isString(latest.detail)
+    ? latest.detail.replace(/^House amendment offered\b/i, "Amendment proposed")
+    : latest.detail
 
   return (
     <FactGrid
@@ -455,7 +455,7 @@ function AmendmentCardBody({ record }: Readonly<{ record: EntityCard }>) {
         {
           ...latest,
           detail: latestDetail,
-          value: typeof latest.value === "string" ? <DateFact value={latest.value} /> : undefined
+          value: isString(latest.value) ? <DateFact value={latest.value} /> : undefined
         },
         { label: "Bill", value: suppliedFact(record, "bill") }
       ]}

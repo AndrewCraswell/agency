@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { isNumber, isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import {
   evaluateFoilAntiBlockingInsulation,
@@ -10,6 +11,7 @@ import {
   type FoilReturnCircuitScoringDisposition,
   type FoilInsulationSample
 } from "./foil-insulation.js"
+import { isDataObject } from "./input.js"
 
 type BoundaryVector = {
   id: string
@@ -44,7 +46,7 @@ function isDiagnosticDisposition(value: unknown): value is BoundaryVector["expec
 }
 
 function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasurement {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
@@ -57,8 +59,8 @@ function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasure
   }
 
   if (
-    typeof resistance !== "number" ||
-    typeof uncertainty !== "number" ||
+    !isNumber(resistance) ||
+    !isNumber(uncertainty) ||
     !Number.isFinite(resistance) ||
     !Number.isFinite(uncertainty) ||
     !Number.isSafeInteger(resistance) ||
@@ -73,7 +75,7 @@ function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasure
 }
 
 function isBoundarySource(value: unknown): value is BoundarySource {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
@@ -82,12 +84,12 @@ function isBoundarySource(value: unknown): value is BoundarySource {
   return (
     candidate.authority === "fie" &&
     candidate.document === "fie-material-rules-2026-08-en.pdf" &&
-    typeof candidate.sha256 === "string" &&
+    isString(candidate.sha256) &&
     /^[0-9A-F]{64}$/.test(candidate.sha256) &&
-    typeof candidate.page === "number" &&
+    isNumber(candidate.page) &&
     Number.isSafeInteger(candidate.page) &&
     candidate.page >= 1 &&
-    typeof candidate.locator === "string"
+    isString(candidate.locator)
   )
 }
 
@@ -96,7 +98,7 @@ function readBoundaryFixture(): BoundaryFixture {
     readFileSync(new URL("../fixtures/foil-insulation-boundary-vectors.json", import.meta.url), "utf8")
   )
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isDataObject(parsed) || Array.isArray(parsed)) {
     throw new TypeError("Foil insulation boundary fixture must be an object")
   }
 
@@ -128,7 +130,7 @@ function readBoundaryFixture(): BoundaryFixture {
   const vectorIds = new Set<string>()
 
   for (const vector of candidate.vectors) {
-    if (typeof vector !== "object" || vector === null || Array.isArray(vector)) {
+    if (!isDataObject(vector) || Array.isArray(vector)) {
       throw new TypeError("Foil insulation boundary fixture contains a malformed vector")
     }
 
@@ -136,11 +138,11 @@ function readBoundaryFixture(): BoundaryFixture {
     const expected = candidateVector.expected
 
     if (
-      typeof candidateVector.id !== "string" ||
+      !isString(candidateVector.id) ||
       candidateVector.id.length === 0 ||
       !isMeasurement(candidateVector.returnResistance) ||
       !isMeasurement(candidateVector.insulationResistance) ||
-      typeof expected !== "object" ||
+      !isDataObject(expected) ||
       expected === null ||
       Array.isArray(expected)
     ) {

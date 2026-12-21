@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { replayRegulatoryBackfill } from "../../src/ingestion/regulations/backfill-plan.js"
@@ -85,7 +86,7 @@ try {
       const reason = /^[a-z_]+$/.test(message) ? message : "canonical_inspection_failed"
 
       const sqlState =
-        error instanceof Error && "code" in error && typeof error.code === "string" && /^[A-Z0-9]{5}$/.test(error.code)
+        error instanceof Error && "code" in error && isString(error.code) && /^[A-Z0-9]{5}$/.test(error.code)
           ? error.code
           : undefined
 

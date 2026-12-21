@@ -1,3 +1,5 @@
+import { isFunction, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import {
   MAX_TRANSPORT_FRAME_BYTES,
   TRANSPORT_FRAME_CRC_BYTES,
@@ -114,7 +116,7 @@ type MutableAttempt = {
 }
 
 function isSafeNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function assertSafeNonnegativeInteger(value: unknown, description: string): asserts value is number {
@@ -130,7 +132,7 @@ function assertEndpoint(value: unknown): asserts value is ProcessorEndpoint {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function receiverFor(sender: ProcessorEndpoint): ProcessorEndpoint {
@@ -154,7 +156,7 @@ function cloneFault(fault: VirtualLinkFault | null): VirtualLinkFault | null {
 }
 
 function validateFault(fault: unknown): asserts fault is VirtualLinkFault {
-  if (!isRecord(fault) || typeof fault.kind !== "string") {
+  if (!isRecord(fault) || !isString(fault.kind)) {
     throw new TypeError("Invalid virtual processor link fault")
   }
 
@@ -163,7 +165,7 @@ function validateFault(fault: unknown): asserts fault is VirtualLinkFault {
       assertSafeNonnegativeInteger(fault.offset, "Virtual link corruption offset")
       const xor = fault.xor
 
-      if (typeof xor !== "number" || !Number.isInteger(xor) || xor < 1 || xor > 0xff) {
+      if (!isNumber(xor) || !Number.isInteger(xor) || xor < 1 || xor > 0xff) {
         throw new RangeError("Virtual link corruption xor must be an integer from 1 through 255")
       }
 
@@ -218,7 +220,7 @@ function cloneAttempt(attempt: MutableAttempt): VirtualLinkAttempt {
  * diagnostics have no delivery capability.
  */
 export function resolveVirtualProcessorLinkDelivery(value: unknown): VirtualLinkAttempt | null {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return null
   }
 
@@ -275,18 +277,18 @@ function copyFaultScript(faultScript: readonly VirtualLinkFault[] | undefined): 
  * decoding and sequence acceptance remain receiver responsibilities.
  */
 export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions = {}): VirtualProcessorLink {
-  if (typeof options !== "object" || options === null) {
+  if (!isDataObject(options)) {
     throw new TypeError("Virtual processor link options must be an object")
   }
 
   const clock = options.clock ?? createVirtualClock()
 
   if (
-    typeof clock !== "object" ||
+    !isDataObject(clock) ||
     clock === null ||
-    typeof clock.cancel !== "function" ||
-    typeof clock.nowUs !== "function" ||
-    typeof clock.scheduleAfter !== "function"
+    !isFunction(clock.cancel) ||
+    !isFunction(clock.nowUs) ||
+    !isFunction(clock.scheduleAfter)
   ) {
     throw new TypeError("Virtual processor link clock must be a virtual clock")
   }
@@ -298,11 +300,11 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     throw new RangeError(`Virtual processor link queue capacity cannot exceed ${MAX_VIRTUAL_LINK_QUEUE_CAPACITY}`)
   }
 
-  if (options.onAttempt !== undefined && typeof options.onAttempt !== "function") {
+  if (options.onAttempt !== undefined && !isFunction(options.onAttempt)) {
     throw new TypeError("Virtual processor link onAttempt must be a function")
   }
 
-  if (options.onDelivery !== undefined && typeof options.onDelivery !== "function") {
+  if (options.onDelivery !== undefined && !isFunction(options.onDelivery)) {
     throw new TypeError("Virtual processor link onDelivery must be a function")
   }
 

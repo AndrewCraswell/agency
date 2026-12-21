@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 export type ObservatoryIdentityInput = Readonly<{
   scenario?: Readonly<{
     ruleRevision?: unknown
@@ -16,7 +17,7 @@ export type ObservatoryIdentity = Readonly<{
 }>
 
 function normalizedNonemptyString(value: unknown): string | null {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return null
   }
 

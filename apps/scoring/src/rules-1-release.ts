@@ -1,3 +1,5 @@
+import { isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export type RulesOneReleaseArtifact = Readonly<{
   id: string
   milestone: string
@@ -319,7 +321,7 @@ export const RULES_ONE_RELEASE = {
 } satisfies RulesOneRelease
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
@@ -339,17 +341,17 @@ function requireExactIdentifiers(label: string, values: readonly string[], expec
 }
 
 function isDigest(value: unknown): value is string {
-  return typeof value === "string" && /^sha256:[a-f0-9]{64}$/.test(value)
+  return isString(value) && /^sha256:[a-f0-9]{64}$/.test(value)
 }
 
 function validateArtifact(value: unknown): value is RulesOneReleaseArtifact {
   return (
     isRecord(value) &&
     hasExactKeys(value, ["id", "milestone", "path", "sourceDigest"]) &&
-    typeof value.id === "string" &&
-    typeof value.milestone === "string" &&
+    isString(value.id) &&
+    isString(value.milestone) &&
     KNOWN_EVIDENCE_OWNERS.includes(value.milestone) &&
-    typeof value.path === "string" &&
+    isString(value.path) &&
     value.path.startsWith("apps/scoring/") &&
     isDigest(value.sourceDigest)
   )
@@ -359,9 +361,9 @@ function validateVerification(value: unknown): value is RulesOneReleaseVerificat
   return (
     isRecord(value) &&
     hasExactKeys(value, ["command", "id", "requiredResult"]) &&
-    typeof value.command === "string" &&
+    isString(value.command) &&
     value.command.startsWith("pnpm --filter scoring ") &&
-    typeof value.id === "string" &&
+    isString(value.id) &&
     value.requiredResult === "pass"
   )
 }
@@ -380,12 +382,12 @@ function isRulesOneRelease(value: unknown): value is RulesOneRelease {
     ]) &&
     value.release === "rules-1" &&
     value.schemaVersion === 1 &&
-    typeof value.sourceRevision === "string" &&
+    isString(value.sourceRevision) &&
     /^[a-f0-9]{40}$/.test(value.sourceRevision) &&
     Array.isArray(value.artifacts) &&
     value.artifacts.every(validateArtifact) &&
     Array.isArray(value.traceabilityIds) &&
-    value.traceabilityIds.every((entry) => typeof entry === "string") &&
+    value.traceabilityIds.every((entry) => isString(entry)) &&
     Array.isArray(value.verification) &&
     value.verification.every(validateVerification) &&
     isRecord(value.review) &&

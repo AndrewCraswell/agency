@@ -2,7 +2,9 @@ import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { eventAgendaItems, eventOutcomeLinks, eventOutcomes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 
 type OutcomeTarget = { actionId: string; voteId?: never } | { actionId?: never; voteId: string }
 
@@ -113,7 +115,7 @@ export function normalizeCanonicalEventOutcome(input: unknown): typeof eventOutc
   const agendaItemId = input.agendaItemId
 
   if (agendaAssociation === "explicit") {
-    if (typeof agendaItemId !== "string") {
+    if (!isString(agendaItemId)) {
       throw new LegislationError("invalid_request", "Explicit agenda association requires agendaItemId")
     }
   } else if (agendaAssociation !== "none" || agendaItemId !== undefined) {
@@ -159,11 +161,7 @@ async function assertAgendaAssociations(
   const explicit: Array<{ agendaItemId: string; eventId: string }> = []
 
   for (const value of values) {
-    if (
-      value.agendaAssociation === "explicit" &&
-      typeof value.agendaItemId === "string" &&
-      typeof value.eventId === "string"
-    ) {
+    if (value.agendaAssociation === "explicit" && isString(value.agendaItemId) && isString(value.eventId)) {
       explicit.push({ agendaItemId: value.agendaItemId, eventId: value.eventId })
     }
   }
@@ -225,11 +223,11 @@ function assertTarget(
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function requiredInputText(value: unknown, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new LegislationError("invalid_request", `${name} must be non-empty`)
   }
 
@@ -245,7 +243,7 @@ function optionalInputText(value: unknown, name: string): string | null {
 }
 
 function requiredBoolean(value: unknown, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("invalid_request", `${name} must be boolean`)
   }
 
@@ -261,7 +259,7 @@ function requiredDate(value: unknown, name: string): Date {
 }
 
 function requiredIsoDate(value: unknown, name: string): string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (!isString(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
 
@@ -275,7 +273,7 @@ function requiredIsoDate(value: unknown, name: string): string {
 }
 
 function requiredNonnegativeInteger(value: unknown, name: string): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new LegislationError("invalid_request", `${name} must be a non-negative integer`)
   }
 

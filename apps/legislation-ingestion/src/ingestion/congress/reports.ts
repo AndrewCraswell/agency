@@ -5,10 +5,11 @@ import {
   organizationId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 const optionalString = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
 

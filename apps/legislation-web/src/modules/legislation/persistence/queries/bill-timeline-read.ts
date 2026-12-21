@@ -8,7 +8,9 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, gte, lt, lte, or, sql, type SQL, type SQLWrapper } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 import { voteDateBound, voteSortInstant, voteSortTimestamp } from "./vote-occurrence"
 
@@ -353,7 +355,7 @@ function isCursor(value: unknown): value is TimelineCursor {
     value.version === 1 &&
     isNonemptyString(value.id) &&
     isNonnegativeInteger(value.sequence) &&
-    typeof value.sortAt === "string" &&
+    isString(value.sortAt) &&
     isRfc3339Timestamp(value.sortAt) &&
     isTimelineType(value.type) &&
     isCursorScope(value.scope)
@@ -364,8 +366,8 @@ function isCursorScope(value: unknown): value is CursorScope {
   return (
     isRecord(value) &&
     isNonemptyString(value.billId) &&
-    (value.from === null || (typeof value.from === "string" && isDateBound(value.from))) &&
-    (value.to === null || (typeof value.to === "string" && isDateBound(value.to))) &&
+    (value.from === null || (isString(value.from) && isDateBound(value.from))) &&
+    (value.to === null || (isString(value.to) && isDateBound(value.to))) &&
     Array.isArray(value.types) &&
     value.types.every(isTimelineType)
   )
@@ -424,15 +426,15 @@ function isDateBound(value: string): boolean {
 }
 
 function isNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isNonemptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function invalidCursor(): LegislationError {

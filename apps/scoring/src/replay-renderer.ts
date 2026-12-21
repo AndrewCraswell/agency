@@ -7,6 +7,7 @@
  * a second decision path.
  */
 
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { ApplicationTimelineEntry, WallClockMetadata } from "./application-time-metadata.js"
 import {
   MAX_RAW_CAPTURE_REFERENCES,
@@ -16,6 +17,7 @@ import {
   type RecordProvenance,
   type RawCaptureReference
 } from "./decision-record.js"
+import { isDataObject } from "./input.js"
 
 export const REPLAY_RENDER_SCHEMA_VERSION = 1
 export const MAX_REPLAY_RENDER_STRING_LENGTH = 256
@@ -42,7 +44,7 @@ export type ReplayRenderModel = Readonly<{
 
 function isPlainDataObject(value: unknown, description: string): Record<string, unknown> {
   if (
-    typeof value !== "object" ||
+    !isDataObject(value) ||
     value === null ||
     Array.isArray(value) ||
     Object.getPrototypeOf(value) !== Object.prototype
@@ -51,7 +53,7 @@ function isPlainDataObject(value: unknown, description: string): Record<string, 
   }
 
   for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string") {
+    if (!isString(key)) {
       throw new TypeError(`${description} must use string keys`)
     }
 
@@ -71,7 +73,7 @@ function exactObject(value: unknown, keys: readonly string[], description: strin
 
   if (
     actualKeys.length !== keys.length ||
-    actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
+    actualKeys.some((key) => !isString(key) || !keys.includes(key)) ||
     keys.some((key) => !Object.hasOwn(object, key))
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
@@ -90,7 +92,7 @@ function objectWithOptionalFields(
   const actualKeys = Reflect.ownKeys(object)
 
   if (
-    actualKeys.some((key) => typeof key !== "string" || !allowedKeys.includes(key)) ||
+    actualKeys.some((key) => !isString(key) || !allowedKeys.includes(key)) ||
     requiredKeys.some((key) => !Object.hasOwn(object, key))
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
@@ -107,7 +109,7 @@ function exactArray(value: unknown, description: string, maximumLength: number):
   const expectedKeys = new Set<string>(["length", ...value.map((_, index) => `${index}`)])
 
   for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || !expectedKeys.has(key)) {
+    if (!isString(key) || !expectedKeys.has(key)) {
       throw new TypeError(`${description} has unrecognized fields`)
     }
 
@@ -128,13 +130,13 @@ function exactArray(value: unknown, description: string, maximumLength: number):
 }
 
 function assertIdentifier(value: unknown, description: string): asserts value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_REPLAY_RENDER_STRING_LENGTH) {
+  if (!isString(value) || value.length === 0 || value.length > MAX_REPLAY_RENDER_STRING_LENGTH) {
     throw new RangeError(`${description} must be a bounded identifier`)
   }
 }
 
 function assertSafeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+  if (!isNumber(value) || !Number.isSafeInteger(value)) {
     throw new RangeError(`${description} must be a safe integer`)
   }
 }
@@ -154,7 +156,7 @@ function validateSignal(value: unknown): void {
     throw new TypeError("Replay signal audible value is unknown")
   }
 
-  if (typeof signal.latched !== "boolean") {
+  if (!isBoolean(signal.latched)) {
     throw new TypeError("Replay signal latched value must be boolean")
   }
 
@@ -208,7 +210,7 @@ function validateProvenance(value: unknown): void {
   assertIdentifier(firmware.identity, "Replay firmware identity")
   assertIdentifier(firmware.scoringBootId, "Replay scoring boot ID")
 
-  if (typeof firmware.buildDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(firmware.buildDigest)) {
+  if (!isString(firmware.buildDigest) || !/^sha256:[0-9a-f]{64}$/u.test(firmware.buildDigest)) {
     throw new TypeError("Replay firmware build digest must be a lowercase SHA-256 digest")
   }
 }
@@ -236,7 +238,7 @@ function validateRawCaptureReferences(value: unknown): void {
     assertIdentifier(raw.captureId, "Replay capture ID")
     assertIdentifier(raw.contentFormatRevision, "Replay capture format revision")
 
-    if (typeof raw.contentDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(raw.contentDigest)) {
+    if (!isString(raw.contentDigest) || !/^sha256:[0-9a-f]{64}$/u.test(raw.contentDigest)) {
       throw new TypeError("Replay capture content digest must be a lowercase SHA-256 digest")
     }
 
@@ -265,7 +267,7 @@ function validateOutcome(value: unknown): void {
   const outcome = isPlainDataObject(value, "Replay outcome")
   validateSignal(outcome.signal)
 
-  if (typeof outcome.disposition !== "string") {
+  if (!isString(outcome.disposition)) {
     throw new TypeError("Replay outcome disposition is required")
   }
 
@@ -672,7 +674,7 @@ function cloneApplicationTime(value: ApplicationTimelineEntry): ApplicationTimel
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }

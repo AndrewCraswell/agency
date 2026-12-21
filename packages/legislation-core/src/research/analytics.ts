@@ -9,6 +9,7 @@ import {
   type AnalyticsQuery
 } from "@repo/legislation-core/research/analytics-contract"
 import { sql, type SQL } from "drizzle-orm"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 
 function invalid(message: string): never {
@@ -187,15 +188,15 @@ function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean)
     }
 
     for (const value of values) {
-      if (selected.type === "boolean" && typeof value !== "boolean") {
+      if (selected.type === "boolean" && !isBoolean(value)) {
         return invalid("Boolean field requires boolean values")
       }
 
-      if (selected.type === "number" && typeof value !== "number") {
+      if (selected.type === "number" && !isNumber(value)) {
         return invalid("Numeric field requires numeric values")
       }
 
-      if (["string", "date", "array"].includes(selected.type) && typeof value !== "string") {
+      if (["string", "date", "array"].includes(selected.type) && !isString(value)) {
         return invalid("Text/date/array field requires string values")
       }
 
@@ -229,7 +230,7 @@ function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean)
     const value = values[0]
 
     if (inputFilter.op === "contains") {
-      if (typeof value !== "string") {
+      if (!isString(value)) {
         return invalid("contains requires text")
       }
 

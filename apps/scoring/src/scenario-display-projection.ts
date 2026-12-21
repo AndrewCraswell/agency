@@ -1,3 +1,5 @@
+import { isBoolean, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export type DisplayWeapon = "epee" | "foil" | "sabre"
 
 export type DisplaySide = "left" | "right"
@@ -337,29 +339,29 @@ function lampForDecision(decision: ScenarioDisplayDecision | undefined): Display
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 export function isScenarioDisplayDecision(value: unknown): value is ScenarioDisplayDecision {
   return (
     isRecord(value) &&
     isNonnegativeSafeInteger(value.decisionAtUs) &&
-    typeof value.disposition === "string" &&
+    isString(value.disposition) &&
     value.disposition.length > 0 &&
     (value.side === undefined || value.side === "left" || value.side === "right") &&
     isRecord(value.signal) &&
     isOneOf(value.signal.audible, ["none", "requested"]) &&
-    typeof value.signal.latched === "boolean" &&
+    isBoolean(value.signal.latched) &&
     isOneOf(value.signal.visual, ["diagnostic", "none", "off-target", "valid-hit"])
   )
 }
 
 function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
-  return typeof value === "string" && choices.some((choice) => choice === value)
+  return isString(value) && choices.some((choice) => choice === value)
 }
 
 function isNonnegativeSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 export function isScenarioDisplayDiagnostic(value: unknown): value is ScenarioDisplayDiagnostic {
@@ -368,7 +370,7 @@ export function isScenarioDisplayDiagnostic(value: unknown): value is ScenarioDi
     isNonnegativeSafeInteger(value.atUs) &&
     isOneOf(value.audible, ["none", "requested"]) &&
     isOneOf(value.indication, ["white-on", "yellow-off", "yellow-on"]) &&
-    typeof value.latched === "boolean" &&
+    isBoolean(value.latched) &&
     isOneOf(value.reason, [
       "circuit-bc-abnormal-change",
       "control-break-qualified",
@@ -379,7 +381,7 @@ export function isScenarioDisplayDiagnostic(value: unknown): value is ScenarioDi
     Array.isArray(value.sourceInputIds) &&
     value.sourceInputIds.length >= 1 &&
     value.sourceInputIds.length <= 2 &&
-    value.sourceInputIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 128) &&
+    value.sourceInputIds.every((id) => isString(id) && id.length > 0 && id.length <= 128) &&
     new Set(value.sourceInputIds).size === value.sourceInputIds.length &&
     ((value.indication === "white-on" && value.latched && value.audible === "requested") ||
       (value.indication !== "white-on" && !value.latched && value.audible === "none")) &&

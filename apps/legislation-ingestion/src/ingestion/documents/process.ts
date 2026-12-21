@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { billDocuments, documentSections } from "@repo/legislation-core/database/schema/schema"
 import { and, eq, sql } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { DocumentExtractionError, extractDocument, sanitizeDatabaseText } from "./extract.js"
 import { mapOcrPagesToDocumentSections, type OcrPageSpan } from "./ocr-page-mapping.js"
 
@@ -33,7 +34,7 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
 
   if (error instanceof Error) {
     failureMessage = error.message
-  } else if (typeof error === "string") {
+  } else if (isString(error)) {
     failureMessage = error
   }
 

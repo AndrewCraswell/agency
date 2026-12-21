@@ -28,6 +28,7 @@ import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { buildLegalTextProjection, readLegalTextWindow } from "@repo/legislation-core/legal-text/reader-text"
+import { isString } from "es-toolkit"
 import { generateKeyPair, SignJWT } from "jose"
 import { afterEach, expect, it, vi } from "vitest"
 import { z } from "zod"
@@ -453,7 +454,7 @@ async function setup(
 
   await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve))
   const address = upstream.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address && !isString(address))
   const upstreamOrigin = `http://127.0.0.1:${address.port}`
   const apiRequests: Request[] = []
 

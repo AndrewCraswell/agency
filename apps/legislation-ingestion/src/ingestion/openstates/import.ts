@@ -2,7 +2,9 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import { upsertBillAggregates } from "../../persistence/bill-aggregates.js"
 import { createJobCounts } from "../job-result.js"
 import type { JobCounts } from "../job.js"
@@ -46,11 +48,7 @@ export async function importOpenStatesRecords(
   const existingCursor = existingCheckpoint?.cursor
   let startingIndex = 0
 
-  if (
-    options.force !== true &&
-    existingCursor?.contentHash === options.contentHash &&
-    typeof existingCursor.index === "number"
-  ) {
+  if (options.force !== true && existingCursor?.contentHash === options.contentHash && isNumber(existingCursor.index)) {
     startingIndex = Math.min(existingCursor.index, records.length)
   }
 
@@ -191,12 +189,7 @@ async function saveCheckpoint(
 }
 
 function recordIdentifier(record: unknown): string | undefined {
-  if (
-    typeof record === "object" &&
-    record !== null &&
-    "identifier" in record &&
-    typeof record.identifier === "string"
-  ) {
+  if (isDataObject(record) && "identifier" in record && isString(record.identifier)) {
     return record.identifier
   }
 

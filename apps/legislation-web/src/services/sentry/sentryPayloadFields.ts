@@ -1,4 +1,5 @@
 import type { StackFrame } from "@sentry/core"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { databaseQueryNameSchema } from "./databaseQueryNames"
 import { telemetryCorrelationSchema } from "./telemetryCorrelation"
@@ -88,7 +89,7 @@ export function projectPayloadFields(fields: Readonly<Record<string, z.ZodType>>
   for (const [key, schema] of Object.entries(fields)) {
     const parsed = readPayloadField(schema, record[key])
 
-    if (typeof parsed === "string" || typeof parsed === "number" || typeof parsed === "boolean") {
+    if (isString(parsed) || isNumber(parsed) || isBoolean(parsed)) {
       output[key] = parsed
     }
   }
@@ -100,11 +101,11 @@ export function projectSafeModelFields(value: Readonly<Record<string, TelemetryS
   return Object.fromEntries(
     Object.entries(value).filter(([key, entry]) => {
       if (key === "model" || key === "gen_ai.request.model" || key === "gen_ai.response.model") {
-        return typeof entry === "string" && policy.models?.includes(entry)
+        return isString(entry) && policy.models?.includes(entry)
       }
 
       if (key === "provider" || key === "gen_ai.system" || key === "gen_ai.provider.name") {
-        return typeof entry === "string" && policy.providers?.includes(entry)
+        return isString(entry) && policy.providers?.includes(entry)
       }
 
       return true
@@ -206,7 +207,7 @@ const diagnosticNames = z.enum([
 ])
 
 export function safeSpanName(value: unknown, fallback: string) {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return fallback
   }
 
@@ -220,7 +221,7 @@ export function safeSpanName(value: unknown, fallback: string) {
 }
 
 export function safeCodeLocation(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length > 2048) {
+  if (!isString(value) || value.length > 2048) {
     return undefined
   }
 

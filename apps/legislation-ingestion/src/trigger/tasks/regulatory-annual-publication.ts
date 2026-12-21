@@ -1,4 +1,5 @@
 import { task } from "@trigger.dev/sdk"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { publishAnnualCfrEdition } from "../../ingestion/regulations/annual-cfr-publication.js"
@@ -43,7 +44,7 @@ export async function runRegulatoryAnnualPublication(value: unknown) {
   try {
     const database = await pool.query("SELECT current_database() AS name")
 
-    if (typeof database.rows[0]?.name !== "string" || database.rows[0].name === "legislation_passage_search") {
+    if (!isString(database.rows[0]?.name) || database.rows[0].name === "legislation_passage_search") {
       throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
     }
 

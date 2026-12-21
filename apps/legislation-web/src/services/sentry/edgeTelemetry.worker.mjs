@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { registerHooks } from "node:module"
+import { isString } from "es-toolkit"
 
 globalThis.AsyncLocalStorage = AsyncLocalStorage
 
@@ -24,7 +25,7 @@ const requests = []
 globalThis.fetch = async (input, init) => {
   let url
 
-  if (typeof input === "string") {
+  if (isString(input)) {
     url = input
   } else if (input instanceof URL) {
     url = input.href

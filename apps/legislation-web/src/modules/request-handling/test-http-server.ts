@@ -4,6 +4,7 @@ import { runWithRequestContext, type RequestIdentity } from "@repo/legislation-c
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { errorContext, type Logger } from "@repo/legislation-core/observability/logger"
+import { isString } from "es-toolkit"
 import { prepareApiResponse, sendApiError, type HttpApiHandler } from "./api/http"
 
 type ServerDependencies = Readonly<{
@@ -18,7 +19,7 @@ export function createLegislationServer(dependencies: ServerDependencies): Serve
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname
     const supplied = request.headers["x-correlation-id"]
-    const correlationId = typeof supplied === "string" ? supplied : randomUUID()
+    const correlationId = isString(supplied) ? supplied : randomUUID()
     response.setHeader("x-correlation-id", correlationId)
 
     const sendJson = (status: number, body: unknown) => {

@@ -1,3 +1,4 @@
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -131,7 +132,7 @@ describe("bill, amendment, and vote route handler", () => {
     expect(mocks.billTimelineHandler).toHaveBeenCalledWith(expect.any(Object), options)
     const timelineApi = mocks.billTimelineHandler.mock.calls[0]?.[0]
     const timelineRead = Reflect.get(timelineApi ?? {}, "listBillTimeline")
-    expect(typeof timelineRead).toBe("function")
+    expect(timelineRead).toBeTypeOf("function")
     await Reflect.apply(timelineRead, timelineApi, [{ billId: "bill:us:119:hr:1", limit: 5 }])
     expect(mocks.observeDatabaseQuery).toHaveBeenCalledWith(
       { name: "bill.timeline", pool: "canonical", revision: 1 },
@@ -141,7 +142,7 @@ describe("bill, amendment, and vote route handler", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected the handler to create a composite handler")
     }
 

@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { generateArticleImage, generateBlogIdeas } from "./blog-workflows.server"
 
@@ -26,7 +27,7 @@ describe("blog workflow webhooks", () => {
     const body = fetchMock.mock.calls[0]?.[1]?.body
     expect(body).toBeTypeOf("string")
 
-    if (typeof body !== "string") {
+    if (!isString(body)) {
       throw new TypeError("Expected the webhook request body to be a string")
     }
 

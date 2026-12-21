@@ -1,3 +1,8 @@
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const fullCommitSha = /^[0-9a-f]{40}$/u
 const maximumTokenResponseBytes = 65_536
 const maximumTokenLifetimeSeconds = 24 * 60 * 60
@@ -90,13 +95,13 @@ export async function requestApiMachineAccessToken(configuration, fetch_ = fetch
   }
 
   if (
-    typeof value !== "object" ||
+    !(Object(value) === value && !(value instanceof Function)) ||
     value === null ||
     Array.isArray(value) ||
-    typeof value.access_token !== "string" ||
+    !isTextValue(value.access_token) ||
     !/^[A-Za-z0-9\-._~+/]+={0,2}$/u.test(value.access_token) ||
     value.access_token.length > 16_384 ||
-    typeof value.token_type !== "string" ||
+    !isTextValue(value.token_type) ||
     value.token_type.toLowerCase() !== "bearer" ||
     !Number.isSafeInteger(value.expires_in) ||
     value.expires_in <= 0 ||

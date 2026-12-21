@@ -97,12 +97,17 @@ export async function verifySentryCanary(
     }
 
     const found = events.some((event) => {
-      if (typeof event !== "object" || event === null || !Array.isArray(event.tags)) {
+      if (!(Object(event) === event && !(event instanceof Function)) || event === null || !Array.isArray(event.tags)) {
         return false
       }
 
       return event.tags.some(
-        (tag) => typeof tag === "object" && tag !== null && tag.key === "canary" && tag.value === configuration.marker
+        (tag) =>
+          Object(tag) === tag &&
+          !(tag instanceof Function) &&
+          tag !== null &&
+          tag.key === "canary" &&
+          tag.value === configuration.marker
       )
     })
 

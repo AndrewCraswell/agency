@@ -1,6 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { requireRights } from "@repo/legislation-core/legal-text/rights"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
 import { createLegalEditionSearch } from "./legal-edition-search"
@@ -198,7 +199,7 @@ it("rejects changed target receipts and missing memberships before ranking", asy
     f.source.rows()
     await expect(f.run()).rejects.toMatchObject({ category: "dependency_unavailable" })
     expect(
-      f.target.query.mock.calls.some((call) => typeof call[0] === "string" && call[0].includes("websearch_to_tsquery"))
+      f.target.query.mock.calls.some((call) => isString(call[0]) && call[0].includes("websearch_to_tsquery"))
     ).toBe(false)
   }
 })
@@ -253,9 +254,9 @@ it("rejects stale revision receipts before ranking, including queries with no ca
   f.target.rows()
   f.source.rows()
   await expect(f.run()).rejects.toMatchObject({ category: "dependency_unavailable" })
-  expect(
-    f.target.query.mock.calls.some((call) => typeof call[0] === "string" && call[0].includes("websearch_to_tsquery"))
-  ).toBe(false)
+  expect(f.target.query.mock.calls.some((call) => isString(call[0]) && call[0].includes("websearch_to_tsquery"))).toBe(
+    false
+  )
 })
 
 it.each(["revocation", "missing_passage"])("rejects %s before ranking", async (kind) => {
@@ -273,7 +274,7 @@ it.each(["revocation", "missing_passage"])("rejects %s before ranking", async (k
   f.target.rows()
   f.source.rows()
   await expect(f.run()).rejects.toMatchObject({ category: "dependency_unavailable" })
-  expect(
-    f.target.query.mock.calls.some((call) => typeof call[0] === "string" && call[0].includes("websearch_to_tsquery"))
-  ).toBe(false)
+  expect(f.target.query.mock.calls.some((call) => isString(call[0]) && call[0].includes("websearch_to_tsquery"))).toBe(
+    false
+  )
 })

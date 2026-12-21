@@ -8,11 +8,13 @@ import {
   personId
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { outgoingRelationProvenance } from "../relation-provenance.js"
 
 const optionalString = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
 
@@ -42,13 +44,11 @@ function normalizeRelationshipDetails(value: unknown): unknown {
 
   return value
     .flatMap((item) => {
-      if (typeof item === "string") {
+      if (isString(item)) {
         return [item]
       }
 
-      return typeof item === "object" && item !== null && "type" in item && typeof item.type === "string"
-        ? [item.type]
-        : []
+      return isDataObject(item) && "type" in item && isString(item.type) ? [item.type] : []
     })
     .join(" ")
 }

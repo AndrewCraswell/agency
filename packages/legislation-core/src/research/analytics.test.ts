@@ -4,6 +4,7 @@ import { analyzeLegislation, compileAnalytics } from "@repo/legislation-core/res
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { describe, expect, it, vi } from "vitest"
 
@@ -199,7 +200,7 @@ describe("relationship analytics", () => {
       })
       await expect(analyzeLegislation(database, query, telemetry)).rejects.toThrow("Select fewer fields")
       expect(reportFailure.mock.calls.map((call) => call[1].stage)).toEqual(["execute", "serialize"])
-      expect(reportFailure.mock.calls.every((call) => typeof call[1].queryHash === "string")).toBe(true)
+      expect(reportFailure.mock.calls.every((call) => isString(call[1].queryHash))).toBe(true)
     } finally {
       execute.mockRestore()
       await pool.end()

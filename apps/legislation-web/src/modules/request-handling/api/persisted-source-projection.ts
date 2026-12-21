@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type { ProjectionContext, ProjectionSourceInput } from "./canonical-projection"
 
 type PersistedSourceRecord = Readonly<{
@@ -14,7 +15,7 @@ type PersistedSourceRecord = Readonly<{
 export function projectPersistedSource(record: PersistedSourceRecord, label: string): ProjectionSourceInput {
   if (
     record.provenanceComplete !== true ||
-    typeof record.sourceIsOfficial !== "boolean" ||
+    !isBoolean(record.sourceIsOfficial) ||
     !isNonemptyString(record.sourceProvider) ||
     !(record.sourceRetrievedAt instanceof Date) ||
     !Number.isFinite(record.sourceRetrievedAt.getTime()) ||
@@ -47,5 +48,5 @@ export function persistedSourceProjectionContext(
 }
 
 function isNonemptyString(value: string | null): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }

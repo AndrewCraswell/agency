@@ -1,9 +1,11 @@
+import { isNumber, isString } from "es-toolkit"
 /**
  * Versioned timing selections for the deterministic scoring rules.
  *
  * This module does not read a clock. A caller supplies the revision identity
  * and receives the canonical, deeply frozen table for that identity.
  */
+import { isDataObject } from "./input.js"
 export type TimingTableRevision = "timing-1"
 
 export type TimingTable = {
@@ -53,7 +55,7 @@ const TIMING_TABLES: Readonly<Record<TimingTableRevision, TimingTable>> = Object
 })
 
 function deepFreeze<const Value>(value: Value): Value {
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     for (const nestedValue of Object.values(value)) {
       deepFreeze(nestedValue)
     }
@@ -65,7 +67,7 @@ function deepFreeze<const Value>(value: Value): Value {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function requireExactKeys(value: unknown, keys: readonly string[], path: string): Record<string, unknown> {
@@ -75,7 +77,7 @@ function requireExactKeys(value: unknown, keys: readonly string[], path: string)
 
   const actualKeys = Reflect.ownKeys(value)
 
-  if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${path} has missing or unrecognized fields`)
   }
 
@@ -83,7 +85,7 @@ function requireExactKeys(value: unknown, keys: readonly string[], path: string)
 }
 
 function requireSafeInteger(value: unknown, path: string, unit: "count" | "microsecond"): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${path} must be a non-negative safe integer ${unit} value`)
   }
 
@@ -194,7 +196,7 @@ export function validateTimingTable(candidate: unknown): asserts candidate is Ti
 
 /** Loads the canonical immutable table for a known revision, or fails closed. */
 export function loadTimingTable(revision: unknown): TimingTable {
-  if (typeof revision !== "string") {
+  if (!isString(revision)) {
     throw new TypeError("Timing-table revision must be a string")
   }
 

@@ -1,4 +1,6 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, task, tasks } from "@trigger.dev/sdk"
+import { isNumber } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { legalDiscoveryRunStatusSchema as triggerRunStatusSchema } from "../../ingestion/regulations/discovery-recovery.js"
@@ -8,11 +10,11 @@ import {
 } from "../../ingestion/regulations/preparation-run-recovery.js"
 
 function httpStatus(error: unknown) {
-  if (typeof error !== "object" || error === null || !("status" in error)) {
+  if (!isDataObject(error) || !("status" in error)) {
     return undefined
   }
 
-  return typeof error.status === "number" ? error.status : undefined
+  return isNumber(error.status) ? error.status : undefined
 }
 
 export const regulatoryPreparationRecovery = task({

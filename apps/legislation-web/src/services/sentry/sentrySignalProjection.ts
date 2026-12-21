@@ -1,4 +1,5 @@
 import type { Breadcrumb, ErrorEvent, Event, SpanJSON, TransactionEvent } from "@sentry/core"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { researchToolMeasurementSchema } from "../../modules/conversations/researchMeasurement"
 import {
@@ -37,7 +38,7 @@ const list = (value: unknown, maximum: number) => (Array.isArray(value) ? value.
 export function projectSentryBreadcrumb(value: unknown, policy: SentryPayloadPolicy): Breadcrumb | null {
   const crumb = payloadRecord(value)
 
-  if (typeof crumb.message !== "string" || !isTelemetryEventName(crumb.message)) {
+  if (!isString(crumb.message) || !isTelemetryEventName(crumb.message)) {
     return null
   }
 
@@ -167,7 +168,7 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
       type: "transaction",
       transaction: safeSpanName(
         event.transaction,
-        typeof event.transaction === "string"
+        isString(event.transaction)
           ? resolveTelemetryRoute(event.transaction.replace(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /u, ""))
               .route_template
           : "/_unmatched"

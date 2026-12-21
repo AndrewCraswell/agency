@@ -1,4 +1,6 @@
+import { isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
+import { isDataObject } from "./input.js"
 /**
  * RC-05 through RC-10 authoritative reducer for the application-owned bout workflow.
  *
@@ -138,30 +140,30 @@ const MAX_RETAINED_REVERSIBLE_SNAPSHOTS = 256
 const IDENTIFIER_MAX = 96
 
 function isIdentifier(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= IDENTIFIER_MAX && value === value.trim()
+  return isString(value) && value.length > 0 && value.length <= IDENTIFIER_MAX && value === value.trim()
 }
 
 /** Verifies descriptors before any untrusted scoring-core field is read. */
 function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
 
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
 
-    return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
+    return isString(key) && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
 
 function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
-  return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
+  return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
 }
 
 function isNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -196,7 +198,7 @@ function copySnapshot(snapshot: BoutWorkflowSnapshot): BoutWorkflowSnapshot {
 }
 
 function freeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+  if (!isDataObject(value) || Object.isFrozen(value)) {
     return value
   }
 

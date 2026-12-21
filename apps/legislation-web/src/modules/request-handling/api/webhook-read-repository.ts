@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { isRfc3339Timestamp } from "./canonical-projection"
 import { SubscriptionRepositoryError } from "./subscription-repository"
 import type { RepositoryPage, SubscriptionEventType, SubscriptionOwner, Webhook, WebhookStatus } from "./subscriptions"
@@ -366,20 +368,17 @@ function decodeCursor(
 }
 
 function isWebhookCursor(value: unknown): value is WebhookCursor {
-  if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string" || typeof value.timestamp !== "string") {
+  if (!isRecord(value) || value.version !== 1 || !isString(value.id) || !isString(value.timestamp)) {
     return false
   }
 
-  if (typeof value.filterFingerprint !== "string" || !isRecord(value.owner)) {
+  if (!isString(value.filterFingerprint) || !isRecord(value.owner)) {
     return false
   }
 
-  return (
-    typeof value.owner.userId === "string" &&
-    (typeof value.owner.organizationId === "string" || value.owner.organizationId === null)
-  )
+  return isString(value.owner.userId) && (isString(value.owner.organizationId) || value.owner.organizationId === null)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }

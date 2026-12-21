@@ -1,4 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { CanonicalProjectionError } from "./canonical-projection"
 
 // SQLSTATE 53100/53200 cover bounded production resource exhaustion (including
@@ -53,7 +55,7 @@ function isTransientDatabaseError(error: unknown): boolean {
   let current: unknown = error
 
   for (let depth = 0; depth < 4; depth += 1) {
-    if (typeof current !== "object" || current === null) {
+    if (!isDataObject(current)) {
       return false
     }
 
@@ -64,13 +66,13 @@ function isTransientDatabaseError(error: unknown): boolean {
     seen.add(current)
     const code = Reflect.get(current, "code")
 
-    if (typeof code === "string" && transientDatabaseErrorCodes.has(code.toUpperCase())) {
+    if (isString(code) && transientDatabaseErrorCodes.has(code.toUpperCase())) {
       return true
     }
 
     const message = Reflect.get(current, "message")
 
-    if (typeof message === "string" && transientDatabaseErrorMessages.has(message)) {
+    if (isString(message) && transientDatabaseErrorMessages.has(message)) {
       return true
     }
 

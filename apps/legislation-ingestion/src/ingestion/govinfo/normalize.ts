@@ -7,17 +7,19 @@ import {
   personId
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { XMLParser } from "fast-xml-parser"
 import { z } from "zod"
 import { outgoingRelationProvenance } from "../relation-provenance.js"
 
 const collection = <T extends z.ZodType>(item: T) =>
   z.preprocess((value) => {
-    if (typeof value === "string") {
+    if (isString(value)) {
       return undefined
     }
 
-    if (typeof value !== "object" || value === null || !("item" in value) || !Array.isArray(value.item)) {
+    if (!isDataObject(value) || !("item" in value) || !Array.isArray(value.item)) {
       return value
     }
 
@@ -32,12 +34,12 @@ const collection = <T extends z.ZodType>(item: T) =>
   }, z.object({ item: z.array(item).default([]) }).optional())
 
 const optionalString = z.preprocess(
-  (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
+  (value) => (isString(value) && value.trim().length === 0 ? undefined : value),
   z.string().optional()
 )
 
 const optionalNonemptyString = z.preprocess(
-  (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
+  (value) => (isString(value) && value.trim().length === 0 ? undefined : value),
   z.string().min(1).optional()
 )
 
@@ -66,7 +68,7 @@ const relationshipDetailsSchema = z.union([
 ])
 
 function normalizeBillFieldNames(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return value
   }
 
@@ -95,7 +97,7 @@ const textVersionSchema = z
   .object({
     date: optionalString,
     formats: z.preprocess(
-      (value) => (typeof value === "string" ? undefined : value),
+      (value) => (isString(value) ? undefined : value),
       collection(z.object({ url: z.url() }).passthrough())
     ),
     type: z.string().min(1)
@@ -118,7 +120,7 @@ const billStatusSchema = z
             number: z.coerce.string(),
             originChamber: z.string().optional(),
             policyArea: z.preprocess(
-              (value) => (typeof value === "string" ? undefined : value),
+              (value) => (isString(value) ? undefined : value),
               z.object({ name: z.string() }).optional()
             ),
             relatedBills: collection(relatedBillSchema),
@@ -137,7 +139,7 @@ const billStatusSchema = z
 
 const parser = new XMLParser({
   ignoreAttributes: false,
-  isArray: (_name, jPath) => typeof jPath === "string" && jPath.endsWith(".item"),
+  isArray: (_name, jPath) => isString(jPath) && jPath.endsWith(".item"),
   parseTagValue: false,
   removeNSPrefix: true,
   trimValues: true
@@ -190,14 +192,13 @@ function classification(type: string): string[] {
 }
 
 function relationType(value: z.infer<typeof relationshipDetailsSchema> | undefined): string {
-  const normalized =
-    typeof value === "string"
-      ? value.toLowerCase()
-      : (value?.item
-          .map((detail) => detail.type)
-          .filter((type): type is string => type !== undefined)
-          .join(" ")
-          .toLowerCase() ?? "")
+  const normalized = isString(value)
+    ? value.toLowerCase()
+    : (value?.item
+        .map((detail) => detail.type)
+        .filter((type): type is string => type !== undefined)
+        .join(" ")
+        .toLowerCase() ?? "")
 
   return normalized.includes("companion") ? "companion" : "related"
 }

@@ -1,5 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const fixtureUrl = new URL("../../../fixtures/transport-frame-golden.json", import.meta.url)
 const codecUrl = new URL("../../../dist/transport-frame.js", import.meta.url)
 const outputUrl = new URL("../generated/stm32_transport_golden_frames.h", import.meta.url)
@@ -21,13 +26,13 @@ function bytes(values) {
 }
 
 function cString(value) {
-  assert(typeof value === "string" && /^[a-z0-9-]+$/.test(value), "Fixture name must be lowercase ASCII")
+  assert(isTextValue(value) && /^[a-z0-9-]+$/.test(value), "Fixture name must be lowercase ASCII")
 
   return JSON.stringify(value)
 }
 
 function hexBytes(value) {
-  assert(typeof value === "string" && /^[0-9a-f]*$/i.test(value), "Encoded frame must be hex")
+  assert(isTextValue(value) && /^[0-9a-f]*$/i.test(value), "Encoded frame must be hex")
   assert(value.length % 2 === 0, "Encoded frame hex must contain complete bytes")
 
   return new Uint8Array(Buffer.from(value, "hex"))
@@ -62,7 +67,10 @@ function messageTypeValue(messageType) {
 const artifact = JSON.parse(readFileSync(fixtureUrl, "utf8"))
 const { encodeTransportFrame } = await import(codecUrl.href)
 
-assert(artifact && typeof artifact === "object" && !Array.isArray(artifact), "Fixture root must be an object")
+assert(
+  artifact && Object(artifact) === artifact && !(artifact instanceof Function) && !Array.isArray(artifact),
+  "Fixture root must be an object"
+)
 
 assert(Object.keys(artifact).length === 1 && Object.hasOwn(artifact, "fixtures"), "Fixture root has unknown fields")
 
@@ -71,7 +79,10 @@ assert(Array.isArray(artifact.fixtures) && artifact.fixtures.length > 0, "Fixtur
 const fixtureNames = new Set()
 
 const rows = artifact.fixtures.map((fixture, index) => {
-  assert(fixture && typeof fixture === "object" && !Array.isArray(fixture), "Fixture must be an object")
+  assert(
+    fixture && Object(fixture) === fixture && !(fixture instanceof Function) && !Array.isArray(fixture),
+    "Fixture must be an object"
+  )
   assert(
     Object.keys(fixture).length === 6 &&
       ["name", "receiver", "messageType", "payloadHex", "sequence", "encodedHex"].every((field) =>
@@ -82,7 +93,7 @@ const rows = artifact.fixtures.map((fixture, index) => {
   cString(fixture.name)
   assert(!fixtureNames.has(fixture.name), "Fixture names must be unique")
   fixtureNames.add(fixture.name)
-  assert(typeof fixture.payloadHex === "string" && /^[0-9a-f]*$/i.test(fixture.payloadHex), "Payload must be hex")
+  assert(isTextValue(fixture.payloadHex) && /^[0-9a-f]*$/i.test(fixture.payloadHex), "Payload must be hex")
   assert(fixture.payloadHex.length % 2 === 0, "Payload hex must contain complete bytes")
   assert(
     Number.isInteger(fixture.sequence) && fixture.sequence >= 0 && fixture.sequence <= 0xffff_ffff,

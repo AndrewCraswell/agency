@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { RetryingHttpClient } from "../http-client.js"
 
@@ -328,9 +329,7 @@ export class CongressClient {
       committees,
       cosponsors,
       relatedBills,
-      subjects: subjects.map((subject) =>
-        typeof subject === "object" && subject !== null && "name" in subject ? subject.name : subject
-      ),
+      subjects: subjects.map((subject) => (isDataObject(subject) && "name" in subject ? subject.name : subject)),
       summaries,
       textVersions
     }

@@ -1,4 +1,6 @@
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
 import { close, createLegislationServer } from "../test-http-server"
 import type { AmendmentSearchApi } from "./amendment-search"
@@ -51,7 +53,7 @@ function canonical(id: string): Record<string, unknown> {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function billSummary(id: string): Record<string, unknown> {
@@ -414,7 +416,7 @@ function fakeFetch() {
     }
 
     if (url.pathname === "/api/votes/batch" && init?.method === "POST") {
-      const parsed = typeof init.body === "string" ? JSON.parse(init.body) : undefined
+      const parsed = isString(init.body) ? JSON.parse(init.body) : undefined
       const ids = isRecord(parsed) && Array.isArray(parsed.ids) ? parsed.ids : []
 
       return jsonResponse(
@@ -467,7 +469,7 @@ function fakeFetch() {
     if (
       init?.method === "POST" &&
       url.pathname === "/api/search/bills" &&
-      typeof init.body === "string" &&
+      isString(init.body) &&
       init.body.length > 1_048_576
     ) {
       return jsonResponse(
@@ -1448,7 +1450,7 @@ describe("local API smoke harness", () => {
     const { fetchImpl } = fakeFetch()
 
     const malformed = mutateJson(fetchImpl, "/api/__smoke_unknown__", (body) => {
-      if (typeof body !== "object" || body === null || !("error" in body)) {
+      if (!isDataObject(body) || !("error" in body)) {
         return body
       }
 
@@ -1521,7 +1523,7 @@ describe("local API smoke harness", () => {
     const { fetchImpl } = fakeFetch()
 
     const malformed = mutateJson(fetchImpl, "/health", (body) => {
-      if (typeof body !== "object" || body === null) {
+      if (!isDataObject(body)) {
         return body
       }
 
@@ -1540,7 +1542,7 @@ describe("local API smoke harness", () => {
     const { fetchImpl } = fakeFetch()
 
     const malformed = mutateJson(fetchImpl, "/ready", (body) => {
-      if (typeof body !== "object" || body === null) {
+      if (!isDataObject(body)) {
         return body
       }
 
@@ -1727,7 +1729,7 @@ describe("local API smoke harness", () => {
         if (headers.get("if-match") === "revision:create") {
           const body = JSON.parse(String(init.body)) as { name?: unknown }
 
-          if (typeof body.name === "string" && body.name.endsWith("updated")) {
+          if (isString(body.name) && body.name.endsWith("updated")) {
             if (malformedPatch) {
               return resource(subscription(), url.pathname, correlationId)
             }

@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { Fragment, useState } from "react"
 import { useNavigation } from "react-router"
 import type { KeywordImportOverview, KeywordImportSummary } from "../persistence/keyword-repository.server"
@@ -391,7 +392,7 @@ export function SettingsPage({
   // Which control the merchant just pressed, and nothing while the page is idle. Progress belongs to the control that
   // started the work: a spinner on every button, or a sync badge reading "Syncing" because a market was saved,
   // describes work that is not happening.
-  const runningIntent = isBusy && typeof submittedIntent === "string" ? submittedIntent : null
+  const runningIntent = isBusy && isString(submittedIntent) ? submittedIntent : null
   const actionMessage = getActionMessage(actionResult)
   const syncBadge = getSyncBadge(syncStatus, contentDrift, runningIntent === "sync")
   const readiness = formatReadiness(activeResourceCount, embeddedResourceCount)

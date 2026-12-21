@@ -8,7 +8,9 @@ import {
   organizations
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 
 const DEFAULT_LIMIT = 20
@@ -516,16 +518,15 @@ function decodeCursor(value: string | undefined, scope: MeetingCursorScope): Mee
 
 function isCursor(value: unknown): value is MeetingCursor {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isDataObject(value) &&
     !Array.isArray(value) &&
     Reflect.get(value, "version") === 1 &&
-    typeof Reflect.get(value, "id") === "string" &&
-    typeof Reflect.get(value, "sortValue") === "string" &&
+    isString(Reflect.get(value, "id")) &&
+    isString(Reflect.get(value, "sortValue")) &&
     Number.isSafeInteger(Reflect.get(value, "sourceSequence")) &&
     (Reflect.get(value, "sourceSequence") as number) >= 0 &&
     !Number.isNaN(new Date(Reflect.get(value, "sortValue") as string).valueOf()) &&
-    typeof Reflect.get(value, "scope") === "object"
+    (Reflect.get(value, "scope") === null || isDataObject(Reflect.get(value, "scope")))
   )
 }
 

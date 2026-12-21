@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto"
 import type { LookupAddress } from "node:dns"
 import { request as httpsRequest } from "node:https"
+import { isDataObject } from "@repo/legislation-core/input"
 import { signWebhookPayload, type ApprovedWebhookDestination } from "./webhook-security"
 
 export type WebhookVerificationAttempt = Readonly<{
@@ -79,8 +80,7 @@ export function createPinnedWebhookVerificationTransport(
 
 function isExactChallengeResponse(value: unknown, challenge: string): boolean {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isDataObject(value) &&
     !Array.isArray(value) &&
     Object.keys(value).length === 1 &&
     (value as Record<string, unknown>).challenge === challenge

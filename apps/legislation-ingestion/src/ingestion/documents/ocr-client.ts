@@ -1,4 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber, isString } from "es-toolkit"
 import { createLazyAzureCredential } from "../azure-credential.js"
 import type { OcrPageSpan } from "./ocr-page-mapping.js"
 
@@ -127,7 +129,7 @@ export class AzureDocumentIntelligenceClient implements OcrClient {
 
       const body: unknown = await resultResponse.json()
 
-      if (!isRecord(body) || typeof body.status !== "string") {
+      if (!isRecord(body) || !isString(body.status)) {
         throw new AzureDocumentIntelligenceError("Azure Document Intelligence returned an invalid result", {
           retryable: true
         })
@@ -143,7 +145,7 @@ export class AzureDocumentIntelligenceClient implements OcrClient {
 
       const content = body.analyzeResult.content
 
-      if (typeof content !== "string") {
+      if (!isString(content)) {
         throw new AzureDocumentIntelligenceError("Azure Document Intelligence returned an invalid content field", {
           retryable: true
         })
@@ -224,8 +226,8 @@ function providerFailureMessage(value: Record<string, unknown>): string {
         continue
       }
 
-      const code = typeof current.code === "string" ? current.code.slice(0, 100) : ""
-      const message = typeof current.message === "string" ? current.message.slice(0, 400) : ""
+      const code = isString(current.code) ? current.code.slice(0, 100) : ""
+      const message = isString(current.message) ? current.message.slice(0, 400) : ""
 
       if (code || message) {
         details.push(`${code ? `[${code}] ` : ""}${message}`.trim())
@@ -249,7 +251,7 @@ function providerFailureMessage(value: Record<string, unknown>): string {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 type PageSpanParseResult =
@@ -293,11 +295,11 @@ function parsePageSpans(value: unknown, content: string): PageSpanParseResult {
       const offset = span.offset
       const length = span.length
 
-      if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0) {
+      if (!isNumber(offset) || !Number.isSafeInteger(offset) || offset < 0) {
         return { issue: `${spanLabel} has an invalid offset`, ok: false }
       }
 
-      if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      if (!isNumber(length) || !Number.isSafeInteger(length) || length < 0) {
         return { issue: `${spanLabel} has an invalid length`, ok: false }
       }
 

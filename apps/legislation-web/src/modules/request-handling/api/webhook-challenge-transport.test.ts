@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import { createPinnedWebhookVerificationTransport } from "./webhook-challenge-transport"
 import { resolvePublicWebhookUrl } from "./webhook-security"
@@ -70,13 +72,13 @@ describe("pinned webhook verification transport", () => {
 function challengeFromBody(body: string): string {
   const parsed: unknown = JSON.parse(body)
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isDataObject(parsed) || Array.isArray(parsed)) {
     throw new Error("Expected a verification challenge object")
   }
 
   const challenge = Reflect.get(parsed, "challenge")
 
-  if (typeof challenge !== "string") {
+  if (!isString(challenge)) {
     throw new Error("Expected a string verification challenge")
   }
 

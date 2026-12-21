@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Shared legislation contracts, persistence primitives and client capabilities.",
   "exports": {
+    "./input": "./src/input.ts",
     "./concurrency/map-concurrent": "./src/concurrency/map-concurrent.ts",
     "./domain/bill-action-timestamp": "./src/domain/bill-action-timestamp.ts",
     "./domain/bill-action": "./src/domain/bill-action.ts",
@@ -105,6 +106,7 @@
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
     "drizzle-orm": "^0.45.2",
+    "es-toolkit": "1.53.0",
     "jose": "^6.2.8",
     "pg": "^8.22.0",
     "tiktoken": "1.0.22",

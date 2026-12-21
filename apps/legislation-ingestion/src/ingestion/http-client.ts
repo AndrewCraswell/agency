@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { DeferredIngestionError } from "./deferred.js"
 
 export interface RetryingHttpClientOptions {
@@ -434,15 +436,15 @@ async function boundedServerErrorDetail(response: Response): Promise<string | un
   try {
     const value: unknown = JSON.parse(await response.clone().text())
 
-    if (typeof value !== "object" || value === null) {
+    if (!isDataObject(value)) {
       return undefined
     }
 
     const candidate = Object.entries(value).find(
-      ([key, candidateValue]) => ["error", "detail", "message"].includes(key) && typeof candidateValue === "string"
+      ([key, candidateValue]) => ["error", "detail", "message"].includes(key) && isString(candidateValue)
     )
 
-    if (candidate === undefined || typeof candidate[1] !== "string") {
+    if (candidate === undefined || !isString(candidate[1])) {
       return undefined
     }
 

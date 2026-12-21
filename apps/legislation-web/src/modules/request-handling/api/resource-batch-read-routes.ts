@@ -1,4 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import {
   assertAllowedQueryParameters,
   correlationId,
@@ -156,7 +158,7 @@ function parseRequestItem(value: unknown, index: number): ResourceBatchRequestIt
     throw new LegislationError("invalid_request", `items[${index}].type is not supported`)
   }
 
-  if (typeof value.id !== "string") {
+  if (!isString(value.id)) {
     throw new LegislationError("invalid_request", `items[${index}].id must be a string`)
   }
 
@@ -173,7 +175,7 @@ function parseRequestItem(value: unknown, index: number): ResourceBatchRequestIt
 }
 
 function matchesRequestedResource(value: unknown, item: ResourceBatchRequestItem): value is CanonicalResource {
-  if (!isRecord(value) || typeof value.id !== "string" || value.id !== item.id) {
+  if (!isRecord(value) || !isString(value.id) || value.id !== item.id) {
     return false
   }
 
@@ -181,15 +183,15 @@ function matchesRequestedResource(value: unknown, item: ResourceBatchRequestItem
 }
 
 function isCanonicalResourceType(value: unknown): value is CanonicalResourceType {
-  return typeof value === "string" && (CANONICAL_RESOURCE_TYPES as readonly string[]).includes(value)
+  return isString(value) && (CANONICAL_RESOURCE_TYPES as readonly string[]).includes(value)
 }
 
 function isResourceType(value: unknown): value is ResourceType {
-  return typeof value === "string" && (RESOURCE_TYPES as readonly string[]).includes(value)
+  return isString(value) && (RESOURCE_TYPES as readonly string[]).includes(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {

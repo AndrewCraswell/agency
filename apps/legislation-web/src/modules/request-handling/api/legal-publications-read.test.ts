@@ -1,6 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
 import { createLegalPublicationsReader } from "./legal-publications-read"
@@ -92,7 +93,7 @@ it("returns exact source agencies and stable keyset continuation", async () => {
     agencies: [{ sourceAgencyId: "fr-agency-406", organizationId: null }]
   })
   expect(page.nextCursor).toBeTruthy()
-  const sql = f.query.mock.calls.find((call) => typeof call[0] === "string" && call[0].includes("CROSS JOIN LATERAL"))
+  const sql = f.query.mock.calls.find((call) => isString(call[0]) && call[0].includes("CROSS JOIN LATERAL"))
   expect(sql?.[1]?.[5]).toBe("fr-agency-406")
   f.catalog([second])
 

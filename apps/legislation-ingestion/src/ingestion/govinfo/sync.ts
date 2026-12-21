@@ -2,6 +2,7 @@ import { resolve } from "node:path"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { and, eq } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import type { LegislationConfig } from "../../config/config.js"
 import { DEFAULT_GOVINFO_BILL_TYPES } from "../backfill/backfill.js"
 import { AzureBlobArtifactStore } from "../documents/artifact-store.js"
@@ -120,7 +121,7 @@ async function readObservedThroughCheckpoint(database: LegislationDatabase, stre
 
   const value = checkpoint?.cursor.observedThrough
 
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return undefined
   }
 

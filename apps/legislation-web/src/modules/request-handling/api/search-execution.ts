@@ -6,6 +6,7 @@ import {
   type EmbeddingSearchTool,
   type RerankRoute
 } from "@repo/legislation-core/embeddings/embedding-routing"
+import { isDataObject } from "@repo/legislation-core/input"
 
 const searchTools = {
   amendment: "search_amendments",
@@ -48,7 +49,7 @@ export function searchExecution(
   const embedding = embeddingRouteFor(route.queryEmbeddingProduct)
 
   const models = rawModels.map((value): SearchModel => {
-    if (typeof value !== "object" || value === null || !("model" in value) || !("purpose" in value)) {
+    if (!isDataObject(value) || !("model" in value) || !("purpose" in value)) {
       throw new LegislationError("unprocessable", "Search model metadata is invalid")
     }
 

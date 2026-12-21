@@ -1,3 +1,4 @@
+import { isNumber, isString } from "es-toolkit"
 /**
  * RC-03 encrypted-IR transport contract.
  *
@@ -6,6 +7,7 @@
  * command, or authorize operational use. A reviewed target crypto adapter is
  * the only future component permitted to invoke the replay transition helper.
  */
+import { isDataObject } from "./input.js"
 import { REMOTE_PRESS_KINDS, type RemotePressKind } from "./remote-control.js"
 
 export const IR_PROTOCOL_ID = "fencing-ir" as const
@@ -166,14 +168,14 @@ const MAX_COUNTER = "00000000ffffffff"
 const RATE_WINDOW_US = 1_000_000
 
 function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
 
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
 
-    return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
+    return isString(key) && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
 
@@ -202,11 +204,11 @@ function isStrictDenseArray(value: unknown): value is readonly unknown[] {
 function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
-  return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
+  return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
 }
 
 function isHex(value: unknown, length: number): value is string {
-  return typeof value === "string" && value.length === length && /^[0-9a-f]+$/u.test(value)
+  return isString(value) && value.length === length && /^[0-9a-f]+$/u.test(value)
 }
 
 function isIdentity(value: unknown): value is string {
@@ -215,7 +217,7 @@ function isIdentity(value: unknown): value is string {
 
 function isBoundedCiphertext(value: unknown): value is string {
   return (
-    typeof value === "string" &&
+    isString(value) &&
     value.length >= 2 &&
     value.length <= IR_COMMAND_CIPHERTEXT_MAX_BYTES * 2 &&
     value.length % 2 === 0 &&
@@ -232,7 +234,7 @@ function isCounter(value: unknown, permitZero: boolean): value is string {
 }
 
 function isEpoch(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 0xffff_ffff
+  return isNumber(value) && Number.isSafeInteger(value) && value > 0 && value <= 0xffff_ffff
 }
 
 function isPressKind(value: unknown): value is RemotePressKind {
@@ -240,7 +242,7 @@ function isPressKind(value: unknown): value is RemotePressKind {
 }
 
 function isNonnegativeSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function compareCounters(left: string, right: string): number {

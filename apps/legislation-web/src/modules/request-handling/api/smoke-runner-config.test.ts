@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import { runApiSmoke } from "./smoke-harness"
 import { formatSmokeProcessOutput } from "./smoke-process-diagnostics"
@@ -116,7 +117,7 @@ describe("smoke runner configuration", () => {
       }
 
       if (url.pathname === "/api/search/bills") {
-        if (typeof init?.body === "string" && init.body.length > 1_048_576) {
+        if (isString(init?.body) && init.body.length > 1_048_576) {
           return new Response(
             JSON.stringify({
               error: {
@@ -130,7 +131,7 @@ describe("smoke runner configuration", () => {
           )
         }
 
-        if (typeof init?.body === "string") {
+        if (isString(init?.body)) {
           searchQueries.push(String((JSON.parse(init.body) as Record<string, unknown>).query))
         }
 
@@ -186,7 +187,7 @@ describe("smoke runner configuration", () => {
       }
 
       if (url.pathname === "/api/search/supporting-materials") {
-        if (typeof init?.body === "string") {
+        if (isString(init?.body)) {
           searchQueries.push(String((JSON.parse(init.body) as Record<string, unknown>).query))
         }
 

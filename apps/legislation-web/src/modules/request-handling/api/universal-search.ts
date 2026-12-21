@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import {
   apiSearchPage,
@@ -391,11 +393,10 @@ function encodeCursor(offset: number, scope: string): string {
 
 function isCursor(value: unknown): value is Cursor {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isDataObject(value) &&
     !Array.isArray(value) &&
     Reflect.get(value, "version") === 1 &&
-    typeof Reflect.get(value, "scope") === "string" &&
+    isString(Reflect.get(value, "scope")) &&
     Number.isSafeInteger(Reflect.get(value, "offset")) &&
     (Reflect.get(value, "offset") as number) >= 0
   )

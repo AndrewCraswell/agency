@@ -1,5 +1,7 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { readResultPage, researchResultByteLimit } from "@repo/legislation-core/research/result-pages"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { ResearchFailure, type ResearchFailureCode, type ResearchRecovery } from "./researchFailure"
 
@@ -24,13 +26,13 @@ const maximumSelections = 1600
 const maximumRecoveryBytes = 32768
 
 function documentSelection(name: string, input: Input): DocumentSelection | undefined {
-  const billId = typeof input.billId === "string" ? input.billId : undefined
+  const billId = isString(input.billId) ? input.billId : undefined
 
   if (name === "get_bill_text" || name === "get_document_sections") {
     return {
-      ids: typeof input.documentId === "string" ? [input.documentId] : [],
-      billId: name === "get_bill_text" && typeof input.id === "string" ? input.id : undefined,
-      versionCode: typeof input.versionCode === "string" ? input.versionCode : undefined
+      ids: isString(input.documentId) ? [input.documentId] : [],
+      billId: name === "get_bill_text" && isString(input.id) ? input.id : undefined,
+      versionCode: isString(input.versionCode) ? input.versionCode : undefined
     }
   }
 
@@ -39,7 +41,7 @@ function documentSelection(name: string, input: Input): DocumentSelection | unde
   }
 
   if (name === "read_record_collection" && input.collection === "document-sections") {
-    return { ids: typeof input.recordId === "string" ? [input.recordId] : [] }
+    return { ids: isString(input.recordId) ? [input.recordId] : [] }
   }
 
   return undefined
@@ -60,7 +62,7 @@ function matchesContinuation(name: string, input: Input) {
 }
 
 function suppliedCursors(input: Input) {
-  return (["cursor", "childCursor"] as const).filter((field) => typeof input[field] === "string")
+  return (["cursor", "childCursor"] as const).filter((field) => isString(input[field]))
 }
 
 export function createResearchSelections() {
@@ -72,13 +74,10 @@ export function createResearchSelections() {
     const nextCursors = new Map(cursors)
     const nextDocuments = new Map(documents)
 
-    if (consumed && typeof consumed.input.cursor === "string") {
+    if (consumed && isString(consumed.input.cursor)) {
       const page = readResultPage(consumed.tool, consumed.input)
 
-      if (
-        page.fragment ||
-        (typeof page.input.cursor === "string" && page.input.cursor.startsWith("research-evidence:"))
-      ) {
+      if (page.fragment || (isString(page.input.cursor) && page.input.cursor.startsWith("research-evidence:"))) {
         nextCursors.delete(consumed.input.cursor)
       }
     }
@@ -88,14 +87,14 @@ export function createResearchSelections() {
         for (const item of value) {
           visit(item, parent)
         }
-      } else if (value !== null && typeof value === "object") {
+      } else if (isDataObject(value)) {
         const record = z.record(z.string(), z.unknown()).parse(value)
         let id: string | undefined
 
-        if (typeof record.documentId === "string") {
+        if (isString(record.documentId)) {
           id = record.documentId
         } else if (
-          typeof record.id === "string" &&
+          isString(record.id) &&
           (parent === "document" || parent === "documents" || /(^document:|:document:)/.test(record.id))
         ) {
           id = record.id
@@ -124,7 +123,7 @@ export function createResearchSelections() {
         }
 
         for (const [key, item] of Object.entries(record)) {
-          if ((key === "nextCursor" || key === "nextChildCursor") && typeof item === "string" && item.length > 0) {
+          if ((key === "nextCursor" || key === "nextChildCursor") && isString(item) && item.length > 0) {
             nextCursors.set(item, key === "nextCursor" ? "cursor" : "childCursor")
           } else {
             visit(item, key)
@@ -220,7 +219,7 @@ export function createResearchSelections() {
       )
 
       const supplied = field ? input[field] : undefined
-      const knownField = typeof supplied === "string" ? cursors.get(supplied) : undefined
+      const knownField = isString(supplied) ? cursors.get(supplied) : undefined
 
       const candidates = [...cursors].filter(
         ([value, candidateField]) =>

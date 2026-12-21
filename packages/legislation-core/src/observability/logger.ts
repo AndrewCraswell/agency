@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isPrimitive, isBoolean, isFunction, isNumber, isString, isSymbol } from "es-toolkit"
 const levelPriority = {
   debug: 10,
   error: 40,
@@ -16,7 +18,7 @@ function sanitizeValue(value: unknown, key: string): unknown {
     return "[REDACTED]"
   }
 
-  if (typeof value === "string") {
+  if (isString(value)) {
     return value
       .replaceAll(/Bearer\s+[^\s]+/gi, "Bearer [REDACTED]")
       .replaceAll(/(postgres(?:ql)?:\/\/[^:\s/]+:)[^@\s]+@/gi, "$1[REDACTED]@")
@@ -27,7 +29,7 @@ function sanitizeValue(value: unknown, key: string): unknown {
     return value.slice(0, 100).map((item) => sanitizeValue(item, key))
   }
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([childKey, child]) => [childKey, sanitizeValue(child, childKey)])
     )
@@ -63,7 +65,7 @@ export function errorContext(error: unknown): LogContext {
     }
   }
 
-  return { errorType: typeof error }
+  return { errorType: errorKind(error) }
 }
 
 function errorCauseContext(cause: unknown): LogContext {
@@ -74,7 +76,7 @@ function errorCauseContext(cause: unknown): LogContext {
     }
   }
 
-  return cause === undefined ? {} : { causeType: typeof cause }
+  return cause === undefined ? {} : { causeType: errorKind(cause) }
 }
 
 export function createLogger(options: LoggerOptions): Logger {
@@ -103,4 +105,15 @@ export function createLogger(options: LoggerOptions): Logger {
     info: (message, context) => log("info", message, context),
     warn: (message, context) => log("warn", message, context)
   }
+}
+
+function errorKind(cause: unknown) {
+  if (cause === undefined) return "undefined"
+  if (isString(cause)) return "string"
+  if (isNumber(cause)) return "number"
+  if (isBoolean(cause)) return "boolean"
+  if (isFunction(cause)) return "function"
+  if (isSymbol(cause)) return "symbol"
+  if (cause !== null && isPrimitive(cause)) return "bigint"
+  return "object"
 }

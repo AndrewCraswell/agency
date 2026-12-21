@@ -1,7 +1,9 @@
 import { propagateAttributes, startActiveObservation } from "@langfuse/tracing"
 import { context, trace } from "@opentelemetry/api"
+import { isDataObject } from "@repo/legislation-core/input"
 import { getActiveSpan, getIsolationScope, withIsolationScope } from "@sentry/core"
 import type { TextStreamPart, ToolSet } from "ai"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { diagnosticBreadcrumb } from "../../services/sentry/diagnosticBreadcrumb"
 import { currentTelemetryCorrelation, linkTelemetryTraces } from "../../services/sentry/requestTelemetry"
 import type { TelemetryCorrelation } from "../../services/sentry/telemetryCorrelation"
@@ -142,13 +144,11 @@ export function observeChatResponse(options: {
 
   const redacted = redactCredentials(options.metadata)
 
-  const redactedMetadata = Object.fromEntries(
-    Object.entries(typeof redacted === "object" && redacted !== null ? redacted : {})
-  )
+  const redactedMetadata = Object.fromEntries(Object.entries(isDataObject(redacted) ? redacted : {}))
 
   const metadata = Object.fromEntries(
     Object.entries(redactedMetadata).flatMap(([key, value]) => {
-      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+      if (!isString(value) && !isNumber(value) && !isBoolean(value)) {
         return []
       }
 

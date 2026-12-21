@@ -2,6 +2,7 @@ import {
   isOrganizationMembershipEndReason,
   type OrganizationMembershipEndReason
 } from "@repo/legislation-core/domain/membership"
+import { isString } from "es-toolkit"
 
 export type DateValue = Date | string
 
@@ -1633,7 +1634,7 @@ function requiredIsoDate(value: DateValue, label: string): string {
 }
 
 export function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return false
   }
 
@@ -1665,7 +1666,7 @@ function isoTimestamp(value: DateValue | null, label: string): string | null {
 }
 
 export function isRfc3339Timestamp(value: unknown): value is string {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return false
   }
 

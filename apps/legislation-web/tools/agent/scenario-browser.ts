@@ -224,10 +224,14 @@ export async function scenarioBrowser(
     } catch (error) {
       options.signal?.throwIfAborted()
 
-      const reason =
-        error !== null && typeof error === "object" && "message" in error ? String(error.message) : String(error)
+      // The host serializes this function, so recovery must also handle errors from another realm without imports.
+      const isErrorObject = (cause: unknown): cause is object => {
+        return Object(cause) === cause
+      }
 
-      const name = error !== null && typeof error === "object" && "name" in error ? String(error.name) : ""
+      const reason = isErrorObject(error) && "message" in error ? String(error.message) : String(error)
+
+      const name = isErrorObject(error) && "name" in error ? String(error.name) : ""
       const uncertain = operation.action === "submit" && dispatchAttempted
       await options.onRecovery?.({ action: operation.action, reason, submissionUncertain: uncertain })
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { ingestionLocks, ingestionRuns, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { and, eq, lt, lte, sql } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import { isDeferredIngestionError } from "./deferred.js"
 import { ingestionErrorSummary } from "./errors.js"
 import { createJobCounts, ingestionFailureSummary } from "./job-result.js"
@@ -100,7 +101,7 @@ export function ingestionLeaseHandoffAt(expiresAt: unknown, now = new Date()): D
 
   if (expiresAt instanceof Date) {
     parsed = expiresAt
-  } else if (typeof expiresAt === "string" || typeof expiresAt === "number") {
+  } else if (isString(expiresAt) || isNumber(expiresAt)) {
     parsed = new Date(expiresAt)
   }
 

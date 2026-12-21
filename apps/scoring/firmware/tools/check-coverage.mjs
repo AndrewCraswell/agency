@@ -3,6 +3,11 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
 import { dirname, extname, join, normalize, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const firmwareRoot = resolve(scriptDirectory, "..")
 const scoringRoot = resolve(firmwareRoot, "..")
@@ -209,7 +214,7 @@ function collectFirstPartySources(directory, output = []) {
 }
 
 export function metricPercent(metric) {
-  if (!metric || typeof metric.count !== "number" || typeof metric.covered !== "number") {
+  if (!metric || !Number.isFinite(metric.count) || !Number.isFinite(metric.covered)) {
     throw new Error("Coverage metric is missing")
   }
 
@@ -233,7 +238,7 @@ export function summarizeCoverageExport(coverageExport) {
     }
 
     for (const file of dataSet.files) {
-      if (typeof file.filename !== "string" || !file.summary) {
+      if (!isTextValue(file.filename) || !file.summary) {
         throw new Error("llvm-cov export file is malformed")
       }
 
@@ -355,7 +360,10 @@ function run() {
     const measurement = measurements.get(normalize(resolve(source)))
 
     if (measurement) {
-      process.stdout.write((`${relative(scoringRoot, source)} lines=${measurement.lines.toFixed(2)} functions=${measurement.functions.toFixed(2)} branches=${measurement.branches.toFixed(2)}`) + "\n")
+      process.stdout.write(
+        `${relative(scoringRoot, source)} lines=${measurement.lines.toFixed(2)} functions=${measurement.functions.toFixed(2)} branches=${measurement.branches.toFixed(2)}` +
+          "\n"
+      )
     }
   }
 
@@ -363,7 +371,7 @@ function run() {
     throw new Error(`C/C++ coverage gate failed:\n${failures.join("\n")}`)
   }
 
-  process.stdout.write(("C/C++ coverage gate passed") + "\n")
+  process.stdout.write("C/C++ coverage gate passed" + "\n")
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

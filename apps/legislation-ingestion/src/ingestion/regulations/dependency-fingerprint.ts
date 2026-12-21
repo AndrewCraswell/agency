@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { parseDocument } from "yaml"
@@ -27,7 +28,7 @@ function sorted(value: unknown): unknown {
     return value.map(sorted)
   }
 
-  if (value !== null && typeof value === "object") {
+  if (isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([a], [b]) => a.localeCompare(b))

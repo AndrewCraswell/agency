@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/coverage.js"
 
@@ -159,7 +160,7 @@ export function createSenateSynchronizationIdentity(congress: number): SenateSyn
 }
 
 export function parseSynchronizationIdentity(value: unknown): SynchronizationIdentity {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     throw new SynchronizationIdentityError("Synchronization identity must be a string")
   }
 

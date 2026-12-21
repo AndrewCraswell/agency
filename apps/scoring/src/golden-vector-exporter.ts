@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
   advanceEpeeResistanceScoring,
   createEpeeResistanceScoringState,
   type EpeeResistanceSample
 } from "./epee-resistance.js"
 import { advanceFoilScoring, createFoilScoringState, type FoilSample } from "./foil.js"
+import { isDataObject } from "./input.js"
 import { advanceSabreScoring, createSabreScoringState, type SabreContact, type SabreSample } from "./sabre.js"
 import { generateTimingBoundaryVectors, type TimingBoundarySide, type TimingBoundaryVector } from "./timing-boundary.js"
 import { loadTimingTable, type TimingTable } from "./timing-table.js"
@@ -161,7 +163,7 @@ function sabreSample(atUs: number, side: TimingBoundarySide, contact: SabreConta
 
 /** Derives the immediately pre-boundary sabre sample without copying timing. */
 export function deriveSabreInterruptionAtUs(minimumContactUs: unknown): number {
-  if (typeof minimumContactUs !== "number" || !Number.isSafeInteger(minimumContactUs) || minimumContactUs < 1) {
+  if (!isNumber(minimumContactUs) || !Number.isSafeInteger(minimumContactUs) || minimumContactUs < 1) {
     throw new RangeError("timing-1 sabre minimum contact must permit a pre-boundary sample")
   }
 
@@ -365,11 +367,11 @@ function makeFixture(vector: TimingBoundaryVector, table: TimingTable): GoldenVe
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function canonicalize(value: unknown): unknown {
-  if (value === undefined || typeof value === "function" || typeof value === "symbol" || typeof value === "bigint") {
+  if (value !== null && !isBoolean(value) && !isNumber(value) && !isString(value) && !isDataObject(value)) {
     throw new TypeError("Golden-vector export contains a non-JSON value")
   }
 
@@ -403,7 +405,7 @@ function withoutDigest(value: GoldenVectorExport): Omit<GoldenVectorExport, "dig
 }
 
 function freezeDeep<const Value>(value: Value): Value {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const nested of Object.values(value)) {
       freezeDeep(nested)
     }
@@ -423,7 +425,7 @@ function validateOptions(options: unknown): asserts options is GoldenVectorExpor
   const supportedKeys = ["scenarioStatus", "source", "timingTableRevision"]
 
   if (
-    optionKeys.some((key) => typeof key !== "string" || !supportedKeys.includes(key)) ||
+    optionKeys.some((key) => !isString(key) || !supportedKeys.includes(key)) ||
     optionKeys.length !== new Set(optionKeys).size
   ) {
     throw new TypeError("Golden-vector export options contain an unsupported field")

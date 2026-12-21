@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { isString } from "es-toolkit"
 import { createElement } from "react"
 import { Circuit } from "tscircuit"
 import {
@@ -86,7 +87,7 @@ if (placementErrors.length > 0) {
 
   const examples = Object.values(Object.groupBy(placementErrors, (element) => element.type))
     .flatMap((elements) => elements?.slice(0, 8) ?? [])
-    .map((element) => ("message" in element && typeof element.message === "string" ? element.message : element.type))
+    .map((element) => ("message" in element && isString(element.message) ? element.message : element.type))
     .join("\n")
 
   throw new Error(`PCB placement validation failed (${counts})\n${examples}`)

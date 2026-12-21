@@ -1,5 +1,6 @@
 import { applySpecPatch, pipeJsonRender, type Spec } from "@json-render/core"
 import type { UIMessageChunk } from "ai"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { clarificationRequestSchema } from "./clarification"
 import {
@@ -366,7 +367,7 @@ export function createCompositionStream(
 
     const patch = parsed.data.data.patch
 
-    if (patch.path === "/root" && typeof patch.value === "string") {
+    if (patch.path === "/root" && isString(patch.value)) {
       if (pending?.root === patch.value) {
         reject("Duplicate presentation root.", controller)
 

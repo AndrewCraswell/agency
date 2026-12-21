@@ -2,6 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { billActions, billSponsors, votes, votePositions } from "@repo/legislation-core/database/schema/schema"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { inArray } from "drizzle-orm"
+import { isString } from "es-toolkit"
 
 type SponsorInsert = NonNullable<CanonicalBillAggregate["sponsors"]>[number]
 
@@ -70,9 +71,9 @@ export function persistedVoteId(
   const matches = previous.filter(
     (vote) =>
       vote.id === incoming.id ||
-      (typeof incoming.billId === "string" &&
-        typeof incoming.sourceUrl === "string" &&
-        typeof incoming.sourceId === "string" &&
+      (isString(incoming.billId) &&
+        isString(incoming.sourceUrl) &&
+        isString(incoming.sourceId) &&
         vote.sourceId === incoming.sourceId &&
         vote.billId === incoming.billId &&
         vote.sourceUrl === incoming.sourceUrl)

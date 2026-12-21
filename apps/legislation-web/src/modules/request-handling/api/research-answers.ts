@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { getRequestContext, type RequestIdentity } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isString } from "es-toolkit"
 import { z } from "zod"
 import type { ChatCompletionClient } from "../../../services/openrouter/openrouter-retrieval"
 import { documentSectionReadFromPersistence } from "../../legislation/persistence/queries/document-reads"
@@ -573,14 +575,14 @@ function searchScope(scope: ResearchScope) {
 }
 
 function billMatchesScope(value: unknown, scope: ResearchScope): boolean {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return false
   }
 
   const record = value as Record<string, unknown>
-  const id = typeof record.id === "string" ? record.id : undefined
-  const jurisdictionId = typeof record.jurisdictionId === "string" ? record.jurisdictionId : undefined
-  const sessionId = typeof record.sessionId === "string" ? record.sessionId : undefined
+  const id = isString(record.id) ? record.id : undefined
+  const jurisdictionId = isString(record.jurisdictionId) ? record.jurisdictionId : undefined
+  const sessionId = isString(record.sessionId) ? record.sessionId : undefined
   const updatedAt = record.updatedAt instanceof Date ? record.updatedAt.toISOString() : record.updatedAt
 
   return (
@@ -597,7 +599,7 @@ function matchesTimeRange(value: unknown, from: string | undefined, to: string |
     return true
   }
 
-  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+  if (!isString(value) || Number.isNaN(Date.parse(value))) {
     return false
   }
 
@@ -679,7 +681,7 @@ function citationFromMaterialHit(
 }
 
 function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCitation {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     throw new LegislationError("unprocessable", "Canonical amendment search returned an invalid record")
   }
 
@@ -692,15 +694,15 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
   const sourceUrl = requiredResearchString(record, "sourceUrl")
 
   const title =
-    typeof record.title === "string" && record.title.trim().length > 0
+    isString(record.title) && record.title.trim().length > 0
       ? record.title
       : requiredResearchString(record, "printedIdentifier")
 
   let snippet = title
 
-  if (typeof record.description === "string" && record.description.trim().length > 0) {
+  if (isString(record.description) && record.description.trim().length > 0) {
     snippet = record.description
-  } else if (typeof record.purpose === "string" && record.purpose.trim().length > 0) {
+  } else if (isString(record.purpose) && record.purpose.trim().length > 0) {
     snippet = record.purpose
   }
 
@@ -708,8 +710,8 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
   const source = sources[0]
 
   return {
-    billId: typeof record.billId === "string" ? record.billId : null,
-    documentId: typeof record.documentId === "string" ? record.documentId : null,
+    billId: isString(record.billId) ? record.billId : null,
+    documentId: isString(record.documentId) ? record.documentId : null,
     id: `evidence:amendment:${id}`,
     recordId: id,
     recordType: "amendment",
@@ -725,7 +727,7 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
 function requiredResearchString(record: Readonly<Record<string, unknown>>, name: string): string {
   const value = record[name]
 
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `Canonical amendment search omitted ${name}`)
   }
 
@@ -741,22 +743,22 @@ function researchTimestamp(value: Date | string | null): string | null {
 }
 
 function isResearchSourceDocument(value: unknown): value is SourceDocument & Record<string, unknown> {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return false
   }
 
   const record = value as Record<string, unknown>
 
   return (
-    typeof record.id === "string" &&
-    typeof record.sourceUrl === "string" &&
-    (record.createdAt instanceof Date || typeof record.createdAt === "string") &&
-    (record.updatedAt instanceof Date || typeof record.updatedAt === "string") &&
+    isString(record.id) &&
+    isString(record.sourceUrl) &&
+    (record.createdAt instanceof Date || isString(record.createdAt)) &&
+    (record.updatedAt instanceof Date || isString(record.updatedAt)) &&
     (record.sourceUpdatedAt === undefined ||
       record.sourceUpdatedAt === null ||
       record.sourceUpdatedAt instanceof Date ||
-      typeof record.sourceUpdatedAt === "string") &&
-    (record.upstreamIds === undefined || (typeof record.upstreamIds === "object" && record.upstreamIds !== null))
+      isString(record.sourceUpdatedAt)) &&
+    (record.upstreamIds === undefined || isDataObject(record.upstreamIds))
   )
 }
 
@@ -899,7 +901,7 @@ function validateRetrievedEvidence(
 }
 
 function isResearchSourceReference(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
@@ -910,13 +912,13 @@ function isResearchSourceReference(value: unknown): boolean {
   const isOfficial = Reflect.get(value, "isOfficial")
 
   return (
-    typeof provider === "string" &&
+    isString(provider) &&
     provider.trim().length > 0 &&
-    typeof sourceUrl === "string" &&
+    isString(sourceUrl) &&
     isAbsoluteUrl(sourceUrl) &&
     (sourceUpdatedAt === null || isRfc3339Timestamp(sourceUpdatedAt)) &&
     isRfc3339Timestamp(retrievedAt) &&
-    typeof isOfficial === "boolean"
+    isBoolean(isOfficial)
   )
 }
 

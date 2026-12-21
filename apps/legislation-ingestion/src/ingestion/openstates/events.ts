@@ -10,12 +10,13 @@ import {
   legislativeSessionId,
   organizationId
 } from "@repo/legislation-core/domain/identifiers"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import type { EventAgendaItemSnapshot } from "../../persistence/events.js"
 import { northCarolinaCommitteeIdentifiers } from "./committee-identifiers.js"
 
 const optionalString = z.preprocess(
-  (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
+  (value) => (isString(value) && value.trim().length === 0 ? undefined : value),
   z.string().trim().min(1).optional()
 )
 

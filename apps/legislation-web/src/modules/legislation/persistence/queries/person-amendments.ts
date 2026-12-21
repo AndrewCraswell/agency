@@ -1,7 +1,9 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { amendments } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, isNull, lt, or, sql, type SQL } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import {
   isIsoDate,
   isRfc3339Timestamp,
@@ -252,9 +254,9 @@ function isNullableIsoDate(value: unknown): value is string | null {
 }
 
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0
+  return isString(value) && value.length > 0
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }

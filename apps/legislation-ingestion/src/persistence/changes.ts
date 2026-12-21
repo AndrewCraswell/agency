@@ -13,7 +13,9 @@ import {
   people,
   votes
 } from "@repo/legislation-core/database/schema/schema"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { currentIngestionRunId } from "../ingestion/run-context.js"
 
 export type CanonicalChangeType = "cancel" | "create" | "delete" | "relationship-change" | "reschedule" | "update"
@@ -63,7 +65,7 @@ function canonicalValue(value: unknown): unknown {
     return value.map(canonicalValue)
   }
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .filter((entry) => entry[1] !== undefined)
@@ -127,8 +129,8 @@ function inferredChangeType(
     return "delete"
   }
 
-  const status = typeof after.status === "string" ? after.status.toLowerCase() : undefined
-  const previousStatus = typeof before.status === "string" ? before.status.toLowerCase() : undefined
+  const status = isString(after.status) ? after.status.toLowerCase() : undefined
+  const previousStatus = isString(before.status) ? before.status.toLowerCase() : undefined
 
   if ((status === "cancelled" || status === "canceled") && status !== previousStatus) {
     return "cancel"
@@ -356,7 +358,7 @@ async function captureSource(
 }
 
 function capturedSource(record: SourceRecord | undefined, observedAt: Date): CapturedSource | undefined {
-  if (record === undefined || typeof record.sourceUrl !== "string") {
+  if (record === undefined || !isString(record.sourceUrl)) {
     return undefined
   }
 

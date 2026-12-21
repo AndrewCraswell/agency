@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
+import { isDataObject } from "./input.js"
 import { RULES_ONE_RELEASE, validateRulesOneRelease, verifyRulesOneReleaseSourceSnapshot } from "./rules-1-release.js"
 
 function releaseCopy(): unknown {
@@ -52,12 +53,7 @@ describe("rules-1 release record", () => {
   it("fails closed for missing, duplicate, extra, and stale release identities", () => {
     const missing = releaseCopy()
 
-    if (
-      typeof missing === "object" &&
-      missing !== null &&
-      "traceabilityIds" in missing &&
-      Array.isArray(missing.traceabilityIds)
-    ) {
+    if (isDataObject(missing) && "traceabilityIds" in missing && Array.isArray(missing.traceabilityIds)) {
       missing.traceabilityIds.pop()
     }
 
@@ -65,12 +61,7 @@ describe("rules-1 release record", () => {
 
     const duplicate = releaseCopy()
 
-    if (
-      typeof duplicate === "object" &&
-      duplicate !== null &&
-      "artifacts" in duplicate &&
-      Array.isArray(duplicate.artifacts)
-    ) {
+    if (isDataObject(duplicate) && "artifacts" in duplicate && Array.isArray(duplicate.artifacts)) {
       duplicate.artifacts[1] = duplicate.artifacts[0]
     }
 
@@ -78,7 +69,7 @@ describe("rules-1 release record", () => {
 
     const extra = releaseCopy()
 
-    if (typeof extra === "object" && extra !== null && "verification" in extra && Array.isArray(extra.verification)) {
+    if (isDataObject(extra) && "verification" in extra && Array.isArray(extra.verification)) {
       extra.verification.push({ command: "pnpm --filter scoring test", id: "extra", requiredResult: "pass" })
     }
 
@@ -86,10 +77,10 @@ describe("rules-1 release record", () => {
 
     const stale = releaseCopy()
 
-    if (typeof stale === "object" && stale !== null && "artifacts" in stale && Array.isArray(stale.artifacts)) {
+    if (isDataObject(stale) && "artifacts" in stale && Array.isArray(stale.artifacts)) {
       const first = stale.artifacts[0]
 
-      if (typeof first === "object" && first !== null && "sourceDigest" in first) {
+      if (isDataObject(first) && "sourceDigest" in first) {
         first.sourceDigest = `sha256:${"0".repeat(64)}`
       }
     }
@@ -104,11 +95,9 @@ describe("rules-1 release record", () => {
     const invalidHandoff = releaseCopy()
 
     if (
-      typeof invalidHandoff === "object" &&
-      invalidHandoff !== null &&
+      isDataObject(invalidHandoff) &&
       "review" in invalidHandoff &&
-      typeof invalidHandoff.review === "object" &&
-      invalidHandoff.review !== null &&
+      isDataObject(invalidHandoff.review) &&
       "reviewer" in invalidHandoff.review
     ) {
       invalidHandoff.review.reviewer = null

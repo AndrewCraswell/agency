@@ -1,3 +1,5 @@
+import { isBoolean, isNumber, isString as checkIsString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import {
   createScenarioDisplayTimeline,
   isScenarioDisplayDiagnostic,
@@ -53,19 +55,19 @@ function fail(): never {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function isString(value: unknown, maximum = MAX_DISPLAY_FIXTURE_TEXT_LENGTH): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= maximum
+  return checkIsString(value) && value.length > 0 && value.length <= maximum
 }
 
 function isInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
-  return typeof value === "string" && choices.some((choice) => choice === value)
+  return checkIsString(value) && choices.some((choice) => choice === value)
 }
 
 function boundedArray(value: unknown): value is unknown[] {
@@ -76,7 +78,7 @@ function validateSignal(value: unknown): void {
   if (
     !isRecord(value) ||
     !isOneOf(value.audible, ["none", "requested"]) ||
-    typeof value.latched !== "boolean" ||
+    !isBoolean(value.latched) ||
     !isOneOf(value.visual, ["diagnostic", "none", "off-target", "valid-hit"])
   ) {
     fail()
@@ -229,7 +231,7 @@ function validateExpectedProjection(value: unknown): void {
   if (
     !isRecord(value) ||
     !isString(value.accessibleLabel) ||
-    typeof value.audibleRequested !== "boolean" ||
+    !isBoolean(value.audibleRequested) ||
     !isOneOf(value.authoritativeResult, ["available", "unavailable"]) ||
     !isOneOf(value.eventKind, ["diagnostic", "expected", "input", "output", "rejection", "uncertainty"]) ||
     !isString(value.eventLabel) ||

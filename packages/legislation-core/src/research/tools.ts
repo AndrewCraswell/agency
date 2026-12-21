@@ -1,8 +1,10 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import {
   analyticsCatalogSchema,
   analyticsQuerySchema,
   type AnalyticsQuery
 } from "@repo/legislation-core/research/analytics-contract"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { legalAgenciesRequestSchema, type LegalAgenciesRequest } from "../api-client/legal-agencies-contract"
 import {
@@ -262,11 +264,11 @@ function success(data: JSONValue) {
 }
 
 function toJsonValue(value: unknown): JSONValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
+  if (value === null || isString(value) || isBoolean(value)) {
     return value
   }
 
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     return Number.isFinite(value) ? value : null
   }
 
@@ -278,7 +280,7 @@ function toJsonValue(value: unknown): JSONValue {
     return value.map(toJsonValue)
   }
 
-  if (typeof value === "object") {
+  if (value === null || isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .filter(([key]) => !internalSearchFields.has(key))
@@ -308,7 +310,7 @@ function failure(error: unknown, logger: Logger) {
         text: JSON.stringify({
           error: normalized.category,
           message: normalized.message,
-          ...(typeof retryable === "boolean" && { retryable })
+          ...(isBoolean(retryable) && { retryable })
         }),
         type: "text" as const
       }
@@ -470,12 +472,7 @@ export function createLegislationResearchTools(
 
             // Analytics receipts include execution timestamps; continuations read the original query snapshot.
             if (name === "analyze_legislation") {
-              if (
-                prepared !== null &&
-                typeof prepared === "object" &&
-                !Array.isArray(prepared) &&
-                typeof prepared.nextCursor === "string"
-              ) {
+              if (isDataObject(prepared) && !Array.isArray(prepared) && isString(prepared.nextCursor)) {
                 analyticsSnapshots.set(snapshotKey, result.value)
               } else {
                 analyticsSnapshots.delete(snapshotKey)

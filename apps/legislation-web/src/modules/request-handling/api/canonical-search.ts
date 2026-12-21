@@ -1,3 +1,4 @@
+import { isNumber, isString } from "es-toolkit"
 import { CanonicalProjectionError, type BillSummary, type SourceReference } from "./canonical-projection"
 import { projectBillSummaryRead, type BillSummaryRead } from "./canonical-read"
 
@@ -116,7 +117,7 @@ function validateSearchCandidate(
 
   finiteScore(candidate.score, "search score")
 
-  if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
+  if (candidate.snippet !== null && !isString(candidate.snippet)) {
     throw new CanonicalProjectionError("search snippet must be a string or null")
   }
 
@@ -165,7 +166,7 @@ function equalScore(score: number, expected: number, label: string): void {
 }
 
 function finiteScore(value: number | null, label: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
+  if (!isNumber(value) || !Number.isFinite(value)) {
     throw new CanonicalProjectionError(`${label} must be finite`)
   }
 }

@@ -1,6 +1,7 @@
 import { LangfuseSpanProcessor } from "@langfuse/otel"
 import { startActiveObservation } from "@langfuse/tracing"
 import { NodeSDK } from "@opentelemetry/sdk-node"
+import { isDataObject } from "@repo/legislation-core/input"
 import { sanitizeTelemetry } from "@repo/legislation-core/observability/sanitize-telemetry"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import type { LegislationConfig } from "../config/config.js"
@@ -59,7 +60,7 @@ export function createTelemetry(config: LegislationConfig): Telemetry {
 }
 
 function resultCount(value: unknown): number | undefined {
-  if (typeof value !== "object" || value === null || !("items" in value)) {
+  if (!isDataObject(value) || !("items" in value)) {
     return undefined
   }
 

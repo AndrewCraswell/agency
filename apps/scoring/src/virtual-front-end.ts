@@ -7,6 +7,8 @@
  * raw relation evidence needed by later projection and capture work.
  */
 
+import { isBoolean, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import { assertIntegerMicroseconds } from "./scoring-glossary-and-units.js"
 
 const DEFAULT_HISTORY_LIMIT = 64
@@ -389,7 +391,7 @@ function assertNonNegativeSafeInteger(value: number, description: string): void 
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function hasSnapshotMembers(
@@ -406,17 +408,17 @@ function hasSnapshotMembers(
 }
 
 function assertIdentifier(value: string, description: string): void {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_IDENTIFIER_LENGTH) {
+  if (!isString(value) || value.length === 0 || value.length > MAX_IDENTIFIER_LENGTH) {
     throw new RangeError(`${description} must be a non-empty string no longer than ${MAX_IDENTIFIER_LENGTH} characters`)
   }
 }
 
 function isConductorId(value: unknown): value is VirtualFrontEndConductorId {
-  return typeof value === "string" && VIRTUAL_FRONT_END_CONDUCTOR_IDS.some((conductorId) => conductorId === value)
+  return isString(value) && VIRTUAL_FRONT_END_CONDUCTOR_IDS.some((conductorId) => conductorId === value)
 }
 
 function isPhaseId(value: unknown): value is VirtualFrontEndPhaseId {
-  return typeof value === "string" && VIRTUAL_FRONT_END_PHASE_IDS.some((phaseId) => phaseId === value)
+  return isString(value) && VIRTUAL_FRONT_END_PHASE_IDS.some((phaseId) => phaseId === value)
 }
 
 function isRelationState(value: unknown): value is VirtualFrontEndRelationState {
@@ -463,7 +465,7 @@ function assertPhase(phase: VirtualFrontEndPhase): void {
     throw new RangeError("Virtual front-end phases must have an explicit availability status")
   }
 
-  if (typeof phase.safeInactive !== "boolean") {
+  if (!isBoolean(phase.safeInactive)) {
     throw new TypeError("Virtual front-end safeInactive must be a boolean")
   }
 
@@ -730,10 +732,7 @@ function valuesAreEqual(left: unknown, right: unknown): boolean {
     leftKeys.length === rightKeys.length &&
     leftKeys.every(
       (key, index) =>
-        key === rightKeys[index] &&
-        typeof key === "string" &&
-        Object.hasOwn(right, key) &&
-        valuesAreEqual(left[key], right[key])
+        key === rightKeys[index] && isString(key) && Object.hasOwn(right, key) && valuesAreEqual(left[key], right[key])
     )
   )
 }
@@ -1021,13 +1020,13 @@ export function createVirtualFrontEndCycleState(): VirtualFrontEndCycleState {
 }
 
 function plainDataRecord(value: unknown, expected: readonly string[], description: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
 
   const keys = Reflect.ownKeys(value)
 
-  if (keys.length !== expected.length || keys.some((key) => typeof key !== "string" || !expected.includes(key))) {
+  if (keys.length !== expected.length || keys.some((key) => !isString(key) || !expected.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
 
@@ -1054,7 +1053,7 @@ function plainDataArray(value: unknown, description: string, seen: WeakSet<objec
   seen.add(value)
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length")
 
-  if (lengthDescriptor === undefined || !("value" in lengthDescriptor) || typeof lengthDescriptor.value !== "number") {
+  if (lengthDescriptor === undefined || !("value" in lengthDescriptor) || !isNumber(lengthDescriptor.value)) {
     throw new TypeError(`${description} must have a data length`)
   }
 
@@ -1082,11 +1081,11 @@ function plainDataArray(value: unknown, description: string, seen: WeakSet<objec
 }
 
 function cloneCycleRelation(value: unknown, seen: WeakSet<object>): VirtualFrontEndRelationInput {
-  if (typeof value === "object" && value !== null && seen.has(value)) {
+  if (isDataObject(value) && seen.has(value)) {
     throw new TypeError("Virtual front-end cycle relations cannot alias another command value")
   }
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     seen.add(value)
   }
 
@@ -1102,11 +1101,11 @@ function cloneCycleRelation(value: unknown, seen: WeakSet<object>): VirtualFront
     throw new TypeError("Virtual front-end cycle relation endpoints must contain exactly two values")
   }
 
-  if (typeof relation.provenance === "object" && relation.provenance !== null && seen.has(relation.provenance)) {
+  if (isDataObject(relation.provenance) && seen.has(relation.provenance)) {
     throw new TypeError("Virtual front-end cycle relation provenance cannot alias another command value")
   }
 
-  if (typeof relation.provenance === "object" && relation.provenance !== null) {
+  if (isDataObject(relation.provenance)) {
     seen.add(relation.provenance)
   }
 
@@ -1136,7 +1135,7 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
 
   assertIntegerMicroseconds(values.atUs, "Virtual front-end cycle timestamps")
 
-  if (typeof values.cycleId !== "string") {
+  if (!isString(values.cycleId)) {
     throw new TypeError("Virtual front-end cycle IDs must be strings")
   }
 
@@ -1214,7 +1213,7 @@ function cycleReceipt(
 }
 
 function deepFreezeCycleValue<Value>(value: Value): Value {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+  if (!isDataObject(value) || Object.isFrozen(value)) {
     return value
   }
 

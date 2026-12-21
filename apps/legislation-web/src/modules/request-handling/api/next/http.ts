@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { captureException } from "@sentry/core"
 import { toPublicApiError } from "../error-mapping"
 import type { ModelUsage } from "../research-answers"
@@ -283,7 +284,7 @@ function copyHeaders(input: ApiHeaders | undefined): Headers {
 }
 
 function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function statusForError(category: LegislationError["category"] | "internal"): number {

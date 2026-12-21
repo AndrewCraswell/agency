@@ -6,6 +6,7 @@
  * supplies a fallback classification, or serializes a record for transport.
  */
 
+import { isNumber, isString } from "es-toolkit"
 import {
   DECISION_RECORD_SCHEMA_VERSION,
   parseDecisionRecord,
@@ -13,6 +14,7 @@ import {
   type DecisionRecordOutcome,
   type RecordProvenance
 } from "./decision-record.js"
+import { isDataObject } from "./input.js"
 import { validateVirtualFrontEndSnapshot, type VirtualFrontEndSnapshot } from "./virtual-front-end.js"
 import type { VirtualStm32AuthoritativeOutcome } from "./virtual-stm32.js"
 
@@ -67,25 +69,25 @@ type PendingCapture = Readonly<{
 }>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
 
-  if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
 }
 
 function assertAllowedKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
-  if (Reflect.ownKeys(value).some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (Reflect.ownKeys(value).some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has unrecognized fields`)
   }
 }
 
 function assertBoundedIdentifier(value: unknown, description: string): asserts value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_EVENT_CAPTURE_IDENTIFIER_LENGTH) {
+  if (!isString(value) || value.length === 0 || value.length > MAX_EVENT_CAPTURE_IDENTIFIER_LENGTH) {
     throw new RangeError(
       `${description} must be a non-empty string no longer than ${MAX_EVENT_CAPTURE_IDENTIFIER_LENGTH} characters`
     )
@@ -93,25 +95,25 @@ function assertBoundedIdentifier(value: unknown, description: string): asserts v
 }
 
 function assertSha256Digest(value: unknown, description: string): asserts value is string {
-  if (typeof value !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(value)) {
+  if (!isString(value) || !/^sha256:[0-9a-f]{64}$/u.test(value)) {
     throw new TypeError(`${description} must be a sha256 digest with 64 lowercase hexadecimal characters`)
   }
 }
 
 function assertPositiveSafeInteger(value: unknown, description: string, maximum: number): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > maximum) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 1 || value > maximum) {
     throw new RangeError(`${description} must be a safe integer from 1 through ${maximum}`)
   }
 }
 
 function assertNonnegativeSafeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${description} must be a non-negative safe integer`)
   }
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }

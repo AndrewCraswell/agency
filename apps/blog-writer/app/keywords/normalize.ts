@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 /**
@@ -104,9 +105,7 @@ function collectFreshness(keywordData: z.infer<typeof KeywordDataSchema>) {
     intent: keywordData.search_intent_info?.last_updated_time
   }
 
-  return Object.fromEntries(
-    Object.entries(groups).filter((entry): entry is [string, string] => typeof entry[1] === "string")
-  )
+  return Object.fromEntries(Object.entries(groups).filter((entry): entry is [string, string] => isString(entry[1])))
 }
 
 /**

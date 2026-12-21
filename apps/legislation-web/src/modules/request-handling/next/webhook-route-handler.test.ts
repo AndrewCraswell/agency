@@ -3,6 +3,7 @@ import {
   runWithRequestContext,
   type RequestIdentity
 } from "@repo/legislation-core/auth/request-context"
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -76,7 +77,7 @@ describe("webhook route composition", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected webhook routes to create a composite handler")
     }
 

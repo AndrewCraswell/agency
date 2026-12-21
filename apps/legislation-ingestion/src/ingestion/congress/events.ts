@@ -8,11 +8,13 @@ import {
   organizationId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import type { EventSnapshot } from "../../persistence/events.js"
 
 const optionalString = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
 
@@ -116,13 +118,13 @@ function uniqueCommittees(values: z.infer<typeof committeeSchema>[]): z.infer<ty
 }
 
 function hasExplicitCommitteeList(input: unknown, field = "meeting"): boolean {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+  if (!isDataObject(input) || Array.isArray(input)) {
     return false
   }
 
   const event = Reflect.get(input, field)
 
-  return typeof event === "object" && event !== null && !Array.isArray(event) && Array.isArray(event.committees)
+  return isDataObject(event) && !Array.isArray(event) && "committees" in event && Array.isArray(event.committees)
 }
 
 function sourceDate(value: string, field: string): Date {
@@ -190,16 +192,11 @@ function sourceRemoteStatus(location: Record<string, unknown> | undefined): bool
   const address = Reflect.get(location, "address")
 
   const hasPhysicalLocation =
-    (typeof address === "string" && address.trim().length > 0 && !isVirtualLocationText(address)) ||
+    (isString(address) && address.trim().length > 0 && !isVirtualLocationText(address)) ||
     ["building", "room"].some((field) => {
       const value = Reflect.get(location, field)
 
-      return (
-        typeof value === "string" &&
-        value.trim().length > 0 &&
-        !/^-+$/.test(value.trim()) &&
-        !isVirtualLocationText(value)
-      )
+      return isString(value) && value.trim().length > 0 && !/^-+$/.test(value.trim()) && !isVirtualLocationText(value)
     })
 
   const hasVirtualLocation = Object.values(location).some(isVirtualLocationText)
@@ -212,7 +209,7 @@ function sourceRemoteStatus(location: Record<string, unknown> | undefined): bool
 }
 
 function isVirtualLocationText(value: unknown): boolean {
-  return typeof value === "string" && /\b(?:online|remote|virtual|webex)\b/i.test(value)
+  return isString(value) && /\b(?:online|remote|virtual|webex)\b/i.test(value)
 }
 
 function sourceClassification(value: string | undefined): "hearing" | "meeting" | "other" | undefined {

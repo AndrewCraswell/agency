@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { listMeetings } from "../../legislation/persistence/queries/meeting-read"
 import { listOrganizations } from "../../legislation/persistence/queries/organization-relationships"
 import { listPeople } from "../../legislation/persistence/queries/people-read"
@@ -323,27 +324,27 @@ function candidateFromHit(hit: {
 function strings(value: Record<string, unknown>, name: string): string[] | undefined {
   const candidate = value[name]
 
-  return Array.isArray(candidate) && candidate.every((item): item is string => typeof item === "string")
+  return Array.isArray(candidate) && candidate.every((item): item is string => isString(item))
     ? [...candidate]
     : undefined
 }
 
 function string(value: Record<string, unknown>, name: string): string | undefined {
-  return typeof value[name] === "string" ? value[name] : undefined
+  return isString(value[name]) ? value[name] : undefined
 }
 
 function nullableString(value: Record<string, unknown>, name: string): string | null {
   const candidate = value[name]
 
-  return typeof candidate === "string" ? candidate : null
+  return isString(candidate) ? candidate : null
 }
 
 function number(value: Record<string, unknown>, name: string): number | undefined {
-  return typeof value[name] === "number" ? value[name] : undefined
+  return isNumber(value[name]) ? value[name] : undefined
 }
 
 function boolean(value: Record<string, unknown>, name: string): boolean | undefined {
-  return typeof value[name] === "boolean" ? value[name] : undefined
+  return isBoolean(value[name]) ? value[name] : undefined
 }
 
 function intersect(

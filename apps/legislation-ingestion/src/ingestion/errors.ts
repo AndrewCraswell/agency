@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 const MAX_ERROR_LENGTH = 2000
 
 /** Keep diagnostic identities and causes, never SQL parameters or credential-bearing URLs. */
@@ -22,26 +24,21 @@ export function ingestionErrorSummary(error: unknown): string {
   while (current !== undefined && current !== null && !seen.has(current) && parts.length < 5) {
     seen.add(current)
 
-    if (typeof current !== "object") {
-      parts.push(sanitizeIngestionMessage(typeof current === "string" ? current : "Unknown ingestion error"))
+    if (!(current === null || isDataObject(current))) {
+      parts.push(sanitizeIngestionMessage(isString(current) ? current : "Unknown ingestion error"))
       break
     }
 
-    const message =
-      "message" in current && typeof current.message === "string" ? current.message : "Unknown ingestion error"
+    const message = "message" in current && isString(current.message) ? current.message : "Unknown ingestion error"
 
-    const name = "name" in current && typeof current.name === "string" ? current.name : "Error"
+    const name = "name" in current && isString(current.name) ? current.name : "Error"
     const details: string[] = []
 
-    if ("code" in current && typeof current.code === "string" && /^[A-Z0-9]{5}$/.test(current.code)) {
+    if ("code" in current && isString(current.code) && /^[A-Z0-9]{5}$/.test(current.code)) {
       details.push(`SQLSTATE ${current.code}`)
     }
 
-    if (
-      "constraint" in current &&
-      typeof current.constraint === "string" &&
-      /^[a-zA-Z0-9_]+$/.test(current.constraint)
-    ) {
+    if ("constraint" in current && isString(current.constraint) && /^[a-zA-Z0-9_]+$/.test(current.constraint)) {
       details.push(`constraint ${current.constraint}`)
     }
 

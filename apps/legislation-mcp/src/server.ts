@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http"
 import { Readable } from "node:stream"
 import { toNodeHandler } from "@modelcontextprotocol/node"
 import { deploymentCommitSha } from "@repo/legislation-core/observability/deployment-identity"
+import { isString } from "es-toolkit"
 import { createMcpApplication } from "./application.js"
 import { jsonResponse } from "./http.js"
 import { createMcpTelemetry } from "./telemetry.js"
@@ -62,7 +63,7 @@ export function createMcpServer(application: ReturnType<typeof createMcpApplicat
         for (const name of ["content-length", "transfer-encoding", "content-encoding"]) {
           const value = request.headers[name]
 
-          if (typeof value === "string") {
+          if (isString(value)) {
             headers.set(name, value)
           }
         }

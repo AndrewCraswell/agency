@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { analyticsQuerySchema, type AnalyticsQuery } from "@repo/legislation-core/research/analytics-contract"
+import { isFunction } from "es-toolkit"
 import { z } from "zod"
 import {
   recordCollectionSchema,
@@ -1063,7 +1064,7 @@ export class LegislationApiClient {
   }
 
   async #resolveBearerToken(): Promise<string | undefined> {
-    return typeof this.#bearerToken === "function" ? await this.#bearerToken() : this.#bearerToken
+    return isFunction(this.#bearerToken) ? await this.#bearerToken() : this.#bearerToken
   }
 }
 

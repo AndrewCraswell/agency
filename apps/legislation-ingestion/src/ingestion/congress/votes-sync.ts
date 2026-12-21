@@ -2,6 +2,7 @@ import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints, votes } from "@repo/legislation-core/database/schema/schema"
 import { and, eq } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { upsertFederalVoteSnapshot } from "../../persistence/votes.js"
 import { ProviderHttpError } from "../http-client.js"
 import { createJobCounts } from "../job-result.js"
@@ -33,7 +34,7 @@ export async function synchronizeCongressHouseVotes(
   const checkpointOffset = checkpoint?.cursor.nextOffset
 
   const startOffset =
-    options.restart !== true && typeof checkpointOffset === "number" && checkpointOffset >= 0 ? checkpointOffset : 0
+    options.restart !== true && isNumber(checkpointOffset) && checkpointOffset >= 0 ? checkpointOffset : 0
 
   const counts = createJobCounts()
   const failures: CongressHouseVoteSyncResult["failures"] = []

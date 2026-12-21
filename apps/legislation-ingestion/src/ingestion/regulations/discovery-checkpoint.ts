@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import { isDataObject } from "@repo/legislation-core/input"
 import {
   acquisitionUnitSchema,
   digest,
@@ -71,7 +72,7 @@ function normalizedJson(value: unknown): Json {
     return parsed.map(normalizedJson)
   }
 
-  if (typeof parsed === "object" && parsed !== null) {
+  if (isDataObject(parsed)) {
     return Object.fromEntries(
       Object.entries(parsed)
         .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))

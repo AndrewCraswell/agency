@@ -1,7 +1,12 @@
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const stagingWebOrigin = "https://legislation-web-staging.up.railway.app"
 
 export function verifyStagingVariables(service, variables) {
-  const string = (name) => (typeof variables[name] === "string" ? variables[name].trim() : "")
+  const string = (name) => (isTextValue(variables[name]) ? variables[name].trim() : "")
 
   if (service === "web") {
     if (string("NEXT_PUBLIC_SENTRY_ENVIRONMENT") !== "staging" || !string("NEXT_PUBLIC_SENTRY_DSN")) {

@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type { PersonDetailRead } from "../../legislation/persistence/queries/person-detail-read"
 import {
   projectLegislativeTerm,
@@ -136,7 +137,7 @@ function routePersonId(method: string | undefined, pathname: string): string | u
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 
@@ -164,7 +165,7 @@ function requiredPathId(value: string | undefined | null, name: string): string 
 }
 
 function isNonemptyString(value: string | undefined | null): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }
 
 function uniqueSorted(values: readonly string[]): string[] {

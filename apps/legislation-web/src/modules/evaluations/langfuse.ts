@@ -1,5 +1,6 @@
 import { LangfuseClient } from "@langfuse/client"
 import { getActiveSpanId, propagateAttributes, startActiveObservation } from "@langfuse/tracing"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { createLangfuseClient, langfuseSettings, type LangfuseEnvironment } from "../../services/langfuse/client"
 import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
@@ -298,7 +299,7 @@ export async function observeEval<T>(
 
   const correlation = Object.fromEntries(
     Object.entries(metadata).flatMap(([key, value]) => {
-      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+      if (!isString(value) && !isNumber(value) && !isBoolean(value)) {
         return []
       }
 

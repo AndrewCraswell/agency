@@ -2,6 +2,7 @@ import { createDatabase, type LegislationDatabase } from "@repo/legislation-core
 import { billDocuments, bills } from "@repo/legislation-core/database/schema/schema"
 import { idempotencyKeys, logger, queue, task, wait } from "@trigger.dev/sdk"
 import { and, asc, eq, lt, sql } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
 import { generateCoverageReport } from "../../coverage/collector.js"
@@ -1387,7 +1388,7 @@ function checkpointOcrIds(checkpoint: JobResult["checkpoint"], key: "ocrDocument
     return []
   }
 
-  return value.filter((id): id is string => typeof id === "string")
+  return value.filter((id): id is string => isString(id))
 }
 
 async function triggerOcrWork<Result extends JobResult>(

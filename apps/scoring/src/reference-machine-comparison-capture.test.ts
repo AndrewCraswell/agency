@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { isDataObject } from "./input.js"
 import {
   ReferenceMachineComparisonCaptureError,
   isReferenceMachineComparisonCapture,
@@ -148,7 +149,7 @@ describe("reference-machine comparison capture", () => {
 })
 
 function capturePaths(value: unknown, path: string[] = []): string[][] {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return [path]
   }
 
@@ -162,7 +163,7 @@ function changeCapture(path: readonly string[], value: unknown): Record<string, 
   for (const key of path.slice(0, -1)) {
     const next: unknown = Reflect.get(parent, key)
 
-    if (typeof next !== "object" || next === null) {
+    if (!isDataObject(next)) {
       throw new Error(`Invalid fixture path ${path.join(".")}`)
     }
 

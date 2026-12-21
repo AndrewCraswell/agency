@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber, isString } from "es-toolkit"
 export interface DerivedShardIdentity {
   shardCount: number
   shardIndex: number
@@ -144,8 +146,8 @@ function parseDerivedShardOutput(
   const shardIndex = shard.shardIndex
 
   if (
-    typeof shardCount !== "number" ||
-    typeof shardIndex !== "number" ||
+    !isNumber(shardCount) ||
+    !isNumber(shardIndex) ||
     !Number.isSafeInteger(shardCount) ||
     !Number.isSafeInteger(shardIndex)
   ) {
@@ -162,7 +164,7 @@ function parseDerivedShardOutput(
 }
 
 function parseNextAttemptAt(value: unknown): Date | undefined {
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return undefined
   }
 
@@ -180,5 +182,5 @@ function earliestDate(left: Date | undefined, right: Date | undefined): Date | u
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }

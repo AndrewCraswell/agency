@@ -1,5 +1,7 @@
 import { createServer, request as sendRequest } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
 import {
   type IdempotentResponse,
@@ -26,7 +28,7 @@ import {
 const servers = new Set<ReturnType<typeof createServer>>()
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 afterEach(async () => {
@@ -195,7 +197,7 @@ async function startMutation() {
     const requestedCorrelationId = request.headers["x-correlation-id"]
 
     const correlationId =
-      typeof requestedCorrelationId === "string" && requestedCorrelationId.trim() !== ""
+      isString(requestedCorrelationId) && requestedCorrelationId.trim() !== ""
         ? requestedCorrelationId
         : "mutation-route-test"
 

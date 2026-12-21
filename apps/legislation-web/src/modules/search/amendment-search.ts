@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
 import type { amendments } from "@repo/legislation-core/database/schema/schema"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber, isString } from "es-toolkit"
 import type { DocumentAmendmentSummaryRow } from "../legislation/persistence/queries/amendment-reads"
 
 export type AmendmentSearchMode = "hybrid" | "lexical" | "semantic"
@@ -198,7 +200,7 @@ function sorted(values: readonly string[] | undefined): readonly string[] {
 }
 
 function isCursorPayload(value: unknown): value is CursorPayload {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
@@ -206,13 +208,7 @@ function isCursorPayload(value: unknown): value is CursorPayload {
   const scope = ownValue(value, "scope")
   const offset = ownValue(value, "offset")
 
-  return (
-    version === 1 &&
-    typeof scope === "string" &&
-    typeof offset === "number" &&
-    Number.isSafeInteger(offset) &&
-    offset >= 0
-  )
+  return version === 1 && isString(scope) && isNumber(offset) && Number.isSafeInteger(offset) && offset >= 0
 }
 
 function ownValue(value: object, key: string): unknown {

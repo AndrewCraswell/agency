@@ -1,5 +1,7 @@
+import { isNumber, isString } from "es-toolkit"
 import { createEpeeResistanceScoringState, type EpeeResistanceScoringState } from "./epee-resistance.js"
 import { createFoilScoringState, type FoilScoringState } from "./foil.js"
+import { isDataObject } from "./input.js"
 import { createSabreScoringState, type SabreScoringState } from "./sabre.js"
 
 export type Weapon = "epee" | "foil" | "sabre"
@@ -64,16 +66,11 @@ function isWeapon(value: unknown): value is Weapon {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function assertBoutId(boutId: unknown): asserts boutId is string {
-  if (
-    typeof boutId !== "string" ||
-    boutId.length === 0 ||
-    boutId !== boutId.trim() ||
-    boutId.length > MAX_BOUT_ID_LENGTH
-  ) {
+  if (!isString(boutId) || boutId.length === 0 || boutId !== boutId.trim() || boutId.length > MAX_BOUT_ID_LENGTH) {
     throw new TypeError(
       "Bout identifiers must be non-empty strings without leading or trailing whitespace and at most 96 characters"
     )
@@ -83,11 +80,11 @@ function assertBoutId(boutId: unknown): asserts boutId is string {
 function hasExactlyKeys(value: Record<string, unknown>, allowedKeys: readonly string[]): boolean {
   const keys = Reflect.ownKeys(value)
 
-  return keys.length === allowedKeys.length && keys.every((key) => typeof key === "string" && allowedKeys.includes(key))
+  return keys.length === allowedKeys.length && keys.every((key) => isString(key) && allowedKeys.includes(key))
 }
 
 function assertBoutRevision(boutRevision: unknown): asserts boutRevision is number {
-  if (typeof boutRevision !== "number" || !Number.isSafeInteger(boutRevision) || boutRevision < 0) {
+  if (!isNumber(boutRevision) || !Number.isSafeInteger(boutRevision) || boutRevision < 0) {
     throw new RangeError("Bout revisions must be non-negative safe integers")
   }
 }

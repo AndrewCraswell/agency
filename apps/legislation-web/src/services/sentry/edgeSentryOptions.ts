@@ -1,10 +1,11 @@
 import type { EdgeOptions, winterCGFetchIntegration } from "@sentry/nextjs"
+import { isFunction } from "es-toolkit"
 import { diagnosticEnvironment } from "./diagnosticSettings"
 import { sentryOptions } from "./sentryOptions"
 import { telemetryPropagationTarget } from "./telemetryPropagation"
 
 export function assertEdgeTelemetryRuntime() {
-  if (typeof Reflect.get(globalThis, "AsyncLocalStorage") !== "function") {
+  if (!isFunction(Reflect.get(globalThis, "AsyncLocalStorage"))) {
     throw new Error("Edge telemetry requires platform AsyncLocalStorage for request isolation")
   }
 }

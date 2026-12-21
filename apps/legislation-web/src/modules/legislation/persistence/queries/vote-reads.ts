@@ -2,7 +2,9 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { bills, legislativeSessions, people, votePositions, votes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { validateVoteDateRange, type VoteDateRange } from "@repo/legislation-core/domain/vote-date-range"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import { isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 import { voteDateBound, voteSortInstant, voteSortTimestamp } from "./vote-occurrence"
 
@@ -378,7 +380,7 @@ export function assertVotePositionSequence(
   position: Pick<typeof votePositions.$inferSelect, "sourceSequence">
 ): number {
   if (
-    typeof position.sourceSequence !== "number" ||
+    !isNumber(position.sourceSequence) ||
     !Number.isSafeInteger(position.sourceSequence) ||
     position.sourceSequence < 0
   ) {
@@ -522,15 +524,15 @@ function invalid(label: string) {
 }
 
 function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function text(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0
+  return isString(value) && value.length > 0
 }
 
 function nonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function sameScope(value: unknown, expected: object) {

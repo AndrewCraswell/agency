@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { normalizeCongressMemberDetails, type CongressEntityContext, type CongressEntitySnapshot } from "./entities.js"
 
 export interface CongressMemberDetailClient {
@@ -38,7 +40,7 @@ export async function hydrateCongressMemberSnapshot(
 }
 
 function memberBioguideId(input: unknown): string {
-  if (typeof input !== "object" || input === null || !("bioguideId" in input) || typeof input.bioguideId !== "string") {
+  if (!isDataObject(input) || !("bioguideId" in input) || !isString(input.bioguideId)) {
     throw new Error("Congress member collection record lacks a bioguideId")
   }
 

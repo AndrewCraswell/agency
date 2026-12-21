@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { readBounded } from "../http-client.js"
 import { peopleRoleReviewDigest } from "./people-role-review.js"
@@ -54,10 +55,5 @@ export function foundationSourcesUnchanged(
 
   const previous = committeeCursor.officialInventory
 
-  return (
-    typeof previous === "object" &&
-    previous !== null &&
-    "sha256" in previous &&
-    previous.sha256 === inventory.inventory.sha256
-  )
+  return isDataObject(previous) && "sha256" in previous && previous.sha256 === inventory.inventory.sha256
 }

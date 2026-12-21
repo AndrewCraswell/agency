@@ -7,8 +7,10 @@ import {
   people
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import type { SQLWrapper } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import {
   projectAmendmentDetail,
   projectAmendmentSummary,
@@ -474,24 +476,24 @@ function decodeAmendmentCursor(cursor: string | undefined, scope: AmendmentCurso
 }
 
 function isAmendmentCursor(value: unknown): value is AmendmentCursor {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
   const candidate = value as Record<string, unknown>
 
   return (
-    typeof candidate.id === "string" &&
+    isString(candidate.id) &&
     candidate.id.length > 0 &&
     (candidate.recordType === "document" || candidate.recordType === "structured") &&
-    (typeof candidate.sortValue === "string" || candidate.sortValue === null) &&
+    (isString(candidate.sortValue) || candidate.sortValue === null) &&
     candidate.version === 1 &&
     isCursorScope(candidate.scope)
   )
 }
 
 function isCursorScope(value: unknown): value is AmendmentCursorScope {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
@@ -512,11 +514,11 @@ function isCursorScope(value: unknown): value is AmendmentCursorScope {
 }
 
 function nullableString(value: unknown): value is string | null {
-  return value === null || typeof value === "string"
+  return value === null || isString(value)
 }
 
 function nullableStringArray(value: unknown): value is readonly string[] | null {
-  return value === null || (Array.isArray(value) && value.every((item) => typeof item === "string"))
+  return value === null || (Array.isArray(value) && value.every((item) => isString(item)))
 }
 
 function nullableAmendmentRecordTypes(value: unknown): value is readonly AmendmentRecordType[] | null {

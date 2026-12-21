@@ -12,8 +12,10 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionOrder, billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, getTableColumns, gt, inArray, isNull, or, type SQL } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
+import { isString } from "es-toolkit"
 import {
   projectAmendmentSummary,
   projectBillDetail,
@@ -670,13 +672,11 @@ function decodeCursor(
 
 function isCursor(value: unknown): value is Readonly<{ key: unknown; scope: unknown; version: 1 }> {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isDataObject(value) &&
     "key" in value &&
     "scope" in value &&
     "version" in value &&
-    typeof value.scope === "object" &&
-    value.scope !== null &&
+    isDataObject(value.scope) &&
     value.version === 1
   )
 }
@@ -693,12 +693,11 @@ function afterVoteKey(date: SQL, id: AnyPgColumn, key: VoteKey) {
 
 function isVoteKey(value: unknown): value is VoteKey {
   return (
-    typeof value === "object" &&
-    value !== null &&
+    isDataObject(value) &&
     "id" in value &&
     "heldAt" in value &&
-    typeof value.id === "string" &&
-    (value.heldAt === null || (typeof value.heldAt === "string" && !Number.isNaN(new Date(value.heldAt).getTime())))
+    isString(value.id) &&
+    (value.heldAt === null || (isString(value.heldAt) && !Number.isNaN(new Date(value.heldAt).getTime())))
   )
 }
 

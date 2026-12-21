@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { createServer } from "node:http"
 import { context, propagation, ROOT_CONTEXT, trace } from "@opentelemetry/api"
+import { isDataObject } from "@repo/legislation-core/input"
 import { default as Sentry } from "@sentry/nextjs"
 import { createCorrelatedFetch } from "./correlatedFetch.ts"
 import { startNodeTelemetry } from "./nodeTelemetry.ts"
@@ -20,7 +21,7 @@ async function server() {
 
   await new Promise((resolve) => instance.listen(0, "127.0.0.1", resolve))
   const address = instance.address()
-  assert.ok(address && typeof address === "object")
+  assert.ok(address && isDataObject(address))
 
   return { instance, origin: `http://127.0.0.1:${address.port}` }
 }

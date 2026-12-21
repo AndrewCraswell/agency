@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 export const canonicalChamberSchema = z.enum(["lower", "upper", "unicameral", "legislature"])
@@ -134,7 +135,7 @@ export function isOrganizationCivicFoundationComplete(
     }>
 ): boolean {
   const unresolvedOpenStatesParent =
-    typeof row.upstreamIds.openstatesParent === "string" &&
+    isString(row.upstreamIds.openstatesParent) &&
     row.upstreamIds.openstatesParent.trim().length > 0 &&
     row.parentOrganizationId === null
 

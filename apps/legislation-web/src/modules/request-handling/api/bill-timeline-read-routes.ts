@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import type {
   BillTimelineListInput,
   BillTimelinePage,
@@ -382,7 +383,7 @@ function requiredCount(value: number | null, name: string): number {
 }
 
 function requiredSequence(value: number | null, name: string): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new LegislationError("unprocessable", `${name} must be a nonnegative integer`)
   }
 
@@ -390,7 +391,7 @@ function requiredSequence(value: number | null, name: string): number {
 }
 
 function requiredText(value: string | null, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
 
@@ -406,7 +407,7 @@ function requiredDate(value: Date | null, name: string): Date {
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 

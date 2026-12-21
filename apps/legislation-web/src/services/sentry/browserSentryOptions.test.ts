@@ -1,4 +1,5 @@
 import type { browserTracingIntegration } from "@sentry/nextjs"
+import { isFunction } from "es-toolkit"
 import { describe, expect, it, vi } from "vitest"
 import { createBrowserSentryOptions } from "./browserSentryOptions"
 
@@ -11,19 +12,18 @@ function fixture(dsn = "https://synthetic@o0.ingest.sentry.io/1") {
     tracing
   )
 
-  const integrations =
-    typeof options.integrations === "function"
-      ? options.integrations([
-          { name: "GlobalHandlers" },
-          { name: "BrowserApiErrors" },
-          { name: "Dedupe" },
-          { name: "LinkedErrors" },
-          { name: "Breadcrumbs" },
-          { name: "Console" },
-          { name: "Replay" },
-          { name: "BrowserSession" }
-        ])
-      : []
+  const integrations = isFunction(options.integrations)
+    ? options.integrations([
+        { name: "GlobalHandlers" },
+        { name: "BrowserApiErrors" },
+        { name: "Dedupe" },
+        { name: "LinkedErrors" },
+        { name: "Breadcrumbs" },
+        { name: "Console" },
+        { name: "Replay" },
+        { name: "BrowserSession" }
+      ])
+    : []
 
   return { options, integrations, tracingOptions: tracing.mock.calls[0]?.[0] }
 }

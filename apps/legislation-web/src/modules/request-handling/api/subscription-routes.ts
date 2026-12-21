@@ -2,6 +2,8 @@ import { createHash } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
   assertAllowedQueryParameters,
   apiPage,
@@ -451,7 +453,7 @@ function canonicalJson(value: unknown): string {
 }
 
 function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function decodeSubscriptionId(value: string): string {
@@ -474,7 +476,7 @@ function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: Subscript
   if (error instanceof SubscriptionApiError && error.category === "conflict") {
     const existingSubscriptionId = error.details?.existingSubscriptionId
 
-    if (typeof existingSubscriptionId === "string" && error.details?.canonicalUrl === undefined) {
+    if (isString(existingSubscriptionId) && error.details?.canonicalUrl === undefined) {
       return new SubscriptionApiError(error.category, error.message, {
         ...error.details,
         canonicalUrl: canonicalUrl(options, `/api/subscriptions/${encodeURIComponent(existingSubscriptionId)}`)
@@ -904,7 +906,7 @@ function parseWebhookPatch(body: Readonly<Record<string, unknown>>): UpdateWebho
 function parseEventTypes(value: unknown): readonly SubscriptionEventType[] {
   if (
     !Array.isArray(value) ||
-    value.some((item) => typeof item !== "string" || !subscriptionEvents.has(item as SubscriptionEventType))
+    value.some((item) => !isString(item) || !subscriptionEvents.has(item as SubscriptionEventType))
   ) {
     throw new SubscriptionApiError("invalid_request", "eventTypes must contain only supported event types.")
   }
@@ -918,7 +920,7 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
   }
 
   return value.map((item) => {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    if (!isDataObject(item) || Array.isArray(item)) {
       throw new SubscriptionApiError("invalid_request", "Each delivery preference must be an object.")
     }
 
@@ -927,7 +929,7 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
     const channel = enumValue(preference.channel, "delivery.channel", ["email", "in-app", "webhook"])
     const isEnabled = preference.isEnabled
 
-    if (typeof isEnabled !== "boolean") {
+    if (!isBoolean(isEnabled)) {
       throw new SubscriptionApiError("invalid_request", "delivery.isEnabled must be boolean.")
     }
 
@@ -937,11 +939,11 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
 
     const destinationId = preference.destinationId
 
-    if (destinationId !== null && typeof destinationId !== "string") {
+    if (destinationId !== null && !isString(destinationId)) {
       throw new SubscriptionApiError("invalid_request", "delivery.destinationId must be a string or null.")
     }
 
-    if (channel === "webhook" && (typeof destinationId !== "string" || destinationId.length === 0)) {
+    if (channel === "webhook" && (!isString(destinationId) || destinationId.length === 0)) {
       throw new SubscriptionApiError("invalid_request", "Webhook delivery requires a destinationId.")
     }
 
@@ -950,7 +952,7 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
 }
 
 function parseTarget(value: unknown): SubscriptionTarget {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     throw new SubscriptionApiError("invalid_request", "target must be an object.")
   }
 
@@ -974,12 +976,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
     }
   }
 
-  if (
-    target.type === "query" &&
-    typeof target.request === "object" &&
-    target.request !== null &&
-    !Array.isArray(target.request)
-  ) {
+  if (target.type === "query" && isDataObject(target.request) && !Array.isArray(target.request)) {
     assertKnownFields(target, ["request", "searchType", "type"])
 
     return {
@@ -1008,7 +1005,7 @@ function assertKnownFields(body: Readonly<Record<string, unknown>>, fields: read
 }
 
 function stringValue(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new SubscriptionApiError("invalid_request", `${field} must be a non-empty string.`)
   }
 
@@ -1016,7 +1013,7 @@ function stringValue(value: unknown, field: string): string {
 }
 
 function enumValue<const Value extends string>(value: unknown, field: string, values: readonly Value[]): Value {
-  if (typeof value !== "string" || !values.includes(value as Value)) {
+  if (!isString(value) || !values.includes(value as Value)) {
     throw new SubscriptionApiError("invalid_request", `${field} is invalid.`)
   }
 
@@ -1024,7 +1021,7 @@ function enumValue<const Value extends string>(value: unknown, field: string, va
 }
 
 function numberValue(value: unknown, field: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value)) {
+  if (!isNumber(value) || !Number.isInteger(value)) {
     throw new SubscriptionApiError("invalid_request", `${field} must be an integer.`)
   }
 

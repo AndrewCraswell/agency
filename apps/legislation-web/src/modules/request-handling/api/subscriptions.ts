@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"
 import type { RequestIdentity } from "@repo/legislation-core/auth/request-context"
+import { isFunction } from "es-toolkit"
 
 export type SubscriptionEventType =
   | "action-added"
@@ -392,13 +393,13 @@ function hasWebhookRepository(
   repository: SubscriptionAndOptionalWebhookRepository
 ): repository is SubscriptionRepository & WebhookRepository {
   return (
-    typeof repository.activateWebhook === "function" &&
-    typeof repository.cancelWebhook === "function" &&
-    typeof repository.createWebhook === "function" &&
-    typeof repository.getWebhook === "function" &&
-    typeof repository.listWebhooks === "function" &&
-    typeof repository.rotateWebhookSecret === "function" &&
-    typeof repository.updateWebhook === "function"
+    isFunction(repository.activateWebhook) &&
+    isFunction(repository.cancelWebhook) &&
+    isFunction(repository.createWebhook) &&
+    isFunction(repository.getWebhook) &&
+    isFunction(repository.listWebhooks) &&
+    isFunction(repository.rotateWebhookSecret) &&
+    isFunction(repository.updateWebhook)
   )
 }
 
@@ -912,7 +913,7 @@ export class SubscriptionService {
     const webhook = await this.getWebhook(identity, id)
     const repository = this.requireWebhookRepository()
 
-    if (typeof (repository as Partial<WebhookVerificationRepository>).activeSigningSecret !== "function") {
+    if (!isFunction((repository as Partial<WebhookVerificationRepository>).activeSigningSecret)) {
       throw new SubscriptionApiError(
         "unprocessable",
         "Webhook verification is unavailable until secret decryption is configured."

@@ -1,4 +1,5 @@
 import { defineMain } from "@repo/storybook-config/main"
+import { isFunction, isString } from "es-toolkit"
 
 export default defineMain({
   stories: ["../app/**/*.stories.@(ts|tsx)"],
@@ -6,7 +7,7 @@ export default defineMain({
     config.resolve ??= {}
     config.resolve.dedupe = [...(config.resolve.dedupe ?? []), "react", "react-dom"]
     config.plugins = config.plugins?.flat().filter((plugin) => {
-      if (!plugin || typeof plugin === "function" || typeof plugin.name !== "string") {
+      if (!plugin || isFunction(plugin) || !isString(plugin.name)) {
         return true
       }
 

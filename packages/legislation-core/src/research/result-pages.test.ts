@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 import { prepareResultPage, readResultPage, researchResultByteLimit } from "./result-pages"
@@ -6,7 +8,7 @@ import { prepareResultPage, readResultPage, researchResultByteLimit } from "./re
 type JSONValue = z.infer<ReturnType<typeof z.json>>
 
 function object(value: JSONValue) {
-  assert.ok(value !== null && typeof value === "object" && !Array.isArray(value))
+  assert.ok(isDataObject(value) && !Array.isArray(value))
 
   return value
 }
@@ -66,8 +68,8 @@ function reconstruct(pages: ReturnType<typeof object>[]) {
     }
 
     snapshot = fragment.snapshot
-    assert.equal(typeof fragment.text, "string")
-    assert.ok(typeof fragment.text === "string")
+    assert.ok(isString(fragment.text))
+    assert.ok(isString(fragment.text))
     expect(/[\uD800-\uDBFF]$/.test(fragment.text)).toBe(false)
     text += fragment.text
 
@@ -77,7 +79,7 @@ function reconstruct(pages: ReturnType<typeof object>[]) {
       text = ""
     } else {
       expect(fragment.nextTextOffset).toBe(text.length)
-      expect(typeof page.nextCursor).toBe("string")
+      expect(page.nextCursor).toBeTypeOf("string")
     }
   }
 
@@ -111,7 +113,7 @@ describe("oversized research evidence", () => {
         textOffset: offset,
         totalCharacters
       })
-      assert.ok(typeof part.text === "string")
+      assert.ok(isString(part.text))
       offset += Array.from(part.text).length
       expect(part.nextTextOffset).toBe(offset === totalCharacters ? null : offset)
 
@@ -149,7 +151,7 @@ describe("oversized research evidence", () => {
       assert.ok(Array.isArray(page.items) && page.items[0])
       const part = object(page.items[0])
       expect(part.textOffset).toBe(offset)
-      assert.ok(typeof part.text === "string")
+      assert.ok(isString(part.text))
       offset += Array.from(part.text).length
       expect(part.nextTextOffset).toBe(offset)
       expect(part.totalCharacters).toBe(50000)
@@ -292,7 +294,7 @@ describe("oversized research evidence", () => {
     const input = { query: "housing" }
     const value = { items: [{ id: "one", text: "a".repeat(210000) }] }
     const first = object(prepareResultPage("search_bills", input, value, 0))
-    assert.ok(typeof first.nextCursor === "string")
+    assert.ok(isString(first.nextCursor))
     const selection = readResultPage("search_bills", { ...input, cursor: first.nextCursor })
 
     const resume = (data: JSONValue, snapshot: string | undefined) =>

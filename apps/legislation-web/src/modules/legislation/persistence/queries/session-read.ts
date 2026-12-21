@@ -1,7 +1,9 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeSessions } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import { isBoolean, isString } from "es-toolkit"
 import { isIsoDate } from "../../../request-handling/api/canonical-projection"
 
 const DEFAULT_LIMIT = 25
@@ -181,7 +183,7 @@ function isCursor(value: unknown): value is SessionCursor {
     isNonemptyString(value.scope.jurisdictionId) &&
     (value.scope.from === null || isIsoDate(value.scope.from)) &&
     (value.scope.to === null || isIsoDate(value.scope.to)) &&
-    (value.scope.isActive === null || typeof value.scope.isActive === "boolean")
+    (value.scope.isActive === null || isBoolean(value.scope.isActive))
   )
 }
 
@@ -235,11 +237,11 @@ function requiredText(value: string | null, name: string): string {
 }
 
 function isNonemptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function invalidCursor(): LegislationError {

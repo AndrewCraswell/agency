@@ -6,6 +6,7 @@
  * identifier rather than an address, which the server exchanges for a URL the storefront can serve.
  */
 
+import { isString } from "es-toolkit"
 const unavailable = "Images can only be chosen from inside the Shopify admin."
 const failed = "That image could not be chosen. Try again."
 
@@ -32,5 +33,5 @@ export async function pickShopifyImage(): Promise<{ imageId: string } | { error:
   const ids = "data" in response ? response.data?.ids : undefined
   const imageId = Array.isArray(ids) ? ids[0] : undefined
 
-  return typeof imageId === "string" ? { imageId } : null
+  return isString(imageId) ? { imageId } : null
 }

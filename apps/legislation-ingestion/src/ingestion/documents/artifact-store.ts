@@ -3,6 +3,7 @@ import { constants } from "node:fs"
 import { access, copyFile, link, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { extname, resolve, sep } from "node:path"
 import type { BlobServiceClient } from "@azure/storage-blob"
+import { isDataObject } from "@repo/legislation-core/input"
 import { createLazyAzureCredential } from "../azure-credential.js"
 
 export interface ArtifactStore {
@@ -230,18 +231,12 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
 }
 
 export function isExistingBlobError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "statusCode" in error &&
-    (error.statusCode === 409 || error.statusCode === 412)
-  )
+  return isDataObject(error) && "statusCode" in error && (error.statusCode === 409 || error.statusCode === 412)
 }
 
 export function isMissingArtifactError(error: unknown): boolean {
   return (
-    typeof error === "object" &&
-    error !== null &&
+    isDataObject(error) &&
     (("statusCode" in error && error.statusCode === 404) || ("code" in error && error.code === "ENOENT"))
   )
 }

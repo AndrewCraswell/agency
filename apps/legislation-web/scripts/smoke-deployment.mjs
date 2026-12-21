@@ -1,5 +1,10 @@
 import { apiSmokeConfig, requestApiMachineAccessToken } from "./api-smoke-config.mjs"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const configuration = apiSmokeConfig(process.env)
 const { base, expectedCommitSha } = configuration
 
@@ -39,9 +44,9 @@ if (
   correlationId === null ||
   body.meta?.correlationId !== correlationId ||
   body.meta?.limit !== 1 ||
-  typeof body.meta?.truncated !== "boolean" ||
-  typeof body.links?.self !== "string" ||
-  !(body.links?.next === null || typeof body.links?.next === "string")
+  !(body.meta?.truncated === true || body.meta?.truncated === false) ||
+  !isTextValue(body.links?.self) ||
+  !(body.links?.next === null || isTextValue(body.links?.next))
 ) {
   throw new Error("Authenticated API smoke returned invalid page metadata")
 }
@@ -49,16 +54,16 @@ if (
 const item = body.data[0]
 
 if (item !== undefined) {
-  const canonical = typeof item.canonicalUrl === "string" ? URL.parse(item.canonicalUrl) : null
+  const canonical = isTextValue(item.canonicalUrl) ? URL.parse(item.canonicalUrl) : null
 
   if (
-    typeof item.id !== "string" ||
+    !isTextValue(item.id) ||
     item.id.length === 0 ||
     !canonical ||
     !["http:", "https:"].includes(canonical.protocol) ||
     !Array.isArray(item.sources) ||
     item.sources.length === 0 ||
-    typeof item.updatedAt !== "string" ||
+    !isTextValue(item.updatedAt) ||
     Number.isNaN(Date.parse(item.updatedAt))
   ) {
     throw new Error("Authenticated API smoke returned a non-canonical item")

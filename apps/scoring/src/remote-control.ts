@@ -1,5 +1,7 @@
-/** RC-02 logical remote-command and bout-event contracts; not a crypto or reducer implementation. */
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
+/** RC-02 logical remote-command and bout-event contracts; not a crypto or reducer implementation. */
+import { isDataObject } from "./input.js"
 
 export const REMOTE_CONTROL_SCHEMA_VERSION = 1
 
@@ -333,33 +335,33 @@ const CAUSES = {
 } as const satisfies Record<RemoteCommandKey, readonly Exclude<BoutStateEventCause, "command.rejected">[]>
 
 function record(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
 
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
 
-    return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
+    return isString(key) && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
 
 function keys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
-  return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
+  return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
 }
 
 function oneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
-  return typeof value === "string" && choices.some((choice) => choice === value)
+  return isString(value) && choices.some((choice) => choice === value)
 }
 
 function integer(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function id(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= ID_MAX && value === value.trim()
+  return isString(value) && value.length > 0 && value.length <= ID_MAX && value === value.trim()
 }
 
 function authority(value: unknown): value is ControllerAuthority {
@@ -425,7 +427,7 @@ function side(value: unknown): boolean {
     oneOf(value.pCard, ["none", "yellow", "red"]) &&
     integer(value.redCardCount) &&
     integer(value.score) &&
-    typeof value.yellowCard === "boolean"
+    isBoolean(value.yellowCard)
   )
 }
 

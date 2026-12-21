@@ -10,6 +10,11 @@ import { setTimeout as delay } from "node:timers/promises"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { exportJWK, generateKeyPair, SignJWT } from "jose"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const environment = {
   AUTH_MODE: "workos",
   WORKOS_ISSUER: "https://issuer.example.test",
@@ -205,7 +210,7 @@ async function listenFixture(server) {
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const address = server.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address && !isTextValue(address))
 
   return `http://127.0.0.1:${address.port}`
 }

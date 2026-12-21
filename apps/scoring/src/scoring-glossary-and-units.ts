@@ -6,6 +6,8 @@
  * unapproved unit or an ambiguous name.
  */
 
+import { isBoolean, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export const SCORING_GLOSSARY_REVISION = "m0-02" as const
 
 export type GlossaryUnitCode =
@@ -355,7 +357,7 @@ const DEFAULT_GLOSSARY: ScoringGlossary = {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function requirePlainObject(value: unknown, path: string): Record<string, unknown> {
@@ -371,7 +373,7 @@ function requireExactKeys(value: Record<string, unknown>, keys: readonly string[
 
   if (
     actualKeys.length !== keys.length ||
-    actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
+    actualKeys.some((key) => !isString(key) || !keys.includes(key)) ||
     keys.some((key) => !Object.hasOwn(value, key))
   ) {
     throw new TypeError(`${path} has an unknown or missing property`)
@@ -387,19 +389,19 @@ function requireExactKeys(value: Record<string, unknown>, keys: readonly string[
 }
 
 function isUnitCode(value: unknown): value is GlossaryUnitCode {
-  return typeof value === "string" && UNIT_CODES.some((code) => code === value)
+  return isString(value) && UNIT_CODES.some((code) => code === value)
 }
 
 function isTermKind(value: unknown): value is GlossaryTermKind {
-  return typeof value === "string" && TERM_KINDS.some((kind) => kind === value)
+  return isString(value) && TERM_KINDS.some((kind) => kind === value)
 }
 
 function isUnitDimension(value: unknown): value is GlossaryUnitDimension {
-  return typeof value === "string" && UNIT_DIMENSIONS.some((dimension) => dimension === value)
+  return isString(value) && UNIT_DIMENSIONS.some((dimension) => dimension === value)
 }
 
 function parseNonemptyLabel(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.length === 0 || value !== value.trim()) {
+  if (!isString(value) || value.length === 0 || value !== value.trim()) {
     throw new TypeError(`${path} must be a non-empty trimmed string`)
   }
 
@@ -407,7 +409,7 @@ function parseNonemptyLabel(value: unknown, path: string): string {
 }
 
 function parseDescription(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.length === 0 || value !== value.trim()) {
+  if (!isString(value) || value.length === 0 || value !== value.trim()) {
     throw new TypeError(`${path} must be a non-empty trimmed description`)
   }
 
@@ -442,21 +444,21 @@ function parseUnit(value: unknown, index: number): GlossaryUnit {
     throw new RangeError(`Unknown glossary unit dimension at glossary.units[${index}]`)
   }
 
-  if (unit.fieldSuffix !== null && (typeof unit.fieldSuffix !== "string" || unit.fieldSuffix.length === 0)) {
+  if (unit.fieldSuffix !== null && (!isString(unit.fieldSuffix) || unit.fieldSuffix.length === 0)) {
     throw new TypeError(`glossary.units[${index}].fieldSuffix must be a string or null`)
   }
 
-  if (typeof unit.integerOnly !== "boolean" || typeof unit.nonNegative !== "boolean") {
+  if (!isBoolean(unit.integerOnly) || !isBoolean(unit.nonNegative)) {
     throw new TypeError(`glossary.units[${index}] integer constraints must be boolean`)
   }
 
-  if (typeof unit.symbol !== "string" || unit.symbol.length === 0) {
+  if (!isString(unit.symbol) || unit.symbol.length === 0) {
     throw new TypeError(`glossary.units[${index}].symbol must be a non-empty string`)
   }
 
   if (
     unit.toSiFactor !== null &&
-    (typeof unit.toSiFactor !== "number" || !Number.isFinite(unit.toSiFactor) || unit.toSiFactor <= 0)
+    (!isNumber(unit.toSiFactor) || !Number.isFinite(unit.toSiFactor) || unit.toSiFactor <= 0)
   ) {
     throw new RangeError(`glossary.units[${index}].toSiFactor must be positive or null`)
   }
@@ -516,7 +518,7 @@ function parseTerm(value: unknown, index: number): GlossaryTerm {
 }
 
 function deepFreeze<const Value>(value: Value): Value {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const nestedValue of Object.values(value)) {
       deepFreeze(nestedValue)
     }
@@ -602,7 +604,7 @@ export const SCORING_GLOSSARY_TERMS = SCORING_GLOSSARY.terms
 
 /** Resolves a canonical name or an explicitly declared, unambiguous alias. */
 export function resolveScoringGlossaryTerm(label: unknown, glossary: ScoringGlossary = SCORING_GLOSSARY): GlossaryTerm {
-  if (typeof label !== "string" || label.trim().length === 0) {
+  if (!isString(label) || label.trim().length === 0) {
     throw new TypeError("Glossary term lookup requires a non-empty string")
   }
 
@@ -639,7 +641,7 @@ export function resolveScoringGlossaryUnit(code: unknown, glossary: ScoringGloss
 }
 
 export function isIntegerMicroseconds(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 /** Validates an internal instant or duration. Fractions and milliseconds fail closed. */
@@ -655,7 +657,7 @@ export function validateGlossaryMeasurement(value: unknown): GlossaryMeasurement
   requireExactKeys(measurement, ["unit", "value"], "measurement")
   const unit = resolveScoringGlossaryUnit(measurement.unit)
 
-  if (typeof measurement.value !== "number" || !Number.isSafeInteger(measurement.value)) {
+  if (!isNumber(measurement.value) || !Number.isSafeInteger(measurement.value)) {
     throw new RangeError(`Measurement in ${unit.code} must be an integer safe number`)
   }
 
@@ -676,7 +678,7 @@ export function validateScoringQuantity(fieldName: unknown, value: unknown): num
 
   if (term.unit === "us") {
     if (term.canonical === "wallAtUs") {
-      if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+      if (!isNumber(value) || !Number.isSafeInteger(value)) {
         throw new RangeError(`${term.canonical} must be a safe integer Unix-epoch microsecond value`)
       }
 

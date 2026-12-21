@@ -1,5 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const fixtureUrl = new URL("../../../fixtures/golden-vector-export.json", import.meta.url)
 const outputUrl = new URL("../generated/stm32_golden_vectors.h", import.meta.url)
 const mode = process.argv[2] ?? "write"
@@ -18,7 +23,7 @@ function assert(value, message) {
 }
 
 function cString(value) {
-  assert(typeof value === "string", "Fixture value must be a string")
+  assert(isTextValue(value), "Fixture value must be a string")
   assert(/^[\x20-\x7e]+$/.test(value), "Fixture string must be printable ASCII")
 
   return JSON.stringify(value)
@@ -118,9 +123,15 @@ function paddedRows(values, limit, renderValue, emptyValue) {
 }
 
 function renderVector(vector, digest) {
-  assert(vector && typeof vector === "object", "Vector must be an object")
-  assert(vector.expected && typeof vector.expected === "object", "Vector expected result must be an object")
-  assert(vector.stimulus && typeof vector.stimulus === "object", "Vector stimulus must be an object")
+  assert(vector && Object(vector) === vector && !(vector instanceof Function), "Vector must be an object")
+  assert(
+    vector.expected && Object(vector.expected) === vector.expected && !(vector.expected instanceof Function),
+    "Vector expected result must be an object"
+  )
+  assert(
+    vector.stimulus && Object(vector.stimulus) === vector.stimulus && !(vector.stimulus instanceof Function),
+    "Vector stimulus must be an object"
+  )
   assert(Array.isArray(vector.stimulus.samples), "Vector samples must be an array")
   assert(Array.isArray(vector.expected.hits), "Vector hits must be an array")
   assert(Array.isArray(vector.expected.diagnostics), "Vector diagnostics must be an array")

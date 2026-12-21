@@ -1,4 +1,5 @@
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import {
@@ -104,7 +105,7 @@ export async function runRegulatoryPassagePreparation(unparsed: unknown) {
     // Verify the actual database too: connection options must not redirect writes into the isolated search store.
     const name = await pool.query("SELECT current_database() AS name")
 
-    if (name.rows[0]?.name === "legislation_passage_search" || typeof name.rows[0]?.name !== "string") {
+    if (name.rows[0]?.name === "legislation_passage_search" || !isString(name.rows[0]?.name)) {
       throw new Error("Regulatory preparation requires a canonical PostgreSQL database")
     }
 
