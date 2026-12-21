@@ -211,6 +211,6 @@ function isCursorPayload(value: unknown): value is CursorPayload {
   return version === 1 && isString(scope) && isNumber(offset) && Number.isSafeInteger(offset) && offset >= 0
 }
 
-function ownValue(value: object, key: string): unknown {
+function ownValue(value: object, key: string) {
   return Object.getOwnPropertyDescriptor(value, key)?.value
 }

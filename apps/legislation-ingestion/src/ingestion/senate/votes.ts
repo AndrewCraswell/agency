@@ -50,10 +50,15 @@ const documentSchema = z.object({
 })
 
 const optionalArray = <T extends z.ZodType>(schema: T) =>
-  z.preprocess(
-    (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-    z.array(schema).optional()
-  )
+  z.preprocess((value) => {
+    if (value === undefined) {
+      return undefined
+    }
+    if (Array.isArray(value)) {
+      return value
+    }
+    return [value]
+  }, z.array(schema).optional())
 
 const voteSchema = z.object({
   roll_call_vote: z

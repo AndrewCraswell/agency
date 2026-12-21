@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { supportingMaterials, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { upsertCongressCommitteeReportSnapshot } from "../../persistence/congress-reports.js"
@@ -12,7 +13,7 @@ import { normalizeCongressCommitteeReportBundle } from "./reports.js"
 import { isCongressRequestBudgetExhaustedError } from "./request-budget.js"
 
 export interface CongressCommitteeReportSyncResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }

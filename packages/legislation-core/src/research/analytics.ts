@@ -480,7 +480,7 @@ function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean)
 
 export async function analyzeLegislation(database: LegislationDatabase, input: unknown, telemetry?: Telemetry) {
   const startedAt = performance.now()
-  const metadata: Record<string, unknown> = { input }
+  const metadata: { input: unknown; databaseRows?: number } = { input }
 
   async function observe<Result>(stage: string, operation: () => Promise<Result>) {
     try {

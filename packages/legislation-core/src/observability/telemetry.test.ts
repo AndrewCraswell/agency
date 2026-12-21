@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describe, expect, it } from "vitest"
 import { sanitizeTelemetry } from "./sanitize-telemetry"
 
@@ -18,7 +19,7 @@ describe("telemetry redaction", () => {
     })
   })
   it("redacts URL credentials, cookies and bodies while retaining diagnostic identities", () => {
-    const input: Record<string, unknown> = {
+    const input: JsonFields = {
       url: "https://user:private@example.org/path?token=private",
       cookie: "private",
       body: "private",

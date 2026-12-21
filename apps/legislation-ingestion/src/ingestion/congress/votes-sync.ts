@@ -1,6 +1,7 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints, votes } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { upsertFederalVoteSnapshot } from "../../persistence/votes.js"
@@ -13,7 +14,7 @@ import { isCongressRequestBudgetExhaustedError } from "./request-budget.js"
 import { normalizeCongressHouseVote } from "./votes.js"
 
 export interface CongressHouseVoteSyncResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }

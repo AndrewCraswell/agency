@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
@@ -17,16 +18,16 @@ const legislationErrorSchema = z.object({
     "unauthorized"
   ]),
   message: z.string(),
-  details: z.record(z.string(), z.unknown()).optional()
+  details: z.record(z.string(), z.json().optional()).optional()
 })
 
 export type LegislationErrorCategory = z.infer<typeof legislationErrorSchema>["category"]
 
-export type LegislationErrorOptions = ErrorOptions & Readonly<{ details?: Readonly<Record<string, unknown>> }>
+export type LegislationErrorOptions = ErrorOptions & Readonly<{ details?: Readonly<JsonFields> }>
 
 export class LegislationError extends Error {
   readonly category: LegislationErrorCategory
-  readonly details: Readonly<Record<string, unknown>> | undefined
+  readonly details: Readonly<JsonFields> | undefined
 
   constructor(category: LegislationErrorCategory, message: string, options?: LegislationErrorOptions) {
     super(message, options)

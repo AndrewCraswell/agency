@@ -1,4 +1,5 @@
 import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { loadTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 import type { VirtualClock } from "./virtual-clock.js"
@@ -77,11 +78,11 @@ const MAX_AUTHORITATIVE_OUTCOME_DEPTH = 8
 const MAX_AUTHORITATIVE_OUTCOME_ENTRIES = 128
 const MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH = 512
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
-function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
+function assertExactKeys(value: JsonFields, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
 
   if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
@@ -89,7 +90,7 @@ function assertExactKeys(value: Record<string, unknown>, keys: readonly string[]
   }
 }
 
-function assertAllowedKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
+function assertAllowedKeys(value: JsonFields, keys: readonly string[], description: string): void {
   if (Reflect.ownKeys(value).some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has unrecognized fields`)
   }
@@ -267,7 +268,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
 
     context.entries += keys.length
 
-    const cloned: Record<string, unknown> = {}
+    const cloned: JsonFields = {}
 
     for (const key of keys) {
       if (!isString(key)) {

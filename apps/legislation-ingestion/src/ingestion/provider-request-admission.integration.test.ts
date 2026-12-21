@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { PostgresProviderRequestAdmissionStore } from "./provider-request-admission.js"
@@ -56,7 +57,7 @@ describe.skipIf(databaseUrl === undefined)("PostgreSQL provider request admissio
     expect(cooled.waitMs).toBeLessThanOrEqual(1_000)
     await expect(second.admit(unrelatedProvider, 500)).resolves.toEqual({ admitted: true, waitMs: 0 })
 
-    const checkpoint = await pool.query<{ cursor: Record<string, unknown> }>(
+    const checkpoint = await pool.query<{ cursor: JsonFields }>(
       "SELECT cursor FROM legislation.sync_checkpoints WHERE source='provider-request-admission' AND stream=$1",
       [provider]
     )

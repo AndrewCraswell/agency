@@ -7,6 +7,7 @@ import { isNumber, isString } from "es-toolkit"
  * command, or authorize operational use. A reviewed target crypto adapter is
  * the only future component permitted to invoke the replay transition helper.
  */
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { REMOTE_PRESS_KINDS, type RemotePressKind } from "./remote-control.js"
 
@@ -167,7 +168,7 @@ const ZERO_COUNTER = "0000000000000000"
 const MAX_COUNTER = "00000000ffffffff"
 const RATE_WINDOW_US = 1_000_000
 
-function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
+function isStrictPlainRecord(value: unknown): value is JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -201,7 +202,7 @@ function isStrictDenseArray(value: unknown): value is readonly unknown[] {
   return true
 }
 
-function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactlyKeys(value: JsonFields, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
   return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
@@ -249,7 +250,13 @@ function compareCounters(left: string, right: string): number {
   const leftValue = BigInt(`0x${left}`)
   const rightValue = BigInt(`0x${right}`)
 
-  return leftValue === rightValue ? 0 : leftValue < rightValue ? -1 : 1
+  if (leftValue === rightValue) {
+    return 0
+  }
+  if (leftValue < rightValue) {
+    return -1
+  }
+  return 1
 }
 
 function freezeReplayState(

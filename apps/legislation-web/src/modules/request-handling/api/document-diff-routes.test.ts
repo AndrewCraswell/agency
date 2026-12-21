@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { afterEach, describe, expect, it } from "vitest"
 import type { CanonicalDocumentRead } from "../../legislation/persistence/queries/document-reads"
@@ -88,7 +89,7 @@ async function post(baseUrl: string, body: unknown) {
   })
 }
 
-function assertRecord(value: unknown): asserts value is Record<string, unknown> {
+function assertRecord(value: unknown): asserts value is JsonFields {
   if (!isDataObject(value) || Array.isArray(value)) {
     throw new Error("Expected a JSON object")
   }

@@ -343,14 +343,14 @@ export function normalizeCongressMemberDetails(
   }
 
   return {
-    personAliasPersonIds: people.filter((person) => person.provenanceComplete).map((person) => person.id),
+    personAliasPersonIds: people.flatMap((person) => (person.provenanceComplete ? [person.id] : [])),
     personAliases,
     personExternalIdentifiers,
     personDetailPersonIds: people.map((person) => person.id),
     personDetails,
     personJurisdictions,
     people,
-    termPersonIds: people.filter((person) => person.provenanceComplete).map((person) => person.id),
+    termPersonIds: people.flatMap((person) => (person.provenanceComplete ? [person.id] : [])),
     terms
   }
 }

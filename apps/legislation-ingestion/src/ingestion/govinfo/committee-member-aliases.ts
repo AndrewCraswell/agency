@@ -68,7 +68,7 @@ export async function getGovInfoCommitteeMemberAliases(options: {
   const basePath = `/packages/${options.packageId}/granules`
   const base = `https://api.govinfo.gov${basePath}`
 
-  const getJson = async (value: string, path: string): Promise<unknown> => {
+  const getJson = async (value: string, path: string) => {
     const url = new URL(value)
 
     if (

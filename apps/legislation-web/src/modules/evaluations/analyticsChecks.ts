@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { analyticsDataset } from "@repo/legislation-core/research/analytics-catalog"
 import type { AnalyticsQuery } from "@repo/legislation-core/research/analytics-contract"
 
@@ -148,7 +149,7 @@ export function analyticsMetricProjection(
     actualMetrics: query.metrics.filter((metric) => !hidden.has(metric.name)).map(grain),
     acceptedAliases: Object.fromEntries(aliases),
     helperMetrics: [...hidden],
-    project(rows: Record<string, unknown>[]) {
+    project(rows: JsonFields[]) {
       return rows.map((row) =>
         Object.fromEntries(
           Object.entries(row)

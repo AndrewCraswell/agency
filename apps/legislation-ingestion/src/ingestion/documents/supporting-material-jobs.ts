@@ -312,10 +312,7 @@ export async function processPendingSupportingMaterials(
   return { counts, failures, ocrMaterialIds }
 }
 
-function normalizeSupportingMaterialShard(input: Readonly<{ shardCount?: number; shardIndex?: number }>): {
-  count: number
-  index: number
-} {
+function normalizeSupportingMaterialShard(input: Readonly<{ shardCount?: number; shardIndex?: number }>) {
   const count = input.shardCount ?? 1
   const index = input.shardIndex ?? 0
 

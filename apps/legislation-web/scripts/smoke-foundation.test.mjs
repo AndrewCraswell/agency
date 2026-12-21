@@ -458,7 +458,7 @@ beforeAll(async () => {
         const status = error.error.category === "unprocessable" ? 422 : 503
         json(response, correlationId, error, status, {
           "cache-control": "private, no-store",
-          ...((status === 503) && { "retry-after": "30" })
+          ...(status === 503 && { "retry-after": "30" })
         })
 
         return
@@ -627,7 +627,7 @@ describe("legislative record deployed smoke profile", () => {
     )
     expect(conditional).toHaveLength(14)
     expect(conditional.every((request) => request.ifNoneMatch === 'W/"fixture"')).toBe(true)
-    expect(legislativeRecords.filter((request) => request.method === "POST").map((request) => request.body)).toEqual([
+    expect(legislativeRecords.flatMap((request) => (request.method === "POST" ? [request.body] : []))).toEqual([
       { ids: ["bill:fixture/with space"] },
       { billIds: ["bill:fixture/with space"], limitPerBill: 1 },
       { ids: ["amendment:fixture"] },
@@ -635,8 +635,9 @@ describe("legislative record deployed smoke profile", () => {
     ])
     expect(
       legislativeRecords
-        .filter((request) => request.pathname === "/api/bills" || request.pathname === "/api/amendments")
-        .map(requestSignature)
+        .flatMap((request) =>
+          request.pathname === "/api/bills" || request.pathname === "/api/amendments" ? [requestSignature(request)] : []
+        )
         .sort()
     ).toEqual([
       "GET /api/amendments?jurisdictionId=jurisdiction%3Aak&sort=identifier-asc&limit=1",

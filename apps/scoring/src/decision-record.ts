@@ -7,6 +7,7 @@
  */
 
 import { isBoolean, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export const DECISION_RECORD_SCHEMA_VERSION = 1
 export const MAX_RAW_CAPTURE_REFERENCES = 8
@@ -212,7 +213,7 @@ export type DecisionRecord = Readonly<{
   schemaVersion: typeof DECISION_RECORD_SCHEMA_VERSION
 }>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
 }
 
@@ -241,7 +242,7 @@ function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value
   return isString(value) && choices.some((choice) => choice === value)
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(value: JsonFields, keys: readonly string[]): boolean {
   const actual = Object.keys(value)
 
   return actual.length === keys.length && actual.every((key) => keys.includes(key))

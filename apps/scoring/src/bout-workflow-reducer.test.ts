@@ -47,7 +47,8 @@ function entropyReceipt(bit: 0 | 1, sampleId: string) {
 }
 
 function command(commandName: RemoteCommand["command"], commandId: string, payload: object = {}): RemoteCommand {
-  const pressKind =
+  let pressKind
+  if (
     commandName === "bout.new" ||
     commandName === "clock.configure" ||
     commandName === "medical.start" ||
@@ -57,12 +58,15 @@ function command(commandName: RemoteCommand["command"], commandId: string, paylo
     commandName === "scoring.autoRearm.advance" ||
     commandName === "passivityPenalty.award.left" ||
     commandName === "passivityPenalty.award.right"
-      ? "modified"
-      : commandName === "clock.loadOneMinute"
-        ? "double"
-        : commandName === "overtime.toggle" || commandName === "device.sleep.request"
-          ? "held"
-          : "direct"
+  ) {
+    pressKind = "modified"
+  } else if (commandName === "clock.loadOneMinute") {
+    pressKind = "double"
+  } else if (commandName === "overtime.toggle" || commandName === "device.sleep.request") {
+    pressKind = "held"
+  } else {
+    pressKind = "direct"
+  }
 
   return parseRemoteCommand({
     apparatusId: "apparatus-01",

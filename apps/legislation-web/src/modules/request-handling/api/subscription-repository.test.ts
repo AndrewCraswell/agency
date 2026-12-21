@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { migrateDatabase } from "@repo/legislation-core/database/migrate"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -479,7 +480,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
 
     const executor = new SubscriptionIdempotencyTransaction(database, cipher, () => fixedNow)
 
-    const requestForBody = (body: Readonly<Record<string, unknown>>) => ({
+    const requestForBody = (body: Readonly<JsonFields>) => ({
       canonicalPath: "/api/webhooks/webhook%3Atest/verify",
       key: "webhook-verify-key",
       method: "POST",

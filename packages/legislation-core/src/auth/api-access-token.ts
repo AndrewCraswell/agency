@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 const DEFAULT_TIMEOUT_MILLISECONDS = 5_000
@@ -233,11 +234,11 @@ async function boundedResponseText(response: Response): Promise<string> {
   }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+function isObject(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function isBearerTokenResponse(value: Record<string, unknown>): value is {
+function isBearerTokenResponse(value: JsonFields): value is {
   access_token: string
   expires_in: number
   token_type: string

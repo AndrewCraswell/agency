@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints, votes } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { upsertFederalVoteSnapshot } from "../../persistence/votes.js"
@@ -13,7 +14,7 @@ import { normalizeSenateVote } from "./votes.js"
 const REFRESH_VOTE_COUNT = 25
 
 export interface SenateVoteSyncResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }
@@ -92,7 +93,7 @@ export async function synchronizeSenateVotes(
   return { checkpoint: { nextVoteNumber: next }, counts, failures }
 }
 
-function nextVoteNumber(cursor: Readonly<Record<string, unknown>> | undefined): number {
+function nextVoteNumber(cursor: Readonly<JsonFields> | undefined): number {
   const value = cursor?.nextVoteNumber
 
   return isNumber(value) && Number.isSafeInteger(value) && value > 0 ? value : 1

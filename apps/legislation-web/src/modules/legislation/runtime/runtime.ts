@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { createNextLegislationApplication, type NextLegislationApplication } from "./composition"
 import type { NextDatabaseReadiness } from "./readiness"
 
@@ -12,7 +13,7 @@ export interface NextLegislationRuntimeApplication {
 
 export interface NextLegislationReadiness {
   check(): Promise<boolean>
-  details(): Readonly<Record<string, unknown>>
+  details(): Readonly<JsonFields>
 }
 
 export interface NextLegislationRuntime<Application extends NextLegislationRuntimeApplication> {

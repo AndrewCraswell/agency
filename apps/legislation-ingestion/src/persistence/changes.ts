@@ -13,6 +13,7 @@ import {
   people,
   votes
 } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -22,7 +23,7 @@ export type CanonicalChangeType = "cancel" | "create" | "delete" | "relationship
 
 export interface CanonicalChangeInput {
   changeType?: CanonicalChangeType
-  fields: Readonly<Record<string, unknown>>
+  fields: Readonly<Record<string, JsonValue | Date | undefined>>
   jurisdictionId?: string
   organizationId?: string
   personId?: string
@@ -32,8 +33,8 @@ export interface CanonicalChangeInput {
 }
 
 interface PlannedCanonicalChange {
-  after: Record<string, unknown>
-  before?: Record<string, unknown>
+  after: JsonFields
+  before?: JsonFields
   changeType: CanonicalChangeType
   changedFields: string[]
   fingerprint: string
@@ -56,7 +57,7 @@ interface CapturedSource {
   sourceUrl: string
 }
 
-function canonicalValue(value: unknown): unknown {
+function canonicalValue(value: JsonValue | Date | undefined): JsonValue | undefined {
   if (value instanceof Date) {
     return value.toISOString()
   }
@@ -77,7 +78,7 @@ function canonicalValue(value: unknown): unknown {
   return value
 }
 
-function canonicalFields(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
+function canonicalFields(fields: Readonly<Record<string, JsonValue | Date | undefined>>): JsonFields {
   const canonical = Object.fromEntries(
     Object.entries(fields)
       .filter(([, value]) => value !== undefined)
@@ -105,22 +106,19 @@ function canonicalFields(fields: Readonly<Record<string, unknown>>): Record<stri
   return canonical
 }
 
-function hash(value: unknown): string {
+function hash(value: JsonValue | undefined): string {
   return createHash("sha256")
     .update(JSON.stringify(canonicalValue(value)) ?? "undefined")
     .digest("hex")
 }
 
-function changedFields(before: Record<string, unknown> | undefined, after: Record<string, unknown>): string[] {
+function changedFields(before: JsonFields | undefined, after: JsonFields): string[] {
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after)])
 
   return [...keys].filter((key) => hash(before?.[key]) !== hash(after[key])).sort()
 }
 
-function inferredChangeType(
-  before: Record<string, unknown> | undefined,
-  after: Record<string, unknown>
-): CanonicalChangeType {
+function inferredChangeType(before: JsonFields | undefined, after: JsonFields): CanonicalChangeType {
   if (before === undefined) {
     return "create"
   }
@@ -151,7 +149,7 @@ function inferredChangeType(
 
 export function planCanonicalChange(
   input: CanonicalChangeInput,
-  previous?: Readonly<{ fields: Record<string, unknown>; fingerprint: string }>
+  previous?: Readonly<{ fields: JsonFields; fingerprint: string }>
 ): PlannedCanonicalChange | undefined {
   const after = canonicalFields(input.fields)
   const fingerprint = hash(after)

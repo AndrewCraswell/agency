@@ -127,10 +127,7 @@ function searchPage<T>(
   })
 }
 
-function searchInput(
-  value: z.infer<typeof billSearchRequestSchema>,
-  mode: SearchMode
-): Readonly<{ input: SearchInput & { mode: SearchMode }; offset: number }> {
+function searchInput(value: z.infer<typeof billSearchRequestSchema>, mode: SearchMode) {
   validateSearchTemporalRange(value.introducedFrom, value.introducedTo, ["introducedFrom", "introducedTo"])
   const updatedRange = normalizeSearchTemporalRange(value.from, value.to, ["from", "to"])
 

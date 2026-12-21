@@ -5,6 +5,7 @@ import { isNumber, isString } from "es-toolkit"
  * This module does not read a clock. A caller supplies the revision identity
  * and receives the canonical, deeply frozen table for that identity.
  */
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export type TimingTableRevision = "timing-1"
 
@@ -66,11 +67,11 @@ function deepFreeze<const Value>(value: Value): Value {
   return value
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
-function requireExactKeys(value: unknown, keys: readonly string[], path: string): Record<string, unknown> {
+function requireExactKeys(value: unknown, keys: readonly string[], path: string): JsonFields {
   if (!isRecord(value)) {
     throw new TypeError(`${path} must be an object`)
   }

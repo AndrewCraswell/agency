@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
@@ -11,7 +12,7 @@ import {
 const servers = new Set<Server>()
 
 type SearchResponse = {
-  data: Array<{ match: Record<string, unknown>; rank: number; recordType: string; score: number }>
+  data: Array<{ match: JsonFields; rank: number; recordType: string; score: number }>
   meta: { groups: unknown; nextCursor: string | null }
 }
 

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { captureException } from "@sentry/core"
@@ -12,7 +13,7 @@ const apiLogger = createLogger({ level: "error", service: "legislation-api" })
 
 export type HttpApiHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>
 
-export type JsonRecord = Readonly<Record<string, unknown>>
+export type JsonRecord = Readonly<JsonFields>
 
 const apiResponseRequests = new WeakMap<ServerResponse, IncomingMessage>()
 
@@ -70,7 +71,7 @@ export function correlationId(request: IncomingMessage): string {
   return callerValue?.trim() || randomUUID()
 }
 
-export function apiResource<T>(request: IncomingMessage, data: T): JsonRecord {
+export function apiResource<T>(request: IncomingMessage, data: T) {
   return {
     data,
     links: { self: requestUrl(request).pathname },
@@ -82,7 +83,7 @@ export function apiPage<T>(
   request: IncomingMessage,
   page: Readonly<{ items: readonly T[]; nextCursor?: string; truncated: boolean; warnings?: readonly string[] }>,
   limit: number
-): JsonRecord {
+) {
   const url = requestUrl(request)
   const nextCursor = page.nextCursor ?? null
 
@@ -114,7 +115,7 @@ export function apiSearchPage<T>(
   page: Readonly<{ items: readonly T[]; nextCursor?: string; truncated: boolean; warnings?: readonly string[] }>,
   limit: number,
   search: Readonly<{ isReranked: boolean; mode: "hybrid" | "lexical" | "semantic"; models: readonly unknown[] }>
-): JsonRecord {
+) {
   const response = apiPage(request, page, limit)
   const meta = response.meta
 
@@ -125,7 +126,7 @@ export function apiSearchPage<T>(
   return { ...response, meta: { ...meta, ...search } }
 }
 
-export function apiError(request: IncomingMessage, error: unknown): JsonRecord {
+export function apiError(request: IncomingMessage, error: unknown) {
   const publicError = toPublicApiError(error)
   const category = publicError instanceof LegislationError ? publicError.category : "internal"
   const status = statusForError(category)

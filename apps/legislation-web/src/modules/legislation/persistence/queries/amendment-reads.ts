@@ -7,6 +7,7 @@ import {
   people
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import type { SQLWrapper } from "drizzle-orm"
@@ -480,7 +481,7 @@ function isAmendmentCursor(value: unknown): value is AmendmentCursor {
     return false
   }
 
-  const candidate = value as Record<string, unknown>
+  const candidate = value as JsonFields
 
   return (
     isString(candidate.id) &&
@@ -497,7 +498,7 @@ function isCursorScope(value: unknown): value is AmendmentCursorScope {
     return false
   }
 
-  const scope = value as Record<string, unknown>
+  const scope = value as JsonFields
 
   return (
     nullableString(scope.billId) &&

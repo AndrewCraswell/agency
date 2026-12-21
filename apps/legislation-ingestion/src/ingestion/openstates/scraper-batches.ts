@@ -335,9 +335,7 @@ export function pendingScraperBillBatches(
     throw new Error("Batch receipt does not belong to frozen inventory")
   }
 
-  const completed = new Set(
-    receipts.filter((receipt) => receipt.status === "promoted").map((receipt) => receipt.batchId)
-  )
+  const completed = new Set(receipts.flatMap((receipt) => (receipt.status === "promoted" ? [receipt.batchId] : [])))
 
   const pending = plan.batches.filter((batch) => !completed.has(batch.id))
 

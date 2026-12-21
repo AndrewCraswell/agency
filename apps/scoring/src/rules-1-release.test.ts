@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { isDataObject } from "./input.js"
 import { RULES_ONE_RELEASE, validateRulesOneRelease, verifyRulesOneReleaseSourceSnapshot } from "./rules-1-release.js"
 
-function releaseCopy(): unknown {
+function releaseCopy() {
   return JSON.parse(JSON.stringify(RULES_ONE_RELEASE))
 }
 

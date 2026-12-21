@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { ingestionErrorSummary } from "../../ingestion/errors.js"
 import { type CopyEngine } from "./copy-engine.js"
 import { classifyRefreshTables, copyTriggeredOperationalTables, privateTables, refreshPolicy } from "./policy.js"
@@ -51,7 +52,7 @@ export type RefreshHooks = {
   alert: (message: string) => Promise<void>
 }
 
-export type RefreshLogger = (event: string, details: Readonly<Record<string, unknown>>) => void
+export type RefreshLogger = (event: string, details: Readonly<JsonFields>) => void
 
 export type DeterministicFixtureSeed = {
   version: 1

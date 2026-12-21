@@ -17,6 +17,7 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm"
 import { assertBillBatchOwnership, type BillBatchOwnership } from "./bill-batch-ownership.js"
 import { findBillDocumentIdentity } from "./bill-document-identity.js"
@@ -686,7 +687,7 @@ export async function upsertBillAggregates(
     /** The caller already committed the aggregate person observations. */
     peopleEnsured?: boolean
     /** Immutable per-batch promotion receipt, not a mutable session cursor. */
-    receipt?: { source: string; stream: string; cursor: Record<string, unknown> }
+    receipt?: { source: string; stream: string; cursor: JsonFields }
     ownership?: BillBatchOwnership
     preserveResolvedLinks?: boolean
   } = {}

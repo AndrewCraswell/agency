@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
@@ -45,7 +46,7 @@ describe("document collection parent bill identity", () => {
   const billRow = Object.values(bill)
 
   it("joins each bill document to its exact persisted parent without replacing the published title", async () => {
-    const documentValues: Record<string, unknown> = document
+    const documentValues: JsonFields = document
 
     const documentRow = Object.keys(getTableColumns(schema.billDocuments))
       .filter((key) => key !== "text")
@@ -80,7 +81,7 @@ describe("document collection parent bill identity", () => {
   })
 
   it("returns the parent on section continuation while binding the exact document, section and text offset", async () => {
-    const sectionValues: Record<string, unknown> = section
+    const sectionValues: JsonFields = section
 
     const sectionRow = Object.keys(getTableColumns(schema.documentSections))
       .filter((key) => key !== "text" && key !== "searchVector")
@@ -154,7 +155,7 @@ describe("document collection parent bill identity", () => {
 
   it("does not join or attach a bill identity to supporting material sections", async () => {
     const materialSection = { id: "section:report:1", materialId, ordinal: 0, heading: "Report findings" }
-    const sectionValues: Record<string, unknown> = materialSection
+    const sectionValues: JsonFields = materialSection
 
     const sectionRow = Object.keys(getTableColumns(schema.supportingMaterialSections))
       .filter((key) => key !== "text" && key !== "searchVector")

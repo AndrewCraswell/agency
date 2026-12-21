@@ -810,7 +810,7 @@ function parseInput(
     invalid("reference", `${path}.sourceId`, `unknown source machine ${sourceId}`)
   }
 
-  const parsed: {
+  type CaptureInput = {
     id: string
     sourceId: string
     atUs: number
@@ -821,7 +821,9 @@ function parseInput(
     artifactIds: readonly string[]
     measurement?: ReferenceCaptureMeasurement | null
     notes?: string
-  } = {
+  }
+
+  const parsed: CaptureInput = {
     artifactIds: Object.freeze(artifactIds),
     atUncertaintyUs: integer(object.atUncertaintyUs, `${path}.atUncertaintyUs`, 0),
     atUs: integer(object.atUs, `${path}.atUs`, 0),
@@ -858,14 +860,19 @@ function parseInput(
 function parseIndication(value: unknown, path: string): ReferenceCaptureIndication {
   const object = exact(value, ["visual", "audible", "latched"], path)
 
+  function resolveLatched() {
+    if (object.latched === null) {
+      return null
+    }
+    if (isBoolean(object.latched)) {
+      return object.latched
+    }
+    return invalid("value", `${path}.latched`, "must be boolean or null")
+  }
+
   return Object.freeze({
     audible: oneOf(object.audible, `${path}.audible`, ["heard", "not-heard", "none", "unknown"]),
-    latched:
-      object.latched === null
-        ? null
-        : isBoolean(object.latched)
-          ? object.latched
-          : invalid("value", `${path}.latched`, "must be boolean or null"),
+    latched: resolveLatched(),
     visual: oneOf(object.visual, `${path}.visual`, ["red", "green", "white", "yellow", "both", "none", "unknown"])
   })
 }
@@ -924,7 +931,7 @@ function parseOutput(
     }
   }
 
-  const parsed: {
+  type CaptureOutput = {
     id: string
     machineId: string
     atUs: number
@@ -937,7 +944,9 @@ function parseOutput(
     artifactIds: readonly string[]
     decisionRecordRef?: ReferenceCaptureDecisionRecordRef | null
     notes?: string
-  } = {
+  }
+
+  const parsed: CaptureOutput = {
     artifactIds: Object.freeze(artifactIds),
     atUncertaintyUs: integer(object.atUncertaintyUs, `${path}.atUncertaintyUs`, 0),
     atUs: integer(object.atUs, `${path}.atUs`, 0),
@@ -1321,7 +1330,7 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     }
   }
 
-  const result: {
+  type ComparisonCapture = {
     $schema: "https://json-schema.org/draft/2020-12/schema"
     format: typeof REFERENCE_MACHINE_COMPARISON_CAPTURE_FORMAT
     schemaVersion: typeof REFERENCE_MACHINE_COMPARISON_CAPTURE_SCHEMA_VERSION
@@ -1339,7 +1348,9 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     artifacts: readonly ReferenceCaptureArtifact[]
     comparisons: readonly ReferenceCaptureComparison[]
     notes?: string
-  } = {
+  }
+
+  const result: ComparisonCapture = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     artifacts: Object.freeze(artifacts),
     captureId: identifier(object.captureId, "capture.captureId"),

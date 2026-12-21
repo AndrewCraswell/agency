@@ -4,6 +4,7 @@ import {
   type LegislationDatabase
 } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { Query, SQL } from "drizzle-orm"
 import { NodePgDatabase, NodePgSession, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres"
 import {
@@ -26,7 +27,7 @@ type Tables = ExtractTablesWithRelations<typeof schema>
 type Transaction = PgTransaction<NodePgQueryResultHKT, typeof schema, Tables>
 
 type PreparedExecution<T extends PreparedQueryConfig> = (
-  values: Record<string, unknown> | undefined,
+  values: JsonFields | undefined,
   joins: Record<string, boolean> | undefined
 ) => Promise<T["execute"]>
 
@@ -42,7 +43,7 @@ class ReadOnlyPreparedQuery<T extends PreparedQueryConfig> extends PgPreparedQue
     this.#run = run
   }
 
-  override execute(values?: Record<string, unknown>): Promise<T["execute"]> {
+  override execute(values?: JsonFields): Promise<T["execute"]> {
     return this.#run(values, this.joinsNotNullableMap)
   }
 

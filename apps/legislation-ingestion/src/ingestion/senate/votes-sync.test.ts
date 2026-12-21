@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { SenateClient, SenateVoteReference, SenateXmlSource } from "./client.js"
 import type { SenateVoteSnapshot } from "./votes.js"
@@ -44,7 +45,7 @@ function client(voteNumbers: readonly number[]): VoteClient {
 }
 
 function databaseHarness(initialNextVoteNumber?: number) {
-  let checkpoint: { cursor: Record<string, unknown>; source: string } | undefined =
+  let checkpoint: { cursor: JsonFields; source: string } | undefined =
     initialNextVoteNumber === undefined
       ? undefined
       : { cursor: { nextVoteNumber: initialNextVoteNumber }, source: "senate" }
@@ -53,7 +54,7 @@ function databaseHarness(initialNextVoteNumber?: number) {
 
   const database = {
     insert: () => ({
-      values: (value: { cursor: Record<string, unknown> }) => ({
+      values: (value: { cursor: JsonFields }) => ({
         onConflictDoUpdate: async () => {
           checkpoint = { cursor: value.cursor, source: "senate" }
           checkpointWrites.push(Number(value.cursor.nextVoteNumber))

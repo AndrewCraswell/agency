@@ -1,5 +1,6 @@
 import type { LookupAddress } from "node:dns"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
 import { researchResultByteLimit, researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
 import type { LegislationQueryApi } from "@repo/legislation-core/research/tools"
@@ -1814,11 +1815,7 @@ it.each([178500, 320000])(
   }
 )
 
-async function readFragmentedTool(
-  name: string,
-  input: Record<string, unknown>,
-  tools: ReturnType<typeof createResearchTools>
-) {
+async function readFragmentedTool(name: string, input: JsonFields, tools: ReturnType<typeof createResearchTools>) {
   let cursor: string | undefined
   let text = ""
 
@@ -1941,7 +1938,7 @@ it.each(["get_vote", "get_votes", "get_bill_votes"])(
       { sessionKey: crypto.randomUUID(), onContents, onResultSet, onMeasurement }
     )
 
-    let input: Record<string, unknown> = { billId: selectionBillId, limit: 2 }
+    let input: JsonFields = { billId: selectionBillId, limit: 2 }
 
     if (name === "get_vote") {
       input = { id: details[0]?.vote.id }

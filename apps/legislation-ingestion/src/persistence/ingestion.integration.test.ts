@@ -5,6 +5,7 @@ import * as schema from "@repo/legislation-core/database/schema/schema"
 import { organizationId } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, asc, eq, inArray } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
@@ -1802,10 +1803,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     }
 
     expect(fetchedUrls.sort()).toEqual(
-      documents
-        .filter((document) => document.billId !== unknown.billId)
-        .map((document) => document.sourceUrl)
-        .sort()
+      documents.flatMap((document) => (document.billId !== unknown.billId ? [document.sourceUrl] : [])).sort()
     )
     await expect(
       database
@@ -2711,10 +2709,10 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const fixture = JSON.parse(
       await readFile(new URL("../../tests/fixtures/congress/119-hr-1234.json", import.meta.url), "utf8")
     ) as {
-      actions: Array<Record<string, unknown>>
-      bill: Record<string, unknown>
-      cosponsors: Array<Record<string, unknown>>
-    } & Record<string, unknown>
+      actions: Array<JsonFields>
+      bill: JsonFields
+      cosponsors: Array<JsonFields>
+    } & JsonFields
 
     const references = [
       {
@@ -2786,11 +2784,11 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       }
     }
 
-    const progress: Array<Readonly<Record<string, unknown>>> = []
+    const progress: Array<Readonly<JsonFields>> = []
 
     const options = {
       from: new Date("2025-03-01T00:00:00Z"),
-      onProgress: (event: Readonly<Record<string, unknown>>) => progress.push(event),
+      onProgress: (event: Readonly<JsonFields>) => progress.push(event),
       stream: "congress-restart-test",
       to: new Date("2025-05-01T00:00:00Z")
     }

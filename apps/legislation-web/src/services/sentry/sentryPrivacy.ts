@@ -100,7 +100,7 @@ export function createSentryPrivacy(options: PrivacyOptions = {}) {
   }
 
   function projectEnvelope(envelope: Envelope, policy: SentryPayloadPolicy, trustedDsn?: string) {
-    const items: Array<[Record<string, unknown>, unknown]> = []
+    const items: Array<[ReturnType<typeof payloadRecord>, unknown]> = []
 
     for (const [header, payload] of envelope[1]) {
       const raw = payloadRecord(payload)
@@ -305,7 +305,8 @@ export function createSentryPrivacy(options: PrivacyOptions = {}) {
       dsn: header.dsn === trustedDsn ? trustedDsn : undefined
     }
 
-    const writableEnvelope: [Record<string, unknown>, Array<[Record<string, unknown>, unknown]>] = envelope
+    const writableEnvelope: [ReturnType<typeof payloadRecord>, Array<[ReturnType<typeof payloadRecord>, unknown]>] =
+      envelope
     writableEnvelope[0] = projectedHeader
     writableEnvelope[1] = items
   }

@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import { createLazyAzureCredential } from "../azure-credential.js"
@@ -214,7 +215,7 @@ function retryAfter(value: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(date - Date.now(), 0)
 }
 
-function providerFailureMessage(value: Record<string, unknown>): string {
+function providerFailureMessage(value: JsonFields): string {
   if (isRecord(value.error)) {
     const details: string[] = []
     const pending: unknown[] = [value.error]
@@ -250,7 +251,7 @@ function providerFailureMessage(value: Record<string, unknown>): string {
   return `Azure Document Intelligence analysis finished with status ${String(value.status)}`
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

@@ -90,7 +90,7 @@ const uploadSchema = z.object({
   traceId: z.string(),
   observationId: z.string(),
   output: z.json(),
-  metadata: z.record(z.string(), z.unknown()),
+  metadata: z.record(z.string(), z.json()),
   scores: z.array(scoreSchema)
 })
 

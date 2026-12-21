@@ -46,14 +46,16 @@ function resolveJudgment(candidate: z.infer<typeof candidateSchema>) {
     invariant(candidate.adjudication?.reviewerKind === "human", "regulatory_review_human_disagreement_unresolved")
   }
 
-  const grade =
-    humanGrades.size === 1
-      ? human[0]!.grade
-      : humanGrades.size > 1
-        ? candidate.adjudication!.grade
-        : allGrades.size === 1
-          ? candidate.reviews[0]!.grade
-          : candidate.adjudication?.grade
+  let grade
+  if (humanGrades.size === 1) {
+    grade = human[0]!.grade
+  } else if (humanGrades.size > 1) {
+    grade = candidate.adjudication!.grade
+  } else if (allGrades.size === 1) {
+    grade = candidate.reviews[0]!.grade
+  } else {
+    grade = candidate.adjudication?.grade
+  }
 
   invariant(grade !== undefined, "regulatory_review_automated_disagreement_unresolved")
 

@@ -15,6 +15,7 @@ import {
   type CanonicalCivicFoundationRecord,
   type CanonicalCivicFoundationAudit
 } from "@repo/legislation-core/domain/civic-foundation"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { parseCanonicalFoundationContentHash } from "./canonical-foundation.js"
@@ -284,7 +285,7 @@ export async function applyCanonicalCivicFoundationRecord(
 
 export type CanonicalCivicFoundationImportResult = Readonly<{
   audit: CanonicalCivicFoundationAudit
-  checkpoint: Readonly<Record<string, unknown>>
+  checkpoint: Readonly<JsonFields>
   counts: JobCounts
   failures: ReadonlyArray<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }>
@@ -371,7 +372,7 @@ async function saveCivicFoundationCheckpoint(
   contentHash: string,
   index: number,
   complete: boolean,
-  cursor: Readonly<Record<string, unknown>> = { complete, contentHash, index }
+  cursor: Readonly<JsonFields> = { complete, contentHash, index }
 ): Promise<void> {
   await database
     .insert(syncCheckpoints)

@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 export interface DerivedShardIdentity {
@@ -133,10 +134,7 @@ function validateActiveShardIndexes(shardCount: number, activeShardIndexes: Read
   }
 }
 
-function parseDerivedShardOutput(
-  runId: string,
-  output: unknown
-): Readonly<{ complete: boolean; nextAttemptAt?: Date; shard: DerivedShardIdentity }> {
+function parseDerivedShardOutput(runId: string, output: unknown) {
   if (!isRecord(output) || !isRecord(output.shard) || !isRecord(output.checkpoint)) {
     throw new Error(`Derived shard ${runId} returned an invalid output`)
   }
@@ -181,6 +179,6 @@ function earliestDate(left: Date | undefined, right: Date | undefined): Date | u
   return left
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }

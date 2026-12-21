@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { resolve } from "node:path"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { LegislationConfig } from "../../config/config.js"
 import { decodeArchiveRecords, MAXIMUM_ARCHIVE_BYTES } from "../archive.js"
 import { AzureBlobArtifactStore, LocalArtifactStore, type ArtifactStore } from "../documents/artifact-store.js"
@@ -49,7 +50,7 @@ export type GovInfoHistoricalImportInput = Readonly<{
   workflowExecutionId?: string
 }>
 
-export type BackfillProgressEvent = Readonly<Record<string, unknown>>
+export type BackfillProgressEvent = Readonly<JsonFields>
 
 interface ArchiveDownloadClient {
   getBytes(url: URL, maximumBytes: number): Promise<Uint8Array>
@@ -284,12 +285,7 @@ function jurisdictionNameFor(code: string): string | undefined {
     : undefined
 }
 
-function normalizeGovInfoScope(input: GovInfoHistoricalImportInput): Readonly<{
-  billTypes: string[]
-  congresses: number[]
-  end: number
-  start: number
-}> {
+function normalizeGovInfoScope(input: GovInfoHistoricalImportInput) {
   const start = input.startCongress ?? input.config.ingestion.federalStartCongress
   const end = input.endCongress ?? input.config.ingestion.federalEndCongress
 
@@ -352,7 +348,7 @@ function createSourceStore(config: LegislationConfig, kind: "federal" | "state")
   return new LocalSourceStore(resolve(config.ingestion.sourceDirectory, kind))
 }
 
-function withWorkflowExecution<T extends Readonly<Record<string, unknown>>>(
+function withWorkflowExecution<T extends Readonly<JsonFields>>(
   input: T,
   workflowExecutionId: string | undefined
 ): T & Readonly<{ workflowExecutionId?: string }> {

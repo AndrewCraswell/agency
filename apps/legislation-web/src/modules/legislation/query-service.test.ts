@@ -1,6 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
 import { analyticsQuerySchema } from "@repo/legislation-core/research/analytics-contract"
 import { getTableColumns } from "drizzle-orm"
@@ -85,8 +86,8 @@ describe("document parent bill identity", () => {
     text: "Exact published text"
   }
 
-  const documentValues: Record<string, unknown> = document
-  const sectionValues: Record<string, unknown> = section
+  const documentValues: JsonFields = document
+  const sectionValues: JsonFields = section
   const documentRow = Object.keys(getTableColumns(schema.billDocuments)).map((key) => documentValues[key] ?? null)
   const sectionRow = Object.keys(getTableColumns(schema.documentSections)).map((key) => sectionValues[key] ?? null)
 
@@ -649,7 +650,7 @@ describe("bill summary independence from child pages", () => {
     async ({ childLimit, childCursor, status, provider, hasActions, expectedStatus }) => {
       const billId = "bill:ca:20232024:sb:1047"
 
-      const billValues: Record<string, unknown> = {
+      const billValues: JsonFields = {
         id: billId,
         title: "SB 1047",
         jurisdictionId: "jurisdiction:ca",
@@ -1133,10 +1134,7 @@ describe("amendment capped page state", () => {
   })
 })
 
-function typedVectorBindingCounts(
-  rendered: Readonly<{ params: readonly unknown[]; sql: string }>,
-  embedding: string
-): Readonly<{ embeddingParameters: number; typedVectorParameters: number }> {
+function typedVectorBindingCounts(rendered: Readonly<{ params: readonly unknown[]; sql: string }>, embedding: string) {
   return {
     embeddingParameters: rendered.params.filter((parameter) => parameter === embedding).length,
     typedVectorParameters: rendered.sql.match(/\$\d+::vector/g)?.length ?? 0

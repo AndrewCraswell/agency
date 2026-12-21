@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describe, expect, it } from "vitest"
 import {
   checkTelemetryWireSize,
@@ -285,7 +286,7 @@ describe("final wire budgets", () => {
   })
 
   it("rejects unserializable records without reporting their contents", () => {
-    const circular: Record<string, unknown> = {}
+    const circular: JsonFields = {}
     circular.self = circular
     expect(() => checkTelemetryWireSize("metric", circular)).toThrow("invalid_schema")
     expect(() => checkTelemetryWireSize("event", { value: BigInt(1) })).toThrow("invalid_schema")

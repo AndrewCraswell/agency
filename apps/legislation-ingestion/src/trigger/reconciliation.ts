@@ -72,10 +72,7 @@ export function selectSynchronizationScheduleScope(
   manifest: readonly SynchronizationScheduleManifestEntry[],
   remoteSchedules: readonly RemoteSynchronizationSchedule[],
   scope: SynchronizationScheduleScope
-): Readonly<{
-  manifest: readonly SynchronizationScheduleManifestEntry[]
-  remoteSchedules: readonly RemoteSynchronizationSchedule[]
-}> {
+) {
   const selectsOpenStates = scope === "openstates"
 
   return {

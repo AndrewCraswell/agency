@@ -1,5 +1,6 @@
 import { createServer, request as sendRequest } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
@@ -27,7 +28,7 @@ import {
 
 const servers = new Set<ReturnType<typeof createServer>>()
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+function isRecord(value: unknown): value is Readonly<JsonFields> {
   return isDataObject(value) && !Array.isArray(value)
 }
 

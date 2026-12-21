@@ -2,6 +2,7 @@ import {
   isOrganizationMembershipEndReason,
   type OrganizationMembershipEndReason
 } from "@repo/legislation-core/domain/membership"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 
 export type DateValue = Date | string
@@ -433,8 +434,8 @@ export interface ChangeEvent extends CanonicalFields {
   recordId: string
   classification: ChangeClassification
   changedFields: string[]
-  before: Record<string, unknown> | null
-  after: Record<string, unknown> | null
+  before: JsonFields | null
+  after: JsonFields | null
   jurisdictionId: string | null
   organizationId: string | null
   personId: string | null
@@ -731,8 +732,8 @@ export interface ChangeEventProjectionInput {
   recordId: string
   classification: ChangeClassification
   changedFields: readonly string[]
-  before: Record<string, unknown> | null
-  after: Record<string, unknown> | null
+  before: JsonFields | null
+  after: JsonFields | null
   jurisdictionId: string | null
   organizationId: string | null
   personId: string | null
@@ -1715,7 +1716,7 @@ function requiredIsoTimestamp(value: DateValue, label: string): string {
   return date.toISOString()
 }
 
-function boundedSnapshot(input: Record<string, unknown> | null, label: string): Record<string, unknown> | null {
+function boundedSnapshot(input: JsonFields | null, label: string): JsonFields | null {
   if (input === null) {
     return null
   }

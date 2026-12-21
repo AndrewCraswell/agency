@@ -361,7 +361,7 @@ export function billDetailAmendmentPage(
   childLimit: number,
   billId: string,
   hasAdditionalSourceRows = false
-): Readonly<{ items: readonly AmendmentSummary[]; nextCursor: string | null; truncated: boolean }> {
+) {
   const ordered = amendments.toSorted((left, right) => compareAmendmentReadOrder(left, right, "submitted-desc"))
   const items = ordered.slice(0, childLimit)
   const last = items.at(-1)
@@ -557,7 +557,7 @@ export function billDetailVotePageInfo(
   lastVote: typeof votes.$inferSelect | undefined,
   childLimit: number,
   scope: BillVoteCursorScope
-): Readonly<{ nextCursor: string | null; truncated: boolean }> {
+) {
   const truncated = candidateCount > childLimit
 
   return {

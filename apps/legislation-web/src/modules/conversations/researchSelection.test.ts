@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import {
   prepareResultPage,
   readResultPage,
@@ -18,7 +19,7 @@ const document = {
 const alteredId = `${billId}:document:51af43854225cf7d760760df`
 const input = { id: billId, documentId: document.id, versionCode: "ih", limit: 50 }
 
-function page(name = "get_bill_text", selection: Record<string, unknown> = input, upstream = "offset-50") {
+function page(name = "get_bill_text", selection: JsonFields = input, upstream = "offset-50") {
   return z.object({ nextCursor: z.string() }).parse(prepareResultPage(name, selection, { nextCursor: upstream }, 0))
 }
 

@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http"
 import { runWithRequestContext, type RequestIdentity } from "@repo/legislation-core/auth/request-context"
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { errorContext, type Logger } from "@repo/legislation-core/observability/logger"
 import { isString } from "es-toolkit"
 import { prepareApiResponse, sendApiError, type HttpApiHandler } from "./api/http"
@@ -12,7 +13,7 @@ type ServerDependencies = Readonly<{
   apiAuthenticate?: (authorizationHeader: string | string[] | undefined) => Promise<RequestIdentity>
   isReady?: () => boolean | Promise<boolean>
   logger: Logger
-  readinessDetails?: () => Readonly<Record<string, unknown>>
+  readinessDetails?: () => Readonly<JsonFields>
 }>
 
 export function createLegislationServer(dependencies: ServerDependencies): Server {

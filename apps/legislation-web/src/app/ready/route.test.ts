@@ -1,10 +1,11 @@
 import { ingestionContract } from "@repo/legislation-core/domain/ingestion-contract"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { NextRequest } from "next/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const readiness = {
   check: vi.fn<() => Promise<boolean>>(),
-  details: vi.fn<() => Readonly<Record<string, unknown>>>()
+  details: vi.fn<() => Readonly<JsonFields>>()
 }
 
 vi.mock("../../modules/legislation/runtime/runtime", () => ({

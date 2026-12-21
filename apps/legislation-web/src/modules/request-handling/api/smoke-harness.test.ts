@@ -1,5 +1,7 @@
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
+import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
 import { close, createLegislationServer } from "../test-http-server"
@@ -35,7 +37,7 @@ function jsonResponse(body: unknown, status: number, correlationId?: string): Re
   return new Response(JSON.stringify(body), { headers, status })
 }
 
-function canonical(id: string): Record<string, unknown> {
+function canonical(id: string): JsonFields {
   return {
     canonicalUrl: `https://legislation.example.test/api/resources/${encodeURIComponent(id)}`,
     id,
@@ -52,11 +54,11 @@ function canonical(id: string): Record<string, unknown> {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function billSummary(id: string): Record<string, unknown> {
+function billSummary(id: string): JsonFields {
   return {
     ...canonical(id),
     canonicalUrl: `https://legislation.example.test/api/bills/${encodeURIComponent(id)}`,
@@ -73,7 +75,7 @@ function billSummary(id: string): Record<string, unknown> {
   }
 }
 
-function voteSummary(id = "vote:fixture"): Record<string, unknown> {
+function voteSummary(id = "vote:fixture"): JsonFields {
   return {
     ...canonical(id),
     billId: "bill:fixture",
@@ -90,7 +92,7 @@ function voteSummary(id = "vote:fixture"): Record<string, unknown> {
   }
 }
 
-function voteDetail(id = "vote:fixture"): Record<string, unknown> {
+function voteDetail(id = "vote:fixture"): JsonFields {
   return {
     ...voteSummary(id),
     positions: [votePosition(id)],
@@ -98,7 +100,7 @@ function voteDetail(id = "vote:fixture"): Record<string, unknown> {
   }
 }
 
-function votePosition(voteId: string): Record<string, unknown> {
+function votePosition(voteId: string): JsonFields {
   const personId = "person:fixture"
 
   return {
@@ -125,7 +127,7 @@ function votePosition(voteId: string): Record<string, unknown> {
   }
 }
 
-function changeEvent(id = "change:fixture"): Record<string, unknown> {
+function changeEvent(id = "change:fixture"): JsonFields {
   return {
     ...canonical(id),
     after: { status: "introduced" },
@@ -980,7 +982,7 @@ describe("local API smoke harness", () => {
         return response
       }
 
-      const body = (await response.json()) as Record<string, unknown>
+      const body = fixtureObject(await response.json())
       const data = Array.isArray(body.data) ? body.data : []
 
       return new Response(
@@ -1011,7 +1013,7 @@ describe("local API smoke harness", () => {
         return response
       }
 
-      const body = (await response.json()) as Record<string, unknown>
+      const body = fixtureObject(await response.json())
 
       return new Response(
         JSON.stringify({
@@ -1061,7 +1063,7 @@ describe("local API smoke harness", () => {
         return response
       }
 
-      const body = (await response.json()) as Record<string, unknown>
+      const body = fixtureObject(await response.json())
 
       return new Response(
         JSON.stringify({ ...body, data: { ...voteDetail(), positions: [votePosition("vote:other")] } }),
@@ -1456,7 +1458,7 @@ describe("local API smoke harness", () => {
 
       return {
         ...body,
-        error: { ...(body.error as Record<string, unknown>), category: "internal", correlationId: "wrong" }
+        error: { ...fixtureObject(body.error), category: "internal", correlationId: "wrong" }
       }
     })
 

@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describe, expect, it, vi } from "vitest"
 import {
   createOpaqueTelemetryIds,
@@ -54,7 +55,7 @@ describe("bounded trace headers", () => {
     { "sentry-trace": `${trace}-${span}-1`, traceparent: `00-${"c".repeat(32)}-${span}-01` },
     { "sentry-trace": `${trace}-${span}-1`, traceparent: `00-${trace}-${span}-00` }
   ])("rejects malformed, duplicate, zero or conflicting trace context", (headers) => {
-    const source: Record<string, unknown> = headers
+    const source: JsonFields = headers
     const report = diagnostic()
     const safe = readTelemetryHeaders((name) => source[name], report)
     expect(safe.sentryTrace).toBeUndefined()

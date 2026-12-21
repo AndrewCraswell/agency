@@ -18,6 +18,7 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, arrayOverlaps, asc, desc, eq, exists, gte, inArray, like, lte, sql } from "drizzle-orm"
 import { getTableColumns, type SQL } from "drizzle-orm"
@@ -135,10 +136,7 @@ export type BillSearchMatchedField =
   | "title"
   | "versionText"
 
-export function validateSearchInput(
-  input: SearchInput,
-  bindCursor = false
-): { limit: number; offset: number; query: string } {
+export function validateSearchInput(input: SearchInput, bindCursor = false) {
   const query = input.query.trim()
 
   if (query.length === 0 || query.length > MAXIMUM_QUERY_LENGTH) {
@@ -575,7 +573,7 @@ function billSearchMatchedFields(value: {
 }
 
 interface LexicalBillSearchCandidateRow {
-  [key: string]: unknown
+  [key: string]: JsonValue | undefined
   abstractMatches: boolean
   billTextMatches: boolean
   coverageOnly: false
@@ -590,7 +588,7 @@ interface LexicalBillSearchCandidateRow {
 }
 
 interface LexicalBillSearchCoverageRow {
-  [key: string]: unknown
+  [key: string]: JsonValue | undefined
   coverageOnly: true
   id: null
   versionCoverageCapped: boolean
@@ -639,13 +637,13 @@ async function hydrateLexicalBillCandidates(
   const searchQuery = sql`websearch_to_tsquery('english', ${query})`
   const sponsorSearchVector = sql`to_tsvector('english', ${billSponsors.name})`
 
-  const sponsorCandidateIds = rows
-    .filter((row) => !row.billTextMatches && !row.identifierMatches && row.sponsorRank !== null)
-    .map((row) => row.id)
+  const sponsorCandidateIds = rows.flatMap((row) =>
+    !row.billTextMatches && !row.identifierMatches && row.sponsorRank !== null ? [row.id] : []
+  )
 
-  const versionCandidateIds = rows
-    .filter((row) => !row.billTextMatches && !row.identifierMatches && row.versionRank !== null)
-    .map((row) => row.id)
+  const versionCandidateIds = rows.flatMap((row) =>
+    !row.billTextMatches && !row.identifierMatches && row.versionRank !== null ? [row.id] : []
+  )
 
   // Keep each request to one active database operation at a time. The ranking
   // window is already small, while concurrent hydration queries would add four
@@ -815,11 +813,7 @@ export interface PassageSearchResultPage extends SearchPage<PassageSearchCandida
   }
 }
 
-export function validatePassageSearchInput(input: PassageSearchInput): {
-  limit: number
-  offset: number
-  query: string
-} {
+export function validatePassageSearchInput(input: PassageSearchInput) {
   const query = input.query.trim()
 
   if (query.length === 0 || query.length > MAXIMUM_QUERY_LENGTH) {

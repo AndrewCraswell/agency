@@ -2,6 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { bills, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { federalBillId } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import {
@@ -18,7 +19,7 @@ import type { GovInfoBillStatusPackage, GovInfoClient } from "./client.js"
 import { normalizeGovInfoBillStatus } from "./normalize.js"
 
 export interface GovInfoImportResult {
-  checkpoint: Readonly<Record<string, unknown>>
+  checkpoint: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }

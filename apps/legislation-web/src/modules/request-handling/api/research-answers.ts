@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { getRequestContext, type RequestIdentity } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isString } from "es-toolkit"
 import { z } from "zod"
@@ -579,7 +580,7 @@ function billMatchesScope(value: unknown, scope: ResearchScope): boolean {
     return false
   }
 
-  const record = value as Record<string, unknown>
+  const record = value as JsonFields
   const id = isString(record.id) ? record.id : undefined
   const jurisdictionId = isString(record.jurisdictionId) ? record.jurisdictionId : undefined
   const sessionId = isString(record.sessionId) ? record.sessionId : undefined
@@ -724,7 +725,7 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
   }
 }
 
-function requiredResearchString(record: Readonly<Record<string, unknown>>, name: string): string {
+function requiredResearchString(record: Readonly<JsonFields>, name: string): string {
   const value = record[name]
 
   if (!isString(value) || value.trim().length === 0) {
@@ -742,12 +743,12 @@ function researchTimestamp(value: Date | string | null): string | null {
   return value instanceof Date ? value.toISOString() : value
 }
 
-function isResearchSourceDocument(value: unknown): value is SourceDocument & Record<string, unknown> {
+function isResearchSourceDocument(value: unknown): value is SourceDocument & JsonFields {
   if (!isDataObject(value)) {
     return false
   }
 
-  const record = value as Record<string, unknown>
+  const record = value as JsonFields
 
   return (
     isString(record.id) &&

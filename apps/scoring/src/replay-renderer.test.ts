@@ -558,6 +558,16 @@ describe("stored-record replay renderer", () => {
 
 it("renders resistance, clock, timing and other numeric uncertainty records losslessly", () => {
   for (const subject of ["resistance", "clock", "timing", "line-state"] as const) {
+    function resolveUnit() {
+      if (subject === "resistance") {
+        return "milliOhm" as const
+      }
+      if (subject === "clock" || subject === "timing") {
+        return "us" as const
+      }
+      return null
+    }
+
     const outcome = {
       disposition: "uncertainty" as const,
       effect: "not-qualified" as const,
@@ -566,12 +576,7 @@ it("renders resistance, clock, timing and other numeric uncertainty records loss
       upperBound: 2,
       signal: { audible: "none" as const, latched: false, visual: "diagnostic" as const },
       subject,
-      unit:
-        subject === "resistance"
-          ? ("milliOhm" as const)
-          : subject === "clock" || subject === "timing"
-            ? ("us" as const)
-            : null
+      unit: resolveUnit()
     }
 
     const model = renderReplayRecord({ record: parseDecisionRecord({ ...record, outcome }) })

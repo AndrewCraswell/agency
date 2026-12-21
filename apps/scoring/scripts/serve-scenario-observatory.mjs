@@ -54,13 +54,18 @@ function timingForScenario(scenario) {
   try {
     const timingTable = loadTimingTableForRuleRevision(scenario.ruleRevision)
 
+    function resolveContactMinimumUs() {
+      if (scenario.weapon === "epee") {
+        return timingTable.epee.contactMinimumUs
+      }
+      if (scenario.weapon === "foil") {
+        return timingTable.foil.contactBreakMinimumUs
+      }
+      return timingTable.sabre.minimumContactUs
+    }
+
     return {
-      contactMinimumUs:
-        scenario.weapon === "epee"
-          ? timingTable.epee.contactMinimumUs
-          : scenario.weapon === "foil"
-            ? timingTable.foil.contactBreakMinimumUs
-            : timingTable.sabre.minimumContactUs,
+      contactMinimumUs: resolveContactMinimumUs(),
       lockoutUs:
         scenario.weapon === "epee"
           ? timingTable.epee.doubleHitWindowUs

@@ -1,6 +1,7 @@
 import { resolve } from "node:path"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import type { LegislationConfig } from "../../config/config.js"
 import { replaceEntitySnapshot } from "../../persistence/entities.js"
@@ -90,7 +91,7 @@ type SynchronizationRouteContext = Readonly<{
   database: LegislationDatabase
   identity: SynchronizationIdentity
   now: Date
-  onProgress?: (event: Readonly<Record<string, unknown>>) => void
+  onProgress?: (event: Readonly<JsonFields>) => void
   openStatesClient?: OpenStatesSynchronizationClient
   openStatesBillsFrom?: Date
   replaceEntitySnapshot?: typeof replaceEntitySnapshot
@@ -107,7 +108,7 @@ export type SynchronizationExecutionInput = Readonly<{
   correlationId: string
   database: LegislationDatabase
   identity: SynchronizationIdentity
-  onProgress?: (event: Readonly<Record<string, unknown>>) => void
+  onProgress?: (event: Readonly<JsonFields>) => void
   workflowExecutionId?: string
 }>
 
@@ -183,7 +184,7 @@ async function synchronizeOpenStatesBillsForScope(
   const client = context.openStatesClient ?? createOpenStatesClient(context.config)
   const counts = createJobCounts()
   const failures: SynchronizationFailure[] = []
-  let checkpoint: Readonly<Record<string, unknown>> | undefined
+  let checkpoint: Readonly<JsonFields> | undefined
   let page = 1
   const sourceStore = openStatesSourceStoreFor(context)
 
@@ -406,7 +407,7 @@ async function synchronizeCongressEventsForScope(
   const counts = createJobCounts()
   const failures: SynchronizationFailure[] = []
   const sourceStore = sourceStoreFor(context)
-  let checkpoint: Readonly<Record<string, unknown>> | undefined
+  let checkpoint: Readonly<JsonFields> | undefined
 
   for (const domain of ["meetings", "hearings"] as const) {
     const synchronized = await synchronizeCongressEvents(context.database, client, identity.scope, domain, {
@@ -429,7 +430,7 @@ async function synchronizeCongressHouseVotesForScope(
   const counts = createJobCounts()
   const failures: SynchronizationFailure[] = []
   const sourceStore = sourceStoreFor(context)
-  let checkpoint: Readonly<Record<string, unknown>> | undefined
+  let checkpoint: Readonly<JsonFields> | undefined
 
   for (const session of [1, 2]) {
     const synchronized = await synchronizeCongressHouseVotes(context.database, client, identity.scope, session, {
@@ -464,7 +465,7 @@ async function synchronizeSenateVotesForScope(
   const counts = createJobCounts()
   const failures: SynchronizationFailure[] = []
   const sourceStore = sourceStoreFor(context)
-  let checkpoint: Readonly<Record<string, unknown>> | undefined
+  let checkpoint: Readonly<JsonFields> | undefined
 
   const deadline = Date.now() + SENATE_VOTE_ROUTE_BUDGET_MS
 
@@ -525,7 +526,7 @@ function synchronizationScope(
   formattedIdentity: string,
   now: Date,
   openStatesBillsFrom: Date | undefined
-): Readonly<Record<string, unknown>> {
+): Readonly<JsonFields> {
   if (identity.provider === "openstates") {
     if (identity.domain === "bills") {
       return {
@@ -721,7 +722,7 @@ function createSenateClient(
   })
 }
 
-function congressRequestTelemetry(telemetry: HttpRequestTelemetry): Readonly<Record<string, unknown>> {
+function congressRequestTelemetry(telemetry: HttpRequestTelemetry): Readonly<JsonFields> {
   return { provider: "congress", type: "provider-http", ...telemetry }
 }
 

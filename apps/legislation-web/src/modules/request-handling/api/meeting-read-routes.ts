@@ -329,11 +329,7 @@ function enumQueryValues<const T extends readonly string[]>(
   return values.filter((value): value is T[number] => selected.has(value))
 }
 
-function enumFilterInput<const T extends string>(
-  singular: string,
-  plural: string,
-  values: readonly T[] | undefined
-): Readonly<Record<string, T | readonly T[] | undefined>> {
+function enumFilterInput<const T extends string>(singular: string, plural: string, values: readonly T[] | undefined) {
   if (values === undefined) {
     return { [singular]: undefined }
   }

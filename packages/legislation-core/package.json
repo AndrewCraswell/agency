@@ -6,6 +6,7 @@
   "description": "Shared legislation contracts, persistence primitives and client capabilities.",
   "exports": {
     "./input": "./src/input.ts",
+    "./testing/fixture-data": "./src/testing/fixture-data.ts",
     "./concurrency/map-concurrent": "./src/concurrency/map-concurrent.ts",
     "./domain/bill-action-timestamp": "./src/domain/bill-action-timestamp.ts",
     "./domain/bill-action": "./src/domain/bill-action.ts",

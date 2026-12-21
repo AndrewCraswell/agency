@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isFunction, isNumber, isString } from "es-toolkit"
 import {
@@ -375,7 +376,7 @@ function date(value: Date | null): string | null {
   return value === null ? null : value.toISOString()
 }
 
-function parseCreate(body: Readonly<Record<string, unknown>>): CreateWebhookInput {
+function parseCreate(body: Readonly<JsonFields>): CreateWebhookInput {
   assertFields(body, ["eventTypes", "name", "url"])
 
   return {
@@ -385,7 +386,7 @@ function parseCreate(body: Readonly<Record<string, unknown>>): CreateWebhookInpu
   }
 }
 
-function parsePatch(body: Readonly<Record<string, unknown>>): UpdateWebhookInput {
+function parsePatch(body: Readonly<JsonFields>): UpdateWebhookInput {
   assertFields(body, ["eventTypes", "name", "status", "url"])
 
   if (Object.keys(body).length === 0) {
@@ -406,7 +407,7 @@ function parsePatch(body: Readonly<Record<string, unknown>>): UpdateWebhookInput
   }
 }
 
-function parseRotate(body: Readonly<Record<string, unknown>>): number | undefined {
+function parseRotate(body: Readonly<JsonFields>): number | undefined {
   assertFields(body, ["overlapSeconds"])
   const value = body.overlapSeconds
 
@@ -465,7 +466,7 @@ function boundedStringField(value: unknown, field: string, maximumCodePoints: nu
   return result
 }
 
-function assertFields(body: Readonly<Record<string, unknown>>, fields: readonly string[]): void {
+function assertFields(body: Readonly<JsonFields>, fields: readonly string[]): void {
   const allowed = new Set(fields)
   const unknown = Object.keys(body).find((key) => !allowed.has(key))
 
@@ -474,7 +475,7 @@ function assertFields(body: Readonly<Record<string, unknown>>, fields: readonly 
   }
 }
 
-function assertEmptyObject(body: Readonly<Record<string, unknown>>): void {
+function assertEmptyObject(body: Readonly<JsonFields>): void {
   if (Object.keys(body).length !== 0) {
     throw new SubscriptionApiError("invalid_request", "Webhook verification accepts only an empty JSON object.")
   }
@@ -589,11 +590,11 @@ function canonicalJson(value: unknown): string {
   return result
 }
 
-function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+function isJsonRecord(value: unknown): value is Readonly<JsonFields> {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function withCurrentCorrelation(value: unknown, currentCorrelationId: string): unknown {
+function withCurrentCorrelation(value: unknown, currentCorrelationId: string) {
   if (!isJsonRecord(value) || !isJsonRecord(value.meta)) {
     return value
   }

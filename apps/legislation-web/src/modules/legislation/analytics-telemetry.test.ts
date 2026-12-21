@@ -1,4 +1,5 @@
 import { propagateAttributes } from "@langfuse/tracing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { expect, it, vi } from "vitest"
 import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
 import { createAnalyticsTelemetry } from "./analytics-telemetry"
@@ -17,7 +18,7 @@ vi.mock("@sentry/core", async (importOriginal) => ({
 }))
 
 it("exports correlated analytics stages and scrubbed failure metadata", async () => {
-  const spans: { name: string; attributes: Readonly<Record<string, unknown>>; traceId: string }[] = []
+  const spans: { name: string; attributes: Readonly<JsonFields>; traceId: string }[] = []
 
   const exporter = startNodeTelemetry({
     langfuse: {

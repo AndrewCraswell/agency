@@ -6,8 +6,9 @@
  */
 
 import { isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
-export type StrictDataObject = Record<string, unknown>
+export type StrictDataObject = JsonFields
 
 export function strictDataObject(
   value: unknown,

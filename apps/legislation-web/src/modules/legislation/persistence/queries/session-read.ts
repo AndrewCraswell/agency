@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeSessions } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import { isBoolean, isString } from "es-toolkit"
@@ -240,7 +241,7 @@ function isNonemptyString(value: unknown): value is string {
   return isString(value) && value.trim().length > 0
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

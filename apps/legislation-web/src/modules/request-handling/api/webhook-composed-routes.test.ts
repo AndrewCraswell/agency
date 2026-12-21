@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
+import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { AmendmentSearchApi } from "./amendment-search"
@@ -308,21 +310,21 @@ async function request(baseUrl: string, path: string, init: RequestInit = {}): P
   return { body: text.length === 0 ? undefined : JSON.parse(text), headers: response.headers, status: response.status }
 }
 
-function resourceBody(value: unknown): Record<string, unknown> {
+function resourceBody(value: unknown): JsonFields {
   if (!isDataObject(value) || Array.isArray(value)) {
     throw new Error("Expected an API resource envelope")
   }
 
-  const data = (value as Record<string, unknown>).data
+  const data = fixtureObject(value).data
 
   if (!isDataObject(data) || Array.isArray(data)) {
     throw new Error("Expected API resource data")
   }
 
-  return data as Record<string, unknown>
+  return fixtureObject(data)
 }
 
-function webhookFrom(value: unknown): Readonly<{ id: string; revision: string }> {
+function webhookFrom(value: unknown) {
   const data = resourceBody(value)
   const webhook = data.webhook ?? data
 
@@ -330,7 +332,7 @@ function webhookFrom(value: unknown): Readonly<{ id: string; revision: string }>
     throw new Error("Expected a webhook resource")
   }
 
-  const record = webhook as Record<string, unknown>
+  const record = fixtureObject(webhook)
 
   if (!isString(record.id) || !isString(record.revision)) {
     throw new Error("Expected webhook identity and revision")
@@ -348,7 +350,7 @@ function expectNoSecret(value: unknown): void {
     throw new Error("Expected an API envelope")
   }
 
-  const data = (value as Record<string, unknown>).data
+  const data = fixtureObject(value).data
   const dataRecord = isDataObject(data) && !Array.isArray(data) ? data : {}
   expect(dataRecord).not.toHaveProperty("secret")
   expect(dataRecord).not.toHaveProperty("secretCiphertext")

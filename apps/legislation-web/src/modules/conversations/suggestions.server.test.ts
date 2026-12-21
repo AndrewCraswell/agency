@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { generateText } from "ai"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { researchSuggestionsSchema } from "./suggestions"
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
       ) => Promise<{ output: unknown; totalUsage: { inputTokens: number; outputTokens: number } }>
     >(),
   report: vi.fn<(...args: unknown[]) => void>(),
-  update: vi.fn<(attributes: Record<string, unknown>) => void>()
+  update: vi.fn<(attributes: JsonFields) => void>()
 }))
 
 vi.mock("ai", async (importOriginal) => ({

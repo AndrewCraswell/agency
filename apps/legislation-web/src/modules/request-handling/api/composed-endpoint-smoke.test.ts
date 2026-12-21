@@ -1,5 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
+import { fixtureObject, fixtureRows } from "@repo/legislation-core/testing/fixture-data"
 import { afterEach, describe, expect, it } from "vitest"
 import type { BillRelatedHitRead } from "../../legislation/persistence/queries/bill-related-read"
 import type { ChangeEventRead } from "../../legislation/persistence/queries/change-feed-reads"
@@ -626,21 +628,21 @@ function passageSearchService(): PassageSearchApi {
   }
 }
 
-function pageBody(body: unknown, self: string): Record<string, unknown> {
+function pageBody(body: unknown, self: string): JsonFields {
   expect(body).toMatchObject({
     links: { next: null, self },
     meta: { correlationId: expect.any(String), limit: 1, nextCursor: null, truncated: false, warnings: [] }
   })
   expect(body).toHaveProperty("data", expect.any(Array))
 
-  return body as Record<string, unknown>
+  return fixtureObject(body)
 }
 
-function resourceBody(body: unknown, self: string): Record<string, unknown> {
+function resourceBody(body: unknown, self: string): JsonFields {
   expect(body).toMatchObject({ links: { self }, meta: { correlationId: expect.any(String), warnings: [] } })
   expect(body).toHaveProperty("data")
 
-  return body as Record<string, unknown>
+  return fixtureObject(body)
 }
 
 type WebhookMutationRepository = SubscriptionTransaction &
@@ -650,11 +652,13 @@ type WebhookMutationRepository = SubscriptionTransaction &
     ): Promise<EncryptedWebhookSecret | undefined>
   }
 
-function webhookMutationHarness(): Readonly<{
+type MutationHarness = Readonly<{
   executor: PreflightSubscriptionMutationExecutor
   service: SubscriptionService
   transport: WebhookVerificationTransport
-}> {
+}>
+
+function webhookMutationHarness(): MutationHarness {
   const webhooks = new Map<string, Webhook>()
   const secrets = new Map<string, EncryptedWebhookSecret>()
   const revision = (id: string) => `00000000-0000-4000-8000-${id.padStart(12, "0")}`
@@ -1009,7 +1013,7 @@ describe("composed server endpoint smoke coverage", () => {
       const response = await fetch(`${baseUrl}${testCase.path}`)
       expect(response.status).toBe(200)
       const body = pageBody(await response.json(), testCase.path)
-      const item = (body.data as Array<Record<string, unknown>>)[0]
+      const item = fixtureRows(body.data)[0]
       expect(item?.type).toBe(testCase.type)
     }
 
@@ -1017,7 +1021,7 @@ describe("composed server endpoint smoke coverage", () => {
     const personVotesResponse = await fetch(`${baseUrl}${personVotesPath}`)
     expect(personVotesResponse.status).toBe(200)
     const personVotesBody = pageBody(await personVotesResponse.json(), personVotesPath)
-    expect((personVotesBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(fixtureRows(personVotesBody.data)[0]).toMatchObject({
       bill: { id: BILL_ID, type: "bill" },
       position: { option: "yes", type: "vote-position" },
       vote: { id: VOTE_ID, type: "vote" }
@@ -1027,7 +1031,7 @@ describe("composed server endpoint smoke coverage", () => {
     const relatedResponse = await fetch(`${baseUrl}${relatedPath}`)
     expect(relatedResponse.status).toBe(200)
     const relatedBody = pageBody(await relatedResponse.json(), relatedPath)
-    expect((relatedBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(fixtureRows(relatedBody.data)[0]).toMatchObject({
       bill: { id: "bill:related", type: "bill" }
     })
 
@@ -1047,7 +1051,7 @@ describe("composed server endpoint smoke coverage", () => {
       const response = await fetch(`${baseUrl}${testCase.path}`)
       expect(response.status).toBe(200)
       const body = resourceBody(await response.json(), testCase.path.split("?")[0]!)
-      expect((body.data as Record<string, unknown>).type).toBe(testCase.type)
+      expect(fixtureObject(body.data).type).toBe(testCase.type)
     }
 
     const passageResponse = await fetch(`${baseUrl}/api/search/passages`, {
@@ -1058,7 +1062,7 @@ describe("composed server endpoint smoke coverage", () => {
 
     expect(passageResponse.status).toBe(200)
     const passageBody = pageBody(await passageResponse.json(), "/api/search/passages")
-    expect((passageBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(fixtureRows(passageBody.data)[0]).toMatchObject({
       rank: 1,
       recordType: "passage",
       record: { type: "document-section" }
@@ -1089,7 +1093,7 @@ describe("composed server endpoint smoke coverage", () => {
 
     expect(amendmentSearchResponse.status).toBe(200)
     const amendmentSearchBody = pageBody(await amendmentSearchResponse.json(), "/api/search/amendments")
-    expect((amendmentSearchBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(fixtureRows(amendmentSearchBody.data)[0]).toMatchObject({
       rank: 1,
       record: { id: AMENDMENT_ID, type: "amendment" },
       recordType: "amendment"
@@ -1110,7 +1114,7 @@ describe("composed server endpoint smoke coverage", () => {
 
     expect(universalSearchResponse.status).toBe(200)
     const universalSearchBody = pageBody(await universalSearchResponse.json(), "/api/search/all")
-    expect((universalSearchBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(fixtureRows(universalSearchBody.data)[0]).toMatchObject({
       rank: 1,
       record: { id: AMENDMENT_ID },
       recordType: "amendment"
@@ -1154,7 +1158,7 @@ describe("composed server endpoint smoke coverage", () => {
       secret: expect.any(String),
       webhook: { status: "pending-verification" }
     })
-    const createdWebhook = (webhookCreateBody.data as { webhook: Record<string, unknown> }).webhook
+    const createdWebhook = (webhookCreateBody.data as { webhook: JsonFields }).webhook
     const webhookId = String(createdWebhook.id)
     const webhookPath = `/api/webhooks/${encodeURIComponent(webhookId)}`
 
@@ -1171,7 +1175,7 @@ describe("composed server endpoint smoke coverage", () => {
     expect(webhookUpdateResponse.status).toBe(200)
     const webhookUpdateBody = resourceBody(await webhookUpdateResponse.json(), webhookPath)
     expect(webhookUpdateBody.data).toMatchObject({ name: "Fixture webhook updated", status: "pending-verification" })
-    const updatedWebhook = webhookUpdateBody.data as Record<string, unknown>
+    const updatedWebhook = fixtureObject(webhookUpdateBody.data)
 
     const webhookRotateResponse = await fetch(`${baseUrl}${webhookPath}/rotate-secret`, {
       body: JSON.stringify({ overlapSeconds: 0 }),
@@ -1186,7 +1190,7 @@ describe("composed server endpoint smoke coverage", () => {
     expect(webhookRotateResponse.status).toBe(200)
     const webhookRotateBody = resourceBody(await webhookRotateResponse.json(), `${webhookPath}/rotate-secret`)
     expect(webhookRotateBody.data).toMatchObject({ keyId: expect.any(String), secret: expect.any(String), webhook: {} })
-    const rotatedWebhook = (webhookRotateBody.data as { webhook: Record<string, unknown> }).webhook
+    const rotatedWebhook = (webhookRotateBody.data as { webhook: JsonFields }).webhook
 
     const webhookVerifyResponse = await fetch(`${baseUrl}${webhookPath}/verify`, {
       body: "{}",
@@ -1201,7 +1205,7 @@ describe("composed server endpoint smoke coverage", () => {
     expect(webhookVerifyResponse.status).toBe(200)
     const webhookVerifyBody = resourceBody(await webhookVerifyResponse.json(), `${webhookPath}/verify`)
     expect(webhookVerifyBody.data).toMatchObject({ status: "active" })
-    const verifiedWebhook = webhookVerifyBody.data as Record<string, unknown>
+    const verifiedWebhook = fixtureObject(webhookVerifyBody.data)
 
     const webhookDeleteResponse = await fetch(`${baseUrl}${webhookPath}`, {
       headers: { "idempotency-key": "fixture-webhook-delete", "if-match": String(verifiedWebhook.revision) },

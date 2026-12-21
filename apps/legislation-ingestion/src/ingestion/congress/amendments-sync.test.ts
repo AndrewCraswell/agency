@@ -23,7 +23,7 @@ function amendmentReference(number: number): CongressAmendmentReference {
   }
 }
 
-function createDatabaseHarness(): { database: LegislationDatabase; offsets: number[] } {
+function createDatabaseHarness() {
   let checkpoint: { cursor: { nextOffset: number } } | undefined
   const offsets: number[] = []
 

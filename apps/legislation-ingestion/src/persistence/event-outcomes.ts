@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { eventAgendaItems, eventOutcomeLinks, eventOutcomes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { isBoolean, isNumber, isString } from "es-toolkit"
@@ -222,7 +223,7 @@ function assertTarget(
   throw new LegislationError("invalid_request", "Outcome target must match its canonical classification")
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

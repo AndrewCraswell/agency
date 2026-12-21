@@ -17,6 +17,7 @@ import {
   type RecordProvenance,
   type RawCaptureReference
 } from "./decision-record.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const REPLAY_RENDER_SCHEMA_VERSION = 1
@@ -42,7 +43,7 @@ export type ReplayRenderModel = Readonly<{
   schemaVersion: typeof REPLAY_RENDER_SCHEMA_VERSION
 }>
 
-function isPlainDataObject(value: unknown, description: string): Record<string, unknown> {
+function isPlainDataObject(value: unknown, description: string): JsonFields {
   if (
     !isDataObject(value) ||
     value === null ||
@@ -64,10 +65,10 @@ function isPlainDataObject(value: unknown, description: string): Record<string, 
     }
   }
 
-  return value as Record<string, unknown>
+  return value as JsonFields
 }
 
-function exactObject(value: unknown, keys: readonly string[], description: string): Record<string, unknown> {
+function exactObject(value: unknown, keys: readonly string[], description: string): JsonFields {
   const object = isPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
 
@@ -87,7 +88,7 @@ function objectWithOptionalFields(
   allowedKeys: readonly string[],
   requiredKeys: readonly string[],
   description: string
-): Record<string, unknown> {
+): JsonFields {
   const object = isPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
 

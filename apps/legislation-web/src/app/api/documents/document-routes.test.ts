@@ -77,7 +77,7 @@ describe("document resource document route handlers", () => {
 
   it.each(
     routes.flatMap(({ name, route, url }) =>
-      methods.filter((method) => method !== "GET").map((method) => ({ method, name, route, url }))
+      methods.flatMap((method) => (method !== "GET" ? [{ method, name, route, url }] : []))
     )
   )("returns the canonical not-found response for $method $name", async ({ method, route, url }) => {
     const correlationId = `${method.toLowerCase()}-${url.split("/api/")[1]}`

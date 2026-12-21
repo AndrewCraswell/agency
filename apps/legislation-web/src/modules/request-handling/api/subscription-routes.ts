@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
@@ -236,7 +237,7 @@ function projectPage<Input, Output>(
   page: Readonly<{ items: readonly Input[]; nextCursor?: string; truncated: boolean }>,
   options: SubscriptionReadRouteOptions,
   project: (input: Input, options: SubscriptionReadRouteOptions) => Output
-): Readonly<{ items: readonly Output[]; nextCursor?: string; truncated: boolean }> {
+) {
   return { ...page, items: page.items.map((item) => project(item, options)) }
 }
 
@@ -452,7 +453,7 @@ function canonicalJson(value: unknown): string {
   return result
 }
 
-function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+function isJsonRecord(value: unknown): value is Readonly<JsonFields> {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -472,7 +473,7 @@ function decodeSubscriptionId(value: string): string {
   return id
 }
 
-function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: SubscriptionReadRouteOptions): unknown {
+function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: SubscriptionReadRouteOptions) {
   if (error instanceof SubscriptionApiError && error.category === "conflict") {
     const existingSubscriptionId = error.details?.existingSubscriptionId
 
@@ -499,7 +500,7 @@ function sendIdempotentResponse(
   sendApiJson(response, result.statusCode, withCurrentCorrelation(result.body, correlationId(request)))
 }
 
-function withCurrentCorrelation(body: unknown, currentCorrelationId: string): unknown {
+function withCurrentCorrelation(body: unknown, currentCorrelationId: string) {
   if (!isJsonRecord(body) || !isJsonRecord(body.meta)) {
     return body
   }
@@ -852,7 +853,7 @@ function hasMultipleHeaderValues(request: IncomingMessage, name: string): boolea
   return Array.isArray(request.headers[name]) || (distinct !== undefined && distinct.length > 1)
 }
 
-function parseCreateSubscription(body: Readonly<Record<string, unknown>>): CreateSubscriptionInput {
+function parseCreateSubscription(body: Readonly<JsonFields>): CreateSubscriptionInput {
   assertKnownFields(body, ["delivery", "eventTypes", "frequency", "name", "target", "timezone"])
 
   return {
@@ -865,7 +866,7 @@ function parseCreateSubscription(body: Readonly<Record<string, unknown>>): Creat
   }
 }
 
-function parseSubscriptionPatch(body: Readonly<Record<string, unknown>>): UpdateSubscriptionInput {
+function parseSubscriptionPatch(body: Readonly<JsonFields>): UpdateSubscriptionInput {
   assertKnownFields(body, ["delivery", "eventTypes", "frequency", "name", "status", "timezone"])
 
   const patch: UpdateSubscriptionInput = {
@@ -882,7 +883,7 @@ function parseSubscriptionPatch(body: Readonly<Record<string, unknown>>): Update
   return patch
 }
 
-function parseCreateWebhook(body: Readonly<Record<string, unknown>>): CreateWebhookInput {
+function parseCreateWebhook(body: Readonly<JsonFields>): CreateWebhookInput {
   assertKnownFields(body, ["eventTypes", "name", "url"])
 
   return {
@@ -892,7 +893,7 @@ function parseCreateWebhook(body: Readonly<Record<string, unknown>>): CreateWebh
   }
 }
 
-function parseWebhookPatch(body: Readonly<Record<string, unknown>>): UpdateWebhookInput {
+function parseWebhookPatch(body: Readonly<JsonFields>): UpdateWebhookInput {
   assertKnownFields(body, ["eventTypes", "name", "status", "url"])
 
   return {
@@ -924,7 +925,7 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
       throw new SubscriptionApiError("invalid_request", "Each delivery preference must be an object.")
     }
 
-    const preference = item as Readonly<Record<string, unknown>>
+    const preference = item as Readonly<JsonFields>
     assertKnownFields(preference, ["channel", "destinationId", "isEnabled"])
     const channel = enumValue(preference.channel, "delivery.channel", ["email", "in-app", "webhook"])
     const isEnabled = preference.isEnabled
@@ -956,7 +957,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
     throw new SubscriptionApiError("invalid_request", "target must be an object.")
   }
 
-  const target = value as Readonly<Record<string, unknown>>
+  const target = value as Readonly<JsonFields>
 
   if (target.type === "record") {
     assertKnownFields(target, ["recordId", "recordType", "type"])
@@ -980,7 +981,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
     assertKnownFields(target, ["request", "searchType", "type"])
 
     return {
-      request: target.request as Readonly<Record<string, unknown>>,
+      request: target.request as Readonly<JsonFields>,
       searchType: enumValue(target.searchType, "target.searchType", [
         "all",
         "amendments",
@@ -995,7 +996,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
   throw new SubscriptionApiError("invalid_request", "target must be a supported record or query target.")
 }
 
-function assertKnownFields(body: Readonly<Record<string, unknown>>, fields: readonly string[]): void {
+function assertKnownFields(body: Readonly<JsonFields>, fields: readonly string[]): void {
   const allowed = new Set(fields)
   const unknown = Object.keys(body).find((field) => !allowed.has(field))
 

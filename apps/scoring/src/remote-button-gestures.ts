@@ -316,12 +316,14 @@ export function reduceRemoteButtonSignal(
         continue
       }
 
-      const result =
-        press.button === "opt" && !press.chorded
-          ? ({ action: "open-configuration", kind: "local" } as const)
-          : press.chorded
-            ? null
-            : held(press.button)
+      let result
+      if (press.button === "opt" && !press.chorded) {
+        result = { action: "open-configuration", kind: "local" } as const
+      } else if (press.chorded) {
+        result = null
+      } else {
+        result = held(press.button)
+      }
 
       if (result !== null) {
         intents.push(result)

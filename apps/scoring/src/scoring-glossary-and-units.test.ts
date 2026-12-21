@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   SCORING_GLOSSARY,
@@ -15,8 +16,8 @@ import {
 
 function mutableGlossary(): {
   revision: string
-  terms: Array<Record<string, unknown>>
-  units: Array<Record<string, unknown>>
+  terms: Array<JsonFields>
+  units: Array<JsonFields>
 } {
   return {
     revision: SCORING_GLOSSARY.revision,

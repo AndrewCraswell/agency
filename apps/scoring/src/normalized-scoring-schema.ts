@@ -1,6 +1,7 @@
 /** CW-03 logical semantics, deliberately separate from the CW-04 byte ABI. */
 
 import { isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export const NORMALIZED_SCORING_SCHEMA_VERSION = 1
 export const MAX_NORMALIZED_DIAGNOSTICS = 8
@@ -271,11 +272,11 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function record(value: unknown): Record<string, unknown> {
+function record(value: unknown): JsonFields {
   if (!isRecord(value)) {
     throw new NormalizedScoringSchemaError("value")
   }
@@ -283,7 +284,7 @@ function record(value: unknown): Record<string, unknown> {
   return value
 }
 
-function exactKeys(value: Record<string, unknown>, keys: readonly string[]): void {
+function exactKeys(value: JsonFields, keys: readonly string[]): void {
   const actual = Reflect.ownKeys(value)
 
   if (actual.length !== keys.length || actual.some((key) => !isString(key) || !keys.includes(key))) {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { describe, expect, it, vi } from "vitest"
@@ -176,7 +177,7 @@ describe("shared research definitions", () => {
     expect(reportFailure.mock.calls.map((call) => call[1].stage)).toEqual(["validation", "execution", "batch-item"])
   })
   it("exposes discovered scope and collection continuations without dropping inputs", async () => {
-    const read = vi.fn<(input: Readonly<Record<string, unknown>>) => Promise<{ items: unknown[] }>>(async () => ({
+    const read = vi.fn<(input: Readonly<JsonFields>) => Promise<{ items: unknown[] }>>(async () => ({
       items: []
     }))
 
@@ -252,7 +253,7 @@ describe("shared research definitions", () => {
     }
 
     const tool = definition(api, name)
-    let selection: Record<string, unknown> = { billId: "bill:us:115:hr:699", limit: 25 }
+    let selection: JsonFields = { billId: "bill:us:115:hr:699", limit: 25 }
 
     if (name === "get_vote") {
       selection = { id: "vote:us:roll-1" }

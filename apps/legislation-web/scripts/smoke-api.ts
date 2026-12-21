@@ -164,13 +164,15 @@ function startLocalServer(secrets: readonly string[], port: number): LocalServer
     stdio: ["ignore", "pipe", "pipe"]
   })
 
-  const local: {
+  type LocalApiProcess = {
     child: ChildProcess
     secrets: readonly string[]
     stderrTail: string
     stdoutTail: string
     spawnError?: string
-  } = {
+  }
+
+  const local: LocalApiProcess = {
     child,
     secrets,
     stderrTail: "",

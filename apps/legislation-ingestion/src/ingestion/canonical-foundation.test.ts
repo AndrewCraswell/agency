@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { fixtureList } from "@repo/legislation-core/testing/fixture-data"
 import { describe, expect, it } from "vitest"
 import {
   canonicalFoundationRecordSchema,
@@ -81,7 +82,7 @@ describe("canonical jurisdiction and session foundation", () => {
     )
 
     expect(Array.isArray(raw)).toBe(true)
-    const records = (raw as unknown[]).map((record) => canonicalFoundationRecordSchema.parse(record))
+    const records = fixtureList(raw).map((record) => canonicalFoundationRecordSchema.parse(record))
     expect(records).toHaveLength(9)
     expect(records.filter((record) => record.kind === "jurisdiction")).toEqual([
       expect.objectContaining({ id: "jurisdiction:nc", isActive: true })

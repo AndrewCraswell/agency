@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import {
   prepareResultPage,
   readResultPage,
@@ -38,7 +39,7 @@ describe("shared research results", () => {
 
   it("pages complete records by UTF-8 bytes and restores the upstream cursor", () => {
     const source = { items, nextCursor: "database-next", truncated: true, warnings: ["Original warning"] }
-    let request: Record<string, unknown> = { ...input }
+    let request: JsonFields = { ...input }
     const collected: typeof items = []
 
     for (let count = 0; count < 26; count++) {
@@ -119,7 +120,7 @@ describe("shared research results", () => {
     })
 
     const collected: unknown[] = []
-    let request: Record<string, unknown> = { id: document.billId, documentId: document.id }
+    let request: JsonFields = { id: document.billId, documentId: document.id }
 
     for (let count = 0; count < 26; count++) {
       const selection = readResultPage("get_bill_text", request)
@@ -146,7 +147,7 @@ describe("shared research results", () => {
     const source = { items: [{ id: "bill:1", text: "source" }] }
     expect(prepareResultPage("search_bill_text", input, source, 0)).toEqual(source)
     const oversized = { items: [{ text: "x".repeat(researchResultByteLimit) }] }
-    let request: Record<string, unknown> = { ...input }
+    let request: JsonFields = { ...input }
     let text = ""
 
     for (let count = 0; count < 100; count++) {

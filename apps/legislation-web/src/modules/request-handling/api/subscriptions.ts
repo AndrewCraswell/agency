@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"
 import type { RequestIdentity } from "@repo/legislation-core/auth/request-context"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isFunction } from "es-toolkit"
 
 export type SubscriptionEventType =
@@ -30,7 +31,7 @@ export type SubscriptionTarget =
       type: "record"
     }>
   | Readonly<{
-      request: Readonly<Record<string, unknown>>
+      request: Readonly<JsonFields>
       searchType: "all" | "amendments" | "bills" | "passages" | "supporting-materials"
       type: "query"
     }>
@@ -273,12 +274,12 @@ export class SubscriptionApiError extends Error {
     | "not_found"
     | "precondition_failed"
     | "unprocessable"
-  readonly details: Readonly<Record<string, unknown>> | undefined
+  readonly details: Readonly<JsonFields> | undefined
 
   constructor(
     category: "conflict" | "forbidden" | "invalid_request" | "not_found" | "precondition_failed" | "unprocessable",
     message: string,
-    details?: Readonly<Record<string, unknown>>
+    details?: Readonly<JsonFields>
   ) {
     super(message)
     this.category = category

@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { canonicalRecordFingerprints, changeEvents } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describe, expect, it } from "vitest"
 import { withIngestionRun } from "../ingestion/run-context.js"
 import { observeCanonicalRecord, planCanonicalChange } from "./changes.js"
@@ -138,11 +139,11 @@ describe("canonical change planning", () => {
 
   it("persists the source reference captured before a later source update", async () => {
     let source = { sourceUrl: "https://api.congress.gov/v3/bill/119/hr/1" }
-    let persisted: Record<string, unknown> | undefined
+    let persisted: JsonFields | undefined
 
     const database = {
       insert: (table: unknown) => ({
-        values: (values: Record<string, unknown>) => ({
+        values: (values: JsonFields) => ({
           onConflictDoNothing: async () => {
             if (table === changeEvents) {
               persisted = values

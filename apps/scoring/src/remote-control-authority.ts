@@ -7,6 +7,7 @@
  */
 
 import { isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import type { RemoteCommand } from "./remote-control.js"
 import { isRemoteIdentifier } from "./remote-identifier.js"
@@ -123,7 +124,7 @@ const MAX_PENDING_SCORING_CORE_REQUESTS = 32
 const MAX_REMEMBERED_REQUEST_IDS = 256
 
 /** Verifies all own descriptors before a parser reads even a discriminant. */
-function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
+function isStrictPlainRecord(value: unknown): value is JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -139,13 +140,13 @@ function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
   })
 }
 
-function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactlyKeys(value: JsonFields, expected: readonly string[]): boolean {
   const keys = Reflect.ownKeys(value)
 
   return keys.length === expected.length && hasOnlyKeys(value, expected)
 }
 
-function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+function hasOnlyKeys(value: JsonFields, allowed: readonly string[]): boolean {
   return Reflect.ownKeys(value).every((key) => isString(key) && allowed.includes(key))
 }
 
@@ -183,15 +184,7 @@ function parseControllerIdentity(value: unknown): ControllerIdentity {
   return { controllerId: value.controllerId, kind: value.kind, permission: value.permission }
 }
 
-function parseCommonRequest(
-  value: Record<string, unknown>,
-  type: string
-): {
-  readonly controller: ControllerIdentity
-  readonly expectedAuthorityRevision: number
-  readonly requestId: string
-  readonly type: string
-} {
+function parseCommonRequest(value: JsonFields, type: string) {
   const controller = parseControllerIdentity(value.controller)
   assertRevision(value.expectedAuthorityRevision)
   assertIdentifier(value.requestId, "Request id")

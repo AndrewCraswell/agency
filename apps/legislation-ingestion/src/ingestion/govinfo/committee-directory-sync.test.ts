@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadConfig } from "../../config/config.js"
 import type { replaceEntitySnapshot } from "../../persistence/entities.js"
@@ -24,7 +25,7 @@ vi.mock("../job.js", async (original) => ({
 const config = loadConfig({ NODE_ENV: "test" })
 const { database, pool } = createDatabase(config.database)
 const now = new Date("2026-09-06T12:00:00Z")
-let cursor: Record<string, unknown> | undefined
+let cursor: JsonFields | undefined
 let existing: string[][] = []
 
 const catalog = {

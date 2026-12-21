@@ -1,5 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto"
 import { createServer, type ServerResponse } from "node:http"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { isApprovedDocumentRelayUrl } from "./trusted-document-transport.js"
 
@@ -17,7 +18,7 @@ export function createDocumentRelayServer(options: {
 
   const expected = Buffer.from(`Bearer ${options.token}`)
 
-  const send = (response: ServerResponse, status: number, body: Readonly<Record<string, unknown>>) => {
+  const send = (response: ServerResponse, status: number, body: Readonly<JsonFields>) => {
     response.writeHead(status, { "content-type": "application/json; charset=utf-8" })
     response.end(JSON.stringify(body))
   }

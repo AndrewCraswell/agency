@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { gunzipSync } from "node:zlib"
 import { regulatoryEmbeddingRouteForModel } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import type { JsonFields } from "@repo/legislation-core/input"
 import {
   acquisitionUnitSchema,
   digest,
@@ -1654,7 +1655,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await replicateLegalPassageGeneration(pool, target, { scope, generationId: prepared.generationId })
 
         const passage = (
-          await target.query<{ data: Record<string, unknown>; id: string; input_hash: string }>(
+          await target.query<{ data: JsonFields; id: string; input_hash: string }>(
             "SELECT id,data,data->>'inputHash' AS input_hash FROM legislation.legal_search_passages WHERE generation_id=$1",
             [prepared.generationId]
           )

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /** Publisher chamber/code, never a committee-name inference. */
-export function washingtonCommitteeIdentifiers(input: unknown, chamber: string | null): Record<string, string> {
+export function washingtonCommitteeIdentifiers(input: unknown, chamber: string | null) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {
@@ -36,7 +36,14 @@ export function washingtonCommitteeIdentifiers(input: unknown, chamber: string |
       : (sourceAgency ?? (jointMatch ? "joint" : undefined))
 
     const code = match?.[2] ?? jointMatch?.[1]
-    const expectedChamber = sourceChamber === "house" ? "lower" : sourceChamber === "senate" ? "upper" : "legislature"
+    let expectedChamber
+    if (sourceChamber === "house") {
+      expectedChamber = "lower"
+    } else if (sourceChamber === "senate") {
+      expectedChamber = "upper"
+    } else {
+      expectedChamber = "legislature"
+    }
 
     if (
       parsed.origin !== "https://leg.wa.gov" ||
@@ -57,7 +64,7 @@ export function washingtonCommitteeIdentifiers(input: unknown, chamber: string |
 }
 
 /** Exact publisher URLs bind a source organization to a session/code, not a name match. */
-export function alaskaCommitteeIdentifiers(input: unknown, chamber: string | null): Record<string, string> {
+export function alaskaCommitteeIdentifiers(input: unknown, chamber: string | null) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {
@@ -101,7 +108,7 @@ export function alaskaCommitteeIdentifiers(input: unknown, chamber: string | nul
 }
 
 /** NC committee type and numeric ID are explicit in the publisher URL; names are never identity evidence. */
-export function northCarolinaCommitteeIdentifiers(input: unknown): Record<string, string> {
+export function northCarolinaCommitteeIdentifiers(input: unknown) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {

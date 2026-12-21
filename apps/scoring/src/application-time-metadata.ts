@@ -8,6 +8,7 @@
 
 import { isNumber, isString } from "es-toolkit"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const DEFAULT_APPLICATION_TIME_MAX_ANCHORS = 16
@@ -129,7 +130,7 @@ function assertPublicDataObject(
   description: string,
   allowedKeys: readonly string[],
   requiredKeys: readonly string[]
-): asserts value is Record<string, unknown> {
+): asserts value is JsonFields {
   if (
     !isDataObject(value) ||
     value === null ||
@@ -406,15 +407,23 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
         ? freezeWallClock({ reason: "offline", status: "unavailable" })
         : estimateFromAnchor(anchor, record.decisionAtUs, maxAnchorAgeUs, options.maximumDriftPpm)
 
-    const relationToPreviousApplicationRecord: ApplicationTimelineEntry["ordering"]["relationToPreviousApplicationRecord"] =
-      previousApplication === undefined
-        ? "first"
-        : previousApplication.monotonic.scoringBootId === scoringBootId
-          ? "ordered"
-          : "indeterminate-across-scoring-boots"
+    let relationToPreviousApplicationRecord: ApplicationTimelineEntry["ordering"]["relationToPreviousApplicationRecord"]
+    if (previousApplication === undefined) {
+      relationToPreviousApplicationRecord = "first"
+    } else if (previousApplication.monotonic.scoringBootId === scoringBootId) {
+      relationToPreviousApplicationRecord = "ordered"
+    } else {
+      relationToPreviousApplicationRecord = "indeterminate-across-scoring-boots"
+    }
 
-    const relationWithinScoringBoot: ApplicationTimelineEntry["ordering"]["relationWithinScoringBoot"] =
-      previousScoringBootEntry === undefined ? "first" : comparison === 0 ? "same-authority-instant" : "ordered"
+    let relationWithinScoringBoot: ApplicationTimelineEntry["ordering"]["relationWithinScoringBoot"]
+    if (previousScoringBootEntry === undefined) {
+      relationWithinScoringBoot = "first"
+    } else if (comparison === 0) {
+      relationWithinScoringBoot = "same-authority-instant"
+    } else {
+      relationWithinScoringBoot = "ordered"
+    }
 
     const entry = freeze({
       applicationBootId: options.applicationBootId,

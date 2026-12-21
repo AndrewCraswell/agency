@@ -1,5 +1,6 @@
 import { LangfuseClient } from "@langfuse/client"
 import { getActiveSpanId, propagateAttributes, startActiveObservation } from "@langfuse/tracing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { createLangfuseClient, langfuseSettings, type LangfuseEnvironment } from "../../services/langfuse/client"
@@ -177,7 +178,7 @@ export function createEvalLangfuse(environment: LangfuseEnvironment) {
       traceId: string
       observationId: string
       output: unknown
-      metadata: Record<string, unknown>
+      metadata: JsonFields
       scores: EvalScore[]
     }) {
       assertSafeArtifact(options)
@@ -291,7 +292,7 @@ export function createEvalLangfuse(environment: LangfuseEnvironment) {
 
 export async function observeEval<T>(
   input: unknown,
-  metadata: Record<string, unknown>,
+  metadata: JsonFields,
   operation: (sessionId: string) => Promise<T>
 ) {
   assertSafeArtifact({ input, metadata })

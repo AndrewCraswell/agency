@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -379,6 +380,6 @@ function isWebhookCursor(value: unknown): value is WebhookCursor {
   return isString(value.owner.userId) && (isString(value.owner.organizationId) || value.owner.organizationId === null)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }

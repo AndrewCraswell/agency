@@ -1,4 +1,5 @@
 import { isBoolean, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export type DisplayWeapon = "epee" | "foil" | "sabre"
 
@@ -178,11 +179,14 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       const movesBackward = previousInput !== undefined && input.atUs < previousInput.atUs
       const unprocessed = rejectedInputIndex < 0 || inputIndex > rejectedInputIndex
 
-      const label = movesBackward
-        ? `Input-order violation at declared input ${inputIndex + 1}: ${input.id} moves backward from ${previousInput.atUs} us to ${input.atUs} us`
-        : unprocessed
-          ? `Declared, not processed input ${inputIndex + 1}: ${input.id}`
-          : `Declared input ${inputIndex + 1}: ${input.id}`
+      let label
+      if (movesBackward) {
+        label = `Input-order violation at declared input ${inputIndex + 1}: ${input.id} moves backward from ${previousInput.atUs} us to ${input.atUs} us`
+      } else if (unprocessed) {
+        label = `Declared, not processed input ${inputIndex + 1}: ${input.id}`
+      } else {
+        label = `Declared input ${inputIndex + 1}: ${input.id}`
+      }
 
       append({ atUs: input.atUs, id: input.id, kind: "input", label, lines: input.lines })
 
@@ -338,7 +342,7 @@ function lampForDecision(decision: ScenarioDisplayDecision | undefined): Display
   return visual === "off-target" || visual === "valid-hit" ? visual : "off"
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
@@ -499,12 +503,14 @@ export function projectScenarioDisplay(
 
   const currentEvent = timeline[eventIndex]
 
-  const currentSignal =
-    currentEvent?.kind === "output" && isScenarioDisplayDecision(currentEvent.value)
-      ? currentEvent.value.signal
-      : currentEvent?.kind === "diagnostic" && isScenarioDisplayDiagnostic(currentEvent.value)
-        ? currentEvent.value
-        : undefined
+  let currentSignal
+  if (currentEvent?.kind === "output" && isScenarioDisplayDecision(currentEvent.value)) {
+    currentSignal = currentEvent.value.signal
+  } else if (currentEvent?.kind === "diagnostic" && isScenarioDisplayDiagnostic(currentEvent.value)) {
+    currentSignal = currentEvent.value
+  } else {
+    currentSignal = undefined
+  }
 
   const projection = {
     authoritativeResult,

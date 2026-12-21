@@ -146,7 +146,7 @@ export interface OpenStatesNormalizationResult {
   diagnostics: NormalizationDiagnostic[]
 }
 
-function parsePrintedIdentifier(identifier: string): { billNumber: string; billType: string } {
+function parsePrintedIdentifier(identifier: string) {
   const normalized = identifier.normalize("NFKC").trim().replaceAll(/\s+/g, " ")
   const numericPrefix = /^(\d+)([a-z][\w-]*)$/i.exec(normalized)
 

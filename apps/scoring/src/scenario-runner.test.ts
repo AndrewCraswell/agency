@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { fixtureList, fixtureObject, fixtureRows } from "./fixture-data.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import * as sabreEvidence from "./sabre-scenario-evidence.js"
 import {
@@ -33,8 +35,8 @@ import {
 const fixtureDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../docs/golden-scenarios")
 const temporaryDirectories: string[] = []
 
-function readFixture(name: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(join(fixtureDirectory, name), "utf8")) as Record<string, unknown>
+function readFixture(name: string): JsonFields {
+  return fixtureObject(JSON.parse(readFileSync(join(fixtureDirectory, name), "utf8")))
 }
 
 function temporaryDirectory(): string {
@@ -58,8 +60,8 @@ function reportBytes(report: ScenarioRunReport): string {
   return serializeScenarioRunReport(report)
 }
 
-function invalidMutations(value: unknown): unknown[] {
-  const mutations: unknown[] = []
+function invalidMutations(value: unknown): JsonValue[] {
+  const mutations: JsonValue[] = []
 
   if (Array.isArray(value)) {
     mutations.push({})
@@ -75,7 +77,7 @@ function invalidMutations(value: unknown): unknown[] {
 
     for (const [key, child] of Object.entries(value)) {
       for (const mutation of invalidMutations(child)) {
-        const copy = structuredClone(value) as Record<string, unknown>
+        const copy = fixtureObject(structuredClone(value))
         copy[key] = mutation
         mutations.push(copy)
       }
@@ -197,7 +199,7 @@ describe("golden scenario runner", () => {
       const actual = run.report.scenarios[0]?.classifications
 
       expect(run.exitCode).toBe(0)
-      expect(actual).toHaveLength(((scenario.expect as Record<string, unknown>).classifications as unknown[]).length)
+      expect(actual).toHaveLength(fixtureList(fixtureObject(scenario.expect).classifications).length)
       expect(actual?.map(({ atUs, sourceInputId }) => ({ atUs, sourceInputId }))).toEqual(
         inputs.map(({ atUs, id }) => ({ atUs, sourceInputId: id }))
       )
@@ -208,8 +210,8 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "foil-classification-mismatch.json")
     const scenario = readFixture("foil-host-resistance-classifications.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const classifications = expectation.classifications as Record<string, unknown>[]
+    const expectation = fixtureObject(scenario.expect)
+    const classifications = fixtureRows(expectation.classifications)
     writeJson(path, {
       ...scenario,
       expect: {
@@ -244,7 +246,7 @@ describe("golden scenario runner", () => {
 
     const run = runScenario(path)
 
-    const expected = ((scenario.expect as Record<string, unknown>).diagnostics as Record<string, unknown>[]).map(
+    const expected = fixtureRows(fixtureObject(scenario.expect).diagnostics).map(
       ({ id: _id, ...diagnostic }) => diagnostic
     )
 
@@ -277,9 +279,9 @@ describe("golden scenario runner", () => {
   it("rejects invalid foil classification provenance, ranges, bounds, and state pairings", () => {
     const directory = temporaryDirectory()
     const scenario = readFixture("foil-host-resistance-classifications.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const classifications = expectation.classifications as Record<string, unknown>[]
-    const inputs = scenario.inputs as Record<string, unknown>[]
+    const expectation = fixtureObject(scenario.expect)
+    const classifications = fixtureRows(expectation.classifications)
+    const inputs = fixtureRows(scenario.inputs)
     const secondKindInput = inputs[5]
 
     if (secondKindInput === undefined) {
@@ -316,9 +318,7 @@ describe("golden scenario runner", () => {
       {
         ...scenario,
         inputs: inputs.map((value, index) =>
-          index === 0
-            ? { ...value, lines: [{ ...(value.lines as Record<string, unknown>[])[0], state: "closed" }] }
-            : value
+          index === 0 ? { ...value, lines: [{ ...fixtureRows(value.lines)[0], state: "closed" }] } : value
         )
       },
       {
@@ -327,10 +327,7 @@ describe("golden scenario runner", () => {
           index === 0
             ? {
                 ...value,
-                lines: [
-                  ...(value.lines as Record<string, unknown>[]),
-                  { ...((secondKindInput.lines as Record<string, unknown>[])[0] as Record<string, unknown>) }
-                ]
+                lines: [...fixtureRows(value.lines), { ...fixtureObject(fixtureRows(secondKindInput.lines)[0]) }]
               }
             : value
         )
@@ -338,31 +335,25 @@ describe("golden scenario runner", () => {
       {
         ...scenario,
         inputs: inputs.map((value, index) =>
-          index === 0
-            ? { ...value, lines: [{ ...(value.lines as Record<string, unknown>[])[0], line: "left.undeclared" }] }
-            : value
+          index === 0 ? { ...value, lines: [{ ...fixtureRows(value.lines)[0], line: "left.undeclared" }] } : value
         )
       },
       {
         ...scenario,
         inputs: inputs.map((value, index) =>
-          index === 5
-            ? { ...value, lines: [{ ...(value.lines as Record<string, unknown>[])[0], state: "open" }] }
-            : value
+          index === 5 ? { ...value, lines: [{ ...fixtureRows(value.lines)[0], state: "open" }] } : value
         )
       },
       {
         ...scenario,
         inputs: inputs.map((value, index) =>
-          index === 7
-            ? { ...value, lines: [{ ...(value.lines as Record<string, unknown>[])[0], state: "closed" }] }
-            : value
+          index === 7 ? { ...value, lines: [{ ...fixtureRows(value.lines)[0], state: "closed" }] } : value
         )
       },
       { ...scenario, ruleRevision: "fie-2026-sabre" },
       {
         ...scenario,
-        lineModel: { ...(scenario.lineModel as Record<string, unknown>), revision: "foil-logical-lines-1" }
+        lineModel: { ...fixtureObject(scenario.lineModel), revision: "foil-logical-lines-1" }
       }
     ]
 
@@ -373,15 +364,13 @@ describe("golden scenario runner", () => {
     }
 
     const logicalScenario = readFixture("foil-host-logical-contexts.json")
-    const logicalInputs = logicalScenario.inputs as Record<string, unknown>[]
+    const logicalInputs = fixtureRows(logicalScenario.inputs)
 
     const logicalCases = [
       {
         ...logicalScenario,
         inputs: logicalInputs.map((value, index) =>
-          index === 0
-            ? { ...value, lines: [{ ...(value.lines as Record<string, unknown>[])[0], state: "closed" }] }
-            : value
+          index === 0 ? { ...value, lines: [{ ...fixtureRows(value.lines)[0], state: "closed" }] } : value
         )
       },
       {
@@ -392,7 +381,7 @@ describe("golden scenario runner", () => {
                 ...value,
                 lines: [
                   {
-                    ...(value.lines as Record<string, unknown>[])[0],
+                    ...fixtureRows(value.lines)[0],
                     resistanceMilliOhms: 0,
                     resistanceUncertaintyMilliOhms: 0
                   }
@@ -433,7 +422,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "mismatch.json")
     const scenario = readFixture("epee-contact-boundaries.json")
-    const expectation = scenario.expect as Record<string, unknown>
+    const expectation = fixtureObject(scenario.expect)
     writeJson(path, { ...scenario, expect: { ...expectation, decisions: [] } })
 
     const run = runScenario(path)
@@ -450,8 +439,8 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, `wrong-${field}.json`)
     const scenario = readFixture("epee-contact-boundaries.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const decisions = [...(expectation.decisions as Record<string, unknown>[])]
+    const expectation = fixtureObject(scenario.expect)
+    const decisions = [...fixtureRows(expectation.decisions)]
     decisions[0] = { ...decisions[0], [field]: value }
     writeJson(path, { ...scenario, expect: { ...expectation, decisions } })
 
@@ -550,7 +539,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "decision.json")
     const fixture = readFixture("epee-contact-boundaries.json")
-    const expectation = fixture.expect as Record<string, unknown>
+    const expectation = fixtureObject(fixture.expect)
     writeJson(path, {
       ...fixture,
       expect: { ...expectation, decisions: [{ id: "declared", sourceInputIds: ["right-start"], ...decision }] }
@@ -568,7 +557,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "invalid-decision.json")
     const fixture = readFixture("epee-contact-boundaries.json")
-    const expectation = fixture.expect as Record<string, unknown>
+    const expectation = fixtureObject(fixture.expect)
     writeJson(path, { ...fixture, expect: { ...expectation, decisions: [{ id: "invalid", ...decision }] } })
 
     expect(runScenario(path)).toMatchObject({ exitCode: 2, report: { error: { code: "invalid-schema" } } })
@@ -593,7 +582,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "unsafe-timestamp.json")
     const fixture = readFixture("epee-contact-boundaries.json")
-    const inputs = fixture.inputs as Record<string, unknown>[]
+    const inputs = fixtureRows(fixture.inputs)
     writeJson(path, {
       ...fixture,
       inputs: [{ ...inputs[0], atUs: Number.MAX_SAFE_INTEGER + 1 }, ...inputs.slice(1)]
@@ -607,26 +596,20 @@ describe("golden scenario runner", () => {
 
   it.each([
     ["top-level array", () => []],
-    ["bad scenario id", (x: Record<string, unknown>) => ({ ...x, scenarioId: "" })],
-    ["bad weapon", (x: Record<string, unknown>) => ({ ...x, weapon: "axe" })],
-    ["bad rule revision", (x: Record<string, unknown>) => ({ ...x, ruleRevision: "" })],
-    ["bad line names", (x: Record<string, unknown>) => ({ ...x, lineModel: { names: [1] } })],
-    ["bad source", (x: Record<string, unknown>) => ({ ...x, sources: [{ authority: "other" }] })],
-    [
-      "bad input id",
-      (x: Record<string, unknown>) => ({ ...x, inputs: [{ ...(x.inputs as Record<string, unknown>[])[0], id: "" }] })
-    ],
-    [
-      "bad input time",
-      (x: Record<string, unknown>) => ({ ...x, inputs: [{ ...(x.inputs as Record<string, unknown>[])[0], atUs: -1 }] })
-    ],
+    ["bad scenario id", (x: JsonFields) => ({ ...x, scenarioId: "" })],
+    ["bad weapon", (x: JsonFields) => ({ ...x, weapon: "axe" })],
+    ["bad rule revision", (x: JsonFields) => ({ ...x, ruleRevision: "" })],
+    ["bad line names", (x: JsonFields) => ({ ...x, lineModel: { names: [1] } })],
+    ["bad source", (x: JsonFields) => ({ ...x, sources: [{ authority: "other" }] })],
+    ["bad input id", (x: JsonFields) => ({ ...x, inputs: [{ ...fixtureRows(x.inputs)[0], id: "" }] })],
+    ["bad input time", (x: JsonFields) => ({ ...x, inputs: [{ ...fixtureRows(x.inputs)[0], atUs: -1 }] })],
     [
       "bad line state",
-      (x: Record<string, unknown>) => ({
+      (x: JsonFields) => ({
         ...x,
         inputs: [
           {
-            ...(x.inputs as Record<string, unknown>[])[0],
+            ...fixtureRows(x.inputs)[0],
             lines: [
               {
                 line: "left.weapon-circuit",
@@ -639,29 +622,26 @@ describe("golden scenario runner", () => {
         ]
       })
     ],
-    [
-      "bad expectation status",
-      (x: Record<string, unknown>) => ({ ...x, expect: { ...(x.expect as Record<string, unknown>), status: "maybe" } })
-    ],
+    ["bad expectation status", (x: JsonFields) => ({ ...x, expect: { ...fixtureObject(x.expect), status: "maybe" } })],
     [
       "bad decision disposition",
-      (x: Record<string, unknown>) => ({
+      (x: JsonFields) => ({
         ...x,
         expect: {
-          ...(x.expect as Record<string, unknown>),
+          ...fixtureObject(x.expect),
           decisions: [{ id: "x", decisionAtUs: 1, disposition: "other", sourceInputIds: [] }]
         }
       })
     ],
     [
       "bad non-event window",
-      (x: Record<string, unknown>) => ({
+      (x: JsonFields) => ({
         ...x,
         expect: {
-          ...(x.expect as Record<string, unknown>),
+          ...fixtureObject(x.expect),
           nonEvents: [
             {
-              ...((x.expect as Record<string, unknown>).nonEvents as Record<string, unknown>[])[0],
+              ...fixtureRows(fixtureObject(x.expect).nonEvents)[0],
               window: { fromUs: 9, throughUs: 1 }
             }
           ]
@@ -670,13 +650,13 @@ describe("golden scenario runner", () => {
     ],
     [
       "bad uncertainty range",
-      (x: Record<string, unknown>) => ({
+      (x: JsonFields) => ({
         ...x,
         expect: {
-          ...(x.expect as Record<string, unknown>),
+          ...fixtureObject(x.expect),
           uncertainty: [
             {
-              ...((x.expect as Record<string, unknown>).uncertainty as Record<string, unknown>[])[0],
+              ...fixtureRows(fixtureObject(x.expect).uncertainty)[0],
               rangeMilliOhms: { min: 9, max: 1 }
             }
           ]
@@ -728,7 +708,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const invalidDecisionPath = join(directory, "invalid-decision.json")
     const fixture = readFixture("epee-contact-boundaries.json")
-    const expectation = fixture.expect as Record<string, unknown>
+    const expectation = fixtureObject(fixture.expect)
     writeJson(invalidDecisionPath, {
       ...fixture,
       expect: {
@@ -744,7 +724,7 @@ describe("golden scenario runner", () => {
       }
     })
     const overLimitPath = join(directory, "over-limit.json")
-    const baseDecision = (expectation.decisions as Record<string, unknown>[])[0]
+    const baseDecision = fixtureRows(expectation.decisions)[0]
     writeJson(overLimitPath, {
       ...fixture,
       expect: {
@@ -847,7 +827,7 @@ describe("golden scenario runner", () => {
     [
       "sources",
       MAX_SOURCE_RECORDS,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         sources: Array.from({ length: n }, (_, i) => ({
           authority: "fixture",
@@ -861,7 +841,7 @@ describe("golden scenario runner", () => {
     [
       "line names",
       MAX_LINE_NAMES,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         lineModel: { names: Array.from({ length: n }, (_, i) => `line-${i}`) }
       })
@@ -869,10 +849,10 @@ describe("golden scenario runner", () => {
     [
       "inputs",
       MAX_SCENARIO_INPUTS,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         inputs: Array.from({ length: n }, (_, i) => ({
-          ...(fixture.inputs as Record<string, unknown>[])[0],
+          ...fixtureRows(fixture.inputs)[0],
           id: `input-${i}`
         }))
       })
@@ -880,11 +860,11 @@ describe("golden scenario runner", () => {
     [
       "lines",
       MAX_LINES_PER_INPUT,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         inputs: [
           {
-            ...(fixture.inputs as Record<string, unknown>[])[0],
+            ...fixtureRows(fixture.inputs)[0],
             lines: Array.from({ length: n }, (_, i) => ({
               line: `line-${i}`,
               state: "open",
@@ -898,10 +878,10 @@ describe("golden scenario runner", () => {
     [
       "decisions",
       MAX_EXPECTED_DECISIONS,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         expect: {
-          ...(fixture.expect as Record<string, unknown>),
+          ...fixtureObject(fixture.expect),
           decisions: Array.from({ length: n }, (_, i) => ({
             id: `decision-${i}`,
             decisionAtUs: i,
@@ -919,10 +899,10 @@ describe("golden scenario runner", () => {
     [
       "non-events",
       MAX_EXPECTED_NON_EVENTS,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         expect: {
-          ...(fixture.expect as Record<string, unknown>),
+          ...fixtureObject(fixture.expect),
           nonEvents: Array.from({ length: n }, (_, i) => ({
             id: `event-${i}`,
             window: { fromUs: 0, throughUs: 1 },
@@ -936,10 +916,10 @@ describe("golden scenario runner", () => {
     [
       "uncertainties",
       MAX_EXPECTED_UNCERTAINTIES,
-      (fixture: Record<string, unknown>, n: number) => ({
+      (fixture: JsonFields, n: number) => ({
         ...fixture,
         expect: {
-          ...(fixture.expect as Record<string, unknown>),
+          ...fixtureObject(fixture.expect),
           uncertainty: Array.from({ length: n }, (_, i) => ({
             id: `uncertainty-${i}`,
             atUs: 1,
@@ -966,7 +946,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "manifest.json")
 
-    const base = {
+    const base = fixtureObject({
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
       schemaVersion: "1.1.0",
@@ -975,7 +955,7 @@ describe("golden scenario runner", () => {
       ordering: "scenarioId-ascending",
       scenarios: [],
       coverage: []
-    } as Record<string, unknown>
+    })
 
     if (kind === "scenarios") {
       base.scenarios = Array.from({ length: limit + 1 }, (_, i) => ({
@@ -1047,7 +1027,7 @@ describe("golden scenario runner", () => {
 
     const fixture = readFixture("epee-contact-boundaries.json")
     const duplicatePath = join(directory, "duplicate-input.json")
-    const inputs = fixture.inputs as Record<string, unknown>[]
+    const inputs = fixtureRows(fixture.inputs)
     writeJson(duplicatePath, { ...fixture, inputs: [inputs[0], { ...inputs[1], id: inputs[0].id }] })
     expect(runScenario(duplicatePath)).toMatchObject({
       exitCode: 2,
@@ -1055,7 +1035,7 @@ describe("golden scenario runner", () => {
     })
 
     const timestampPath = join(directory, "timestamp.json")
-    const expectation = fixture.expect as Record<string, unknown>
+    const expectation = fixtureObject(fixture.expect)
     writeJson(timestampPath, {
       ...fixture,
       expect: {
@@ -1098,7 +1078,7 @@ describe("golden scenario runner", () => {
       ...fixture,
       ruleRevision: "unknown-revision",
       expect: {
-        ...(fixture.expect as Record<string, unknown>),
+        ...fixtureObject(fixture.expect),
         status: "rejected",
         decisions: [],
         error: { code: "unknown-rule-revision" }
@@ -1109,10 +1089,10 @@ describe("golden scenario runner", () => {
     writeJson(nonEvent, {
       ...fixture,
       expect: {
-        ...(fixture.expect as Record<string, unknown>),
+        ...fixtureObject(fixture.expect),
         nonEvents: [
           {
-            ...((fixture.expect as Record<string, unknown>).nonEvents as Record<string, unknown>[])[0],
+            ...fixtureRows(fixtureObject(fixture.expect).nonEvents)[0],
             id: "wrong",
             window: { fromUs: 0, throughUs: 2000 },
             side: "right"
@@ -1126,8 +1106,8 @@ describe("golden scenario runner", () => {
     })
     const uncertaintyFixture = readFixture("epee-resistance-uncertainty-near-lockout.json")
     const uncertainty = join(directory, "uncertainty.json")
-    const uncertaintyExpect = uncertaintyFixture.expect as Record<string, unknown>
-    const ranges = [...(uncertaintyExpect.uncertainty as Record<string, unknown>[])]
+    const uncertaintyExpect = fixtureObject(uncertaintyFixture.expect)
+    const ranges = [...fixtureRows(uncertaintyExpect.uncertainty)]
     ranges[0] = { ...ranges[0], rangeMilliOhms: { min: 0, max: 99999 } }
     writeJson(uncertainty, { ...uncertaintyFixture, expect: { ...uncertaintyExpect, uncertainty: ranges } })
     expect(runScenario(uncertainty)).toMatchObject({
@@ -1140,8 +1120,8 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "duplicate-expected-shape.json")
     const fixture = readFixture("epee-contact-boundaries.json")
-    const expectation = fixture.expect as Record<string, unknown>
-    const decisions = expectation.decisions as Record<string, unknown>[]
+    const expectation = fixtureObject(fixture.expect)
+    const decisions = fixtureRows(expectation.decisions)
     writeJson(path, {
       ...fixture,
       expect: {
@@ -1159,8 +1139,8 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "diagnostic-mismatch.json")
     const scenario = readFixture("sabre-yellow-onset-clear.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const diagnostics = expectation.diagnostics as Record<string, unknown>[]
+    const expectation = fixtureObject(scenario.expect)
+    const diagnostics = fixtureRows(expectation.diagnostics)
     writeJson(path, {
       ...scenario,
       expect: {
@@ -1179,15 +1159,15 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "simultaneous-sabre-diagnostics.json")
     const scenario = readFixture("sabre-yellow-onset-clear.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const inputs = scenario.inputs as Record<string, unknown>[]
+    const expectation = fixtureObject(scenario.expect)
+    const inputs = fixtureRows(scenario.inputs)
 
     const withRightFault = inputs.map((input, index) => {
       if (index < 1) {
         return input
       }
 
-      const lines = (input.lines as Record<string, unknown>[]).map((line) =>
+      const lines = fixtureRows(input.lines).map((line) =>
         line.line === "right.fault" ? { ...line, state: index === inputs.length - 1 ? "open" : "closed" } : line
       )
 
@@ -1265,10 +1245,10 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "sabre-non-monotonic.json")
     const scenario = readFixture("sabre-yellow-onset-clear.json")
-    const expectation = scenario.expect as Record<string, unknown>
+    const expectation = fixtureObject(scenario.expect)
     const rejectedExpectation = { ...expectation }
     delete rejectedExpectation.finalState
-    const inputs = scenario.inputs as Record<string, unknown>[]
+    const inputs = fixtureRows(scenario.inputs)
     writeJson(path, {
       ...scenario,
       inputs: inputs.map((input, index) => (index === 2 ? { ...input, atUs: 0 } : input)),
@@ -1297,8 +1277,8 @@ describe("golden scenario runner", () => {
   it("rejects Sabre diagnostic and provenance bounds", () => {
     const directory = temporaryDirectory()
     const scenario = readFixture("sabre-yellow-onset-clear.json")
-    const expectation = scenario.expect as Record<string, unknown>
-    const diagnostics = expectation.diagnostics as Record<string, unknown>[]
+    const expectation = fixtureObject(scenario.expect)
+    const diagnostics = fixtureRows(expectation.diagnostics)
     const overDiagnostics = join(directory, "diagnostic-bound.json")
     writeJson(overDiagnostics, {
       ...scenario,
@@ -1343,13 +1323,13 @@ describe("golden scenario runner", () => {
     mkdirSync(goldenDirectory)
     const first = readFixture("epee-contact-boundaries.json")
     const second = readFixture("epee-grounded-rejection.json")
-    first.determinism = { ...(first.determinism as Record<string, unknown>), seed: 20_260_824 }
-    second.determinism = { ...(second.determinism as Record<string, unknown>), seed: 20_260_824 }
+    first.determinism = { ...fixtureObject(first.determinism), seed: 20_260_824 }
+    second.determinism = { ...fixtureObject(second.determinism), seed: 20_260_824 }
     writeJson(join(goldenDirectory, "epee-contact-boundaries.json"), first)
     writeJson(join(goldenDirectory, "epee-grounded-rejection.json"), second)
     const manifestPath = join(directory, "corpus.json")
-    const firstSourceIds = (first.sources as unknown[]).map((source) => (source as Record<string, unknown>).id)
-    const secondSourceIds = (second.sources as unknown[]).map((source) => (source as Record<string, unknown>).id)
+    const firstSourceIds = fixtureList(first.sources).map((source) => fixtureObject(source).id)
+    const secondSourceIds = fixtureList(second.sources).map((source) => fixtureObject(source).id)
     writeJson(manifestPath, {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
@@ -1491,17 +1471,17 @@ describe("golden scenario runner", () => {
       coverage: []
     }
 
-    const entry = (overrides: Record<string, unknown> = {}) => ({
+    const entry = (overrides: JsonFields = {}) => ({
       scenarioId: scenario.scenarioId,
       path: "golden-scenarios/contact.json",
       weapon: scenario.weapon,
       status: "active",
-      sourceIds: (scenario.sources as Record<string, unknown>[]).map(({ id }) => id),
+      sourceIds: fixtureRows(scenario.sources).map(({ id }) => id),
       contentDigest: contentDigest(scenario),
       ...overrides
     })
 
-    const writeManifest = (name: string, value: Record<string, unknown>) => {
+    const writeManifest = (name: string, value: JsonFields) => {
       const path = join(directory, `${name}.json`)
       writeJson(path, value)
 
@@ -1550,8 +1530,8 @@ describe("golden scenario runner", () => {
   it("rejects duplicated or unknown expectation identities", () => {
     const directory = temporaryDirectory()
     const fixture = readFixture("epee-contact-boundaries.json")
-    const expectation = fixture.expect as Record<string, unknown>
-    const decision = (expectation.decisions as Record<string, unknown>[])[0]
+    const expectation = fixtureObject(fixture.expect)
+    const decision = fixtureRows(expectation.decisions)[0]
 
     const cases = [
       {
@@ -1560,7 +1540,7 @@ describe("golden scenario runner", () => {
           ...fixture,
           expect: {
             ...expectation,
-            nonEvents: [{ ...(expectation.nonEvents as Record<string, unknown>[])[0], id: decision.id }]
+            nonEvents: [{ ...fixtureRows(expectation.nonEvents)[0], id: decision.id }]
           }
         }
       },
@@ -1651,11 +1631,11 @@ describe("golden scenario runner", () => {
   it("covers rejection, final-state, uncertainty, and manifest filesystem branches", () => {
     const directory = temporaryDirectory()
     const fixture = readFixture("epee-contact-boundaries.json")
-    const input = (fixture.inputs as Record<string, unknown>[])[0]
+    const input = fixtureRows(fixture.inputs)[0]
     const duplicate = join(directory, "duplicate.json")
     writeJson(duplicate, {
       ...fixture,
-      inputs: [{ ...input, lines: [...(input.lines as unknown[]), (input.lines as unknown[])[0]] }]
+      inputs: [{ ...input, lines: [...fixtureList(input.lines), fixtureList(input.lines)[0]] }]
     })
     expect(runScenario(duplicate).exitCode).toBeGreaterThan(0)
 
@@ -1665,10 +1645,7 @@ describe("golden scenario runner", () => {
       inputs: [
         {
           ...input,
-          lines: [
-            ...(input.lines as unknown[]),
-            { ...(input.lines as Record<string, unknown>[])[0], line: "right.unknown" }
-          ]
+          lines: [...fixtureList(input.lines), { ...fixtureRows(input.lines)[0], line: "right.unknown" }]
         }
       ]
     })
@@ -1677,7 +1654,7 @@ describe("golden scenario runner", () => {
     const finalState = join(directory, "final-state.json")
     writeJson(finalState, {
       ...fixture,
-      expect: { ...(fixture.expect as Record<string, unknown>), finalState: { hitCount: 99, isLocked: true } }
+      expect: { ...fixtureObject(fixture.expect), finalState: { hitCount: 99, isLocked: true } }
     })
     expect(runScenario(finalState)).toMatchObject({
       exitCode: 1,
@@ -1688,7 +1665,7 @@ describe("golden scenario runner", () => {
     const rejected = readFixture("epee-non-monotonic-time.json")
     writeJson(error, {
       ...rejected,
-      expect: { ...(rejected.expect as Record<string, unknown>), error: { code: "invalid-line-state" } }
+      expect: { ...fixtureObject(rejected.expect), error: { code: "invalid-line-state" } }
     })
     expect(runScenario(error)).toMatchObject({
       exitCode: 1,
@@ -1727,7 +1704,7 @@ describe("golden scenario runner", () => {
     const path = join(directory, `${weapon}-projection.json`)
     const fixture = readFixture("epee-grounded-rejection.json")
     const states = ["open", "closed", "disconnected", "indeterminate", "grounded", "shorted"]
-    const input = fixture.inputs as Record<string, unknown>[]
+    const input = fixtureRows(fixture.inputs)
     writeJson(path, {
       ...fixture,
       weapon,
@@ -1788,7 +1765,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, `${weapon}-hit.json`)
     const fixture = readFixture("epee-grounded-rejection.json")
-    const baseInput = (fixture.inputs as Record<string, unknown>[])[0]
+    const baseInput = fixtureRows(fixture.inputs)[0]
     writeJson(path, {
       ...fixture,
       weapon,
@@ -1863,7 +1840,7 @@ describe("golden scenario runner", () => {
       "right.insulation"
     ]
 
-    const baseInput = (fixture.inputs as Record<string, unknown>[])[0]
+    const baseInput = fixtureRows(fixture.inputs)[0]
 
     const inputs = [0, 13_000].map((atUs, index) => ({
       ...baseInput,
@@ -1914,10 +1891,10 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "uncertainty-sort.json")
     const fixture = readFixture("epee-resistance-uncertainty-near-lockout.json")
-    const expectation = fixture.expect as Record<string, unknown>
-    const uncertainty = expectation.uncertainty as Record<string, unknown>[]
-    const input = structuredClone((fixture.inputs as Record<string, unknown>[])[0])
-    const lines = input.lines as Record<string, unknown>[]
+    const expectation = fixtureObject(fixture.expect)
+    const uncertainty = fixtureRows(expectation.uncertainty)
+    const input = structuredClone(fixtureRows(fixture.inputs)[0])
+    const lines = fixtureRows(input.lines)
     const leftGround = lines.find((line) => line.line === "left.ground-reference")
     const rightTip = lines.find((line) => line.line === "right.tip-loop")
 

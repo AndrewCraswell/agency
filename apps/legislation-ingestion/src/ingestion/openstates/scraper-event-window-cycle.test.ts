@@ -1,4 +1,5 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { describe, expect, it, vi } from "vitest"
 import {
@@ -35,7 +36,7 @@ function fixture() {
 
   const dependencies = {
     readPlan: vi.fn(async () => plan),
-    readReceipt: vi.fn<() => Promise<Record<string, unknown> | undefined>>(async () => undefined),
+    readReceipt: vi.fn<() => Promise<JsonFields | undefined>>(async () => undefined),
     claim: vi.fn(async () => true),
     release: vi.fn(async () => true),
     dispatch: vi.fn(async () => ({ manifestPath: "manifest.json", settlementPath: "settlement.json" })),

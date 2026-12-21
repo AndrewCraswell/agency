@@ -41,17 +41,14 @@ export async function upsertCongressCommitteeReportSnapshot(
     ...new Map(
       materials
         .flatMap((item) => item.links)
-        .filter(
-          (link) =>
-            (link.billId !== undefined && link.billId !== null && knownBillIds.has(link.billId)) ||
-            (link.organizationId !== undefined &&
-              link.organizationId !== null &&
-              knownOrganizationIds.has(link.organizationId))
+        .flatMap((link) =>
+          (link.billId !== undefined && link.billId !== null && knownBillIds.has(link.billId)) ||
+          (link.organizationId !== undefined &&
+            link.organizationId !== null &&
+            knownOrganizationIds.has(link.organizationId))
+            ? [[`${link.materialId}\0${link.classification}\0${link.billId ?? ""}\0${link.organizationId ?? ""}`, link]]
+            : []
         )
-        .map((link) => [
-          `${link.materialId}\0${link.classification}\0${link.billId ?? ""}\0${link.organizationId ?? ""}`,
-          link
-        ])
     ).values()
   ]
 

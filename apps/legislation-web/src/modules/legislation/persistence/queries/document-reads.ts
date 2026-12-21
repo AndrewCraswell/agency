@@ -7,6 +7,7 @@ import {
   supportingMaterialSections
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, count, eq, gt, gte, lte, or, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
@@ -594,7 +595,7 @@ function decodeSectionCursor(cursor: string | undefined, scope: SectionCursorSco
   return { id: value.id, ordinal: value.ordinal, scope, version: 1 }
 }
 
-function decodeCursor(cursor: string): Record<string, unknown> | undefined {
+function decodeCursor(cursor: string): JsonFields | undefined {
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
@@ -863,6 +864,6 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }

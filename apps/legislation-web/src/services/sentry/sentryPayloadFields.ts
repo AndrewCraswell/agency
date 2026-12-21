@@ -78,7 +78,7 @@ export function readPayloadField<Schema extends z.ZodType>(
   return result.success ? result.data : undefined
 }
 
-export function payloadRecord(value: unknown): Record<string, unknown> {
+export function payloadRecord(value: unknown) {
   return readPayloadField(z.record(z.string(), z.unknown()), value) ?? {}
 }
 

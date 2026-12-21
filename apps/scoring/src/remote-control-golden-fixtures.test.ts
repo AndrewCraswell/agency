@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   GOLDEN_APPLIED_EVENTS,
@@ -294,7 +295,7 @@ const EXPECTED_COMMAND_DESCRIPTORS = {
   >
 >
 
-function expectedCommandPayload(kind: ExpectedPayloadKind): object {
+function expectedCommandPayload(kind: ExpectedPayloadKind) {
   switch (kind) {
     case "empty":
       return {}
@@ -309,7 +310,7 @@ function expectedCommandPayload(kind: ExpectedPayloadKind): object {
   }
 }
 
-function jsonRoundTrip(value: object): unknown {
+function jsonRoundTrip(value: object) {
   return JSON.parse(JSON.stringify(value))
 }
 
@@ -343,7 +344,7 @@ function canonicalCommandIdentity(value: typeof GOLDEN_REMOTE_COMMANDS): string 
   )
 }
 
-function withoutKey(value: object, key: string): Record<string, unknown> {
+function withoutKey(value: object, key: string): JsonFields {
   const copy = { ...value }
   Reflect.deleteProperty(copy, key)
 

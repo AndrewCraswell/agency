@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import { generateKeyPair, exportJWK, createLocalJWKSet, SignJWT } from "jose"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -35,7 +36,7 @@ beforeAll(async () => {
   )
 })
 
-async function token(overrides: Readonly<Record<string, unknown>> = {}) {
+async function token(overrides: Readonly<JsonFields> = {}) {
   const tokenIssuer = isString(overrides.iss) ? overrides.iss : issuer
   const tokenAudience = isString(overrides.aud) ? overrides.aud : mcpAudience
 
@@ -49,7 +50,7 @@ async function token(overrides: Readonly<Record<string, unknown>> = {}) {
     .sign(privateKey)
 }
 
-async function sessionToken(overrides: Readonly<Record<string, unknown>> = {}) {
+async function sessionToken(overrides: Readonly<JsonFields> = {}) {
   const tokenIssuer = isString(overrides.iss) ? overrides.iss : sessionIssuer
   const clientId = isString(overrides.client_id) ? overrides.client_id : sessionClientId
   const sessionId = isString(overrides.sid) ? overrides.sid : "session_test"
@@ -57,7 +58,7 @@ async function sessionToken(overrides: Readonly<Record<string, unknown>> = {}) {
   const lifetimeSeconds = isNumber(overrides.lifetimeSeconds) ? overrides.lifetimeSeconds : sessionLifetimeSeconds
 
   const issuedAt = Math.floor(Date.now() / 1000)
-  const claims: Record<string, unknown> = { client_id: clientId, sid: sessionId }
+  const claims: JsonFields = { client_id: clientId, sid: sessionId }
 
   if (overrides.aud !== undefined) {
     claims.aud = overrides.aud

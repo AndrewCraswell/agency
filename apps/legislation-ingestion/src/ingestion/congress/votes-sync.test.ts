@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber } from "es-toolkit"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { CongressClient, CongressHouseVoteReference } from "./client.js"
@@ -27,7 +28,7 @@ function voteReference(rollCallNumber: number): CongressHouseVoteReference {
   }
 }
 
-function voteBundle(reference: CongressHouseVoteReference): unknown {
+function voteBundle(reference: CongressHouseVoteReference) {
   return {
     members: { results: [] },
     reference,
@@ -58,11 +59,7 @@ function createClient(
   }
 }
 
-function createDatabaseHarness(initialOffset?: number): {
-  checkpointWrites: number[]
-  database: LegislationDatabase
-  readOffset: () => number | undefined
-} {
+function createDatabaseHarness(initialOffset?: number) {
   let checkpoint =
     initialOffset === undefined ? undefined : { cursor: { nextOffset: initialOffset }, source: "congress" }
 
@@ -70,7 +67,7 @@ function createDatabaseHarness(initialOffset?: number): {
 
   const database = {
     insert: () => ({
-      values: (value: { cursor: Record<string, unknown> }) => ({
+      values: (value: { cursor: JsonFields }) => ({
         onConflictDoUpdate: async () => {
           const nextOffset = value.cursor.nextOffset
 

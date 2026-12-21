@@ -110,7 +110,14 @@ function classificationForInput(input: FoilClassificationInput, timingTable: Tim
   }
 
   const [mode, context] = logical
-  const expectedState = context === "guard-or-piste" ? "grounded" : context.includes("short") ? "shorted" : "closed"
+  let expectedState
+  if (context === "guard-or-piste") {
+    expectedState = "grounded"
+  } else if (context.includes("short")) {
+    expectedState = "shorted"
+  } else {
+    expectedState = "closed"
+  }
 
   if (
     line.state !== expectedState ||

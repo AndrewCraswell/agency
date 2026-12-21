@@ -9,11 +9,12 @@ const levelPriority = {
 
 export type LogLevel = "debug" | "info" | "warn" | "error"
 
-export type LogContext = Readonly<Record<string, unknown>>
+type LogValue = string | boolean | number | bigint | null | undefined | object
+export type LogContext = Readonly<Record<string, LogValue>>
 
 const sensitiveKey = /token|secret|password|api[-_]?key|authorization|cookie/i
 
-function sanitizeValue(value: unknown, key: string): unknown {
+function sanitizeValue(value: LogValue, key: string): LogValue {
   if (sensitiveKey.test(key)) {
     return "[REDACTED]"
   }
@@ -56,7 +57,7 @@ type LoggerOptions = Readonly<{
   write?: (line: string) => void
 }>
 
-export function errorContext(error: unknown): LogContext {
+export function errorContext(error: unknown) {
   if (error instanceof Error) {
     return {
       ...errorCauseContext(error.cause),
@@ -68,7 +69,7 @@ export function errorContext(error: unknown): LogContext {
   return { errorType: errorKind(error) }
 }
 
-function errorCauseContext(cause: unknown): LogContext {
+function errorCauseContext(cause: unknown) {
   if (cause instanceof Error) {
     return {
       causeMessage: sanitizeValue(cause.message, "causeMessage"),

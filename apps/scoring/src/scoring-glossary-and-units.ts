@@ -7,6 +7,7 @@
  */
 
 import { isBoolean, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export const SCORING_GLOSSARY_REVISION = "m0-02" as const
 
@@ -356,11 +357,11 @@ const DEFAULT_GLOSSARY: ScoringGlossary = {
   units: UNIT_DEFINITIONS
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function requirePlainObject(value: unknown, path: string): Record<string, unknown> {
+function requirePlainObject(value: unknown, path: string): JsonFields {
   if (!isRecord(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${path} must be a plain object`)
   }
@@ -368,7 +369,7 @@ function requirePlainObject(value: unknown, path: string): Record<string, unknow
   return value
 }
 
-function requireExactKeys(value: Record<string, unknown>, keys: readonly string[], path: string): void {
+function requireExactKeys(value: JsonFields, keys: readonly string[], path: string): void {
   const actualKeys = Reflect.ownKeys(value)
 
   if (

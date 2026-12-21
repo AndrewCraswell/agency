@@ -83,14 +83,14 @@ export async function executeSynchronizationTask(
   }
 }
 
-async function dispatchRecurringBillDocuments(dispatch: RecurringBillDocumentDispatch): Promise<unknown> {
+async function dispatchRecurringBillDocuments(dispatch: RecurringBillDocumentDispatch) {
   return await tasks.trigger<typeof derivedShardBackfillController>(dispatch.taskIdentifier, dispatch.payload, {
     idempotencyKey: dispatch.idempotencyKey,
     tags: ["provider:govinfo", "derived:bill-documents", "sync:recurring"]
   })
 }
 
-async function dispatchRecurringOpenStatesBillDocuments(dispatch: RecurringBillDocumentDispatch): Promise<unknown> {
+async function dispatchRecurringOpenStatesBillDocuments(dispatch: RecurringBillDocumentDispatch) {
   return await tasks.trigger<typeof derivedShardBackfillController>(dispatch.taskIdentifier, dispatch.payload, {
     idempotencyKey: dispatch.idempotencyKey,
     tags: ["provider:openstates", dispatch.payload.jurisdictionId, "derived:bill-documents", "sync:recurring"]

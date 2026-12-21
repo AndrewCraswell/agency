@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
 import { resolve, sep } from "node:path"
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { ArtifactStore } from "./documents/artifact-store.js"
 
 export interface StoredSource {
@@ -12,12 +13,7 @@ export interface StoredSource {
 }
 
 export interface SourceStore {
-  put(
-    provider: string,
-    scope: string,
-    content: Uint8Array,
-    metadata?: Readonly<Record<string, unknown>>
-  ): Promise<StoredSource>
+  put(provider: string, scope: string, content: Uint8Array, metadata?: Readonly<JsonFields>): Promise<StoredSource>
 }
 
 function safeSegment(value: string): string {
@@ -44,7 +40,7 @@ export class LocalSourceStore implements SourceStore {
     provider: string,
     scope: string,
     content: Uint8Array,
-    metadata: Readonly<Record<string, unknown>> = {}
+    metadata: Readonly<JsonFields> = {}
   ): Promise<StoredSource> {
     const contentHash = createHash("sha256").update(content).digest("hex")
     const directory = this.#resolve(provider, scope)
@@ -74,15 +70,11 @@ export class LocalSourceStore implements SourceStore {
     return { bytes: content.byteLength, contentHash, contentPath, metadataPath, unchanged }
   }
 
-  async readMetadata(
-    provider: string,
-    scope: string,
-    contentHash: string
-  ): Promise<Record<string, unknown> | undefined> {
+  async readMetadata(provider: string, scope: string, contentHash: string): Promise<JsonFields | undefined> {
     try {
       return JSON.parse(
         await readFile(resolve(this.#resolve(provider, scope), `${contentHash}.json`), "utf8")
-      ) as Record<string, unknown>
+      ) as JsonFields
     } catch {
       return undefined
     }
@@ -110,7 +102,7 @@ export class ArtifactSourceStore implements SourceStore {
     provider: string,
     scope: string,
     content: Uint8Array,
-    metadata: Readonly<Record<string, unknown>> = {}
+    metadata: Readonly<JsonFields> = {}
   ): Promise<StoredSource> {
     const contentHash = createHash("sha256").update(content).digest("hex")
     const prefix = `${safeSegment(provider)}/${safeSegment(scope)}/${contentHash}`

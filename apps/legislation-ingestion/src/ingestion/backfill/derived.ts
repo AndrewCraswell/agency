@@ -4,6 +4,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { embeddingRouteFor, type EmbeddingRouteProduct } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -143,7 +144,7 @@ export function createDerivedDocumentHostLimiter(
   return createDatabaseDocumentHostLimiter(database, { ...documentHostLimiterOptions(config), onEvent })
 }
 
-export interface EmbeddingDrainCheckpoint {
+export type EmbeddingDrainCheckpoint = {
   amendments: Readonly<{ complete: boolean; cursor: string }>
   bills: Readonly<{ complete: boolean; cursor: string }>
   materials: Readonly<{ complete: boolean; cursor: string }>
@@ -830,14 +831,11 @@ function parseEmbeddingCheckpoint(value: unknown): EmbeddingDrainCheckpoint {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
-function parseEmbeddingProgress(
-  value: Record<string, unknown>,
-  key: "amendments" | "bills" | "materials" | "sections"
-): Readonly<{ complete: boolean; cursor: string }> {
+function parseEmbeddingProgress(value: JsonFields, key: "amendments" | "bills" | "materials" | "sections") {
   const progress = value[key]
 
   if (!isDataObject(progress)) {
@@ -883,7 +881,7 @@ function documentExecutionSettings(
   config: LegislationConfig,
   shard: Readonly<{ count: number; index: number }> = { count: 1, index: 0 },
   documentPartition?: Readonly<{ count: number; index: number }>
-): Readonly<Record<string, number>> {
+) {
   return {
     databasePoolMaxConnections: config.backfill.derivedDatabaseMaxConnections,
     documentHostAcquireTimeoutMs: config.backfill.documentHostAcquireTimeoutMs,
@@ -936,10 +934,7 @@ function requireEmbeddingClient(
   return client
 }
 
-function normalizeShard(input: Readonly<{ shardCount?: number; shardIndex?: number }>): {
-  count: number
-  index: number
-} {
+function normalizeShard(input: Readonly<{ shardCount?: number; shardIndex?: number }>) {
   const count = boundedPositiveInteger(input.shardCount ?? 1, "shard count")
   const index = input.shardIndex ?? 0
 
@@ -983,7 +978,7 @@ function documentJobIdentity(
   options: Pick<BillDocumentDrainOptions, "jurisdictionId" | "billId" | "documentId">,
   shard: Readonly<{ count: number; index: number }>,
   documentPartition: Readonly<{ count: number; index: number }> | undefined
-): Readonly<{ operation: string; scopeKey: string }> {
+) {
   if (options.billId !== undefined || options.documentId !== undefined) {
     const target = options.billId !== undefined ? `bill:${options.billId}` : `document:${options.documentId}`
 
@@ -1040,7 +1035,7 @@ function drainCheckpoint(
   kind: DerivedBackfillKind,
   result: DrainResult,
   hasOutstandingWork = result.hasMore
-): Readonly<Record<string, unknown>> {
+): Readonly<JsonFields> {
   return {
     batches: result.batches,
     complete: !hasOutstandingWork,

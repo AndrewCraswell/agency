@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { captureException, startSpan } from "@sentry/core"
 import type pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
@@ -8,7 +9,7 @@ vi.mock("@sentry/core", () => ({
   startSpan: vi.fn<typeof startSpan>((_options, operation) =>
     operation({
       setAttribute: vi.fn<(name: string, value: unknown) => void>(),
-      setAttributes: vi.fn<(attributes: Record<string, unknown>) => void>(),
+      setAttributes: vi.fn<(attributes: JsonFields) => void>(),
       setStatus: vi.fn<(status: { code: number; message?: string }) => void>()
     } as never)
   )

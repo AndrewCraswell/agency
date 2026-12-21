@@ -6,6 +6,7 @@ import {
   people
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, or, type SQL } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -283,7 +284,7 @@ function requiredInputText(value: string, name: string): string {
   return normalized
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

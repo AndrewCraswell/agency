@@ -87,11 +87,9 @@ async function handleJurisdictionOrganizationRequest(
   return true
 }
 
-function projectPage(
-  page: JurisdictionOrganizationPage,
-  apiBaseUrl: string,
-  jurisdictionId: string
-): { items: OrganizationSummary[]; nextCursor?: string; truncated: boolean } {
+type OrganizationPage = { items: OrganizationSummary[]; nextCursor?: string; truncated: boolean }
+
+function projectPage(page: JurisdictionOrganizationPage, apiBaseUrl: string, jurisdictionId: string): OrganizationPage {
   return {
     ...page,
     items: page.items.map((item) => projectOrganizationRow(item, apiBaseUrl, jurisdictionId))

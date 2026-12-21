@@ -19,11 +19,7 @@ export function validateSearchTemporalRange(from: Bound, to: Bound, [fromName, t
   }
 }
 
-export function normalizeSearchTemporalRange(
-  from: Bound,
-  to: Bound,
-  names: FieldNames
-): { updatedFrom: Date | undefined; updatedTo: Date | undefined; updatedToExclusive: Date | undefined } {
+export function normalizeSearchTemporalRange(from: Bound, to: Bound, names: FieldNames) {
   validateSearchTemporalRange(from, to, names)
   const updatedFrom = from === null || from === undefined ? undefined : new Date(from)
 

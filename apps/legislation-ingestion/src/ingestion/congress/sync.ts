@@ -2,6 +2,7 @@ import { getBillById } from "@repo/legislation-core/database/bill-read"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { federalBillId } from "@repo/legislation-core/domain/identifiers"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -17,12 +18,12 @@ import { normalizeCongressBillBundle } from "./normalize.js"
 import { isCongressRequestBudgetExhaustedError } from "./request-budget.js"
 
 export interface CongressSyncResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }
 
-export interface CongressSyncGap {
+export type CongressSyncGap = {
   from: string
   to: string
 }
@@ -63,12 +64,14 @@ const CONGRESS_GAP_ISOLATION_MAXIMUM_RANGE_MILLISECONDS = 7 * 24 * 60 * 60 * 100
 
 export async function synchronizeCongress(
   database: LegislationDatabase,
-  client: Pick<CongressClient, "getBillBundle" | "listUpdated">,
+  client: Pick<CongressClient, "listUpdated"> & {
+    getBillBundle(reference: CongressBillReference): Promise<JsonFields>
+  },
   options: Readonly<{
     dryRun?: boolean
     from?: Date
     overlapMilliseconds?: number
-    onProgress?: (event: Readonly<Record<string, unknown>>) => void
+    onProgress?: (event: Readonly<JsonFields>) => void
     sourceStore?: SourceStore
     stream?: string
     to?: Date
@@ -444,10 +447,7 @@ function splitCongressSyncGap(
   return [congressSyncGap(new Date(from), new Date(leftTo)), congressSyncGap(new Date(leftTo + 1000), new Date(to))]
 }
 
-function parseCongressSyncCursor(
-  cursor: Readonly<Record<string, unknown>> | undefined,
-  fallback: Date
-): CongressSyncCursor {
+function parseCongressSyncCursor(cursor: Readonly<JsonFields> | undefined, fallback: Date): CongressSyncCursor {
   return {
     canonicalId: isString(cursor?.canonicalId) ? cursor.canonicalId : "",
     scannedThrough:
@@ -458,7 +458,7 @@ function parseCongressSyncCursor(
   }
 }
 
-function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined): CongressPendingScan | undefined {
+function parsePendingScan(cursor: Readonly<JsonFields> | undefined): CongressPendingScan | undefined {
   const value = cursor?.pendingScan
 
   if (
@@ -485,7 +485,7 @@ function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined)
   return { ...range, completedReferences: value.completedReferences }
 }
 
-export function parseCongressSyncGaps(cursor: Readonly<Record<string, unknown>> | undefined): CongressSyncGap[] {
+export function parseCongressSyncGaps(cursor: Readonly<JsonFields> | undefined): CongressSyncGap[] {
   if (!Array.isArray(cursor?.gaps)) {
     return []
   }

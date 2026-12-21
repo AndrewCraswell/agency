@@ -126,15 +126,19 @@ const _refereePriorityIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidRefe
 const _handheldScoreClearIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidHandheldScoreClear> = true
 
 function commandFor(command: RemoteCommandKey): RemoteCommand {
-  const authority =
-    command === "bout.new"
-      ? supervisor
-      : command === "bout.snapshot.load" ||
-          command === "controller.authority.transfer" ||
-          command === "priority.assign.supervisor" ||
-          command === "score.clear.supervisor"
-        ? appSupervisor
-        : referee
+  let authority
+  if (command === "bout.new") {
+    authority = supervisor
+  } else if (
+    command === "bout.snapshot.load" ||
+    command === "controller.authority.transfer" ||
+    command === "priority.assign.supervisor" ||
+    command === "score.clear.supervisor"
+  ) {
+    authority = appSupervisor
+  } else {
+    authority = referee
+  }
 
   const base = {
     apparatusId: "apparatus-1",

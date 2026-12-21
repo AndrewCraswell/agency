@@ -248,7 +248,7 @@ const pageSchema = z.object({
   warnings: z.array(z.string()).optional()
 })
 
-function text(record: Record<string, unknown>, key: string) {
+function text(record: z.infer<typeof recordSchema>, key: string) {
   const value = record[key]
 
   if (!isString(value) || !value.trim()) {
@@ -258,7 +258,7 @@ function text(record: Record<string, unknown>, key: string) {
   return key === "id" || key.endsWith("Id") || key.endsWith("Url") ? value : displayText(value)
 }
 
-function chamberLabel(record: Record<string, unknown>) {
+function chamberLabel(record: z.infer<typeof recordSchema>) {
   const labels: Record<string, string> = {
     lower: "House",
     upper: "Senate",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
@@ -15,8 +16,8 @@ function object(value: JSONValue) {
 
 function collect(
   name: string,
-  input: Readonly<Record<string, unknown>>,
-  read: (input: Readonly<Record<string, unknown>>) => JSONValue,
+  input: Readonly<JsonFields>,
+  read: (input: Readonly<JsonFields>) => JSONValue,
   measure = (data: JSONValue) => Buffer.byteLength(JSON.stringify({ data }))
 ) {
   const pages: ReturnType<typeof object>[] = []

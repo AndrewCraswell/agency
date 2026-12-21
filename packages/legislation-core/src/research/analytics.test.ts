@@ -7,6 +7,7 @@ import { getTableConfig, PgDialect } from "drizzle-orm/pg-core"
 import { isString } from "es-toolkit"
 import pg from "pg"
 import { describe, expect, it, vi } from "vitest"
+import type { TelemetryMetadata } from "../observability/telemetry.js"
 
 const render = (input: unknown) => new PgDialect().sqlToQuery(compileAnalytics(input).statement)
 
@@ -33,7 +34,7 @@ describe("relationship analytics", () => {
   it("records execution stages and reports compiler failures without querying", async () => {
     const pool = new pg.Pool()
     const database = drizzle(pool, { schema })
-    const observe = vi.fn<(name: string, metadata: Readonly<Record<string, unknown>>) => void>()
+    const observe = vi.fn<(name: string, metadata: TelemetryMetadata) => void>()
     const reportFailure = vi.fn<NonNullable<Telemetry["reportFailure"]>>()
 
     const telemetry: Telemetry = {

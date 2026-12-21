@@ -113,7 +113,7 @@ describe("people civic entity route handlers", () => {
 
   it.each(
     routes.flatMap(({ name, route, url }) =>
-      methods.filter((method) => method !== "GET").map((method) => ({ method, name, route, url }))
+      methods.flatMap((method) => (method !== "GET" ? [{ method, name, route, url }] : []))
     )
   )("returns the canonical not-found response for $method $name", async ({ method, name, route, url }) => {
     const correlationId = `unsupported-${method.toLowerCase()}-${name}`

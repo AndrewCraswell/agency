@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
+import { fixtureRows } from "./fixture-data.js"
+import type { JsonFields } from "./input.js"
 import {
   DisplayFixtureValidationError,
   MAX_DISPLAY_FIXTURE_CASES,
@@ -18,26 +20,26 @@ type MutableFixtureDocument = {
   cases: {
     case: {
       expected: {
-        decisions: Record<string, unknown>[]
-        nonEvents: Record<string, unknown>[]
+        decisions: JsonFields[]
+        nonEvents: JsonFields[]
         status?: unknown
-        uncertainty: Record<string, unknown>[]
+        uncertainty: JsonFields[]
       }
       result: {
         actualStatus?: unknown
-        decisions: Record<string, unknown>[]
-        diagnostics?: Record<string, unknown>[]
+        decisions: JsonFields[]
+        diagnostics?: JsonFields[]
         error?: unknown
-        uncertainty: Record<string, unknown>[]
+        uncertainty: JsonFields[]
       }
       scenario: {
-        inputs: { atUs: unknown; id: unknown; lines: Record<string, unknown>[] | unknown }[]
+        inputs: { atUs: unknown; id: unknown; lines: JsonFields[] | unknown }[]
         weapon: unknown
       }
     }
     description: unknown
     eventIndex: unknown
-    expectedProjection: Record<string, unknown>
+    expectedProjection: JsonFields
     id: unknown
   }[]
   format: unknown
@@ -251,16 +253,16 @@ describe("display-state acceptance fixtures", () => {
         }))
       },
       (document) => {
-        ;(document.cases[0]!.case.scenario.inputs[0]!.lines as Record<string, unknown>[])[0] = null as never
+        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0] = null as never
       },
       (document) => {
-        ;(document.cases[0]!.case.scenario.inputs[0]!.lines as Record<string, unknown>[])[0]!.line = ""
+        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0]!.line = ""
       },
       (document) => {
-        ;(document.cases[0]!.case.scenario.inputs[0]!.lines as Record<string, unknown>[])[0]!.state = 1
+        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0]!.state = 1
       },
       (document) => {
-        const lines = document.cases[0]!.case.scenario.inputs[0]!.lines as Record<string, unknown>[]
+        const lines = fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)
         lines.push(structuredClone(lines[0]!))
       },
       (document) => {

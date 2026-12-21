@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { hostname } from "node:os"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { claimBillBatchOwnership, releaseBillBatchOwnership } from "../../persistence/bill-batch-ownership.js"
@@ -98,10 +99,7 @@ export async function advanceWashingtonEventCycle(
   }
 }
 
-async function readReceipt(
-  database: LegislationDatabase,
-  stream: string
-): Promise<Record<string, unknown> | undefined> {
+async function readReceipt(database: LegislationDatabase, stream: string): Promise<JsonFields | undefined> {
   const [row] = await database
     .select({ cursor: syncCheckpoints.cursor })
     .from(syncCheckpoints)

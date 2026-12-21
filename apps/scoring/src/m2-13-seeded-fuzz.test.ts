@@ -250,7 +250,7 @@ function payloadFor(record: unknown): Uint8Array {
   return payload
 }
 
-function jsonDecoder(payload: Uint8Array): unknown {
+function jsonDecoder(payload: Uint8Array) {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(payload))
 }
 
@@ -320,7 +320,7 @@ function malformedCode(frame: Uint8Array, receiver: "esp32" | "stm32", expected:
   expect(() => decodeTransportFrame(receiver, frame)).toThrow(expect.objectContaining({ code: expected }))
 }
 
-function invalidRecord(record: DecisionRecord, variant: number): unknown {
+function invalidRecord(record: DecisionRecord, variant: number) {
   switch (variant % 5) {
     case 0:
       return { ...record, schemaVersion: 2 }
@@ -401,18 +401,20 @@ function runSeed(seed: number, iterations: number): FuzzReport {
       continue
     }
 
-    const expected =
-      action === TRUNCATED_ACTION
-        ? "truncated"
-        : action === LENGTH_ACTION
-          ? "payload-length"
-          : action === VERSION_ACTION
-            ? "version"
-            : action === TYPE_ACTION
-              ? "message-type"
-              : action === CRC_ACTION
-                ? "crc"
-                : "trailing-bytes"
+    let expected
+    if (action === TRUNCATED_ACTION) {
+      expected = "truncated"
+    } else if (action === LENGTH_ACTION) {
+      expected = "payload-length"
+    } else if (action === VERSION_ACTION) {
+      expected = "version"
+    } else if (action === TYPE_ACTION) {
+      expected = "message-type"
+    } else if (action === CRC_ACTION) {
+      expected = "crc"
+    } else {
+      expected = "trailing-bytes"
+    }
 
     malformedCode(mutateFrame(frame, action), "esp32", expected)
     malformedByCode[expected] = (malformedByCode[expected] ?? 0) + 1

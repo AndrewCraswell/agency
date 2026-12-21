@@ -14,6 +14,7 @@ import {
   type DecisionRecordOutcome,
   type RecordProvenance
 } from "./decision-record.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { validateVirtualFrontEndSnapshot, type VirtualFrontEndSnapshot } from "./virtual-front-end.js"
 import type { VirtualStm32AuthoritativeOutcome } from "./virtual-stm32.js"
@@ -68,11 +69,11 @@ type PendingCapture = Readonly<{
   triggerSequence: number
 }>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
-function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
+function assertExactKeys(value: JsonFields, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
 
   if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
@@ -80,7 +81,7 @@ function assertExactKeys(value: Record<string, unknown>, keys: readonly string[]
   }
 }
 
-function assertAllowedKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
+function assertAllowedKeys(value: JsonFields, keys: readonly string[], description: string): void {
   if (Reflect.ownKeys(value).some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has unrecognized fields`)
   }
