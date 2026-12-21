@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { isFunction } from "es-toolkit"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import * as runtime from "./browserTelemetry"
 
@@ -30,7 +31,7 @@ beforeEach(() => {
   sdk.distribution.mockClear()
   listeners = []
   vi.spyOn(window, "addEventListener").mockImplementation((name, listener) => {
-    if (name === "pageshow" && typeof listener === "function") {
+    if (name === "pageshow" && isFunction(listener)) {
       listeners.push(listener)
     }
   })

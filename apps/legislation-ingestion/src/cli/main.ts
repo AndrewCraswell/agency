@@ -8,6 +8,7 @@ import { waitForDatabase } from "@repo/legislation-core/database/readiness"
 import { jurisdictionId as canonicalJurisdictionId } from "@repo/legislation-core/domain/identifiers"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { Command } from "commander"
 import { loadConfig, type LegislationConfig } from "../config/config.js"
@@ -2356,7 +2357,7 @@ async function writeCoverageReport(options: { blobPath?: string; output: string 
         comparison = compareCoverageReports(previous, report)
       }
     } catch (error) {
-      if (!(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")) {
+      if (!(isDataObject(error) && "code" in error && error.code === "ENOENT")) {
         throw error
       }
     }

@@ -1,4 +1,5 @@
 import { once } from "node:events"
+import { isString } from "es-toolkit"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { createDocumentRelayServer } from "./relay-server.js"
 
@@ -18,7 +19,7 @@ describe("approved source document relay", () => {
     await once(server, "listening")
     const address = server.address()
 
-    if (!address || typeof address === "string") {
+    if (!address || isString(address)) {
       throw new Error("Missing relay address")
     }
 

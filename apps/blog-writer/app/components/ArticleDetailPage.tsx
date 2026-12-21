@@ -1,4 +1,5 @@
 import { useMediaQuery } from "@mantine/hooks"
+import { isString } from "es-toolkit"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Form, useFetcher, useNavigation, useSubmit } from "react-router"
@@ -1269,7 +1270,7 @@ export function ArticleDetailPage({
       const hasEdit = Object.entries(savedValues).some(([name, saved]) => {
         const current = values.get(name)
 
-        return typeof current === "string" && current !== saved
+        return isString(current) && current !== saved
       })
 
       setFieldEditRevision(hasEdit ? revisionKey : null)

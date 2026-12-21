@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { isDataObject } from "./input.js"
 import {
   SCORING_GLOSSARY,
   SCORING_GLOSSARY_TERMS,
@@ -27,7 +28,7 @@ function mutableGlossary(): {
 function expectImmutable(value: unknown): void {
   expect(Object.isFrozen(value)).toBe(true)
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     for (const nestedValue of Object.values(value)) {
       expectImmutable(nestedValue)
     }

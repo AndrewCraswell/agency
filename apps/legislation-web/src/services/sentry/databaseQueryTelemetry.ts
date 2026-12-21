@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { databasePoolSnapshot } from "@repo/legislation-core/database/database"
 import type { DatabaseConnectionObservation } from "@repo/legislation-core/database/database"
 import { postgresErrorCode } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import * as Sentry from "@sentry/core"
 import type pg from "pg"
 import type { DatabasePoolName, DatabaseQueryName } from "./databaseQueryNames"
@@ -102,7 +103,7 @@ function databaseResultCount(result: unknown): number | undefined {
     return result.length
   }
 
-  if (typeof result !== "object" || result === null) {
+  if (!isDataObject(result)) {
     return undefined
   }
 

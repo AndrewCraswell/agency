@@ -4,6 +4,7 @@ import { deploymentSentryRelease } from "@repo/legislation-core/observability/de
 import { sanitizeTelemetry } from "@repo/legislation-core/observability/sanitize-telemetry"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import * as Sentry from "@sentry/node"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 
 function safeRecord(value: unknown) {
@@ -14,7 +15,7 @@ function safeSpanAttributes(value: unknown) {
   const attributes: Record<string, string | number | boolean> = {}
 
   for (const [key, item] of Object.entries(safeRecord(value))) {
-    if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
+    if (isString(item) || isNumber(item) || isBoolean(item)) {
       attributes[key] = item
     }
   }
@@ -169,7 +170,7 @@ export function createMcpTelemetry(): Telemetry {
         scope.setTag("stage", String(metadata.stage ?? "unknown"))
         const correlation = context?.correlationId ?? metadata.correlationId
 
-        if (typeof correlation === "string") {
+        if (isString(correlation)) {
           scope.setTag("correlationId", correlation)
         }
 

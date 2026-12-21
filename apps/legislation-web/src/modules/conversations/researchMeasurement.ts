@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { researchFailureCode, type ResearchFailureCode } from "./researchFailure"
 
@@ -17,7 +18,7 @@ export const researchToolMeasurementSchema = z.object({
   hasNextPage: z.boolean().nullable(),
   outcome: z.enum(["success", "error"]),
   failureCode: z
-    .custom<ResearchFailureCode>((value) => typeof value === "string" && researchFailureCode(value) === value)
+    .custom<ResearchFailureCode>((value) => isString(value) && researchFailureCode(value) === value)
     .nullable(),
   attemptCount: z.union([z.literal(1), z.null()]),
   internalRetryCount: z.null(),

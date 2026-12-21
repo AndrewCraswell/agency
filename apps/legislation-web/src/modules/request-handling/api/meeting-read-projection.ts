@@ -1,5 +1,6 @@
 import type { EventLocationPayload, EventVirtualAccessPayload } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type { MeetingRead } from "../../legislation/persistence/queries/meeting-read"
 import { projectMeetingSummary } from "./canonical-projection"
 
@@ -38,7 +39,7 @@ function completeSource(read: MeetingRead) {
     !isText(read.sourceUrl) ||
     !read.sourceUrl.startsWith("https://") ||
     read.sourceRetrievedAt === null ||
-    typeof read.sourceIsOfficial !== "boolean"
+    !isBoolean(read.sourceIsOfficial)
   ) {
     throw new LegislationError("unprocessable", "meeting canonical provenance is incomplete")
   }
@@ -98,5 +99,5 @@ function optionalText(value: unknown): string | null {
 }
 
 function isText(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }

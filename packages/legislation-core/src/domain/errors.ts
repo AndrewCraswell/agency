@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 const legislationErrorSchema = z.object({
@@ -38,10 +40,10 @@ export function postgresErrorCode(error: unknown): string | undefined {
   const visited = new Set<unknown>()
   let current = error
 
-  while (typeof current === "object" && current !== null && !visited.has(current)) {
+  while (isDataObject(current) && !visited.has(current)) {
     visited.add(current)
 
-    if ("code" in current && typeof current.code === "string" && /^[0-9A-Z]{5}$/.test(current.code)) {
+    if ("code" in current && isString(current.code) && /^[0-9A-Z]{5}$/.test(current.code)) {
       return current.code
     }
 

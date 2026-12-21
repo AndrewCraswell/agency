@@ -1,3 +1,4 @@
+import { isSymbol } from "es-toolkit"
 /**
  * RC-04 handheld hardware-selection contract.
  *
@@ -5,15 +6,16 @@
  * factory record. Its numeric budgets are calculated targets until the stated
  * physical evidence exists.
  */
+import { isDataObject } from "./input.js"
 type DataRecord = Record<PropertyKey, unknown>
 
 function isPlainRecord(value: unknown): value is DataRecord {
-  return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype
+  return isDataObject(value) && Object.getPrototypeOf(value) === Object.prototype
 }
 
 // Only the private, acyclic definition literal enters this initializer.
 function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== "object") {
+  if (!isDataObject(value)) {
     return value
   }
 
@@ -30,7 +32,12 @@ function sameDataGraph(
   actualSeen = new WeakSet<object>(),
   expectedSeen = new WeakSet<object>()
 ): boolean {
-  if (actual === null || expected === null || typeof actual !== "object" || typeof expected !== "object") {
+  if (
+    actual === null ||
+    expected === null ||
+    !(actual === null || isDataObject(actual)) ||
+    !(expected === null || isDataObject(expected))
+  ) {
     return Object.is(actual, expected)
   }
 
@@ -58,8 +65,8 @@ function sameDataGraph(
 
   if (
     actualKeys.length !== expectedKeys.length ||
-    actualKeys.some((key) => typeof key === "symbol") ||
-    expectedKeys.some((key) => typeof key === "symbol")
+    actualKeys.some((key) => isSymbol(key)) ||
+    expectedKeys.some((key) => isSymbol(key))
   ) {
     return false
   }

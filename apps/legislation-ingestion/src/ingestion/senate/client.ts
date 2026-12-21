@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { XMLParser } from "fast-xml-parser"
 import { z } from "zod"
 import { RetryingHttpClient } from "../http-client.js"
@@ -137,7 +138,7 @@ function parseXml(bytes: Uint8Array): unknown {
 }
 
 function hasXmlRoot(document: unknown, root: string): boolean {
-  return typeof document === "object" && document !== null && root in document
+  return isDataObject(document) && root in document
 }
 
 function ensureTrailingSlash(url: URL): URL {

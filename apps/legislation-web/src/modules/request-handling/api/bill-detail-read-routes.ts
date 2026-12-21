@@ -1,5 +1,6 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isNumber, isString } from "es-toolkit"
 import type { BillDetailReadRepository } from "./bill-detail-read-repository"
 import type { BillDetail } from "./canonical-projection"
 import {
@@ -135,9 +136,9 @@ function assertOrderedRange(
   const toValue = to instanceof Date ? to.getTime() : to
 
   const inverted =
-    typeof fromValue === "number" && typeof toValue === "number"
+    isNumber(fromValue) && isNumber(toValue)
       ? fromValue > toValue
-      : typeof fromValue === "string" && typeof toValue === "string" && fromValue > toValue
+      : isString(fromValue) && isString(toValue) && fromValue > toValue
 
   if (inverted) {
     throw new LegislationError("invalid_request", `${fromName} must not be after ${toName}`)
@@ -247,7 +248,7 @@ function parseBatchBody(body: JsonRecord): string[] {
   }
 
   return body.ids.map((value, index) => {
-    if (typeof value !== "string") {
+    if (!isString(value)) {
       throw new LegislationError("invalid_request", `ids[${index}] must be a string`)
     }
 

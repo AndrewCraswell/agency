@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import { z } from "zod"
 import { ArticleImageUploadError, resolveArticleImage } from "../articles/shopify-image.server"
@@ -19,7 +20,7 @@ const RewriteSchema = z.object({
 function readString(formData: FormData, field: string) {
   const value = formData.get(field)
 
-  return typeof value === "string" ? value : ""
+  return isString(value) ? value : ""
 }
 
 function problem(message: string, status: number) {

@@ -6,6 +6,8 @@
  * turns the few requests that need scoring work into pending scoring-core requests.
  */
 
+import { isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import type { RemoteCommand } from "./remote-control.js"
 import { isRemoteIdentifier } from "./remote-identifier.js"
 
@@ -122,12 +124,12 @@ const MAX_REMEMBERED_REQUEST_IDS = 256
 
 /** Verifies all own descriptors before a parser reads even a discriminant. */
 function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
 
   return Reflect.ownKeys(value).every((key) => {
-    if (typeof key !== "string") {
+    if (!isString(key)) {
       return false
     }
 
@@ -144,7 +146,7 @@ function hasExactlyKeys(value: Record<string, unknown>, expected: readonly strin
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
-  return Reflect.ownKeys(value).every((key) => typeof key === "string" && allowed.includes(key))
+  return Reflect.ownKeys(value).every((key) => isString(key) && allowed.includes(key))
 }
 
 function assertIdentifier(value: unknown, name: string): asserts value is string {
@@ -154,7 +156,7 @@ function assertIdentifier(value: unknown, name: string): asserts value is string
 }
 
 function assertRevision(value: unknown): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new TypeError("Authority revisions must be non-negative safe integers")
   }
 }
@@ -205,7 +207,7 @@ export function parseAuthorityRequest(value: unknown): AuthorityRequest {
 
   const type = value.type
 
-  if (typeof type !== "string") {
+  if (!isString(type)) {
     throw new TypeError("Authority requests must be plain objects with a supported type")
   }
 
@@ -331,7 +333,7 @@ function assertPositiveBound(value: unknown, fallback: number, description: stri
     return fallback
   }
 
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > fallback) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 1 || value > fallback) {
     throw new TypeError(`${description} must be a positive safe integer within the supported bound`)
   }
 

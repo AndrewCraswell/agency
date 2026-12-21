@@ -1,3 +1,4 @@
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -106,7 +107,7 @@ describe("search research Next composition", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected search and research routes to create a composite handler")
     }
 

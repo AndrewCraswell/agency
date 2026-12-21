@@ -18,8 +18,10 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, arrayOverlaps, asc, desc, eq, exists, gte, inArray, like, lte, sql } from "drizzle-orm"
 import { getTableColumns, type SQL } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 
 const DEFAULT_LIMIT = 20
 const LEXICAL_BILL_CANDIDATE_LIMIT = 1_000
@@ -161,10 +163,10 @@ export function decodeSearchCursor(cursor: string | undefined, input?: SearchInp
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof value !== "object" ||
+      !isDataObject(value) ||
       value === null ||
       !("offset" in value) ||
-      typeof value.offset !== "number" ||
+      !isNumber(value.offset) ||
       !Number.isSafeInteger(value.offset) ||
       value.offset < 0
     ) {
@@ -843,13 +845,13 @@ export function decodePassageSearchCursor(cursor: string | undefined, input: Pas
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof value !== "object" ||
+      !isDataObject(value) ||
       value === null ||
       !("binding" in value) ||
       !("offset" in value) ||
       !("version" in value) ||
       value.binding !== passageSearchCursorBinding(input) ||
-      typeof value.offset !== "number" ||
+      !isNumber(value.offset) ||
       !Number.isSafeInteger(value.offset) ||
       value.offset < 0 ||
       value.version !== 1

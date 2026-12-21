@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type { SessionRead } from "../../legislation/persistence/queries/session-read"
 import type { Session } from "./canonical-projection"
 import { projectSession } from "./canonical-projection"
@@ -217,7 +218,7 @@ function decodePathSegment(value: string): string {
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 
@@ -233,5 +234,5 @@ function requiredText(value: string | null, name: string): string {
 }
 
 function isNonemptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }

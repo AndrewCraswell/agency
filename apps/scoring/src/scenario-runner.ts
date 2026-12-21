@@ -22,6 +22,7 @@ import {
 import { advanceEpeeScoring, createEpeeScoringState, type EpeeSample } from "./epee.js"
 import { classifyFoilScenarioInputs, type FoilScenarioClassification } from "./foil-scenario-evidence.js"
 import { advanceFoilScoring, createFoilScoringState, type FoilContact, type FoilSample } from "./foil.js"
+import { isDataObject } from "./input.js"
 import {
   projectSabreScenarioInput,
   SabreScenarioEvidenceError,
@@ -193,7 +194,7 @@ export type ScenarioRun = Readonly<{
 }>
 
 function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function compareText(a: string, b: string): number {

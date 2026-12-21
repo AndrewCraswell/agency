@@ -2,6 +2,7 @@ import { propagateAttributes, startActiveObservation } from "@langfuse/tracing"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools } from "@repo/legislation-core/research/tools"
 import type { LanguageModel, LanguageModelUsage, ModelMessage } from "ai"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { runResearchAgent } from "../conversations/agent"
 import { clarificationRequestSchema } from "../conversations/clarification"
@@ -151,13 +152,12 @@ export async function executeCase(options: {
           const previousCitationReferences = messages
             .filter((message) => message.role === "assistant")
             .flatMap((message) => {
-              const text =
-                typeof message.content === "string"
-                  ? message.content
-                  : message.content
-                      .filter((part) => part.type === "text")
-                      .map((part) => part.text)
-                      .join("\n")
+              const text = isString(message.content)
+                ? message.content
+                : message.content
+                    .filter((part) => part.type === "text")
+                    .map((part) => part.text)
+                    .join("\n")
 
               return createCitationPresentation("history", text, []).missingReferences
             })
@@ -324,12 +324,12 @@ export async function executeCase(options: {
 
       messages.push({ role: "assistant", content: text || clarification?.input.question || "" })
 
-      if (typeof followUp !== "string" || (clarification && followUp === "[skip]")) {
+      if (!isString(followUp) || (clarification && followUp === "[skip]")) {
         if (!clarification) {
           throw new Error("A structured clarification response requires a pending question.")
         }
 
-        const response = typeof followUp === "string" ? { status: "skipped" as const } : followUp
+        const response = isString(followUp) ? { status: "skipped" as const } : followUp
         store.answer(sessionKey, { ...response, requestId: clarification.id, revision: clarification.revision })
         messages.push({ role: "user", content: store.resume(sessionKey, clarification.id) })
       } else {

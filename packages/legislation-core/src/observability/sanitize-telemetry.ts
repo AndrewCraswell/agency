@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 export function sanitizeTelemetry(value: unknown, key = ""): unknown {
   const visited = new WeakSet<object>()
 
@@ -14,7 +16,7 @@ export function sanitizeTelemetry(value: unknown, key = ""): unknown {
       return "[TRUNCATED]"
     }
 
-    if (typeof input === "string") {
+    if (isString(input)) {
       const redacted = input
         .replaceAll(/\b(?:Bearer|Basic)\s+[^\s]+/gi, "[REDACTED]")
         .replaceAll(/\b(?:sk-or-v1-|sk-lf-)[a-z0-9-]+/gi, "[REDACTED]")
@@ -39,7 +41,7 @@ export function sanitizeTelemetry(value: unknown, key = ""): unknown {
       return redacted.length > 2000 ? `${redacted.slice(0, 2000)}[TRUNCATED]` : redacted
     }
 
-    if (typeof input !== "object" || input === null) {
+    if (!isDataObject(input)) {
       return input
     }
 

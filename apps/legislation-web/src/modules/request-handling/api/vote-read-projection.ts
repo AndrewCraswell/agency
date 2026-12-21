@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isNumber } from "es-toolkit"
 import { voteOccurrence } from "../../legislation/persistence/queries/vote-occurrence"
 import type {
   Page,
@@ -201,7 +202,7 @@ function requiredDate(value: Date | null, name: string): Date {
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     fail(`${name} is incomplete`)
   }
 
@@ -209,7 +210,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
 }
 
 function count(value: number | null, name: string): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     fail(`Vote ${name} count is incomplete`)
   }
 

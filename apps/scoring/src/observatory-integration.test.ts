@@ -5,6 +5,7 @@ import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { isString } from "es-toolkit"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -225,10 +226,10 @@ describe("scenario observatory module integration", () => {
         .filter(({ status }) => status !== "planned-requirement")
         .every(
           ({ scenario }) =>
-            typeof scenario.scenarioId === "string" &&
+            isString(scenario.scenarioId) &&
             scenario.scenarioId.trim().length > 0 &&
             scenario.traceabilityId === undefined &&
-            typeof scenario.ruleRevision === "string" &&
+            isString(scenario.ruleRevision) &&
             scenario.ruleRevision.trim().length > 0
         )
     ).toBe(true)
@@ -236,7 +237,7 @@ describe("scenario observatory module integration", () => {
       report.cases.some(
         ({ status, scenario }) =>
           status === "planned-requirement" &&
-          typeof scenario.traceabilityId === "string" &&
+          isString(scenario.traceabilityId) &&
           scenario.traceabilityId.trim().length > 0 &&
           Array.isArray(scenario.scenarioIds) &&
           scenario.scenarioIds.length > 0 &&
@@ -252,7 +253,7 @@ describe("scenario observatory module integration", () => {
             evidence?.reason === "evidence-incomplete" &&
             evidence.status === "incomplete" &&
             Array.isArray(scenario.scenarioIds) &&
-            scenario.scenarioIds.every((scenarioId) => typeof scenarioId === "string")
+            scenario.scenarioIds.every((scenarioId) => isString(scenarioId))
         )
     ).toBe(true)
 
@@ -260,7 +261,7 @@ describe("scenario observatory module integration", () => {
       report.cases
         .filter(({ status }) => status === "planned-requirement")
         .map(({ scenario }) => {
-          if (typeof scenario.traceabilityId !== "string" || !Array.isArray(scenario.scenarioIds)) {
+          if (!isString(scenario.traceabilityId) || !Array.isArray(scenario.scenarioIds)) {
             throw new TypeError("Planned requirement mapping is malformed")
           }
 

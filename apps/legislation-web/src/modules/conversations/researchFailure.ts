@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 const failureMessages = {
   precondition_failed:
     "The conditions required for this operation were not met. Check the selected records and their metadata.",
@@ -66,7 +67,7 @@ export class ResearchFailure extends Error {
 }
 
 function isFailureCode(value: unknown): value is ResearchFailureCode {
-  return typeof value === "string" && Object.hasOwn(failureMessages, value)
+  return isString(value) && Object.hasOwn(failureMessages, value)
 }
 
 export function researchFailureCode(value: unknown): ResearchFailureCode {

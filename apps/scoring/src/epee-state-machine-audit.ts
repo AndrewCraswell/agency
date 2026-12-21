@@ -6,6 +6,8 @@
  * scoring fallback.
  */
 
+import { isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export type M101SourceContract = {
   readonly commit: string
   readonly sha256: string
@@ -32,7 +34,7 @@ export type M101EpeeStateMachineAudit = {
 }
 
 function deepFreeze<const Value>(value: Value): Value {
-  if (value !== null && typeof value === "object") {
+  if (isDataObject(value)) {
     for (const nestedValue of Object.values(value)) {
       deepFreeze(nestedValue)
     }
@@ -163,7 +165,7 @@ export const M101_EPEE_STATE_MACHINE_AUDIT = deepFreeze({
 } as const satisfies M101EpeeStateMachineAudit)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 /** Rejects changed, missing, duplicate, or uncited M1-01 branch evidence. */
@@ -178,7 +180,7 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
 
   const branchIds = value.branches.map((branch) => (isRecord(branch) ? branch.id : undefined))
 
-  if (new Set(branchIds).size !== branchIds.length || branchIds.some((id) => typeof id !== "string")) {
+  if (new Set(branchIds).size !== branchIds.length || branchIds.some((id) => !isString(id))) {
     throw new RangeError("M1-01 epee audit has missing or duplicate branch identifiers")
   }
 

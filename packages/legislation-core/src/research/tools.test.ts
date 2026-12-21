@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { describe, expect, it, vi } from "vitest"
 import { LegislationError } from "../domain/errors"
 import { createLogger } from "../observability/logger"
@@ -188,7 +190,7 @@ describe("shared research definitions", () => {
 
     for (const { name, selection, cursor } of cases) {
       const page = prepareResultPage(name, selection, { items: [], nextCursor: cursor }, 0)
-      assert.ok(page && typeof page === "object" && !Array.isArray(page))
+      assert.ok(page && isDataObject(page) && !Array.isArray(page))
       await definition(api, name).execute({ ...selection, cursor: page.nextCursor })
     }
 
@@ -268,16 +270,16 @@ describe("shared research definitions", () => {
       const result = await tool.execute({ ...selection, cursor })
       assert.ok("structuredContent" in result)
       const data = result.structuredContent.data
-      assert.ok(data && typeof data === "object" && !Array.isArray(data))
+      assert.ok(data && isDataObject(data) && !Array.isArray(data))
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(180000)
       let page = data
 
       if (name !== "get_vote") {
         assert.ok(Array.isArray(data.items))
         const entry = data.items[0]
-        assert.ok(entry && typeof entry === "object" && !Array.isArray(entry))
+        assert.ok(entry && isDataObject(entry) && !Array.isArray(entry))
         const nested = name === "get_votes" ? entry.data : entry
-        assert.ok(nested && typeof nested === "object" && !Array.isArray(nested))
+        assert.ok(nested && isDataObject(nested) && !Array.isArray(nested))
         page = nested
       }
 
@@ -328,7 +330,7 @@ describe("shared research definitions", () => {
     const result = await definition(api, "get_person").execute({ id: person.id })
     assert.ok("structuredContent" in result)
     const preview = result.structuredContent.data
-    assert.ok(preview && typeof preview === "object" && !Array.isArray(preview))
+    assert.ok(preview && isDataObject(preview) && !Array.isArray(preview))
     expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(researchResultByteLimit)
     expect(preview.person).toEqual(person)
     expect(preview.truncated).toBe(true)
@@ -339,11 +341,11 @@ describe("shared research definitions", () => {
     expect(preview.memberships).not.toHaveProperty("nextCursor")
     expect(preview.sponsoredBills).not.toHaveProperty("nextCursor")
     const handoffs = preview.continuations
-    assert.ok(handoffs && typeof handoffs === "object" && !Array.isArray(handoffs))
+    assert.ok(handoffs && isDataObject(handoffs) && !Array.isArray(handoffs))
 
     for (const handoff of Object.values(handoffs)) {
-      assert.ok(handoff && typeof handoff === "object" && !Array.isArray(handoff))
-      assert.ok(typeof handoff.tool === "string")
+      assert.ok(handoff && isDataObject(handoff) && !Array.isArray(handoff))
+      assert.ok(isString(handoff.tool))
       await definition(api, handoff.tool).execute(handoff.input)
     }
 
@@ -387,7 +389,7 @@ describe("shared research definitions", () => {
     expect(oversized).toHaveProperty("structuredContent.data.partialResult.textOffset", 0)
     assert.ok("structuredContent" in oversized)
     const firstPage = oversized.structuredContent.data
-    assert.ok(firstPage && typeof firstPage === "object" && !Array.isArray(firstPage))
+    assert.ok(firstPage && isDataObject(firstPage) && !Array.isArray(firstPage))
     const continued = await oversizedTool.execute({ id: person.id, cursor: firstPage.nextCursor })
     expect(continued).toHaveProperty("structuredContent.data.partialResult.textOffset", 10000)
   })
@@ -415,10 +417,10 @@ describe("shared research definitions", () => {
       assert.ok("structuredContent" in result)
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(researchResultByteLimit)
       const data = result.structuredContent.data
-      assert.ok(data && typeof data === "object" && !Array.isArray(data))
+      assert.ok(data && isDataObject(data) && !Array.isArray(data))
       const fragment = data.partialResult
-      assert.ok(fragment && typeof fragment === "object" && !Array.isArray(fragment))
-      assert.ok(typeof fragment.text === "string")
+      assert.ok(fragment && isDataObject(fragment) && !Array.isArray(fragment))
+      assert.ok(isString(fragment.text))
       expect(fragment.textOffset).toBe(text.length)
       text += fragment.text
       cursor = data.nextCursor
@@ -443,8 +445,8 @@ describe("shared research definitions", () => {
     const first = await tool.execute({ id: "vote:us:roll-1" }, measure)
     assert.ok("structuredContent" in first)
     const data = first.structuredContent.data
-    assert.ok(data && typeof data === "object" && !Array.isArray(data))
-    assert.ok(typeof data.nextCursor === "string")
+    assert.ok(data && isDataObject(data) && !Array.isArray(data))
+    assert.ok(isString(data.nextCursor))
     const scoped = JSON.parse(Buffer.from(data.nextCursor.slice("research-cursor:".length), "base64url").toString())
     const cursor = JSON.parse(Buffer.from(scoped.upstream.slice("research-page:".length), "base64url").toString())
     delete cursor.snapshot
@@ -487,7 +489,7 @@ describe("shared research definitions", () => {
       const result = await tool.execute({ ...selection, cursor }, measure)
       assert.ok("structuredContent" in result)
       const data = result.structuredContent.data
-      assert.ok(data && typeof data === "object" && !Array.isArray(data))
+      assert.ok(data && isDataObject(data) && !Array.isArray(data))
       const items = data[collection]
       assert.ok(Array.isArray(items))
       expect(measure(data)).toBeLessThanOrEqual(researchResultByteLimit)
@@ -528,7 +530,7 @@ describe("shared research definitions", () => {
       const result = await tool.execute({ id, limit: 2, cursor })
       assert.ok("structuredContent" in result)
       const data = result.structuredContent.data
-      assert.ok(data && typeof data === "object" && !Array.isArray(data))
+      assert.ok(data && isDataObject(data) && !Array.isArray(data))
       const records = data[collection]
       assert.ok(Array.isArray(records))
       expect(data).toMatchObject(metadata)
@@ -603,7 +605,7 @@ describe("shared research definitions", () => {
     const result = await tool.execute({ id })
     assert.ok("structuredContent" in result)
     const preview = result.structuredContent.data
-    assert.ok(preview && typeof preview === "object" && !Array.isArray(preview))
+    assert.ok(preview && isDataObject(preview) && !Array.isArray(preview))
     expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(researchResultByteLimit)
     expect(preview[root]).toEqual(identity)
     expect(preview[key]).toEqual(records.slice(0, 1))
@@ -611,9 +613,9 @@ describe("shared research definitions", () => {
     expect(preview.truncated).toBe(true)
     expect(preview.warnings).toEqual(data.warnings)
     const handoffs = preview.continuations
-    assert.ok(handoffs && typeof handoffs === "object" && !Array.isArray(handoffs))
+    assert.ok(handoffs && isDataObject(handoffs) && !Array.isArray(handoffs))
     const handoff = handoffs[key]
-    assert.ok(handoff && typeof handoff === "object" && !Array.isArray(handoff) && typeof handoff.tool === "string")
+    assert.ok(handoff && isDataObject(handoff) && !Array.isArray(handoff) && isString(handoff.tool))
     await definition(api, handoff.tool).execute(handoff.input)
     expect(readRecordCollection).toHaveBeenCalledExactlyOnceWith({ collection, recordId: id })
     expect(data[key]).toEqual(records)
@@ -643,7 +645,7 @@ describe("shared research definitions", () => {
       const result = await tool.execute({ id: material.id, cursor })
       assert.ok("structuredContent" in result)
       const page = result.structuredContent.data
-      assert.ok(page && typeof page === "object" && !Array.isArray(page) && Array.isArray(page.sections))
+      assert.ok(page && isDataObject(page) && !Array.isArray(page) && Array.isArray(page.sections))
       expect(page.material).toEqual(material)
       expect(page.links).toEqual([])
       expect(page.linksTruncated).toBe(true)
@@ -687,7 +689,7 @@ describe("shared research definitions", () => {
     const result = await definition(api, "get_organization").execute({ id })
     assert.ok("structuredContent" in result)
     const preview = result.structuredContent.data
-    assert.ok(preview && typeof preview === "object" && !Array.isArray(preview))
+    assert.ok(preview && isDataObject(preview) && !Array.isArray(preview))
     expect(preview.memberships).toMatchObject({
       items: data.memberships.items,
       warnings: ["Coverage"],
@@ -697,11 +699,11 @@ describe("shared research definitions", () => {
     expect(preview.billActivity).not.toHaveProperty("nextCursor")
     expect(preview.nextMeeting).toBeNull()
     const continuations = preview.continuations
-    assert.ok(continuations && typeof continuations === "object" && !Array.isArray(continuations))
+    assert.ok(continuations && isDataObject(continuations) && !Array.isArray(continuations))
 
     for (const key of ["memberships", "billActivity"]) {
       const handoff = continuations[key]
-      assert.ok(handoff && typeof handoff === "object" && !Array.isArray(handoff) && typeof handoff.tool === "string")
+      assert.ok(handoff && isDataObject(handoff) && !Array.isArray(handoff) && isString(handoff.tool))
       await definition(api, handoff.tool).execute(handoff.input)
     }
 
@@ -757,12 +759,12 @@ describe("shared research definitions", () => {
       const result = await tool.execute({ billId: "bill:us:115:hr:699", limit: 2, cursor })
       assert.ok("structuredContent" in result)
       const data = result.structuredContent.data
-      assert.ok(data && typeof data === "object" && !Array.isArray(data) && Array.isArray(data.items))
+      assert.ok(data && isDataObject(data) && !Array.isArray(data) && Array.isArray(data.items))
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(180000)
 
       for (const item of data.items) {
-        assert.ok(item && typeof item === "object" && !Array.isArray(item) && Array.isArray(item.positions))
-        assert.ok(item.vote && typeof item.vote === "object" && !Array.isArray(item.vote))
+        assert.ok(item && isDataObject(item) && !Array.isArray(item) && Array.isArray(item.positions))
+        assert.ok(item.vote && isDataObject(item.vote) && !Array.isArray(item.vote))
         voteIds.add(item.vote.id)
         allPositions.push(...item.positions)
       }
@@ -839,8 +841,8 @@ describe("shared research definitions", () => {
     const first = await tool.execute({ query: "education", limit: 20 })
     assert.ok("structuredContent" in first)
     const data = first.structuredContent.data
-    assert.ok(data && typeof data === "object" && !Array.isArray(data))
-    assert.equal(typeof data.nextCursor, "string")
+    assert.ok(data && isDataObject(data) && !Array.isArray(data))
+    assert.ok(isString(data.nextCursor))
     expect(Buffer.byteLength(JSON.stringify({ data }))).toBeLessThanOrEqual(180_000)
     expect(await tool.execute({ query: "changed", limit: 20, cursor: data.nextCursor })).toHaveProperty("isError", true)
     expect(api.searchBills).toHaveBeenCalledOnce()

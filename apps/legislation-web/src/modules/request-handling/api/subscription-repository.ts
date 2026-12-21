@@ -1,10 +1,12 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNull, lt, lte, ne, or, sql } from "drizzle-orm"
 import type { ExtractTablesWithRelations } from "drizzle-orm"
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres/session"
 import type { PgTransaction } from "drizzle-orm/pg-core"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
   type Delivery,
   type RepositoryPage,
@@ -1148,7 +1150,7 @@ async function decryptResponse<T>(
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency response is not valid JSON.")
   }
 
-  if (!isRecord(parsed) || typeof parsed.statusCode !== "number" || !isRecord(parsed.headers) || !("body" in parsed)) {
+  if (!isRecord(parsed) || !isNumber(parsed.statusCode) || !isRecord(parsed.headers) || !("body" in parsed)) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency response has an invalid shape.")
   }
 
@@ -1214,8 +1216,8 @@ function decodeCursor(
     parsed.version !== 1 ||
     parsed.kind !== kind ||
     parsed.filterFingerprint !== filterFingerprint ||
-    typeof parsed.id !== "string" ||
-    typeof parsed.timestamp !== "string" ||
+    !isString(parsed.id) ||
+    !isString(parsed.timestamp) ||
     !isRecord(parsed.owner) ||
     parsed.owner.userId !== owner.userId ||
     parsed.owner.organizationId !== owner.organizationId ||
@@ -1373,8 +1375,8 @@ function toDelivery(row: SubscriptionDeliveryRow): Delivery {
 function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
   if (
     value.type === "record" &&
-    typeof value.recordId === "string" &&
-    typeof value.recordType === "string" &&
+    isString(value.recordId) &&
+    isString(value.recordType) &&
     subscriptionRecordTypes.has(value.recordType)
   ) {
     return {
@@ -1386,7 +1388,7 @@ function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
 
   if (
     value.type === "query" &&
-    typeof value.searchType === "string" &&
+    isString(value.searchType) &&
     subscriptionSearchTypes.has(value.searchType) &&
     isRecord(value.request)
   ) {
@@ -1403,10 +1405,10 @@ function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
 function parseDelivery(value: readonly Record<string, unknown>[]): readonly SubscriptionDeliveryPreference[] {
   return value.map((item) => {
     if (
-      typeof item.channel !== "string" ||
+      !isString(item.channel) ||
       !deliveryChannels.has(item.channel) ||
-      typeof item.isEnabled !== "boolean" ||
-      (item.destinationId !== null && typeof item.destinationId !== "string")
+      !isBoolean(item.isEnabled) ||
+      (item.destinationId !== null && !isString(item.destinationId))
     ) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Subscription delivery is not canonical JSON.")
     }
@@ -1415,7 +1417,7 @@ function parseDelivery(value: readonly Record<string, unknown>[]): readonly Subs
       throw new SubscriptionRepositoryError("invalid_persistence", "In-app delivery must not have a destination.")
     }
 
-    if (item.channel === "webhook" && (typeof item.destinationId !== "string" || item.destinationId.length === 0)) {
+    if (item.channel === "webhook" && (!isString(item.destinationId) || item.destinationId.length === 0)) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Webhook delivery must have a destination.")
     }
 
@@ -1436,13 +1438,13 @@ function parseEventType(value: string): SubscriptionEventType {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function stringRecord(value: Record<string, unknown>): Record<string, string> {
   const entries = Object.entries(value)
 
-  if (entries.some(([, entry]) => typeof entry !== "string")) {
+  if (entries.some(([, entry]) => !isString(entry))) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency headers are invalid.")
   }
 

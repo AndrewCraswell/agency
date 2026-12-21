@@ -16,6 +16,7 @@ import {
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { LegislationQueryApi } from "@repo/legislation-core/research/tools"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { requestSignals } from "../request-signal.js"
 
@@ -595,7 +596,7 @@ function toQueryValue(value: unknown): QueryValue {
     return value.toISOString()
   }
 
-  if (typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
+  if (isBoolean(value) || isNumber(value) || isString(value)) {
     return value
   }
 
@@ -623,5 +624,5 @@ function toJsonValue(value: unknown): unknown {
 }
 
 function isQueryScalar(value: unknown): value is boolean | number | string {
-  return typeof value === "boolean" || typeof value === "number" || typeof value === "string"
+  return isBoolean(value) || isNumber(value) || isString(value)
 }

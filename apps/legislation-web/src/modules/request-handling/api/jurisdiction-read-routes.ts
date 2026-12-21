@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import { projectJurisdiction, type Jurisdiction, type ProjectionContext } from "./canonical-projection"
 import { toProjectionLegislationError } from "./canonical-read"
 import {
@@ -138,7 +139,7 @@ function canonicalPathId(value: string | undefined, name: string): string {
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 
@@ -154,7 +155,7 @@ function requiredDate(value: Date | null, name: string): Date {
 }
 
 function requiredText(value: string | null, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
 

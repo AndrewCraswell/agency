@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 const traceId = z.string().regex(/^(?!0{32}$)[a-f0-9]{32}$/u)
@@ -47,14 +48,10 @@ export function readTelemetryHeaders(
   }
 
   const sentryMatch =
-    typeof sentry === "string" && sentry.length <= 51
-      ? /^([a-f0-9]{32})-([a-f0-9]{16})(?:-([01]))?$/u.exec(sentry)
-      : null
+    isString(sentry) && sentry.length <= 51 ? /^([a-f0-9]{32})-([a-f0-9]{16})(?:-([01]))?$/u.exec(sentry) : null
 
   const parentMatch =
-    typeof parent === "string" && parent.length === 55
-      ? /^00-([a-f0-9]{32})-([a-f0-9]{16})-(00|01)$/u.exec(parent)
-      : null
+    isString(parent) && parent.length === 55 ? /^00-([a-f0-9]{32})-([a-f0-9]{16})-(00|01)$/u.exec(parent) : null
 
   let valid = true
 
@@ -117,7 +114,7 @@ export function createOpaqueTelemetryIds(
 
   return {
     get(source: unknown) {
-      if (typeof source !== "string" || !source || source.length > 4096) {
+      if (!isString(source) || !source || source.length > 4096) {
         onDiagnostic("invalid_provider_id")
 
         return undefined

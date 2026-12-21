@@ -5,6 +5,7 @@ import { isAbsolute, join, relative, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
+import { isDataObject } from "@repo/legislation-core/input"
 import type { LanguageModel } from "ai"
 import type { Browser, Page, Response } from "playwright"
 import { redactCredentials } from "../../src/modules/conversations/redactCredentials"
@@ -75,7 +76,7 @@ export async function runScenario(
     try {
       const body: unknown = request.postDataJSON()
 
-      if (!body || typeof body !== "object" || !("messages" in body) || "action" in body) {
+      if (!body || !isDataObject(body) || !("messages" in body) || "action" in body) {
         return
       }
 

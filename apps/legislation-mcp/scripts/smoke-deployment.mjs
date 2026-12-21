@@ -6,6 +6,11 @@ import {
   sentryCanaryRedactionValue
 } from "./deployment-smoke-config.mjs"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const configuration = deploymentSmokeConfig(process.env)
 const { base, billId, expectedCommitSha, fullStateAcceptance, jurisdictionId, sentryCanary } = configuration
 const resource = new URL("/mcp", base)
@@ -91,7 +96,7 @@ try {
   }
 
   const strings = (value, predicate, found = []) => {
-    if (typeof value === "string") {
+    if (isTextValue(value)) {
       if (predicate(value)) {
         found.push(value)
       }
@@ -107,7 +112,7 @@ try {
       return found
     }
 
-    if (value && typeof value === "object") {
+    if (value && Object(value) === value && !(value instanceof Function)) {
       for (const item of Object.values(value)) {
         strings(item, predicate, found)
       }

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { digest, validateManifest } from "@repo/legislation-core/legal-text/contracts"
 import { parserLimits, regulatoryParserContract } from "@repo/legislation-core/legal-text/parser-contract"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { receiptSchema } from "../../src/ingestion/regulations/artifact-backfill.js"
@@ -91,10 +92,7 @@ if (!values.apply && !values["reuse-only"]) {
         const message = error instanceof Error ? error.message.replace(/^Invariant failed: /, "") : "import_failed"
 
         const sqlState =
-          error instanceof Error &&
-          "code" in error &&
-          typeof error.code === "string" &&
-          /^[A-Z0-9]{5}$/.test(error.code)
+          error instanceof Error && "code" in error && isString(error.code) && /^[A-Z0-9]{5}$/.test(error.code)
             ? error.code
             : undefined
 

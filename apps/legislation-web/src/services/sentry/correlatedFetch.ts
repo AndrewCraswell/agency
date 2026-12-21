@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { createCorrelationDiagnostics, sanitizeTelemetryHeaders } from "./telemetryCorrelation"
 
 const report = createCorrelationDiagnostics()
@@ -8,7 +10,7 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
     const base = origin()
     let rawUrl: string
 
-    if (typeof input === "string") {
+    if (isString(input)) {
       rawUrl = input
     } else if (input instanceof URL) {
       rawUrl = input.href
@@ -19,7 +21,7 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
     const destination = new URL(rawUrl, base)
 
     let headers = new Headers(
-      init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined)
+      init?.headers ?? ((input === null || isDataObject(input)) && "headers" in input ? input.headers : undefined)
     )
 
     const sameOrigin = destination.origin === new URL(base).origin && !destination.username && !destination.password

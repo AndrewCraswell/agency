@@ -4,7 +4,9 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { embeddingRouteFor, type EmbeddingRouteProduct } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import type { LegislationConfig } from "../../config/config.js"
 import { AzureBlobArtifactStore, LocalArtifactStore, type ArtifactStore } from "../documents/artifact-store.js"
 import {
@@ -696,18 +698,18 @@ async function drainBatches<Result extends { counts: JobCounts; failures: JobRes
     const result = await process()
     addCounts(counts, result.counts)
 
-    if ("deferred" in result && typeof result.deferred === "number") {
+    if ("deferred" in result && isNumber(result.deferred)) {
       deferred += result.deferred
     }
 
     failures.push(...result.failures.slice(0, Math.max(0, MAX_REPORTED_FAILURES - failures.length)))
 
     if ("ocrDocumentIds" in result && Array.isArray(result.ocrDocumentIds)) {
-      ocrDocumentIds.push(...result.ocrDocumentIds.filter((id): id is string => typeof id === "string"))
+      ocrDocumentIds.push(...result.ocrDocumentIds.filter((id): id is string => isString(id)))
     }
 
     if ("ocrMaterialIds" in result && Array.isArray(result.ocrMaterialIds)) {
-      ocrMaterialIds.push(...result.ocrMaterialIds.filter((id): id is string => typeof id === "string"))
+      ocrMaterialIds.push(...result.ocrMaterialIds.filter((id): id is string => isString(id)))
     }
 
     batches += 1
@@ -829,7 +831,7 @@ function parseEmbeddingCheckpoint(value: unknown): EmbeddingDrainCheckpoint {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function parseEmbeddingProgress(
@@ -838,12 +840,12 @@ function parseEmbeddingProgress(
 ): Readonly<{ complete: boolean; cursor: string }> {
   const progress = value[key]
 
-  if (typeof progress !== "object" || progress === null) {
+  if (!isDataObject(progress)) {
     return { complete: false, cursor: "" }
   }
 
   const complete = "complete" in progress && progress.complete === true
-  const cursor = "cursor" in progress && typeof progress.cursor === "string" ? progress.cursor : ""
+  const cursor = "cursor" in progress && isString(progress.cursor) ? progress.cursor : ""
 
   return { complete, cursor }
 }

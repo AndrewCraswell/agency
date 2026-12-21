@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 function redactUrlParameters(parameters: string) {
   return parameters
     .split("&")
@@ -81,7 +83,7 @@ function redactUrls(text: string) {
 }
 
 export function redactCredentials(value: unknown): unknown {
-  if (typeof value === "string") {
+  if (isString(value)) {
     return redactUrls(value)
       .replace(/\b(?:sk-or-v1-|sk-lf-)[a-z0-9-]+/gi, "[REDACTED]")
       .replace(/\bBearer\s+[a-z0-9._~+/-]+=*/gi, "[REDACTED]")
@@ -98,7 +100,7 @@ export function redactCredentials(value: unknown): unknown {
     return value.map(redactCredentials)
   }
 
-  if (value !== null && typeof value === "object") {
+  if (isDataObject(value)) {
     if (value instanceof Error) {
       return { name: value.name, message: redactCredentials(value.message) }
     }

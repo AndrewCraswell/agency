@@ -6,6 +6,8 @@
  * timing value, threshold, or golden-scenario expectation.
  */
 
+import { isBoolean, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import { strictExactDataObject, strictDataObject, type StrictDataObject } from "./strict-data-object.js"
 
 export const REFERENCE_MACHINE_COMPARISON_CAPTURE_SCHEMA_VERSION = "1.0.0" as const
@@ -329,7 +331,7 @@ function validateFields(
   if (
     required.some((key) => !Object.hasOwn(object, key)) ||
     actual.length !== new Set(actual).size ||
-    actual.some((key) => typeof key !== "string" || !allowed.includes(key))
+    actual.some((key) => !isString(key) || !allowed.includes(key))
   ) {
     invalid("fields", path, "has missing or unrecognized fields")
   }
@@ -354,7 +356,7 @@ function list<T>(
 
   const keys = Reflect.ownKeys(value)
 
-  if (keys.length !== value.length + 1 || !keys.includes("length") || keys.some((key) => typeof key !== "string")) {
+  if (keys.length !== value.length + 1 || !keys.includes("length") || keys.some((key) => !isString(key))) {
     invalid("fields", path, "must contain only indexed data items")
   }
 
@@ -380,7 +382,7 @@ function list<T>(
 }
 
 function stringValue(value: unknown, path: string, maximum: number, minimum = 1): string {
-  if (typeof value !== "string" || value.length < minimum || value.length > maximum) {
+  if (!isString(value) || value.length < minimum || value.length > maximum) {
     invalid("value", path, `must be a string with length ${minimum}..${maximum}`)
   }
 
@@ -422,7 +424,7 @@ function timestamp(value: unknown, path: string): ReferenceCaptureTimestamp {
 }
 
 function integer(value: unknown, path: string, minimum: number, maximum = MAX_SAFE): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
     invalid("integer", path, `must be a safe integer in ${minimum}..${maximum}`)
   }
 
@@ -430,7 +432,7 @@ function integer(value: unknown, path: string, minimum: number, maximum = MAX_SA
 }
 
 function oneOf<T extends string>(value: unknown, path: string, allowed: readonly T[]): T {
-  if (typeof value !== "string" || !allowed.includes(value as T)) {
+  if (!isString(value) || !allowed.includes(value as T)) {
     invalid("value", path, `must be one of ${allowed.join(", ")}`)
   }
 
@@ -861,7 +863,7 @@ function parseIndication(value: unknown, path: string): ReferenceCaptureIndicati
     latched:
       object.latched === null
         ? null
-        : typeof object.latched === "boolean"
+        : isBoolean(object.latched)
           ? object.latched
           : invalid("value", `${path}.latched`, "must be boolean or null"),
     visual: oneOf(object.visual, `${path}.visual`, ["red", "green", "white", "yellow", "both", "none", "unknown"])
@@ -1127,7 +1129,7 @@ function parseComparison(
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+  if (!isDataObject(value) || Object.isFrozen(value)) {
     return value
   }
 

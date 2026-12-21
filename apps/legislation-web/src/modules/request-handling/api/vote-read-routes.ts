@@ -1,6 +1,7 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { validateVoteDateRange } from "@repo/legislation-core/domain/vote-date-range"
+import { isString } from "es-toolkit"
 import type {
   Page,
   PersonVoteListInput,
@@ -302,9 +303,7 @@ function parseBatch(body: JsonRecord) {
     throw new LegislationError("invalid_request", "Request body must contain an ids array with between 1 and 25 values")
   }
 
-  const ids = body.ids.map((value, index) =>
-    typeof value === "string" ? value.trim() : fail(`ids[${index}] must be a string`)
-  )
+  const ids = body.ids.map((value, index) => (isString(value) ? value.trim() : fail(`ids[${index}] must be a string`)))
 
   if (ids.some((value) => !value || value.length > 256)) {
     throw new LegislationError("invalid_request", "Each id must be between 1 and 256 characters")

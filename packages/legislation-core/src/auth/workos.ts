@@ -1,3 +1,4 @@
+import { isNumber, isString } from "es-toolkit"
 import { createRemoteJWKSet, decodeJwt, errors, jwtVerify, type JWTVerifyGetKey } from "jose"
 import type { RequestIdentity } from "./request-context"
 
@@ -140,10 +141,10 @@ async function verifyAuthKitSessionToken(
   if (
     result.payload.aud !== undefined ||
     result.payload.client_id !== config.clientId ||
-    typeof result.payload.sid !== "string" ||
+    !isString(result.payload.sid) ||
     result.payload.sid.length === 0 ||
-    typeof result.payload.exp !== "number" ||
-    typeof result.payload.iat !== "number" ||
+    !isNumber(result.payload.exp) ||
+    !isNumber(result.payload.iat) ||
     result.payload.exp - result.payload.iat > MAXIMUM_AUTHKIT_SESSION_LIFETIME_SECONDS
   ) {
     throw new AuthenticationError("invalid")
@@ -158,13 +159,13 @@ function identityFromPayload(
 ): WorkosIdentity {
   let organizationId: string | undefined
 
-  if (typeof payload.org_id === "string") {
+  if (isString(payload.org_id)) {
     organizationId = payload.org_id
-  } else if (typeof payload.organization_id === "string") {
+  } else if (isString(payload.organization_id)) {
     organizationId = payload.organization_id
   }
 
-  if (typeof payload.sub !== "string" || payload.sub.length === 0) {
+  if (!isString(payload.sub) || payload.sub.length === 0) {
     throw new AuthenticationError("invalid")
   }
 

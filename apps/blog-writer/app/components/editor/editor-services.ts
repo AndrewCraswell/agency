@@ -6,15 +6,17 @@
  * token travels with each request without any handling here.
  */
 
+import { z } from "zod"
 import { pickShopifyImage } from "../../lib/shopify-file-picker"
 
 /** Mirrors `LinkableResource` in the workspace repository; kept local so no `.server` module reaches the browser. */
-export type LinkableResource = {
-  resourceId: string
-  resourceType: "product" | "collection" | "blog" | "article" | "page"
-  title: string
-  url: string
-}
+const linkableResource = z.object({
+  resourceId: z.string(),
+  resourceType: z.enum(["product", "collection", "blog", "article", "page"]),
+  title: z.string(),
+  url: z.string()
+})
+export type LinkableResource = z.infer<typeof linkableResource>
 
 const editorEndpoint = "/app/editor"
 
@@ -22,14 +24,9 @@ const genericFailure = "Something went wrong. Try again."
 
 async function readMessage(response: Response) {
   try {
-    const payload: unknown = await response.json()
-
-    if (typeof payload === "object" && payload !== null && "message" in payload) {
-      const { message } = payload as { message: unknown }
-
-      if (typeof message === "string" && message !== "") {
-        return message
-      }
+    const result = z.object({ message: z.string().min(1) }).safeParse(await response.json())
+    if (result.success) {
+      return result.data.message
     }
   } catch {
     // A non-JSON body means an unexpected failure, which the generic message already covers.
@@ -45,9 +42,9 @@ export async function searchLinkableResources(term: string, signal?: AbortSignal
     return []
   }
 
-  const payload = (await response.json()) as { resources?: LinkableResource[] }
+  const payload = z.object({ resources: z.array(linkableResource) }).safeParse(await response.json())
 
-  return payload.resources ?? []
+  return payload.success ? payload.data.resources : []
 }
 
 /**
@@ -70,9 +67,9 @@ export async function pickEditorImage(): Promise<{ url: string; altText: string 
     return { error: await readMessage(response) }
   }
 
-  const payload = (await response.json()) as { url?: string; altText?: string }
+  const payload = z.object({ url: z.string(), altText: z.string().default("") }).safeParse(await response.json())
 
-  return payload.url === undefined ? { error: genericFailure } : { url: payload.url, altText: payload.altText ?? "" }
+  return payload.success ? payload.data : { error: genericFailure }
 }
 
 export async function rewriteEditorText(
@@ -89,7 +86,7 @@ export async function rewriteEditorText(
     return { error: await readMessage(response) }
   }
 
-  const payload = (await response.json()) as { text?: string }
+  const payload = z.object({ text: z.string() }).safeParse(await response.json())
 
-  return payload.text === undefined ? { error: genericFailure } : { text: payload.text }
+  return payload.success ? payload.data : { error: genericFailure }
 }

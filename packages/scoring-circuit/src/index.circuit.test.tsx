@@ -1,4 +1,5 @@
 import type { CircuitJson } from "circuit-json"
+import { isString } from "es-toolkit"
 import { Circuit } from "tscircuit"
 import { describe, expect, it } from "vitest"
 import { minimalPrototypeBoard } from "./clean-sheet-board-architecture.js"
@@ -62,12 +63,12 @@ describe("minimal scoring prototype baseline", () => {
 
   it("contains only the required modules, interfaces, and simple support parts", () => {
     const circuit = renderPrototype()
-    expect(circuit.filter(({ type }) => typeof type === "string" && type.includes("error"))).toEqual([])
+    expect(circuit.filter(({ type }) => isString(type) && type.includes("error"))).toEqual([])
 
     const references = circuit
       .filter(({ type }) => type === "source_component")
       .map(({ name }) => name)
-      .filter((name): name is string => typeof name === "string")
+      .filter((name): name is string => isString(name))
 
     expect(references).toEqual(
       expect.arrayContaining([
@@ -92,7 +93,7 @@ describe("minimal scoring prototype baseline", () => {
     expect(references.length).toBeLessThan(minimalPrototypeBoard.maximumPopulatedParts)
     const cadComponents = circuit.filter(({ type }) => type === "cad_component")
     expect(cadComponents).toHaveLength(references.length)
-    expect(cadComponents.every(({ model_step_url: stepUrl }) => typeof stepUrl === "string")).toBe(true)
+    expect(cadComponents.every(({ model_step_url: stepUrl }) => isString(stepUrl))).toBe(true)
     expect(cadComponents.some(({ model_jscad: jscad }) => jscad !== undefined)).toBe(false)
     expect(prototypeInterfaces.powerInput).toEqual(["USB-C PD 20V", "V5", "APP_GND"])
     expect(prototypeInterfaces.repeaterOutputs).toEqual(["FA-05 DATA-LINE 1", "FA-05 DATA-LINE 2"])
@@ -122,7 +123,7 @@ describe("minimal scoring prototype baseline", () => {
     const unconnectedPorts = circuit
       .filter(
         ({ type, source_port_id: sourcePortId }) =>
-          type === "source_port" && typeof sourcePortId === "string" && !connectedPortIds.has(sourcePortId)
+          type === "source_port" && isString(sourcePortId) && !connectedPortIds.has(sourcePortId)
       )
       .map(
         ({ source_component_id: sourceComponentId, pin_number: pinNumber, name }) =>
@@ -479,7 +480,7 @@ describe("minimal scoring prototype baseline", () => {
       .filter(({ type }) => type === "source_component")
       .map(({ name }) => name)
 
-    expect(references.filter((reference) => typeof reference === "string" && reference.includes("_SENSE"))).toEqual([])
+    expect(references.filter((reference) => isString(reference) && reference.includes("_SENSE"))).toEqual([])
   })
 
   it("provides one powered 64x32 HUB75 interface using the ESP32-S3 DMA signal set", () => {

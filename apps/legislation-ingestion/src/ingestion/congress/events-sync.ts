@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeEvents, supportingMaterials, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { and, eq, inArray } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { upsertCongressEventSnapshot, upsertCongressHearingSnapshot } from "../../persistence/congress-events.js"
 import { ProviderHttpError } from "../http-client.js"
 import { createJobCounts } from "../job-result.js"
@@ -34,7 +35,7 @@ export async function synchronizeCongressEvents(
   const checkpointOffset = checkpoint?.cursor.nextOffset
 
   const startOffset =
-    options.restart !== true && typeof checkpointOffset === "number" && checkpointOffset >= 0 ? checkpointOffset : 0
+    options.restart !== true && isNumber(checkpointOffset) && checkpointOffset >= 0 ? checkpointOffset : 0
 
   const counts = createJobCounts()
   const failures: CongressEventSyncResult["failures"] = []

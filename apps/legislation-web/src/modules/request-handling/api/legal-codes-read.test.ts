@@ -1,6 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
 import { createLegalCodesReader } from "./legal-codes-read"
@@ -125,9 +126,7 @@ it("excludes revoked or territory-restricted profiles before aggregation and inv
     f.catalog([], policy)
     await expect(f.page({ limit: 1, cursor: first.nextCursor })).rejects.toMatchObject({ category: "conflict" })
 
-    const catalogCall = f.query.mock.calls.findLast(
-      (call) => typeof call[0] === "string" && call[0].includes("GROUP BY")
-    )
+    const catalogCall = f.query.mock.calls.findLast((call) => isString(call[0]) && call[0].includes("GROUP BY"))
 
     expect(catalogCall?.[1]).toEqual([[], null, null, null])
   }
@@ -145,9 +144,12 @@ it("filters detail by exact code identity and hides missing or revoked codes", a
   expect(f.connect).not.toHaveBeenCalled()
   f.catalog([code], officialFederalRights, editions)
   expect(await f.detail()).toEqual({ ...code, editions })
-  expect(
-    f.query.mock.calls.findLast((call) => typeof call[0] === "string" && call[0].includes("GROUP BY"))?.[1]
-  ).toEqual([["official"], null, null, id])
+  expect(f.query.mock.calls.findLast((call) => isString(call[0]) && call[0].includes("GROUP BY"))?.[1]).toEqual([
+    ["official"],
+    null,
+    null,
+    id
+  ])
 
   for (const policy of [officialFederalRights, { ...officialFederalRights, apiMcp: false }]) {
     f.catalog([], policy)
@@ -164,9 +166,7 @@ it("reports published annual components without inventing a current head or dail
   f.catalog([code], officialFederalRights, summary)
   expect(await f.detail()).toMatchObject({ editions: summary })
 
-  const call = f.query.mock.calls.find(
-    (call) => typeof call[0] === "string" && call[0].includes('"publishedComponents"')
-  )
+  const call = f.query.mock.calls.find((call) => isString(call[0]) && call[0].includes('"publishedComponents"'))
 
   expect(call?.[1]).toEqual([id, ["official"]])
   expect(call?.[0]).toContain("e.rights_profile_id=ANY($2::text[])")

@@ -1,4 +1,6 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import type { ModelMessage } from "ai"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { formatCitationReference, nextCitationOrdinal } from "./citationReference"
 import { evidenceSnapshotSchema, projectModelEvidence, type EvidenceSnapshot } from "./evidence"
@@ -53,7 +55,7 @@ function withoutHandles(value: JsonValue): JsonValue {
     return value.map(withoutHandles)
   }
 
-  if (value !== null && typeof value === "object") {
+  if (isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .filter(
@@ -72,12 +74,10 @@ function hasContinuation(value: JsonValue): boolean {
     return value.some(hasContinuation)
   }
 
-  return value !== null && typeof value === "object"
+  return isDataObject(value)
     ? Object.entries(value).some(
         ([key, item]) =>
-          (/^(cursor|childCursor|nextCursor|nextChildCursor)$/.test(key) &&
-            typeof item === "string" &&
-            item.length > 0) ||
+          (/^(cursor|childCursor|nextCursor|nextChildCursor)$/.test(key) && isString(item) && item.length > 0) ||
           hasContinuation(item)
       )
     : false

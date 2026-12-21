@@ -2,6 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { createServer } from "node:http"
 import { pathToFileURL } from "node:url"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const maxBodyBytes = 8 * 1024
 
 export function configuration(environment = process.env) {
@@ -146,7 +151,7 @@ export function isRfc3339Timestamp(value) {
 function required(environment, name) {
   const value = environment[name]
 
-  if (typeof value !== "string" || value.length === 0) {
+  if (!isTextValue(value) || value.length === 0) {
     throw new Error(`${name} is required.`)
   }
 
@@ -249,7 +254,7 @@ function verificationChallenge(body, webhookId, now) {
     !hasExactKeys(value, ["challenge", "expiresAt", "type", "webhookId"]) ||
     value.type !== "webhook-verification" ||
     value.webhookId !== webhookId ||
-    typeof value.challenge !== "string" ||
+    !isTextValue(value.challenge) ||
     value.challenge.length === 0 ||
     !isRfc3339Timestamp(value.expiresAt) ||
     Date.parse(value.expiresAt) < now.getTime()
@@ -278,7 +283,7 @@ function isFreshRfc3339(value, now, maxAgeMs) {
 }
 
 function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return Object(value) === value && !(value instanceof Function) && value !== null && !Array.isArray(value)
 }
 
 function hasExactKeys(value, expected) {

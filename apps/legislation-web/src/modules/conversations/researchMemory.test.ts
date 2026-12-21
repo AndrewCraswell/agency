@@ -1,6 +1,7 @@
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import type { ModelMessage } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
+import { isString } from "es-toolkit"
 import invariant from "tiny-invariant"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
@@ -128,7 +129,7 @@ describe("server-owned research memory", () => {
       turn.record({ tool: "analyze_legislation", input: { dataset: "bills" }, failure: "dependency_unavailable" })
       await turn.save(runId, true, persistence)
       const restored = await restoreResearchMemory(owner, history, ["e1"], persistence, () => 1)
-      invariant(restored.message && typeof restored.message.content === "string")
+      invariant(restored.message && isString(restored.message.content))
 
       const context = z
         .object({

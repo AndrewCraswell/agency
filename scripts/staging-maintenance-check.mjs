@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 export function assertStagingDeploymentAvailable(payload) {
-  const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+  const isRecord = (value) =>
+    value !== null && Object(value) === value && !(value instanceof Function) && !Array.isArray(value)
 
   if (
     !isRecord(payload) ||

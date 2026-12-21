@@ -1,3 +1,4 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { citationReferenceSchema } from "./citationReference"
 import { displayText } from "./displayText"
@@ -352,7 +353,7 @@ export function projectResearchEvidence(
       return
     }
 
-    if (value === null || typeof value !== "object") {
+    if (!isDataObject(value)) {
       return
     }
 
@@ -439,7 +440,7 @@ export function projectResearchEvidence(
     }
 
     for (const [key, item] of Object.entries(value)) {
-      if (key !== "embedding" && key !== "renditions" && item !== null && typeof item === "object") {
+      if (key !== "embedding" && key !== "renditions" && isDataObject(item)) {
         visit(item, context, depth + 1, key)
       }
     }

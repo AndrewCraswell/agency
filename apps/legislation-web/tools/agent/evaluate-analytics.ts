@@ -12,6 +12,7 @@ import { analyticsQuerySchema } from "@repo/legislation-core/research/analytics-
 import { createLegislationResearchTools } from "@repo/legislation-core/research/tools"
 import { dynamicTool, generateText, isStepCount, Output, type ToolSet } from "ai"
 import { drizzle } from "drizzle-orm/node-postgres"
+import { isNumber } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { createResearchModel, researchModelId } from "../../src/modules/conversations/agent"
@@ -73,7 +74,7 @@ function normalizeRows(rows: Record<string, unknown>[]) {
   return rows.map((row) => {
     const entries = Object.entries(row).map(([key, value]) => {
       const name = key.split(".").at(-1) ?? key
-      const normalized = typeof value === "number" ? Math.round(value * 1e6) / 1e6 : value
+      const normalized = isNumber(value) ? Math.round(value * 1e6) / 1e6 : value
 
       return [name, normalized] as const
     })

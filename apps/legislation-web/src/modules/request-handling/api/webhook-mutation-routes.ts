@@ -2,6 +2,8 @@ import { createHash } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isFunction, isNumber, isString } from "es-toolkit"
 import {
   assertAllowedQueryParameters,
   apiResource,
@@ -330,7 +332,7 @@ function mutationRequest(
 }
 
 function asPreflightExecutor(executor: SubscriptionMutationExecutor): PreflightSubscriptionMutationExecutor {
-  if (typeof (executor as Partial<PreflightSubscriptionMutationExecutor>).executeWithPreflight !== "function") {
+  if (!isFunction((executor as Partial<PreflightSubscriptionMutationExecutor>).executeWithPreflight)) {
     throw new SubscriptionApiError(
       "unprocessable",
       "Webhook verification is unavailable until durable replay preflight is configured."
@@ -412,7 +414,7 @@ function parseRotate(body: Readonly<Record<string, unknown>>): number | undefine
     return undefined
   }
 
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 86_400) {
+  if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > 86_400) {
     throw new SubscriptionApiError("invalid_request", "overlapSeconds must be an integer from 0 through 86400.")
   }
 
@@ -442,11 +444,11 @@ function parseEvents(value: unknown): readonly SubscriptionEventType[] {
 }
 
 function isEventType(value: unknown): value is SubscriptionEventType {
-  return typeof value === "string" && eventTypes.has(value)
+  return isString(value) && eventTypes.has(value)
 }
 
 function stringField(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     throw new SubscriptionApiError("invalid_request", `${field} must be a non-empty string.`)
   }
 
@@ -571,7 +573,7 @@ function canonicalJson(value: unknown): string {
     return `[${value.map(canonicalJson).join(",")}]`
   }
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     return `{${Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
@@ -588,7 +590,7 @@ function canonicalJson(value: unknown): string {
 }
 
 function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function withCurrentCorrelation(value: unknown, currentCorrelationId: string): unknown {

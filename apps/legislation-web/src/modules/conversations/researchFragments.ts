@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { isDataObject } from "@repo/legislation-core/input"
 import { researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
 import { z } from "zod"
 import { ResearchFailure } from "./researchFailure"
@@ -16,7 +17,7 @@ export function createResearchFragments() {
       const parsed = researchResultFragmentSchema.safeParse(data)
 
       if (!parsed.success) {
-        if (data && typeof data === "object" && "partialResult" in data) {
+        if (data && isDataObject(data) && "partialResult" in data) {
           throw new ResearchFailure("invalid_response", crypto.randomUUID())
         }
 

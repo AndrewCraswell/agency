@@ -1,4 +1,5 @@
 import type { Log, Metric } from "@sentry/core"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import {
   payloadRecord,
@@ -30,7 +31,7 @@ const eventIdentity = z.object({
 })
 
 export function projectSentryLog(input: Log, policy: SentryPayloadPolicy): Log {
-  if (typeof input.message !== "string" || !isTelemetryEventName(input.message)) {
+  if (!isString(input.message) || !isTelemetryEventName(input.message)) {
     throw new TelemetryContractError("invalid_schema")
   }
 
@@ -146,11 +147,11 @@ export function encodeSentryAttributes(input: unknown) {
   > = {}
 
   for (const [key, value] of Object.entries(payloadRecord(input))) {
-    if (typeof value === "string") {
+    if (isString(value)) {
       attributes[key] = { type: "string", value }
-    } else if (typeof value === "boolean") {
+    } else if (isBoolean(value)) {
       attributes[key] = { type: "boolean", value }
-    } else if (typeof value === "number" && Number.isFinite(value)) {
+    } else if (isNumber(value) && Number.isFinite(value)) {
       attributes[key] = { type: Number.isInteger(value) ? "integer" : "double", value }
     }
   }

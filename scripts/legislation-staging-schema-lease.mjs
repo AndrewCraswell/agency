@@ -3,6 +3,11 @@ import { execFileSync } from "node:child_process"
 import { appendFile, readFile, readdir } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 export const leaseIssueTitle = "Legislation staging schema lease"
 
 const markerStart = "<!-- legislation-staging-schema-lease:start -->"
@@ -21,7 +26,7 @@ export class LeaseContentionError extends Error {
 }
 
 function requireNonEmptyString(value, name) {
-  if (typeof value !== "string" || value.trim() === "") {
+  if (!isTextValue(value) || value.trim() === "") {
     throw new Error(`Invalid staging schema lease: ${name} must be a non-empty string.`)
   }
 
@@ -40,7 +45,7 @@ function parseTimestamp(value, name) {
 }
 
 export function validateLease(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!value || !(Object(value) === value && !(value instanceof Function)) || Array.isArray(value)) {
     throw new Error("Invalid staging schema lease: lease must be an object.")
   }
 
@@ -110,7 +115,7 @@ export function parseLeaseIssueBody(body) {
 
   if (
     !document ||
-    typeof document !== "object" ||
+    !(Object(document) === document && !(document instanceof Function)) ||
     Array.isArray(document) ||
     document.version !== leaseVersion ||
     JSON.stringify(Object.keys(document).sort()) !== JSON.stringify(["lease", "version"])
@@ -128,8 +133,7 @@ export function replaceLeaseIssueBody(body, lease) {
 
   if (
     (start === -1) !== (end === -1) ||
-    (start !== -1 &&
-      (end < start || content.includes(markerStart, start + 1) || content.includes(markerEnd, end + 1)))
+    (start !== -1 && (end < start || content.includes(markerStart, start + 1) || content.includes(markerEnd, end + 1)))
   ) {
     throw new Error("Invalid staging schema lease issue: lease markers are corrupt.")
   }
@@ -352,7 +356,7 @@ function leaseStoreFromEnvironment() {
 
 async function writeOutput(lease) {
   const output = JSON.stringify(lease)
-  process.stdout.write((output) + "\n")
+  process.stdout.write(output + "\n")
 
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, `lease=${output}\n`)
@@ -365,7 +369,7 @@ async function main() {
   if (command === "migration-id") {
     const gitRef = readArgument("--git-ref", { required: false })
     const identifier = gitRef ? migrationIdentifierFromGitRef(gitRef) : await migrationIdentifierFromWorkingTree()
-    process.stdout.write((identifier) + "\n")
+    process.stdout.write(identifier + "\n")
 
     if (process.env.GITHUB_OUTPUT) {
       await appendFile(process.env.GITHUB_OUTPUT, `migration_identifier=${identifier}\n`)

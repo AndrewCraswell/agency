@@ -10,6 +10,8 @@
  * an adapter for such an ABI must make an explicit checked `bigint` boundary.
  */
 
+import { isFunction } from "es-toolkit"
+import { isDataObject } from "./input.js"
 const DEFAULT_MAX_STEPS = 100_000
 const MAX_SAFE_MICROSECONDS = Number.MAX_SAFE_INTEGER
 
@@ -52,17 +54,17 @@ function assertNonNegativeSafeInteger(value: number, description: string): void 
 }
 
 function assertCallback(callback: VirtualClockCallback): void {
-  if (typeof callback !== "function") {
+  if (!isFunction(callback)) {
     throw new TypeError("Virtual clock callbacks must be functions")
   }
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  if ((typeof value !== "object" || value === null) && typeof value !== "function") {
+  if (!isDataObject(value) && !isFunction(value)) {
     return false
   }
 
-  return "then" in value && typeof value.then === "function"
+  return "then" in value && isFunction(value.then)
 }
 
 function assertSynchronousResult(value: unknown): void {

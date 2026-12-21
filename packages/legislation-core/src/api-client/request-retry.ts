@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises"
+import { isString } from "es-toolkit"
 
 const transientConnectionCodes = new Set([
   "EAI_AGAIN",
@@ -22,7 +23,7 @@ export function isTransientRequestFailure(error: unknown): boolean {
 
     if (
       current.name === "TimeoutError" ||
-      ("code" in current && typeof current.code === "string" && transientConnectionCodes.has(current.code))
+      ("code" in current && isString(current.code) && transientConnectionCodes.has(current.code))
     ) {
       return true
     }

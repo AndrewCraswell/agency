@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools, type LegislationQueryApi } from "@repo/legislation-core/research/tools"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -429,7 +430,7 @@ function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
     return value.flatMap((item, index) => arraySchemasMissingItems(item, `${path}[${index}]`))
   }
 
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return []
   }
 
@@ -443,11 +444,11 @@ function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
 }
 
 function inputPropertyNames(schema: unknown): string[] {
-  if (typeof schema !== "object" || schema === null) {
+  if (!isDataObject(schema)) {
     return []
   }
 
   const properties = Reflect.get(schema, "properties")
 
-  return typeof properties === "object" && properties !== null ? Object.keys(properties) : []
+  return isDataObject(properties) ? Object.keys(properties) : []
 }

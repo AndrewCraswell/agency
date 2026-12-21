@@ -1,6 +1,7 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { afterEach, expect, it, vi } from "vitest"
 import { createLegalAgenciesReader } from "./legal-agencies-read"
@@ -92,7 +93,7 @@ it("preserves unresolved publisher identity, aliases and document-scoped referen
     },
     expect.objectContaining({ sourceAgencyId: second.sourceAgencyId, nativeId: null, aliases: [] })
   ])
-  const sql = f.query.mock.calls.find((call) => typeof call[0] === "string" && call[0].includes("agency_rows"))
+  const sql = f.query.mock.calls.find((call) => isString(call[0]) && call[0].includes("agency_rows"))
   expect(sql?.[0]).toContain("o.rights_profile_id=ANY($1::text[])")
   expect(sql?.[1]).toEqual([["official"]])
 })

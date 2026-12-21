@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { beforeEach, expect, it, vi } from "vitest"
 import { planLegalPreparationPage } from "./preparation-plan.js"
@@ -69,7 +70,7 @@ function database(options: { rows?: string[]; exhausted?: boolean; conflict?: bo
   const release = vi.fn<() => void>()
   const client = Object.assign(new pg.Client(), { release })
   vi.spyOn(client, "query").mockImplementation(async (...args) => {
-    const result = await query(typeof args[0] === "string" ? args[0] : "", args[1])
+    const result = await query(isString(args[0]) ? args[0] : "", args[1])
 
     return { ...result, command: "SELECT", rowCount: result.rows.length, oid: 0, fields: [] }
   })

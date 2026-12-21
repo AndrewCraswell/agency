@@ -2,6 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { legislativeTerms, people, personAliases } from "@repo/legislation-core/database/schema/schema"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { eq, inArray } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { sponsorObservationDate } from "./sponsor-observation-date.js"
 
 type Chamber = "legislature" | "lower" | "upper" | "unicameral"
@@ -191,7 +192,7 @@ export function resolveScraperPersonReference(
 }
 
 function dateValue(value: unknown) {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+  if (isString(value) && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return value.slice(0, 10)
   }
 
@@ -229,7 +230,7 @@ export async function loadScraperPersonCandidates(database: LegislationDatabase,
 
   const eligiblePeople = personRows.filter(
     (person): person is typeof person & { sourceId: string } =>
-      typeof person.sourceId === "string" && person.sourceId.startsWith("ocd-person/")
+      isString(person.sourceId) && person.sourceId.startsWith("ocd-person/")
   )
 
   if (eligiblePeople.length === 0) {
@@ -348,7 +349,7 @@ export async function resolveScraperAggregatePeople(
 
           const sourceName = position.sourceName
 
-          if (typeof sourceName !== "string") {
+          if (!isString(sourceName)) {
             return position
           }
 

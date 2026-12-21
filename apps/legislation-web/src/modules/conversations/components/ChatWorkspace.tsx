@@ -1,6 +1,7 @@
 "use client"
 
 import { useChat } from "@ai-sdk/react"
+import { isDataObject } from "@repo/legislation-core/input"
 import { captureException, getReplay } from "@sentry/nextjs"
 import { RotateCcw } from "lucide-react"
 import { LoaderCircle } from "lucide-react"
@@ -205,7 +206,7 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
         part.type !== "dynamic-tool" ||
         part.state !== "output-available" ||
         !part.output ||
-        typeof part.output !== "object" ||
+        !isDataObject(part.output) ||
         !("resultSet" in part.output)
       ) {
         continue

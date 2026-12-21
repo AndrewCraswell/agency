@@ -5,6 +5,8 @@
  * values after this structural check succeeds.
  */
 
+import { isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export type StrictDataObject = Record<string, unknown>
 
 export function strictDataObject(
@@ -13,7 +15,7 @@ export function strictDataObject(
   nonStringKeyMessage = `${description} must use string keys`
 ): StrictDataObject {
   if (
-    typeof value !== "object" ||
+    !isDataObject(value) ||
     value === null ||
     Array.isArray(value) ||
     Object.getPrototypeOf(value) !== Object.prototype
@@ -22,7 +24,7 @@ export function strictDataObject(
   }
 
   for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string") {
+    if (!isString(key)) {
       throw new TypeError(nonStringKeyMessage)
     }
 
@@ -42,7 +44,7 @@ export function strictExactDataObject(value: unknown, keys: readonly string[], d
 
   if (
     actualKeys.length !== keys.length ||
-    actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
+    actualKeys.some((key) => !isString(key) || !keys.includes(key)) ||
     keys.some((key) => !Object.hasOwn(object, key))
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)

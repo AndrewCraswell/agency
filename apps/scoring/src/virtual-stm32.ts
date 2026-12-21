@@ -1,3 +1,5 @@
+import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 import { loadTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 import type { VirtualClock } from "./virtual-clock.js"
 import { createVirtualClock } from "./virtual-clock.js"
@@ -76,25 +78,25 @@ const MAX_AUTHORITATIVE_OUTCOME_ENTRIES = 128
 const MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH = 512
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
 
-  if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
 }
 
 function assertAllowedKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
-  if (Reflect.ownKeys(value).some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (Reflect.ownKeys(value).some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has unrecognized fields`)
   }
 }
 
 function assertSafeNonNegativeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${description} must be a non-negative safe integer`)
   }
 }
@@ -106,12 +108,7 @@ function assertWeapon(value: unknown): asserts value is VirtualStm32Weapon {
 }
 
 function assertClock(value: unknown): asserts value is VirtualClock {
-  if (
-    !isRecord(value) ||
-    typeof value.advanceTo !== "function" ||
-    typeof value.nowUs !== "function" ||
-    typeof value.scheduleAt !== "function"
-  ) {
+  if (!isRecord(value) || !isFunction(value.advanceTo) || !isFunction(value.nowUs) || !isFunction(value.scheduleAt)) {
     throw new TypeError("Virtual STM32 clock must be a virtual clock")
   }
 }
@@ -119,8 +116,8 @@ function assertClock(value: unknown): asserts value is VirtualClock {
 function assertScorer<State, Outcome>(value: unknown): asserts value is VirtualStm32WeaponScorer<State, Outcome> {
   if (
     !isRecord(value) ||
-    typeof value.advance !== "function" ||
-    typeof value.createState !== "function" ||
+    !isFunction(value.advance) ||
+    !isFunction(value.createState) ||
     !Object.hasOwn(value, "weapon")
   ) {
     throw new TypeError("Virtual STM32 scorer must provide a weapon, state factory, and advance function")
@@ -166,8 +163,8 @@ function weaponForReviewedPhase(snapshot: VirtualFrontEndSnapshot): VirtualStm32
 
 function assertSynchronousResult(value: unknown, description: string): void {
   if (
-    (typeof value === "object" && value !== null && "then" in value && typeof value.then === "function") ||
-    (typeof value === "function" && "then" in value && typeof value.then === "function")
+    (isDataObject(value) && "then" in value && isFunction(value.then)) ||
+    (isFunction(value) && "then" in value && isFunction(value.then))
   ) {
     throw new TypeError(`${description} must complete synchronously`)
   }
@@ -191,11 +188,11 @@ type OutcomeCloneContext = {
 }
 
 function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneContext, depth: number): unknown {
-  if (value === null || typeof value === "boolean") {
+  if (value === null || isBoolean(value)) {
     return value
   }
 
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     if (!Number.isFinite(value)) {
       throw new TypeError("Virtual STM32 authoritative outcomes cannot contain non-finite numbers")
     }
@@ -203,7 +200,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
     return value
   }
 
-  if (typeof value === "string") {
+  if (isString(value)) {
     if (value.length > MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH) {
       throw new RangeError(
         `Virtual STM32 authoritative outcome strings cannot exceed ${MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH} characters`
@@ -213,7 +210,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
     return value
   }
 
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     throw new TypeError("Virtual STM32 authoritative outcomes must contain only plain data")
   }
 
@@ -261,9 +258,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
 
     if (
       keys.length > MAX_AUTHORITATIVE_OUTCOME_ENTRIES - context.entries ||
-      keys.some(
-        (key) => typeof key === "string" && (key.length === 0 || key.length > MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH)
-      )
+      keys.some((key) => isString(key) && (key.length === 0 || key.length > MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH))
     ) {
       throw new RangeError(
         `Virtual STM32 authoritative outcomes cannot exceed ${MAX_AUTHORITATIVE_OUTCOME_ENTRIES} values`
@@ -275,7 +270,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
     const cloned: Record<string, unknown> = {}
 
     for (const key of keys) {
-      if (typeof key !== "string") {
+      if (!isString(key)) {
         throw new TypeError("Virtual STM32 authoritative outcomes must use string keys")
       }
 
@@ -327,7 +322,7 @@ export function createVirtualStm32<State, Outcome>(
     throw new RangeError("Virtual STM32 scorer weapon must match the selected weapon")
   }
 
-  if (options.onAuthoritativeOutcome !== undefined && typeof options.onAuthoritativeOutcome !== "function") {
+  if (options.onAuthoritativeOutcome !== undefined && !isFunction(options.onAuthoritativeOutcome)) {
     throw new TypeError("Virtual STM32 authoritative outcome observers must be functions")
   }
 

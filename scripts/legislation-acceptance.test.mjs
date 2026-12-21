@@ -8,6 +8,11 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const root = fileURLToPath(new URL("../", import.meta.url))
 const mcpDirectory = join(root, "apps/legislation-mcp")
 const webDirectory = join(root, "apps/legislation-web/.next/standalone/apps/legislation-web")
@@ -122,7 +127,7 @@ async function listen(server) {
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const address = server.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address && !isTextValue(address))
 
   return `http://127.0.0.1:${address.port}`
 }
@@ -409,7 +414,7 @@ if (role === "web") {
           headers: {
             host: new URL(resource).host,
             "content-type": "application/json",
-            ...((token) && { authorization: `Bearer ${token}` })
+            ...(token && { authorization: `Bearer ${token}` })
           },
           body: "{}",
           signal: AbortSignal.timeout(5000)

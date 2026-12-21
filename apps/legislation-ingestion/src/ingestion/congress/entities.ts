@@ -5,28 +5,29 @@ import type {
   personJurisdictions
 } from "@repo/legislation-core/database/schema/schema"
 import { jurisdictionId, legislativeTermId, personId } from "@repo/legislation-core/domain/identifiers"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import type { EntitySnapshot } from "../entity-snapshot.js"
 
 const optionalString = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
 
 const optionalIsoDateTime = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.iso.datetime({ offset: true }).optional()
 )
 
 const optionalHttpsUrl = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https$/ }).optional()
 )
 
 // Historical official-site metadata can legitimately predate HTTPS. This is
 // displayed source metadata, not the URL used to fetch the Congress API.
 const optionalWebsiteUrl = z.preprocess(
-  (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
+  (value) => (value === null || (isString(value) && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https?$/ }).optional()
 )
 

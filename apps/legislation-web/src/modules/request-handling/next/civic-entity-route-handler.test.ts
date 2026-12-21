@@ -1,3 +1,4 @@
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -134,7 +135,7 @@ describe("civic entity Next composition", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected civic entity routes to create a composite handler")
     }
 

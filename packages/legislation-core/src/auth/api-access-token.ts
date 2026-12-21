@@ -1,3 +1,5 @@
+import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber, isString } from "es-toolkit"
 const DEFAULT_TIMEOUT_MILLISECONDS = 5_000
 const DEFAULT_REFRESH_EARLY_MILLISECONDS = 60_000
 const MAXIMUM_RESPONSE_BYTES = 65_536
@@ -232,7 +234,7 @@ async function boundedResponseText(response: Response): Promise<string> {
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function isBearerTokenResponse(value: Record<string, unknown>): value is {
@@ -241,14 +243,14 @@ function isBearerTokenResponse(value: Record<string, unknown>): value is {
   token_type: string
 } {
   return (
-    typeof value.access_token === "string" &&
+    isString(value.access_token) &&
     /^[A-Za-z0-9\-._~+/]+={0,2}$/.test(value.access_token) &&
     value.access_token.length <= 16_384 &&
-    typeof value.expires_in === "number" &&
+    isNumber(value.expires_in) &&
     Number.isSafeInteger(value.expires_in) &&
     value.expires_in > 0 &&
     value.expires_in <= MAXIMUM_TOKEN_LIFETIME_SECONDS &&
-    typeof value.token_type === "string" &&
+    isString(value.token_type) &&
     value.token_type.toLowerCase() === "bearer"
   )
 }

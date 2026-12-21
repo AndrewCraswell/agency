@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 
 const chamberSelector = z.strictObject({ classification: z.enum(["lower", "upper"]) })
@@ -76,12 +77,11 @@ export function washingtonVoteEvidence(
         continue
       }
 
-      const result =
-        typeof action.description === "string"
-          ? /^(?:Third reading, )?(passed|failed); yeas, (\d+); nays, (\d+); absent, (\d+); excused, (\d+)\.$/i.exec(
-              action.description
-            )
-          : null
+      const result = isString(action.description)
+        ? /^(?:Third reading, )?(passed|failed); yeas, (\d+); nays, (\d+); absent, (\d+); excused, (\d+)\.$/i.exec(
+            action.description
+          )
+        : null
 
       if (!result || chamber(action.organization_id) !== votingChamber) {
         continue

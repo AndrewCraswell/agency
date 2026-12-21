@@ -1,4 +1,5 @@
 import type { BrowserOptions, browserTracingIntegration } from "@sentry/nextjs"
+import { isString } from "es-toolkit"
 import { diagnosticEnvironment } from "./diagnosticSettings"
 import { sentryOptions } from "./sentryOptions"
 import { telemetryPropagationTarget } from "./telemetryPropagation"
@@ -57,7 +58,7 @@ export function createBrowserSentryOptions(
           let kind = span.op === "pageload" ? "hard" : "soft"
 
           if (
-            typeof navigation === "string" &&
+            isString(navigation) &&
             ["router.traverse", "router.back", "router.forward", "browser.popstate"].includes(navigation)
           ) {
             kind = "back_forward"

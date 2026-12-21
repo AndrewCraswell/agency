@@ -6,6 +6,8 @@
  * those later layers must preserve.
  */
 
+import { isBoolean, isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export const DECISION_RECORD_SCHEMA_VERSION = 1
 export const MAX_RAW_CAPTURE_REFERENCES = 8
 export const MAX_DECISION_RECORD_ID_LENGTH = 128
@@ -211,21 +213,16 @@ export type DecisionRecord = Readonly<{
 }>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.getPrototypeOf(value) === Object.prototype
-  )
+  return isDataObject(value) && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
 }
 
 function isNonnegativeSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isIdentifier(value: unknown): value is string {
   return (
-    typeof value === "string" &&
+    isString(value) &&
     value.length > 0 &&
     value.length <= MAX_DECISION_RECORD_ID_LENGTH &&
     /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u.test(value)
@@ -237,11 +234,11 @@ function isStm32FirmwareIdentity(value: unknown): value is string {
 }
 
 function isDigest(value: unknown): value is string {
-  return typeof value === "string" && /^sha256:[0-9a-f]{64}$/u.test(value)
+  return isString(value) && /^sha256:[0-9a-f]{64}$/u.test(value)
 }
 
 function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
-  return typeof value === "string" && choices.some((choice) => choice === value)
+  return isString(value) && choices.some((choice) => choice === value)
 }
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -255,7 +252,7 @@ function isSignalSnapshot(value: unknown): value is SignalSnapshot {
     isRecord(value) &&
     hasExactKeys(value, ["audible", "latched", "visual"]) &&
     isOneOf(value.audible, ["none", "requested"]) &&
-    typeof value.latched === "boolean" &&
+    isBoolean(value.latched) &&
     isOneOf(value.visual, ["diagnostic", "none", "off-target", "valid-hit"])
   )
 }
@@ -315,7 +312,7 @@ function isProvenance(value: unknown): value is RecordProvenance {
 }
 
 function isDecisionRecordOutcome(value: unknown): value is DecisionRecordOutcome {
-  if (!isRecord(value) || typeof value.disposition !== "string") {
+  if (!isRecord(value) || !isString(value.disposition)) {
     return false
   }
 
@@ -479,15 +476,15 @@ function outcomeDecisionAtUs(outcome: DecisionRecordOutcome): number {
 }
 
 function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolean {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
+  if (value === null || isString(value) || isBoolean(value)) {
     return true
   }
 
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     return Number.isFinite(value)
   }
 
-  if (typeof value !== "object" || seen.has(value)) {
+  if (!(value === null || isDataObject(value)) || seen.has(value)) {
     return false
   }
 
@@ -516,7 +513,7 @@ function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolea
 
   const keys = Reflect.ownKeys(value)
 
-  if (Object.getPrototypeOf(value) !== Object.prototype || keys.some((key) => typeof key !== "string")) {
+  if (Object.getPrototypeOf(value) !== Object.prototype || keys.some((key) => !isString(key))) {
     return false
   }
 
@@ -533,7 +530,7 @@ function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolea
 }
 
 function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const nestedValue of Object.values(value)) {
       deepFreeze(nestedValue)
     }

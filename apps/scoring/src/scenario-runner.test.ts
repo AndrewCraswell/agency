@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { isDataObject } from "./input.js"
 import * as sabreEvidence from "./sabre-scenario-evidence.js"
 import {
   MAX_COVERAGE_SCENARIO_IDS,
@@ -68,7 +70,7 @@ function invalidMutations(value: unknown): unknown[] {
         mutations.push(copy)
       }
     })
-  } else if (value !== null && typeof value === "object") {
+  } else if (isDataObject(value)) {
     mutations.push(null)
 
     for (const [key, child] of Object.entries(value)) {
@@ -78,11 +80,11 @@ function invalidMutations(value: unknown): unknown[] {
         mutations.push(copy)
       }
     }
-  } else if (typeof value === "string") {
+  } else if (isString(value)) {
     mutations.push({})
-  } else if (typeof value === "number") {
+  } else if (isNumber(value)) {
     mutations.push("not a number")
-  } else if (typeof value === "boolean") {
+  } else if (isBoolean(value)) {
     mutations.push("not a boolean")
   } else {
     mutations.push([])

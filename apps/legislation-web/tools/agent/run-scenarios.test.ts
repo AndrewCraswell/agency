@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { runInNewContext } from "node:vm"
 import { APICallError } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
+import { isFunction, isString } from "es-toolkit"
 import { chromium } from "playwright"
 import invariant from "tiny-invariant"
 import { expect, it, vi } from "vitest"
@@ -88,7 +89,7 @@ document.querySelector('#stop').onclick=()=>{document.querySelector('#stop').hid
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  invariant(address && typeof address !== "string")
+  invariant(address && !isString(address))
 
   return {
     url: `http://127.0.0.1:${address.port}`,
@@ -455,7 +456,7 @@ it("serves the same durable session to integrated browser operations", async () 
   const { server } = createScenarioCoordinator(session, decisionModel("", "finish"), "http://127.0.0.1:3000")
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  invariant(address && typeof address !== "string")
+  invariant(address && !isString(address))
   const base = `http://127.0.0.1:${address.port}`
   const headers = { origin: "http://127.0.0.1:3000", "content-type": "application/json" }
 
@@ -585,7 +586,7 @@ it("recovers a destroyed read context without losing the conversation", async ()
     const events: unknown[] = []
 
     const standalone = z
-      .custom<typeof scenarioBrowser>((value) => typeof value === "function")
+      .custom<typeof scenarioBrowser>((value) => isFunction(value))
       .parse(runInNewContext(`(${scenarioBrowser.toString()})`))
 
     const result = await standalone(

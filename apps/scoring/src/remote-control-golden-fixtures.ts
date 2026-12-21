@@ -6,6 +6,7 @@
  * parser change must make the fixture tests fail instead of updating their
  * oracle at the same time.
  */
+import { isDataObject } from "./input.js"
 import {
   REMOTE_CONTROL_SCHEMA_VERSION,
   type BoutStateEvent,
@@ -815,7 +816,7 @@ export const GOLDEN_INVALID_STATE_VALUES = [
 ] as const
 
 function freezeDeep<const Value>(value: Value): Value {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const nested of Object.values(value)) {
       freezeDeep(nested)
     }

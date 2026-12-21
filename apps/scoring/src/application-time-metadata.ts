@@ -6,7 +6,9 @@
  * has been accepted by the application. It never changes a decision record.
  */
 
+import { isNumber, isString } from "es-toolkit"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import { isDataObject } from "./input.js"
 
 export const DEFAULT_APPLICATION_TIME_MAX_ANCHORS = 16
 export const DEFAULT_APPLICATION_TIME_MAX_ENTRIES = 32
@@ -93,7 +95,7 @@ const MAX_IDENTIFIER_LENGTH = 128
 
 function assertIdentifier(value: unknown, description: string): asserts value is string {
   if (
-    typeof value !== "string" ||
+    !isString(value) ||
     value.length === 0 ||
     value.length > MAX_IDENTIFIER_LENGTH ||
     !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u.test(value)
@@ -103,13 +105,13 @@ function assertIdentifier(value: unknown, description: string): asserts value is
 }
 
 function assertNonnegativeSafeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${description} must be a non-negative safe integer`)
   }
 }
 
 function assertSafeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+  if (!isNumber(value) || !Number.isSafeInteger(value)) {
     throw new RangeError(`${description} must be a safe integer`)
   }
 }
@@ -129,7 +131,7 @@ function assertPublicDataObject(
   requiredKeys: readonly string[]
 ): asserts value is Record<string, unknown> {
   if (
-    typeof value !== "object" ||
+    !isDataObject(value) ||
     value === null ||
     Array.isArray(value) ||
     Object.getPrototypeOf(value) !== Object.prototype
@@ -140,7 +142,7 @@ function assertPublicDataObject(
   const keys = Reflect.ownKeys(value)
 
   for (const key of keys) {
-    if (typeof key !== "string" || !allowedKeys.includes(key)) {
+    if (!isString(key) || !allowedKeys.includes(key)) {
       throw new TypeError(`${description} contains an unknown property`)
     }
 

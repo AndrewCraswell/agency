@@ -6,6 +6,7 @@ import {
   waitForRequestRetry
 } from "@repo/legislation-core/api-client/request-retry"
 import { normalizeLegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import {
   prepareResultPage,
@@ -14,6 +15,7 @@ import {
 } from "@repo/legislation-core/research/result-pages"
 import { createLegislationResearchTools, type LegislationQueryApi } from "@repo/legislation-core/research/tools"
 import { dynamicTool, type ToolSet } from "ai"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { isPublicWebhookAddress } from "../request-handling/api/webhook-security"
 import { chatIsAvailable } from "./chatRequest"
@@ -469,8 +471,7 @@ function serializeResearchModelOutput(output: unknown) {
     type: "text" as const,
     value: JSON.stringify({
       ...result,
-      ...(page.success &&
-        typeof result.resultHandle === "string" && { resultSet: { ...page.data, id: result.resultHandle } }),
+      ...(page.success && isString(result.resultHandle) && { resultSet: { ...page.data, id: result.resultHandle } }),
       ...(recordLinks.length > 0 && { recordLinks }),
       evidence: result.evidence.map(projectModelEvidence)
     })
@@ -490,21 +491,19 @@ export function researchModelOutput({ output }: { output: unknown }) {
 function resultMeasurements(
   data: z.infer<ReturnType<typeof z.json>>
 ): Pick<ResearchToolMeasurement, "resultCount" | "hasNextPage"> {
-  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+  if (!isDataObject(data) || Array.isArray(data)) {
     return { resultCount: null, hasNextPage: null }
   }
 
   const collection = [data.items, data.events, data.sections, data.rows].find(Array.isArray)
   const receipt = data.receipt
 
-  const nextOffset =
-    receipt !== null && typeof receipt === "object" && !Array.isArray(receipt) ? receipt.nextOffset : undefined
+  const nextOffset = isDataObject(receipt) && !Array.isArray(receipt) ? receipt.nextOffset : undefined
 
-  const hasContinuation =
-    typeof data.nextCursor === "string" || typeof data.nextChildCursor === "string" || typeof nextOffset === "number"
+  const hasContinuation = isString(data.nextCursor) || isString(data.nextChildCursor) || isNumber(nextOffset)
 
   const hasPagination =
-    "nextCursor" in data || "nextChildCursor" in data || typeof data.truncated === "boolean" || nextOffset === null
+    "nextCursor" in data || "nextChildCursor" in data || isBoolean(data.truncated) || nextOffset === null
 
   let hasNextPage: boolean | null = null
 
@@ -846,8 +845,9 @@ export async function createResearchTools(
             stage = "dependency"
             const dependencyStartedAt = performance.now()
 
-            const evidenceContinuation =
-              typeof pageInput.cursor === "string" ? evidenceContinuations.get(pageInput.cursor) : undefined
+            const evidenceContinuation = isString(pageInput.cursor)
+              ? evidenceContinuations.get(pageInput.cursor)
+              : undefined
 
             const result = await (
               evidenceContinuation?.name === name
@@ -897,7 +897,7 @@ export async function createResearchTools(
                     sessionKey,
                     name,
                     assembled.projection,
-                    typeof pageInput.query === "string" ? pageInput.query : undefined,
+                    isString(pageInput.query) ? pageInput.query : undefined,
                     async (cursor, pageSignal) => {
                       const nextResult = await execute(name, { ...pageInput, cursor }, pageSignal, false)
                       pageSignal.throwIfAborted()
@@ -941,7 +941,7 @@ export async function createResearchTools(
 
             const finalOutput = {
               ...output,
-              ...(typeof resultHandle === "string" && { resultHandle })
+              ...(isString(resultHandle) && { resultHandle })
             }
 
             measureOutput(finalOutput)
@@ -966,7 +966,7 @@ export async function createResearchTools(
               evidenceContinuations.set(projected.continuation, { name, evidence: projected.remaining })
             }
 
-            if (evidenceContinuation && typeof pageInput.cursor === "string") {
+            if (evidenceContinuation && isString(pageInput.cursor)) {
               evidenceContinuations.delete(pageInput.cursor)
             }
 

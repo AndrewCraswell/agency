@@ -2,7 +2,9 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { billActions, billSponsors, bills, people } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNotNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 import type { BillSummaryRead } from "../../../request-handling/api/canonical-read"
 
@@ -291,11 +293,11 @@ function decodeCursor(
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function isText(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0
+  return isString(value) && value.length > 0
 }
 
 function sameScope(value: unknown, expected: BillActivityCursorScope): boolean {

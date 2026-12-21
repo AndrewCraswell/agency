@@ -16,6 +16,7 @@ import {
   type CanonicalCivicFoundationAudit
 } from "@repo/legislation-core/domain/civic-foundation"
 import { and, eq } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { parseCanonicalFoundationContentHash } from "./canonical-foundation.js"
 import { createJobCounts } from "./job-result.js"
 import type { JobCounts } from "./job.js"
@@ -311,7 +312,7 @@ export async function importCanonicalCivicFoundationRecords(
 
   const startingIndex =
     cursor?.contentHash === contentHash &&
-    typeof cursor.index === "number" &&
+    isNumber(cursor.index) &&
     Number.isSafeInteger(cursor.index) &&
     cursor.index >= 0
       ? Math.min(cursor.index, records.length)

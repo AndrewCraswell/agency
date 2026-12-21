@@ -3,6 +3,7 @@ import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
 import { readJsonBody, sendApiJson } from "./api/http"
 import { close, createLegislationServer } from "./test-http-server"
@@ -20,7 +21,7 @@ async function start(options: Partial<Parameters<typeof createLegislationServer>
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address && !isString(address))
 
   return `http://127.0.0.1:${address.port}`
 }

@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { entityCardSchema, projectEntityResult } from "./entityResults"
 import { sourceUrlSchema } from "./evidence"
@@ -103,7 +104,7 @@ export function projectProfileDetails(kind: "person" | "organization" | "materia
 
   return profileDetailsSchema.parse({
     record,
-    party: kind === "person" && typeof source.party === "string" ? source.party : undefined,
+    party: kind === "person" && isString(source.party) ? source.party : undefined,
     officeLabel:
       kind === "person"
         ? [
@@ -121,13 +122,13 @@ export function projectProfileDetails(kind: "person" | "organization" | "materia
       endDate: term.endDate ?? undefined,
       isActive: term.isActive ?? undefined
     })),
-    description: typeof source.description === "string" ? source.description : undefined,
-    processingStatus: typeof source.processingStatus === "string" ? source.processingStatus : undefined,
+    description: isString(source.description) ? source.description : undefined,
+    processingStatus: isString(source.processingStatus) ? source.processingStatus : undefined,
     sections:
       source.processingStatus === "processed"
         ? sections.map((section) => ({ ...section, heading: section.heading ?? undefined }))
         : [],
-    nextCursor: kind === "material" && typeof container.nextCursor === "string" ? container.nextCursor : undefined
+    nextCursor: kind === "material" && isString(container.nextCursor) ? container.nextCursor : undefined
   })
 }
 

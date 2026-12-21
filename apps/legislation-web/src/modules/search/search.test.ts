@@ -1,5 +1,7 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
+import { isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import {
   buildLexicalBillSearchQuery,
@@ -74,10 +76,10 @@ describe("hybrid search ranking", () => {
     const boundPayload: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
     if (
-      typeof boundPayload !== "object" ||
+      !isDataObject(boundPayload) ||
       boundPayload === null ||
       !("binding" in boundPayload) ||
-      typeof boundPayload.binding !== "string"
+      !isString(boundPayload.binding)
     ) {
       throw new Error("Expected a bound cursor payload")
     }

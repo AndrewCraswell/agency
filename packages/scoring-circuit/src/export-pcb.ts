@@ -12,6 +12,7 @@ import {
   CircuitJsonToKicadProConverter,
   CircuitJsonToKicadSchConverter
 } from "circuit-json-to-kicad"
+import { isString } from "es-toolkit"
 import { createElement } from "react"
 import { Circuit } from "tscircuit"
 import { assertBoardRoutingIsComplete, prototypeBoardRouting, summarizeBoardRouting } from "./board-routing.js"
@@ -93,7 +94,7 @@ if (routingRequested && (routing.unroutedConnectionCount > 0 || routing.routingE
   const examples = circuitJson
     .filter((element) => element.type.endsWith("_error"))
     .slice(0, 30)
-    .map((element) => ("message" in element && typeof element.message === "string" ? element.message : element.type))
+    .map((element) => ("message" in element && isString(element.message) ? element.message : element.type))
 
   process.stdout.write(`Routing failure examples:\n${examples.join("\n")}` + "\n")
 }

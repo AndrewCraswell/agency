@@ -6,7 +6,9 @@ import {
   people
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, or, type SQL } from "drizzle-orm"
+import { isString } from "es-toolkit"
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -282,9 +284,9 @@ function requiredInputText(value: string, name: string): string {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function isNonemptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0
+  return isString(value) && value.length > 0
 }

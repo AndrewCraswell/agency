@@ -3,7 +3,9 @@ import { billActions, billEmbeddings, billRelations, bills } from "@repo/legisla
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm"
+import { isNumber, isString } from "es-toolkit"
 import { projectBillSummaryRead, type BillSummaryRead } from "../../../request-handling/api/canonical-read"
 import { semanticBillSearch } from "../../../search/search"
 
@@ -529,13 +531,12 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   if (
     !isRecord(parsed) ||
     parsed.version !== 1 ||
-    typeof parsed.billId !== "string" ||
+    !isString(parsed.billId) ||
     (parsed.kind !== "explicit" && parsed.kind !== "similar") ||
     !sameScope(parsed.scope, scope) ||
-    (parsed.classification !== null && typeof parsed.classification !== "string") ||
+    (parsed.classification !== null && !isString(parsed.classification)) ||
     (parsed.direction !== null && parsed.direction !== "incoming" && parsed.direction !== "outgoing") ||
-    (parsed.similarityScore !== null &&
-      (typeof parsed.similarityScore !== "number" || !Number.isFinite(parsed.similarityScore)))
+    (parsed.similarityScore !== null && (!isNumber(parsed.similarityScore) || !Number.isFinite(parsed.similarityScore)))
   ) {
     throw invalidCursor()
   }
@@ -553,9 +554,9 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   const similarityScore = parsed.similarityScore
 
   if (
-    (classification !== null && typeof classification !== "string") ||
+    (classification !== null && !isString(classification)) ||
     (direction !== null && direction !== "incoming" && direction !== "outgoing") ||
-    (similarityScore !== null && (typeof similarityScore !== "number" || !Number.isFinite(similarityScore)))
+    (similarityScore !== null && (!isNumber(similarityScore) || !Number.isFinite(similarityScore)))
   ) {
     throw invalidCursor()
   }
@@ -588,7 +589,7 @@ function clamp(value: number): number {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 export function projectBillRelatedRead(item: BillRelatedHitRead, apiBaseUrl: string) {

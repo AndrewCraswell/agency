@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints, votes } from "@repo/legislation-core/database/schema/schema"
 import { and, eq } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { upsertFederalVoteSnapshot } from "../../persistence/votes.js"
 import { ProviderHttpError } from "../http-client.js"
 import { createJobCounts } from "../job-result.js"
@@ -94,7 +95,7 @@ export async function synchronizeSenateVotes(
 function nextVoteNumber(cursor: Readonly<Record<string, unknown>> | undefined): number {
   const value = cursor?.nextVoteNumber
 
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 1
+  return isNumber(value) && Number.isSafeInteger(value) && value > 0 ? value : 1
 }
 
 async function saveCheckpoint(database: LegislationDatabase, stream: string, nextVoteNumber: number) {

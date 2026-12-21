@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import {
   Activity,
   AlertTriangle,
@@ -37,6 +38,7 @@ import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatTime, formatWeapon } from "@/format"
 import { fetchSimulatorReport, isExecutableCase, type SimulatorCase, type SimulatorReport } from "@/simulator-api"
+import { isDataObject } from "../../src/input.js"
 import { projectObservatoryIdentity } from "../../src/observatory-identity"
 import {
   createScenarioDisplayTimeline,
@@ -152,10 +154,10 @@ function eventEvidence(event: ScenarioDisplayEvent) {
 
   const value = event.value
 
-  if (typeof value === "object" && value !== null && "sourceInputIds" in value) {
+  if (isDataObject(value) && "sourceInputIds" in value) {
     const sourceInputIds = value.sourceInputIds
 
-    if (Array.isArray(sourceInputIds) && sourceInputIds.every((id) => typeof id === "string")) {
+    if (Array.isArray(sourceInputIds) && sourceInputIds.every((id) => isString(id))) {
       return sourceInputIds.join(", ")
     }
   }

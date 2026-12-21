@@ -11,6 +11,7 @@ import {
 import { readDirectoryObservation } from "@repo/legislation-core/domain/committee-directory-observation"
 import { jurisdictionId, legislativeSessionId } from "@repo/legislation-core/domain/identifiers"
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import type { LegislationConfig } from "../../config/config.js"
 import { replaceEntitySnapshot } from "../../persistence/entities.js"
 import { RetryingHttpClient } from "../http-client.js"
@@ -418,7 +419,7 @@ async function readCheckpoint(database: LegislationDatabase, stream: string) {
 
   const value = checkpoint?.cursor.issuedAt
 
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return undefined
   }
 
@@ -430,7 +431,7 @@ async function readCheckpoint(database: LegislationDatabase, stream: string) {
 
   return {
     issuedAt,
-    packageId: typeof checkpoint?.cursor.packageId === "string" ? checkpoint.cursor.packageId : undefined,
+    packageId: isString(checkpoint?.cursor.packageId) ? checkpoint.cursor.packageId : undefined,
     observation: readDirectoryObservation(checkpoint?.cursor.observation)
   }
 }

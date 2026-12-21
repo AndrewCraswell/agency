@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { createRequire } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { isString } from "es-toolkit"
 import {
   canonicalSmokeApiBaseUrl,
   runApiSmoke,
@@ -103,7 +104,7 @@ type LocalServerProcess = Readonly<{
 }>
 
 function appendTail(current: string, chunk: unknown): string {
-  const next = `${current}${typeof chunk === "string" ? chunk : String(chunk)}`
+  const next = `${current}${isString(chunk) ? chunk : String(chunk)}`
 
   return next.length <= MAX_CAPTURED_OUTPUT ? next : next.slice(-MAX_CAPTURED_OUTPUT)
 }

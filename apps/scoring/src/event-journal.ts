@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
 /**
  * M2-08 virtual event journal.
  *
@@ -8,6 +9,7 @@ import { createHash } from "node:crypto"
  */
 import { calculateCrc32c } from "./crc32c.js"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import { isDataObject } from "./input.js"
 
 export const DEFAULT_EVENT_JOURNAL_MAX_RECORDS = 32
 export const MAX_EVENT_JOURNAL_RECORDS = 32
@@ -95,7 +97,7 @@ export class VirtualJournalPowerLoss extends Error {
 }
 
 function isSafeNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function assertBoundedRecordCount(value: unknown, description: string): asserts value is number {
@@ -105,7 +107,7 @@ function assertBoundedRecordCount(value: unknown, description: string): asserts 
 }
 
 function assertOptions(value: unknown): asserts value is EventJournalOptions {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Event journal options must be a plain object")
   }
 
@@ -115,7 +117,7 @@ function assertOptions(value: unknown): asserts value is EventJournalOptions {
   if (
     actualKeys.length === 0 ||
     actualKeys.some((key) => {
-      if (typeof key !== "string" || !allowedKeys.includes(key)) {
+      if (!isString(key) || !allowedKeys.includes(key)) {
         return true
       }
 
@@ -130,7 +132,7 @@ function assertOptions(value: unknown): asserts value is EventJournalOptions {
 }
 
 function assertStorage(value: unknown): asserts value is EventJournalStorage {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     throw new TypeError("Event journal storage must be an object")
   }
 
@@ -143,14 +145,14 @@ function assertStorage(value: unknown): asserts value is EventJournalStorage {
     "writePreparedIntegrity",
     "writePreparedRecords"
   ]) {
-    if (typeof storage[method] !== "function") {
+    if (!isFunction(storage[method])) {
       throw new TypeError(`Event journal storage requires ${method}`)
     }
   }
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }
@@ -196,11 +198,11 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
     return consumeCanonicalText(context, "null")
   }
 
-  if (typeof value === "boolean") {
+  if (isBoolean(value)) {
     return consumeCanonicalText(context, value ? "true" : "false")
   }
 
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (!Number.isSafeInteger(value)) {
       throw new TypeError("Virtual journal records must contain safe integer numbers")
@@ -210,7 +212,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
     return consumeCanonicalText(context, `n:${value}`)
   }
 
-  if (typeof value === "string") {
+  if (isString(value)) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (value.length > MAX_CANONICAL_STRING_LENGTH) {
       throw new RangeError(`Virtual journal strings cannot exceed ${MAX_CANONICAL_STRING_LENGTH} characters`)
@@ -244,7 +246,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
   }
 
   /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Virtual journal records must contain plain data")
   }
   /* v8 ignore stop */
@@ -252,7 +254,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
   const keys = Reflect.ownKeys(value)
 
   /* v8 ignore next -- cloneRecord does not preserve symbol keys. */
-  if (keys.some((key) => typeof key !== "string")) {
+  if (keys.some((key) => !isString(key))) {
     throw new TypeError("Virtual journal records must use string keys")
   }
 
@@ -267,7 +269,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
 
   for (const key of keys.sort()) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
-    if (typeof key !== "string" || key.length > MAX_CANONICAL_STRING_LENGTH) {
+    if (!isString(key) || key.length > MAX_CANONICAL_STRING_LENGTH) {
       throw new RangeError(`Virtual journal keys cannot exceed ${MAX_CANONICAL_STRING_LENGTH} characters`)
     }
 

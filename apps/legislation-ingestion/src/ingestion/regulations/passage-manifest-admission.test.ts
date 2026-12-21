@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { expect, it, vi } from "vitest"
 import { auditLegalPassageManifestAdmission } from "./passage-manifest-admission.js"
@@ -107,7 +108,7 @@ async function artifacts() {
 function database(options: { generation?: boolean; changedManifest?: boolean } = {}) {
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   vi.spyOn(client, "query").mockImplementation(async (...arguments_) => {
-    const sql = typeof arguments_[0] === "string" ? arguments_[0] : ""
+    const sql = isString(arguments_[0]) ? arguments_[0] : ""
     let rows: unknown[] = []
 
     if (sql.includes("FROM legislation.legal_editions")) {

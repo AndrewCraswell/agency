@@ -1,6 +1,7 @@
 import { request as httpsRequest, Agent as HttpsAgent } from "node:https"
 import { Readable } from "node:stream"
 import { rootCertificates } from "node:tls"
+import { isString } from "es-toolkit"
 
 /**
  * These official publishers currently omit their issuing intermediate
@@ -370,7 +371,7 @@ function writeRequestBody(request: ReturnType<typeof httpsRequest>, body: Reques
     return
   }
 
-  if (typeof body === "string" || body instanceof Uint8Array) {
+  if (isString(body) || body instanceof Uint8Array) {
     request.end(body)
 
     return

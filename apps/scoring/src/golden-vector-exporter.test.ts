@@ -9,13 +9,14 @@ import {
   GOLDEN_VECTOR_EXPORT_SCHEMA_VERSION,
   serializeGoldenVectorExport
 } from "./golden-vector-exporter.js"
+import { isDataObject } from "./input.js"
 
 function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(canonicalize)
   }
 
-  if (typeof value === "object" && value !== null) {
+  if (isDataObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([left], [right]) => left.localeCompare(right))

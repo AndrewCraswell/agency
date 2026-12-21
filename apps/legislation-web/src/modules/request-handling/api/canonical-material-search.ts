@@ -1,3 +1,4 @@
+import { isNumber, isString } from "es-toolkit"
 import {
   CanonicalProjectionError,
   type SourceReference,
@@ -118,7 +119,7 @@ function validateCandidate(
     throw new CanonicalProjectionError("supporting material search section must belong to its material")
   }
 
-  if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
+  if (candidate.snippet !== null && !isString(candidate.snippet)) {
     throw new CanonicalProjectionError("supporting material search snippet must be a string or null")
   }
 
@@ -167,7 +168,7 @@ function relatedIds(candidate: Readonly<SupportingMaterialSearchCandidateRead>):
     ...candidate.organizationIds
   ]
 
-  if (values.some((value) => typeof value !== "string" || value.trim().length === 0)) {
+  if (values.some((value) => !isString(value) || value.trim().length === 0)) {
     throw new CanonicalProjectionError("supporting material related record IDs must be non-empty strings")
   }
 
@@ -175,7 +176,7 @@ function relatedIds(candidate: Readonly<SupportingMaterialSearchCandidateRead>):
 }
 
 function finiteScore(value: number | null, label: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
+  if (!isNumber(value) || !Number.isFinite(value)) {
     throw new CanonicalProjectionError(`${label} must be finite`)
   }
 }

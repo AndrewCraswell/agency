@@ -1,4 +1,5 @@
 import { boundary } from "@shopify/shopify-app-react-router/server"
+import { isString } from "es-toolkit"
 import { data, redirect, useActionData, useLoaderData } from "react-router"
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router"
 import invariant from "tiny-invariant"
@@ -139,7 +140,7 @@ async function requireTenantId(shopDomain: string) {
 function readString(formData: FormData, name: string) {
   const value = formData.get(name)
 
-  return typeof value === "string" ? value : ""
+  return isString(value) ? value : ""
 }
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {

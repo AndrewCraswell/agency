@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { BillBrowseInput, EntityLookup, SupportingMaterialSearchInput } from "../../legislation/query-service"
 import {
   projectBillSummaryRead,
@@ -216,7 +218,7 @@ function billSummaryRead(value: unknown): BillSummaryRead {
 }
 
 function isBillSummaryRead(value: unknown): value is BillSummaryRead {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return false
   }
 
@@ -225,16 +227,16 @@ function isBillSummaryRead(value: unknown): value is BillSummaryRead {
   return (
     isStringArray(read("classification")) &&
     isDateValue(read("createdAt")) &&
-    typeof read("id") === "string" &&
-    typeof read("identifier") === "string" &&
+    isString(read("id")) &&
+    isString(read("identifier")) &&
     isNullableDateValue(read("introducedAt")) &&
-    typeof read("jurisdictionId") === "string" &&
+    isString(read("jurisdictionId")) &&
     isNullableDateValue(read("latestActionAt")) &&
-    typeof read("sessionId") === "string" &&
-    (typeof read("status") === "string" || read("status") === null) &&
-    typeof read("sourceUrl") === "string" &&
+    isString(read("sessionId")) &&
+    (isString(read("status")) || read("status") === null) &&
+    isString(read("sourceUrl")) &&
     isStringArray(read("subjects")) &&
-    typeof read("title") === "string" &&
+    isString(read("title")) &&
     isDateValue(read("updatedAt")) &&
     (read("upstreamIds") === undefined || isStringRecord(read("upstreamIds")))
   )
@@ -268,7 +270,7 @@ export function projectCoreSupportingMaterialDetailRead(value: unknown, apiBaseU
 }
 
 function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRead {
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     return false
   }
 
@@ -277,17 +279,17 @@ function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRe
   return (
     isNonemptyUniqueStringArray(read("amendmentIds")) &&
     isNonemptyUniqueStringArray(read("billIds")) &&
-    typeof read("classification") === "string" &&
-    (typeof read("contentType") === "string" || read("contentType") === null) &&
+    isString(read("classification")) &&
+    (isString(read("contentType")) || read("contentType") === null) &&
     isNullableDateValue(read("documentDate")) &&
     isDateValue(read("createdAt")) &&
-    typeof read("id") === "string" &&
-    typeof read("jurisdictionId") === "string" &&
+    isString(read("id")) &&
+    isString(read("jurisdictionId")) &&
     isNonemptyUniqueStringArray(read("meetingIds")) &&
     isNonemptyUniqueStringArray(read("organizationIds")) &&
-    typeof read("processingStatus") === "string" &&
-    typeof read("sourceUrl") === "string" &&
-    typeof read("title") === "string" &&
+    isString(read("processingStatus")) &&
+    isString(read("sourceUrl")) &&
+    isString(read("title")) &&
     isDateValue(read("updatedAt")) &&
     (read("sourceUpdatedAt") === undefined || isNullableDateValue(read("sourceUpdatedAt"))) &&
     (read("upstreamIds") === undefined || isStringRecord(read("upstreamIds")))
@@ -302,7 +304,7 @@ function isSupportingMaterialDetailRead(value: unknown): value is SupportingMate
   const read = (name: string) => Reflect.get(value, name)
 
   return (
-    typeof read("linksTruncated") === "boolean" &&
+    isBoolean(read("linksTruncated")) &&
     read("byteSize") === null &&
     read("pageCount") === null &&
     read("storedUrl") === null &&
@@ -312,7 +314,7 @@ function isSupportingMaterialDetailRead(value: unknown): value is SupportingMate
 }
 
 function isDateValue(value: unknown): value is Date | string {
-  return value instanceof Date || typeof value === "string"
+  return value instanceof Date || isString(value)
 }
 
 function isNullableDateValue(value: unknown): value is Date | string | null {
@@ -320,23 +322,23 @@ function isNullableDateValue(value: unknown): value is Date | string | null {
 }
 
 function isNonnegativeSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
+  return Array.isArray(value) && value.every((item) => isString(item))
 }
 
 function isNonemptyUniqueStringArray(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
-    value.every((item) => typeof item === "string" && item.trim().length > 0) &&
+    value.every((item) => isString(item) && item.trim().length > 0) &&
     new Set(value).size === value.length
   )
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
-  return typeof value === "object" && value !== null && Object.values(value).every((item) => typeof item === "string")
+  return isDataObject(value) && Object.values(value).every((item) => isString(item))
 }
 
 function repeatedQueryValues(url: URL, name: string): string[] | undefined {
@@ -451,7 +453,7 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
     return undefined
   }
 
-  if (segments[1] === "jurisdictions" && typeof segments[2] === "string") {
+  if (segments[1] === "jurisdictions" && isString(segments[2])) {
     if (segments.length === 4 && segments[3] === "bills") {
       return { jurisdictionId: segments[2], name: "listJurisdictionBills" }
     }
@@ -459,14 +461,14 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
     return undefined
   }
 
-  if (segments[1] === "sessions" && typeof segments[2] === "string") {
+  if (segments[1] === "sessions" && isString(segments[2])) {
     return segments.length === 4 && segments[3] === "bills"
       ? { name: "listSessionBills", sessionId: segments[2] }
       : undefined
   }
 
-  if (segments[1] === "documents" && typeof segments[2] === "string") {
-    return segments[3] === "sections" && segments.length === 5 && typeof segments[4] === "string"
+  if (segments[1] === "documents" && isString(segments[2])) {
+    return segments[3] === "sections" && segments.length === 5 && isString(segments[4])
       ? {
           documentId: canonicalPathId(segments[2], "documentId"),
           name: "getDocumentSection",
@@ -475,12 +477,12 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
       : undefined
   }
 
-  if (segments[1] === "supporting-materials" && typeof segments[2] === "string") {
+  if (segments[1] === "supporting-materials" && isString(segments[2])) {
     if (segments.length === 3) {
       return { materialId: segments[2], name: "getSupportingMaterial" }
     }
 
-    return segments[3] === "sections" && segments.length === 5 && typeof segments[4] === "string"
+    return segments[3] === "sections" && segments.length === 5 && isString(segments[4])
       ? {
           materialId: canonicalPathId(segments[2], "materialId"),
           name: "getSupportingMaterialSection",

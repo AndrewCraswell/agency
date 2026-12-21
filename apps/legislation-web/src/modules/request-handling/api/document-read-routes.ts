@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isString } from "es-toolkit"
 import type {
   CanonicalDocumentDetailRead,
   CanonicalDocumentRead,
@@ -187,16 +188,11 @@ function routeMatch(method: string | undefined, pathname: string): DocumentReadR
     return undefined
   }
 
-  if (
-    segments[1] === "bills" &&
-    segments.length === 4 &&
-    typeof segments[2] === "string" &&
-    segments[3] === "documents"
-  ) {
+  if (segments[1] === "bills" && segments.length === 4 && isString(segments[2]) && segments[3] === "documents") {
     return { billId: segments[2], name: "listBillDocuments" }
   }
 
-  if (segments[1] !== "documents" || typeof segments[2] !== "string") {
+  if (segments[1] !== "documents" || !isString(segments[2])) {
     return undefined
   }
 
@@ -208,7 +204,7 @@ function routeMatch(method: string | undefined, pathname: string): DocumentReadR
     return { documentId: segments[2], name: "listDocumentSections" }
   }
 
-  return segments.length === 5 && segments[3] === "sections" && typeof segments[4] === "string"
+  return segments.length === 5 && segments[3] === "sections" && isString(segments[4])
     ? {
         documentId: canonicalPathId(segments[2], "documentId"),
         name: "getDocumentSection",

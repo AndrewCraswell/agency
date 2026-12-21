@@ -5,8 +5,9 @@
  * - Plain objects are merged recursively, key by key.
  * - Everything else (strings, numbers, RegExp, functions, ...) is overridden.
  */
+import { isObjectLike } from "es-toolkit/compat"
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isObjectLike(value) || value === null || Array.isArray(value)) {
     return false
   }
 

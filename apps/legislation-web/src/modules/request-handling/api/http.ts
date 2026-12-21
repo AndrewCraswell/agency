@@ -2,8 +2,10 @@ import { createHash, randomUUID } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { captureException } from "@sentry/core"
+import { isNumber, isString } from "es-toolkit"
 import { toPublicApiError } from "./error-mapping"
 
 const apiLogger = createLogger({ level: "error", service: "legislation-api" })
@@ -36,7 +38,7 @@ export function sendApiJson(response: ServerResponse, statusCode: number, body: 
 
   if (request?.method === "GET" && statusCode === 200) {
     const configuredEtag = response.getHeader("etag")
-    const etag = typeof configuredEtag === "string" ? configuredEtag : weakEtag(body)
+    const etag = isString(configuredEtag) ? configuredEtag : weakEtag(body)
     headers.etag = etag
 
     if (ifNoneMatchMatches(request.headers["if-none-match"], etag)) {
@@ -116,7 +118,7 @@ export function apiSearchPage<T>(
   const response = apiPage(request, page, limit)
   const meta = response.meta
 
-  if (typeof meta !== "object" || meta === null) {
+  if (!isDataObject(meta)) {
     throw new Error("Page metadata is missing")
   }
 
@@ -157,7 +159,7 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
   const body = apiError(request, publicError)
   const status = body.status
 
-  if (typeof status === "number" && status >= 500 && !request.aborted) {
+  if (isNumber(status) && status >= 500 && !request.aborted) {
     captureException(error, {
       tags: {
         operation: "http_api",
@@ -176,7 +178,7 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
     response.setHeader("retry-after", "30")
   }
 
-  sendApiJson(response, typeof status === "number" ? status : 500, errorBody)
+  sendApiJson(response, isNumber(status) ? status : 500, errorBody)
 }
 
 export function queryInteger(url: URL, name: string, defaultValue: number, maximum = 100): number {
@@ -399,7 +401,7 @@ export async function readJsonBody(request: IncomingMessage, maximumBytes = 1_04
   try {
     const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
 
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    if (!isDataObject(value) || Array.isArray(value)) {
       throw new LegislationError("invalid_request", "Request body must be a JSON object")
     }
 

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { parseArgs } from "node:util"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { createResearchModel, researchAgentSettings } from "../../src/modules/conversations/agent"
 import { composeResearchInstructions } from "../../src/modules/conversations/composition"
@@ -76,7 +77,7 @@ const frozenManifestSchema = z.object({
 const candidateCheckpointSchema = z.object({ result: caseResultSchema, traceId: z.string(), observationId: z.string() })
 
 function print(value: unknown) {
-  process.stdout.write(`${typeof value === "string" ? value : JSON.stringify(value, null, 2)}\n`)
+  process.stdout.write(`${isString(value) ? value : JSON.stringify(value, null, 2)}\n`)
 }
 
 const scoreSchema = z.object({ name: z.string(), value: z.number().nullable(), detail: z.string() })

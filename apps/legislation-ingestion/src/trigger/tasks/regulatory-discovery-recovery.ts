@@ -1,4 +1,6 @@
+import { isDataObject } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, task, tasks } from "@trigger.dev/sdk"
+import { isNumber } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import { legalDiscoveryTaskIdentifier } from "../../ingestion/regulations/discovery-dispatch.js"
@@ -9,11 +11,11 @@ import {
 } from "../../ingestion/regulations/discovery-recovery.js"
 
 function httpStatus(error: unknown) {
-  if (typeof error !== "object" || error === null || !("status" in error)) {
+  if (!isDataObject(error) || !("status" in error)) {
     return undefined
   }
 
-  return typeof error.status === "number" ? error.status : undefined
+  return isNumber(error.status) ? error.status : undefined
 }
 
 /** Manual bounded reconciliation. It observes remote runs but never activates a source schedule. */

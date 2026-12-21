@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 type CircuitElement = Readonly<{ readonly type: string; readonly [property: string]: unknown }>
 
 const placementErrorTypes = new Set([
@@ -14,13 +15,13 @@ export function isRoutingError(element: CircuitElement): boolean {
 function stringProperty(element: CircuitElement, property: string): string | undefined {
   const value = Reflect.get(element, property)
 
-  return typeof value === "string" ? value : undefined
+  return isString(value) ? value : undefined
 }
 
 function stringArrayProperty(element: CircuitElement, property: string): readonly string[] {
   const value = Reflect.get(element, property)
 
-  return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value : []
+  return Array.isArray(value) && value.every((entry) => isString(entry)) ? value : []
 }
 
 function countByType(elements: readonly CircuitElement[]): Readonly<Record<string, number>> {

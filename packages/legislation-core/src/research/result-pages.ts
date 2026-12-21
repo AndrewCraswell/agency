@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { LegislationError } from "../domain/errors"
 import type { RecordCollectionInput } from "./record-contracts"
@@ -58,7 +60,7 @@ export function readResultPage(name: string, input: Readonly<Record<string, unkn
   for (const key of ["cursor", "childCursor"] as const) {
     const supplied = input[key]
 
-    if (typeof supplied !== "string") {
+    if (!isString(supplied)) {
       continue
     }
 
@@ -91,7 +93,7 @@ export function readResultPage(name: string, input: Readonly<Record<string, unkn
 function readContentPage(name: string, input: Readonly<Record<string, unknown>>) {
   const cursor = input.cursor
 
-  if (typeof cursor !== "string" || !cursor.startsWith(prefix)) {
+  if (!isString(cursor) || !cursor.startsWith(prefix)) {
     return { input, offset: 0 }
   }
 
@@ -118,12 +120,12 @@ export function projectDiscoveryRecord(value: JSONValue, omitSummary = true): JS
     return value.map((item) => projectDiscoveryRecord(item, omitSummary))
   }
 
-  if (value === null || typeof value !== "object") {
+  if (!isDataObject(value)) {
     return value
   }
 
-  const isBill = typeof value.id === "string" && value.id.startsWith("bill:")
-  const isDocument = typeof value.billId === "string" && "processingStatus" in value && "sourceUrl" in value
+  const isBill = isString(value.id) && value.id.startsWith("bill:")
+  const isDocument = isString(value.billId) && "processingStatus" in value && "sourceUrl" in value
 
   return Object.fromEntries(
     Object.entries(value)
@@ -133,7 +135,7 @@ export function projectDiscoveryRecord(value: JSONValue, omitSummary = true): JS
 }
 
 function isRecord(value: JSONValue | undefined): value is { [key: string]: JSONValue } {
-  return value !== null && value !== undefined && typeof value === "object" && !Array.isArray(value)
+  return value !== null && value !== undefined && (value === null || isDataObject(value)) && !Array.isArray(value)
 }
 
 function resultPageFits(
@@ -183,7 +185,7 @@ function apiCorrelationId(value: JSONValue): string | undefined {
     "data" in value &&
     "links" in value &&
     isRecord(value.meta) &&
-    typeof value.meta.correlationId === "string"
+    isString(value.meta.correlationId)
     ? value.meta.correlationId
     : undefined
 }
@@ -222,17 +224,11 @@ function preparePartialResult(
     (name === "read_record_collection" &&
       (input.collection === "document-sections" || input.collection === "material-sections"))
 
-  if (
-    fragment?.format !== "json" &&
-    isSection &&
-    isRecord(data) &&
-    isRecord(record) &&
-    typeof record.text === "string"
-  ) {
+  if (fragment?.format !== "json" && isSection && isRecord(data) && isRecord(record) && isString(record.text)) {
     // Collection-reader offsets count Unicode characters, like PostgreSQL substring, not UTF-16 units.
     const characters = Array.from(record.text)
     const start = fragment?.textOffset ?? 0
-    const base = typeof record.textOffset === "number" ? record.textOffset : 0
+    const base = isNumber(record.textOffset) ? record.textOffset : 0
 
     if (start >= characters.length && fragment) {
       throw new LegislationError("invalid_request", "The section continuation is outside this text window.")
@@ -251,7 +247,7 @@ function preparePartialResult(
             textOffset: base + start,
             totalCharacters: record.totalCharacters ?? base + characters.length,
             nextTextOffset: hasRemaining ? base + end : (record.nextTextOffset ?? null),
-            textTruncated: hasRemaining || record.textTruncated === true || typeof record.nextTextOffset === "number"
+            textTruncated: hasRemaining || record.textTruncated === true || isNumber(record.nextTextOffset)
           }
         ],
         partial: true,
@@ -277,7 +273,7 @@ function preparePartialResult(
       value.forEach(retainContinuations)
     } else if (isRecord(value)) {
       for (const [key, item] of Object.entries(value)) {
-        if ((key === "nextCursor" || key === "nextChildCursor") && typeof item === "string") {
+        if ((key === "nextCursor" || key === "nextChildCursor") && isString(item)) {
           const encoded = JSON.stringify(scopedCursor(name, input, key, item))
 
           if (!seen.has(encoded)) {
@@ -347,7 +343,7 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
   const rootKey = roots[name]
   const identity = rootKey ? data[rootKey] : undefined
 
-  if (!isRecord(identity) || typeof identity.id !== "string") {
+  if (!isRecord(identity) || !isString(identity.id)) {
     return undefined
   }
 
@@ -407,7 +403,7 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
         truncated ||= preview[flag] === true
       } else if (isRecord(page) && Array.isArray(page.items)) {
         const { nextCursor: _nextCursor, ...metadata } = page
-        const partial = page.truncated === true || typeof page.nextCursor === "string" || page.items.length > limit
+        const partial = page.truncated === true || isString(page.nextCursor) || page.items.length > limit
         preview[key] = { ...metadata, items: page.items.slice(0, limit), truncated: partial }
         truncated ||= partial
       }
@@ -689,13 +685,13 @@ function wrapResultCursors(name: string, input: Readonly<Record<string, unknown>
       return value.map(wrap)
     }
 
-    if (value === null || typeof value !== "object") {
+    if (!isDataObject(value)) {
       return value
     }
 
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
-        if ((key === "nextCursor" || key === "nextChildCursor") && typeof item === "string") {
+        if ((key === "nextCursor" || key === "nextChildCursor") && isString(item)) {
           return [key, scopedCursor(name, input, key, item)]
         }
 

@@ -1,3 +1,4 @@
+import { isString } from "es-toolkit"
 import { loadTimingTable, validateTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 
 export type TimingBoundaryWeapon = "epee" | "foil" | "sabre"
@@ -194,7 +195,7 @@ export function generateTimingBoundaryVectors(
 
 /** Loads the table selected by an approved golden-scenario rule identity. */
 export function loadTimingTableForRuleRevision(ruleRevision: unknown): TimingTable {
-  if (typeof ruleRevision !== "string") {
+  if (!isString(ruleRevision)) {
     throw new RangeError("unknown-rule-revision")
   }
 

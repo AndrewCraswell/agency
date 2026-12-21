@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isBoolean, isString } from "es-toolkit"
 import type {
   PersonCollectionRead,
   PersonListInput,
@@ -183,7 +184,7 @@ function queryText(url: URL, name: string, maximum: number): string | undefined 
 }
 
 function requiredBoolean(value: boolean | null, name: string): boolean {
-  if (typeof value !== "boolean") {
+  if (!isBoolean(value)) {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
 
@@ -199,5 +200,5 @@ function requiredText(value: string | null, name: string): string {
 }
 
 function isNonemptyString(value: string | null): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }

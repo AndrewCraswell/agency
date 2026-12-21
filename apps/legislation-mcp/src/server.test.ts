@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { request as httpRequest, type Server } from "node:http"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
+import { isString } from "es-toolkit"
 import { generateKeyPair, SignJWT } from "jose"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createMcpApplication } from "./application.js"
@@ -100,7 +101,7 @@ async function start() {
   running.push({ server, application })
   await listen(server, 0, "127.0.0.1")
   const address = server.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address && !isString(address))
 
   return { server, application, upstream, origin: `http://127.0.0.1:${address.port}` }
 }

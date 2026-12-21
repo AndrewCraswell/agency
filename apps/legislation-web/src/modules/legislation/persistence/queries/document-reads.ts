@@ -7,8 +7,10 @@ import {
   supportingMaterialSections
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, count, eq, gt, gte, lte, or, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
+import { isNumber, isString as checkIsString } from "es-toolkit"
 import { isIsoDate } from "../../../request-handling/api/canonical-projection"
 
 const DEFAULT_LIMIT = 25
@@ -846,11 +848,11 @@ function sameScope(value: unknown, expected: object): boolean {
 }
 
 function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+  return isNumber(value) && Number.isSafeInteger(value) && value > 0
 }
 
 function isNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function isNullableString(value: unknown): value is string | null {
@@ -858,9 +860,9 @@ function isNullableString(value: unknown): value is string | null {
 }
 
 function isString(value: unknown): value is string {
-  return typeof value === "string"
+  return checkIsString(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }

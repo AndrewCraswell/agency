@@ -1,5 +1,10 @@
 import { pathToFileURL } from "node:url"
 
+// This script runs before workspace dependencies are installed.
+function isTextValue(value) {
+  return Object(value) !== value && value?.constructor === String
+}
+
 const fullCommitSha = /^[0-9a-f]{40}$/u
 
 export function readinessConfig(environment) {
@@ -49,7 +54,7 @@ export async function waitForReadiness(
       if (
         response.ok &&
         body.status === "ready" &&
-        typeof body.commitSha === "string" &&
+        isTextValue(body.commitSha) &&
         body.commitSha.toLowerCase() === configuration.commitSha
       ) {
         return

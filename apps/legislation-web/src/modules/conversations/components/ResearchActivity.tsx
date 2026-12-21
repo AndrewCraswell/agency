@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai"
+import { isBoolean, isString } from "es-toolkit"
 import { CircleCheck, CircleAlert, Circle, ChevronDown } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
@@ -450,7 +451,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
 
     const recordLabels: string[] = []
 
-    for (const id of new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))) {
+    for (const id of new Set(ids.filter((id): id is string => isString(id) && id.length > 0))) {
       const record = result?.success ? result.data.resultSet.items.find((candidate) => candidate.id === id) : undefined
 
       const amendmentName = ["get_amendment", "get_amendments"].includes(part.toolName)
@@ -533,7 +534,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       }
     }
 
-    if (typeof filters.isActive === "boolean") {
+    if (isBoolean(filters.isActive)) {
       parts.push(filters.isActive ? "Active only" : "Inactive only")
     }
 
@@ -543,7 +544,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
 
     if (!["compare_bill_versions", "search_bill_text", "get_bill_text"].includes(part.toolName)) {
       const documentIds = [filters.documentId, ...(filters.documentIds ?? [])].filter(
-        (id): id is string => typeof id === "string" && id.length > 0
+        (id): id is string => isString(id) && id.length > 0
       )
 
       if (documentIds.length) {
@@ -578,7 +579,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       ["Version", [filters.versionId]],
       ["Parent", [filters.parentId]]
     ] as const) {
-      const selected = [...ids].filter((id): id is string => typeof id === "string" && id.length > 0)
+      const selected = [...ids].filter((id): id is string => isString(id) && id.length > 0)
 
       if (selected.length) {
         const names = selected.map((id) => knownTitles.get(id))

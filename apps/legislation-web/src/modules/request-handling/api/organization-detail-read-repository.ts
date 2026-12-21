@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isString } from "es-toolkit"
 import type { OrganizationMembershipRead } from "../../legislation/persistence/queries/civic-scoped-reads"
 import {
   getOrganizationDetailRead,
@@ -100,7 +101,7 @@ function publicContact(row: OrganizationDetailRead["organization"]): Organizatio
     return null
   }
 
-  if (values.some((value) => typeof value === "string" && value.trim().length === 0)) {
+  if (values.some((value) => isString(value) && value.trim().length === 0)) {
     throw new LegislationError("unprocessable", `Organization ${row.id} has an invalid public contact`)
   }
 

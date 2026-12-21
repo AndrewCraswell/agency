@@ -8,7 +8,9 @@
  * decision.
  */
 
+import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import { isDataObject } from "./input.js"
 import { TransportFrameError, decodeTransportFrame, type TransportFrameErrorCode } from "./transport-frame.js"
 import { resolveVirtualProcessorLinkDelivery, type VirtualLinkAttempt } from "./virtual-processor-link.js"
 
@@ -59,11 +61,11 @@ export type VirtualEsp32 = Readonly<{
 }>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return isDataObject(value)
 }
 
 function assertSafeNonnegativeInteger(value: unknown, description: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${description} must be a non-negative safe integer`)
   }
 }
@@ -83,11 +85,11 @@ function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
 
   const allowedKeys = ["decodeDecisionRecordPayload", "expectedSequence", "maxRecords"]
 
-  if (Reflect.ownKeys(value).some((key) => typeof key !== "string" || !allowedKeys.includes(key))) {
+  if (Reflect.ownKeys(value).some((key) => !isString(key) || !allowedKeys.includes(key))) {
     throw new TypeError("Virtual ESP32 options have unrecognized fields")
   }
 
-  if (typeof value.decodeDecisionRecordPayload !== "function") {
+  if (!isFunction(value.decodeDecisionRecordPayload)) {
     throw new TypeError("Virtual ESP32 requires an authoritative decision payload decoder")
   }
 
@@ -106,8 +108,8 @@ function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
 
 function assertSynchronous(value: unknown, description: string): void {
   if (
-    (typeof value === "object" && value !== null && "then" in value && typeof value.then === "function") ||
-    (typeof value === "function" && "then" in value && typeof value.then === "function")
+    (isDataObject(value) && "then" in value && isFunction(value.then)) ||
+    (isFunction(value) && "then" in value && isFunction(value.then))
   ) {
     throw new TypeError(`${description} must complete synchronously`)
   }
@@ -121,7 +123,7 @@ function assertPlainDataObject(value: unknown, description: string): asserts val
   const actualKeys = Reflect.ownKeys(value)
 
   for (const key of actualKeys) {
-    if (typeof key !== "string") {
+    if (!isString(key)) {
       throw new TypeError(`${description} must use string data fields`)
     }
 
@@ -141,7 +143,7 @@ function assertExactDataObject(
   assertPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(value)
 
-  if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (actualKeys.length !== keys.length || actualKeys.some((key) => !isString(key) || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
 }
@@ -315,11 +317,11 @@ type CloneContext = {
 
 function cloneRecordValue(value: unknown, context: CloneContext, depth: number): unknown {
   /* v8 ignore start -- assertExactDecisionRecordShape has already rejected these defensive invalid-data branches. */
-  if (value === null || typeof value === "boolean") {
+  if (value === null || isBoolean(value)) {
     return value
   }
 
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     if (!Number.isFinite(value)) {
       throw new TypeError("Authoritative decision records cannot contain non-finite numbers")
     }
@@ -327,7 +329,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     return value
   }
 
-  if (typeof value === "string") {
+  if (isString(value)) {
     if (value.length > MAX_RECORD_CLONE_STRING_LENGTH) {
       throw new RangeError(
         `Authoritative decision record strings cannot exceed ${MAX_RECORD_CLONE_STRING_LENGTH} characters`
@@ -337,7 +339,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     return value
   }
 
-  if (typeof value !== "object" || value === null) {
+  if (!isDataObject(value)) {
     throw new TypeError("Authoritative decision records must contain only plain data")
   }
 
@@ -383,7 +385,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
 
     if (
       keys.length > MAX_RECORD_CLONE_ENTRIES - context.entries ||
-      keys.some((key) => typeof key !== "string" || key.length === 0 || key.length > MAX_RECORD_CLONE_STRING_LENGTH)
+      keys.some((key) => !isString(key) || key.length === 0 || key.length > MAX_RECORD_CLONE_STRING_LENGTH)
     ) {
       throw new RangeError(`Authoritative decision records cannot exceed ${MAX_RECORD_CLONE_ENTRIES} values`)
     }
@@ -392,7 +394,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     const cloned: Record<string, unknown> = {}
 
     for (const key of keys) {
-      if (typeof key !== "string") {
+      if (!isString(key)) {
         throw new TypeError("Authoritative decision records must use string keys")
       }
 

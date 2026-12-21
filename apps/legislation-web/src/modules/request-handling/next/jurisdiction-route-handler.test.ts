@@ -1,3 +1,4 @@
+import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
@@ -127,7 +128,7 @@ describe("jurisdiction route composition", () => {
 
     const composition = mocks.createComposite.mock.results[0]?.value
 
-    if (typeof composition !== "function") {
+    if (!isFunction(composition)) {
       throw new Error("Expected jurisdiction routes to create a composite handler")
     }
 
@@ -140,7 +141,7 @@ describe("jurisdiction route composition", () => {
     const scopedBillHandler = composedHandlers[4]
     const scopedMeetingHandler = composedHandlers[5]
 
-    if (typeof scopedBillHandler !== "function" || typeof scopedMeetingHandler !== "function") {
+    if (!isFunction(scopedBillHandler) || !isFunction(scopedMeetingHandler)) {
       throw new Error("Expected scoped bill and meeting handler slots")
     }
 

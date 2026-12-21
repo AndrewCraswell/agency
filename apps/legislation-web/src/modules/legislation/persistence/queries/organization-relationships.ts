@@ -9,7 +9,9 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import { isString as checkIsString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 
 const DEFAULT_LIMIT = 20
@@ -664,7 +666,7 @@ function decodeOrganizationCursor(
     parsed === undefined ||
     parsed.version !== 1 ||
     parsed.sort !== expectedScope.sort ||
-    typeof parsed.id !== "string" ||
+    !checkIsString(parsed.id) ||
     !sameScope(parsed.scope, expectedScope)
   ) {
     if (cursor === undefined) {
@@ -674,15 +676,11 @@ function decodeOrganizationCursor(
     throw new LegislationError("invalid_request", "Invalid organization pagination cursor")
   }
 
-  if (expectedScope.sort === "name-asc" && typeof parsed.name === "string") {
+  if (expectedScope.sort === "name-asc" && checkIsString(parsed.name)) {
     return { id: parsed.id, name: parsed.name, scope: expectedScope, sort: expectedScope.sort, version: 1 }
   }
 
-  if (
-    expectedScope.sort === "updated-desc" &&
-    typeof parsed.updatedAt === "string" &&
-    validTimestamp(parsed.updatedAt)
-  ) {
+  if (expectedScope.sort === "updated-desc" && checkIsString(parsed.updatedAt) && validTimestamp(parsed.updatedAt)) {
     return { id: parsed.id, scope: expectedScope, sort: expectedScope.sort, updatedAt: parsed.updatedAt, version: 1 }
   }
 
@@ -742,7 +740,7 @@ function decodeCursor(cursor: string | undefined): Record<string, unknown> | und
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    if (!isDataObject(parsed) || Array.isArray(parsed)) {
       throw new Error("invalid")
     }
 
@@ -757,11 +755,11 @@ function validTimestamp(value: string): boolean {
 }
 
 function isString(value: unknown): value is string {
-  return typeof value === "string"
+  return checkIsString(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function sameScope(value: unknown, expected: object): boolean {

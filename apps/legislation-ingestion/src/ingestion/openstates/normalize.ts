@@ -13,6 +13,7 @@ import {
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { openStatesBillStatus } from "@repo/legislation-core/domain/openstates-bill-status"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { outgoingRelationProvenance } from "../relation-provenance.js"
 import { parseVoteDate } from "./vote-date.js"
@@ -220,7 +221,7 @@ function introducedVersionDate(versions: z.infer<typeof documentSchema>[]) {
 type OrganizationReference = z.infer<typeof organizationReferenceSchema>
 
 function organizationReferenceId(value: OrganizationReference | undefined): string | undefined {
-  return nonBlank(typeof value === "string" ? value : value?.id)
+  return nonBlank(isString(value) ? value : value?.id)
 }
 
 function chamberFromOrganization(value: OrganizationReference | undefined): string | undefined {
@@ -228,7 +229,7 @@ function chamberFromOrganization(value: OrganizationReference | undefined): stri
     return undefined
   }
 
-  const normalized = (typeof value === "string" ? value : value.classification).toLowerCase()
+  const normalized = (isString(value) ? value : value.classification).toLowerCase()
 
   if (normalized.includes("house") || normalized.includes("lower")) {
     return "lower"
@@ -246,7 +247,7 @@ function chamberFromOrganization(value: OrganizationReference | undefined): stri
     return "legislature"
   }
 
-  if (typeof value !== "string") {
+  if (!isString(value)) {
     return chamberFromOrganization(value.name)
   }
 
@@ -736,7 +737,7 @@ export function normalizeOpenStatesBill(input: unknown, context: OpenStatesConte
       ...source.votes.map((vote) => vote.organization ?? vote.organization_id)
     ].flatMap((reference) => {
       // A bare identifier is a dependency, not enough evidence to create an organization.
-      if (reference === undefined || typeof reference === "string") {
+      if (reference === undefined || isString(reference)) {
         return []
       }
 

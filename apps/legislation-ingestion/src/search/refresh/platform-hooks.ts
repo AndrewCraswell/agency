@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { appendFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { ingestionErrorSummary } from "../../ingestion/errors.js"
 import { replicatePassageDocuments } from "../passage-search-replication.js"
@@ -119,7 +120,7 @@ export async function assertSchemaLeaseAvailable() {
   const lease = JSON.parse(output) as { expiresAt?: unknown } | null
 
   if (lease !== null) {
-    if (typeof lease.expiresAt !== "string" || !Number.isFinite(Date.parse(lease.expiresAt))) {
+    if (!isString(lease.expiresAt) || !Number.isFinite(Date.parse(lease.expiresAt))) {
       throw new Error("Staging migration lease returned an invalid expiration")
     }
 

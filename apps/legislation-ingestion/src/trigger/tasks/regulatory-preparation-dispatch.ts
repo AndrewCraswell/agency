@@ -1,5 +1,6 @@
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
+import { isString } from "es-toolkit"
 import pg from "pg"
 import { z } from "zod"
 import {
@@ -106,7 +107,7 @@ export async function runRegulatoryPreparationDispatch(value: unknown): Promise<
   try {
     const name = (await pool.query("SELECT current_database() AS name")).rows[0]?.name
 
-    if (typeof name !== "string" || name === "legislation_passage_search") {
+    if (!isString(name) || name === "legislation_passage_search") {
       throw new Error("Regulatory dispatch requires a canonical PostgreSQL database")
     }
 

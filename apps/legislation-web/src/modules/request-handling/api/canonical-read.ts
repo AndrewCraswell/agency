@@ -1,4 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
   CanonicalProjectionError,
   isIsoDate,
@@ -434,7 +436,7 @@ function isSponsor(value: unknown): value is Sponsor {
       value.classification === "cosponsor" ||
       value.classification === "author" ||
       value.classification === "other") &&
-    typeof value.isPrimary === "boolean" &&
+    isBoolean(value.isPrimary) &&
     isSourceReferences(value.sources)
   )
 }
@@ -534,7 +536,7 @@ function isOrganizationSummary(value: unknown): value is OrganizationSummary {
       value.chamber === "upper" ||
       value.chamber === "unicameral" ||
       value.chamber === "legislature") &&
-    typeof value.isActive === "boolean"
+    isBoolean(value.isActive)
   )
 }
 
@@ -546,7 +548,7 @@ function isPersonSummary(value: unknown): value is PersonSummary {
     isNullableString(value.familyName) &&
     isNullableString(value.party) &&
     isNullableString(value.imageUrl) &&
-    typeof value.isActive === "boolean" &&
+    isBoolean(value.isActive) &&
     isStringArray(value.jurisdictionIds)
   )
 }
@@ -614,7 +616,7 @@ function isChildPageInfo(value: unknown): value is ChildCollectionPageInfo {
     isSafeNonnegativeInteger(value.limit) &&
     value.limit > 0 &&
     isNullableString(value.nextCursor) &&
-    typeof value.truncated === "boolean"
+    isBoolean(value.truncated)
   )
 }
 
@@ -639,7 +641,7 @@ function isSourceReference(value: unknown): value is SourceReference {
     isNonEmptyString(value.sourceUrl) &&
     isNullableRfc3339Timestamp(value.sourceUpdatedAt) &&
     isRfc3339Timestamp(value.retrievedAt) &&
-    typeof value.isOfficial === "boolean"
+    isBoolean(value.isOfficial)
   )
 }
 
@@ -654,11 +656,11 @@ function isProcessingStatus(value: unknown): boolean {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function isDateValue(value: unknown): value is DateValue {
-  return value instanceof Date || typeof value === "string"
+  return value instanceof Date || isString(value)
 }
 
 function isNullableDateValue(value: unknown): value is DateValue | null {
@@ -666,19 +668,19 @@ function isNullableDateValue(value: unknown): value is DateValue | null {
 }
 
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
+  return Array.isArray(value) && value.every((item) => isString(item))
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
-  return isRecord(value) && Object.values(value).every((item) => typeof item === "string")
+  return isRecord(value) && Object.values(value).every((item) => isString(item))
 }
 
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
+  return isString(value) && value.trim().length > 0
 }
 
 function isNullableString(value: unknown): value is string | null {
-  return value === null || typeof value === "string"
+  return value === null || isString(value)
 }
 
 function isNullableIsoDate(value: unknown): value is string | null {
@@ -690,7 +692,7 @@ function isNullableRfc3339Timestamp(value: unknown): value is string | null {
 }
 
 function isSafeNonnegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
 function arrayOf<T>(value: unknown, guard: (item: unknown) => item is T): value is readonly T[] {
@@ -751,7 +753,7 @@ function sourceHost(sourceUrl: string): string {
 function requiredString(value: object, key: string, label: string): string {
   const candidate = Reflect.get(value, key)
 
-  if (typeof candidate !== "string" || candidate.trim().length === 0) {
+  if (!isString(candidate) || candidate.trim().length === 0) {
     throw new CanonicalProjectionError(`${label} is required`)
   }
 

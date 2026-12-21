@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import { isNumber } from "es-toolkit"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { CongressClient, CongressCommitteeMeetingReference, CongressHearingReference } from "./client.js"
 import type { CongressEventSnapshot, CongressHearingSnapshot } from "./events.js"
@@ -49,7 +50,7 @@ function createDatabaseHarness(existingSourceUpdatedAt?: Date): {
         onConflictDoUpdate: async () => {
           const nextOffset = value.cursor.nextOffset
 
-          if (typeof nextOffset !== "number") {
+          if (!isNumber(nextOffset)) {
             throw new Error("Test checkpoint did not contain a numeric offset")
           }
 

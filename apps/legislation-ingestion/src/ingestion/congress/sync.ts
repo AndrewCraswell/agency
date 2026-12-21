@@ -2,7 +2,9 @@ import { getBillById } from "@repo/legislation-core/database/bill-read"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { federalBillId } from "@repo/legislation-core/domain/identifiers"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { upsertBillAggregate } from "../../persistence/bill-aggregates.js"
 import { ingestionErrorSummary } from "../errors.js"
@@ -447,12 +449,12 @@ function parseCongressSyncCursor(
   fallback: Date
 ): CongressSyncCursor {
   return {
-    canonicalId: typeof cursor?.canonicalId === "string" ? cursor.canonicalId : "",
+    canonicalId: isString(cursor?.canonicalId) ? cursor.canonicalId : "",
     scannedThrough:
-      typeof cursor?.scannedThrough === "string" && Number.isFinite(new Date(cursor.scannedThrough).getTime())
+      isString(cursor?.scannedThrough) && Number.isFinite(new Date(cursor.scannedThrough).getTime())
         ? cursor.scannedThrough
         : fallback.toISOString(),
-    updateDate: typeof cursor?.updateDate === "string" ? cursor.updateDate : fallback.toISOString()
+    updateDate: isString(cursor?.updateDate) ? cursor.updateDate : fallback.toISOString()
   }
 }
 
@@ -460,7 +462,7 @@ function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined)
   const value = cursor?.pendingScan
 
   if (
-    typeof value !== "object" ||
+    !isDataObject(value) ||
     value === null ||
     !("from" in value) ||
     !("to" in value) ||
@@ -475,7 +477,7 @@ function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined)
   if (
     range === undefined ||
     !Array.isArray(value.completedReferences) ||
-    !value.completedReferences.every((key): key is string => typeof key === "string")
+    !value.completedReferences.every((key): key is string => isString(key))
   ) {
     return undefined
   }
@@ -489,12 +491,12 @@ export function parseCongressSyncGaps(cursor: Readonly<Record<string, unknown>> 
   }
 
   return cursor.gaps.flatMap((value) => {
-    if (typeof value !== "object" || value === null || !("from" in value) || !("to" in value)) {
+    if (!isDataObject(value) || !("from" in value) || !("to" in value)) {
       return []
     }
 
-    const from = typeof value.from === "string" ? new Date(value.from) : undefined
-    const to = typeof value.to === "string" ? new Date(value.to) : undefined
+    const from = isString(value.from) ? new Date(value.from) : undefined
+    const to = isString(value.to) ? new Date(value.to) : undefined
 
     return from !== undefined &&
       to !== undefined &&

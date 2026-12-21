@@ -1,5 +1,7 @@
 /** CW-03 logical semantics, deliberately separate from the CW-04 byte ABI. */
 
+import { isNumber, isString } from "es-toolkit"
+import { isDataObject } from "./input.js"
 export const NORMALIZED_SCORING_SCHEMA_VERSION = 1
 export const MAX_NORMALIZED_DIAGNOSTICS = 8
 export const MAX_NORMALIZED_FAULTS = 8
@@ -206,11 +208,11 @@ export class NormalizedScoringSchemaError extends Error {
 }
 
 function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): void {
-  if (value === null || typeof value === "string" || typeof value === "number") {
+  if (value === null || isString(value) || isNumber(value)) {
     return
   }
 
-  if (typeof value !== "object" || value === null || seen.has(value)) {
+  if (!isDataObject(value) || seen.has(value)) {
     throw new NormalizedScoringSchemaError("value")
   }
 
@@ -249,7 +251,7 @@ function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): void
   for (const key of keys) {
     const descriptor = descriptors[key as string]
 
-    if (typeof key !== "string" || descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
+    if (!isString(key) || descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new NormalizedScoringSchemaError("value")
     }
 
@@ -258,7 +260,7 @@ function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): void
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isDataObject(value) && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }
@@ -270,7 +272,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -284,7 +286,7 @@ function record(value: unknown): Record<string, unknown> {
 function exactKeys(value: Record<string, unknown>, keys: readonly string[]): void {
   const actual = Reflect.ownKeys(value)
 
-  if (actual.length !== keys.length || actual.some((key) => typeof key !== "string" || !keys.includes(key))) {
+  if (actual.length !== keys.length || actual.some((key) => !isString(key) || !keys.includes(key))) {
     throw new NormalizedScoringSchemaError("fields")
   }
 }
@@ -300,7 +302,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
 }
 
 function unsigned(value: unknown, maximum: number): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
     throw new NormalizedScoringSchemaError("integer")
   }
 
@@ -308,7 +310,7 @@ function unsigned(value: unknown, maximum: number): number {
 }
 
 function uint64(value: unknown): CanonicalUint64 {
-  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,19})$/u.test(value)) {
+  if (!isString(value) || !/^(0|[1-9][0-9]{0,19})$/u.test(value)) {
     throw new NormalizedScoringSchemaError("integer")
   }
 

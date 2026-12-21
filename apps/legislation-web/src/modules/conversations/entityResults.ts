@@ -1,3 +1,4 @@
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { displayText } from "./displayText"
 import { humanReadableUrl, sourceUrlSchema } from "./evidence"
@@ -250,7 +251,7 @@ const pageSchema = z.object({
 function text(record: Record<string, unknown>, key: string) {
   const value = record[key]
 
-  if (typeof value !== "string" || !value.trim()) {
+  if (!isString(value) || !value.trim()) {
     return undefined
   }
 
@@ -477,7 +478,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
         ...new Set(
           links.data.flatMap((link) =>
             [link.billIdentifier, link.amendmentIdentifier, link.meetingName, link.organizationName].filter(
-              (name): name is string => typeof name === "string"
+              (name): name is string => isString(name)
             )
           )
         )
@@ -544,7 +545,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
 
     case "person": {
       subtitle = [text(record, "jurisdictionName"), text(record, "party")].filter(Boolean).join(", ") || undefined
-      personSummary = { isActive: typeof record.isActive === "boolean" ? record.isActive : undefined }
+      personSummary = { isActive: isBoolean(record.isActive) ? record.isActive : undefined }
 
       const terms = z
         .array(
@@ -602,7 +603,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       organizationSummary = {
         classification: text(record, "classification"),
         description: text(record, "description"),
-        isActive: typeof record.isActive === "boolean" ? record.isActive : undefined,
+        isActive: isBoolean(record.isActive) ? record.isActive : undefined,
         membershipCompleteness
       }
       metadata.push(chamberLabel(record))
@@ -734,7 +735,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       ]) {
         const value = record[key]
 
-        if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+        if (isNumber(value) && Number.isInteger(value) && value >= 0) {
           tallies.push({ label, value })
         }
       }

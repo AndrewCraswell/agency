@@ -1,4 +1,6 @@
 import { createServer, type Server } from "node:http"
+import { isDataObject } from "@repo/legislation-core/input"
+import { isString } from "es-toolkit"
 import { afterEach, describe, expect, it } from "vitest"
 import {
   createUniversalSearchApiHandler,
@@ -84,20 +86,20 @@ async function searchResponse(response: Response): Promise<SearchResponse> {
 }
 
 function isSearchResponse(value: unknown): value is SearchResponse {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }
 
   const data = Reflect.get(value, "data")
   const meta = Reflect.get(value, "meta")
 
-  if (!Array.isArray(data) || typeof meta !== "object" || meta === null) {
+  if (!Array.isArray(data) || !isDataObject(meta)) {
     return false
   }
 
   const nextCursor = Reflect.get(meta, "nextCursor")
 
-  return typeof nextCursor === "string" || nextCursor === null
+  return isString(nextCursor) || nextCursor === null
 }
 
 describe("POST /api/search/all", () => {

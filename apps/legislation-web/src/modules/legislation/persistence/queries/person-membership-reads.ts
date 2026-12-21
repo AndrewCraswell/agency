@@ -1,7 +1,9 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { organizationMemberships, organizations, people } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNotNull, lt, or, sql, type SQL } from "drizzle-orm"
+import { isString as checkIsString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 
 const DEFAULT_LIMIT = 20
@@ -225,9 +227,9 @@ function isDateOnly(value: string): boolean {
 }
 
 function isString(value: unknown): value is string {
-  return typeof value === "string"
+  return checkIsString(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return isDataObject(value) && !Array.isArray(value)
 }

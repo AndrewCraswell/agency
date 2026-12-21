@@ -3,6 +3,7 @@ import { bills, syncCheckpoints } from "@repo/legislation-core/database/schema/s
 import { federalBillId } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { and, eq, inArray } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import {
   ensureBillAggregateDimensions,
   ensureBillAggregatePeople,
@@ -86,7 +87,7 @@ export async function importGovInfoPackages(
   })
 
   const startIndex =
-    (options.restart ?? options.force) === true || typeof checkpoint?.cursor.index !== "number"
+    (options.restart ?? options.force) === true || !isNumber(checkpoint?.cursor.index)
       ? 0
       : Math.min(checkpoint.cursor.index, packages.length)
 

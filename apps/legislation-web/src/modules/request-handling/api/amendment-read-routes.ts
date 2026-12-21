@@ -1,5 +1,6 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isNumber, isString } from "es-toolkit"
 import type { AmendmentReadRepository } from "./amendment-read-repository"
 import type { AmendmentDetail } from "./canonical-projection"
 import {
@@ -231,7 +232,7 @@ function parseIdsValue(value: unknown, property: "billIds" | "ids"): string[] {
   }
 
   const ids = value.map((item, index) => {
-    if (typeof item !== "string") {
+    if (!isString(item)) {
       throw new LegislationError("invalid_request", `${property}[${index}] must be a string`)
     }
 
@@ -266,7 +267,7 @@ function optionalInteger(value: unknown, name: string, defaultValue: number): nu
     return defaultValue
   }
 
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > 100) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 1 || value > 100) {
     throw new LegislationError("invalid_request", `${name} must be an integer between 1 and 100`)
   }
 
@@ -317,7 +318,7 @@ function optionalNonBlankStrings(value: unknown, name: string): readonly string[
   }
 
   const values = value.map((item) => {
-    if (typeof item !== "string" || item.trim().length === 0) {
+    if (!isString(item) || item.trim().length === 0) {
       throw new LegislationError("invalid_request", `${name} must contain non-empty strings`)
     }
 
@@ -357,7 +358,7 @@ function optionalIsoDate(value: unknown, name: string): string | undefined {
     return undefined
   }
 
-  if (typeof value !== "string" || !isIsoDate(value)) {
+  if (!isString(value) || !isIsoDate(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
 
