@@ -5,6 +5,7 @@ const editionId = "00000000-0000-4000-8000-000000000001"
 const waveId = "00000000-0000-4000-8000-000000000002"
 const catalogHash = "a".repeat(64)
 const mocks = vi.hoisted(() => ({ audit: vi.fn() }))
+
 const admission = {
   catalogHash,
   model: "voyageai/voyage-4" as const,
@@ -73,6 +74,7 @@ it("requires the exact preview, deployment environment and trusted selected mode
       planId: report.planId
     })
   ).toEqual(report.payload)
+
   for (const changed of [
     { environment: "staging", model: "voyageai/voyage-4", planId: report.planId },
     { environment: "production", model: "openai/text-embedding-3-small", planId: report.planId },

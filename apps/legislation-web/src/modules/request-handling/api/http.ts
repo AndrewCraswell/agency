@@ -21,6 +21,7 @@ export function createCompositeHttpApiHandler(handlers: readonly HttpApiHandler[
         return true
       }
     }
+
     return false
   }
 }
@@ -32,16 +33,20 @@ export function prepareApiResponse(response: ServerResponse, request: IncomingMe
 export function sendApiJson(response: ServerResponse, statusCode: number, body: unknown): void {
   const request = apiResponseRequests.get(response)
   const headers: Record<string, string> = { "content-type": "application/json; charset=utf-8" }
+
   if (request?.method === "GET" && statusCode === 200) {
     const configuredEtag = response.getHeader("etag")
     const etag = typeof configuredEtag === "string" ? configuredEtag : weakEtag(body)
     headers.etag = etag
+
     if (ifNoneMatchMatches(request.headers["if-none-match"], etag)) {
       response.writeHead(304, { etag })
       response.end()
+
       return
     }
   }
+
   response.writeHead(statusCode, headers)
   response.end(JSON.stringify(body))
 }
@@ -52,11 +57,14 @@ export function requestUrl(request: IncomingMessage): URL {
 
 export function correlationId(request: IncomingMessage): string {
   const context = getRequestContext()
+
   if (context !== undefined) {
     return context.correlationId
   }
+
   const value = request.headers["x-correlation-id"]
   const callerValue = Array.isArray(value) ? value[0] : value
+
   return callerValue?.trim() || randomUUID()
 }
 
@@ -75,14 +83,17 @@ export function apiPage<T>(
 ): JsonRecord {
   const url = requestUrl(request)
   const nextCursor = page.nextCursor ?? null
+
   const next =
     nextCursor === null
       ? null
       : (() => {
           const nextUrl = new URL(url)
           nextUrl.searchParams.set("cursor", nextCursor)
+
           return `${nextUrl.pathname}${nextUrl.search}`
         })()
+
   return {
     data: page.items,
     links: { next, self: `${url.pathname}${url.search}` },
@@ -104,9 +115,11 @@ export function apiSearchPage<T>(
 ): JsonRecord {
   const response = apiPage(request, page, limit)
   const meta = response.meta
+
   if (typeof meta !== "object" || meta === null) {
     throw new Error("Page metadata is missing")
   }
+
   return { ...response, meta: { ...meta, ...search } }
 }
 
@@ -116,6 +129,7 @@ export function apiError(request: IncomingMessage, error: unknown): JsonRecord {
   const status = statusForError(category)
   const message = publicError instanceof LegislationError ? publicError.message : "The request could not be completed"
   const details = publicError instanceof LegislationError ? publicError.details : undefined
+
   return {
     error: {
       category,
@@ -130,6 +144,7 @@ export function apiError(request: IncomingMessage, error: unknown): JsonRecord {
 
 export function sendApiError(request: IncomingMessage, response: ServerResponse, error: unknown): void {
   const publicError = toPublicApiError(error)
+
   if (!(error instanceof LegislationError)) {
     apiLogger.error("API request failed", {
       correlationId: correlationId(request),
@@ -138,8 +153,10 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
       ...errorContext(error)
     })
   }
+
   const body = apiError(request, publicError)
   const status = body.status
+
   if (typeof status === "number" && status >= 500 && !request.aborted) {
     captureException(error, {
       tags: {
@@ -148,7 +165,9 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
       }
     })
   }
+
   const { status: _status, ...errorBody } = body
+
   if (
     publicError instanceof LegislationError &&
     publicError.category === "dependency_unavailable" &&
@@ -156,68 +175,87 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
   ) {
     response.setHeader("retry-after", "30")
   }
+
   sendApiJson(response, typeof status === "number" ? status : 500, errorBody)
 }
 
 export function queryInteger(url: URL, name: string, defaultValue: number, maximum = 100): number {
   const value = url.searchParams.get(name)
+
   if (value === null) {
     return defaultValue
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", `${name} must be a positive integer`)
   }
+
   const result = Number(value)
+
   if (!Number.isSafeInteger(result) || result < 1 || result > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum}`)
   }
+
   return result
 }
 
 export function queryOptionalString(url: URL, name: string): string | undefined {
   const value = url.searchParams.get(name)?.trim()
+
   if (value === undefined || value.length === 0) {
     return undefined
   }
+
   return value
 }
 
 export function queryOptionalBoolean(url: URL, name: string): boolean | undefined {
   const value = url.searchParams.get(name)
+
   if (value === null) {
     return undefined
   }
+
   if (value === "true") {
     return true
   }
+
   if (value === "false") {
     return false
   }
+
   throw new LegislationError("invalid_request", `${name} must be true or false`)
 }
 
 export function queryOptionalDate(url: URL, name: string): Date | undefined {
   const value = querySingleValue(url, name)
+
   if (value === undefined) {
     return undefined
   }
+
   return parseRfc3339Timestamp(value, name)
 }
 
 export function queryOptionalIsoDate(url: URL, name: string): string | undefined {
   const value = querySingleValue(url, name)
+
   return value === undefined ? undefined : parseIsoDate(value, name)
 }
 
 export function queryOptionalIsoDateOrRfc3339(url: URL, name: string): string | undefined {
   const value = querySingleValue(url, name)
+
   if (value === undefined) {
     return undefined
   }
+
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return parseIsoDate(value, name)
   }
+
   parseRfc3339Timestamp(value, name, "an ISO date or RFC 3339 timestamp")
+
   return value
 }
 
@@ -229,10 +267,12 @@ export function assertTemporalRange(
   if (from === undefined || to === undefined) {
     return
   }
+
   const fromIsIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(from)
   const toIsIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(to)
   const fromValue = fromIsIsoDate ? Date.parse(`${from}T00:00:00.000Z`) : Date.parse(from)
   const toValue = toIsIsoDate ? Date.parse(`${to}T00:00:00.000Z`) : Date.parse(to)
+
   if (fromValue > toValue) {
     throw new LegislationError("invalid_request", `${names.from} must not be after ${names.to}`)
   }
@@ -240,13 +280,16 @@ export function assertTemporalRange(
 
 function parseIsoDate(value: string, name: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+
   if (match === null) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
+
   const year = Number(match[1])
   const month = Number(match[2])
   const day = Number(match[3])
   const parsed = new Date(Date.UTC(year, month - 1, day))
+
   if (
     parsed.getUTCFullYear() !== year ||
     parsed.getUTCMonth() !== month - 1 ||
@@ -255,14 +298,17 @@ function parseIsoDate(value: string, name: string): string {
   ) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
+
   return value
 }
 
 function parseRfc3339Timestamp(value: string, name: string, expected = "an RFC 3339 timestamp"): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(value)
+
   if (match === null) {
     throw new LegislationError("invalid_request", `${name} must be ${expected}`)
   }
+
   const year = Number(match[1])
   const month = Number(match[2])
   const day = Number(match[3])
@@ -273,6 +319,7 @@ function parseRfc3339Timestamp(value: string, name: string, expected = "an RFC 3
   const offsetHours = offset === "Z" ? 0 : Number(offset.slice(1, 3))
   const offsetMinutes = offset === "Z" ? 0 : Number(offset.slice(4, 6))
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+
   if (
     month < 1 ||
     month > 12 ||
@@ -286,12 +333,16 @@ function parseRfc3339Timestamp(value: string, name: string, expected = "an RFC 3
   ) {
     throw new LegislationError("invalid_request", `${name} must be ${expected}`)
   }
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) {
     throw new LegislationError("invalid_request", `${name} must be ${expected}`)
   }
+
   const offsetSign = offset === "Z" || offset.startsWith("+") ? 1 : -1
   const local = new Date(date.getTime() + offsetSign * (offsetHours * 60 + offsetMinutes) * 60_000)
+
   if (
     local.getUTCFullYear() !== year ||
     local.getUTCMonth() !== month - 1 ||
@@ -302,22 +353,27 @@ function parseRfc3339Timestamp(value: string, name: string, expected = "an RFC 3
   ) {
     throw new LegislationError("invalid_request", `${name} must be ${expected}`)
   }
+
   return date
 }
 
 function querySingleValue(url: URL, name: string): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   return values[0]?.trim() ?? ""
 }
 
 export function assertAllowedQueryParameters(url: URL, allowed: readonly string[]): void {
   const allowedParameters = new Set(allowed)
+
   for (const name of url.searchParams.keys()) {
     if (!allowedParameters.has(name)) {
       throw new LegislationError("invalid_request", `Unsupported query parameter: ${name}`)
@@ -328,24 +384,31 @@ export function assertAllowedQueryParameters(url: URL, allowed: readonly string[
 export async function readJsonBody(request: IncomingMessage, maximumBytes = 1_048_576): Promise<JsonRecord> {
   const chunks: Buffer[] = []
   let bytes = 0
+
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     bytes += buffer.byteLength
+
     if (bytes > maximumBytes) {
       throw new LegislationError("payload_too_large", "Request body exceeds the allowed size")
     }
+
     chunks.push(buffer)
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       throw new LegislationError("invalid_request", "Request body must be a JSON object")
     }
+
     return value as JsonRecord
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw new LegislationError("invalid_request", "Request body must be valid JSON")
   }
 }
@@ -380,15 +443,19 @@ function weakEtag(body: unknown): string {
   // part of the semantic representation validator.
   const representation = JSON.stringify(body, (key, value: unknown) => (key === "correlationId" ? undefined : value))
   const digest = createHash("sha256").update(representation).digest("base64url")
+
   return `W/"${digest}"`
 }
 
 function ifNoneMatchMatches(header: string | string[] | undefined, etag: string): boolean {
   const value = Array.isArray(header) ? header.join(",") : header
+
   if (value === undefined) {
     return false
   }
+
   const normalizedEtag = normalizeEtag(etag)
+
   return value
     .split(",")
     .some((candidate) => candidate.trim() === "*" || normalizeEtag(candidate.trim()) === normalizedEtag)

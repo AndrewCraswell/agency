@@ -15,43 +15,54 @@ const command = new Command()
     "read the database URL from this environment variable instead of the local test database"
   )
   .parse()
+
 const options = command.opts<{ databaseEnv?: string }>()
 const state = stateContentScope.parse(command.args[0])
 const session = stateContentSession(state, command.args[1])
 const prefix = legislativeSessionId(state, session).replace("session:", "bill:") + ":%"
+
 const config = loadConfig({
   NODE_ENV: "test",
   DATABASE_URL: options.databaseEnv
     ? z.string().min(1).parse(process.env[options.databaseEnv])
     : "postgresql://legislation:legislation@127.0.0.1:55432/legislation_test"
 })
+
 const { pool } = createDatabase(config.database)
 const client = await pool.connect()
 const stored = z.object({ id: z.string(), input_hash: z.string().nullable(), dimensions: z.number().nullable() })
 const billRow = stored.extend({ title: z.string(), summary: z.string().nullable(), subjects: z.array(z.string()) })
 const sectionRow = stored.extend({ heading: z.string().nullable(), text: z.string() })
+
 try {
   await client.query("begin transaction isolation level repeatable read read only")
   await client.query("set local statement_timeout='30s'")
   const observed = await client.query("select transaction_timestamp() as observed_at")
   const scopeRows = await client.query("select id from legislation.bills where id like $1 order by id", [prefix])
+
   const scopedBillIds = z
     .array(z.object({ id: z.string() }))
     .parse(scopeRows.rows)
     .map((row) => row.id)
+
   const sectionScopes: string[][] = []
+
   for (let index = 0; index < scopedBillIds.length; index += 25) {
     sectionScopes.push(scopedBillIds.slice(index, index + 25))
   }
+
   const results = []
+
   for (const product of ["bill", "document-section"] as const) {
     const route = embeddingRouteFor(product)
     let scanned = 0
     let missing = 0
     let stale = 0
     const issueSample: string[] = []
+
     for (const scope of product === "bill" ? [prefix] : sectionScopes) {
       let cursor = ""
+
       for (;;) {
         // Only fixed internal query variants; all user scope and cursors are parameters.
         const query =
@@ -71,15 +82,20 @@ try {
            left join legislation.document_section_embeddings e
              on e.section_id=s.id and e.model=$3 and e.input_contract=$4
            order by s.id`
+
         const page = await client.query(query, [scope, cursor, route.model, route.embeddingInputContract])
+
         for (const value of page.rows) {
           const row = stored.parse(value)
+
           const expected =
             product === "bill"
               ? billEmbeddingInputHash(billRow.parse(value))
               : sectionEmbeddingInputHash(sectionRow.parse(value))
+
           scanned += 1
           cursor = row.id
+
           if (row.input_hash === null) {
             missing += 1
           } else if (row.input_hash.trim() !== expected || row.dimensions !== route.dimensions) {
@@ -87,17 +103,21 @@ try {
           } else {
             continue
           }
+
           if (issueSample.length < 20) {
             issueSample.push(row.id)
           }
         }
+
         if (page.rows.length < 500) {
           break
         }
       }
     }
+
     results.push({ product, scanned, missing, stale, issueSample })
   }
+
   await client.query("commit")
   const fresh = results.every((result) => result.scanned > 0 && result.missing === 0 && result.stale === 0)
   process.stdout.write(
@@ -117,6 +137,7 @@ try {
       2
     )}\n`
   )
+
   if (!fresh) {
     process.exitCode = 1
   }

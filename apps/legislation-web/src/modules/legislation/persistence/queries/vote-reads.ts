@@ -10,7 +10,9 @@ const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
 
 export type VoteOption = "absent" | "abstain" | "no" | "not-voting" | "other" | "paired" | "present" | "proxy" | "yes"
+
 export type VoteResult = "failed" | "other" | "passed"
+
 export type VoteSort = "held-asc" | "held-desc"
 
 export interface VoteListInput extends VoteDateRange {
@@ -42,11 +44,13 @@ export interface PersonVoteListInput extends VoteDateRange {
 }
 
 export type VoteRead = typeof votes.$inferSelect
+
 export type VotePositionRead = Readonly<{
   person: typeof people.$inferSelect | null
   position: typeof votePositions.$inferSelect
   vote: VoteRead
 }>
+
 export type PersonVotePositionRead = VotePositionRead & Readonly<{ bill: typeof bills.$inferSelect | null }>
 
 export interface Page<T> {
@@ -68,13 +72,16 @@ type VoteCursorScope = Readonly<{
 }>
 
 type VoteCursor = Readonly<{ heldAt: string; id: string; scope: VoteCursorScope; version: 1 }>
+
 type PositionCursorScope = Readonly<{ options: VoteOption[]; personId: string | null; voteId: string }>
+
 type PositionCursor = Readonly<{
   sourceIdentity: string
   sourceSequence: number
   scope: PositionCursorScope
   version: 1
 }>
+
 type PersonVoteCursorScope = Readonly<{
   from: string | null
   option: VoteOption | null
@@ -82,6 +89,7 @@ type PersonVoteCursorScope = Readonly<{
   personId: string
   to: string | null
 }>
+
 type PersonVoteCursor = Readonly<{
   heldAt: string
   sourceIdentity: string
@@ -97,6 +105,7 @@ export async function listVoteReads(database: LegislationDatabase, input: VoteLi
   const scope = voteScope(input)
   const cursor = decodeVoteCursor(input.cursor, scope)
   const heldPredicate = cursor === undefined ? undefined : voteAfter(cursor, scope.sort)
+
   const personPredicate =
     input.personId === undefined
       ? undefined
@@ -108,6 +117,7 @@ export async function listVoteReads(database: LegislationDatabase, input: VoteLi
               and(eq(votePositions.voteId, votes.id), eq(votePositions.personId, nonblank(input.personId, "personId")))
             )
         )
+
   const rows = await database
     .select({ vote: votes })
     .from(votes)
@@ -138,12 +148,14 @@ export async function listVoteReads(database: LegislationDatabase, input: VoteLi
     )
     .orderBy(...voteOrder(scope.sort))
     .limit(limit + 1)
+
   const items = rows.slice(0, limit).map((row) => row.vote)
   await assertVotePositionSequences(
     database,
     items.map((vote) => vote.id)
   )
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -157,10 +169,13 @@ export async function listVoteReads(database: LegislationDatabase, input: VoteLi
 export async function getVoteRead(database: LegislationDatabase, voteId: string): Promise<VoteRead> {
   const id = nonblank(voteId, "voteId")
   const row = (await database.select().from(votes).where(eq(votes.id, id)).limit(1))[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Vote ${id} was not found`)
   }
+
   assertCanonicalVotePersistence(row)
+
   return row
 }
 
@@ -173,6 +188,7 @@ export async function listVotePositionReads(
   const limit = limitOf(input.limit)
   const scope = positionScope(input)
   const cursor = decodePositionCursor(input.cursor, scope)
+
   const rows = await database
     .select({ person: people, position: votePositions, vote: votes })
     .from(votePositions)
@@ -198,8 +214,10 @@ export async function listVotePositionReads(
     )
     .orderBy(asc(votePositions.sourceSequence), asc(votePositions.sourceIdentity))
     .limit(limit + 1)
+
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -224,6 +242,7 @@ export async function listPersonVotePositionReads(
   validateVoteDateRange(input.from, input.to)
   const scope = personVoteScope(input)
   const cursor = decodePersonVoteCursor(input.cursor, scope)
+
   const rows = await database
     .select({ bill: bills, person: people, position: votePositions, vote: votes })
     .from(votePositions)
@@ -250,9 +269,11 @@ export async function listPersonVotePositionReads(
       asc(votePositions.sourceIdentity)
     )
     .limit(limit + 1)
+
   const items = rows.slice(0, limit)
   items.forEach((item) => assertVotePositionSequence(item.position))
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -286,14 +307,18 @@ export async function assertPersonExists(database: LegislationDatabase, personId
 function voteOrder(sort: VoteSort) {
   return sort === "held-asc" ? [asc(voteSortTimestamp()), asc(votes.id)] : [desc(voteSortTimestamp()), asc(votes.id)]
 }
+
 function voteAfter(cursor: VoteCursor, sort: VoteSort): SQL {
   const heldAt = new Date(cursor.heldAt)
+
   return sort === "held-asc"
     ? (or(gt(voteSortTimestamp(), heldAt), and(eq(voteSortTimestamp(), heldAt), gt(votes.id, cursor.id))) ?? sql`false`)
     : (or(lt(voteSortTimestamp(), heldAt), and(eq(voteSortTimestamp(), heldAt), gt(votes.id, cursor.id))) ?? sql`false`)
 }
+
 function personVoteAfter(cursor: PersonVoteCursor): SQL {
   const heldAt = new Date(cursor.heldAt)
+
   return (
     or(
       lt(voteSortTimestamp(), heldAt),
@@ -312,27 +337,37 @@ function personVoteAfter(cursor: PersonVoteCursor): SQL {
     ) ?? sql`false`
   )
 }
+
 function limitOf(value: number | undefined) {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
+
 function nonblank(value: string, name: string) {
   const normalized = value.trim()
+
   if (!normalized || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
+
 function requiredHeldAt(vote: VoteRead) {
   const anchor = voteSortInstant(vote)
+
   if (!(anchor instanceof Date) || Number.isNaN(anchor.valueOf())) {
     throw new LegislationError("unprocessable", "Vote date is incomplete")
   }
+
   return anchor.toISOString()
 }
+
 export function assertCanonicalVotePersistence(vote: Pick<VoteRead, "timelineComplete">): void {
   if (!vote.timelineComplete) {
     throw new LegislationError("unprocessable", "Vote canonical persistence is incomplete")
@@ -349,8 +384,10 @@ export function assertVotePositionSequence(
   ) {
     throw new LegislationError("unprocessable", "Vote position source sequence is incomplete")
   }
+
   return position.sourceSequence
 }
+
 function voteScope(input: VoteListInput): VoteCursorScope {
   return {
     billId: input.billId ?? null,
@@ -364,6 +401,7 @@ function voteScope(input: VoteListInput): VoteCursorScope {
     to: input.to ?? null
   }
 }
+
 function positionScope(input: VotePositionListInput): PositionCursorScope {
   return {
     options: [...(input.options ?? [])].sort(),
@@ -371,6 +409,7 @@ function positionScope(input: VotePositionListInput): PositionCursorScope {
     voteId: nonblank(input.voteId, "voteId")
   }
 }
+
 function personVoteScope(input: PersonVoteListInput): PersonVoteCursorScope {
   return {
     from: input.from ?? null,
@@ -380,23 +419,30 @@ function personVoteScope(input: PersonVoteListInput): PersonVoteCursorScope {
     to: input.to ?? null
   }
 }
+
 function encodeVoteCursor(value: Omit<VoteCursor, "version">) {
   return encode({ ...value, version: 1 })
 }
+
 function encodePositionCursor(value: Omit<PositionCursor, "version">) {
   return encode({ ...value, version: 1 })
 }
+
 function encodePersonVoteCursor(value: Omit<PersonVoteCursor, "version">) {
   return encode({ ...value, version: 1 })
 }
+
 function encode(value: unknown) {
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64url")
 }
+
 function decodeVoteCursor(value: string | undefined, scope: VoteCursorScope): VoteCursor | undefined {
   const parsed = decode(value, "vote pagination cursor")
+
   if (parsed === undefined) {
     return undefined
   }
+
   if (
     !record(parsed) ||
     parsed.version !== 1 ||
@@ -406,13 +452,17 @@ function decodeVoteCursor(value: string | undefined, scope: VoteCursorScope): Vo
   ) {
     throw invalid("vote pagination cursor")
   }
+
   return { heldAt: parsed.heldAt, id: parsed.id, scope, version: 1 }
 }
+
 function decodePositionCursor(value: string | undefined, scope: PositionCursorScope): PositionCursor | undefined {
   const parsed = decode(value, "vote position pagination cursor")
+
   if (parsed === undefined) {
     return undefined
   }
+
   if (
     !record(parsed) ||
     parsed.version !== 1 ||
@@ -422,13 +472,17 @@ function decodePositionCursor(value: string | undefined, scope: PositionCursorSc
   ) {
     throw invalid("vote position pagination cursor")
   }
+
   return { scope, sourceIdentity: parsed.sourceIdentity, sourceSequence: parsed.sourceSequence, version: 1 }
 }
+
 function decodePersonVoteCursor(value: string | undefined, scope: PersonVoteCursorScope): PersonVoteCursor | undefined {
   const parsed = decode(value, "person vote pagination cursor")
+
   if (parsed === undefined) {
     return undefined
   }
+
   if (
     !record(parsed) ||
     parsed.version !== 1 ||
@@ -440,6 +494,7 @@ function decodePersonVoteCursor(value: string | undefined, scope: PersonVoteCurs
   ) {
     throw invalid("person vote pagination cursor")
   }
+
   return {
     heldAt: parsed.heldAt,
     scope,
@@ -449,35 +504,44 @@ function decodePersonVoteCursor(value: string | undefined, scope: PersonVoteCurs
     version: 1
   }
 }
+
 function decode(value: string | undefined, label: string): unknown | undefined {
   if (value === undefined) {
     return undefined
   }
+
   try {
     return JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
   } catch {
     throw invalid(label)
   }
 }
+
 function invalid(label: string) {
   return new LegislationError("invalid_request", `Invalid ${label}`)
 }
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
+
 function text(value: unknown): value is string {
   return typeof value === "string" && value.length > 0
 }
+
 function nonnegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
+
 function sameScope(value: unknown, expected: object) {
   return record(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
+
 async function assertVotePositionSequences(database: LegislationDatabase, voteIds: readonly string[]): Promise<void> {
   if (voteIds.length === 0) {
     return
   }
+
   if (
     (
       await database

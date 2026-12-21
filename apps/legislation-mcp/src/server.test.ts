@@ -7,6 +7,7 @@ import { createMcpApplication } from "./application.js"
 import { close, createMcpServer, listen } from "./server.js"
 
 const keys = await generateKeyPair("RS256")
+
 const environment = {
   AUTH_MODE: "workos",
   WORKOS_ISSUER: "https://auth.example.test",
@@ -17,9 +18,11 @@ const environment = {
   WORKOS_API_M2M_CLIENT_ID: "api-client",
   WORKOS_API_M2M_CLIENT_SECRET: "fixture-secret"
 }
+
 const fetch: typeof globalThis.fetch = async (input, init) => {
   const incoming = new Request(input, init)
   const body = Buffer.from(await incoming.arrayBuffer())
+
   return await new Promise<Response>((resolve, reject) => {
     const request = httpRequest(
       new URL(incoming.url),
@@ -34,11 +37,15 @@ const fetch: typeof globalThis.fetch = async (input, init) => {
         response.on("error", reject)
         response.on("end", () => {
           const headers = new Headers()
+
           for (const [name, value] of Object.entries(response.headers)) {
             for (const item of Array.isArray(value) ? value : [value]) {
-              if (item !== undefined) headers.append(name, item)
+              if (item !== undefined) {
+                headers.append(name, item)
+              }
             }
           }
+
           resolve(
             new Response(chunks.length > 0 ? Buffer.concat(chunks) : null, {
               status: response.statusCode,
@@ -48,15 +55,19 @@ const fetch: typeof globalThis.fetch = async (input, init) => {
         })
       }
     )
+
     request.on("error", reject)
     request.end(body)
   })
 }
+
 const running: { server: Server; application: ReturnType<typeof createMcpApplication> }[] = []
+
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(running.splice(0).map(({ server, application }) => close(server, application)))
 })
+
 async function token(audience = environment.WORKOS_MCP_AUDIENCE) {
   return new SignJWT({ org_id: "org-reader" })
     .setProtectedHeader({ alg: "RS256" })
@@ -67,10 +78,13 @@ async function token(audience = environment.WORKOS_MCP_AUDIENCE) {
     .setExpirationTime("5m")
     .sign(keys.privateKey)
 }
+
 async function start() {
   const upstream = vi.fn<typeof fetch>(async (url) => {
-    if (String(url).endsWith("/oauth2/token"))
+    if (String(url).endsWith("/oauth2/token")) {
       return Response.json({ access_token: "api-token", token_type: "Bearer", expires_in: 3600 })
+    }
+
     return Response.json(
       {
         data: { id: "bill:us:119:hr:1" },
@@ -80,18 +94,21 @@ async function start() {
       { headers: { "x-correlation-id": "socket-test" } }
     )
   })
+
   const application = createMcpApplication(environment, { keys: { m2m: async () => keys.publicKey }, fetch: upstream })
   const server = createMcpServer(application)
   running.push({ server, application })
   await listen(server, 0, "127.0.0.1")
   const address = server.address()
   assert.ok(address && typeof address !== "string")
+
   return { server, application, upstream, origin: `http://127.0.0.1:${address.port}` }
 }
 
 describe("standalone Node MCP host", () => {
   it("serves no-store liveness, readiness and fixed metadata without upstream access", async () => {
     const { origin, upstream, application } = await start()
+
     for (const path of [
       "/health",
       "/ready",
@@ -101,12 +118,17 @@ describe("standalone Node MCP host", () => {
       const response = await fetch(`${origin}${path}`, {
         headers: { "x-correlation-id": "socket-test", "x-forwarded-host": "attacker.test" }
       })
+
       expect(response.status).toBe(200)
       expect(response.headers.get("cache-control")).toContain("no-store")
       expect(response.headers.get("x-correlation-id")).toBe("socket-test")
       const body = await response.json()
-      if (path.startsWith("/.well-known")) expect(body.resource).toBe(environment.WORKOS_MCP_AUDIENCE)
+
+      if (path.startsWith("/.well-known")) {
+        expect(body.resource).toBe(environment.WORKOS_MCP_AUDIENCE)
+      }
     }
+
     expect(upstream).not.toHaveBeenCalled()
     await application.close()
     expect((await fetch(`${origin}/ready`)).status).toBe(503)
@@ -114,52 +136,65 @@ describe("standalone Node MCP host", () => {
   })
   it("rejects anonymous and wrong-audience callers and never accepts forwarded Host", async () => {
     const { origin, upstream } = await start()
+
     const hostile = await fetch(`${origin}/mcp`, {
       method: "POST",
       headers: { "x-forwarded-host": "mcp.example.test" },
       body: "{}"
     })
+
     expect(hostile.status).toBe(403)
+
     for (const bearer of [undefined, await token(environment.WORKOS_API_AUDIENCE)]) {
       const response = await fetch(`${origin}/mcp`, {
         method: "POST",
         headers: { host: "mcp.example.test", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
         body: "{}"
       })
+
       expect(response.status).toBe(401)
       expect(response.headers.get("www-authenticate")).toContain(
         "https://mcp.example.test/.well-known/oauth-protected-resource/mcp"
       )
     }
+
     const originRejected = await fetch(`${origin}/mcp`, {
       method: "POST",
       headers: { host: "mcp.example.test", origin: "https://api.example.test" },
       body: "{}"
     })
+
     expect(originRejected.status).toBe(403)
     expect(upstream).not.toHaveBeenCalled()
   })
   it("keeps MCP POST-only and excludes API and relay routes", async () => {
     const { origin } = await start()
+
     for (const method of ["GET", "DELETE", "PUT", "OPTIONS"]) {
       const response = await fetch(`${origin}/mcp`, { method, headers: { host: "mcp.example.test" } })
       expect(response.status).toBe(405)
       expect(response.headers.get("allow")).toBe("POST")
     }
-    for (const path of ["/api/bills", "/internal/document-fetch"])
+
+    for (const path of ["/api/bills", "/internal/document-fetch"]) {
       expect((await fetch(`${origin}${path}`)).status).toBe(404)
+    }
+
     expect((await fetch(`${origin}/ready`, { method: "POST" })).status).toBe(405)
   })
   it("serves SDK clients over sockets using independent API credentials", async () => {
     const { origin, upstream } = await start()
     const incoming = await token()
+
     const transport = new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
       fetch,
       requestInit: {
         headers: { host: "mcp.example.test", authorization: `Bearer ${incoming}`, "x-correlation-id": "socket-test" }
       }
     })
+
     const client = new Client({ name: "socket-test", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } })
+
     try {
       await client.connect(transport)
       expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
@@ -186,6 +221,7 @@ describe("standalone Node MCP host", () => {
   it("bounds chunked bodies before the SDK adapter can buffer them", async () => {
     const { origin, upstream } = await start()
     const bearer = await token()
+
     const status = await new Promise<number | undefined>((resolve, reject) => {
       const request = httpRequest(
         `${origin}/mcp`,
@@ -198,11 +234,13 @@ describe("standalone Node MCP host", () => {
           response.on("end", () => resolve(response.statusCode))
         }
       )
+
       request.on("error", reject)
       request.write('"')
       request.write("x".repeat(1_048_577))
       request.end('"')
     })
+
     expect(status).toBe(413)
     expect(upstream).not.toHaveBeenCalled()
   })
@@ -213,6 +251,7 @@ describe("standalone Node MCP host", () => {
     vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) =>
       milliseconds === 10_000 ? AbortSignal.abort() : timeout(milliseconds)
     )
+
     const status = await new Promise<number | undefined>((resolve, reject) => {
       const request = httpRequest(
         `${origin}/mcp`,
@@ -228,9 +267,11 @@ describe("standalone Node MCP host", () => {
           })
         }
       )
+
       request.on("error", reject)
       request.write("{")
     })
+
     expect(status).toBe(408)
     expect(upstream).not.toHaveBeenCalled()
   })
@@ -245,6 +286,7 @@ describe("standalone Node MCP host", () => {
     const { server, application, origin, upstream } = await start()
     const bearer = await token()
     const received = new Promise<void>((resolve) => server.once("request", () => resolve()))
+
     const responseStatus = new Promise<number | undefined>((resolve, reject) => {
       const request = httpRequest(
         `${origin}/mcp`,
@@ -257,9 +299,11 @@ describe("standalone Node MCP host", () => {
           })
         }
       )
+
       request.on("error", reject)
       request.write("{")
     })
+
     await received
     await close(server, application)
     expect([408, 503]).toContain(await responseStatus)

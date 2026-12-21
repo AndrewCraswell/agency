@@ -32,6 +32,7 @@ const passingValidation: RefreshValidation = {
 
 function fixtures(validation = passingValidation) {
   const catalog = Object.values(refreshPolicy).flat()
+
   const source: RefreshStore = {
     catalog: vi.fn(async () => catalog),
     excludedFingerprints: vi.fn(async () => new Map()),
@@ -47,7 +48,9 @@ function fixtures(validation = passingValidation) {
     validate: vi.fn(async () => validation),
     terminateStaleTargetConnections: vi.fn(async () => undefined)
   }
+
   const fingerprints = new Map(refreshPolicy.exclude.map((table) => [table, `${table}-fixture`]))
+
   const target: RefreshStore = {
     ...source,
     catalog: vi.fn(async () => catalog),
@@ -66,10 +69,13 @@ function fixtures(validation = passingValidation) {
     validate: vi.fn(async () => validation),
     terminateStaleTargetConnections: vi.fn(async () => undefined)
   }
+
   const copyEngine: CopyEngine = {
     copy: vi.fn(async (request) => ({ engine: "bulk" as const, tables: request.tables, counts: {} }))
   }
+
   const maintenance: boolean[] = []
+
   const hooks: RefreshHooks = {
     acquireLock: vi.fn(async () => vi.fn(async () => undefined)),
     assertMigrationLeaseAvailable: vi.fn(async () => undefined),
@@ -78,6 +84,7 @@ function fixtures(validation = passingValidation) {
     }),
     alert: vi.fn(async () => undefined)
   }
+
   return { source, target, copyEngine, hooks, maintenance }
 }
 

@@ -5,16 +5,19 @@ import cronk from "./test-data/reviewed-cronk-source.json" with { type: "json" }
 import hughes from "./test-data/reviewed-hughes-source.json" with { type: "json" }
 
 const now = new Date("2026-09-14T00:00:00Z")
+
 const role = {
   type: "lower",
   jurisdiction: peopleSourceProfiles.ak.jurisdiction,
   district: "1",
   end_date: "2020-01-01"
 }
+
 const person = (id: string, roles: unknown[] = [role]) => ({
   path: `data/ak/retired/${id}.yml`,
   content: JSON.stringify({ id: `ocd-person/${id}`, name: id, roles })
 })
+
 const good = person("good")
 const prepare = (files: ReturnType<typeof person>[]) => preparePeopleRepositoryImport([], files, now, "ak")
 
@@ -49,6 +52,7 @@ describe("people quarantine boundary", () => {
   })
   it("quarantines every duplicate identity irrespective of order or malformed roles", () => {
     const duplicate = { ...person("bad", [{ ...role, end_date: "bad" }]), path: "data/ak/retired/duplicate.yml" }
+
     for (const files of [
       [good, person("bad"), duplicate],
       [duplicate, good, person("bad")]
@@ -64,6 +68,7 @@ describe("people quarantine boundary", () => {
       { path: "data/ak/retired/arbitrary-name.yml", content: hughes },
       { path: "data/ak/legislature/another-name.yml", content: cronk }
     ])
+
     expect(result.counts).toEqual({ people: 1, terms: 1 })
     expect(result.quarantine).toHaveLength(2)
     expect(result.quarantine.flatMap((entry) => entry.reasons)).toEqual(

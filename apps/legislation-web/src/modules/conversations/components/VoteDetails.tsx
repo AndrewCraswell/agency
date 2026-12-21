@@ -15,6 +15,7 @@ import * as shared from "./ConversationResponse.css"
 import * as styles from "./VoteDetails.css"
 
 type Selection = Readonly<{ resultId: string; recordId: string }>
+
 const positionLabels: Record<string, string> = {
   yes: "Yes",
   no: "No",
@@ -47,6 +48,7 @@ export function VoteDetails({
   const positionsSection = useRef<HTMLElement>(null)
   const shouldFocusPosition = useRef(false)
   const [requested, setRequested] = useState({ selection, attempt })
+
   if (selection && (selection !== requested.selection || attempt !== requested.attempt)) {
     setRequested({ selection, attempt })
     setIsLoading(true)
@@ -54,16 +56,20 @@ export function VoteDetails({
     setDetails(undefined)
     setPositionPage(0)
   }
+
   const load = useEffectEvent(loadVoteDetails)
   useEffect(() => {
     if (!selection) {
       return
     }
+
     const controller = new AbortController()
     const { resultId, recordId } = selection
+
     async function fetchDetails() {
       try {
         const next = await load(resultId, recordId, controller.signal)
+
         if (!controller.signal.aborted) {
           setDetails(next)
           setIsLoading(false)
@@ -81,7 +87,9 @@ export function VoteDetails({
         }
       }
     }
+
     void fetchDetails()
+
     return () => controller.abort()
   }, [selection, attempt])
   useEffect(() => {
@@ -97,13 +105,16 @@ export function VoteDetails({
   }, [positionPage])
   const positions = details?.positions.slice(positionPage * 25, (positionPage + 1) * 25) ?? []
   const total = details?.record.tallies.reduce((sum, tally) => sum + tally.value, 0) ?? 0
+
   function navigatePositions(nextPage: number) {
     if (!details || nextPage < 0 || nextPage * 25 >= details.positions.length) {
       return
     }
+
     shouldFocusPosition.current = true
     setPositionPage(nextPage)
   }
+
   return (
     <Sheet
       open={selection !== undefined}

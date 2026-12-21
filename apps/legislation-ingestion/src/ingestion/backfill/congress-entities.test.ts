@@ -7,11 +7,13 @@ import { executeCongressEntityRangeBackfill } from "./congress-entities.js"
 
 const config = loadConfig({ NODE_ENV: "test" })
 const { database, pool } = createDatabase(config.database)
+
 afterAll(async () => pool.end())
 
 describe("Congress entity range backfill", () => {
   it.each([118, 119])("refuses replacement when Congress %i has an empty collection", async (emptyCongress) => {
     const replaceEntitySnapshot = vi.fn<() => Promise<void>>()
+
     const runIngestionJob = vi.fn<typeof runIngestionJobType>(async (_database, input, execute) => ({
       ...(await execute("empty-range-test")),
       correlationId: input.correlationId,
@@ -20,6 +22,7 @@ describe("Congress entity range backfill", () => {
       source: input.source,
       status: "succeeded"
     }))
+
     const client = {
       async *members(congress: number) {
         yield congress === emptyCongress
@@ -28,6 +31,7 @@ describe("Congress entity range backfill", () => {
       },
       getMember: async () => ({ bioguideId: "M000001", currentMember: true, terms: [] })
     }
+
     await expect(
       executeCongressEntityRangeBackfill(
         { config, database, correlationId: "test", startCongress: 118, endCongress: 119 },
@@ -64,6 +68,7 @@ describe("Congress entity range backfill", () => {
         }
       ]
     })
+
     const getMember = vi.fn<(bioguideId: string) => Promise<unknown>>(async (bioguideId) => ({
       bioguideId,
       currentMember: true,
@@ -83,9 +88,11 @@ describe("Congress entity range backfill", () => {
         }
       ]
     }))
+
     const runIngestionJob = vi.fn<typeof runIngestionJobType>(async (_database, input, execute) => {
       expect(input).toMatchObject({ operation: "current-entities", scopeKey: "entities:all", source: "congress" })
       await execute("run-1")
+
       return {
         correlationId: input.correlationId,
         counts: createJobCounts(),
@@ -96,6 +103,7 @@ describe("Congress entity range backfill", () => {
         status: "succeeded" as const
       }
     })
+
     const replaceEntitySnapshot = vi.fn<() => Promise<void>>(async () => undefined)
 
     await executeCongressEntityRangeBackfill(

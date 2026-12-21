@@ -48,6 +48,7 @@ describe("jurisdiction organization repository", () => {
 
   it("uses fixed classifications for commissions and committees", async () => {
     const received: JurisdictionOrganizationListInput[] = []
+
     const repository = new JurisdictionOrganizationRepository({
       jurisdictionExists: async () => true,
       listJurisdictionOrganizations: async () => ({ items: [], truncated: false }),
@@ -58,6 +59,7 @@ describe("jurisdiction organization repository", () => {
           collection: classification === "commission" ? "commissions" : "committees",
           jurisdictionId
         } as JurisdictionOrganizationListInput)
+
         return { items: [], truncated: false }
       }
     })
@@ -90,10 +92,12 @@ describe("jurisdiction organization repository", () => {
 
   it("does not list when the jurisdiction parent is absent", async () => {
     let listed = false
+
     const repository = new JurisdictionOrganizationRepository({
       jurisdictionExists: async () => false,
       listJurisdictionOrganizations: async () => {
         listed = true
+
         return { items: [], truncated: false }
       },
       listJurisdictionOrganizationsByClassification: async () => ({ items: [], truncated: false })

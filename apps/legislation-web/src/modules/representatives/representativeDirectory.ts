@@ -30,16 +30,21 @@ export function createRepresentativeDirectoryReader(pool: pg.Pool): Representati
           .select({ id: jurisdictions.id, name: jurisdictions.name })
           .from(jurisdictions)
           .where(inArray(jurisdictions.id, [...jurisdictionIds]))
+
         const values = [...new Set(identifiers.map((identifier) => identifier.value))]
+
         if (!values.length) {
           return { jurisdictions: storedJurisdictions, profiles: [] }
         }
+
         const profileJoin = and(eq(personDetails.personId, people.id), eq(personDetails.provenanceComplete, true))
+
         const eligibility = and(
           eq(people.provenanceComplete, true),
           eq(people.isActive, true),
           inArray(people.jurisdictionId, [...jurisdictionIds])
         )
+
         const primary = await database
           .select({
             profile: profileSelection,
@@ -51,6 +56,7 @@ export function createRepresentativeDirectoryReader(pool: pg.Pool): Representati
           .innerJoin(personDetails, profileJoin)
           .where(and(eligibility, inArray(people.sourceId, values)))
           .limit(101)
+
         const external = await database
           .select({
             profile: profileSelection,
@@ -69,13 +75,16 @@ export function createRepresentativeDirectoryReader(pool: pg.Pool): Representati
             )
           )
           .limit(101)
+
         if (primary.length > 100 || external.length > 100) {
           throw new LegislationError(
             "dependency_unavailable",
             "Representative identity matches exceeded the safe limit."
           )
         }
+
         const profiles: ProfileMatch[] = []
+
         for (const row of [
           ...primary.map(({ provider, ...row }) => ({
             ...row,
@@ -84,6 +93,7 @@ export function createRepresentativeDirectoryReader(pool: pg.Pool): Representati
           ...external
         ]) {
           const identifier = findIdentifier(identifiers, row.scheme, row.value)
+
           if (identifier && row.jurisdictionId) {
             profiles.push({
               identifier,
@@ -92,6 +102,7 @@ export function createRepresentativeDirectoryReader(pool: pg.Pool): Representati
             })
           }
         }
+
         return { jurisdictions: storedJurisdictions, profiles }
       },
       signal
@@ -106,5 +117,6 @@ function identifierScheme(provider: string | null) {
   if (provider === "congress") {
     return "bioguide"
   }
+
   return provider === "openstates" ? "openstates" : null
 }

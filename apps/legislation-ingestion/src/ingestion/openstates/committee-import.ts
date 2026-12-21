@@ -17,19 +17,24 @@ export function prepareCommitteeRepositoryImport(
   revision: string = peopleSourceProfiles[state].revision,
   officialInventory?: ReturnType<typeof parseWashingtonCommitteeInventory>
 ) {
-  if (officialInventory && (state !== "wa" || officialInventory.biennium !== scraperBillProfiles.wa.biennium))
+  if (officialInventory && (state !== "wa" || officialInventory.biennium !== scraperBillProfiles.wa.biennium)) {
     throw new Error("Committee inventory does not match reviewed jurisdiction/session")
+  }
+
   const people = preparePeopleRepositoryImport(currentFiles, historyFiles, retrievedAt, state, revision)
+
   const inventory = inventoryCommitteeHistory(
     currentFiles.filter((file) => file.path.includes("/committees/")),
     revision,
     retrievedAt.toISOString(),
     state
   )
+
   const plan = planCommitteeDependencies(
     inventory,
     people.snapshot?.people.flatMap((person) => (person.sourceId ? [person.sourceId] : [])) ?? []
   )
+
   const normalized = normalizeOpenStatesCommittees(
     plan.identityEligible.map((committee) => ({
       id: committee.committeeId,
@@ -50,9 +55,11 @@ export function prepareCommitteeRepositoryImport(
     })),
     { jurisdictionCode: state, retrievedAt }
   )
+
   const observations = new Map(plan.identityEligible.map((committee) => [committee.committeeId, committee]))
   const completeRosterIds = new Set(plan.eligible.map((committee) => committee.committeeId))
   const detectedAt = retrievedAt.toISOString().slice(0, 10)
+
   const result = {
     plan,
     snapshot: {
@@ -75,9 +82,11 @@ export function prepareCommitteeRepositoryImport(
       }))
     }
   }
+
   if (officialInventory) {
     result.snapshot.organizations = bindCommitteeInventory(result.snapshot.organizations, officialInventory.entries)
   }
+
   return result
 }
 
@@ -99,9 +108,11 @@ export async function importCommitteeRepository(
     revision,
     officialInventory
   )
+
   if (result.plan.identityEligible.length === 0) {
     return { status: "held" as const, plan: result.plan }
   }
+
   await persist(database, `jurisdiction:${state}`, result.snapshot, {
     replacePeople: false,
     enforceObservationOrder: true,
@@ -127,5 +138,6 @@ export async function importCommitteeRepository(
       }
     }
   })
+
   return { status: "observations_imported" as const, plan: result.plan }
 }

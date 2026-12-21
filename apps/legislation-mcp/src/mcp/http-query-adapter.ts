@@ -26,6 +26,7 @@ const votePositionSchema = z.looseObject({
   type: z.literal("vote-position"),
   voteId: z.string().min(1)
 })
+
 const voteDetailSchema = z.looseObject({
   id: z.string().min(1),
   type: z.literal("vote"),
@@ -53,36 +54,45 @@ export type McpHttpQueryAdapterOptions = Readonly<{
  */
 export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): LegislationQueryApi {
   const legalText = options.legalText
+
   const allowed = new Set(
     z
       .array(z.string().min(1).max(256))
       .max(1000)
       .parse(legalText?.allowedOrganizationIds ?? [])
   )
+
   const canReadLegalText = () => {
     const identity = getRequestContext()?.identity
+
     return !!identity?.userId && !!identity.organizationId && allowed.has(identity.organizationId)
   }
+
   const api = new LegislationApiClient({
     baseUrl: options.apiBaseUrl,
     bearerToken: options.getApiAccessToken,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs })
   })
+
   async function legalRequestOptions() {
     if (!canReadLegalText()) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const bearerToken = await legalText?.getApiAccessToken()
+
     if (!bearerToken) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     return { ...requestOptions(), bearerToken }
   }
 
   function voteRequestOptions(): ApiRequestOptions {
     const request = requestOptions()
     const deadline = AbortSignal.timeout(options.timeoutMs ?? 30_000)
+
     return {
       ...request,
       signal: request.signal === undefined ? deadline : AbortSignal.any([request.signal, deadline])
@@ -91,16 +101,21 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
 
   async function completeVotePositions(data: unknown, request: ApiRequestOptions, expectedId?: string) {
     const parsed = voteDetailSchema.safeParse(data)
+
     if (!parsed.success) {
       throw new LegislationApiProtocolError("The API returned an invalid vote detail")
     }
+
     const vote = parsed.data
+
     if (expectedId !== undefined && vote.id !== expectedId) {
       throw new LegislationApiProtocolError("The API returned a different vote")
     }
+
     const positions: z.infer<typeof votePositionSchema>[] = []
     const positionIds = new Set<string>()
     const cursors = new Set<string>()
+
     function appendPage(items: z.infer<typeof votePositionSchema>[], page: typeof vote.positionsPageInfo) {
       if (
         page.truncated !== (page.nextCursor !== null) ||
@@ -109,29 +124,37 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
       ) {
         throw new LegislationApiProtocolError("The API returned inconsistent vote position pagination")
       }
+
       for (const position of items) {
         if (position.voteId !== vote.id || positionIds.has(position.id)) {
           throw new LegislationApiProtocolError("The API returned mismatched or duplicate vote positions")
         }
+
         positionIds.add(position.id)
         positions.push(position)
       }
     }
+
     appendPage(vote.positions, vote.positionsPageInfo)
     let cursor = vote.positionsPageInfo.nextCursor
+
     while (cursor !== null) {
       if (cursors.has(cursor)) {
         throw new LegislationApiProtocolError("The API repeated a vote position cursor")
       }
+
       cursors.add(cursor)
       const page = await api.listVotePositions(vote.id, { cursor, limit: 100 }, request)
       const parsedPositions = z.array(votePositionSchema).safeParse(page.data)
+
       if (!parsedPositions.success) {
         throw new LegislationApiProtocolError("The API returned invalid vote positions")
       }
+
       appendPage(parsedPositions.data, page.meta)
       cursor = page.meta.nextCursor
     }
+
     return {
       ...vote,
       positions,
@@ -160,9 +183,15 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
       if (personId && organizationId) {
         throw new LegislationError("invalid_request", "Select one person or organization for membership lookup")
       }
-      if (personId) return pageData(await api.listPersonMemberships(personId, query(input), requestOptions()))
-      if (organizationId)
+
+      if (personId) {
+        return pageData(await api.listPersonMemberships(personId, query(input), requestOptions()))
+      }
+
+      if (organizationId) {
         return pageData(await api.listOrganizationMembers(organizationId, query(input), requestOptions()))
+      }
+
       throw new LegislationError("invalid_request", "Select a person or organization for membership lookup")
     },
     getSponsoredBills: async ({ id, ...input }) =>
@@ -193,20 +222,26 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
             if (!canReadLegalText()) {
               throw new LegislationError("forbidden", "Access denied")
             }
+
             const bearerToken = await legalText.getApiAccessToken()
+
             if (!bearerToken) {
               throw new LegislationError("forbidden", "Access denied")
             }
+
             return api.listLegalCodes(input, { ...requestOptions(), bearerToken })
           },
           getLegalText: async ({ versionId, ...input }) => {
             if (!canReadLegalText()) {
               throw new LegislationError("forbidden", "Access denied")
             }
+
             const bearerToken = await legalText.getApiAccessToken()
+
             if (!bearerToken) {
               throw new LegislationError("forbidden", "Access denied")
             }
+
             return api.getLegalText(versionId, input, { ...requestOptions(), bearerToken })
           },
           listLegalPassages: async ({ versionId, ...input }) =>
@@ -216,9 +251,11 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
         }),
     compareBillVersions: async ({ billId, documentIds, cursor, limit }) => {
       const [leftDocumentId, rightDocumentId] = documentIds
+
       if (leftDocumentId === undefined || rightDocumentId === undefined) {
         throw new LegislationError("invalid_request", "Exactly two document IDs are required")
       }
+
       return resourceData(
         await api.compareBillVersions(billId, leftDocumentId, rightDocumentId, requestOptions(), { cursor, limit })
       )
@@ -237,17 +274,21 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
       const request = voteRequestOptions()
       const page = await api.getBillVotes(billId, query(input), request)
       const items = []
+
       for (const vote of page.data) {
         items.push(await completeVotePositions(vote, request))
       }
+
       return { ...pageData(page), items }
     },
     getBillText: async ({ id, ...input }) => {
       const page = await api.getBillText(id, query(input), requestOptions())
+
       return { billId: id, ...pageData(page), sections: page.data }
     },
     getBillTimeline: async ({ id, ...input }) => {
       const page = await api.getBillTimeline(id, query(input), requestOptions())
+
       return {
         billId: id,
         events: page.data,
@@ -262,10 +303,13 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
     getSupportingMaterial: async ({ id, ...input }) => {
       const detail = resourceData(await api.getSupportingMaterial(id, undefined, requestOptions()))
       const linkState = z.object({ linksTruncated: z.boolean() }).safeParse(detail)
+
       if (!linkState.success) {
         throw new LegislationApiProtocolError("The API returned invalid material link pagination")
       }
+
       const sections = await api.listSupportingMaterialSections(id, query(input), requestOptions())
+
       return {
         material: detail,
         linksTruncated: linkState.data.linksTruncated,
@@ -276,6 +320,7 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
     },
     getVote: async ({ id }) => {
       const request = voteRequestOptions()
+
       return completeVotePositions((await api.getVote(id, request)).data, request, id)
     },
     searchAmendments: async (input) => {
@@ -283,8 +328,10 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
         if (input.mode !== undefined && input.mode !== "lexical") {
           throw new LegislationError("invalid_request", "A query is required for semantic or hybrid amendment search")
         }
+
         return pageData(await api.listAmendments(amendmentListQuery(input), requestOptions()))
       }
+
       return searchData(await api.searchAmendments(amendmentSearchBody(input), requestOptions()))
     },
     searchBills: async (input) => searchData(await api.searchBills(body(input), requestOptions())),
@@ -305,8 +352,10 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
             "A query is required for semantic or hybrid supporting-material search"
           )
         }
+
         return pageData(await api.listSupportingMaterials(supportingMaterialListQuery(input), requestOptions()))
       }
+
       return searchData(await api.searchSupportingMaterials(supportingMaterialSearchBody(input), requestOptions()))
     },
     searchVotes: async (input) => pageData(await api.listVotes(query(input), requestOptions()))
@@ -328,6 +377,7 @@ function withApiErrors(adapter: LegislationQueryApi): LegislationQueryApi {
   const listLegalEditions = adapter.listLegalEditions
   const listLegalProvisions = adapter.listLegalProvisions
   const getLegalProvision = adapter.getLegalProvision
+
   return {
     ...adapter,
     ...(getLegalCode === undefined ? {} : { getLegalCode: async (input) => await apiCall(() => getLegalCode(input)) }),
@@ -404,6 +454,7 @@ async function apiCall<T>(operation: () => Promise<T>): Promise<T> {
     if (error instanceof LegislationError) {
       throw error
     }
+
     if (error instanceof LegislationApiError) {
       throw new LegislationError(error.category, error.message, {
         cause: error,
@@ -415,18 +466,21 @@ async function apiCall<T>(operation: () => Promise<T>): Promise<T> {
         }
       })
     }
+
     if (error instanceof LegislationApiTimeoutError || error instanceof LegislationApiAbortError) {
       throw new LegislationError("dependency_unavailable", error.message, {
         cause: error,
         details: { retryable: true }
       })
     }
+
     if (error instanceof LegislationApiProtocolError) {
       throw new LegislationError("dependency_unavailable", error.message, {
         cause: error,
         details: { retryable: false }
       })
     }
+
     throw error
   }
 }
@@ -434,6 +488,7 @@ async function apiCall<T>(operation: () => Promise<T>): Promise<T> {
 function requestOptions() {
   const correlationId = getRequestContext()?.correlationId
   const signal = requestSignals.getStore()
+
   return {
     ...(correlationId === undefined ? {} : { correlationId }),
     ...(signal === undefined ? {} : { signal })
@@ -462,23 +517,29 @@ function searchData(response: SearchPageResponse) {
 
 function query(input: object, names: Readonly<Record<string, string>> = {}): Query {
   const result: Record<string, QueryValue> = {}
+
   for (const [name, value] of Object.entries(input)) {
     const queryValue = toQueryValue(value)
+
     if (queryValue !== undefined) {
       result[names[name] ?? name] = queryValue
     }
   }
+
   return result
 }
 
 function body(input: object, names: Readonly<Record<string, string>> = {}): Record<string, unknown> {
   const result: Record<string, unknown> = {}
+
   for (const [name, value] of Object.entries(input)) {
     const jsonValue = toJsonValue(value)
+
     if (jsonValue !== undefined) {
       result[names[name] ?? name] = jsonValue
     }
   }
+
   return result
 }
 
@@ -515,12 +576,15 @@ function passageSearchBody(input: object): ApiRequestBody {
 
 function bodyWithArrayFields(input: object, names: Readonly<Record<string, string>>): ApiRequestBody {
   const result = body(input, names)
+
   for (const target of Object.values(names)) {
     const value = result[target]
+
     if (value !== undefined) {
       result[target] = [value]
     }
   }
+
   return result
 }
 
@@ -532,15 +596,19 @@ function toQueryValue(value: unknown): QueryValue {
   if (value === undefined || value === null) {
     return undefined
   }
+
   if (value instanceof Date) {
     return value.toISOString()
   }
+
   if (typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
     return value
   }
+
   if (Array.isArray(value) && value.every(isQueryScalar)) {
     return value
   }
+
   throw new TypeError("MCP query input contains a value that cannot be represented in an API query string")
 }
 
@@ -548,12 +616,15 @@ function toJsonValue(value: unknown): unknown {
   if (value === undefined) {
     return undefined
   }
+
   if (value instanceof Date) {
     return value.toISOString()
   }
+
   if (Array.isArray(value)) {
     return value.map(toJsonValue)
   }
+
   return value
 }
 

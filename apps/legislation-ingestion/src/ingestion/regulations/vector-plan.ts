@@ -14,6 +14,7 @@ import { registerLegalEmbeddingGenerationInTransaction } from "./vector-storage.
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const modelSchema = z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"])
+
 export const legalEmbeddingPlanSchema = z.strictObject({
   contract: z.literal("legal-embedding-plan-2026-09-17"),
   passageGenerationId: hash,
@@ -30,6 +31,7 @@ export const legalEmbeddingPlanSchema = z.strictObject({
   shardCount: z.literal(16),
   planHash: hash
 })
+
 export type LegalEmbeddingPlan = z.infer<typeof legalEmbeddingPlanSchema>
 
 export function validateLegalEmbeddingPlan(input: unknown): LegalEmbeddingPlan {
@@ -41,11 +43,13 @@ export function validateLegalEmbeddingPlan(input: unknown): LegalEmbeddingPlan {
     plan.dimensions === route.dimensions && plan.inputContract === route.embeddingInputContract,
     "legal_embedding_plan_route_mismatch"
   )
+
   return plan
 }
 
 async function transaction<T>(pool: pg.Pool, readOnly: boolean, action: (client: pg.PoolClient) => Promise<T>) {
   const client = await pool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -57,6 +61,7 @@ async function transaction<T>(pool: pg.Pool, readOnly: boolean, action: (client:
     await client.query("SET LOCAL statement_timeout='60s'")
     const result = await action(client)
     await client.query("COMMIT")
+
     return result
   } catch (error) {
     await client.query("ROLLBACK")
@@ -73,6 +78,7 @@ async function buildLegalEmbeddingPlan(
   tokenizer: { count: (text: string) => number | Promise<number>; id: string }
 ): Promise<LegalEmbeddingPlan> {
   const route = regulatoryEmbeddingRouteForModel(model)
+
   const generation = (
     await client.query<{ metadata: Record<string, unknown> }>(
       `SELECT g.metadata FROM legislation.legal_search_generations g
@@ -85,7 +91,9 @@ async function buildLegalEmbeddingPlan(
       [passageGenerationId]
     )
   ).rows[0]
+
   invariant(generation, "legal_embedding_search_membership_unavailable")
+
   const metadata = z
     .object({
       manifest_hash: hash,
@@ -95,6 +103,7 @@ async function buildLegalEmbeddingPlan(
     })
     .passthrough()
     .parse(generation.metadata)
+
   invariant(metadata.tokenizer_id === tokenizer.id, "legal_embedding_tokenizer_mismatch")
   const inventory = createHash("sha256")
   inventory.update("[")
@@ -102,6 +111,7 @@ async function buildLegalEmbeddingPlan(
   let count = 0
   let expectedTokens = 0
   let expectedInputBytes = 0
+
   while (true) {
     const page = await client.query<{
       id: string
@@ -113,7 +123,11 @@ async function buildLegalEmbeddingPlan(
         FROM legislation.legal_search_passages WHERE generation_id=$1 AND id>$2 ORDER BY id LIMIT 1000`,
       [passageGenerationId, afterId]
     )
-    if (page.rows.length === 0) break
+
+    if (page.rows.length === 0) {
+      break
+    }
+
     for (const row of page.rows) {
       const id = hash.parse(row.id)
       const inputHash = hash.parse(row.input_hash)
@@ -129,8 +143,10 @@ async function buildLegalEmbeddingPlan(
       afterId = id
     }
   }
+
   inventory.update("]")
   invariant(count === metadata.passage_count, "legal_embedding_passage_inventory_mismatch")
+
   const identity = {
     contract: "legal-embedding-plan-2026-09-17" as const,
     passageGenerationId,
@@ -146,6 +162,7 @@ async function buildLegalEmbeddingPlan(
     inputInventoryHash: inventory.digest("hex"),
     shardCount: 16 as const
   }
+
   return validateLegalEmbeddingPlan({ ...identity, planHash: digest(JSON.stringify(identity)) })
 }
 
@@ -158,6 +175,7 @@ export async function planLegalEmbeddingGeneration(
   const passageGenerationId = hash.parse(passageGenerationIdInput)
   const model = modelSchema.parse(modelInput)
   const tokenizer = await embeddingTokenizer(model)
+
   return transaction(pool, true, async (client) => {
     return buildLegalEmbeddingPlan(client, passageGenerationId, model, tokenizer)
   })
@@ -167,10 +185,12 @@ export async function planLegalEmbeddingGeneration(
 export async function registerLegalEmbeddingPlan(pool: pg.Pool, input: unknown) {
   const plan = validateLegalEmbeddingPlan(input)
   const tokenizer = await embeddingTokenizer(plan.model)
+
   return transaction(pool, false, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [plan.passageGenerationId])
     const current = await buildLegalEmbeddingPlan(client, plan.passageGenerationId, plan.model, tokenizer)
     invariant(isDeepStrictEqual(current, plan), "legal_embedding_plan_changed")
+
     return registerLegalEmbeddingGenerationInTransaction(client, {
       passageGenerationId: plan.passageGenerationId,
       model: plan.model,

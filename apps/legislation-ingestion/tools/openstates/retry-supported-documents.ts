@@ -14,15 +14,19 @@ const options = new Command()
   .option("--apply", "requeue successfully extracted, unchanged records")
   .parse()
   .opts<{ state: string; session: string; databaseEnv: string; limit: string; category: string; apply?: boolean }>()
+
 const state = z.enum(["ak", "nc"]).parse(options.state)
+
 const session = z
   .string()
   .regex(/^[A-Za-z0-9-]+$/)
   .parse(options.session)
+
 const limit = z.coerce.number().int().min(1).max(100).parse(options.limit)
 const category = z.enum(["unsupported-format", "malformed-document", "download-transient"]).parse(options.category)
 const previousStatus = category === "download-transient" ? "failed" : "unsupported"
 const pool = new pg.Pool({ connectionString: z.string().min(1).parse(process.env[options.databaseEnv]) })
+
 const rowSchema = z.object({
   id: z.string(),
   source_url: z.string(),
@@ -30,9 +34,11 @@ const rowSchema = z.object({
   processing_error: z.string().nullable(),
   updated_at: z.string()
 })
+
 try {
   const client = await pool.connect()
   let rows: z.infer<typeof rowSchema>[]
+
   try {
     await client.query("begin read only")
     await client.query("set local statement_timeout='15s'")
@@ -50,16 +56,21 @@ try {
     await client.query("rollback")
     client.release()
   }
+
   for (const row of rows) {
     let supported = false
+
     try {
       const downloaded = await downloadDocument(row.source_url, { allowHttp: true })
       const sourceSha256 = createHash("sha256").update(downloaded.bytes).digest("hex")
+
       if (row.content_hash !== null && row.content_hash !== sourceSha256) {
         throw new Error("Publisher bytes changed; requires source revision review")
       }
+
       let characters: number | null = null
       let requiresOcr = false
+
       try {
         const extracted = await extractDocument(row.id, downloaded.bytes, downloaded.contentType)
         characters = extracted.text.length
@@ -67,15 +78,20 @@ try {
         if (!(error instanceof DocumentExtractionError) || error.category !== "ocr-required") {
           throw error
         }
+
         requiresOcr = true
       }
+
       supported = true
       let requeued = false
+
       if (options.apply) {
         const writer = await pool.connect()
+
         try {
           await writer.query("begin")
           await writer.query("set local statement_timeout='15s'")
+
           const result = await writer.query(
             `update legislation.bill_documents set processing_status='pending',processing_attempts=0,
              processing_error=null,processing_error_category=null,next_attempt_at=null,updated_at=now()
@@ -84,10 +100,13 @@ try {
                and processing_error_category=$6 returning id`,
             [row.id, row.source_url, row.updated_at, row.content_hash, row.processing_error, category, previousStatus]
           )
+
           requeued = result.rowCount === 1
+
           if (!requeued) {
             throw new Error("Document changed during validation; no retry was queued")
           }
+
           await writer.query("commit")
         } catch (error) {
           await writer.query("rollback")
@@ -96,6 +115,7 @@ try {
           writer.release()
         }
       }
+
       process.stdout.write(
         JSON.stringify({
           id: row.id,
@@ -111,6 +131,7 @@ try {
       if (!(error instanceof DocumentExtractionError)) {
         process.exitCode = 1
       }
+
       process.stdout.write(
         JSON.stringify({
           id: row.id,

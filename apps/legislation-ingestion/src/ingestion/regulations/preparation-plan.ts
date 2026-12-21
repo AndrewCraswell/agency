@@ -18,33 +18,43 @@ const manifestAdmissionSchema = z.strictObject({
     .min(1)
     .max(1000)
 })
+
 const preparationPlanObjectSchema = preparationDispatchSchema.omit({ scope: true }).extend({
   source: z.enum(["ecfr", "govinfo-cfr", "govinfo-fr"]),
   publishedBefore: z.iso.datetime({ offset: true }),
   pendingOnly: z.boolean().default(false),
   manifestAdmission: manifestAdmissionSchema
 })
+
 type PreparationPlanConstraint = Pick<
   z.output<typeof preparationPlanObjectSchema>,
   "source" | "model" | "manifestAdmission"
 >
+
 function validatePreparationPlan(value: PreparationPlanConstraint, context: z.RefinementCtx) {
   const expectedKind = value.source === "govinfo-fr" ? "publication" : "edition"
+
   if (value.manifestAdmission.scopeKind !== expectedKind) {
     context.addIssue({ code: "custom", path: ["manifestAdmission", "scopeKind"], message: "Scope kind mismatch" })
   }
+
   if (value.manifestAdmission.model !== value.model) {
     context.addIssue({ code: "custom", path: ["manifestAdmission", "model"], message: "Model mismatch" })
   }
+
   const ids = value.manifestAdmission.partitions.map(({ ownerId }) => ownerId)
+
   if (new Set(ids).size !== ids.length) {
     context.addIssue({ code: "custom", path: ["manifestAdmission", "partitions"], message: "Duplicate owner" })
   }
 }
+
 export const preparationPlanSchema = preparationPlanObjectSchema.superRefine(validatePreparationPlan)
+
 export const preparationAdmissionPlanSchema = preparationPlanObjectSchema
   .extend({ pendingOnly: z.literal(true) })
   .superRefine(validatePreparationPlan)
+
 export const preparationPlanParametersSchema = preparationPlanObjectSchema
   .omit({ waveId: true })
   .superRefine(validatePreparationPlan)
@@ -53,6 +63,7 @@ export const preparationPlanParametersSchema = preparationPlanObjectSchema
 export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
   const input = preparationPlanSchema.parse(value)
   const { waveId, ...parameters } = input
+
   const request = {
     ...parameters,
     publishedBefore: new Date(parameters.publishedBefore).toISOString(),
@@ -63,9 +74,11 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       )
     }
   }
+
   const requestHash = digest(JSON.stringify(request))
   const kind = request.source === "govinfo-fr" ? "publication" : "edition"
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -74,6 +87,7 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       !isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
       "legal_preparation_wrong_database"
     )
+
     const registered = await client.query(
       `INSERT INTO legislation.legal_preparation_plans(wave_id,request_hash,parameters)
       SELECT $1,$2,$3::jsonb WHERE $4::timestamptz<=transaction_timestamp()
@@ -81,7 +95,9 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       WHERE legislation.legal_preparation_plans.request_hash=EXCLUDED.request_hash RETURNING wave_id`,
       [waveId, requestHash, JSON.stringify(request), request.publishedBefore]
     )
+
     invariant(registered.rows.length === 1, "legal_preparation_plan_changed_or_future_cutoff")
+
     const state = z
       .object({ after_id: z.uuid().nullable(), exhausted: z.boolean(), selected_count: z.int().nonnegative() })
       .parse(
@@ -92,6 +108,7 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
           )
         ).rows[0]
       )
+
     const rows = state.exhausted
       ? []
       : z.array(z.object({ id: z.uuid() })).parse(
@@ -129,9 +146,11 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
             )
           ).rows
         )
+
     const expectedRows = request.manifestAdmission.partitions
       .slice(state.selected_count, state.selected_count + 11)
       .map(({ ownerId }) => ownerId)
+
     invariant(
       isDeepStrictEqual(
         rows.map(({ id }) => id),
@@ -140,11 +159,14 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       "legal_preparation_manifest_inventory_changed"
     )
     const page = rows.slice(0, 10)
+
     // Validate the complete page before registering anything; revocation also rolls back the checkpoint.
     for (const row of page) {
       await requireLegalPreparationRights(client, { kind, id: row.id })
     }
+
     const dispatches = []
+
     for (const row of page) {
       dispatches.push(
         await registerLegalPreparationDispatch(client, {
@@ -156,6 +178,7 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
         })
       )
     }
+
     const afterId = page.at(-1)?.id ?? state.after_id
     const exhausted = rows.length <= 10
     const selectedCount = state.selected_count + page.length
@@ -171,6 +194,7 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       [waveId, afterId, exhausted, selectedCount]
     )
     await client.query("COMMIT")
+
     return {
       waveId,
       planned: page.length,

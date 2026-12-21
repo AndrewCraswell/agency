@@ -343,9 +343,11 @@ const personDetailRead: PersonDetailRead = {
 describe("CanonicalResourceBatchRepository", () => {
   it("dispatches the requested type and preserves the exact resource ID", async () => {
     const received: string[] = []
+
     const repository = createResourceBatchReadRepository({
       jurisdiction: async (id) => {
         received.push(id)
+
         return jurisdiction
       }
     })
@@ -366,6 +368,7 @@ describe("CanonicalResourceBatchRepository", () => {
   it("preserves not-found and forbidden errors from canonical resolvers", async () => {
     const notFound = new LegislationError("not_found", "Jurisdiction was not found")
     const forbidden = new LegislationError("forbidden", "Jurisdiction is not visible")
+
     const repository = createResourceBatchReadRepository({
       jurisdiction: async () => {
         throw notFound
@@ -381,17 +384,20 @@ describe("CanonicalResourceBatchRepository", () => {
 
   it("composes existing document and supporting-material detail reads", async () => {
     const received: string[] = []
+
     const repository = createResourceBatchReadRepositoryFromCanonicalReads({
       apiBaseUrl: "https://api.example.test",
       coreReadApi: {
         getSupportingMaterial: async ({ id }) => {
           received.push(`supporting-material:${id}`)
+
           return { material: supportingMaterialRead }
         }
       },
       documentReadApi: {
         getDocumentDetail: async (id) => {
           received.push(`document:${id}`)
+
           return documentRead
         }
       }
@@ -426,10 +432,12 @@ describe("CanonicalResourceBatchRepository", () => {
       supportingMaterial: [] as unknown[],
       vote: [] as Array<readonly [string, unknown]>
     }
+
     const repository = createResourceBatchReadRepositoryFromCanonicalReads({
       amendmentReadRepository: {
         getAmendment: async (id) => {
           calls.amendment.push(id)
+
           return amendmentDetail
         }
       },
@@ -437,74 +445,88 @@ describe("CanonicalResourceBatchRepository", () => {
       billDetailReadRepository: {
         getBillDetail: async (input) => {
           calls.bill.push(input)
+
           return billDetail
         }
       },
       coreReadApi: {
         getSupportingMaterial: async (input) => {
           calls.supportingMaterial.push(input)
+
           return { material: supportingMaterialRead }
         }
       },
       documentReadApi: {
         getDocumentDetail: async (id) => {
           calls.document.push(id)
+
           return documentRead
         }
       },
       jurisdictionReadRepository: {
         getJurisdiction: async (id) => {
           calls.jurisdiction.push(id)
+
           return jurisdictionRead
         }
       },
       meetingReadApi: {
         getMeetingRead: async (id) => {
           calls.meeting.push(["getMeetingRead", id])
+
           return meetingRead
         },
         listMeetingAgenda: async (input) => {
           calls.meeting.push(["listMeetingAgenda", input])
+
           return { items: [], truncated: false }
         },
         listMeetingDocuments: async (input) => {
           calls.meeting.push(["listMeetingDocuments", input])
+
           return { items: [], truncated: false }
         },
         listMeetingOrganizations: async (id) => {
           calls.meeting.push(["listMeetingOrganizations", id])
+
           return []
         },
         listMeetingParticipants: async (input) => {
           calls.meeting.push(["listMeetingParticipants", input])
+
           return { items: [], truncated: false }
         }
       },
       organizationDetailReadRepository: {
         getOrganizationDetail: async (input) => {
           calls.organization.push(input)
+
           return organizationDetail
         }
       },
       personDetailReadRepository: {
         getPersonDetail: async (id) => {
           calls.person.push(id)
+
           return personDetailRead
         }
       },
       sessionReadRepository: {
         getSession: async (id) => {
           calls.session.push(id)
+
           return sessionRead
         }
       },
       voteReadApi: {
         getVote: async (id) => {
           calls.vote.push(["getVote", id])
+
           return voteRead
         },
         listVotePositions: async (input) => {
           calls.vote.push(["listVotePositions", input])
+
           return { items: [] as VotePositionRead[], truncated: false }
         }
       }

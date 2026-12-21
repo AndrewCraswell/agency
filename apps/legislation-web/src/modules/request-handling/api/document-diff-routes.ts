@@ -24,9 +24,11 @@ export function createDocumentDiffApiHandler(
 ): HttpApiHandler {
   return async (request: IncomingMessage, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/document-diffs") {
       return false
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const input = parseDocumentComparisonRequest(await readJsonBody(request))
@@ -44,6 +46,7 @@ export function createDocumentDiffApiHandler(
     } catch (error) {
       sendApiError(request, response, error)
     }
+
     return true
   }
 }

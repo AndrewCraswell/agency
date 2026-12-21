@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createResearchModel, researchAgentSettings, researchModelId, runResearchAgent } from "./agent"
 
 const { chat } = vi.hoisted(() => ({ chat: vi.fn<() => string>(() => "test-model") }))
+
 vi.mock("@openrouter/ai-sdk-provider", () => ({
   createOpenRouter: vi.fn<() => { chat: typeof chat }>(() => ({ chat }))
 }))
@@ -25,6 +26,7 @@ describe("runResearchAgent", () => {
   it.each([true, false])("only retries SDK-classified transient provider failures: %s", async (isRetryable) => {
     const actual = await vi.importActual<typeof import("ai")>("ai")
     vi.mocked(streamText).mockImplementationOnce(actual.streamText)
+
     const failure = new APICallError({
       message: "Provider failure",
       url: "https://provider.example",
@@ -33,7 +35,9 @@ describe("runResearchAgent", () => {
       isRetryable,
       responseHeaders: { "retry-after-ms": "0" }
     })
+
     const doStream = vi.fn<InstanceType<typeof MockLanguageModelV4>["doStream"]>().mockRejectedValue(failure)
+
     const result = runResearchAgent({
       sessionId: "retry-policy",
       model: new MockLanguageModelV4({ doStream }),
@@ -42,6 +46,7 @@ describe("runResearchAgent", () => {
       tools: {},
       signal: new AbortController().signal
     })
+
     await result.consumeStream()
     expect(doStream).toHaveBeenCalledTimes(isRetryable ? 3 : 1)
     expect(doStream.mock.calls[0]?.[0]).not.toHaveProperty("maxOutputTokens", 8192)
@@ -51,6 +56,7 @@ describe("runResearchAgent", () => {
     const actual = await vi.importActual<typeof import("ai")>("ai")
     vi.mocked(streamText).mockImplementationOnce(actual.streamText)
     const controller = new AbortController()
+
     const doStream = vi.fn<InstanceType<typeof MockLanguageModelV4>["doStream"]>().mockImplementation(async () => {
       setTimeout(() => controller.abort(), 20)
       throw new APICallError({
@@ -61,6 +67,7 @@ describe("runResearchAgent", () => {
         isRetryable: true
       })
     })
+
     const result = runResearchAgent({
       sessionId: "cancel-retry",
       model: new MockLanguageModelV4({ doStream }),
@@ -69,6 +76,7 @@ describe("runResearchAgent", () => {
       tools: {},
       signal: controller.signal
     })
+
     await result.consumeStream()
     expect(doStream).toHaveBeenCalledTimes(1)
   })
@@ -137,9 +145,11 @@ describe("runResearchAgent", () => {
   it("shares the injected prompt, model, tools and step preparation without overriding tool choice", () => {
     const signal = new AbortController().signal
     const onChunk = vi.fn<() => void>()
+
     const prepareStep = vi.fn<NonNullable<Parameters<typeof runResearchAgent>[0]["prepareStep"]>>(() => ({
       toolChoice: "auto"
     }))
+
     const result = runResearchAgent({
       sessionId: "conversation-123",
       model: "test-model",

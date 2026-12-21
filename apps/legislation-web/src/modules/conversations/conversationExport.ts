@@ -49,43 +49,58 @@ export function createConversationExport(options: {
   clarificationAnswers?: unknown
 }) {
   const lastMessage = options.messages.at(-1)
+
   const evidence = options.messages.flatMap((message) => {
     const references = new Map<string, z.infer<typeof diagnosticEvidenceSchema>>()
+
     for (const part of message.parts) {
       let value: unknown
+
       if (part.type === "data-research-context") {
         value = part.data
       } else if (isToolUIPart(part) && "output" in part) {
         value = part.output
       }
+
       const parsed = z.object({ evidence: z.array(z.unknown()) }).safeParse(value)
+
       if (!parsed.success) {
         continue
       }
+
       for (const source of parsed.data.evidence) {
         const reference = diagnosticEvidenceSchema.safeParse(source)
+
         if (reference.success) {
           references.set(reference.data.id, reference.data)
         }
       }
     }
+
     return [...references.values()].map((reference) => ({ messageId: message.id, ...reference }))
   })
+
   const toolCalls = options.messages.flatMap((message, messageIndex) => {
     const metadata = z.object({ runId: z.string() }).safeParse(message.metadata)
+
     const measurements = message.parts.flatMap((part) => {
       if (part.type !== "data-tool-measurement") {
         return []
       }
+
       const parsed = researchToolMeasurementSchema.safeParse(part.data)
+
       return parsed.success && (!metadata.success || parsed.data.runId === metadata.data.runId) ? [parsed.data] : []
     })
+
     return message.parts.filter(isToolUIPart).map((part, callIndex) => {
       const measurement =
         measurements.findLast(
           (entry) => entry.toolCallId === part.toolCallId && entry.toolName === getToolName(part)
         ) ?? null
+
       const output = "output" in part ? diagnosticOutputSchema.safeParse(part.output) : undefined
+
       return {
         messageId: message.id,
         messageIndex,
@@ -103,6 +118,7 @@ export function createConversationExport(options: {
       }
     })
   })
+
   return redactCredentials({
     format: "rostra-conversation",
     schemaVersion: 1,
@@ -121,14 +137,18 @@ export function createConversationExport(options: {
       parts: message.parts.flatMap<UIMessage["parts"][number]>((part) => {
         if (part.type === "data-presentation") {
           const parsed = presentationDiagnosticSchema.safeParse(part.data)
+
           return parsed.success ? [{ type: part.type, data: parsed.data }] : []
         }
+
         if (part.type === "text" || part.type === "source-url" || part.type === "source-document") {
           return [part]
         }
+
         if (isToolUIPart(part) && getToolName(part) === "ask_clarification") {
           return [part]
         }
+
         return []
       })
     })),

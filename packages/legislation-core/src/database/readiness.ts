@@ -3,6 +3,7 @@ import type pg from "pg"
 export async function isDatabaseAvailable(pool: pg.Pool): Promise<boolean> {
   try {
     await pool.query("select 1")
+
     return true
   } catch {
     return false

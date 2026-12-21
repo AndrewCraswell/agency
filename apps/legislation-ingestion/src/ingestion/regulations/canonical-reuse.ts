@@ -55,6 +55,7 @@ async function compareRecords(
     bytes: Buffer.byteLength(JSON.stringify(record)),
     payload: record
   }))
+
   const result = await client.query<{ key: string; staging_ok: boolean; membership_ok: boolean; content_ok: boolean }>(
     `SELECT x.key,
     (r.payload=x.payload AND r.record_hash=x.record_hash AND r.payload_bytes=x.bytes
@@ -78,7 +79,9 @@ async function compareRecords(
     LEFT JOIN legislation.legal_provisions pp ON pp.code_id=$3 AND pp.identity_key=pr.identity_key`,
     [generationId, editionId, codeId, JSON.stringify(expected), regulatoryStorageContract]
   )
+
   invariant(result.rows.length === records.length, "canonical_comparison_row_count_mismatch")
+
   return result.rows
 }
 
@@ -95,33 +98,42 @@ export async function inspectCanonicalRegulatoryReuse(
 ) {
   const unit = regulatoryImportUnitSchema.parse(input.unit)
   invariant(unit.sourceId === "ecfr" && unitIdentity(unit) === unit.key, "canonical_reuse_requires_ecfr")
+
   const artifactHash = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.artifactHash)
+
   const parserCodeHash = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.parserCodeHash)
+
   const client = await pool.connect()
   const deadline = Date.now() + 600_000
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
     await client.query("SET LOCAL statement_timeout='60s'")
     await client.query("SET LOCAL idle_in_transaction_session_timeout='120s'")
+
     const candidates = await client.query(
       `SELECT *,coalesce(lease_expires_at>clock_timestamp(),false) AS busy FROM legislation.legal_import_generations
       WHERE unit_key=$1 OR unit->>'key'=$1 ORDER BY id LIMIT 3`,
       [unit.key]
     )
+
     if (candidates.rows.length === 0) {
       return { status: "missing" as const, unitKey: unit.key, canonicalWrites: false }
     }
+
     invariant(candidates.rows.length === 1, "canonical_generation_ambiguous")
     const candidate = candidateSchema.parse(candidates.rows[0])
+
     if (candidate.state !== "published") {
       return { status: "not_published" as const, unitKey: unit.key, generationId: candidate.id, canonicalWrites: false }
     }
+
     invariant(!candidate.busy, "canonical_generation_busy")
     invariant(
       candidate.blocked_reason === null &&
@@ -134,10 +146,12 @@ export async function inspectCanonicalRegulatoryReuse(
         sameRegulatoryImportUnit(candidate.unit, unit),
       "canonical_generation_metadata_mismatch"
     )
+
     const retainedManifest = await client.query<{ body: unknown }>(
       "SELECT body FROM legislation.legal_import_manifests WHERE id=$1",
       [candidate.manifest_id]
     )
+
     const manifest = parseRegulatoryImportManifest(retainedManifest.rows[0]?.body)
     invariant(
       manifest.id === candidate.manifest_id &&
@@ -147,6 +161,7 @@ export async function inspectCanonicalRegulatoryReuse(
         ),
       "canonical_manifest_mismatch"
     )
+
     const expectedId = digest(
       JSON.stringify([
         regulatoryStorageContract,
@@ -160,11 +175,14 @@ export async function inspectCanonicalRegulatoryReuse(
         candidate.rights_profile_id
       ])
     )
+
     invariant(candidate.id === expectedId, "canonical_generation_identity_mismatch")
+
     const rights = await client.query<{ policy: unknown; policy_hash: string; is_active: boolean }>(
       "SELECT policy,policy_hash,is_active FROM legislation.legal_rights_profiles WHERE id=$1",
       [candidate.rights_profile_id]
     )
+
     const right = rights.rows[0]
     invariant(right?.is_active, "rights_profile_unavailable")
     const policy = assertRights(right.policy, "retainRaw")
@@ -175,10 +193,12 @@ export async function inspectCanonicalRegulatoryReuse(
         candidate.rights_profile_id === `${unit.rightsProfileId}:${right.policy_hash}`,
       "rights_profile_modified"
     )
+
     const artifacts = await client.query<{ bytes: string; storage_locator: string }>(
       "SELECT bytes::text,storage_locator FROM legislation.legal_artifacts WHERE hash=$1",
       [artifactHash]
     )
+
     const artifact = artifacts.rows[0]
     invariant(artifact && Number(artifact.bytes) === candidate.summary.inputBytes, "canonical_artifact_mismatch")
     await validateRegulatoryArtifactRetention(
@@ -186,6 +206,7 @@ export async function inspectCanonicalRegulatoryReuse(
       artifactHash,
       Number(artifact.bytes)
     )
+
     const editions = await client.query<{
       id: string
       code_id: string
@@ -214,17 +235,20 @@ export async function inspectCanonicalRegulatoryReuse(
         `cfr-${unit.nativeId}`
       ]
     )
+
     const edition = editions.rows[0]
     invariant(
       editions.rows.length === 1 && edition?.metadata_ok && edition.head_ok,
       "canonical_edition_metadata_or_head_mismatch"
     )
+
     const counts = await client.query<{ staged: number; members: number }>(
       `SELECT
       (SELECT count(*)::int FROM legislation.legal_import_records WHERE generation_id=$1) AS staged,
       (SELECT count(*)::int FROM legislation.legal_edition_provisions WHERE edition_id=$2) AS members`,
       [candidate.id, edition.id]
     )
+
     invariant(
       counts.rows[0]?.staged === candidate.expected_records && counts.rows[0].members === candidate.expected_records,
       "canonical_record_count_mismatch"
@@ -234,24 +258,31 @@ export async function inspectCanonicalRegulatoryReuse(
     let checkedRecords = 0
     let mismatchedRecords = 0
     const mismatchSample: Awaited<ReturnType<typeof compareRecords>> = []
+
     const flush = async () => {
       invariant(Date.now() < deadline, "canonical_audit_deadline_exceeded")
+
       if (batch.length === 0) {
         return
       }
+
       const rows = await compareRecords(client, candidate.id, edition.id, edition.code_id, batch)
       checkedRecords += rows.length
+
       for (const row of rows) {
         if (!row.staging_ok || !row.membership_ok || !row.content_ok) {
           mismatchedRecords++
+
           if (mismatchSample.length < 20) {
             mismatchSample.push(row)
           }
         }
       }
+
       batch = []
       bytes = 0
     }
+
     const summary = await validateRegulatoryOutput(
       input.directory,
       unit,
@@ -259,18 +290,22 @@ export async function inspectCanonicalRegulatoryReuse(
       parserCodeHash,
       async (record) => {
         const size = Buffer.byteLength(JSON.stringify(record))
+
         if (batch.length > 0 && (batch.length >= storageBatchRecords || bytes + size > storageBatchBytes)) {
           await flush()
         }
+
         batch.push(record)
         bytes += size
       }
     )
+
     await flush()
     invariant(
       checkedRecords === summary.records && candidate.expected_records === summary.records,
       "canonical_record_count_mismatch"
     )
+
     // These attestations must agree even when a parser code change leaves every canonical record unchanged.
     const {
       parserCodeHash: _oldHash,
@@ -278,8 +313,10 @@ export async function inspectCanonicalRegulatoryReuse(
       expatVersion: _oldRuntime,
       ...previous
     } = candidate.summary
+
     const { parserCodeHash: _newHash, elapsedSeconds: _newTime, expatVersion: _newRuntime, ...current } = summary
     invariant(isDeepStrictEqual(previous, current), "canonical_source_summary_mismatch")
+
     return {
       status: mismatchedRecords === 0 ? ("verified" as const) : ("invalid" as const),
       unitKey: unit.key,

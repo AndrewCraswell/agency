@@ -7,6 +7,7 @@ it("uses publisher IDs and document-scoped identities without resolving organiza
     { raw_name: "Independent Office" },
     { raw_name: " " }
   ])
+
   expect(projected[0]).toMatchObject({
     identityBasis: "publisher_id",
     reference: { sourceAgencyId: "fr-agency-406", organizationId: null, status: "unresolved" }

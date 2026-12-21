@@ -15,8 +15,10 @@ const mocks = vi.hoisted(() => ({
   downloadToBuffer: vi.fn(async () => Buffer.from("source")),
   downloadToFile: vi.fn<(path: string, ...arguments_: unknown[]) => Promise<void>>()
 }))
+
 vi.mock("@azure/storage-blob", () => {
   mocks.load()
+
   return {
     BlobServiceClient: class {
       constructor(url: string, credential: unknown) {
@@ -24,9 +26,11 @@ vi.mock("@azure/storage-blob", () => {
       }
       getContainerClient(name: string) {
         mocks.container(name)
+
         return {
           getBlockBlobClient(path: string) {
             mocks.blob(path)
+
             return {
               exists: mocks.exists,
               uploadData: mocks.uploadData,
@@ -40,14 +44,17 @@ vi.mock("@azure/storage-blob", () => {
     }
   }
 })
+
 vi.mock("@azure/identity", () => {
   throw new Error("Artifact fixtures must not load the default credential chain")
 })
 
 const directories: string[] = []
+
 async function temporary() {
   const directory = await mkdtemp(join(tmpdir(), "azure-artifact-fixture-"))
   directories.push(directory)
+
   return directory
 }
 
@@ -59,6 +66,7 @@ beforeEach(() => {
     await writeFile(path, "downloaded")
   })
 })
+
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })))
 })

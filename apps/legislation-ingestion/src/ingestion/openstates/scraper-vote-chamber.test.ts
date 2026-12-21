@@ -11,6 +11,7 @@ describe("scraper vote chamber evidence", () => {
       sourceUrl:
         "https://wslwebservices.leg.wa.gov/LegislationService.asmx/GetRollCalls?billNumber=5000&biennium=2025-26"
     }
+
     expect(scraperVoteChamberFromEvidence(input)).toBeUndefined()
     expect(scraperVoteChamberFromEvidence({ ...input, canonicalChamber: "upper" })).toBe("upper")
     expect(scraperVoteChamberFromEvidence({ ...input, canonicalChamber: "lower" })).toBe("lower")

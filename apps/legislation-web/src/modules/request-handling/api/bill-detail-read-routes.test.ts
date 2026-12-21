@@ -22,13 +22,16 @@ async function startServer(
     getBillDetail: repository.getBillDetail,
     listBillVotes: repository.listBillVotes ?? (async () => ({ items: [], truncated: false }))
   }
+
   const server = createLegislationServer({ apiHandler: createBillDetailReadApiHandler(completeRepository), logger })
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -42,6 +45,7 @@ function detail(id: string): BillDetail {
       sourceUrl: "https://api.congress.gov/v3/bill/119/hr/1"
     }
   ]
+
   const relatedBill: BillDetail["relations"][number]["relatedBill"] = {
     canonicalUrl: "https://api.example.test/api/bills/bill%3Aus%3A119%3Ahr%3A2",
     classification: ["bill"],
@@ -58,6 +62,7 @@ function detail(id: string): BillDetail {
     type: "bill",
     updatedAt: "2026-08-25T00:00:00.000Z"
   }
+
   return {
     abstract: null,
     amendments: [
@@ -152,9 +157,11 @@ function detail(id: string): BillDetail {
 describe("bill detail read API handler", () => {
   it("serves the exact GET route with independently scoped child page information", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       getBillDetail: async (input) => {
         received = input
+
         return detail(input.id)
       }
     })
@@ -181,9 +188,11 @@ describe("bill detail read API handler", () => {
         if (id === "bill:incomplete") {
           throw new LegislationError("unprocessable", "Bill relation canonical provenance is not persisted")
         }
+
         if (id === "bill:missing") {
           throw new LegislationError("not_found", "Bill bill:missing was not found")
         }
+
         return detail(id)
       }
     })
@@ -208,17 +217,20 @@ describe("bill detail read API handler", () => {
   it("caps concurrent batch reads while preserving item order", async () => {
     let active = 0
     let maximumActive = 0
+
     const baseUrl = await startServer({
       getBillDetail: async ({ id }) => {
         active += 1
         maximumActive = Math.max(maximumActive, active)
         await new Promise<void>((resolve) => setTimeout(resolve, 10))
         active -= 1
+
         return detail(id)
       }
     })
 
     const ids = Array.from({ length: 9 }, (_value, index) => `bill:${index}`)
+
     const response = await fetch(`${baseUrl}/api/bills/batch`, {
       body: JSON.stringify({ ids }),
       headers: { "content-type": "application/json" },
@@ -232,10 +244,12 @@ describe("bill detail read API handler", () => {
 
   it("serves non-empty bill vote continuation pages with their own cursor", async () => {
     let voteInput: unknown
+
     const baseUrl = await startServer({
       getBillDetail: async ({ id }) => detail(id),
       listBillVotes: async (input) => {
         voteInput = input
+
         return {
           items: [
             {
@@ -273,6 +287,7 @@ describe("bill detail read API handler", () => {
 
   it("rejects repeated vote relationship values and inverted date ranges", async () => {
     const baseUrl = await startServer({ getBillDetail: async ({ id }) => detail(id) })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3A1/votes?result=passed&result=failed`),
       fetch(`${baseUrl}/api/bills/bill%3A1/votes?from=2026-02-02T00%3A00%3A00Z&to=2026-02-01T00%3A00%3A00Z`)
@@ -283,6 +298,7 @@ describe("bill detail read API handler", () => {
 
   it("rejects noncanonical paths, unsupported queries, and malformed batches", async () => {
     const baseUrl = await startServer({ getBillDetail: async ({ id }) => detail(id) })
+
     const [query, path, batch] = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3A1?cursor=wrong`),
       fetch(`${baseUrl}/api/bills/bill%3A1/documents`),

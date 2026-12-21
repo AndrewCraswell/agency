@@ -40,6 +40,7 @@ let subscriptionHandler: HttpApiHandler | undefined
 /** Handles the public subscription API routes. */
 export async function handleSubscriptionRequest(request: Request): Promise<Response> {
   subscriptionHandler ??= createSubscriptionHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, subscriptionHandler)
 }
 
@@ -47,8 +48,10 @@ export function createSubscriptionRequestHandler(
   dependencies: SubscriptionRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -59,16 +62,20 @@ export function createSubscriptionHttpApiHandler(
 ): HttpApiHandler {
   const apiBaseUrl = requiredPublicApiBaseUrl(application)
   const repository = new PostgresSubscriptionRepository(application.database)
+
   const service = new SubscriptionService(
     repository,
     createWebhookSecretProtector(async () => {
       throw new Error("Webhook secret protection is not configured for subscription routes.")
     })
   )
+
   const handlers: HttpApiHandler[] = [
     restrictToRoutes(createSubscriptionReadApiHandler(service, { apiBaseUrl }), isSubscriptionReadRoute)
   ]
+
   const encryptionKey = application.config.security.idempotencyEncryptionKey
+
   if (encryptionKey !== undefined) {
     handlers.push(
       restrictToRoutes(
@@ -86,6 +93,7 @@ export function createSubscriptionHttpApiHandler(
   }
 
   const handler = rejectTrailingSlashApiPaths(createCompositeHttpApiHandler(handlers))
+
   return withRequestIdentity(handler, dependencies.resolveRequestIdentity)
 }
 
@@ -96,21 +104,26 @@ function withRequestIdentity(
   if (resolveRequestIdentity === undefined) {
     return handler
   }
+
   return async (request, response) => {
     const context = getRequestContext()
     const identity = resolveRequestIdentity()
+
     if (context === undefined || identity === undefined) {
       return await handler(request, response)
     }
+
     return await runWithRequestContext({ ...context, identity }, async () => await handler(request, response))
   }
 }
 
 function requiredPublicApiBaseUrl(application: SubscriptionRouteApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -129,7 +142,9 @@ function isSubscriptionReadRoute(request: Readonly<{ method?: string; url?: stri
   if (request.method !== "GET") {
     return false
   }
+
   const segments = requestPathSegments(request)
+
   return (
     segments[1] === "api" &&
     segments[2] === "subscriptions" &&
@@ -143,9 +158,11 @@ function isSubscriptionReadRoute(request: Readonly<{ method?: string; url?: stri
 
 function isSubscriptionMutationRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   if (segments[1] !== "api" || segments[2] !== "subscriptions") {
     return false
   }
+
   return (
     (request.method === "POST" && segments.length === 3) ||
     ((request.method === "PATCH" || request.method === "DELETE") &&
@@ -164,11 +181,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

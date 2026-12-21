@@ -6,6 +6,7 @@ import { buildLegalPassages } from "./passages.js"
 // Explicit test tokenizer, not an estimate of any model tokenizer.
 const tokenizer = { id: "fixture-codepoints", count: (text: string) => [...text].length }
 const project = (body: string, versionId = "version-a") => buildLegalTextProjection({ versionId, body, blocks: [] })
+
 const table = (body: string) =>
   buildLegalTextProjection({
     versionId: "table-version",
@@ -17,6 +18,7 @@ describe("legal retrieval passage foundation", () => {
   it("preserves exact text and source-reader spans while counting the context in every budget", () => {
     const body = "First requirement.\nSecond requirement.\n".repeat(12) + "§ 7 — 🧭 final clause"
     const projection = project(body)
+
     const result = buildLegalPassages({
       projection,
       context: "US / 7 CFR",
@@ -24,8 +26,10 @@ describe("legal retrieval passage foundation", () => {
       targetTokens: 70,
       maximumTokens: 90
     })
+
     expect(result.passages.map((passage) => passage.text).join("")).toBe(body)
     let after = 0
+
     for (const passage of result.passages) {
       expect(passage.start).toBe(after)
       expect(passage.text).toBe(body.slice(passage.start, passage.end))
@@ -35,6 +39,7 @@ describe("legal retrieval passage foundation", () => {
       expect(passage.text.isWellFormed()).toBe(true)
       after = passage.end
     }
+
     expect(after).toBe(body.length)
     expect(
       buildLegalPassages({ projection, context: "US / 7 CFR", tokenizer, targetTokens: 70, maximumTokens: 90 })
@@ -44,6 +49,7 @@ describe("legal retrieval passage foundation", () => {
   it("binds identities to version, context, tokenizer and budget", () => {
     const base = { projection: project("requirement"), context: "US", tokenizer }
     const original = buildLegalPassages(base)
+
     for (const change of [
       { ...base, projection: project("requirement", "version-b") },
       { ...base, context: "State" },
@@ -58,6 +64,7 @@ describe("legal retrieval passage foundation", () => {
 
   it("keeps a table intact up to the hard limit and blocks oversized tables rather than losing headers", () => {
     const body = "Item\tValue\nA\t1\nB\t2\n"
+
     const result = buildLegalPassages({
       projection: table(body),
       context: "",
@@ -65,6 +72,7 @@ describe("legal retrieval passage foundation", () => {
       targetTokens: 8,
       maximumTokens: 30
     })
+
     expect(result.passages).toHaveLength(1)
     expect(result.passages[0]?.text).toBe(body)
     expect(() =>
@@ -113,6 +121,7 @@ describe("legal retrieval passage foundation", () => {
       targetTokens: 1,
       maximumTokens: 2
     })
+
     expect(result.passages.map((passage) => passage.text)).toEqual(["🧭", "🧭", "🧭"])
     expect(() =>
       buildLegalPassages({

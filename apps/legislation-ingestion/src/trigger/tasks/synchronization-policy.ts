@@ -49,7 +49,9 @@ export function recurringGovInfoBillDocumentDispatch(
   if (intent.identity.provider !== "govinfo") {
     throw new Error("Recurring GovInfo document processing requires a GovInfo synchronization intent")
   }
+
   const rebuildId = `recurring-govinfo:${triggerRunId}`
+
   return {
     idempotencyKey: `recurring-govinfo-documents:${intent.occurrenceKey}`,
     payload: {
@@ -79,8 +81,10 @@ export function recurringOpenStatesBillDocumentDispatch(
   if (intent.identity.provider !== "openstates" || intent.identity.domain !== "bills") {
     throw new Error("Recurring OpenStates bill document processing requires an OpenStates bills synchronization intent")
   }
+
   const jurisdictionId = canonicalJurisdictionId(intent.identity.scope)
   const rebuildId = `recurring-openstates:${intent.identity.scope}:${triggerRunId}`
+
   return {
     idempotencyKey: `recurring-openstates-documents:${intent.occurrenceKey}`,
     payload: {
@@ -106,6 +110,7 @@ export function requireSuccessfulSynchronizationResult(result: SynchronizationTa
   if (result.status === "succeeded" || result.status === "overlap_skipped") {
     return result
   }
+
   const detail = ingestionFailureSummary(result.failures.slice(0, 3)) ?? ""
   throw new Error(
     `Synchronization ${result.source} ${result.operation} completed with status ${result.status} (ingestion ${result.runId}, workflow ${result.workflowExecutionId ?? "unknown"})${

@@ -11,4 +11,5 @@ export const databaseQueryNameSchema = z.enum([
 ])
 
 export type DatabaseQueryName = z.infer<typeof databaseQueryNameSchema>
+
 export type DatabasePoolName = "canonical" | "passage_search"

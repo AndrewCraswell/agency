@@ -19,30 +19,37 @@ const { values } = parseArgs({
     reason: { type: "string", default: "passage_table_unresolved_ditto" }
   }
 })
+
 const diagnosticsPath = resolve(z.string().min(1).parse(values.diagnostics))
 const outputPath = resolve(z.string().min(1).parse(values.output))
 const reason = z.enum(["passage_table_data_rows_required", "passage_table_unresolved_ditto"]).parse(values.reason)
+
 const source = z
   .object({
     implementationHash: z.string().regex(/^[a-f0-9]{64}$/),
     rows: z.array(tableDiagnosticSchema)
   })
   .parse(JSON.parse(await readFile(diagnosticsPath, "utf8")))
+
 const diagnostics = source.rows.filter((row) => row.reason === reason)
+
 invariant(diagnostics.length > 0, "table_review_diagnostics_empty")
 
 const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
 const target = new URL(connectionString)
+
 invariant(
   ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
   "table_review_requires_local_pilot"
 )
+
 const pool = new pg.Pool({
   connectionString,
   max: 1,
   connectionTimeoutMillis: 10_000,
   options: "-c default_transaction_read_only=on -c statement_timeout=60000"
 })
+
 const rowSchema = z.object({
   edition_id: z.uuid(),
   version_id: z.uuid(),
@@ -68,6 +75,7 @@ const rowSchema = z.object({
 
 try {
   const pairs = diagnostics.map((row) => [row.editionId, row.versionId])
+
   const rows = z.array(rowSchema).parse(
     (
       await pool.query(
@@ -88,13 +96,16 @@ try {
       )
     ).rows
   )
+
   const byIdentity = new Map(rows.map((row) => [`${row.edition_id}:${row.version_id}`, row]))
+
   const reviews = diagnostics.map((diagnostic) => {
     const row = byIdentity.get(`${diagnostic.editionId}:${diagnostic.versionId}`)
     invariant(row, "table_review_canonical_membership_missing")
     const policy = assertRights(row.policy, "displayText")
     assertRights(policy, "localSearch")
     invariant(digest(JSON.stringify(policy)) === row.policy_hash, "table_review_rights_hash_mismatch")
+
     return buildTableSourceReview(diagnostic, {
       editionId: row.edition_id,
       versionId: row.version_id,
@@ -117,7 +128,9 @@ try {
       rightsHash: row.policy_hash
     })
   })
+
   invariant(reviews.length === diagnostics.length, "table_review_count_mismatch")
+
   const identity = {
     contract: tableSourceReviewContract,
     implementationHash: source.implementationHash,
@@ -126,6 +139,7 @@ try {
     versions: new Set(diagnostics.map((row) => row.versionId)).size,
     reviews
   }
+
   const report = { ...identity, reportHash: digest(JSON.stringify(identity)) }
   await writeFile(outputPath, JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
   console.log(

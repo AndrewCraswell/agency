@@ -24,6 +24,7 @@ export async function readCopyValidationInventory(
       "legal_copy_cursor_not_in_inventory"
     )
   }
+
   const canonical = z.array(item).parse(
     (
       await source.query(
@@ -39,6 +40,7 @@ export async function readCopyValidationInventory(
       )
     ).rows
   )
+
   const retained = z.array(item).parse(
     (
       await source.query(
@@ -48,6 +50,8 @@ export async function readCopyValidationInventory(
       )
     ).rows
   )
+
   invariant(isDeepStrictEqual(canonical, retained), "legal_copy_inventory_mismatch")
+
   return { inventory: canonical.slice(0, limit), exhausted: canonical.length <= limit }
 }

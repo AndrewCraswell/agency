@@ -25,6 +25,7 @@ describe("telemetry redaction", () => {
       recordId: "bill:us:116:hr:1",
       query: "HR 1"
     }
+
     input.self = input
     const result = JSON.stringify(sanitizeTelemetry(input))
     expect(result).not.toContain("private")

@@ -19,40 +19,49 @@ export const federalScheduleActivation = task({
   queue: { name: "federal-schedule-administration", concurrencyLimit: 1 },
   run: async (raw: unknown, { ctx }) => {
     payloadSchema.parse(raw)
+
     if (ctx.environment.type !== "PRODUCTION") {
       throw new Error("Federal schedule activation must run in production")
     }
 
     const currentCongress = Number(process.env.FEDERAL_END_CONGRESS ?? defaultCurrentCongress)
+
     const manifest = createSynchronizationScheduleManifest({
       active: true,
       currentCongress,
       environment: "production"
     })
+
     const selected = selectSynchronizationScheduleScope(manifest, await listRemoteSchedules(), "federal")
     const plan = planSynchronizationScheduleReconciliation(selected.manifest, selected.remoteSchedules)
+
     const applied = await applySynchronizationScheduleReconciliation(plan, {
       activate: (id) => schedules.activate(id),
       create: (input) => schedules.create(input),
       deactivate: (id) => schedules.deactivate(id),
       update: (id, input) => schedules.update(id, input)
     })
+
     const verificationScope = selectSynchronizationScheduleScope(manifest, await listRemoteSchedules(), "federal")
+
     const verification = planSynchronizationScheduleReconciliation(
       verificationScope.manifest,
       verificationScope.remoteSchedules
     )
+
     if (verification.actions.length > 0 || verification.unchanged !== selected.manifest.length) {
       throw new Error(
         `Federal schedule activation did not converge: ${verification.actions.length} actions remain and ${verification.unchanged}/${selected.manifest.length} schedules match`
       )
     }
+
     return { applied, status: "activated" as const, verified: verification.unchanged }
   }
 })
 
 async function listRemoteSchedules(): Promise<RemoteSynchronizationSchedule[]> {
   const remoteSchedules: RemoteSynchronizationSchedule[] = []
+
   for await (const remote of schedules.list({ perPage: 100 })) {
     remoteSchedules.push({
       active: remote.active,
@@ -64,5 +73,6 @@ async function listRemoteSchedules(): Promise<RemoteSynchronizationSchedule[]> {
       timezone: remote.timezone
     })
   }
+
   return remoteSchedules
 }

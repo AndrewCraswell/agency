@@ -24,6 +24,7 @@ const transientDatabaseErrorCodes = new Set([
   "ETIMEDOUT",
   "EPIPE"
 ])
+
 const transientDatabaseErrorMessages = new Set(["Connection terminated unexpectedly"])
 
 /** Maps known boundary failures without hiding deterministic application errors. */
@@ -31,6 +32,7 @@ export function toPublicApiError(error: unknown): unknown {
   if (error instanceof LegislationError) {
     return error
   }
+
   if (error instanceof CanonicalProjectionError) {
     return new LegislationError(
       "unprocessable",
@@ -38,32 +40,42 @@ export function toPublicApiError(error: unknown): unknown {
       { cause: error }
     )
   }
+
   if (isTransientDatabaseError(error)) {
     return new LegislationError("dependency_unavailable", "Database is temporarily unavailable", { cause: error })
   }
+
   return error
 }
 
 function isTransientDatabaseError(error: unknown): boolean {
   const seen = new Set<object>()
   let current: unknown = error
+
   for (let depth = 0; depth < 4; depth += 1) {
     if (typeof current !== "object" || current === null) {
       return false
     }
+
     if (seen.has(current)) {
       return false
     }
+
     seen.add(current)
     const code = Reflect.get(current, "code")
+
     if (typeof code === "string" && transientDatabaseErrorCodes.has(code.toUpperCase())) {
       return true
     }
+
     const message = Reflect.get(current, "message")
+
     if (typeof message === "string" && transientDatabaseErrorMessages.has(message)) {
       return true
     }
+
     current = Reflect.get(current, "cause")
   }
+
   return false
 }

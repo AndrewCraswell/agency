@@ -11,6 +11,7 @@ import identities113 from "./review-data/113-identities.json" with { type: "json
 
 const text = z.string().min(1)
 const contextSchema = z.strictObject({ name: text, parentName: text.optional() })
+
 const identitySchema = z.strictObject({
   printedName: text,
   state: z.string().regex(/^[A-Z]{2}$/),
@@ -38,6 +39,7 @@ const identitySchema = z.strictObject({
     })
     .optional()
 })
+
 const editionSchema = z.strictObject({
   packageId: z.string().regex(/^CDIR-\d{4}-\d{2}-\d{2}$/),
   congress: z.number().int().positive(),
@@ -45,6 +47,7 @@ const editionSchema = z.strictObject({
   organizations: z.number().int().positive(),
   entries: z.number().int().positive()
 })
+
 const datasetSchema = z.strictObject({
   reviewNotes: z.array(text).optional(),
   historicalAtFirstObservation: z.literal(true).optional(),
@@ -63,8 +66,10 @@ export function loadCommitteeReviewData(input: unknown) {
   const identities: IdentityReview[] = []
   const historicalAssignments: IdentityReview[] = []
   const editions = new Set<string>()
+
   for (const dataset of datasets) {
     const contexts = new Set<string>()
+
     for (const identity of dataset.identities) {
       for (const context of identity.contexts) {
         const key = JSON.stringify([
@@ -74,19 +79,25 @@ export function loadCommitteeReviewData(input: unknown) {
           context.name,
           context.parentName
         ])
+
         if (contexts.has(key)) {
           throw new Error(`Duplicate committee review context for ${identity.printedName}`)
         }
+
         contexts.add(key)
       }
     }
+
     for (const edition of dataset.editions) {
       const key = `${dataset.historicalAtFirstObservation === true ? "historical" : "identity"}:${edition.packageId}`
+
       if (editions.has(key)) {
         throw new Error(`Duplicate committee review edition ${edition.packageId}`)
       }
+
       editions.add(key)
       const review: IdentityReview = { ...edition, identities: dataset.identities }
+
       if (dataset.historicalAtFirstObservation === true) {
         historicalAssignments.push({ ...review, historicalAtFirstObservation: true })
       } else {
@@ -94,6 +105,7 @@ export function loadCommitteeReviewData(input: unknown) {
       }
     }
   }
+
   return { identities, historicalAssignments }
 }
 
@@ -108,5 +120,6 @@ const loaded = loadCommitteeReviewData([
   assignments106,
   assignments107
 ])
+
 export const committeeIdentityReviews: readonly IdentityReview[] = loaded.identities
 export const historicalAssignmentReviews: readonly IdentityReview[] = loaded.historicalAssignments

@@ -13,6 +13,7 @@ describe("shared scraper queue routing", () => {
         wa: "scraper-canary"
       })
     }
+
     expect(scraperQueueFor("wa", environment)).toBe("scraper-canary")
     expect(scraperQueueFor("nc", environment)).toBe("scraper-dispatch")
     expect(scraperQueueFor("ak", environment)).toBe("scraper-dispatch")

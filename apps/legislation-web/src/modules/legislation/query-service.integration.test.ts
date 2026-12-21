@@ -12,12 +12,15 @@ import { getBillDetailRead } from "./persistence/queries/bill-detail-read"
 import { LegislationQueryService } from "./query-service"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
+
 if (databaseUrl) {
   const target = new URL(databaseUrl)
+
   if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/legislation_test") {
     throw new Error("Query integration requires an isolated local legislation_test database")
   }
 }
+
 const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 1 }) : undefined
 
 afterAll(async () => {
@@ -29,6 +32,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     await pool.query("drop schema if exists legislation cascade")
     await pool.query("drop schema if exists legislation_migrations cascade")
     await migrateDatabase(drizzle(pool, { schema }))
@@ -42,11 +46,13 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     const client = await pool.connect()
     const id = `bill:${fixture.state}:2025:${fixture.type}:1`
     const jurisdictionId = `jurisdiction:${fixture.state}`
     const sessionId = `session:${fixture.state}:2025`
     const sourceUrl = `https://legislature.example.test/${fixture.state}/bills/1`
+
     try {
       await client.query("begin")
       await client.query(
@@ -84,6 +90,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
         ('action:late-import', $1, 99, 'Earlier committee report imported later', '{committee-passage}', $2, '2025-01-15', $3)`,
         [id, fixture.chamber, sourceUrl]
       )
+
       if (fixture.second) {
         await client.query(
           `insert into legislation.bill_actions
@@ -92,6 +99,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
           [id, fixture.chamber === "lower" ? "upper" : "lower", sourceUrl]
         )
       }
+
       const database = drizzle(client, { schema })
       const service = new LegislationQueryService(database)
       const first = await service.getBill({ id, childLimit: 1 })
@@ -156,7 +164,9 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     const client = await pool.connect()
+
     try {
       await client.query("begin")
       await client.query(`
@@ -198,7 +208,9 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
       if (!pool) {
         throw new Error("Missing isolated test database")
       }
+
       const client = await pool.connect()
+
       try {
         await client.query("begin")
         await client.query(`
@@ -222,12 +234,14 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
           update legislation.bill_actions set source_url = 'https://www.congress.gov/bill/118th-congress/house-bill/8245/all-actions';
         `)
         await client.query("update legislation.bills set upstream_ids = $1", [{ [provider]: "source-id" }])
+
         if (provider === "openstates") {
           await client.query(`
             update legislation.bill_actions set ordinal = ordinal + 10;
             update legislation.bill_actions set ordinal = 15 - ordinal;
           `)
         }
+
         const database = drizzle(client, { schema })
         const service = new LegislationQueryService(database)
         const id = "bill:us:118:hr:8245"
@@ -307,7 +321,9 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
       if (!pool) {
         throw new Error("Missing isolated test database")
       }
+
       const client = await pool.connect()
+
       try {
         await client.query("begin")
         await client.query("select set_config('TimeZone', $1, true)", [timezone])
@@ -330,6 +346,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
         const service = new LegislationQueryService(drizzle(client, { schema }))
         const query = "Vote search fixture"
         const all = await service.searchVotes({ query, limit: 100 })
+
         const expectedIds = [
           "search-vote:01-before",
           "search-vote:02-day",
@@ -341,6 +358,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
           "search-vote:08-next",
           "search-vote:09-unknown"
         ]
+
         expect(all.items.map((vote) => vote.id)).toEqual(expectedIds)
         expect(all.items[1]).toMatchObject({ heldAt: null, heldDate: "2026-05-07" })
         expect(all.items.every((vote) => !("sortTimestamp" in vote))).toBe(true)
@@ -352,33 +370,39 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
         expect(throughDay.items.map((vote) => vote.id)).toEqual(expectedIds.slice(0, 6))
         const fromDay = await service.searchVotes({ query, from: "2026-05-07" })
         expect(fromDay.items.map((vote) => vote.id)).toEqual(expectedIds.slice(1, 8))
+
         const noon = await service.searchVotes({
           query,
           from: "2026-05-07T14:00:00+02:00",
           to: "2026-05-07T14:00:00+02:00"
         })
+
         expect(noon.items.map((vote) => vote.id)).toEqual([
           "search-vote:02-day",
           "search-vote:04-noon",
           "search-vote:05-noon"
         ])
+
         const afterNoon = await service.searchVotes({
           query,
           from: "2026-05-07T12:00:00.001Z",
           to: "2026-05-07T13:00:00Z"
         })
+
         expect(afterNoon.items.map((vote) => vote.id)).toEqual(["search-vote:02-day"])
         const person = await service.searchVotes({ query, personId: "person:vote-search" })
         expect(person.items.map((vote) => vote.id)).toEqual(["search-vote:02-day"])
 
         const ids: string[] = []
         let cursor: string | undefined
+
         for (let page = 0; page < 5; page += 1) {
           const result = await service.searchVotes({ query, limit: 2, cursor })
           ids.push(...result.items.map((vote) => vote.id))
           expect(result.truncated).toBe(page < 4)
           cursor = result.nextCursor
         }
+
         expect(cursor).toBeUndefined()
         expect(ids).toEqual(expectedIds)
         const empty = await service.searchVotes({ query, from: "2026-05-09" })
@@ -394,7 +418,9 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     const client = await pool.connect()
+
     try {
       await client.query("begin")
       await client.query("select set_config('DateStyle', $1, true), set_config('TimeZone', $2, true)", [
@@ -469,7 +495,9 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     const client = await pool.connect()
+
     try {
       await client.query("begin")
       await client.query("set local statement_timeout = '5000'")
@@ -514,6 +542,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
           { name: "actions", operation: "countDistinct", field: "actions.id" }
         ]
       })
+
       const total = await service.analyzeLegislation(input)
       expect(total.rows).toEqual([{ bills: 3, actions: 3 }])
       expect(total.query).toEqual(input)
@@ -539,6 +568,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
         orderBy: [{ field: "id", direction: "asc" }],
         limit: 2
       })
+
       const first = await service.analyzeLegislation(pageInput)
       expect(first.rows).toEqual([
         { id: "bill:us:119:hr:1", title: "Two recorded actions", bills: 1, actions: 2 },
@@ -546,17 +576,21 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
       ])
       expect(first.receipt).toMatchObject({ returned: 2, nextOffset: 2 })
       const nextOffset = first.receipt.nextOffset
+
       if (nextOffset === null) {
         throw new Error("Missing analytics continuation")
       }
+
       const last = await service.analyzeLegislation({ ...pageInput, offset: nextOffset })
       expect(last.rows).toEqual([{ id: "bill:us:119:hr:3", title: "No recorded actions", bills: 1, actions: 0 }])
       expect(last.receipt).toMatchObject({ returned: 1, nextOffset: null })
       expect(last.query).toEqual({ ...pageInput, offset: 2 })
+
       const empty = await service.analyzeLegislation({
         ...input,
         filters: [{ field: "sessionId", op: "eq", values: ["session:us:117"] }]
       })
+
       expect(empty.rows).toEqual([{ bills: 0, actions: 0 }])
       expect(empty.receipt).toMatchObject({ population: "locally_recorded", upstreamCompleteness: "unknown" })
     } finally {
@@ -569,8 +603,10 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
     if (!pool) {
       throw new Error("Missing isolated test database")
     }
+
     const client = await pool.connect()
     const fixtureComplete = new Error("Roll back supporting-material fixtures")
+
     try {
       await expect(
         drizzle(client, { schema }).transaction(async (transaction) => {
@@ -588,6 +624,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
               ('bill:us:119:hr:2', 'jurisdiction:us', 'session:us:119', 'HR 2', 'Material second bill', 'https://example.test/material/bill-2'),
               ('bill:us:118:hr:1', 'jurisdiction:us', 'session:us:118', 'HR 1', 'Material old bill', 'https://example.test/material/old-bill');
           `)
+
           const historicalInput = {
             limit: 20,
             sessionIds: ["session:us:119"],
@@ -597,6 +634,7 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
             mode: "hybrid" as const,
             query: "AI education claims procurement evidence schools tutoring assessment hearings testimony"
           }
+
           await transaction.execute(sql`
             with fixtures(id, jurisdiction_id, document_date) as (values
               ('material:us:001', 'jurisdiction:us', '2025-01-01'),
@@ -637,11 +675,13 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
 
           const service = new LegislationQueryService(transaction)
           const lexicalInput = { ...historicalInput, mode: "lexical" as const }
+
           const allMatches = await service.searchSupportingMaterials({
             query: historicalInput.query,
             mode: "lexical",
             limit: 20
           })
+
           expect(allMatches.items).toHaveLength(8)
           const scoped = await service.searchSupportingMaterials(lexicalInput)
           expect(scoped.items.map((material) => material.id)).toEqual(["material:us:001", "material:us:002"])
@@ -664,9 +704,11 @@ describe.skipIf(!pool)("legislation PostgreSQL queries", () => {
           expect(first.items.map((material) => material.id)).toEqual(["material:us:001"])
           expect(first).toMatchObject({ truncated: true, nextCursor: expect.any(String) })
           const cursor = first.nextCursor
+
           if (cursor === undefined) {
             throw new Error("Missing supporting-material continuation")
           }
+
           const last = await service.searchSupportingMaterials({ ...pageInput, cursor })
           expect(last.items.map((material) => material.id)).toEqual(["material:us:002"])
           expect(last).toMatchObject({ truncated: false, nextCursor: undefined })

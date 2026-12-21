@@ -10,6 +10,7 @@ import { createLegalPassageApiHandler } from "./legal-passage-routes"
 const versionId = "00000000-0000-4000-8000-000000000001"
 const editionId = "00000000-0000-4000-8000-000000000002"
 const passageId = "a".repeat(64)
+
 const passage = {
   id: passageId,
   generationId: "b".repeat(64),
@@ -40,14 +41,17 @@ const passage = {
   },
   textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
 }
+
 const listPassages = vi.fn<ReturnType<typeof createLegalPassageReader>["listPassages"]>(async () => ({
   items: [passage],
   truncated: false,
   warnings: []
 }))
+
 const getPassage = vi.fn<ReturnType<typeof createLegalPassageReader>["getPassage"]>(async () => passage)
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "rostra-api",
@@ -58,10 +62,12 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_JWKS_URL: `${issuer}/jwks`
 })
+
 const authenticate = createWorkosAuthenticator(
   { m2m: { issuer, audience: "rostra-api", jwksUrl: `${issuer}/jwks` } },
   { m2m: async () => pair.publicKey }
 )
+
 async function token(audience = "rostra-api") {
   return new SignJWT({ org_id: "org" })
     .setProtectedHeader({ alg: "RS256" })
@@ -72,6 +78,7 @@ async function token(audience = "rostra-api") {
     .setExpirationTime("5m")
     .sign(pair.privateKey)
 }
+
 const execute = (request: Request) =>
   executeAuthenticatedApiRequest(request, createLegalPassageApiHandler({ listPassages, getPassage }), {
     getApplication: () => ({ config }),
@@ -80,6 +87,7 @@ const execute = (request: Request) =>
 
 it("requires API authentication and exact source selection before reading", async () => {
   listPassages.mockClear()
+
   for (const request of [
     new Request(`https://api.example/api/legal/versions/${versionId}/passages?editionId=${editionId}`),
     new Request(`https://api.example/api/legal/versions/${versionId}/passages`, {
@@ -92,6 +100,7 @@ it("requires API authentication and exact source selection before reading", asyn
   ]) {
     expect((await execute(request)).status).toBe(request.headers.has("authorization") ? 400 : 401)
   }
+
   expect(listPassages).not.toHaveBeenCalled()
 })
 
@@ -101,6 +110,7 @@ it("serves list and detail operations through the typed client", async () => {
     bearerToken: await token(),
     fetch: async (url, init) => execute(new Request(url, init))
   })
+
   expect((await api.listLegalPassages(versionId, { editionId })).data[0]?.id).toBe(passageId)
   expect((await api.getLegalPassage(passageId, { editionId })).data.text).toBe("Source text")
   expect(listPassages).toHaveBeenCalledWith(versionId, expect.objectContaining({ editionId, limit: 20 }))
@@ -109,6 +119,7 @@ it("serves list and detail operations through the typed client", async () => {
 
 it("rejects malformed identities, duplicate parameters and crossed response context", async () => {
   const bearer = `Bearer ${await token()}`
+
   for (const url of [
     `https://api.example/api/legal/versions/not-a-version/passages?editionId=${editionId}`,
     `https://api.example/api/legal/versions/${versionId}/passages?editionId=${editionId}&editionId=${editionId}`,

@@ -19,11 +19,14 @@ import {
 } from "../../src/ingestion/regulations/table-source-review.js"
 
 const contract = "reviewed-regulatory-version-recheck-2026-09-17"
+
 const { values } = parseArgs({
   options: { reviews: { type: "string" }, output: { type: "string" } }
 })
+
 const reviewsPath = resolve(z.string().min(1).parse(values.reviews))
 const outputPath = resolve(z.string().min(1).parse(values.output))
+
 const reviewSchema = z.looseObject({
   contract: z.literal(tableSourceReviewContract),
   diagnostic: tableDiagnosticSchema,
@@ -48,13 +51,18 @@ const reviewSchema = z.looseObject({
   table: z.looseObject({ blockHash: z.string(), text: z.string(), xml: z.string() }),
   reviewHash: z.string().regex(/^[a-f0-9]{64}$/)
 })
+
 const raw = z.record(z.string(), z.unknown()).parse(JSON.parse(await readFile(reviewsPath, "utf8")))
+
 const reportHash = z
   .string()
   .regex(/^[a-f0-9]{64}$/)
   .parse(raw.reportHash)
+
 const { reportHash: _reportHash, ...reportIdentity } = raw
+
 invariant(digest(JSON.stringify(reportIdentity)) === reportHash, "reviewed_recheck_report_hash_mismatch")
+
 const source = z
   .object({
     contract: z.literal(tableSourceReviewContract),
@@ -65,20 +73,24 @@ const source = z
     reviews: z.array(reviewSchema).min(1)
   })
   .parse(raw)
+
 invariant(source.reviews.length === source.diagnostics, "reviewed_recheck_diagnostic_count_mismatch")
 
 const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
 const target = new URL(connectionString)
+
 invariant(
   ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
   "reviewed_recheck_requires_local_pilot"
 )
+
 const pool = new pg.Pool({
   connectionString,
   max: 1,
   connectionTimeoutMillis: 10_000,
   options: "-c default_transaction_read_only=on -c statement_timeout=60000"
 })
+
 const canonicalSchema = z.object({
   edition_id: z.uuid(),
   version_id: z.uuid(),
@@ -102,10 +114,13 @@ const canonicalSchema = z.object({
   policy_hash: z.string(),
   context: z.string().max(16000)
 })
+
 const models = ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const
+
 const tokenizers = await Promise.all(
   models.map(async (model) => ({ model, tokenizer: await embeddingTokenizer(model) }))
 )
+
 const implementationFiles = [
   new URL(import.meta.url),
   new URL("../../src/ingestion/regulations/table-source-review.ts", import.meta.url),
@@ -116,6 +131,7 @@ const implementationFiles = [
   new URL(import.meta.resolve("@repo/legislation-core/embeddings/embedding-tokenizer")),
   new URL(import.meta.resolve("@repo/legislation-core/legal-text/reader-text"))
 ]
+
 const implementationHash = digest(
   (await Promise.all(implementationFiles.map(async (path) => digest(await readFile(path)))))
     .concat(
@@ -134,7 +150,9 @@ try {
       ])
     ).values()
   ]
+
   invariant(requested.length === source.versions, "reviewed_recheck_version_count_mismatch")
+
   const rows = z.array(canonicalSchema).parse(
     (
       await pool.query(
@@ -157,9 +175,11 @@ try {
       )
     ).rows
   )
+
   invariant(rows.length === requested.length, "reviewed_recheck_canonical_membership_missing")
   const byIdentity = new Map(rows.map((row) => [`${row.edition_id}:${row.version_id}`, row]))
   const results = []
+
   for (const requestedVersion of requested) {
     const identity = `${requestedVersion.edition_id}:${requestedVersion.version_id}`
     const row = byIdentity.get(identity)
@@ -167,9 +187,11 @@ try {
     const policy = assertRights(row.policy, "displayText")
     assertRights(policy, "localSearch")
     invariant(digest(JSON.stringify(policy)) === row.policy_hash, "reviewed_recheck_rights_hash_mismatch")
+
     const matchingReviews = source.reviews.filter(
       (review) => review.diagnostic.editionId === row.edition_id && review.diagnostic.versionId === row.version_id
     )
+
     for (const review of matchingReviews) {
       const rebuilt = buildTableSourceReview(review.diagnostic, {
         editionId: row.edition_id,
@@ -192,8 +214,10 @@ try {
         rightsProfileId: row.rights_profile_id,
         rightsHash: row.policy_hash
       })
+
       invariant(rebuilt.reviewHash === review.reviewHash, "reviewed_recheck_source_review_changed")
     }
+
     results.push({
       editionId: row.edition_id,
       versionId: row.version_id,
@@ -221,9 +245,11 @@ try {
       )
     })
   }
+
   const prepared = results.flatMap((result) =>
     result.preparation.map((item) => legalPreparationInspectionSchema.parse(item))
   )
+
   const identity = {
     contract,
     sourceReviewReportHash: reportHash,
@@ -244,6 +270,7 @@ try {
     },
     results
   }
+
   const output = { ...identity, reportHash: digest(JSON.stringify(identity)) }
   await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n", { flag: "wx" })
   console.log(JSON.stringify({ output: outputPath, reportHash: output.reportHash, ...output.summary }))

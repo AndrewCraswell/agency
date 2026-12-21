@@ -12,9 +12,11 @@ const render = (input: unknown) => new PgDialect().sqlToQuery(compileAnalytics(i
 describe("relationship analytics", () => {
   it("indexes session-scoped vote rankings without scanning unrelated positions", () => {
     const votes = getTableConfig(schema.votes).indexes.find((index) => index.config.name === "votes_session_idx")
+
     const positions = getTableConfig(schema.votePositions).indexes.find(
       (index) => index.config.name === "vote_positions_vote_option_person_idx"
     )
+
     expect(votes?.config.columns.map((column) => ("name" in column ? column.name : undefined))).toEqual([
       "session_id",
       "id"
@@ -32,23 +34,28 @@ describe("relationship analytics", () => {
     const database = drizzle(pool, { schema })
     const observe = vi.fn<(name: string, metadata: Readonly<Record<string, unknown>>) => void>()
     const reportFailure = vi.fn<NonNullable<Telemetry["reportFailure"]>>()
+
     const telemetry: Telemetry = {
       observe: async (name, metadata, operation) => {
         observe(name, metadata)
+
         return await operation()
       },
       reportFailure,
       shutdown: async () => undefined
     }
+
     const execute = vi
       .spyOn(database, "execute")
       .mockResolvedValue({ rows: [{ total: 4 }], rowCount: 1, command: "SELECT", oid: 0, fields: [] })
+
     try {
       const result = await analyzeLegislation(
         database,
         { dataset: "bills", metrics: [{ name: "total", operation: "countDistinct", field: "id" }] },
         telemetry
       )
+
       expect(result.rows).toEqual([{ total: 4 }])
       expect(observe.mock.calls.map((call) => call[0])).toEqual([
         "analytics.compile",
@@ -85,6 +92,7 @@ describe("relationship analytics", () => {
       metrics: [{ name: "bills", operation: "countDistinct", field: "id" }],
       filters: [{ field: "amendments.id", op: "notNull" }]
     })
+
     expect(result.sql).toContain('count(distinct "root"."id")')
     expect(result.sql).toContain('left join "legislation"."amendments"')
     expect(result.sql).toContain("group by")
@@ -92,11 +100,13 @@ describe("relationship analytics", () => {
 
   it("binds hostile values without making them executable", () => {
     const value = "'; drop table legislation.bills; --"
+
     const result = render({
       dataset: "bills",
       select: ["id"],
       filters: [{ field: "title", op: "eq", values: [value] }]
     })
+
     expect(result.sql).not.toContain(value)
     expect(result.params).toContain(value)
   })
@@ -145,6 +155,7 @@ describe("relationship analytics", () => {
       ],
       rates: [{ name: "percent", numerator: "abstentions", denominator: "recordedVotes" }]
     })
+
     expect(result.sql).toContain('nullif("recordedVotes", 0)')
     expect(result.sql).toContain('filter (where "root"."option" = $1)')
   })
@@ -166,13 +177,16 @@ describe("relationship analytics", () => {
     const pool = new pg.Pool()
     const database = drizzle(pool, { schema })
     const reportFailure = vi.fn<NonNullable<Telemetry["reportFailure"]>>()
+
     const telemetry: Telemetry = {
       observe: async (_name, _metadata, operation) => await operation(),
       reportFailure,
       shutdown: async () => undefined
     }
+
     const execute = vi.spyOn(database, "execute")
     const query = { dataset: "bills", select: ["id"] }
+
     try {
       execute.mockRejectedValueOnce(Object.assign(new Error("timeout"), { code: "57014" }))
       await expect(analyzeLegislation(database, query, telemetry)).rejects.toThrow("timeout")

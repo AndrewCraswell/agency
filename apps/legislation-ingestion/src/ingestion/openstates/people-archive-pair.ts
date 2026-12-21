@@ -19,6 +19,7 @@ export function validatePeopleArchivePair(current: ArchiveIdentity, history: Arc
       "People archives must have matching jurisdiction and pinned revision, valid retrieval times and distinct current/history lanes"
     )
   }
+
   return {
     state: current.state,
     retrievedAt: new Date(Math.max(current.retrievedAt.getTime(), history.retrievedAt.getTime()))

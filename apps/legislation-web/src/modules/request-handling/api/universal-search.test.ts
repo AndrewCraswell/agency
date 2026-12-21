@@ -47,17 +47,21 @@ function service(overrides: Partial<UniversalSearchApi> = {}): UniversalSearchAp
 
 async function start(api: UniversalSearchApi): Promise<string> {
   const handler = createUniversalSearchApiHandler(api)
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("server address unavailable")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -71,9 +75,11 @@ async function search(baseUrl: string, body: unknown, suffix = "") {
 
 async function searchResponse(response: Response): Promise<SearchResponse> {
   const value: unknown = await response.json()
+
   if (!isSearchResponse(value)) {
     throw new Error("Expected a universal search response")
   }
+
   return value
 }
 
@@ -81,22 +87,28 @@ function isSearchResponse(value: unknown): value is SearchResponse {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
+
   const data = Reflect.get(value, "data")
   const meta = Reflect.get(value, "meta")
+
   if (!Array.isArray(data) || typeof meta !== "object" || meta === null) {
     return false
   }
+
   const nextCursor = Reflect.get(meta, "nextCursor")
+
   return typeof nextCursor === "string" || nextCursor === null
 }
 
 describe("POST /api/search/all", () => {
   it("uses lexical retrieval for people, organizations, and meetings in a hybrid request", async () => {
     const received: UniversalProductSearchInput[] = []
+
     const baseUrl = await start(
       service({
         search: async (input) => {
           received.push(input)
+
           return {
             items: [candidate(input.recordType, `${input.recordType}:1`)],
             models:
@@ -108,11 +120,13 @@ describe("POST /api/search/all", () => {
         }
       })
     )
+
     const response = await search(baseUrl, {
       mode: "hybrid",
       query: "budget",
       recordTypes: ["bill", "person", "organization", "meeting"]
     })
+
     expect(response.status).toBe(200)
     expect(received.map((input) => [input.recordType, input.mode])).toEqual([
       ["bill", "hybrid"],
@@ -130,14 +144,17 @@ describe("POST /api/search/all", () => {
 
   it("rejects semantic requests selecting a lexical-only product before retrieval", async () => {
     let calls = 0
+
     const baseUrl = await start(
       service({
         search: async () => {
           calls += 1
+
           return { items: [], models: [], truncated: false }
         }
       })
     )
+
     const response = await search(baseUrl, { mode: "semantic", query: "budget", recordTypes: ["person"] })
     expect(response.status).toBe(422)
     expect(calls).toBe(0)
@@ -169,6 +186,7 @@ describe("POST /api/search/all", () => {
         })
       })
     )
+
     const first = await search(baseUrl, { limit: 1, perTypeLimit: 2, query: "budget", recordTypes: ["bill", "person"] })
     expect(first.status).toBe(200)
     const firstJson = await searchResponse(first)
@@ -177,6 +195,7 @@ describe("POST /api/search/all", () => {
       { nextCursor: null, recordType: "bill", returned: 1 },
       { nextCursor: null, recordType: "person", returned: 0 }
     ])
+
     const continued = await search(baseUrl, {
       cursor: firstJson.meta.nextCursor,
       limit: 1,
@@ -184,7 +203,9 @@ describe("POST /api/search/all", () => {
       query: "budget",
       recordTypes: ["bill", "person"]
     })
+
     expect(continued.status).toBe(200)
+
     const changed = await search(baseUrl, {
       cursor: firstJson.meta.nextCursor,
       limit: 1,
@@ -192,6 +213,7 @@ describe("POST /api/search/all", () => {
       query: "different",
       recordTypes: ["bill", "person"]
     })
+
     expect(changed.status).toBe(400)
   })
 })

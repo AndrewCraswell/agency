@@ -41,6 +41,7 @@ const source = {
   actionDate: "2025-01-21",
   sourceUrl: "https://example.org/bill/1"
 }
+
 const stored = { ...source, sourceUrl: null }
 
 it("fills missing provenance and becomes a no-op when already reconciled", () => {

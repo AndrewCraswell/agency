@@ -30,9 +30,13 @@ import { MentionSuggestions } from "./MentionSuggestions"
 import * as styles from "./ComposerInput.css"
 
 export type ComposerHandle = { focus: (options?: FocusOptions) => void }
+
 type MentionAttributes = { id: string; label: string; reference: StagedReference }
+
 type Suggestions = SuggestionProps<StagedReference, MentionAttributes>
+
 const mentionPluginKey = new PluginKey("composerMention")
+
 type ComposerInputProps = Readonly<{
   draft: ComposerDraft
   onDraftChange: (draft: ComposerDraft) => void
@@ -80,6 +84,7 @@ export function ComposerInput(props: ComposerInputProps) {
 
   function choose(reference: StagedReference) {
     const suggestions = latest.current
+
     if (
       !suggestions ||
       suggestions.loading ||
@@ -87,6 +92,7 @@ export function ComposerInput(props: ComposerInputProps) {
     ) {
       return
     }
+
     suggestions.editor.view.focus()
     suggestions.command({ id: reference.recordId, label: reference.record.title, reference })
   }
@@ -95,42 +101,55 @@ export function ComposerInput(props: ComposerInputProps) {
     if (event.isComposing || event.keyCode === 229) {
       return false
     }
+
     if (event.key === "Escape") {
       exitSuggestion(view, mentionPluginKey)
+
       return true
     }
+
     const suggestions = latest.current
+
     if (!suggestions) {
       return false
     }
+
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       const reference = suggestions.items[activeIndex.current]
+
       if (reference) {
         choose(reference)
       }
+
       return true
     }
+
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const count = suggestions.items.length
       const direction = event.key === "ArrowDown" ? 1 : -1
       const index = count ? (activeIndex.current + direction + count) % count : 0
       activeIndex.current = index
       setMenu({ suggestions, index })
+
       return true
     }
+
     return false
   }
 
   async function load(query: string, signal: AbortSignal) {
     setFailure(null)
     const search = current.current.searchMentions
+
     if (!search) {
       return []
     }
+
     try {
       const results = await search(query.trim(), signal)
       signal.throwIfAborted()
+
       return results
         .filter(
           (item) =>
@@ -144,11 +163,13 @@ export function ComposerInput(props: ComposerInputProps) {
       if (!signal.aborted) {
         setFailure(query)
       }
+
       return []
     }
   }
 
   const [editor, setEditor] = useState<Editor | null>(null)
+
   const createEditor = useEffectEvent(() => {
     const extensions = [
       StarterKit.configure({
@@ -177,9 +198,11 @@ export function ComposerInput(props: ComposerInputProps) {
           debounce: 300,
           items: ({ query, signal }) => {
             retryRequest.current?.abort()
+
             if (query.trim().length > 200) {
               return []
             }
+
             return load(query, signal)
           },
           render: () => ({
@@ -197,6 +220,7 @@ export function ComposerInput(props: ComposerInputProps) {
         }
       })
     ]
+
     return new Editor({
       autofocus: props.focusOnMount ? "end" : false,
       content: composerDocument(props.draft),
@@ -216,17 +240,22 @@ export function ComposerInput(props: ComposerInputProps) {
           if (event.isComposing || event.keyCode === 229) {
             return false
           }
+
           if (latest.current && ["Enter", "ArrowUp", "ArrowDown", "Escape"].includes(event.key)) {
             return handleMentionKey(event, view)
           }
+
           const input = current.current
+
           if (event.key === "Enter" && !event.shiftKey && !input.isMobile) {
             if (input.canSend) {
               history.current = null
               input.onSend()
             }
+
             return true
           }
+
           if (
             (event.key !== "ArrowUp" && event.key !== "ArrowDown") ||
             event.shiftKey ||
@@ -236,15 +265,20 @@ export function ComposerInput(props: ComposerInputProps) {
           ) {
             return false
           }
+
           const position = history.current
           const isRecalling = position !== null && JSON.stringify(position.recalled) === JSON.stringify(input.draft)
           const selection = view.state.selection
+
           const isSelectedRecall =
             isRecalling && selection.from === 1 && selection.to === view.state.doc.content.size - 1
+
           if (!selection.empty && !isSelectedRecall) {
             return false
           }
+
           const isUp = event.key === "ArrowUp"
+
           if (
             composerDraftText(input.draft).includes("\n") &&
             !isSelectedRecall &&
@@ -252,16 +286,20 @@ export function ComposerInput(props: ComposerInputProps) {
           ) {
             return false
           }
+
           if (!isRecalling && (!isUp || input.messageHistory.length === 0)) {
             return false
           }
+
           const previous = isRecalling
             ? position
             : { index: input.messageHistory.length, draft: input.draft, recalled: input.draft }
+
           const index = Math.max(0, Math.min(input.messageHistory.length, previous.index + (isUp ? -1 : 1)))
           const recalled = input.messageHistory[index] ?? previous.draft
           history.current = { ...previous, index, recalled }
           input.onDraftChange(recalled)
+
           return true
         }
       },
@@ -278,8 +316,10 @@ export function ComposerInput(props: ComposerInputProps) {
       }
     })
   })
+
   useEffect(() => {
     const instance = createEditor()
+
     return () => instance.destroy()
   }, [])
 
@@ -289,10 +329,13 @@ export function ComposerInput(props: ComposerInputProps) {
   useLayoutEffect(() => {
     const suggestions = latest.current
     const element = popup.current
+
     if (!isOpen || !suggestions || !element) {
       return
     }
+
     element.style.visibility = "hidden"
+
     return suggestions.mount(element, {
       onPosition: ({ x, y, strategy }) => {
         const viewportWidth = element.ownerDocument.documentElement.clientWidth
@@ -305,9 +348,11 @@ export function ComposerInput(props: ComposerInputProps) {
   useLayoutEffect(() => {
     const hasChanged = receivedDraft.current !== props.draft
     receivedDraft.current = props.draft
+
     if (!editor || editor.isDestroyed || !hasChanged || props.draft === emittedDraft.current) {
       return
     }
+
     editor.commands.setContent(composerDocument(props.draft), { emitUpdate: false })
     const end = editor.state.doc.content.size - 1
     editor.commands.setTextSelection(history.current ? { from: 1, to: end } : end)
@@ -316,8 +361,10 @@ export function ComposerInput(props: ComposerInputProps) {
     if (!editor || editor.isDestroyed) {
       return
     }
+
     const field = editor.view.dom
     const active = menu?.suggestions.items[menu.index]
+
     for (const [name, value] of [
       ["aria-controls", menu ? `${id}-list` : undefined],
       ["aria-activedescendant", active ? `${id}-${menu?.index}` : undefined],
@@ -329,6 +376,7 @@ export function ComposerInput(props: ComposerInputProps) {
         field.removeAttribute(name)
       }
     }
+
     if (active) {
       field.ownerDocument.getElementById(`${id}-${menu?.index}`)?.scrollIntoView({ block: "nearest" })
     }
@@ -336,20 +384,24 @@ export function ComposerInput(props: ComposerInputProps) {
 
   async function retry() {
     const suggestions = latest.current
+
     if (!suggestions) {
       return
     }
+
     retryRequest.current?.abort()
     const controller = new AbortController()
     retryRequest.current = controller
     show({ ...suggestions, items: [], loading: true })
     const items = await load(suggestions.query, controller.signal)
+
     if (!controller.signal.aborted && latest.current?.query === suggestions.query) {
       show({ ...suggestions, items, loading: false })
     }
   }
 
   const suggestions = menu?.suggestions
+
   return (
     <div className={styles.anchor}>
       <EditorContent editor={editor} />

@@ -17,6 +17,7 @@ export function DrawerExample({
 }) {
   const [isOpen, setIsOpen] = useState(true)
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
+
   return (
     <>
       <Button ref={setTrigger} variant="outline" onClick={() => setIsOpen(true)}>
@@ -32,8 +33,10 @@ export function drawerSelection(kind: "vote" | "meeting", index = 0) {
   const captures = capturedCards.filter(
     ({ record, resultId }) => record.kind === kind && reviewData.details[`${resultId}/${record.id}`]
   )
+
   const capture = captures[index]
   invariant(capture, `Missing captured ${kind} drawer ${index}`)
+
   return { resultId: capture.resultId, recordId: capture.record.id }
 }
 
@@ -44,17 +47,20 @@ export function drawerRequestState(state: "loading" | "failed" | "expired") {
         if (state === "loading") {
           await delay("infinite")
         }
+
         return HttpResponse.json(
           { error: "Simulated drawer request failure" },
           { status: state === "expired" ? 410 : 503 }
         )
       })
     )
+
     return () => network.resetHandlers()
   }
 }
 
 const comparison = toolCaptures.find((capture) => capture.toolName === "compare_bill_versions")
+
 const document = z
   .object({
     data: z.object({
@@ -70,7 +76,9 @@ const document = z
     })
   })
   .parse(comparison?.output).data.documents[1]
+
 invariant(document, "Missing captured evidence document")
+
 export const drawerEvidence = evidenceSnapshotSchema.parse({
   id: document.id,
   title: document.title,

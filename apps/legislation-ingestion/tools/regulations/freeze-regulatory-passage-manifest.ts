@@ -21,6 +21,7 @@ try {
       .parse(values.implementation),
     model: z.string().min(1).parse(values.model)
   })
+
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
 } catch (error) {
   const message = error instanceof Error ? error.message.replace(/^Invariant failed: /, "") : ""

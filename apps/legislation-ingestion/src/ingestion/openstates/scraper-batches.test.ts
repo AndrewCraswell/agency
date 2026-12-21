@@ -6,9 +6,12 @@ import {
   pendingScraperBillBatches,
   planNcBillBatches as createPlan
 } from "./scraper-batches.js"
+
 const planNcBillBatches = (input: { H: string; S: string }) => createPlan(input, "cycle-1")
+
 const xml = (ids: string[]) =>
   `<rss><channel>${ids.map((id) => `<item><bill>${id}</bill></item>`).join("")}</channel></rss>`
+
 describe("NC frozen bill inventory", () => {
   it("requires the exact frozen batch, not a subset, another cycle or another lane", () => {
     const feeds = { H: xml(["H1"]), S: xml(["S1", "S2"]) }
@@ -16,6 +19,7 @@ describe("NC frozen bill inventory", () => {
     const batch = plan.batches[1]!
     const request = { jurisdiction: "nc", domain: "bills", session: "2025", bill_ids: ["S2", "S1"] }
     expect(assertScraperBillBatchScope(plan, batch.id, request)).toEqual(batch)
+
     for (const changes of [
       { bill_ids: ["S1"] },
       { bill_ids: ["S1", "S1"] },
@@ -29,27 +33,34 @@ describe("NC frozen bill inventory", () => {
         "exact frozen batch"
       )
     }
+
     expect(() => assertScraperBillBatchScope(createPlan(feeds, "another-cycle"), batch.id, request)).toThrow("not part")
   })
   it("publishes immutable feeds before the plan and rejects changed replay bytes", async () => {
     const objects = new Map<string, Uint8Array>()
+
     const store = {
       exists: async (path: string) => objects.has(path),
       put: async (path: string, bytes: Uint8Array) => {
         if (objects.has(path)) {
           return false
         }
+
         objects.set(path, bytes)
+
         return true
       },
       read: async (path: string) => {
         const bytes = objects.get(path)
+
         if (!bytes) {
           throw new Error("Missing artifact")
         }
+
         return bytes
       }
     }
+
     const feeds = { H: xml(["H1"]), S: xml(["S1"]) }
     const result = await archiveNcBillPlan(store, feeds, "cycle-1")
     expect(await readScraperBillPlan(store, result.path)).toEqual(result.plan)
@@ -69,11 +80,13 @@ describe("NC frozen bill inventory", () => {
   })
   it("resumes only missing promotions and rejects another inventory's receipts", () => {
     const plan = planNcBillBatches({ H: xml(["H1"]), S: xml(["S1"]) })
+
     const receipts = plan.batches.map((batch) => ({
       inventoryId: plan.inventoryId,
       batchId: batch.id,
       status: "extracted" as const
     }))
+
     expect(pendingScraperBillBatches(plan, receipts).complete).toBe(false)
     expect(
       pendingScraperBillBatches(

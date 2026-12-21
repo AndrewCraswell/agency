@@ -14,6 +14,7 @@ it("retains valid references but fails completeness for malformed or inconsisten
     complete: true,
     references: [{ identifier: "HB 1000" }]
   })
+
   for (const invalid of [
     null,
     {},

@@ -26,6 +26,7 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"] as const
+
 type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const routes: readonly [string, RouteModule, string][] = [
@@ -52,6 +53,7 @@ describe("search and research route handlers", () => {
       headers: { "content-type": "application/json", "x-correlation-id": "route-test" },
       method: "POST"
     })
+
     const response = await route.POST(request)
 
     expect(response.status).toBe(200)
@@ -76,6 +78,7 @@ describe("search and research route handlers", () => {
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
       expect(response.headers.get("cache-control")).toBe("private, no-store")
       expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
       const expectedBody =
         method === "HEAD"
           ? ""
@@ -87,8 +90,10 @@ describe("search and research route handlers", () => {
                 retryable: false
               }
             })
+
       await expect(response.text()).resolves.toBe(expectedBody)
     }
+
     expect(handleSearchResearchRequest).not.toHaveBeenCalled()
   })
 
@@ -98,6 +103,7 @@ describe("search and research route handlers", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const response = await route.POST(request)
 
     expect(response.status).toBe(200)

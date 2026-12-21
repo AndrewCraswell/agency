@@ -19,12 +19,15 @@ async function startServer(service: ChangeFeedApi) {
     apiHandler: createChangeFeedApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -57,6 +60,7 @@ function event(overrides: Partial<ChangeEventRead["event"]> = {}): ChangeEventRe
 describe("change feed API handler", () => {
   it("keeps the source and payload captured at observation time after the record changes", () => {
     const observed = event()
+
     const laterRecord = {
       ...observed.event,
       after: { status: "withdrawn" },
@@ -78,16 +82,20 @@ describe("change feed API handler", () => {
 
   it("serves global changes with canonical provenance and filter-bound pagination", async () => {
     let received: unknown
+
     const path =
       "/api/changes?recordType=bill&recordId=bill%3Aus%3A119%3Ahouse%3Ahr-1&jurisdictionId=jurisdiction%3Aus&organizationId=organization%3Aus%3Ahouse&personId=person%3Aus%3A1&classification=update&observedFrom=2026-01-01T00%3A00%3A00.000Z&observedTo=2026-12-31T23%3A59%3A59.000Z&limit=1"
+
     const baseUrl = await startServer({
       assertBillExists: async () => undefined,
       getChange: async () => event(),
       listChanges: async (input) => {
         received = input
+
         return { items: [event()], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "change-feed" } })
 
     expect(response.status).toBe(200)
@@ -116,6 +124,7 @@ describe("change feed API handler", () => {
 
   it("scopes bill changes and checks the bill parent before listing", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertBillExists: async (billId) => {
         if (billId === "bill:missing") {
@@ -125,9 +134,11 @@ describe("change feed API handler", () => {
       getChange: async () => event(),
       listChanges: async (input) => {
         received = input
+
         return { items: [event()], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/bills/bill%3Aus%3A119%3Ahouse%3Ahr-1/changes?classification=create`)
     expect(response.status).toBe(200)
     expect(received).toMatchObject({ billId: "bill:us:119:house:hr-1", classification: "create", limit: 20 })
@@ -142,6 +153,7 @@ describe("change feed API handler", () => {
       getChange: async () => event(),
       listChanges: async (): Promise<ChangeFeedPage> => ({ items: [], truncated: false })
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/%61pi/changes`),
       fetch(`${baseUrl}/api/changes?changeType=update`),
@@ -163,11 +175,13 @@ describe("change feed API handler", () => {
     missingSource.event.sourceProvider = null
     missingSource.event.sourceRetrievedAt = null
     missingSource.event.sourceUrl = null
+
     const baseUrl = await startServer({
       assertBillExists: async () => undefined,
       getChange: async () => event(),
       listChanges: async () => ({ items: [missingSource], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/changes`)
 
     expect(response.status).toBe(422)
@@ -175,10 +189,12 @@ describe("change feed API handler", () => {
 
   it("serves the canonical change detail URL and rejects query parameters", async () => {
     let received: string | undefined
+
     const baseUrl = await startServer({
       assertBillExists: async () => undefined,
       getChange: async (changeId) => {
         received = changeId
+
         return event({ id: changeId })
       },
       listChanges: async () => ({ items: [], truncated: false })
@@ -187,6 +203,7 @@ describe("change feed API handler", () => {
     const response = await fetch(`${baseUrl}/api/changes/change%3A1`, {
       headers: { "x-correlation-id": "change-detail" }
     })
+
     expect(response.status).toBe(200)
     expect(received).toBe("change:1")
     await expect(response.json()).resolves.toMatchObject({

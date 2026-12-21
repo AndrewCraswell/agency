@@ -36,6 +36,7 @@ export async function requeueFailedSupportingMaterials(
     )
     select count(*)::int as requeued from requeued
   `)
+
   return result.rows[0]?.requeued ?? 0
 }
 
@@ -47,6 +48,7 @@ export async function requeueInterruptedSupportingMaterials(
   after = new Date(0)
 ): Promise<number> {
   const boundedLimit = Math.min(Math.max(limit, 1), 10_000)
+
   const result = await database.execute<{ requeued: number }>(sql`
     with candidates as materialized (
       select id
@@ -71,6 +73,7 @@ export async function requeueInterruptedSupportingMaterials(
     )
     select count(*)::int as requeued from requeued
   `)
+
   return result.rows[0]?.requeued ?? 0
 }
 
@@ -86,6 +89,7 @@ export async function nextSupportingMaterialBackfillAttempt(
   }>
 ): Promise<Readonly<{ hasWork: boolean; nextAttemptAt?: Date }>> {
   const shard = normalizeSupportingMaterialShard(options)
+
   const records = await database
     .select({ nextAttemptAt: supportingMaterials.nextAttemptAt })
     .from(supportingMaterials)
@@ -112,13 +116,17 @@ export async function nextSupportingMaterialBackfillAttempt(
       asc(supportingMaterials.id)
     )
     .limit(1)
+
   const record = records[0]
+
   if (record !== undefined) {
     return record.nextAttemptAt === null ? { hasWork: true } : { hasWork: true, nextAttemptAt: record.nextAttemptAt }
   }
+
   if (options.interruptedRecoveryAfter === undefined || options.interruptedRecoveryDelayMs === undefined) {
     return { hasWork: false }
   }
+
   const interrupted = await database
     .select({ lastAttemptAt: supportingMaterials.lastAttemptAt, updatedAt: supportingMaterials.updatedAt })
     .from(supportingMaterials)
@@ -128,13 +136,17 @@ export async function nextSupportingMaterialBackfillAttempt(
       asc(supportingMaterials.id)
     )
     .limit(1)
+
   const interruptedAt = interrupted[0]?.lastAttemptAt ?? interrupted[0]?.updatedAt
+
   if (interruptedAt === undefined || interruptedAt === null) {
     return { hasWork: false }
   }
+
   if (interruptedAt < options.interruptedRecoveryAfter) {
     return { hasWork: true }
   }
+
   return { hasWork: true, nextAttemptAt: new Date(interruptedAt.getTime() + options.interruptedRecoveryDelayMs) }
 }
 
@@ -159,6 +171,7 @@ export async function processPendingSupportingMaterials(
   const limit = Math.min(options.limit ?? 100, 1000)
   const maximumAttempts = options.maximumAttempts ?? 4
   const shard = normalizeSupportingMaterialShard(options)
+
   let processingSelection = or(
     eq(supportingMaterials.processingStatus, "pending"),
     and(
@@ -167,11 +180,13 @@ export async function processPendingSupportingMaterials(
       or(isNull(supportingMaterials.nextAttemptAt), lte(supportingMaterials.nextAttemptAt, new Date()))
     )
   )
+
   if (options.materialId !== undefined) {
     processingSelection = eq(supportingMaterials.id, options.materialId)
   } else if (options.status !== undefined) {
     processingSelection = eq(supportingMaterials.processingStatus, options.status)
   }
+
   const records = await database
     .select({
       blobPath: supportingMaterials.blobPath,
@@ -193,6 +208,7 @@ export async function processPendingSupportingMaterials(
     )
     .orderBy(asc(supportingMaterials.id))
     .limit(limit)
+
   const counts = { ...createJobCounts({ discovered: records.length }), processed: 0, unsupported: 0 }
   const failures: SupportingMaterialJobResult["failures"] = []
   const ocrMaterialIds: string[] = []
@@ -202,8 +218,10 @@ export async function processPendingSupportingMaterials(
     if (record.processingStatus === "processed" && options.force !== true) {
       counts.skipped += 1
       counts.unchanged += 1
+
       return
     }
+
     await database
       .update(supportingMaterials)
       .set({
@@ -216,9 +234,11 @@ export async function processPendingSupportingMaterials(
         updatedAt: new Date()
       })
       .where(eq(supportingMaterials.id, record.id))
+
     try {
       const existingArtifactPath = options.force === true ? null : record.blobPath
       const hasArtifact = existingArtifactPath !== null && (await options.artifactStore.exists(existingArtifactPath))
+
       const downloaded = hasArtifact
         ? {
             bytes: await options.artifactStore.read(existingArtifactPath),
@@ -232,16 +252,20 @@ export async function processPendingSupportingMaterials(
               timeoutMs: options.timeoutMs
             })
           )
+
       const contentHash = createHash("sha256").update(downloaded.bytes).digest("hex")
       const path = artifactPath("supporting-materials", record.id, contentHash, downloaded.sourceUrl)
+
       if (!hasArtifact) {
         await options.artifactStore.put(path, downloaded.bytes)
       }
+
       await database
         .update(supportingMaterials)
         .set({ blobPath: path, contentType: downloaded.contentType })
         .where(eq(supportingMaterials.id, record.id))
       downloaded.contentType = detectDocumentContentType(downloaded.bytes, downloaded.contentType)
+
       const outcome = await pdfExtractionLimiter.run(
         downloaded.contentType,
         async () =>
@@ -251,7 +275,9 @@ export async function processPendingSupportingMaterials(
             materialId: record.id
           })
       )
+
       counts.read += 1
+
       if (outcome === "unchanged") {
         counts.unchanged += 1
       } else {
@@ -270,15 +296,19 @@ export async function processPendingSupportingMaterials(
         status
       })
       counts.failed += 1
+
       if (status === "unsupported") {
         counts.unsupported += 1
       }
+
       if (failure.category === "ocr-required") {
         ocrMaterialIds.push(record.id)
       }
+
       failures.push({ identifier: record.id, message: failure.message, retryable: failure.retryable })
     }
   })
+
   return { counts, failures, ocrMaterialIds }
 }
 
@@ -288,12 +318,15 @@ function normalizeSupportingMaterialShard(input: Readonly<{ shardCount?: number;
 } {
   const count = input.shardCount ?? 1
   const index = input.shardIndex ?? 0
+
   if (!Number.isSafeInteger(count) || count < 1) {
     throw new Error("Supporting-material shard count must be a positive integer")
   }
+
   if (!Number.isSafeInteger(index) || index < 0 || index >= count) {
     throw new Error("Supporting-material shard index must be a zero-based integer smaller than shard count")
   }
+
   return { count, index }
 }
 

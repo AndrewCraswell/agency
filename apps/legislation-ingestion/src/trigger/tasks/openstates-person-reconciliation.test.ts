@@ -13,6 +13,7 @@ describe("Open States person reconciliation task", () => {
       inventoryId: "a".repeat(64),
       planPath: "openstates/scraper-plans/wa/2025-2026/wa-bills-cycle/plan.json"
     })
+
     expect(() =>
       assertCompletedPersonReconciliationCycle(payload, {
         inventoryId: payload.inventoryId,
@@ -68,6 +69,7 @@ describe("Open States person reconciliation task", () => {
       inventoryId: "a".repeat(64),
       planPath: "openstates/scraper-plans/nc/2025/nc-bills-cycle/plan.json"
     })
+
     expect(() =>
       assertCompletedPersonReconciliationCycle(payload, {
         inventoryId: payload.inventoryId,

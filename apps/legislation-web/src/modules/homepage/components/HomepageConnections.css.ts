@@ -4,12 +4,14 @@ export const band = style({ padding: "96px 24px 80px", "@media": { "(max-width: 
 export const content = style({ maxWidth: 1040, margin: "0 auto", display: "grid", gap: 64, minWidth: 0 })
 export const section = style({ display: "grid", gap: 32, minWidth: 0 })
 export const heading = style({ display: "grid", gap: 12, maxWidth: 560 })
+
 export const description = style({
   fontSize: 14,
   color: "var(--muted-foreground)",
   lineHeight: 1.65,
   textWrap: "pretty"
 })
+
 export const split = style({
   display: "grid",
   gridTemplateColumns: "minmax(0, 560fr) minmax(0, 432fr)",
@@ -17,7 +19,9 @@ export const split = style({
   alignItems: "start",
   "@media": { "(max-width: 48rem)": { gridTemplateColumns: "minmax(0, 1fr)", gap: 28 } }
 })
+
 export const facts = style({ display: "grid", gap: 24, fontSize: 14, lineHeight: 1.5 })
+
 export const unavailable = style({
   padding: 24,
   background: "var(--card)",
@@ -26,7 +30,9 @@ export const unavailable = style({
   fontSize: 14,
   color: "var(--subtle)"
 })
+
 export const mentionPopover = style({ position: "relative", zIndex: "auto", maxWidth: "100%", justifySelf: "start" })
+
 export const mentionInput = style({
   padding: 0,
   height: 24,
@@ -37,9 +43,13 @@ export const mentionInput = style({
   fontSize: 16,
   ":focus-visible": { boxShadow: "none", outline: "2px solid var(--ring)", outlineOffset: 3 }
 })
+
 globalStyle(`${facts} > div`, { display: "grid", gap: 6, borderTop: "1px solid var(--border)", paddingTop: 12 })
+
 globalStyle(`${facts} dt`, { fontSize: 12, fontWeight: 600, color: "var(--subtle)" })
+
 globalStyle(`${facts} dd`, { color: "var(--muted-foreground)" })
+
 export const sectionTop = style({
   display: "flex",
   justifyContent: "space-between",
@@ -47,6 +57,7 @@ export const sectionTop = style({
   gap: 32,
   "@media": { "(max-width: 48rem)": { flexDirection: "column", alignItems: "start", gap: 16 } }
 })
+
 export const server = style({
   display: "grid",
   gap: 8,
@@ -56,14 +67,17 @@ export const server = style({
   flexShrink: 0,
   "@media": { "(max-width: 48rem)": { textAlign: "left" } }
 })
+
 export const caption = style({
   fontFamily: "var(--font-ibm-plex-mono), monospace",
   fontSize: 11,
   textTransform: "uppercase",
   color: "var(--subtle)"
 })
+
 export const clientColumn = style({ minWidth: 0, display: "grid", gap: 12 })
 export const clients = style({ display: "flex", flexWrap: "wrap", gap: 0, borderBottom: "1px solid var(--input)" })
+
 export const client = style({
   position: "relative",
   padding: "10px 10px",
@@ -79,6 +93,7 @@ export const client = style({
   },
   ":hover": { background: "var(--secondary)" }
 })
+
 export const codePanel = style({
   minWidth: 0,
   minHeight: 248,
@@ -86,6 +101,7 @@ export const codePanel = style({
   borderRadius: 8,
   background: "var(--secondary)"
 })
+
 export const codeHeader = style({
   display: "flex",
   justifyContent: "space-between",
@@ -96,7 +112,9 @@ export const codeHeader = style({
   fontSize: 11,
   color: "var(--subtle)"
 })
+
 export const copyButton = style({ width: 32, height: 32 })
+
 export const code = style({
   padding: "8px 20px 24px",
   fontSize: 12,
@@ -106,6 +124,7 @@ export const code = style({
   overflowWrap: "anywhere",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: -2 }
 })
+
 export const configFooter = style({
   display: "flex",
   justifyContent: "space-between",
@@ -115,6 +134,7 @@ export const configFooter = style({
   minHeight: 20,
   color: "var(--subtle)"
 })
+
 export const link = style({
   display: "inline-flex",
   alignItems: "center",
@@ -124,9 +144,11 @@ export const link = style({
   ":hover": { textDecoration: "underline" },
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 4 }
 })
+
 export const error = style({ color: "var(--destructive)", fontSize: 12 })
 export const tools = style({ borderTop: "1px solid var(--border)", paddingTop: 20, display: "grid", gap: 12 })
 export const toolList = style({ display: "flex", flexWrap: "wrap", gap: 6, listStyle: "none", padding: 0 })
+
 export const tool = style({
   display: "block",
   fontSize: 10,
@@ -139,8 +161,10 @@ export const tool = style({
   color: "var(--muted-foreground)",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const coverageTable = style({ minWidth: 1040, tableLayout: "fixed", fontSize: 12 })
 export const tableRegion = style({ ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 4 } })
+
 export const sourceHead = style({
   width: 194,
   fontSize: 10,
@@ -148,6 +172,7 @@ export const sourceHead = style({
   color: "var(--subtle)",
   paddingLeft: 0
 })
+
 export const categoryHead = style({
   fontSize: 9,
   textAlign: "center",
@@ -155,9 +180,11 @@ export const categoryHead = style({
   color: "var(--subtle)",
   padding: "0 2px"
 })
+
 export const statusHead = style({ width: 132, fontSize: 10, textTransform: "uppercase", color: "var(--subtle)" })
 export const sourceCell = style({ padding: "16px 16px 16px 0", whiteSpace: "normal" })
 export const sourceLink = style([link, { fontSize: 14, fontWeight: 500 }])
+
 export const sourceDescription = style({
   display: "block",
   marginTop: 4,
@@ -165,10 +192,12 @@ export const sourceDescription = style({
   lineHeight: 1.4,
   color: "var(--subtle)"
 })
+
 export const coverageCell = style({ textAlign: "center", padding: "12px 2px" })
 export const check = style({ color: "var(--primary)", margin: "0 auto" })
 export const minus = style({ color: "var(--subtle)", margin: "0 auto" })
 export const statusCell = style({ whiteSpace: "normal", fontSize: 11, lineHeight: 1.4, color: "var(--subtle)" })
+
 export const summary = style({
   display: "grid",
   gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
@@ -178,12 +207,15 @@ export const summary = style({
   fontSize: 14,
   "@media": { "(max-width: 48rem)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }
 })
+
 globalStyle(`${summary} dt`, { fontSize: 12, color: "var(--subtle)", marginBottom: 4 })
+
 export const footer = style({
   borderTop: "1px solid var(--border)",
   padding: "40px 24px",
   "@media": { "(max-width: 48rem)": { padding: "28px 20px" } }
 })
+
 export const footerInner = style({
   maxWidth: 1040,
   margin: "0 auto",

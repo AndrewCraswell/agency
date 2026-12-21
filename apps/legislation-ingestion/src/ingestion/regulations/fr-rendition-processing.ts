@@ -13,12 +13,14 @@ import { acquireFrPdfs, pdfReceiptSchema } from "./fr-pdf.js"
 import { RegulatorySourceClient } from "./source-client.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const frRenditionProcessingInputSchema = z.strictObject({
   scopeKey: hashSchema,
   unitKey: hashSchema,
   documentNumber: z.string().regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/),
   pdfRoot: z.string().min(1)
 })
+
 const claimedSchema = z.object({
   issue_date: z.coerce.date(),
   metadata_manifest_id: hashSchema,
@@ -47,6 +49,7 @@ export async function processFrRendition(
   const input = frRenditionProcessingInputSchema.parse(value)
   invariant(isAbsolute(input.pdfRoot), "fr_pdf_root_not_absolute")
   const token = randomUUID()
+
   const claimedResult = await pool.query(
     `UPDATE legislation.legal_fr_issue_renditions rendition
      SET lease_token=$4,lease_expires_at=clock_timestamp()+interval '4 minutes',attempt=attempt+1,
@@ -61,6 +64,7 @@ export async function processFrRendition(
        rendition.receipt,rendition.storage_locator,rendition.lease_token`,
     [input.scopeKey, input.unitKey, input.documentNumber, token]
   )
+
   if (claimedResult.rowCount !== 1) {
     const existing = await pool.query<{ preparation_state: string; state: string }>(
       `SELECT rendition.state,preparation.state AS preparation_state
@@ -70,7 +74,9 @@ export async function processFrRendition(
          AND rendition.document_number=$3`,
       [input.scopeKey, input.unitKey, input.documentNumber]
     )
+
     invariant(existing.rowCount === 1, "fr_rendition_missing")
+
     if (existing.rows[0]?.state === "validated") {
       return {
         ...input,
@@ -79,8 +85,10 @@ export async function processFrRendition(
         publicationReady: ["ready", "published"].includes(existing.rows[0].preparation_state)
       }
     }
+
     throw new Error("fr_rendition_busy_or_not_publishable")
   }
+
   let claimed = claimedSchema.parse(claimedResult.rows[0])
   invariant(
     normalizeFrDocumentNumber(claimed.metadata_record.document_number) === input.documentNumber,
@@ -91,9 +99,11 @@ export async function processFrRendition(
     "fr_rendition_date_mismatch"
   )
   const directory = join(input.pdfRoot, input.unitKey)
+
   try {
     if (claimed.state === "pending") {
       const admission = createGovInfoProviderRequestAdmission(pool)
+
       const sourceClient =
         options.sourceClient ??
         new RegulatorySourceClient({
@@ -101,6 +111,7 @@ export async function processFrRendition(
           afterAttemptComplete: (telemetry) => admission.afterAttempt(telemetry),
           minimumIntervalMs: 0
         })
+
       const acquired = await (options.acquire ?? acquireFrPdfs)({
         metadataManifestId: claimed.metadata_manifest_id,
         records: [claimed.metadata_record],
@@ -109,11 +120,13 @@ export async function processFrRendition(
         limit: 1,
         client: sourceClient
       })
+
       invariant(acquired.acquisitionComplete && acquired.results.length === 1, "fr_rendition_acquisition_incomplete")
       const result = acquired.results[0]
       invariant(result?.status === "acquired", "fr_rendition_acquisition_failed")
       const receipt = pdfReceiptSchema.parse(result.receipt)
       const localPath = join(directory, "blobs", `${receipt.sha256}.pdf`)
+
       const storageLocator =
         options.pdfStore === undefined
           ? localPath
@@ -126,6 +139,7 @@ export async function processFrRendition(
                 localPath
               })
             ).locator
+
       const saved = await pool.query(
         `UPDATE legislation.legal_fr_issue_renditions
          SET state='acquired',receipt=$5::jsonb,storage_locator=$6,updated_at=clock_timestamp(),
@@ -137,14 +151,17 @@ export async function processFrRendition(
              WHERE source_id='govinfo-fr' AND scope_key=$1 AND unit_key=$2) issue_date`,
         [input.scopeKey, input.unitKey, input.documentNumber, token, JSON.stringify(receipt), storageLocator]
       )
+
       invariant(saved.rowCount === 1, "fr_rendition_lease_lost")
       claimed = claimedSchema.parse(saved.rows[0])
     }
+
     const receipt = pdfReceiptSchema.parse(claimed.receipt)
     invariant(claimed.storage_locator, "fr_rendition_storage_missing")
     const durablePdf = claimed.storage_locator.startsWith("regulatory-artifact://")
     invariant(!durablePdf || options.pdfStore !== undefined, "fr_pdf_store_required")
     const validationPath = durablePdf ? join(directory, `${randomUUID()}.validation.pdf`) : claimed.storage_locator
+
     try {
       if (durablePdf) {
         await materializeRegulatoryArtifact(options.pdfStore!, {
@@ -154,17 +171,21 @@ export async function processFrRendition(
           localPath: validationPath
         })
       }
+
       const inspection = validateFrPdfEvidence({
         inspection: await (options.inspect ?? validateFrPdfInWorker)(validationPath, input.documentNumber),
         expectedHash: receipt.sha256,
         expectedBytes: receipt.bytes,
         expectedPages: claimed.metadata_record.end_page - claimed.metadata_record.start_page + 1
       })
+
       const client = await pool.connect()
+
       try {
         await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
         await client.query("SET LOCAL lock_timeout='5s'")
         await client.query("SET LOCAL statement_timeout='30s'")
+
         const advanced = await client.query(
           `UPDATE legislation.legal_fr_issue_renditions
          SET state='validated',inspection=$5::jsonb,lease_token=NULL,lease_expires_at=NULL,
@@ -174,13 +195,17 @@ export async function processFrRendition(
          RETURNING document_number`,
           [input.scopeKey, input.unitKey, input.documentNumber, token, JSON.stringify(inspection)]
         )
+
         invariant(advanced.rowCount === 1, "fr_rendition_lease_lost")
+
         const counted = await client.query<{ count: number }>(
           `SELECT count(*)::integer AS count FROM legislation.legal_fr_issue_renditions
          WHERE source_id='govinfo-fr' AND scope_key=$1 AND unit_key=$2 AND state='validated'`,
           [input.scopeKey, input.unitKey]
         )
+
         const validated = counted.rows[0]?.count ?? 0
+
         const preparation = await client.query<{ expected_renditions: number; state: string }>(
           `UPDATE legislation.legal_fr_issue_preparations
          SET validated_renditions=$3,state=CASE WHEN expected_renditions=$3 THEN 'ready' ELSE state END,
@@ -189,8 +214,10 @@ export async function processFrRendition(
          RETURNING expected_renditions,state`,
           [input.scopeKey, input.unitKey, validated]
         )
+
         invariant(preparation.rowCount === 1, "fr_preparation_missing")
         await client.query("COMMIT")
+
         return {
           ...input,
           state: "validated" as const,
@@ -206,7 +233,9 @@ export async function processFrRendition(
         client.release()
       }
     } finally {
-      if (durablePdf) await rm(validationPath, { force: true })
+      if (durablePdf) {
+        await rm(validationPath, { force: true })
+      }
     }
   } catch (error) {
     await pool.query(

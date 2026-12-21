@@ -19,13 +19,21 @@ class Store implements ArtifactStore {
     return this.values.has(path)
   }
   async put(path: string, bytes: Uint8Array) {
-    if (this.values.has(path)) return false
+    if (this.values.has(path)) {
+      return false
+    }
+
     this.values.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const value = this.values.get(path)
-    if (!value) throw new Error("missing")
+
+    if (!value) {
+      throw new Error("missing")
+    }
+
     return value
   }
 }
@@ -42,6 +50,7 @@ describe("cloud scraper dispatch", () => {
         },
         read: async () => new Uint8Array()
       }
+
       await expect(
         dispatchCloudScraperAttempt(
           {
@@ -54,7 +63,10 @@ describe("cloud scraper dispatch", () => {
           {
             credential,
             fetch: async () => {
-              if (failSubmission) throw new Error("connection lost after upload")
+              if (failSubmission) {
+                throw new Error("connection lost after upload")
+              }
+
               return new Response(null, { status: 201 })
             }
           }
@@ -66,17 +78,21 @@ describe("cloud scraper dispatch", () => {
     const washington = billCloudRequest("wa", ["HB 1000", "HB 1001"])
     expect(washington).toMatchObject({ jurisdiction: "wa", domain: "bills", session: "2025-2026" })
     expect(scraperCloudPaths("wa-run", washington).manifestPath).toContain("/wa/bills/wa-run/")
+
     for (const ids of [["HB1000"], ["HB 1000", "SB 5000"], ["HB 1000", "HB 1000"], []]) {
       expect(() => billCloudRequest("wa", ids)).toThrow()
     }
+
     expect(() => scraperCloudPaths("wa-run", { ...washington, session: "2025" })).toThrow()
     expect(() => scraperCloudPaths("wa-run", { ...washington, domain: "events", bill_ids: null })).toThrow()
+
     const meeting = {
       ...washington,
       domain: "events" as const,
       bill_ids: null,
       event_window: { start: "2025-01-13", end: "2025-01-19" }
     }
+
     expect(scraperCloudPaths("wa-events", meeting).manifestPath).toContain("/wa/events/wa-events/")
     expect(() =>
       scraperCloudPaths("wa-events", { ...meeting, event_window: { ...meeting.event_window, end: "2025-01-20" } })

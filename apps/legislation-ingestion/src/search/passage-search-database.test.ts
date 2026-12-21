@@ -27,13 +27,16 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
     ) {
       throw new Error("Only isolated passage test databases are allowed")
     }
+
     await source.connect()
     await reader.connect()
     await target.connect()
     const identity = await source.query("select current_database() name")
+
     if (identity.rows[0]?.name !== "legislation_passage_source_test") {
       throw new Error("Refusing to reset a non-fixture database")
     }
+
     // Only this disposable fixture database is reset, never the canonical DB.
     await source.query("drop schema if exists legislation cascade")
     {
@@ -46,19 +49,23 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
         create table legislation.document_sections(id text primary key,document_id text references legislation.bill_documents on delete cascade,
           heading text,text text,content_hash text,page_start integer,page_end integer);`)
       await source.query("begin")
+
       const baseline = await readFile(
         new URL(import.meta.resolve("@repo/legislation-core/database/migrations/0000_melted_captain_america.sql")),
         "utf8"
       )
+
       const objects = baseline
         .split(/(?=^--\n-- Name: )/m)
         .filter((block) => /^--\n-- Name: [^\n]*(?:passage_search|capture_passage)/.test(block))
+
       expect(objects.some((block) => block.includes("CREATE FUNCTION legislation.capture_passage_search_change"))).toBe(
         true
       )
       await source.query(objects.join("\n"))
       await source.query("commit")
     }
+
     await source.query("delete from legislation.passage_search_backfill where name='documents'")
     await source.query(
       `insert into legislation.bills values($1,'us','119',array['bill'],'introduced',array['Health'],'2025-01-01',now())`,
@@ -92,10 +99,12 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
     await drainPassageChanges(source, target)
     await drainPassageChanges(source, target)
     await replicatePassageDocuments(source, target, [documentId])
+
     const rows = await target.query(
       "select id,text,search_metadata from legislation.document_sections where document_id=$1",
       [documentId]
     )
+
     expect(rows.rows).toHaveLength(1)
     expect(rows.rows[0]).toMatchObject({
       id: sectionId,
@@ -114,12 +123,15 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
       `${prefix}:sponsor`,
       billId
     ])
+
     for (let i = 0; i < 3; i++) {
       await drainPassageChanges(source, target)
     }
+
     const rows = await target.query("select text,search_metadata from legislation.document_sections where id=$1", [
       sectionId
     ])
+
     expect(rows.rows[0]).toMatchObject({
       text: "corrected insurance text",
       search_metadata: { sessionIds: ["118"], sponsorIds: ["person-canary"] }
@@ -130,9 +142,11 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
     await source.query("begin")
     await source.query("update legislation.document_sections set text='first revision' where id=$1", [sectionId])
     await source.query("update legislation.document_sections set text='second revision' where id=$1", [sectionId])
+
     const events = await source.query("select id from legislation.passage_search_changes where entity_id=$1", [
       documentId
     ])
+
     expect(events.rows).toHaveLength(1)
     await source.query("commit")
     await drainPassageChanges(source, target)
@@ -160,20 +174,25 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
   it("keeps concurrent edits out of every reader until the next atomic publication", async () => {
     const editor = new pg.Client({ connectionString: sourceUrl, connectionTimeoutMillis: 10_000 })
     await editor.connect()
+
     try {
       const original = (await editor.query("select text from legislation.document_sections where id=$1", [sectionId]))
         .rows[0]?.text
+
       const delayedReader = {
         query: async (text: string, values?: unknown[]) => {
           const result = await reader.query(text, values)
+
           if (text.startsWith("set transaction snapshot")) {
             await editor.query("update legislation.document_sections set text='concurrent revision' where id=$1", [
               sectionId
             ])
           }
+
           return result
         }
       }
+
       await replicatePassageDocuments(source, target, [`${prefix}:missing`, documentId], { readers: [delayedReader] })
       expect(
         (await target.query("select text from legislation.document_sections where id=$1", [sectionId])).rows[0]?.text
@@ -190,21 +209,26 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
   it("retains late-committing low sequence events instead of skipping them", async () => {
     const late = new pg.Client({ connectionString: sourceUrl, connectionTimeoutMillis: 10_000 })
     await late.connect()
+
     try {
       await late.query("begin")
+
       const earlier = await late.query(
         "insert into legislation.passage_search_changes(entity_kind,entity_id) values('document',$1) returning id::text",
         [documentId]
       )
+
       await source.query(
         "insert into legislation.passage_search_changes(entity_kind,entity_id) values('document',$1)",
         [documentId]
       )
       await drainPassageChanges(source, target)
       await late.query("commit")
+
       const pending = await source.query("select id::text from legislation.passage_search_changes where id=$1", [
         earlier.rows[0]?.id
       ])
+
       expect(pending.rows).toHaveLength(1)
       await drainPassageChanges(source, target)
       expect(

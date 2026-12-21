@@ -13,13 +13,21 @@ class Store implements ArtifactStore {
     return this.values.has(path)
   }
   async put(path: string, bytes: Uint8Array) {
-    if (this.values.has(path)) return false
+    if (this.values.has(path)) {
+      return false
+    }
+
     this.values.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const value = this.values.get(path)
-    if (!value) throw new Error(`Missing ${path}`)
+
+    if (!value) {
+      throw new Error(`Missing ${path}`)
+    }
+
     return value
   }
 }
@@ -27,6 +35,7 @@ class Store implements ArtifactStore {
 const build = createHash("sha256").update("approved NC event build").digest("hex")
 const currentCalendarCohort = createHash("sha256").update("nc-events:current-calendar:v1").digest("hex")
 const retrievedAt = new Date("2026-09-17T00:00:00Z")
+
 const event = {
   _id: "ephemeral-id",
   upstream_id: "10724",
@@ -45,7 +54,11 @@ async function archivedFixture(includeEvent = true) {
   const jurisdictionBytes = Buffer.from("{}")
   const jurisdictionPath = "_data/nc/jurisdiction_nc.json"
   await store.put(jurisdictionPath, jurisdictionBytes)
-  if (includeEvent) await store.put(path, bytes)
+
+  if (includeEvent) {
+    await store.put(path, bytes)
+  }
+
   await store.put(
     "attempt.json",
     Buffer.from(
@@ -79,18 +92,21 @@ async function archivedFixture(includeEvent = true) {
       })
     )
   )
+
   return { store, ...(await archiveScraperAttempt(store, store, "nc-event-fixture")) }
 }
 
 describe("North Carolina hosted event cycle", () => {
   it("accepts only an approved checksum-verified event archive", async () => {
     const { store, manifestPath } = await archivedFixture()
+
     const prepared = await prepareArchivedNcScraperEvents({
       store,
       manifestPath,
       approvedBuildInputsSha256: build,
       retrievedAt
     })
+
     expect(prepared.snapshots).toHaveLength(1)
     expect(prepared.snapshots[0]?.event.sourceId).toBe("10724")
     expect(prepared.snapshots[0]?.sessionIds).toEqual([])
@@ -107,12 +123,14 @@ describe("North Carolina hosted event cycle", () => {
 
   it("accepts an approved empty current calendar without inferring deletions", async () => {
     const { store, manifestPath } = await archivedFixture(false)
+
     const prepared = await prepareArchivedNcScraperEvents({
       store,
       manifestPath,
       approvedBuildInputsSha256: build,
       retrievedAt
     })
+
     expect(prepared.snapshots).toEqual([])
   })
 
@@ -122,6 +140,7 @@ describe("North Carolina hosted event cycle", () => {
     const claim = vi.fn(async () => true)
     const release = vi.fn(async () => true)
     const promote = vi.fn(async () => undefined)
+
     const result = await executeNorthCarolinaEventCloudCycle(
       database,
       {
@@ -150,6 +169,7 @@ describe("North Carolina hosted event cycle", () => {
         now: () => retrievedAt
       }
     )
+
     expect(result).toMatchObject({ status: "promoted", events: 1, manifestSha256: build })
     expect(claim).toHaveBeenCalledWith(
       database,
@@ -178,6 +198,7 @@ describe("North Carolina hosted event cycle", () => {
     const database = drizzle({ connection: "postgresql://unused", schema })
     const release = vi.fn(async () => true)
     const promote = vi.fn(async () => undefined)
+
     const result = await executeNorthCarolinaEventCloudCycle(
       database,
       {
@@ -206,6 +227,7 @@ describe("North Carolina hosted event cycle", () => {
         now: () => retrievedAt
       }
     )
+
     expect(result).toMatchObject({ status: "no_current_events", events: 0, manifestSha256: build })
     expect(promote).not.toHaveBeenCalled()
     expect(release).toHaveBeenCalledOnce()

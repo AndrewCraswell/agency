@@ -119,6 +119,7 @@ export const refreshPolicy = {
 } as const satisfies Record<RefreshPolicy, readonly string[]>
 
 export const privateTables = clear.slice(0, 6)
+
 export const copyTriggeredOperationalTables = [
   "passage_search_changes",
   "legal_derived_outbox",
@@ -127,20 +128,25 @@ export const copyTriggeredOperationalTables = [
 
 export function classifyRefreshTables(tables: readonly string[]): Map<string, RefreshPolicy> {
   const configured = new Map<string, RefreshPolicy>()
+
   for (const [policy, names] of Object.entries(refreshPolicy) as [RefreshPolicy, readonly string[]][]) {
     for (const name of names) {
       if (configured.has(name)) {
         throw new Error(`Refresh policy assigns legislation.${name} more than once`)
       }
+
       configured.set(name, policy)
     }
   }
+
   const unknown = tables.filter((table) => !configured.has(table))
   const missing = [...configured.keys()].filter((table) => !tables.includes(table))
+
   if (unknown.length > 0 || missing.length > 0) {
     throw new Error(
       `Refresh catalog does not match policy (unknown: ${unknown.join(", ") || "none"}; missing: ${missing.join(", ") || "none"})`
     )
   }
+
   return configured
 }

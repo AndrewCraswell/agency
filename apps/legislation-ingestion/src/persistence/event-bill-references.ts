@@ -7,13 +7,16 @@ export function resolveAgendaBillReferences(
 ): EventSnapshot[] {
   const key = (item: { identifier: string; sessionId: string; jurisdictionId: string }) =>
     JSON.stringify([item.jurisdictionId, item.sessionId, item.identifier.replaceAll(/\s+/g, "")])
+
   const matches = new Map<string, Set<string>>()
+
   for (const candidate of candidates) {
     const identity = key(candidate)
     const ids = matches.get(identity) ?? new Set<string>()
     ids.add(candidate.id)
     matches.set(identity, ids)
   }
+
   return snapshots.map((snapshot) => ({
     ...snapshot,
     agendaItems: snapshot.agendaItems.map((item) => ({
@@ -37,7 +40,9 @@ export function resolveAgendaBillReferences(
             if (reference.jurisdictionId !== snapshot.event.jurisdictionId) {
               return []
             }
+
             const ids = matches.get(key(reference))
+
             return ids?.size === 1 ? [...ids] : []
           })
         ])

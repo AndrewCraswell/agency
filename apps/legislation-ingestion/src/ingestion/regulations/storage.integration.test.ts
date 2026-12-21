@@ -81,14 +81,18 @@ import {
 } from "./vector-storage.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Regulatory integration checks require the dedicated local regulations_destructive_test database")
   }
 }
+
 const directories: string[] = []
 const fixtures = new URL("./fixtures/", import.meta.url)
+
 const provenance = z
   .array(z.object({ fixture: z.string(), sourceUnit: acquisitionUnitSchema }))
   .parse(JSON.parse(await readFile(new URL("provenance.json", fixtures), "utf8")))
@@ -99,26 +103,32 @@ async function input(options: { date?: string; body?: string; fixture?: string }
   invariant(source, "missing_fixture")
   const date = options.date ?? "2026-01-01"
   const fixtureBytes = options.fixture ? await readFile(new URL(fixture, fixtures)) : null
+
   const xml = fixtureBytes
     ? (fixture.endsWith(".gz") ? gunzipSync(fixtureBytes) : fixtureBytes).toString("utf8")
     : `<ECFR><DIV1 N="1" TYPE="TITLE"><HEAD>Title 1</HEAD>${options.body ?? '<DIV8 N="1.1" TYPE="SECTION"><HEAD>First</HEAD><P>Original text</P></DIV8><DIV8 N="1.2" TYPE="SECTION"><HEAD>Second</HEAD><P>Unchanged</P></DIV8>'}</DIV1></ECFR>`
+
   const directory = await mkdtemp(join(tmpdir(), "rostra-regulatory-storage-"))
   directories.push(directory)
   const path = join(directory, "source.xml")
   await writeFile(path, xml)
   const inventoryBody = JSON.stringify({ fixture: "synthetic storage test", date, hash: digest(xml) })
+
   const unit = {
     ...source.sourceUnit,
     inventoryHash: digest(inventoryBody),
     inventoryRevision: digest(`${date}\n${xml}`)
   }
+
   if (!options.fixture) {
     unit.edition = date
     unit.issueDate = date
     unit.currencyDate = date
     unit.sourceUrl = `https://www.ecfr.gov/api/versioner/v1/full/${date}/title-1.xml`
   }
+
   unit.key = unitIdentity(unit)
+
   const manifest: BackfillManifest = {
     contract: regulatoryContract,
     id: "0".repeat(64),
@@ -142,19 +152,24 @@ async function input(options: { date?: string; body?: string; fixture?: string }
     estimatedKnownBytes: unit.expectedBytes ?? 0,
     unknownSizeUnits: unit.expectedBytes === null ? 1 : 0
   }
+
   manifest.id = manifestIdentity(manifest)
+
   const parsed = await parseRegulatoryArtifact({
     unit,
     artifactHash: digest(xml),
     path,
     outputRoot: join(directory, "normalized")
   })
+
   const records = []
+
   for (const shard of parsed.summary.shards) {
     for (const line of (await readFile(join(parsed.directory, shard.file), "utf8")).trimEnd().split("\n")) {
       records.push(regulatoryRecordSchema.parse(JSON.parse(line)))
     }
   }
+
   const receipt = {
     unit,
     sha256: digest(xml),
@@ -166,6 +181,7 @@ async function input(options: { date?: string; body?: string; fixture?: string }
     stage: "acquired",
     parseValidated: false
   }
+
   return {
     manifest,
     receipt,
@@ -178,6 +194,7 @@ async function input(options: { date?: string; body?: string; fixture?: string }
 }
 
 const suite = databaseUrl === undefined ? describe.skip : describe
+
 suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 10_000 })
   beforeAll(async () => {
@@ -212,9 +229,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   async function staged(data: Awaited<ReturnType<typeof input>>) {
     const id = await registerRegulatoryImport(pool, data)
     const lease = await claimRegulatoryLease(pool, id)
+
     for (let i = 0; i < data.records.length; i += 100) {
       await stageRegulatoryRecords(pool, lease, data.records.slice(i, i + 100))
     }
+
     return { id, lease }
   }
 
@@ -228,6 +247,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "unexpected_search_test_database"
       )
       const target = new pg.Pool({ connectionString: targetUrl.href, max: 3 })
+
       try {
         if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
           await target.query(
@@ -237,6 +257,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           )
         }
+
         await target.query(
           await readFile(
             new URL(import.meta.resolve("@repo/legislation-core/infra/passage-search/scope-projections.sql")),
@@ -248,20 +269,24 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
         const data = await materialized(await input())
         await publishRegulatoryEdition(pool, data.lease, null)
+
         const members = await pool.query(
           "SELECT version_id FROM legislation.legal_edition_provisions WHERE edition_id=$1 ORDER BY ordinal",
           [data.editionId]
         )
+
         const scope = {
           kind: "provision" as const,
           editionId: data.editionId,
           versionId: z.uuid().parse(members.rows[1].version_id)
         }
+
         const prepared = await materializeLegalPassages(pool, {
           scope,
           model: "openai/text-embedding-3-small",
           context: "United States CFR"
         })
+
         const request = { scope, generationId: prepared.generationId }
         await expect(replicateLegalPassageGeneration(pool, pool, request)).rejects.toThrow(
           "legal_search_requires_separate_database"
@@ -269,6 +294,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await target.query(
           "ALTER TABLE legislation.legal_search_passages ADD CONSTRAINT injected_copy_failure CHECK (ordinal < 0)"
         )
+
         try {
           await expect(replicateLegalPassageGeneration(pool, target, request)).rejects.toThrow("injected_copy_failure")
           expect(
@@ -277,10 +303,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         } finally {
           await target.query("ALTER TABLE legislation.legal_search_passages DROP CONSTRAINT injected_copy_failure")
         }
+
         const results = await Promise.all([
           replicateLegalPassageGeneration(pool, target, request),
           replicateLegalPassageGeneration(pool, target, request)
         ])
+
         expect(results.map((result) => result.reused).sort()).toEqual([false, true])
         expect(results[0].passages).toBe(1)
         const searchRequest = { ...request, query: "Original" }
@@ -295,9 +323,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             scope: { ...scope, versionId: z.uuid().parse(members.rows[2].version_id) }
           })
         ).rejects.toThrow("legal_search_scope_mismatch")
+
         const originalPassage = (
           await pool.query("SELECT data FROM legislation.legal_passages WHERE generation_id=$1", [request.generationId])
         ).rows[0].data
+
         await target.query(
           "UPDATE legislation.legal_search_passages SET data=jsonb_set(data,'{inputHash}',to_jsonb(repeat('0',64))) WHERE generation_id=$1",
           [request.generationId]
@@ -325,24 +355,29 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await target.query(
           "TRUNCATE legislation.legal_search_generations,legislation.legal_search_scopes,legislation.legal_search_revocations CASCADE"
         )
+
         const plan = await runLegalPassagePreparationBatch(pool, {
           scope: { kind: "edition", id: data.editionId },
           model: "openai/text-embedding-3-small",
           limit: 25
         })
+
         await expect(inspectLegalPassageCopy(pool, target, plan.preparationId)).rejects.toThrow(
           "legal_copy_membership_count_mismatch"
         )
+
         const items = await pool.query(
           "SELECT version_id,generation_id FROM legislation.legal_passage_preparation_items WHERE preparation_id=$1 ORDER BY ordinal",
           [plan.preparationId]
         )
+
         for (const item of items.rows) {
           await replicateLegalPassageGeneration(pool, target, {
             scope: { ...scope, versionId: item.version_id },
             generationId: item.generation_id
           })
         }
+
         expect(await inspectLegalPassageCopy(pool, target, plan.preparationId)).toMatchObject({
           copiedGenerations: 3,
           copiedPassages: 3,
@@ -427,6 +462,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "unexpected_search_test_database"
       )
       const target = new pg.Pool({ connectionString: url.href, max: 2 })
+
       try {
         if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
           await target.query(
@@ -436,6 +472,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           )
         }
+
         await target.query(
           await readFile(
             new URL(import.meta.resolve("@repo/legislation-core/infra/passage-search/scope-projections.sql")),
@@ -447,12 +484,15 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
         const first = await materialized(await input())
         await publishRegulatoryEdition(pool, first.lease, null)
+
         const prepared = await runLegalPassagePreparationBatch(pool, {
           scope: { kind: "edition", id: first.editionId },
           model: "openai/text-embedding-3-small",
           limit: 25
         })
+
         const waveId = "00000000-0000-4000-8000-000000000004"
+
         const parameters = {
           source: "ecfr",
           model: "openai/text-embedding-3-small",
@@ -469,18 +509,21 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             partitions: [{ ownerId: first.editionId, versions: 3, passages: 3 }]
           }
         }
+
         await pool.query(
           `INSERT INTO legislation.legal_preparation_plans
            (wave_id,request_hash,parameters,after_id,exhausted,selected_count)
            VALUES($1,$2,$3::jsonb,$4,true,1)`,
           [waveId, digest(JSON.stringify(parameters)), JSON.stringify(parameters), first.editionId]
         )
+
         const completionDispatch = await registerLegalPreparationDispatch(pool, {
           waveId,
           scope: { kind: "edition", id: first.editionId },
           model: "openai/text-embedding-3-small",
           limit: 25
         })
+
         await pool.query(
           `UPDATE legislation.legal_preparation_dispatches
            SET state='submitted',first_attempt_at=clock_timestamp(),run_id='run-prepared',
@@ -514,6 +557,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await expect(runLegalPassageCopyBatch(pool, target, { ...request, afterOrdinal: 999999 })).rejects.toThrow(
           "legal_copy_cursor_not_in_inventory"
         )
+
         // Skipping directly to the final valid ordinal may exhaust traversal, but cannot pass whole-copy validation.
         const last = z
           .int()
@@ -525,6 +569,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
               )
             ).rows[0].ordinal
           )
+
         expect(await runLegalPassageCopyBatch(pool, target, { ...request, afterOrdinal: last })).toMatchObject({
           copied: 0,
           exhausted: true,
@@ -539,9 +584,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           runLegalPassageCopyBatch(pool, unavailable, { ...request, afterOrdinal: firstBatch.afterOrdinal })
         ).rejects.toThrow(/pool/i)
         let result = firstBatch
+
         while (!result.exhausted) {
           result = await runLegalPassageCopyBatch(pool, target, { ...request, afterOrdinal: result.afterOrdinal })
         }
+
         expect(
           (await target.query("SELECT count(*)::int AS count FROM legislation.legal_search_memberships")).rows[0].count
         ).toBe(prepared.total)
@@ -610,6 +657,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "unexpected_search_test_database"
       )
       const target = new pg.Pool({ connectionString: url.href, max: 3 })
+
       try {
         if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
           await target.query(
@@ -619,6 +667,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           )
         }
+
         await target.query(
           await readFile(
             new URL(import.meta.resolve("@repo/legislation-core/infra/passage-search/scope-projections.sql")),
@@ -630,57 +679,70 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
         const first = await materialized(await input())
         await publishRegulatoryEdition(pool, first.lease, null)
+
         const head = (
           await pool.query(`SELECT h.code_id,h.source_id,m.native_id,m.version_id FROM legislation.legal_code_heads h
         JOIN legislation.legal_edition_provisions m ON m.edition_id=h.edition_id WHERE m.ordinal=1`)
         ).rows[0]
+
         const query = { codeId: head.code_id, sourceId: head.source_id, nativeId: head.native_id, query: "Original" }
         await expect(searchCurrentLegalProvision(pool, target, query)).rejects.toThrow(
           "legal_search_current_copy_unavailable"
         )
+
         const prepareAndCopy = async (editionId: string) => {
           const plan = await runLegalPassagePreparationBatch(pool, {
             scope: { kind: "edition", id: editionId },
             model: "openai/text-embedding-3-small",
             limit: 25
           })
+
           const items = await pool.query(
             "SELECT version_id,generation_id FROM legislation.legal_passage_preparation_items WHERE preparation_id=$1 ORDER BY ordinal",
             [plan.preparationId]
           )
+
           for (const item of items.rows) {
             await replicateLegalPassageGeneration(pool, target, {
               scope: { kind: "provision", editionId, versionId: item.version_id },
               generationId: item.generation_id
             })
           }
+
           return { ...plan, items: items.rows }
         }
+
         const plan = await prepareAndCopy(first.editionId)
         await target.query("TRUNCATE legislation.legal_copy_validation_items")
+
         const firstPage = await verifyLegalPassageCopyPage(pool, target, {
           preparationId: plan.preparationId,
           limit: 1
         })
+
         expect(firstPage).toMatchObject({
           checkpointsWritten: 1,
           copyComplete: false,
           acknowledged: false,
           exhausted: false
         })
+
         const repeatedPage = await verifyLegalPassageCopyPage(pool, target, {
           preparationId: plan.preparationId,
           limit: 1
         })
+
         expect(repeatedPage).toMatchObject({ checkpointsWritten: 1, afterOrdinal: firstPage.afterOrdinal })
         await expect(finalizeLegalPassageCopy(pool, target, plan.preparationId)).rejects.toThrow(
           "legal_copy_checkpoints_incomplete"
         )
+
         const lastPage = await verifyLegalPassageCopyPage(pool, target, {
           preparationId: plan.preparationId,
           afterOrdinal: firstPage.afterOrdinal,
           limit: 2
         })
+
         expect(lastPage).toMatchObject({
           checkpointsWritten: 2,
           exhausted: true,
@@ -709,6 +771,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await expect(
           verifyLegalPassageCopyPage(pool, target, { preparationId: plan.preparationId, limit: 1 })
         ).rejects.toThrow("legal_copy_source_provenance_changed")
+
         const generationContext = z
           .string()
           .parse(
@@ -718,6 +781,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
               ])
             ).rows[0]?.context
           )
+
         expect(
           await materializeLegalPassages(pool, {
             scope: { kind: "provision", editionId: first.editionId, versionId: changedVersion },
@@ -725,9 +789,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             context: generationContext
           })
         ).toMatchObject({ generationId: unboundGeneration, reused: true })
+
         const sourceBlocks = (
           await pool.query("SELECT blocks FROM legislation.legal_provision_versions WHERE id=$1", [changedVersion])
         ).rows[0]?.blocks
+
         try {
           await pool.query(
             'UPDATE legislation.legal_provision_versions SET blocks=blocks || \'[{"ordinal":999,"kind":"paragraph","text":"changed markup","xml":"<P>changed markup</P>"}]\'::jsonb WHERE id=$1',
@@ -742,12 +808,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             JSON.stringify(sourceBlocks)
           ])
         }
+
         const originalBody = z
           .string()
           .parse(
             (await pool.query("SELECT body FROM legislation.legal_provision_versions WHERE id=$1", [changedVersion]))
               .rows[0]?.body
           )
+
         try {
           await pool.query("UPDATE legislation.legal_provision_versions SET body=body || ' changed' WHERE id=$1", [
             changedVersion
@@ -761,12 +829,15 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             originalBody
           ])
         }
+
         await expect(
           verifyLegalPassageCopyPage(pool, target, { preparationId: plan.preparationId, afterOrdinal: 999999 })
         ).rejects.toThrow("legal_copy_cursor_not_in_inventory")
         const revisionGeneration = z.string().parse(plan.items[0]?.generation_id)
+
         for (const revisionPool of [pool, target]) {
           const revisionClient = await revisionPool.connect()
+
           try {
             const readRevision = async () =>
               BigInt(
@@ -781,8 +852,10 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
                     ).rows[0]?.revision
                   )
               )
+
             const before = await readRevision()
             await revisionClient.query("BEGIN")
+
             if (revisionPool === pool) {
               await revisionClient.query(
                 "UPDATE legislation.legal_passage_generations SET context=context WHERE id=$1",
@@ -794,6 +867,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
                 [revisionGeneration]
               )
             }
+
             expect(await readRevision()).toBe(before + 1n)
             await revisionClient.query("ROLLBACK")
             expect(await readRevision()).toBe(before)
@@ -802,6 +876,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             revisionClient.release()
           }
         }
+
         await expect(finalizeLegalPassageCopy(pool, target, plan.preparationId)).rejects.toThrow(
           "legal_copy_checkpoint_stale"
         )
@@ -816,6 +891,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await target.query(
           "ALTER TABLE legislation.legal_search_scopes ADD CONSTRAINT injected_receipt_failure CHECK(generation_count < 0)"
         )
+
         try {
           await expect(finalizeLegalPassageCopy(pool, target, plan.preparationId)).rejects.toThrow(
             "injected_receipt_failure"
@@ -826,10 +902,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         } finally {
           await target.query("ALTER TABLE legislation.legal_search_scopes DROP CONSTRAINT injected_receipt_failure")
         }
+
         await pool.query(`CREATE FUNCTION legislation.reject_search_ack_commit() RETURNS trigger LANGUAGE plpgsql AS $$
           BEGIN RAISE EXCEPTION 'ack_commit_failure'; END $$;
           CREATE CONSTRAINT TRIGGER reject_search_ack_commit AFTER UPDATE ON legislation.legal_derived_outbox
           DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION legislation.reject_search_ack_commit()`)
+
         try {
           await expect(finalizeLegalPassageCopy(pool, target, plan.preparationId)).rejects.toThrow("ack_commit_failure")
           expect(
@@ -846,6 +924,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             "DROP TRIGGER reject_search_ack_commit ON legislation.legal_derived_outbox; DROP FUNCTION legislation.reject_search_ack_commit()"
           )
         }
+
         expect(await finalizeLegalPassageCopy(pool, target, plan.preparationId)).toMatchObject({
           acknowledged: true,
           copiedGenerations: 3,
@@ -856,12 +935,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         })
         expect(await searchCurrentLegalProvision(pool, target, query)).toHaveLength(1)
         const changedGeneration = z.string().parse(plan.items[1]?.generation_id)
+
         const passageBefore = (
           await target.query(
             "SELECT id,input_text,data FROM legislation.legal_search_passages WHERE generation_id=$1 ORDER BY ordinal LIMIT 1",
             [changedGeneration]
           )
         ).rows[0]
+
         await target.query(
           "UPDATE legislation.legal_search_passages SET input_text='unrelatedwords',data=jsonb_set(data,'{inputText}',to_jsonb('unrelatedwords'::text)) WHERE id=$1",
           [passageBefore.id]
@@ -889,17 +970,22 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         ).rejects.toThrow("legal_search_scope_revision_changed")
         await acknowledgeLegalPassageCopy(pool, target, plan.preparationId)
         expect(await searchCurrentLegalProvision(pool, target, query)).toHaveLength(1)
+
         const canaryInput = {
           scope: { kind: "provision" as const, editionId: first.editionId, versionId: head.version_id },
           generationId: plan.items[1].generation_id,
           preparationId: plan.preparationId,
           query: "Original"
         }
+
         const searchEdition = () => searchCopiedLegalPassages(pool, target, { ...canaryInput, apiAccess: true })
         expect(await searchEdition()).toHaveLength(1)
+
         const codeBefore = (await pool.query("SELECT name FROM legislation.legal_codes WHERE id=$1", [query.codeId]))
           .rows[0]
+
         await pool.query("UPDATE legislation.legal_codes SET name=name||' changed context' WHERE id=$1", [query.codeId])
+
         try {
           await expect(searchEdition()).rejects.toThrow("legal_search_scope_revision_changed")
           await expect(searchCopiedLegalPassages(pool, target, canaryInput)).rejects.toThrow(
@@ -908,6 +994,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         } finally {
           await pool.query("UPDATE legislation.legal_codes SET name=$2 WHERE id=$1", [query.codeId, codeBefore.name])
         }
+
         const extra = (
           await pool.query(
             `WITH new_provision AS (
@@ -921,6 +1008,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             [query.codeId, head.version_id, first.editionId]
           )
         ).rows[0]
+
         try {
           // The extra source member has no passage generation, so generation counters alone cannot detect it.
           await expect(searchEdition()).rejects.toThrow("legal_search_scope_revision_changed")
@@ -935,6 +1023,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           await pool.query("DELETE FROM legislation.legal_provision_versions WHERE id=$1", [extra.version_id])
           await pool.query("DELETE FROM legislation.legal_provisions WHERE id=$1", [extra.provision_id])
         }
+
         expect(await searchEdition()).toHaveLength(1)
         await target.query("UPDATE legislation.legal_search_generations SET metadata=metadata WHERE id=$1", [
           changedGeneration
@@ -948,6 +1037,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         const policy = rightsPolicySchema.parse(profile.policy)
         const closedTarget = new pg.Pool({ connectionString: url.href })
         await closedTarget.end()
+
         for (const restricted of [
           { ...policy, apiMcp: false },
           { ...policy, territories: ["US"] }
@@ -962,6 +1052,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           ).rejects.toThrow("rights_denied:")
           expect(await searchCopiedLegalPassages(pool, target, canaryInput)).toHaveLength(1)
         }
+
         await pool.query("UPDATE legislation.legal_rights_profiles SET policy=$2::jsonb,policy_hash=$3 WHERE id=$1", [
           profile.id,
           JSON.stringify(policy),
@@ -996,6 +1087,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           BEGIN RAISE EXCEPTION 'cleanup_commit_failure'; END $$;
           CREATE CONSTRAINT TRIGGER reject_cleanup_commit AFTER UPDATE ON legislation.legal_derived_outbox
           DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION legislation.reject_cleanup_commit()`)
+
         try {
           await expect(
             reconcileLegalSearchScopeRights(pool, target, { kind: "edition", id: first.editionId })
@@ -1016,6 +1108,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             "DROP TRIGGER reject_cleanup_commit ON legislation.legal_derived_outbox; DROP FUNCTION legislation.reject_cleanup_commit()"
           )
         }
+
         expect(
           (await target.query("SELECT count(*)::integer AS n FROM legislation.legal_search_generations")).rows[0].n
         ).toBe(3)
@@ -1038,6 +1131,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         ).toMatchObject({ allowed: true, removedMemberships: 0 })
         // Synthetic extra derived rows exercise the cleanup boundary without modifying any canonical document or vector.
         const extraIds: string[] = []
+
         for (let index = 0; index < 30; index++) {
           const id = digest(`cleanup-fixture-${index}`)
           extraIds.push(id)
@@ -1047,6 +1141,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             [second.editionId, id]
           )
         }
+
         await target.query(
           "INSERT INTO legislation.legal_search_memberships(scope_kind,scope_id,generation_id) VALUES('edition',$1,$2)",
           [first.editionId, extraIds[0]]
@@ -1072,6 +1167,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           [first.editionId, extraIds[0]]
         )
         await target.query("DELETE FROM legislation.legal_search_generations WHERE id=$1", [extraIds[0]])
+
         for (const id of extraIds) {
           await target.query("INSERT INTO legislation.legal_search_generations(id,metadata) VALUES($1,'{}')", [id])
           await target.query(
@@ -1079,6 +1175,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             [second.editionId, id]
           )
         }
+
         await pool.query("UPDATE legislation.legal_rights_profiles SET is_active=false")
         const partial = await reconcileLegalSearchRightsBatch(pool, target)
         expect(partial.complete).toBe(false)
@@ -1106,6 +1203,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "unexpected_search_test_database"
       )
       const target = new pg.Pool({ connectionString: url.href, max: 2 })
+
       try {
         if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
           await target.query(
@@ -1115,6 +1213,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           )
         }
+
         await target.query(
           await readFile(
             new URL(import.meta.resolve("@repo/legislation-core/infra/passage-search/scope-projections.sql")),
@@ -1126,20 +1225,24 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
         const data = await frInput()
         await publishFrIssue(pool, data.lease, data)
+
         const observation = (
           await pool.query("SELECT id,version_id FROM legislation.regulatory_document_observations ORDER BY id LIMIT 1")
         ).rows[0]
+
         const plan = await runLegalPassagePreparationBatch(pool, {
           scope: { kind: "publication", id: observation.id },
           model: "openai/text-embedding-3-small",
           limit: 25
         })
+
         const item = (
           await pool.query(
             "SELECT generation_id FROM legislation.legal_passage_preparation_items WHERE preparation_id=$1",
             [plan.preparationId]
           )
         ).rows[0]
+
         await replicateLegalPassageGeneration(pool, target, {
           scope: { kind: "publication", observationId: observation.id, versionId: observation.version_id },
           generationId: item.generation_id
@@ -1148,6 +1251,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           acknowledged: true,
           copiedGenerations: 1
         })
+
         const canonicalProjection = (
           await pool.query(
             `SELECT o.id AS scope_id,o.version_id AS document_version_id,v.publication_kind,
@@ -1160,18 +1264,21 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             [observation.id]
           )
         ).rows[0]
+
         const agencyReferences = projectFrAgencyReferences(
           canonicalProjection.document_number,
           canonicalProjection.agency_evidence
         )
           .map((agency) => agency.reference)
           .filter((agency) => agency !== null)
+
         const storedProjection = (
           await target.query(
             "SELECT projection FROM legislation.legal_search_scope_projections WHERE scope_kind='publication' AND scope_id=$1",
             [observation.id]
           )
         ).rows[0]?.projection
+
         expect(storedProjection).toMatchObject({
           scope_id: canonicalProjection.scope_id,
           document_version_id: canonicalProjection.document_version_id,
@@ -1186,22 +1293,27 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           agency_ids: agencyReferences.map((agency) => agency.sourceAgencyId),
           agencies: agencyReferences
         })
+
         const publicationSearch = {
           scope: { kind: "publication" as const, observationId: observation.id, versionId: observation.version_id },
           generationId: item.generation_id,
           preparationId: plan.preparationId,
           query: "nonexistentwords"
         }
+
         expect(await searchCopiedLegalPassages(pool, target, publicationSearch)).toEqual([])
+
         const observationBefore = (
           await pool.query("SELECT metadata FROM legislation.regulatory_document_observations WHERE id=$1", [
             observation.id
           ])
         ).rows[0]
+
         await pool.query(
           "UPDATE legislation.regulatory_document_observations SET metadata=jsonb_set(metadata,'{document_number}',to_jsonb('changed-number'::text)) WHERE id=$1",
           [observation.id]
         )
+
         try {
           await expect(searchCopiedLegalPassages(pool, target, publicationSearch)).rejects.toThrow(
             "legal_search_scope_revision_changed"
@@ -1212,6 +1324,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             JSON.stringify(observationBefore.metadata)
           ])
         }
+
         expect(await searchCopiedLegalPassages(pool, target, publicationSearch)).toEqual([])
         await pool.query("UPDATE legislation.regulatory_document_versions SET heading=heading WHERE id=$1", [
           observation.version_id
@@ -1251,6 +1364,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   async function materialized(data: Awaited<ReturnType<typeof input>>) {
     const result = await staged(data)
     expect(await validateStagedRegulatoryImport(pool, result.lease)).toBe("validated")
+
     return { ...result, editionId: await materializeRegulatoryEdition(pool, result.lease) }
   }
 
@@ -1260,7 +1374,9 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         body: `<DIV8 N="1.1" TYPE="SECTION"><HEAD>Reviewed table</HEAD><P>Introductory text.</P><TABLE><TR><TH>Label</TH><TH>Value</TH></TR><TR><TD>B</TD><TD>......do</TD></TR></TABLE></DIV8>`
       })
     )
+
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const row = (
       await pool.query<{
         artifact_hash: string
@@ -1286,9 +1402,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         [data.editionId]
       )
     ).rows[0]
+
     invariant(row, "source_review_test_member_missing")
     const table = row.blocks.find((block) => block.kind === "table")
     invariant(table, "source_review_test_table_missing")
+
     const request = {
       editionId: data.editionId,
       versionId: row.version_id,
@@ -1319,15 +1437,18 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       contextInjected: false as const,
       derivedPassagesAllowed: false
     }
+
     const first = await registerLegalProvisionSourceReview(pool, request)
     const replay = await registerLegalProvisionSourceReview(pool, request)
     expect(first.reused).toBe(false)
     expect(replay).toMatchObject({ reviewHash: first.reviewHash, reused: true })
+
     const prepared = await runLegalPassagePreparationBatch(pool, {
       scope: { kind: "edition", id: data.editionId },
       model: "openai/text-embedding-3-small",
       limit: 25
     })
+
     expect(prepared).toMatchObject({ state: "blocked", blocked: 1 })
     expect(
       (
@@ -1337,12 +1458,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
       ).rows
     ).toEqual([{ failure_code: "source_review_quarantined" }])
+
     const retried = await runLegalPassagePreparationBatch(pool, {
       scope: { kind: "edition", id: data.editionId },
       model: "openai/text-embedding-3-small",
       limit: 25,
       retryBlocked: true
     })
+
     expect(retried).toMatchObject({ state: "blocked", blocked: 1, processed: 0 })
     await expect(
       registerLegalProvisionSourceReview(pool, { ...request, reason: "changed_after_review" })
@@ -1360,12 +1483,15 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   ) {
     const packageYear = options.packageYear ?? 2023
     const template = await input({ fixture: "cfr-2024-title1-excerpt.xml" })
+
     const files = [1, 2].map((volume) => ({
       name: `CFR-${packageYear}-title1-vol${volume}.xml`,
       folder: false,
       link: `https://www.govinfo.gov/bulkdata/CFR/${packageYear}/title-1/CFR-${packageYear}-title1-vol${volume}.xml`
     }))
+
     const body = JSON.stringify({ files })
+
     const units = files.map((file) => {
       const unit = {
         ...template.receipt.unit,
@@ -1375,9 +1501,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         inventoryHash: digest(body),
         inventoryRevision: digest(JSON.stringify(file))
       }
+
       unit.key = unitIdentity(unit)
+
       return unit
     })
+
     const manifest = {
       ...template.manifest,
       units,
@@ -1397,25 +1526,32 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         }
       ]
     }
+
     manifest.id = manifestIdentity(manifest)
     const outputs = []
+
     for (const [index, unit] of units.entries()) {
       let xml = await readFile(template.artifactLocator, "utf8")
+
       if (index === 1 && !options.duplicateSection) {
         xml = xml.replace("1.1</SECTNO>", "1.2</SECTNO>")
       }
+
       if (index === 1 && options.conflictingDate) {
         xml = xml.replaceAll("January 1, 2023", "April 1, 2023")
       }
+
       const path = join(await mkdtemp(join(tmpdir(), "rostra-annual-volume-")), "source.xml")
       directories.push(resolve(path, ".."))
       await writeFile(path, xml)
+
       const parsed = await parseRegulatoryArtifact({
         unit,
         artifactHash: digest(xml),
         path,
         outputRoot: resolve(path, "../normalized")
       })
+
       const receipt = { ...template.receipt, unit, sha256: digest(xml), bytes: Buffer.byteLength(xml) }
       outputs.push({
         manifest,
@@ -1426,23 +1562,29 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         artifactLocator: path
       })
     }
+
     return { manifest, outputs }
   }
+
   it("atomically stores/replays concurrent passage generations and gates lexical reads on source rights", async () => {
     const data = await materialized(await input())
+
     const members = await pool.query(
       "SELECT version_id FROM legislation.legal_edition_provisions WHERE edition_id=$1 ORDER BY ordinal",
       [data.editionId]
     )
+
     const versionId = z.uuid().parse(members.rows[1]?.version_id)
     const scope = { kind: "provision" as const, versionId, editionId: data.editionId }
     const request = { scope, model: "openai/text-embedding-3-small" as const, context: "United States CFR" }
     await expect(materializeLegalPassages(pool, request)).rejects.toThrow("legal_passage_source_unavailable")
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const results = await Promise.all([
       materializeLegalPassages(pool, request),
       materializeLegalPassages(pool, request)
     ])
+
     expect(results.map((result) => result.reused).sort()).toEqual([false, true])
     expect(results[0]?.generationId).toBe(results[1]?.generationId)
     const generationId = z.string().parse(results[0]?.generationId)
@@ -1474,6 +1616,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "unexpected_search_test_database"
       )
       const target = new pg.Pool({ connectionString: targetUrl.href, max: 3 })
+
       try {
         if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
           await target.query(
@@ -1483,39 +1626,48 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           )
         }
+
         await target.query(
           "TRUNCATE legislation.legal_search_generations,legislation.legal_search_scopes,legislation.legal_search_revocations CASCADE"
         )
         const data = await materialized(await input())
         await publishRegulatoryEdition(pool, data.lease, null)
+
         const member = await pool.query(
           "SELECT version_id FROM legislation.legal_edition_provisions WHERE edition_id=$1 AND ordinal=1",
           [data.editionId]
         )
+
         const scope = {
           kind: "provision" as const,
           versionId: z.uuid().parse(member.rows[0]?.version_id),
           editionId: data.editionId
         }
+
         const prepared = await materializeLegalPassages(pool, {
           scope,
           model: "openai/text-embedding-3-small",
           context: "United States CFR"
         })
+
         expect(prepared.passages).toBe(1)
         await replicateLegalPassageGeneration(pool, target, { scope, generationId: prepared.generationId })
+
         const passage = (
           await target.query<{ data: Record<string, unknown>; id: string; input_hash: string }>(
             "SELECT id,data,data->>'inputHash' AS input_hash FROM legislation.legal_search_passages WHERE generation_id=$1",
             [prepared.generationId]
           )
         ).rows[0]
+
         invariant(passage, "vector_test_passage_missing")
+
         const vectorPlan = await planLegalEmbeddingGeneration(
           target,
           prepared.generationId,
           "openai/text-embedding-3-small"
         )
+
         expect(vectorPlan).toMatchObject({
           contract: "legal-embedding-plan-2026-09-17",
           passageGenerationId: prepared.generationId,
@@ -1538,6 +1690,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             planHash: digest(JSON.stringify(changedPlanIdentity))
           })
         ).rejects.toThrow("legal_embedding_plan_changed")
+
         const registration = {
           passageGenerationId: prepared.generationId,
           model: "openai/text-embedding-3-small" as const,
@@ -1545,6 +1698,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           manifestHash: vectorPlan.planHash,
           expectedCount: vectorPlan.expectedCount
         }
+
         const generation = await registerLegalEmbeddingPlan(target, vectorPlan)
         expect(generation).toMatchObject({ dimensions: 1536, state: "pending", reused: false })
         await expect(registerLegalEmbeddingGeneration(target, { ...registration, expectedCount: 2 })).rejects.toThrow(
@@ -1586,11 +1740,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           })
         ).toMatchObject({ exhausted: true, items: [], scanned: 0 })
         const vector = Array.from({ length: 1536 }, (_value, index) => (index === 0 ? 1 : 0))
+
         const batch = {
           generationId: generation.generationId,
           model: registration.model,
           items: [{ passageId: passage.id, inputHash: passage.input_hash, embedding: vector }]
         }
+
         await expect(
           runLegalEmbeddingShardJob(
             target,
@@ -1612,6 +1768,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
               apiKey: "fixture",
               fetch: async () => {
                 outageCalls += 1
+
                 return new Response("provider unavailable", { status: 503 })
               },
               maximumAttempts: 2,
@@ -1623,6 +1780,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         await target.query(
           "ALTER TABLE legislation.legal_openai_small_embeddings ADD CONSTRAINT injected_vector_write_failure CHECK (dimensions=1024)"
         )
+
         try {
           await expect(
             runLegalEmbeddingShardJob(target, shardJobRequest, {
@@ -1634,6 +1792,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             "ALTER TABLE legislation.legal_openai_small_embeddings DROP CONSTRAINT injected_vector_write_failure"
           )
         }
+
         await expect(
           runLegalEmbeddingShardJob(target, shardJobRequest, {
             embed: async () => ({ embeddings: [vector], model: "voyageai/voyage-4" })
@@ -1644,6 +1803,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             embed: async (values, inputType) => {
               expect(values).toEqual([selected.items[0]?.inputText])
               expect(inputType).toBe("document")
+
               return { embeddings: [vector], model: registration.model, promptTokens: 12, totalTokens: 12 }
             }
           })
@@ -1660,10 +1820,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           "legal_embedding_shards_incomplete"
         )
         const expiredShard = (shardIndex + 1) % 16
+
         const abandoned = await claimLegalEmbeddingShard(target, {
           generationId: generation.generationId,
           shardIndex: expiredShard
         })
+
         invariant(abandoned, "vector_test_shard_claim_missing")
         await target.query(
           `UPDATE legislation.legal_embedding_shards SET lease_expires_at=clock_timestamp()-interval '1 second'
@@ -1686,8 +1848,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           possibleRepeatedPaidAttempts: 1,
           state: "complete"
         })
+
         for (let emptyShard = 0; emptyShard < 16; emptyShard++) {
-          if (emptyShard === shardIndex || emptyShard === expiredShard) continue
+          if (emptyShard === shardIndex || emptyShard === expiredShard) {
+            continue
+          }
+
           expect(
             await runLegalEmbeddingShardJob(
               target,
@@ -1700,6 +1866,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             )
           ).toMatchObject({ inserted: 0, state: "complete", items: [] })
         }
+
         expect(await selectLegalEmbeddingShard(target, shardRequest)).toMatchObject({
           exhausted: true,
           items: [],
@@ -1761,9 +1928,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           gates: { blockers: [], completable: false, dispatchable: false, embedded: true, ready: false },
           state: "embedded"
         })
+
         const reusePassageGenerationId = digest(
           JSON.stringify(["vector-reuse-passage-generation", prepared.generationId])
         )
+
         const reusePassageId = digest(JSON.stringify([reusePassageGenerationId, 0]))
         const reuseData = { ...passage.data, id: reusePassageId }
         const reusePassageManifestHash = digest(JSON.stringify([reuseData]))
@@ -1784,11 +1953,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           VALUES('edition',$1,$2)`,
           [data.editionId, reusePassageGenerationId]
         )
+
         const reusePlan = await planLegalEmbeddingGeneration(
           target,
           reusePassageGenerationId,
           "openai/text-embedding-3-small"
         )
+
         const reuseGeneration = await registerLegalEmbeddingPlan(target, reusePlan)
         await initializeLegalEmbeddingShards(target, reuseGeneration.generationId)
         const reuseShard = Number.parseInt(reusePassageId.slice(0, 2), 16) % 16
@@ -1803,8 +1974,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             }
           )
         ).toMatchObject({ inserted: 0, items: [], reused: 1, state: "complete" })
+
         for (let emptyShard = 0; emptyShard < 16; emptyShard++) {
-          if (emptyShard === reuseShard) continue
+          if (emptyShard === reuseShard) {
+            continue
+          }
+
           await runLegalEmbeddingShardJob(
             target,
             { generationId: reuseGeneration.generationId, shardIndex: emptyShard },
@@ -1815,6 +1990,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             }
           )
         }
+
         expect(await completeLegalEmbeddingGeneration(target, reuseGeneration.generationId)).toMatchObject({
           reused: false,
           vectors: 1
@@ -1830,9 +2006,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           WHERE generation_id=$1`,
           [reuseGeneration.generationId, JSON.stringify(conflictingVector), digest(JSON.stringify(conflictingVector))]
         )
+
         const conflictTargetPassageGenerationId = digest(
           JSON.stringify(["vector-reuse-conflict-target", prepared.generationId])
         )
+
         const conflictTargetPassageId = digest(JSON.stringify([conflictTargetPassageGenerationId, 0]))
         const conflictTargetData = { ...passage.data, id: conflictTargetPassageId }
         await target.query(
@@ -1858,11 +2036,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           VALUES('edition',$1,$2)`,
           [data.editionId, conflictTargetPassageGenerationId]
         )
+
         const conflictTargetPlan = await planLegalEmbeddingGeneration(
           target,
           conflictTargetPassageGenerationId,
           "openai/text-embedding-3-small"
         )
+
         const conflictTargetGeneration = await registerLegalEmbeddingPlan(target, conflictTargetPlan)
         await initializeLegalEmbeddingShards(target, conflictTargetGeneration.generationId)
         const conflictTargetShard = Number.parseInt(conflictTargetPassageId.slice(0, 2), 16) % 16
@@ -1921,11 +2101,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         body: `<DIV8 N="1.1" TYPE="SECTION"><HEAD>Workplace safety</HEAD><P>${"Workplace safety procedures and protective equipment. ".repeat(600)}</P></DIV8>`
       })
     )
+
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const member = await pool.query(
       "SELECT version_id FROM legislation.legal_edition_provisions WHERE edition_id=$1 AND ordinal=1",
       [data.editionId]
     )
+
     const request = {
       scope: {
         kind: "provision" as const,
@@ -1935,12 +2118,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       model: "openai/text-embedding-3-small" as const,
       context: "United States CFR"
     }
+
     await pool.query(
       "CREATE FUNCTION legislation.passage_write_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.ordinal=1 THEN RAISE EXCEPTION 'passage_injected_failure'; END IF; RETURN NEW; END $$"
     )
     await pool.query(
       "CREATE TRIGGER passage_write_fault BEFORE INSERT ON legislation.legal_passages FOR EACH ROW EXECUTE FUNCTION legislation.passage_write_fault()"
     )
+
     try {
       await expect(materializeLegalPassages(pool, request)).rejects.toThrow("passage_injected_failure")
       expect(
@@ -1951,6 +2136,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       await pool.query("DROP TRIGGER passage_write_fault ON legislation.legal_passages")
       await pool.query("DROP FUNCTION legislation.passage_write_fault()")
     }
+
     const result = await materializeLegalPassages(pool, request)
     expect(result.passages).toBeGreaterThan(1)
     await pool.query("DELETE FROM legislation.legal_passages WHERE generation_id=$1 AND ordinal=1", [
@@ -1961,17 +2147,21 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
 
   it("inspects bounded preparation blockers, live leases and missing checkpoints without writing", async () => {
     const badTable = `<TABLE><TR><TD>${"Long source label ".repeat(1800).trim()}</TD><TD>Do.</TD></TR></TABLE>`
+
     const data = await materialized(
       await input({
         body: `<DIV8 N="1.1" TYPE="SECTION"><HEAD>First ambiguous table</HEAD>${badTable}</DIV8><DIV8 N="1.2" TYPE="SECTION"><HEAD>Second ambiguous table</HEAD>${badTable}</DIV8><DIV8 N="1.3" TYPE="SECTION"><HEAD>Valid section</HEAD><P>Later valid text.</P></DIV8>`
       })
     )
+
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const request = {
       scope: { kind: "edition" as const, id: data.editionId },
       model: "openai/text-embedding-3-small" as const,
       limit: 2
     }
+
     const prepared = await runLegalPassagePreparationBatch(pool, request)
     const inspection = { preparationId: prepared.preparationId, limit: 1 }
     expect(await inspectLegalPreparationStatus(pool, inspection)).toMatchObject({
@@ -1984,11 +2174,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       publicSearchReady: false
     })
     await runLegalPassagePreparationBatch(pool, request)
+
     const before = (
       await pool.query("SELECT row_to_json(p) AS job FROM legislation.legal_passage_preparations p WHERE id=$1", [
         prepared.preparationId
       ])
     ).rows[0].job
+
     const first = await inspectLegalPreparationStatus(pool, inspection)
     expect(first).toMatchObject({
       checkpointState: "blocked",
@@ -2035,20 +2227,25 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         body: `<DIV8 N="1.1" TYPE="SECTION"><HEAD>Ambiguous table</HEAD><TABLE><TR><TD>${"Long source label ".repeat(1800).trim()}</TD><TD>Do.</TD></TR></TABLE></DIV8><DIV8 N="1.2" TYPE="SECTION"><HEAD>Later valid section</HEAD><P>Keep preparing later text.</P></DIV8>`
       })
     )
+
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const request = {
       scope: { kind: "edition" as const, id: data.editionId },
       model: "openai/text-embedding-3-small" as const,
       limit: 2
     }
+
     const first = await runLegalPassagePreparationBatch(pool, request)
     expect(first).toMatchObject({ state: "pending", processed: 2, total: 3, complete: 1, blocked: 1 })
     const result = await runLegalPassagePreparationBatch(pool, request)
     expect(result).toMatchObject({ state: "blocked", processed: 1, total: 3, complete: 2, blocked: 1 })
+
     const failures = await pool.query(
       "SELECT ordinal,version_id,failure_code,failed_at,generation_id FROM legislation.legal_passage_preparation_items WHERE preparation_id=$1 AND failure_code IS NOT NULL",
       [result.preparationId]
     )
+
     expect(failures.rows).toHaveLength(1)
     expect(failures.rows[0]).toMatchObject({
       ordinal: 1,
@@ -2059,10 +2256,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     expect((await pool.query("SELECT state FROM legislation.legal_derived_outbox")).rows).toEqual([
       { state: "pending" }
     ])
+
     const unavailableTarget = new pg.Pool({
       connectionString: "postgresql://unused:unused@127.0.0.1:1/legislation_passage_search",
       connectionTimeoutMillis: 100
     })
+
     try {
       await expect(
         runLegalPassageCopyBatch(pool, unavailableTarget, { preparationId: result.preparationId })
@@ -2070,6 +2269,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     } finally {
       await unavailableTarget.end()
     }
+
     expect(await runLegalPassagePreparationBatch(pool, request)).toMatchObject({
       state: "blocked",
       processed: 0,
@@ -2130,12 +2330,15 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         body: `<DIV8 N="1.1" TYPE="SECTION"><HEAD>Ambiguous</HEAD><TABLE><TR><TD>${"Long source label ".repeat(1800).trim()}</TD><TD>Do.</TD></TR></TABLE></DIV8>`
       })
     )
+
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const request = {
       scope: { kind: "edition" as const, id: data.editionId },
       model: "openai/text-embedding-3-small" as const,
       limit: 1
     }
+
     const first = await runLegalPassagePreparationBatch(pool, request)
     await pool.query(
       "CREATE FUNCTION legislation.preparation_block_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.failure_code IS NOT NULL THEN UPDATE legislation.legal_passage_preparations SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=NEW.preparation_id; END IF; RETURN NEW; END $$"
@@ -2143,6 +2346,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await pool.query(
       "CREATE TRIGGER preparation_block_fault BEFORE UPDATE ON legislation.legal_passage_preparation_items FOR EACH ROW EXECUTE FUNCTION legislation.preparation_block_fault()"
     )
+
     try {
       await expect(runLegalPassagePreparationBatch(pool, request)).rejects.toThrow("legal_preparation_lease_lost")
       expect(
@@ -2157,6 +2361,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       await pool.query("DROP TRIGGER preparation_block_fault ON legislation.legal_passage_preparation_items")
       await pool.query("DROP FUNCTION legislation.preparation_block_fault()")
     }
+
     await pool.query(
       "UPDATE legislation.legal_passage_preparations SET retry_at=clock_timestamp()-interval '1 second' WHERE id=$1",
       [first.preparationId]
@@ -2171,11 +2376,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("resumes bounded passage preparation, excludes live leases, and verifies a complete denominator", async () => {
     const data = await materialized(await input())
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const request = {
       scope: { kind: "edition" as const, id: data.editionId },
       model: "openai/text-embedding-3-small" as const,
       limit: 1
     }
+
     const first = await runLegalPassagePreparationBatch(pool, request)
     expect(first).toMatchObject({ state: "pending", processed: 1, total: 3, complete: 1 })
     await pool.query(
@@ -2224,23 +2431,27 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("recovers a committed generation after checkpoint failure and refuses an expired checkpoint lease", async () => {
     const data = await materialized(await input())
     await publishRegulatoryEdition(pool, data.lease, null)
+
     const request = {
       scope: { kind: "edition" as const, id: data.editionId },
       model: "openai/text-embedding-3-small" as const,
       limit: 1
     }
+
     await pool.query(
       "CREATE FUNCTION legislation.preparation_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'checkpoint_failure'; END $$"
     )
     await pool.query(
       "CREATE TRIGGER preparation_fault BEFORE UPDATE ON legislation.legal_passage_preparation_items FOR EACH ROW EXECUTE FUNCTION legislation.preparation_fault()"
     )
+
     try {
       await expect(runLegalPassagePreparationBatch(pool, request)).rejects.toThrow("checkpoint_failure")
     } finally {
       await pool.query("DROP TRIGGER preparation_fault ON legislation.legal_passage_preparation_items")
       await pool.query("DROP FUNCTION legislation.preparation_fault()")
     }
+
     expect(
       (await pool.query("SELECT count(*)::integer AS count FROM legislation.legal_passage_generations")).rows[0]?.count
     ).toBe(1)
@@ -2256,12 +2467,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await pool.query(
       "CREATE TRIGGER preparation_fault BEFORE UPDATE ON legislation.legal_passage_preparation_items FOR EACH ROW EXECUTE FUNCTION legislation.preparation_fault()"
     )
+
     try {
       await expect(runLegalPassagePreparationBatch(pool, request)).rejects.toThrow("legal_preparation_lease_lost")
     } finally {
       await pool.query("DROP TRIGGER preparation_fault ON legislation.legal_passage_preparation_items")
       await pool.query("DROP FUNCTION legislation.preparation_fault()")
     }
+
     expect(
       (
         await pool.query(
@@ -2273,28 +2486,35 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
 
   async function publishAnnualAnchor(data: Awaited<ReturnType<typeof annualInputs>>) {
     const imports = []
+
     for (const volume of data.outputs) {
       imports.push(await importNormalizedRegulatoryUnit(pool, volume))
     }
+
     await publishAnnualCfrEdition(pool, {
       manifestId: data.manifest.id,
       year: 2023,
       title: 1,
       generationIds: imports.map((row) => row.generationId)
     })
+
     return imports
   }
+
   it("retains later annual packages as observations of the published revision without new editions or derived work", async () => {
     const anchorData = await annualInputs()
     await publishAnnualAnchor(anchorData)
+
     for (const volume of anchorData.outputs) {
       expect(await importNormalizedRegulatoryUnit(pool, volume)).toMatchObject({
         state: "published",
         publicationReady: true
       })
     }
+
     for (const year of [2024, 2025]) {
       const data = await annualInputs({ packageYear: year })
+
       for (const volume of data.outputs) {
         const imported = await importNormalizedRegulatoryUnit(pool, volume)
         expect(imported).toMatchObject({
@@ -2314,6 +2534,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         expect(await importNormalizedRegulatoryUnit(pool, volume)).toMatchObject({ state: "observed", reused: true })
       }
     }
+
     const counts = (
       await pool.query(`SELECT
       (SELECT count(*)::int FROM legislation.legal_editions) editions,
@@ -2321,11 +2542,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       (SELECT count(*)::int FROM legislation.legal_annual_source_observations) observations,
       (SELECT count(*)::int FROM legislation.legal_derived_outbox) outbox`)
     ).rows[0]
+
     expect(counts).toEqual({ editions: 2, annual: 1, observations: 4, outbox: 2 })
     await pool.query("UPDATE legislation.legal_rights_profiles SET is_active=false")
+
     const observation = (
       await pool.query("SELECT generation_id FROM legislation.legal_annual_source_observations LIMIT 1")
     ).rows[0]
+
     expect(await readAnnualCfrSourceObservation(pool, observation.generation_id)).toBeNull()
   }, 60_000)
   it("retries a blocked observation only after the anchor's complete title has published", async () => {
@@ -2334,9 +2558,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     const initial = await importNormalizedRegulatoryUnit(pool, later)
     expect(initial.state).toBe("blocked")
     const anchor = await annualInputs()
+
     for (const volume of anchor.outputs) {
       await importNormalizedRegulatoryUnit(pool, volume)
     }
+
     expect((await importNormalizedRegulatoryUnit(pool, later)).state).toBe("blocked")
     await publishAnnualAnchor(anchor)
     expect(await importNormalizedRegulatoryUnit(pool, later)).toMatchObject({
@@ -2354,6 +2580,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       invariant(later, "missing_test_volume")
       const initial = await importNormalizedRegulatoryUnit(pool, later)
       await publishAnnualAnchor(await annualInputs())
+
       if (target === "staged") {
         await pool.query(
           "UPDATE legislation.legal_import_records SET payload=jsonb_set(payload,'{text}',to_jsonb('damaged text'::text)) WHERE generation_id=$1",
@@ -2362,6 +2589,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       } else {
         await pool.query("UPDATE legislation.legal_provision_versions SET body='damaged text'")
       }
+
       await expect(importNormalizedRegulatoryUnit(pool, later)).rejects.toThrow("annual_observation_content_mismatch")
       expect(
         (await pool.query("SELECT count(*)::int AS n FROM legislation.legal_annual_source_observations")).rows[0].n
@@ -2376,16 +2604,20 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("requires the publisher's complete annual volume set and atomically publishes/replays it", async () => {
     const data = await annualInputs()
     const imports = []
+
     for (const volume of data.outputs) {
       imports.push(await importNormalizedRegulatoryUnit(pool, volume))
     }
+
     expect(imports.map((row) => row.state)).toEqual(["materialized", "materialized"])
+
     const request = {
       manifestId: data.manifest.id,
       year: 2023,
       title: 1,
       generationIds: imports.map((row) => row.generationId)
     }
+
     await expect(
       publishAnnualCfrEdition(pool, { ...request, generationIds: request.generationIds.slice(0, 1) })
     ).rejects.toThrow("annual_title_incomplete_or_date_conflict")
@@ -2403,19 +2635,23 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     expect(await publishAnnualCfrEdition(pool, request)).toMatchObject({ ...result, reused: true })
     expect((await pool.query("SELECT count(*)::int AS n FROM legislation.legal_derived_outbox")).rows[0].n).toBe(2)
     expect((await pool.query("SELECT count(*)::int AS n FROM legislation.legal_code_heads")).rows[0].n).toBe(0)
+
     const members = data.outputs.map((row, index) => ({
       generationId: request.generationIds[index],
       unitKey: row.receipt.unit.key,
       summary: row.summary
     }))
+
     expect(assessAnnualCfrEdition({ manifest: data.manifest, year: 2023, title: 1, members }).isComplete).toBe(true)
     const incompleteUnits = data.manifest.units.slice(0, 1)
+
     const incomplete = {
       ...data.manifest,
       units: incompleteUnits,
       estimatedKnownBytes: incompleteUnits.reduce((sum, unit) => sum + (unit.expectedBytes ?? 0), 0),
       unknownSizeUnits: incompleteUnits.filter((unit) => unit.expectedBytes === null).length
     }
+
     incomplete.id = manifestIdentity(incomplete)
     expect(() =>
       assessAnnualCfrEdition({ manifest: incomplete, year: 2023, title: 1, members: members.slice(0, 1) })
@@ -2424,9 +2660,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("refuses overlapping provisions across annual volumes without partial publication", async () => {
     const data = await annualInputs({ duplicateSection: true })
     const generationIds = []
+
     for (const row of data.outputs) {
       generationIds.push((await importNormalizedRegulatoryUnit(pool, row)).generationId)
     }
+
     await expect(
       publishAnnualCfrEdition(pool, { manifestId: data.manifest.id, year: 2023, title: 1, generationIds })
     ).rejects.toThrow("annual_duplicate_provision_across_volumes")
@@ -2435,9 +2673,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("refuses inconsistent volume revisions even when both dates match the package year", async () => {
     const data = await annualInputs({ conflictingDate: true })
     const generationIds = []
+
     for (const row of data.outputs) {
       generationIds.push((await importNormalizedRegulatoryUnit(pool, row)).generationId)
     }
+
     await expect(
       publishAnnualCfrEdition(pool, { manifestId: data.manifest.id, year: 2023, title: 1, generationIds })
     ).rejects.toThrow("annual_title_incomplete_or_date_conflict")
@@ -2449,11 +2689,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       { format: "html_preformatted", sourceId: "govinfo-fr" },
       { contract: "synthetic-html-generation" }
     ])
+
     const format = await withImportLease(
       pool,
       data.lease,
       async (_client, generation) => z.object({ format: z.literal("html_preformatted") }).parse(generation.unit).format
     )
+
     expect(format).toBe("html_preformatted")
     let xmlCallbackRan = false
     await expect(
@@ -2477,12 +2719,15 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         )
       })
     ).rejects.toThrow("lease_lost")
+
     const row = await pool.query<{ blocked_reason: string | null }>(
       "SELECT blocked_reason FROM legislation.legal_import_generations WHERE id=$1",
       [data.id]
     )
+
     expect(row.rows[0]?.blocked_reason).toBeNull()
   })
+
   async function counts() {
     const result = await pool.query(`SELECT
       (SELECT count(*)::int FROM legislation.legal_provisions) AS provisions,
@@ -2490,6 +2735,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       (SELECT count(*)::int FROM legislation.legal_edition_provisions) AS memberships,
       (SELECT count(*)::int FROM legislation.legal_code_heads) AS heads,
       (SELECT count(*)::int FROM legislation.legal_derived_outbox) AS outbox`)
+
     return result.rows[0]
   }
 
@@ -2497,10 +2743,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     const data = await input({ fixture: "fr-2000-01-18.xml.gz" })
     const stagedData = await staged(data)
     expect(await validateStagedRegulatoryImport(pool, stagedData.lease)).toBe("blocked")
+
     const template = frMetadataPageSchema.parse(
       JSON.parse(await readFile(new URL("fr-2024-01-02-metadata.json", fixtures), "utf8"))
     ).results[0]
+
     invariant(template, "metadata_fixture_missing")
+
     const mixed = {
       ...template,
       document_number: "00-113",
@@ -2511,10 +2760,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       end_page: 2639,
       title: "Notice of Filing of Plat of an Island; Minnesota"
     }
+
     const metadata = await collectFrMetadata(
       { start: "2000-01-18", end: "2000-01-18", cutoff: "2026-09-14" },
       async (url) => {
         const body = JSON.stringify({ count: 1, total_pages: 1, next_page_url: null, results: [mixed] })
+
         return {
           url,
           body,
@@ -2525,6 +2776,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         }
       }
     )
+
     const report = await registerFrSourceInventory(pool, stagedData.lease, metadata)
     expect(report).toMatchObject({
       sourceRecords: 110,
@@ -2547,6 +2799,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       sourceRecords: 110
     })
     expect(await resolveFrSourceNumber(pool, "2000-01-18", "00-113")).toEqual(alias)
+
     const counts = (
       await pool.query(`SELECT
       (SELECT count(*)::int FROM legislation.regulatory_documents) documents,
@@ -2554,6 +2807,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       (SELECT count(*)::int FROM legislation.regulatory_document_versions) versions,
       (SELECT count(*)::int FROM legislation.regulatory_publication_outbox) outbox`)
     ).rows[0]
+
     expect(counts).toEqual({ documents: 110, sources: 110, versions: 0, outbox: 0 })
     const issuePdfPath = fileURLToPath(new URL("fr-2000-01-18.pdf", fixtures))
     const reviewed = await registerFrSourceReviews(pool, stagedData.lease, { metadata, issuePdfPath })
@@ -2659,14 +2913,18 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     const data = await input({ fixture: "fr-2000-01-18.xml.gz" })
     const stagedData = await staged(data)
     await validateStagedRegulatoryImport(pool, stagedData.lease)
+
     const template = frMetadataPageSchema.parse(
       JSON.parse(await readFile(new URL("fr-2024-01-02-metadata.json", fixtures), "utf8"))
     ).results[0]
+
     invariant(template, "metadata_fixture_missing")
+
     const selected = [
       ...new Map(
         data.records.map((record) => {
           const number = record.identityBasis === "citation" ? "00-113" : record.nativeId
+
           return [
             number,
             frMetadataRecordSchema.parse({
@@ -2689,10 +2947,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         })
       ).values()
     ]
+
     const metadata = await collectFrMetadata(
       { start: "2000-01-18", end: "2000-01-18", cutoff: "2026-09-14" },
       async (url) => {
         const body = JSON.stringify({ count: selected.length, total_pages: 1, next_page_url: null, results: selected })
+
         return {
           url,
           body,
@@ -2703,6 +2963,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         }
       }
     )
+
     // Synthetic individual PDF evidence isolates database behavior. The reviewed issue PDF is the actual fixture;
     // production loadReviewedFrSourceIssue separately replays all real HTML/PDF bytes and inspections.
     const publications = metadata.records
@@ -2711,6 +2972,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         invariant(record.pdf_url, "missing_pdf_url")
         const pdfBytes = Buffer.from(record.document_number)
         const sha256 = digest(pdfBytes)
+
         const kind = {
           Rule: "Rules and Regulations",
           Notice: "Notices",
@@ -2718,6 +2980,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           "Presidential Document": "Presidential Documents",
           "Uncategorized Document": "Uncategorized Documents"
         }[record.type]
+
         return normalizeFrHtmlPublication({
           metadataRecord: record,
           metadataManifestId: metadata.id,
@@ -2757,8 +3020,10 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           }
         })
       })
+
     const issuePdf = fileURLToPath(new URL("fr-2000-01-18.pdf", fixtures))
     const regions = await stageReviewedFrPdfRegions(issuePdf, join(data.directory, "regions"))
+
     const loaded = {
       issuePdf,
       issueRetainedAt: "2026-09-15T00:00:00Z",
@@ -2779,9 +3044,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         normalizerHash: digest("synthetic-database-test")
       }
     }
+
     await pool.query(
       "ALTER TABLE legislation.regulatory_publication_outbox ADD CONSTRAINT injected_source_failure CHECK(operation <> 'lexical')"
     )
+
     try {
       await expect(publishReviewedFrSourceIssue(pool, stagedData.lease, loaded)).rejects.toThrow(
         "injected_source_failure"
@@ -2795,6 +3062,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     } finally {
       await pool.query("ALTER TABLE legislation.regulatory_publication_outbox DROP CONSTRAINT injected_source_failure")
     }
+
     await expect(
       publishReviewedFrSourceIssue(pool, stagedData.lease, {
         ...loaded,
@@ -2805,10 +3073,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       reused: false,
       coverage: { sourceRecords: 110, publications: 110, documentPdfs: 107, reviewedIssuePdfs: 3, unresolved: 0 }
     })
+
     const rows = (
       await pool.query(`SELECT d.native_number,v.publication_kind,v.body FROM legislation.regulatory_documents d
       JOIN legislation.regulatory_document_versions v ON v.document_id=d.id WHERE d.identity_namespace='federal-register-citation' ORDER BY d.native_number`)
     ).rows
+
     expect(rows).toHaveLength(2)
     expect(rows[0].body).toContain("Hobbs")
     expect(rows[0].body).not.toContain("Seretha Lake")
@@ -2830,14 +3100,18 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
 
   async function frInput() {
     const data = await input({ fixture: "fr-2024-01-02-excerpt.xml" })
+
     const all = frMetadataPageSchema.parse(
       JSON.parse(await readFile(new URL("fr-2024-01-02-metadata.json", fixtures), "utf8"))
     )
+
     const selected = all.results.filter((record) => data.records.some((row) => row.nativeId === record.document_number))
+
     const metadata = await collectFrMetadata(
       { start: "2024-01-02", end: "2024-01-02", cutoff: "2026-09-14" },
       async (url) => {
         const body = JSON.stringify({ count: selected.length, total_pages: 1, next_page_url: null, results: selected })
+
         return {
           url,
           body,
@@ -2848,6 +3122,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         }
       }
     )
+
     // Synthetic parsed-rendition evidence isolates database behavior; actual PDF parsing has separate tests/live validation.
     const renditions = selected.map((record) => ({
       receipt: {
@@ -2881,19 +3156,24 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       },
       storageLocator: "synthetic-test-artifact"
     }))
+
     const stagedData = await staged(data)
     expect(await validateStagedRegulatoryImport(pool, stagedData.lease)).toBe("blocked")
+
     return { ...stagedData, metadata, renditions }
   }
+
   async function htmlInput() {
     const source = await frInput()
     const artifacts: { hash: string; bytes: number; locator: string; acquiredAt: string }[] = []
+
     const publications = source.metadata.records.map((record, index) => {
       const rendition = source.renditions[index]
       invariant(rendition && record.pdf_url, "missing_html_test_rendition")
       // Synthetic artifact evidence isolates storage behavior; live CLI smoke revalidates actual PDFs.
       const pdfBytes = Buffer.from(record.document_number)
       const sha256 = digest(pdfBytes)
+
       const kind = {
         Rule: "Rules and Regulations",
         "Proposed Rule": "Proposed Rules",
@@ -2901,9 +3181,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         "Presidential Document": "Presidential Documents",
         "Uncategorized Document": "Uncategorized Documents"
       }[record.type]
+
       const htmlBytes = Buffer.from(
         `<pre>[Federal Register Volume ${record.volume}, Number 1 (Tuesday, January 2, 2024)]\n[${kind}]\n[Pages ${record.start_page}-${record.end_page}]\n[FR Doc No: ${record.document_number}]\n${record.title}\nSynthetic publication text.\n[FR Doc. ${record.document_number} Filed 1-1-24]</pre>`
       )
+
       const publication = normalizeFrHtmlPublication({
         metadataRecord: record,
         metadataManifestId: source.metadata.id,
@@ -2913,6 +3195,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         pdfReceipt: { ...rendition.receipt, sha256, bytes: pdfBytes.length },
         pdfInspection: { ...rendition.inspection, artifactHash: sha256, bytes: pdfBytes.length }
       })
+
       artifacts.push(
         {
           hash: digest(htmlBytes),
@@ -2927,8 +3210,10 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           acquiredAt: "2026-09-14T00:00:00Z"
         }
       )
+
       return publication
     })
+
     return {
       metadata: source.metadata,
       artifacts,
@@ -2945,13 +3230,16 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       normalizerHash: digest("synthetic normalizer")
     }
   }
+
   it("registers and stages format-aware HTML sets with stable replay and no canonical writes", async () => {
     const data = await htmlInput()
+
     const artifact = {
       body: frHtmlImportArtifact(data),
       locator: "synthetic:html-input",
       acquiredAt: "2026-09-14T00:00:00Z"
     }
+
     const registered = await registerFrHtmlImport(pool, data, artifact)
     expect(await registerFrHtmlImport(pool, data, artifact)).toEqual(registered)
     const lease = await claimRegulatoryLease(pool, registered.generationId)
@@ -2970,23 +3258,29 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await pool.query("UPDATE legislation.legal_rights_profiles SET is_active=false")
     await expect(stageFrHtmlImport(pool, lease, data)).rejects.toThrow("rights_profile_unavailable")
   })
+
   async function stagedHtml() {
     const data = await htmlInput()
+
     const registration = await registerFrHtmlImport(pool, data, {
       body: frHtmlImportArtifact(data),
       locator: "synthetic:html-input",
       acquiredAt: "2026-09-14T00:00:00Z"
     })
+
     const lease = await claimRegulatoryLease(pool, registration.generationId)
     await stageFrHtmlImport(pool, lease, data)
+
     return { data, lease }
   }
+
   it.each([1, 3])(
     "persists %i quarantined records and publishes only the verified partition with stable replay",
     async (quarantined) => {
       const all = await htmlInput()
       const rejected = all.publications[0]
       invariant(rejected, "missing_quarantine_fixture")
+
       const data = {
         ...all,
         publications: all.publications.slice(quarantined),
@@ -3000,16 +3294,20 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           sourceUrl: rejected.textVersion.sourceUrl
         }))
       }
+
       expect(() => frHtmlImportArtifact({ ...data, quarantine: [] })).toThrow("coverage_mismatch")
       expect(() => frHtmlImportArtifact({ ...data, artifacts: [] })).toThrow("quarantine_evidence_missing")
+
       const registered = await registerFrHtmlImport(pool, data, {
         body: frHtmlImportArtifact(data),
         locator: "synthetic:quarantine-set",
         acquiredAt: "2026-09-15T00:00:00Z"
       })
+
       const summary = await pool.query("SELECT summary FROM legislation.legal_import_generations WHERE id=$1", [
         registered.generationId
       ])
+
       expect(summary.rows[0].summary).toMatchObject({ quarantine: data.quarantine, coverage: data.coverage })
       const lease = await claimRegulatoryLease(pool, registered.generationId)
       await stageFrHtmlImport(pool, lease, data)
@@ -3021,10 +3319,12 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         publications: 3 - quarantined,
         reused: true
       })
+
       const batch = await pool.query(
         "SELECT reconciliation FROM legislation.regulatory_publication_batches WHERE generation_id=$1",
         [registered.generationId]
       )
+
       expect(batch.rows[0].reconciliation).toMatchObject({ quarantine: data.quarantine, coverage: data.coverage })
       expect(
         (await pool.query("SELECT count(*)::int AS n FROM legislation.regulatory_publication_outbox")).rows[0].n
@@ -3041,9 +3341,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("publishes HTML into canonical documents with raw artifact attachment and stable replay", async () => {
     const { data, lease } = await stagedHtml()
     expect(await publishFrHtmlImport(pool, lease, data)).toMatchObject({ publications: 3, reused: false })
+
     const first = await pool.query(
       "SELECT id,document_id,version_id FROM legislation.regulatory_document_observations ORDER BY id"
     )
+
     expect(await publishFrHtmlImport(pool, lease, data)).toMatchObject({ publications: 3, reused: true })
     expect(
       (
@@ -3055,9 +3357,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     expect(
       (await pool.query("SELECT count(*)::int AS n FROM legislation.regulatory_publication_outbox")).rows[0].n
     ).toBe(3)
+
     const versions = await pool.query<{ body: string; blocks: unknown; heading: string; input_contract: string }>(
       "SELECT body,blocks,heading,input_contract FROM legislation.regulatory_document_versions ORDER BY body"
     )
+
     expect(
       versions.rows.every((row) => row.heading === "" && row.input_contract === "fr-html-publication-2026-09-14")
     ).toBe(true)
@@ -3075,19 +3379,23 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("stores publication passages separately and refuses another observation's version", async () => {
     const { data, lease } = await stagedHtml()
     await publishFrHtmlImport(pool, lease, data)
+
     const observations = await pool.query(
       "SELECT id,version_id FROM legislation.regulatory_document_observations ORDER BY id"
     )
+
     const scope = {
       kind: "publication" as const,
       versionId: z.uuid().parse(observations.rows[0]?.version_id),
       observationId: z.uuid().parse(observations.rows[0]?.id)
     }
+
     const result = await materializeLegalPassages(pool, {
       scope,
       model: "openai/text-embedding-3-small",
       context: "Federal Register notice"
     })
+
     expect(
       await searchLegalPassages(pool, { scope, generationId: result.generationId, query: "Synthetic" })
     ).toHaveLength(1)
@@ -3117,6 +3425,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await pool.query(
       "ALTER TABLE legislation.regulatory_publication_outbox ADD CONSTRAINT html_injected_failure CHECK(operation <> 'lexical')"
     )
+
     try {
       await expect(publishFrHtmlImport(pool, lease, data)).rejects.toThrow("html_injected_failure")
       expect((await pool.query("SELECT count(*)::int AS n FROM legislation.regulatory_documents")).rows[0].n).toBe(0)
@@ -3133,6 +3442,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     } finally {
       await pool.query("ALTER TABLE legislation.regulatory_publication_outbox DROP CONSTRAINT html_injected_failure")
     }
+
     expect(await publishFrHtmlImport(pool, lease, data)).toMatchObject({ publications: 3 })
   })
   it("rejects modified staged HTML, missing raw evidence and revoked rights", async () => {
@@ -3151,9 +3461,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("publishes reconciled FR records atomically and replays stable document/version IDs", async () => {
     const data = await frInput()
     expect(await publishFrIssue(pool, data.lease, data)).toMatchObject({ publications: 3, reused: false })
+
     const first = await pool.query(
       "SELECT id,document_id,version_id FROM legislation.regulatory_document_observations ORDER BY id"
     )
+
     expect(await publishFrIssue(pool, data.lease, data)).toMatchObject({ publications: 3, reused: true })
     expect(
       (
@@ -3193,6 +3505,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await pool.query(
       "ALTER TABLE legislation.regulatory_publication_outbox ADD CONSTRAINT injected_failure CHECK(operation <> 'lexical')"
     )
+
     try {
       await expect(publishFrIssue(pool, data.lease, data)).rejects.toThrow("injected_failure")
       expect((await pool.query("SELECT count(*)::int AS n FROM legislation.regulatory_documents")).rows[0].n).toBe(0)
@@ -3202,6 +3515,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     } finally {
       await pool.query("ALTER TABLE legislation.regulatory_publication_outbox DROP CONSTRAINT injected_failure")
     }
+
     expect(await publishFrIssue(pool, data.lease, data)).toMatchObject({ publications: 3 })
   })
 
@@ -3240,21 +3554,26 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
             `<DIV8 N="1.${index}" TYPE="SECTION"><HEAD>Section ${index}</HEAD><P>Exact retained content ${index}.</P></DIV8>`
         ).join("")
       })
+
       const older = await materialized({
         ...data,
         summary: { ...data.summary, parserCodeHash: digest("older parser") }
       })
+
       await publishRegulatoryEdition(pool, older.lease, null)
       await releaseRegulatoryLease(pool, older.lease)
       const before = await counts()
+
       const generationBefore = (
         await pool.query("SELECT id,fence,state,lease_token FROM legislation.legal_import_generations")
       ).rows
+
       const readonly = new pg.Pool({
         connectionString: databaseUrl,
         max: 1,
         options: "-c default_transaction_read_only=on"
       })
+
       try {
         const inspection = await inspectCanonicalRegulatoryReuse(readonly, {
           unit: data.receipt.unit,
@@ -3262,6 +3581,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           directory: data.directory,
           parserCodeHash: data.parserCodeHash
         })
+
         expect(inspection).toMatchObject({
           status: "verified",
           checkedRecords: 206,
@@ -3275,11 +3595,13 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
         invariant(sourceInventory, "missing_inventory")
         const body = JSON.stringify({ fixture: "new enclosing inventory" })
         const inventory = { ...sourceInventory, body, sha256: digest(body), bytes: Buffer.byteLength(body) }
+
         const manifest = {
           ...data.manifest,
           inventory: [inventory],
           units: [{ ...data.receipt.unit, inventoryHash: inventory.sha256 }]
         }
+
         manifest.id = manifestIdentity(manifest)
         expect(await importNormalizedRegulatoryUnit(readonly, { ...data, manifest, reuseOnly: true })).toMatchObject({
           generationId: older.id,
@@ -3290,6 +3612,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       } finally {
         await readonly.end()
       }
+
       expect(await counts()).toEqual(before)
       expect(
         (await pool.query("SELECT id,fence,state,lease_token FROM legislation.legal_import_generations")).rows
@@ -3319,12 +3642,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     await importNormalizedRegulatoryUnit(pool, data)
     await pool.query(sql)
     const before = await counts()
+
     const inspection = await inspectCanonicalRegulatoryReuse(pool, {
       unit: data.receipt.unit,
       artifactHash: data.receipt.sha256,
       directory: data.directory,
       parserCodeHash: data.parserCodeHash
     })
+
     expect(inspection).toMatchObject({ status: "invalid", checkedRecords: 3, mismatchedRecords: 1 })
     await expect(importNormalizedRegulatoryUnit(pool, { ...data, reuseOnly: true })).rejects.toThrow(
       "canonical_reuse_content_mismatch"
@@ -3433,12 +3758,14 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("reuses unchanged versions, preserves removed historical sections, and prevents older imports replacing the head", async () => {
     const first = await materialized(await input({ date: "2026-02-01" }))
     await publishRegulatoryEdition(pool, first.lease, null)
+
     const newer = await materialized(
       await input({
         date: "2026-03-01",
         body: '<DIV8 N="1.1" TYPE="SECTION"><HEAD>First</HEAD><P>Changed text</P></DIV8>'
       })
     )
+
     await publishRegulatoryEdition(pool, newer.lease, first.editionId)
     const older = await materialized(await input({ date: "2026-01-01" }))
     expect(await publishRegulatoryEdition(pool, older.lease, newer.editionId)).toMatchObject({ isCurrent: false })
@@ -3446,27 +3773,33 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     expect((await pool.query("SELECT edition_id FROM legislation.legal_code_heads")).rows).toEqual([
       { edition_id: newer.editionId }
     ])
+
     const historical = await pool.query(
       `SELECT v.body FROM legislation.legal_edition_provisions m JOIN legislation.legal_provision_versions v ON v.id=m.version_id
       WHERE m.edition_id=$1 AND m.native_id='cfr:1:section:1.2'`,
       [first.editionId]
     )
+
     expect(historical.rows[0].body).toContain("Unchanged")
   })
 
   it("keeps provision identity and text version when its parent changes", async () => {
     const first = await materialized(await input())
     await publishRegulatoryEdition(pool, first.lease, null)
+
     const newer = await materialized(
       await input({
         date: "2026-02-01",
         body: '<DIV3 N="I" TYPE="CHAPTER"><HEAD>Chapter I</HEAD><DIV8 N="1.1" TYPE="SECTION"><HEAD>First</HEAD><P>Original text</P></DIV8></DIV3>'
       })
     )
+
     await publishRegulatoryEdition(pool, newer.lease, first.editionId)
+
     const versions =
       await pool.query(`SELECT provision_id,version_id,parent_id FROM legislation.legal_edition_provisions
       WHERE native_id='cfr:1:section:1.1' ORDER BY edition_id`)
+
     expect(new Set(versions.rows.map((row) => row.provision_id)).size).toBe(1)
     expect(new Set(versions.rows.map((row) => row.version_id)).size).toBe(1)
     expect(new Set(versions.rows.map((row) => row.parent_id)).size).toBe(2)
@@ -3475,9 +3808,11 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
   it("rejects stale compare-and-swap and same-date corrections without source precedence", async () => {
     const first = await materialized(await input())
     await publishRegulatoryEdition(pool, first.lease, null)
+
     const correction = await materialized(
       await input({ body: '<DIV8 N="1.1" TYPE="SECTION"><P>Correction</P></DIV8>' })
     )
+
     await expect(publishRegulatoryEdition(pool, correction.lease, null)).rejects.toThrow("compare_and_swap")
     await expect(publishRegulatoryEdition(pool, correction.lease, first.editionId)).rejects.toThrow(
       "precedence_unresolved"
@@ -3508,6 +3843,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       { length: 205 },
       (_, i) => `<DIV8 N="1.${i}" TYPE="SECTION"><P>Section ${i}</P></DIV8>`
     ).join("")
+
     const data = await input({ body })
     const result = await importNormalizedRegulatoryUnit(pool, data)
     expect(result).toMatchObject({ state: "published" })
@@ -3516,16 +3852,19 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
 
   it.each(["outbox_failure", "lease_expiry"])("rolls back publication on %s after the head write", async (fault) => {
     const result = await materialized(await input())
+
     const injected =
       fault === "outbox_failure"
         ? "RAISE EXCEPTION 'synthetic_outbox_failure';"
         : "UPDATE legislation.legal_import_generations SET lease_expires_at=clock_timestamp()-interval '1 second'; RETURN NEW;"
+
     // Fixed test-only SQL in a verified disposable database; no source strings are interpolated.
     await pool.query(
       `CREATE FUNCTION legislation.regulatory_storage_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${injected} END $$`
     )
     await pool.query(`CREATE TRIGGER regulatory_storage_fault BEFORE INSERT ON legislation.legal_derived_outbox
       FOR EACH ROW EXECUTE FUNCTION legislation.regulatory_storage_fault()`)
+
     try {
       await expect(publishRegulatoryEdition(pool, result.lease, null)).rejects.toThrow(
         fault === "outbox_failure" ? "synthetic_outbox_failure" : "lease_lost"
@@ -3538,6 +3877,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       await pool.query("DROP TRIGGER regulatory_storage_fault ON legislation.legal_derived_outbox")
       await pool.query("DROP FUNCTION legislation.regulatory_storage_fault()")
     }
+
     expect(await publishRegulatoryEdition(pool, result.lease, null)).toMatchObject({ isCurrent: true, reused: false })
   })
 

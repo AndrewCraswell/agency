@@ -9,6 +9,7 @@ import type { FileArtifactStore } from "../documents/artifact-store.js"
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 const kindSchema = z.enum(["source", "metadata", "pdf", "normalized"])
 const extensionSchema = z.string().regex(/^[a-z0-9]{1,12}$/)
+
 export const regulatoryArtifactLocatorSchema = z
   .string()
   .url({ protocol: /^regulatory-artifact$/ })
@@ -27,6 +28,7 @@ export const regulatoryArtifactLocatorSchema = z
     invariant(match?.[1] && match[2], "invalid_regulatory_artifact_locator")
     const hash = hashSchema.parse(match[1])
     invariant(prefix === hash.slice(0, 2), "invalid_regulatory_artifact_locator")
+
     return { kind, hash, extension: extensionSchema.parse(match[2]), path: `${kind}/${prefix}/${filename}` }
   })
 
@@ -34,6 +36,7 @@ export function regulatoryArtifactLocator(kindValue: unknown, hashValue: unknown
   const kind = kindSchema.parse(kindValue)
   const hash = hashSchema.parse(hashValue)
   const extension = extensionSchema.parse(extensionValue)
+
   return `regulatory-artifact://${kind}/${hash.slice(0, 2)}/${hash}.${extension}/file`
 }
 
@@ -42,11 +45,14 @@ export async function inspectRegulatoryArtifactFile(path: string) {
   invariant(stat.isFile() && !stat.isSymbolicLink() && stat.size > 0, "regulatory_artifact_not_regular_file")
   const hash = createHash("sha256")
   let bytes = 0
+
   for await (const chunk of createReadStream(path)) {
     hash.update(chunk)
     bytes += chunk.length
   }
+
   invariant(bytes === stat.size, "regulatory_artifact_changed_during_hash")
+
   return { hash: hash.digest("hex"), bytes }
 }
 
@@ -62,8 +68,10 @@ export async function retainRegulatoryArtifact(
   const local = await inspectRegulatoryArtifactFile(input.localPath)
   invariant(local.hash === hash && local.bytes === bytes, "regulatory_artifact_local_mismatch")
   const created = await store.putFile(parsed.path, input.localPath)
+
   if (!created) {
     const verificationPath = join(dirname(input.localPath), `${randomUUID()}.verification`)
+
     try {
       await store.readToFile(parsed.path, verificationPath)
       const retained = await inspectRegulatoryArtifactFile(verificationPath)
@@ -72,6 +80,7 @@ export async function retainRegulatoryArtifact(
       await rm(verificationPath, { force: true })
     }
   }
+
   return { locator, path: parsed.path, hash, bytes, created }
 }
 
@@ -84,10 +93,12 @@ export async function materializeRegulatoryArtifact(
   const hash = hashSchema.parse(input.hash)
   const bytes = z.int().positive().parse(input.bytes)
   invariant(parsed.hash === hash, "regulatory_artifact_locator_hash_mismatch")
+
   try {
     await store.readToFile(parsed.path, input.localPath)
     const local = await inspectRegulatoryArtifactFile(input.localPath)
     invariant(local.hash === hash && local.bytes === bytes, "regulatory_artifact_retention_mismatch")
+
     return { ...parsed, localPath: input.localPath, bytes }
   } catch (error) {
     await rm(input.localPath, { force: true })
@@ -101,14 +112,18 @@ export async function materializeRegulatoryArtifactFromLocator(
   input: { locator: string; localPath: string; maximumBytes: number; expectedKind?: z.infer<typeof kindSchema> }
 ) {
   const parsed = regulatoryArtifactLocatorSchema.parse(input.locator)
+
   if (input.expectedKind !== undefined) {
     invariant(parsed.kind === input.expectedKind, "regulatory_artifact_locator_kind_mismatch")
   }
+
   const maximumBytes = z.int().positive().parse(input.maximumBytes)
+
   try {
     await store.readToFile(parsed.path, input.localPath)
     const local = await inspectRegulatoryArtifactFile(input.localPath)
     invariant(local.hash === parsed.hash && local.bytes <= maximumBytes, "regulatory_artifact_retention_mismatch")
+
     return { ...parsed, localPath: input.localPath, bytes: local.bytes }
   } catch (error) {
     await rm(input.localPath, { force: true })

@@ -16,6 +16,7 @@ export function createBrowserSentryOptions(
 ): BrowserOptions {
   const dsn = environment.NEXT_PUBLIC_SENTRY_DSN?.trim()
   let target: RegExp | undefined
+
   if (dsn) {
     try {
       target = telemetryPropagationTarget(origin, environment.NODE_ENV, { allowLocalHttpInProduction: true })
@@ -23,7 +24,9 @@ export function createBrowserSentryOptions(
       console.warn("Browser telemetry trace propagation is disabled: page origin is not eligible")
     }
   }
+
   const permittedErrors = new Set(["GlobalHandlers", "BrowserApiErrors", "Dedupe", "LinkedErrors"])
+
   return {
     ...sentryOptions,
     dsn,
@@ -52,12 +55,14 @@ export function createBrowserSentryOptions(
         beforeStartSpan: (span) => {
           const navigation = span.attributes?.["navigation.type"]
           let kind = span.op === "pageload" ? "hard" : "soft"
+
           if (
             typeof navigation === "string" &&
             ["router.traverse", "router.back", "router.forward", "browser.popstate"].includes(navigation)
           ) {
             kind = "back_forward"
           }
+
           return {
             ...span,
             name: resolveTelemetryRoute(span.name ?? "").route_template,
@@ -69,4 +74,5 @@ export function createBrowserSentryOptions(
     ]
   }
 }
+
 import { deploymentSentryRelease } from "@repo/legislation-core/observability/deployment-identity"

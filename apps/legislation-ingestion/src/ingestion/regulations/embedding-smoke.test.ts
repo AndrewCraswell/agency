@@ -10,6 +10,7 @@ const manifest = {
   ],
   queries: [{ id: "q", input: "hazardous chemical warning", relevantIds: ["a"] }]
 }
+
 const requestSchema = z.object({ model: z.string(), input: z.array(z.string()), input_type: z.string().optional() })
 
 describe("regulatory embedding smoke", () => {
@@ -30,6 +31,7 @@ describe("regulatory embedding smoke", () => {
           fetch: async (_url, init) => {
             const request = requestSchema.parse(JSON.parse(String(init?.body)))
             const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
+
             return Response.json({
               model: request.model,
               data: request.input.map((_, index) => ({
@@ -40,17 +42,20 @@ describe("regulatory embedding smoke", () => {
           }
         }
       )
+
       for (const system of result.results) {
         expect(system.queries[0]).toMatchObject({ answerability: "answerable", metrics: { recallAt25: 1 } })
         expect(system.queries[1]).toMatchObject({ answerability: "no_answer", metrics: null })
         expect(system.queries[1]?.ranked).toHaveLength(2)
       }
+
       expect(result.noAnswerEvaluationComplete).toBe(false)
       expect(result.modelSelected).toBe(false)
     }
   )
   it("requires explicit no-answer intent and rejects contradictory relevant IDs before network", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
+
     for (const query of [
       { id: "q", input: "question", relevantIds: [] },
       { id: "q", input: "question", relevantIds: ["a"], answerability: "no_answer" }
@@ -59,15 +64,18 @@ describe("regulatory embedding smoke", () => {
         compareRegulatoryEmbeddingSmoke({ ...manifest, queries: [query] }, { apiKey: "fixture", fetch })
       ).rejects.toThrow(z.ZodError)
     }
+
     expect(fetch).not.toHaveBeenCalled()
   })
   it("batches larger corpora without dropping inputs and aggregates document usage", { timeout: 30_000 }, async () => {
     const lengths: number[] = []
+
     const records = Array.from({ length: 65 }, (_, index) => ({
       id: `r${index}`,
       versionId: `v${index}`,
       input: `source ${index}`
     }))
+
     const result = await compareRegulatoryEmbeddingSmoke(
       { records, queries: [{ id: "q", input: "source", relevantIds: ["r64"] }] },
       {
@@ -76,6 +84,7 @@ describe("regulatory embedding smoke", () => {
           const request = requestSchema.parse(JSON.parse(String(init?.body)))
           lengths.push(request.input.length)
           const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
+
           return Response.json({
             model: request.model,
             usage: { total_tokens: 10 },
@@ -87,17 +96,20 @@ describe("regulatory embedding smoke", () => {
         }
       }
     )
+
     expect(lengths).toEqual([64, 1, 1, 64, 1, 1])
     expect(result.results.every((row) => row.tokens === 30 && row.queries[0]?.ranked.length === 65)).toBe(true)
   })
   it("pairs document/query inputs, isolates dimensions and retains exact version retrieval without promotion", async () => {
     const requests: z.infer<typeof requestSchema>[] = []
+
     const result = await compareRegulatoryEmbeddingSmoke(manifest, {
       apiKey: "fixture",
       fetch: async (_url, init) => {
         const request = requestSchema.parse(JSON.parse(String(init?.body)))
         requests.push(request)
         const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
+
         return Response.json({
           model: request.model,
           data: request.input.map((_, index) => ({
@@ -108,10 +120,12 @@ describe("regulatory embedding smoke", () => {
         })
       }
     })
+
     expect(requests.map((request) => request.input_type)).toEqual([undefined, undefined, "document", "query"])
     expect(requests[0]?.input).toEqual(manifest.records.map((record) => record.input))
     expect(result.results.map((row) => row.dimensions)).toEqual([1536, 1024])
     expect(result.qualification.map((row) => row.model)).toEqual(["openai/text-embedding-3-small", "voyageai/voyage-4"])
+
     for (const qualified of result.qualification) {
       expect(qualified.tokenizerId.length).toBeGreaterThan(0)
       expect(qualified.records.map((record) => record.inputHash)).toEqual(
@@ -122,6 +136,7 @@ describe("regulatory embedding smoke", () => {
       ).toBe(true)
       expect(qualified.queries[0]?.inputHash).toBe(digest("hazardous chemical warning"))
     }
+
     expect(result.results.every((row) => row.queries[0]?.ranked[0]?.versionId === "a1")).toBe(true)
     expect(result).toMatchObject({
       modelSelected: false,
@@ -131,11 +146,13 @@ describe("regulatory embedding smoke", () => {
   })
   it("rejects a token-heavy late batch before sending otherwise valid early batches", { timeout: 30_000 }, async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
+
     const records = Array.from({ length: 65 }, (_, index) => ({
       id: `r${index}`,
       versionId: `v${index}`,
       input: index === 64 ? "🙂".repeat(4500) : "valid source"
     }))
+
     await expect(
       compareRegulatoryEmbeddingSmoke(
         { records, queries: [{ id: "q", input: "source", relevantIds: ["r0"] }] },
@@ -188,6 +205,7 @@ describe("regulatory embedding smoke", () => {
         apiKey: "fixture",
         fetch: async () => {
           calls++
+
           return new Response("Invalid 'input[0]': maximum input length", { status: 400 })
         }
       })

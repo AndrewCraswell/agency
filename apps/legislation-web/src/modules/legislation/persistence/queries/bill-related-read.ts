@@ -21,7 +21,9 @@ export const BILL_RELATION_CLASSIFICATIONS = [
 ] as const
 
 export type BillRelationClassification = (typeof BILL_RELATION_CLASSIFICATIONS)[number]
+
 export type BillRelatedMode = "all" | "explicit" | "similar"
+
 export type BillRelationDirection = "incoming" | "outgoing"
 
 export interface BillRelatedListInput {
@@ -113,18 +115,23 @@ export function buildBillRelatedExplicitQuery(
 ) {
   const id = requiredBillId(input.billId)
   const relatedBills = bills
+
   const latestActionAt = sql<Date | null>`(
     select max(${billActionTimestamp()})
     from ${billActions}
     where ${billActions.billId} = ${relatedBills.id}
   )`.mapWith(billActions.actionAt)
+
   const classificationFilter =
     input.classifications === undefined || input.classifications.length === 0
       ? undefined
       : inArray(billRelations.classification, input.classifications)
+
   const candidateLimit = input.limit ?? MAX_LIMIT + 1
+
   const cursorFilter = (direction: BillRelationDirection) => {
     const cursor = input.cursor
+
     if (
       cursor === undefined ||
       cursor.kind !== "explicit" ||
@@ -133,16 +140,19 @@ export function buildBillRelatedExplicitQuery(
     ) {
       return undefined
     }
+
     const afterDirection =
       direction === "outgoing" && cursor.direction === "incoming"
         ? and(eq(relatedBills.id, cursor.billId), eq(billRelations.classification, cursor.classification))
         : undefined
+
     return or(
       gt(relatedBills.id, cursor.billId),
       and(eq(relatedBills.id, cursor.billId), gt(billRelations.classification, cursor.classification)),
       afterDirection
     )
   }
+
   return {
     incoming: database
       .select({
@@ -178,6 +188,7 @@ export function buildBillRelatedExplicitQuery(
  */
 export function buildBillRelatedExplicitIdQueries(database: LegislationDatabase, billId: string) {
   const id = requiredBillId(billId)
+
   return {
     incoming: database
       .select({ billId: billRelations.billId })
@@ -204,19 +215,23 @@ export async function listBillRelatedBills(
 ): Promise<BillRelatedPage> {
   const limit = parseLimit(input.limit)
   const classifications = normalizeClassifications(input.classifications)
+
   const scope: BillRelationCursorScope = {
     billId: requiredBillId(input.billId),
     classifications,
     mode: input.mode
   }
+
   const cursor = decodeCursor(input.cursor, scope)
   const parent = await buildBillExistenceQuery(database, input.billId)
   const parentBill = parent[0]
+
   if (parentBill === undefined) {
     throw new LegislationError("not_found", `Bill ${input.billId} was not found`)
   }
 
   let explicitRows: ExplicitRow[] = []
+
   if (input.mode !== "similar" && cursor?.kind !== "similar") {
     const explicitQueries = buildBillRelatedExplicitQuery(database, {
       billId: input.billId,
@@ -224,35 +239,45 @@ export async function listBillRelatedBills(
       cursor: cursor?.kind === "explicit" ? cursor : undefined,
       limit: limit + 1
     })
+
     const [incoming, outgoing] = await Promise.all([explicitQueries.incoming, explicitQueries.outgoing])
     explicitRows = [...incoming, ...outgoing]
   }
+
   const explicitRelationBillIds = new Set<string>()
+
   if (input.mode === "all") {
     const explicitIdQueries = buildBillRelatedExplicitIdQueries(database, input.billId)
     const [incoming, outgoing] = await Promise.all([explicitIdQueries.incoming, explicitIdQueries.outgoing])
+
     for (const row of [...incoming, ...outgoing]) {
       explicitRelationBillIds.add(row.billId)
     }
   }
+
   const semantic: SemanticPage =
     input.mode === "explicit"
       ? { items: [], truncated: false }
       : await semanticRelatedBills(database, input.billId, parentBill.jurisdictionId, parentBill.sessionId)
+
   const candidates: RelatedCandidate[] = [
     ...(input.mode === "similar" ? [] : explicitRows.map((row) => explicitCandidate(row))),
     ...excludeExplicitRelatedBills(semantic.items, input.billId, explicitRelationBillIds)
       .filter((candidate) => candidate.semanticScore !== null)
       .map((candidate) => semanticCandidate(candidate))
   ].toSorted(compareCandidates)
+
   const visible = cursor === undefined ? candidates : candidates.filter((candidate) => isAfter(candidate, cursor))
+
   const pageItems = visible.slice(0, limit).map(({ bill, relationship, similarityScore }) => ({
     bill,
     relationship,
     similarityScore
   }))
+
   const hasNext = visible.length > limit
   const last = visible.at(Math.min(limit, visible.length) - 1)
+
   return {
     items: pageItems,
     nextCursor:
@@ -279,6 +304,7 @@ async function semanticRelatedBills(
 ): Promise<SemanticPage> {
   const route = embeddingRouteFor("bill")
   let source: { embedding: number[] }[]
+
   try {
     source = await database
       .select({ embedding: billEmbeddings.embedding })
@@ -294,11 +320,15 @@ async function semanticRelatedBills(
   } catch {
     throw semanticUnavailable("The source bill embedding is unavailable")
   }
+
   const embedding = source[0]?.embedding
+
   if (!Array.isArray(embedding) || embedding.length !== route.dimensions) {
     throw semanticUnavailable("The source bill does not have the required embedding")
   }
+
   let indexResult: { rows: { indisready: boolean; indisvalid: boolean }[] }
+
   try {
     indexResult = await database.execute<{ indisready: boolean; indisvalid: boolean }>(sql`
       select indexrelid::regclass::text as index_name, indisready, indisvalid
@@ -308,10 +338,13 @@ async function semanticRelatedBills(
   } catch {
     throw semanticUnavailable("The bill similarity index is unavailable")
   }
+
   const index = indexResult.rows[0]
+
   if (index?.indisready !== true || index.indisvalid !== true) {
     throw semanticUnavailable("The bill similarity index is not ready")
   }
+
   try {
     return await semanticBillSearch(database, {
       embedding,
@@ -323,12 +356,14 @@ async function semanticRelatedBills(
     if (error instanceof LegislationError && error.category === "dependency_unavailable") {
       throw error
     }
+
     throw semanticUnavailable("The bill similarity search is unavailable")
   }
 }
 
 function explicitCandidate(row: ExplicitRow): RelatedCandidate {
   const relation = row.relation
+
   return {
     bill: { ...row.bill, latestActionAt: row.latestActionAt },
     classification: relation.classification,
@@ -351,9 +386,11 @@ function explicitCandidate(row: ExplicitRow): RelatedCandidate {
 
 function semanticCandidate(candidate: SemanticPage["items"][number]): RelatedCandidate {
   const score = candidate.semanticScore
+
   if (score === null || !Number.isFinite(score)) {
     throw semanticUnavailable("The bill similarity result has no finite score")
   }
+
   return {
     bill: { ...candidate, latestActionAt: candidate.latestActionAt },
     classification: null,
@@ -395,20 +432,27 @@ function compareCandidateKeys(left: RelatedCandidateKey, right: RelatedCandidate
   if (left.kind !== right.kind) {
     return left.kind === "explicit" ? -1 : 1
   }
+
   if (left.kind === "similar" && right.kind === "similar") {
     const scoreOrder = (right.similarityScore ?? 0) - (left.similarityScore ?? 0)
+
     if (scoreOrder !== 0) {
       return scoreOrder
     }
   }
+
   const billOrder = left.billId.localeCompare(right.billId)
+
   if (billOrder !== 0) {
     return billOrder
   }
+
   const classificationOrder = (left.classification ?? "").localeCompare(right.classification ?? "")
+
   if (classificationOrder !== 0) {
     return classificationOrder
   }
+
   return (left.direction ?? "").localeCompare(right.direction ?? "")
 }
 
@@ -437,25 +481,31 @@ function normalizeClassifications(
   value: readonly BillRelationClassification[] | undefined
 ): BillRelationClassification[] {
   const classifications = [...(value ?? [])]
+
   if (new Set(classifications).size !== classifications.length) {
     throw new LegislationError("invalid_request", "classification values must be unique")
   }
+
   return classifications.toSorted()
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredBillId(value: string): string {
   const normalized = value.trim()
+
   if (normalized.length < 1 || normalized.length > 256) {
     throw new LegislationError("invalid_request", "billId must be between 1 and 256 characters")
   }
+
   return normalized
 }
 
@@ -467,12 +517,15 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   if (value === undefined) {
     return undefined
   }
+
   let parsed: unknown
+
   try {
     parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
   } catch {
     throw invalidCursor()
   }
+
   if (
     !isRecord(parsed) ||
     parsed.version !== 1 ||
@@ -486,15 +539,19 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   ) {
     throw invalidCursor()
   }
+
   if (parsed.kind === "similar" && parsed.similarityScore === null) {
     throw invalidCursor()
   }
+
   if (parsed.kind === "explicit" && (parsed.classification === null || parsed.direction === null)) {
     throw invalidCursor()
   }
+
   const classification = parsed.classification
   const direction = parsed.direction
   const similarityScore = parsed.similarityScore
+
   if (
     (classification !== null && typeof classification !== "string") ||
     (direction !== null && direction !== "incoming" && direction !== "outgoing") ||
@@ -502,6 +559,7 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   ) {
     throw invalidCursor()
   }
+
   return {
     billId: parsed.billId,
     classification,
@@ -535,12 +593,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function projectBillRelatedRead(item: BillRelatedHitRead, apiBaseUrl: string) {
   const bill = projectBillSummaryRead(item.bill, apiBaseUrl)
+
   if (item.relationship === null) {
     if (item.similarityScore === null || !Number.isFinite(item.similarityScore)) {
       throw new LegislationError("unprocessable", "Related bill similarity is incomplete")
     }
+
     return { bill, relationship: null, similarityScore: clamp(item.similarityScore), sources: bill.sources }
   }
+
   if (
     item.relationship.canonicalFactsComplete !== true ||
     item.relationship.provenanceComplete !== true ||
@@ -560,6 +621,7 @@ export function projectBillRelatedRead(item: BillRelatedHitRead, apiBaseUrl: str
   ) {
     throw new LegislationError("unprocessable", "Related bill relationship provenance is incomplete")
   }
+
   const source = {
     isOfficial: item.relationship.sourceIsOfficial,
     provider: item.relationship.sourceProvider,
@@ -567,6 +629,7 @@ export function projectBillRelatedRead(item: BillRelatedHitRead, apiBaseUrl: str
     sourceUpdatedAt: item.relationship.sourceUpdatedAt.toISOString(),
     sourceUrl: item.relationship.sourceUrl
   }
+
   return {
     bill,
     relationship: { classification: item.relationship.classification, relatedBill: bill, sources: [source] },

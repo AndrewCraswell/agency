@@ -8,7 +8,10 @@ import {
 } from "../../ingestion/regulations/preparation-run-recovery.js"
 
 function httpStatus(error: unknown) {
-  if (typeof error !== "object" || error === null || !("status" in error)) return undefined
+  if (typeof error !== "object" || error === null || !("status" in error)) {
+    return undefined
+  }
+
   return typeof error.status === "number" ? error.status : undefined
 }
 
@@ -23,6 +26,7 @@ export const regulatoryPreparationRecovery = task({
 export async function runRegulatoryPreparationRecovery(value: unknown) {
   const input = preparationRunRecoverySchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -30,11 +34,13 @@ export async function runRegulatoryPreparationRecovery(value: unknown) {
   ) {
     throw new Error("Regulatory preparation recovery requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     return await recoverLegalPreparationRunPage(
       pool,
@@ -42,9 +48,13 @@ export async function runRegulatoryPreparationRecovery(value: unknown) {
       async (runId) => {
         try {
           const remote = await runs.retrieve(runId)
+
           return { status: triggerRunStatusSchema.parse(remote.status) }
         } catch (error) {
-          if (httpStatus(error) === 404) return { status: "MISSING" }
+          if (httpStatus(error) === 404) {
+            return { status: "MISSING" }
+          }
+
           throw error
         }
       },

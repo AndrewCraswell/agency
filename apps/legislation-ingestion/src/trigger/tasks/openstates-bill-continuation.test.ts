@@ -12,25 +12,33 @@ const mocks = vi.hoisted(() => ({
   acquire: vi.fn(),
   end: vi.fn(async () => {})
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: mocks.register,
   schedules: { task: mocks.register },
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: async () => "key" }
 }))
+
 vi.mock("../../config/config.js", () => ({
   loadConfig: () => ({ azure: { storageAccount: "account", stateSourceContainer: "sources" }, database: {} })
 }))
+
 vi.mock("@repo/legislation-core/database/database", () => ({
   createDatabase: () => ({ database: {}, pool: { end: mocks.end } })
 }))
+
 vi.mock("../../ingestion/documents/artifact-store.js", () => ({ AzureBlobArtifactStore: class {} }))
+
 vi.mock("../../ingestion/openstates/scraper-activation.js", () => ({
   requireScraperActivation: vi.fn(),
   scraperBuildFor: vi.fn()
 }))
+
 vi.mock("../../ingestion/openstates/scraper-bill-plan-acquisition.js", () => ({ acquireStateBillPlan: mocks.acquire }))
+
 vi.mock("../../ingestion/openstates/scraper-cycle.js", () => ({ inspectScraperBillCycle: mocks.inspect }))
+
 import "./openstates-bill-scraper-tasks.js"
 
 const definitions = mocks.register.mock.calls.map(([definition]) => definition)

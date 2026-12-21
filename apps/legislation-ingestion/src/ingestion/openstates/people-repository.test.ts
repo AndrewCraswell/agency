@@ -11,6 +11,7 @@ const person = {
   party: [{ name: "Independent" }],
   roles: [{ type: "lower", district: "1", jurisdiction: northCarolinaPeopleSource.jurisdiction }]
 }
+
 const committee = {
   id: "ocd-organization/pilot",
   name: "Pilot Committee",
@@ -19,13 +20,17 @@ const committee = {
   jurisdiction: northCarolinaPeopleSource.jurisdiction,
   members: [{ name: person.name, person_id: person.id, role: "member" }]
 }
+
 const files = [
   { path: "data/nc/legislature/pilot.yml", content: JSON.stringify(person) },
   { path: "data/nc/committees/pilot.yml", content: JSON.stringify(committee) }
 ]
+
 const now = new Date("2026-09-14T00:00:00Z")
+
 it("validates configured multi-member districts without inventing positions or accepting missing/excess occupants", () => {
   const source = peopleSourceProfiles.wa
+
   const roster = (["lower", "upper"] as const).flatMap((chamber) =>
     source.districts[chamber].flatMap((district) =>
       Array.from({ length: source.seatsPerDistrict[chamber] }, (_, index) => ({
@@ -38,6 +43,7 @@ it("validates configured multi-member districts without inventing positions or a
       }))
     )
   )
+
   const panel = {
     path: "data/wa/committees/test.yml",
     content: JSON.stringify({
@@ -46,6 +52,7 @@ it("validates configured multi-member districts without inventing positions or a
       members: [{ name: person.name, person_id: "ocd-person/lower-1-0", role: "member" }]
     })
   }
+
   const result = validatePeopleRepositorySnapshot([...roster, panel], now, "wa")
   expect(result.status).toBe("validated")
   expect(result.counts).toMatchObject({ people: 147, lower: 98, upper: 49 })
@@ -54,6 +61,7 @@ it("validates configured multi-member districts without inventing positions or a
     district: "1",
     count: 1
   })
+
   const extra = {
     path: "data/wa/legislature/extra.yml",
     content: JSON.stringify({
@@ -62,13 +70,16 @@ it("validates configured multi-member districts without inventing positions or a
       roles: [{ type: "lower", district: "1", jurisdiction: source.jurisdiction }]
     })
   }
+
   expect(validatePeopleRepositorySnapshot([...roster, extra, panel], now, "wa").coverageIssues).toEqual([
     { chamber: "lower", district: "1", count: 3 }
   ])
   expect(() => validatePeopleRepositorySnapshot([...roster, roster[0]!, panel], now, "wa")).toThrow("duplicate")
 })
+
 it("reuses the validator for Alaska lettered Senate districts without accepting another state's committees", () => {
   const source = peopleSourceProfiles.ak
+
   const roster = (["lower", "upper"] as const).flatMap((chamber) =>
     source.districts[chamber].map((district) => ({
       path: `data/ak/legislature/${chamber}-${district}.yml`,
@@ -79,6 +90,7 @@ it("reuses the validator for Alaska lettered Senate districts without accepting 
       })
     }))
   )
+
   const panel = {
     path: "data/ak/committees/test.yml",
     content: JSON.stringify({
@@ -87,6 +99,7 @@ it("reuses the validator for Alaska lettered Senate districts without accepting 
       members: [{ name: person.name, person_id: "ocd-person/lower-1", role: "member" }]
     })
   }
+
   const result = validatePeopleRepositorySnapshot([...roster, panel], now, "ak")
   expect(result.status).toBe("validated")
   expect(result.counts).toMatchObject({ people: 60, lower: 40, upper: 20 })
@@ -99,6 +112,7 @@ it("reuses the validator for Alaska lettered Senate districts without accepting 
   ).toThrow("jurisdiction")
   expect(() => validatePeopleRepositorySnapshot([...roster, panel], now, "nc")).toThrow("source path")
 })
+
 const completeRoster = [
   ...files,
   ...(["lower", "upper"] as const).flatMap((chamber) =>
@@ -128,6 +142,7 @@ describe("North Carolina repository pilot", () => {
       completeRoster.filter((file) => !file.path.endsWith("upper-1.yml")),
       now
     )
+
     expect(result.snapshot).toBeNull()
     expect(result.unresolved).toEqual([])
     expect(result.coverageIssues).toEqual([{ chamber: "upper", district: "1", count: 0 }])
@@ -143,6 +158,7 @@ describe("North Carolina repository pilot", () => {
       ],
       now
     )
+
     expect(result.snapshot).toBeNull()
     expect(result.coverageIssues).toEqual([{ chamber: "lower", district: "1", count: 2 }])
   })
@@ -157,6 +173,7 @@ describe("North Carolina repository pilot", () => {
       ],
       now
     )
+
     expect(result.status).toBe("rejected")
     expect(result.snapshot).toBeNull()
     expect(result.unresolved).toHaveLength(1)

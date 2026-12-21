@@ -38,6 +38,7 @@ describe("classifyOcrFailure", () => {
       retryable: true,
       status: 429
     })
+
     expect(classifyOcrFailure(error, 2, 0).nextAttemptAt).toEqual(new Date(5 * 60_000))
   })
 

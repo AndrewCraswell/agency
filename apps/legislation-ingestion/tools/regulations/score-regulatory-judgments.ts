@@ -14,19 +14,25 @@ const { values } = parseArgs({
     output: { type: "string" }
   }
 })
+
 async function load(value: unknown) {
   const path = resolve(z.string().min(1).parse(value))
   invariant((await stat(path)).size <= 32 * 1024 * 1024, "regulatory_review_input_byte_limit")
+
   return JSON.parse(await readFile(path, "utf8"))
 }
+
 const manifest = z
   .object({
     records: regulatoryEmbeddingSmokeSchema.shape.records,
     queries: z.array(regulatoryEmbeddingSmokeSchema.shape.queries.element.strip())
   })
   .parse(await load(values.manifest))
+
 const report = scoreReviewedRegulatoryJudgments(manifest, await load(values.systems), await load(values.review))
+
 await writeFile(resolve(z.string().min(1).parse(values.output)), JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
+
 process.stdout.write(
   JSON.stringify({
     systems: report.results.length,

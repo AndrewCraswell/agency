@@ -24,32 +24,42 @@ const { values } = parseArgs({
     limit: { type: "string", default: "100" }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
 const date = z.iso.date().parse(values.date)
+
 invariant(date >= metadata.scope.start && date <= metadata.scope.end, "fr_pdf_date_outside_manifest")
+
 const selected = metadata.records.filter(
   (record) => record.publication_date === date && isSupportedFrMetadataType(record.type)
 )
+
 const limit = z.coerce.number().int().min(1).max(1000).parse(values.limit)
 const extractorHash = await frPdfTextExtractorHash()
 const results = []
+
 for (const record of selected.slice(0, limit)) {
   const documentNumber = normalizeFrDocumentNumber(record.document_number)
+
   try {
     invariant(record.pdf_url, "fr_pdf_not_listed")
+
     const unit = {
       metadataManifestId: metadata.id,
       documentNumber,
       publicationDate: date,
       sourceUrl: frPdfLocation(record.pdf_url, documentNumber, date)
     }
+
     const receipt = pdfReceiptSchema.parse(
       JSON.parse(
         await readFile(join(path(values.directory), "receipts", `${digest(JSON.stringify(unit))}.json`), "utf8")
       )
     )
+
     invariant(JSON.stringify(receipt.unit) === JSON.stringify(unit), "fr_pdf_receipt_scope_mismatch")
+
     const result = await stageFrPdfText({
       receipt,
       expectedPages: record.end_page - record.start_page + 1,
@@ -57,6 +67,7 @@ for (const record of selected.slice(0, limit)) {
       output: path(values.output),
       extractorHash
     })
+
     const row = {
       documentNumber,
       generation: result.artifact.generation,
@@ -67,6 +78,7 @@ for (const record of selected.slice(0, limit)) {
           ? auditFrPdfBoundaries(result.artifact.evidence.result.text, documentNumber)
           : null
     }
+
     results.push(row)
     process.stdout.write(`${JSON.stringify(row)}\n`)
   } catch (error) {
@@ -75,13 +87,17 @@ for (const record of selected.slice(0, limit)) {
       status: "failed",
       reason: error instanceof Error ? error.message : "Extraction failed"
     }
+
     results.push(row)
     process.stdout.write(`${JSON.stringify(row)}\n`)
   }
 }
+
 invariant((await frPdfTextExtractorHash()) === extractorHash, "fr_pdf_extractor_changed_during_batch")
+
 const complete =
   selected.length > 0 && results.length === selected.length && results.every((row) => row.status === "extracted")
+
 await writeFile(
   path(values.report),
   JSON.stringify(
@@ -100,6 +116,7 @@ await writeFile(
   ),
   { flag: "wx" }
 )
+
 if (!complete) {
   process.exitCode = 1
 }

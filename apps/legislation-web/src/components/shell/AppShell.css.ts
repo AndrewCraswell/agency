@@ -1,6 +1,7 @@
 import { style } from "@vanilla-extract/css"
 
 export const shell = style({ minHeight: "100dvh", background: "var(--background)", color: "var(--foreground)" })
+
 export const header = style({
   display: "flex",
   alignItems: "center",
@@ -12,6 +13,7 @@ export const header = style({
   background: "var(--card)",
   borderBottom: "1px solid var(--border)"
 })
+
 export const brand = style({
   display: "inline-flex",
   alignItems: "center",
@@ -19,14 +21,17 @@ export const brand = style({
   flexShrink: 0,
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 4 }
 })
+
 export const wordmark = style({
   fontFamily: "var(--font-fraunces), Georgia, serif",
   fontSize: 18,
   lineHeight: 1.3,
   fontWeight: 600
 })
+
 export const utilities = style({ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 })
 export const utility = style({ width: 32, height: 32, borderRadius: 4, color: "var(--muted-foreground)" })
+
 export const researchHeader = style({
   height: 64,
   padding: "0 24px",

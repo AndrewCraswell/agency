@@ -23,14 +23,17 @@ export async function findChangeEvents(database: LegislationDatabase, query: Cha
     if (query.before === undefined) {
       return undefined
     }
+
     if (query.beforeId === undefined) {
       return lt(changeEvents.observedAt, query.before)
     }
+
     return or(
       lt(changeEvents.observedAt, query.before),
       and(eq(changeEvents.observedAt, query.before), lt(changeEvents.id, query.beforeId))
     )
   })()
+
   const conditions = [
     beforeCondition,
     query.changeType === undefined ? undefined : eq(changeEvents.changeType, query.changeType),
@@ -42,6 +45,7 @@ export async function findChangeEvents(database: LegislationDatabase, query: Cha
     query.observedFrom === undefined ? undefined : gte(changeEvents.observedAt, query.observedFrom),
     query.observedTo === undefined ? undefined : lte(changeEvents.observedAt, query.observedTo)
   ].filter((condition) => condition !== undefined)
+
   return database
     .select()
     .from(changeEvents)

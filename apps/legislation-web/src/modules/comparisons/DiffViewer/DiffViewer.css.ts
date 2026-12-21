@@ -12,7 +12,9 @@ export const root = style({
   color: "var(--foreground)",
   "@media": { "(max-width: 40rem)": { padding: 14 } }
 })
+
 export const heading = style({ margin: 0, fontSize: 18, lineHeight: 1.4, fontWeight: 600 })
+
 export const toolbar = style({
   display: "flex",
   flexWrap: "wrap",
@@ -20,7 +22,9 @@ export const toolbar = style({
   justifyContent: "space-between",
   gap: 12
 })
+
 export const viewControls = style({ display: "flex", gap: 6, border: 0, margin: 0, padding: 0 })
+
 export const contextControl = style({
   display: "inline-flex",
   alignItems: "center",
@@ -29,6 +33,7 @@ export const contextControl = style({
   fontSize: 13,
   cursor: "pointer"
 })
+
 export const unchangedNotice = style({
   display: "block",
   padding: 12,
@@ -36,7 +41,9 @@ export const unchangedNotice = style({
   borderRadius: 6,
   fontSize: 14
 })
+
 export const emptyNotice = style({ display: "block", marginTop: 4, color: "var(--muted-foreground)" })
+
 export const library = style({
   minWidth: 0,
   border: "1px solid var(--border)",
@@ -60,15 +67,21 @@ export const library = style({
     "--diff-gutter-delete-text-color": "var(--foreground)"
   }
 })
+
 globalStyle(`${library} .diff`, { fontSize: 13, lineHeight: 1.6 })
+
 globalStyle(`${library} .diff-code`, { overflowWrap: "anywhere", wordBreak: "normal", whiteSpace: "pre-wrap" })
+
 globalStyle(`${library} .diff-gutter-col`, { width: "5ch" })
+
 globalStyle(`${library} .diff-code-omit`, { background: "var(--secondary)" })
+
 globalStyle(`${library} .diff-decoration-content`, {
   padding: "6px 12px",
   color: "var(--muted-foreground)",
   background: "var(--secondary)"
 })
+
 export const visuallyHidden = style({
   position: "absolute",
   width: 1,

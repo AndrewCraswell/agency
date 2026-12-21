@@ -31,6 +31,7 @@ it.each([
         timeout: 25000
       }
     )
+
     expect(reportSchema.parse(JSON.parse(stdout))).toMatchObject({ mode, passed: true })
     expect(stderr).not.toMatch(/PRIVATE|You have to set up/u)
   },

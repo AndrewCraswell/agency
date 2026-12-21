@@ -3,6 +3,7 @@ import { z } from "zod"
 import { RetryingHttpClient } from "../http-client.js"
 
 const MAXIMUM_XML_BYTES = 2 * 1024 * 1024
+
 const parser = new XMLParser({
   ignoreAttributes: false,
   parseTagValue: false,
@@ -68,14 +69,18 @@ export class SenateClient {
     const sourceUrl = this.#url(`legislative/LIS/roll_call_lists/vote_menu_${congress}_${session}.xml`)
     const bytes = await this.#http.getBytes(new URL(sourceUrl), MAXIMUM_XML_BYTES)
     const document = parseXml(bytes)
+
     // senate.gov redirects an unpublished session to an HTML "file not found" page with status 200.
     if (!hasXmlRoot(document, "vote_summary")) {
       return { bytes, sourceUrl, value: [] }
     }
+
     const parsed = voteSummarySchema.parse(document)
+
     if (Number(parsed.vote_summary.congress) !== congress || Number(parsed.vote_summary.session) !== session) {
       throw new Error(`Senate vote menu identity mismatch for Congress ${congress}, session ${session}`)
     }
+
     const references = parsed.vote_summary.votes.vote
       .map(({ vote_number }) => Number(vote_number))
       .map((voteNumber) => ({
@@ -87,20 +92,24 @@ export class SenateClient {
         voteNumber
       }))
       .toSorted((left, right) => left.voteNumber - right.voteNumber)
+
     return { bytes, sourceUrl, value: references }
   }
 
   async getVote(reference: SenateVoteReference): Promise<SenateXmlSource<string>> {
     const bytes = await this.#http.getBytes(new URL(reference.sourceUrl), MAXIMUM_XML_BYTES)
     const value = new TextDecoder().decode(bytes)
+
     if (!hasXmlRoot(parser.parse(value), "roll_call_vote")) {
       throw new Error(`Senate vote ${reference.voteNumber} is not published at ${reference.sourceUrl}`)
     }
+
     return { bytes, sourceUrl: reference.sourceUrl, value }
   }
 
   async getMemberIdentifiers(): Promise<SenateXmlSource<ReadonlyMap<string, string>>> {
     this.#memberIdentifiers ??= this.#loadMemberIdentifiers()
+
     return this.#memberIdentifiers
   }
 
@@ -108,6 +117,7 @@ export class SenateClient {
     const sourceUrl = this.#url("legislative/LIS_MEMBER/cvc_member_data.xml")
     const bytes = await this.#http.getBytes(new URL(sourceUrl), MAXIMUM_XML_BYTES)
     const parsed = memberDirectorySchema.parse(parseXml(bytes))
+
     return {
       bytes,
       sourceUrl,

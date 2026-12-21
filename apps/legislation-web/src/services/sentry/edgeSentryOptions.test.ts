@@ -5,6 +5,7 @@ import { assertEdgeTelemetryRuntime, createEdgeSentryOptions } from "./edgeSentr
 function fixture(environment: Record<string, string | undefined>) {
   const createFetch = vi.fn<typeof winterCGFetchIntegration>(() => ({ name: "WinterCGFetch" }))
   const options = createEdgeSentryOptions(environment, createFetch)
+
   return { options, fetchOptions: createFetch.mock.calls[0]?.[0] }
 }
 
@@ -33,6 +34,7 @@ describe("edge-owned telemetry configuration", () => {
       NEXT_PUBLIC_SENTRY_DSN: " https://synthetic@o0.ingest.sentry.io/1 ",
       NODE_ENV: "production"
     })
+
     expect(options).toMatchObject({
       dsn: "https://synthetic@o0.ingest.sentry.io/1",
       enabled: true,
@@ -68,8 +70,10 @@ describe("edge-owned telemetry configuration", () => {
       NODE_ENV: "production",
       LEGISLATION_PUBLIC_API_BASE_URL: "https://api.example.test/api"
     })
+
     const target = options.tracePropagationTargets?.[0]
     expect(target).toBeInstanceOf(RegExp)
+
     for (const url of [
       "https://api.example.test.evil.test/private",
       "https://evil.test/?redirect=https://api.example.test/api",
@@ -80,6 +84,7 @@ describe("edge-owned telemetry configuration", () => {
       expect(fetchOptions?.shouldCreateSpanForRequest?.(url)).toBe(false)
       expect(target instanceof RegExp && target.test(url)).toBe(false)
     }
+
     expect(fetchOptions?.shouldCreateSpanForRequest?.("https://api.example.test/api/bills")).toBe(true)
     expect(target instanceof RegExp && target.test("https://api.example.test/api/bills")).toBe(true)
   })

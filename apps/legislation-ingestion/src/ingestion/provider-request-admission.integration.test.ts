@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { PostgresProviderRequestAdmissionStore } from "./provider-request-admission.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Provider admission integration checks require the dedicated local destructive database")
   }
@@ -58,6 +60,7 @@ describe.skipIf(databaseUrl === undefined)("PostgreSQL provider request admissio
       "SELECT cursor FROM legislation.sync_checkpoints WHERE source='provider-request-admission' AND stream=$1",
       [provider]
     )
+
     expect(checkpoint.rows[0]?.cursor).toMatchObject({
       contract: "provider-request-admission-2026-09-18"
     })

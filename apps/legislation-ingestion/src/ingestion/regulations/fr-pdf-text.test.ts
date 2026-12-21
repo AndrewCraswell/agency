@@ -7,11 +7,13 @@ import { frPdfFixture } from "./fixtures/pdf-fixture.js"
 import { frPdfTextExtractorHash, stageFrPdfText } from "./fr-pdf-text.js"
 
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 async function input(imageOnly = false) {
   const directory = await mkdtemp(join(tmpdir(), "fr-pdf-text-"))
   directories.push(directory)
@@ -19,6 +21,7 @@ async function input(imageOnly = false) {
   const bytes = frPdfFixture(undefined, imageOnly)
   const sha256 = digest(bytes)
   await writeFile(join(directory, "blobs", `${sha256}.pdf`), bytes)
+
   return {
     directory,
     output: join(directory, "text"),
@@ -42,6 +45,7 @@ async function input(imageOnly = false) {
     }
   }
 }
+
 describe("offline FR PDF text staging", () => {
   it("retains image-only sources as OCR required with unconfirmed identity", { timeout: 30_000 }, async () => {
     const args = await input(true)

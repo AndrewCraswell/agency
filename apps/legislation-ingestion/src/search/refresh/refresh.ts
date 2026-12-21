@@ -69,10 +69,13 @@ function validateEndpoints(endpoints: RefreshEndpoints) {
   const databaseUrls = [endpoints.sourcePrimary, endpoints.targetPrimary, endpoints.targetPassageSearch].map(
     (endpoint) => new URL(endpoint)
   )
+
   const serviceUrls = [endpoints.targetWeb, endpoints.targetMcp].map((endpoint) => new URL(endpoint))
+
   const databaseIdentities = databaseUrls.map((endpoint) =>
     JSON.stringify([endpoint.hostname.toLowerCase(), endpoint.port || "5432", decodeURIComponent(endpoint.pathname)])
   )
+
   if (
     databaseUrls.some((endpoint) => !["postgres:", "postgresql:"].includes(endpoint.protocol)) ||
     serviceUrls.some((endpoint) => !["http:", "https:"].includes(endpoint.protocol)) ||
@@ -86,6 +89,7 @@ function assertValidation(validation: RefreshValidation) {
   const failures = Object.entries(validation)
     .filter(([, passed]) => !passed)
     .map(([name]) => name)
+
   if (failures.length > 0) {
     throw new Error(`Staging refresh validation failed: ${failures.join(", ")}`)
   }
@@ -104,6 +108,7 @@ export async function refreshStaging(input: {
   const release = await input.hooks.acquireLock()
   let snapshotOpen = false
   let maintenanceEntered = false
+
   try {
     await input.hooks.assertMigrationLeaseAvailable()
     maintenanceEntered = true
@@ -119,12 +124,14 @@ export async function refreshStaging(input: {
     snapshotOpen = true
     await input.target.clear([...refreshPolicy.copy, ...refreshPolicy.clear, ...refreshPolicy.rebuild])
     log("refresh.copy", { tables: refreshPolicy.copy.length })
+
     const receipt = await input.copyEngine.copy({
       sourceEndpoint: input.endpoints.sourcePrimary,
       targetEndpoint: input.endpoints.targetPrimary,
       snapshot,
       tables: refreshPolicy.copy
     })
+
     await input.target.writeSequences(await input.source.readSequences())
     await input.source.endSourceSnapshot()
     snapshotOpen = false
@@ -132,9 +139,11 @@ export async function refreshStaging(input: {
     log("refresh.sanitization", {})
     await input.target.auditEmpty([...privateTables, ...refreshPolicy.clear.slice(privateTables.length)])
     const after = await input.target.excludedFingerprints(refreshPolicy.exclude)
+
     if ([...before].some(([table, fingerprint]) => after.get(table) !== fingerprint)) {
       throw new Error("Staging-owned excluded data changed during refresh")
     }
+
     await input.target.seedFixtures(deterministicFixtureSeed)
     log("refresh.rebuild", {})
     await input.target.rebuild(refreshPolicy.rebuild, input.endpoints.targetPassageSearch)
@@ -144,15 +153,18 @@ export async function refreshStaging(input: {
     log("refresh.complete", { engine: receipt.engine, tables: receipt.tables.length, validation })
     await input.hooks.setMaintenance(false, "staging database refresh validated")
     maintenanceEntered = false
+
     return { receipt, validation }
   } catch (error) {
     const summary = ingestionErrorSummary(error)
     log("refresh.failed", { error: summary, stagingUnavailable: maintenanceEntered })
+
     if (maintenanceEntered) {
       await input.hooks.setMaintenance(true, "staging refresh failed validation").catch((maintenanceError: unknown) => {
         log("refresh.maintenance-failed", { error: ingestionErrorSummary(maintenanceError) })
       })
     }
+
     await input.hooks.alert(summary).catch((alertError: unknown) => {
       log("refresh.alert-failed", { error: ingestionErrorSummary(alertError) })
     })
@@ -162,7 +174,9 @@ export async function refreshStaging(input: {
       snapshotOpen ? input.source.endSourceSnapshot() : Promise.resolve(),
       release()
     ])
+
     const failures = cleanup.filter((result) => result.status === "rejected")
+
     for (const failure of failures) {
       log("refresh.cleanup-failed", { error: ingestionErrorSummary(failure.reason) })
     }

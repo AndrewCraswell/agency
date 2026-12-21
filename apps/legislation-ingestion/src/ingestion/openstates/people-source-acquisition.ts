@@ -25,10 +25,13 @@ export async function resolvePeopleRepositoryRevision(fetcher: Fetch = fetch, to
     headers: githubHeaders(token),
     signal: AbortSignal.timeout(30_000)
   })
+
   if (!response.ok) {
     throw new Error(`Open States people revision request failed with HTTP ${response.status}`)
   }
+
   const result = z.object({ object: z.object({ sha: revisionSchema }) }).parse(await response.json())
+
   return result.object.sha
 }
 
@@ -38,43 +41,61 @@ export async function downloadPeopleRepositoryRevision(
   token?: string
 ): Promise<PeopleRepositoryFile[]> {
   revisionSchema.parse(revision)
+
   const response = await fetcher(`https://codeload.github.com/openstates/people/zip/${revision}`, {
     headers: githubHeaders(token),
     signal: AbortSignal.timeout(120_000)
   })
+
   if (!response.ok) {
     throw new Error(`Open States people archive request failed with HTTP ${response.status}`)
   }
+
   const declaredBytes = Number(response.headers.get("content-length"))
+
   if (Number.isFinite(declaredBytes) && declaredBytes > maximumArchiveBytes) {
     throw new Error("Open States people archive exceeds the compressed size limit")
   }
+
   const compressed = new Uint8Array(await response.arrayBuffer())
+
   if (compressed.length === 0 || compressed.length > maximumArchiveBytes) {
     throw new Error("Open States people archive has an invalid compressed size")
   }
+
   const archive = unzipSync(compressed)
   const root = `people-${revision}/`
   const files: PeopleRepositoryFile[] = []
   let expandedBytes = 0
+
   for (const [archivePath, bytes] of Object.entries(archive)) {
-    if (!archivePath.startsWith(root)) continue
+    if (!archivePath.startsWith(root)) {
+      continue
+    }
+
     const path = archivePath.slice(root.length)
+
     const match = /^data\/([a-z]{2})\/(legislature|committees|retired|executive|municipalities)\/[^/\\]+\.ya?ml$/.exec(
       path
     )
+
     if (!match || !stateSchema.safeParse(match[1]).success) {
       continue
     }
+
     expandedBytes += bytes.length
+
     if (expandedBytes > maximumExpandedBytes) {
       throw new Error("Open States people archive exceeds the expanded size limit")
     }
+
     files.push({ path, content: Buffer.from(bytes).toString("utf8") })
   }
+
   if (files.length === 0) {
     throw new Error("Open States people archive contained no supported jurisdiction files")
   }
+
   return files.sort((left, right) => left.path.localeCompare(right.path))
 }
 
@@ -89,14 +110,20 @@ export async function archivePeopleRepositoryRevision(
 ) {
   const revision = revisionSchema.parse(input.revision)
   const state = stateSchema.parse(input.state)
-  if (!Number.isFinite(input.retrievedAt.getTime())) throw new Error("Invalid people source retrieval date")
+
+  if (!Number.isFinite(input.retrievedAt.getTime())) {
+    throw new Error("Invalid people source retrieval date")
+  }
+
   const runId = `source-${revision.slice(0, 16)}`
   const existingPath = `openstates/people/${revision}/${state}/entities/${runId}/complete.json`
+
   // A retained revision is immutable, including its original observation time. New supplementary
   // sources may require replaying it later; still compare every supplied file through putVerified.
   const retrievedAt = (await target.exists(existingPath))
     ? (await readArchivedPeoplePilot(target, existingPath)).retrievedAt
     : input.retrievedAt
+
   const current = await archivePeoplePilot(
     createLaneStore(input.files, revision, retrievedAt, state, "entities"),
     target,
@@ -104,6 +131,7 @@ export async function archivePeopleRepositoryRevision(
     "entities",
     state
   )
+
   const history = await archivePeoplePilot(
     createLaneStore(input.files, revision, retrievedAt, state, "history"),
     target,
@@ -111,6 +139,7 @@ export async function archivePeopleRepositoryRevision(
     "history",
     state
   )
+
   return {
     currentManifestPath: current.manifestPath,
     historyManifestPath: history.manifestPath,
@@ -130,16 +159,23 @@ function createLaneStore(
     lane === "entities"
       ? new RegExp(`^data/${state}/(legislature|committees)/[^/\\\\]+\\.ya?ml$`)
       : new RegExp(`^data/${state}/(retired|executive|municipalities)/[^/\\\\]+\\.ya?ml$`)
+
   const selected = files.filter((file) => lanePattern.test(file.path))
-  if (selected.length === 0) throw new Error(`Open States people ${state} ${lane} lane is empty`)
+
+  if (selected.length === 0) {
+    throw new Error(`Open States people ${state} ${lane} lane is empty`)
+  }
+
   const artifacts = selected.map((file) => {
     const bytes = Buffer.from(file.content)
+
     return {
       path: file.path,
       bytes,
       entry: { path: file.path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }
     }
   })
+
   const objects = new Map<string, Uint8Array>(artifacts.map((artifact) => [artifact.path, artifact.bytes]))
   objects.set(
     "report.json",
@@ -161,10 +197,15 @@ function createLaneStore(
       })
     )
   )
+
   return {
     async read(path) {
       const bytes = objects.get(path)
-      if (!bytes) throw new Error(`Missing generated people source object: ${path}`)
+
+      if (!bytes) {
+        throw new Error(`Missing generated people source object: ${path}`)
+      }
+
       return bytes
     }
   }

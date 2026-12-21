@@ -60,10 +60,12 @@ function membership(): OrganizationMembershipRead {
 describe("projectOrganizationMembershipRead", () => {
   it.each(["us", "us-wa"])("preserves independent %s membership, person and organization sources", (jurisdiction) => {
     const read = membership()
+
     const sourceUrl =
       jurisdiction === "us"
         ? "https://api.congress.gov/v3/committee/HSRU00"
         : "https://openstates.org/committees/wa/rules"
+
     read.membership = {
       ...read.membership,
       id: `membership:${jurisdiction}:rules:1`,

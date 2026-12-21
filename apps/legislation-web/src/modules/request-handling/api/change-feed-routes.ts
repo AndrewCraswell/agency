@@ -32,6 +32,7 @@ const globalAllowedQueryParameters = [
   "observedFrom",
   "observedTo"
 ] as const
+
 const billAllowedQueryParameters = ["classification", "cursor", "limit", "observedFrom", "observedTo"] as const
 
 export interface ChangeFeedApi {
@@ -46,17 +47,22 @@ export function createChangeFeedApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     try {
       const route = routeMatch(request.method, url.pathname)
+
       if (route === undefined) {
         return false
       }
+
       if (route.name === "detail") {
         assertAllowedQueryParameters(url, [])
         const change = await service.getChange(route.changeId)
         sendApiJson(response, 200, apiResource(request, projectChangeEventRead(change, options.apiBaseUrl)))
+
         return true
       }
+
       assertAllowedQueryParameters(
         url,
         route.name === "global" ? globalAllowedQueryParameters : billAllowedQueryParameters
@@ -67,13 +73,17 @@ export function createChangeFeedApiHandler(
       )
       const observedFrom = queryOptionalDate(url, "observedFrom")
       const observedTo = queryOptionalDate(url, "observedTo")
+
       if (observedFrom !== undefined && observedTo !== undefined && observedFrom > observedTo) {
         throw new LegislationError("invalid_request", "observedFrom must not be after observedTo")
       }
+
       if (route.name === "bill") {
         await service.assertBillExists(route.billId)
       }
+
       const limit = queryInteger(url, "limit", 20, 100)
+
       const page = await service.listChanges({
         billId: route.name === "bill" ? route.billId : undefined,
         classification: changeClassification(queryOptionalString(url, "classification")),
@@ -87,6 +97,7 @@ export function createChangeFeedApiHandler(
         observedFrom,
         observedTo
       })
+
       sendApiJson(
         response,
         200,
@@ -96,9 +107,11 @@ export function createChangeFeedApiHandler(
           limit
         )
       )
+
       return true
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -112,30 +125,39 @@ function routeMatch(method: string | undefined, pathname: string): ChangeFeedRou
   if (method !== "GET") {
     return undefined
   }
+
   if (pathname === "/api/changes") {
     return { name: "global" }
   }
+
   const detail = /^\/api\/changes\/([^/]+)$/u.exec(pathname)
+
   if (detail !== null) {
     return { changeId: decodePathId(detail[1] ?? "", "changeId"), name: "detail" }
   }
+
   const match = /^\/api\/bills\/([^/]+)\/changes$/u.exec(pathname)
+
   if (match === null) {
     return undefined
   }
+
   return { billId: decodePathId(match[1] ?? "", "billId"), name: "bill" }
 }
 
 function decodePathId(value: string, name: "billId" | "changeId"): string {
   let id: string
+
   try {
     id = decodeURIComponent(value)
   } catch {
     throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
   }
+
   if (id.length < 1 || id.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return id
 }
 
@@ -143,6 +165,7 @@ function changeClassification(value: string | undefined): CanonicalChangeType | 
   if (value === undefined) {
     return undefined
   }
+
   if (
     value === "cancel" ||
     value === "create" ||
@@ -153,15 +176,18 @@ function changeClassification(value: string | undefined): CanonicalChangeType | 
   ) {
     return value
   }
+
   throw new LegislationError("invalid_request", "classification is not supported")
 }
 
 function assertSingleQueryParameters(url: URL, names: readonly string[]): void {
   for (const name of names) {
     const values = url.searchParams.getAll(name)
+
     if (values.length > 1) {
       throw new LegislationError("invalid_request", `${name} must appear once`)
     }
+
     if (values.length === 1 && values[0]?.trim().length === 0) {
       throw new LegislationError("invalid_request", `${name} must not be blank`)
     }

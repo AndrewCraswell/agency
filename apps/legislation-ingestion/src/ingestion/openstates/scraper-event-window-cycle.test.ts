@@ -19,8 +19,10 @@ function fixture() {
     end: "2025-01-13",
     daysPerWindow: 1
   })
+
   const window = plan.windows[0]!
   const database = drizzle("postgresql://unused:unused@localhost/unused", { schema })
+
   const input = {
     store: { exists: async () => false, read: async () => new Uint8Array(), put: async () => true },
     planPath: "plan.json",
@@ -30,6 +32,7 @@ function fixture() {
     queueName: "scrapers",
     runId: "test-run"
   }
+
   const dependencies = {
     readPlan: vi.fn(async () => plan),
     readReceipt: vi.fn<() => Promise<Record<string, unknown> | undefined>>(async () => undefined),
@@ -48,6 +51,7 @@ function fixture() {
     promoteEmpty: vi.fn(async () => {}),
     now: () => new Date()
   }
+
   return { database, input, dependencies, plan }
 }
 

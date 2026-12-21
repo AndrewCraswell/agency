@@ -27,6 +27,7 @@ const products = [
   provider: string
   mayRerank: boolean
 }[]
+
 const reranker = { model: "cohere/rerank-v3.5", purpose: "reranking" } as const
 
 afterEach(() => {
@@ -65,6 +66,7 @@ describe.each(products)("$product search execution", ({ product, model, dimensio
       { isReranked: true, models: [embedding, reranker, reranker] },
       { isReranked: true, models: [reranker] }
     ]
+
     for (const execution of invalid) {
       expect(() => searchExecution(execution, "semantic", product)).toThrow(LegislationError)
     }
@@ -90,6 +92,7 @@ describe.each(products)("$product search execution", ({ product, model, dimensio
       { ...embedding, dimensions: null },
       { ...embedding, dimensions: dimensions === 1024 ? 1536 : 1024 }
     ]
+
     for (const value of invalid) {
       expect(() => searchExecution({ isReranked: false, models: [value] }, "semantic", product)).toThrow(
         LegislationError
@@ -128,10 +131,12 @@ describe("product-specific reranking", () => {
       queryEmbeddingProduct: "structured-amendment",
       rerank: undefined
     })
+
     const execution = {
       isReranked: false,
       models: [{ model: "openai/text-embedding-3-small", purpose: "embedding" }]
     }
+
     expect(searchExecution(execution, "semantic", "bill")).toEqual({
       isReranked: false,
       models: [{ dimensions: 1536, model: "openai/text-embedding-3-small", provider: "openai", purpose: "embedding" }]

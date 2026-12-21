@@ -15,6 +15,7 @@ export const documentBackfillCanonicalJurisdictionIds = [
   ...supportedOpenStatesJurisdictions.map((code) => jurisdictionId(code)),
   jurisdictionId("us")
 ]
+
 export const unknownDocumentBackfillLaneStart = documentBackfillCanonicalJurisdictionIds.length
 export const unknownDocumentBackfillLaneCount = DOCUMENT_BACKFILL_SHARD_COUNT - unknownDocumentBackfillLaneStart
 
@@ -33,16 +34,20 @@ const documentBackfillLaneByJurisdictionId = new Map(
  */
 export function documentBackfillJurisdictionLane(jurisdiction: string): number {
   const knownLane = documentBackfillLaneByJurisdictionId.get(jurisdiction)
+
   if (knownLane !== undefined) {
     return knownLane
   }
+
   return unknownDocumentBackfillLaneStart + (stableStringHash(jurisdiction) % unknownDocumentBackfillLaneCount)
 }
 
 function stableStringHash(value: string): number {
   let hash = 0
+
   for (const character of value) {
     hash = (hash * 31 + character.charCodeAt(0)) % 2_147_483_647
   }
+
   return hash
 }

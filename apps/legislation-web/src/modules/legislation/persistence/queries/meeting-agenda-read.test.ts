@@ -52,6 +52,7 @@ describe("meeting agenda repository", () => {
     const cursor = Buffer.from(
       JSON.stringify({ id: agendaItemId, ordinal: 0, scope: { meetingId }, version: 1 })
     ).toString("base64url")
+
     const generated = buildMeetingAgendaListQuery(database, { cursor, limit: 25, meetingId }).toSQL().sql
 
     expect(generated).toContain('from "legislation"."event_agenda_items"')

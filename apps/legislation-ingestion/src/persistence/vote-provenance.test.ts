@@ -19,6 +19,7 @@ function evidence(): CanonicalVote {
     positions: [{ voteId: "new", sourceIdentity: "source-name:A", sourceName: "A", option: "yes", sourceSequence: 0 }]
   }
 }
+
 function previous(): CanonicalVote {
   return {
     vote: {

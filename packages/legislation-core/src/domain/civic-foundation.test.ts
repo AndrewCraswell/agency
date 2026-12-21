@@ -38,6 +38,7 @@ describe("canonical civic foundation", () => {
         source
       })
     ).toMatchObject({ chamber: "lower", classification: "commission" })
+
     for (const classification of ["agency", "other"] as const) {
       expect(
         canonicalCivicFoundationRecordSchema.parse({
@@ -53,6 +54,7 @@ describe("canonical civic foundation", () => {
         })
       ).toMatchObject({ classification })
     }
+
     expect(() =>
       canonicalCivicFoundationRecordSchema.parse({
         chamber: "house",

@@ -8,27 +8,34 @@ import { ScraperWorkerStopUnconfirmedError } from "./scraper-worker-error.js"
 
 async function fixture() {
   const objects = new Map<string, Uint8Array>()
+
   const store = {
     exists: async (path: string) => objects.has(path),
     put: async (path: string, bytes: Uint8Array) => {
       if (objects.has(path)) {
         return false
       }
+
       objects.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = objects.get(path)
+
       if (!bytes) {
         throw new Error("Missing artifact")
       }
+
       return bytes
     }
   }
+
   const feed = (id: string) => `<rss><channel><item><bill>${id}</bill></item></channel></rss>`
   const plan = await archiveNcBillPlan(store, { H: feed("H1"), S: feed("S1") }, "execution-test")
   const database = drizzle({ connection: "postgresql://unused", schema })
   const calls: string[] = []
+
   const input = {
     store,
     planPath: plan.path,
@@ -38,23 +45,28 @@ async function fixture() {
     extractAndArchive: vi.fn<Parameters<typeof executeScraperBillBatch>[1]["extractAndArchive"]>(async (request) => {
       expect(await store.exists(request.dispatchPath)).toBe(true)
       calls.push("extract")
+
       return { manifestPath: "retained-attempt" }
     })
   }
+
   const dependencies = {
     inspect: vi
       .fn<NonNullable<Parameters<typeof executeScraperBillBatch>[2]>["inspect"]>()
       .mockResolvedValue(assessScraperBillCycle(plan.plan, [])),
     claim: vi.fn<NonNullable<Parameters<typeof executeScraperBillBatch>[2]>["claim"]>(async () => {
       calls.push("claim")
+
       return true
     }),
     release: vi.fn<NonNullable<Parameters<typeof executeScraperBillBatch>[2]>["release"]>(async () => {
       calls.push("release")
+
       return true
     }),
     promote: vi.fn<NonNullable<Parameters<typeof executeScraperBillBatch>[2]>["promote"]>(async () => {
       calls.push("promote")
+
       return {
         status: "promoted",
         sessionComplete: false,
@@ -80,6 +92,7 @@ async function fixture() {
     }),
     now: () => new Date("2026-09-15T04:00:00Z")
   }
+
   return { database, input, dependencies, calls }
 }
 

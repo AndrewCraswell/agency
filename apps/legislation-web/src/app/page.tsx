@@ -6,5 +6,6 @@ export const dynamic = "force-dynamic"
 
 export default function HomePage() {
   const isAvailable = chatIsAvailable(process.env)
+
   return <HomepageLanding isAvailable={isAvailable} suggestions={isAvailable ? getResearchSuggestions() : undefined} />
 }

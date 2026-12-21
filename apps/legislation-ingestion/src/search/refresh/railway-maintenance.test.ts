@@ -33,11 +33,14 @@ function harness(
     ["web", false],
     ["mcp", false]
   ])
+
   const markers: boolean[] = []
   const stoppedIds: string[] = []
   const restoredIds: string[] = []
+
   const run = vi.fn(async (args: readonly string[]) => {
     const document = args[1] ?? ""
+
     const variables = z
       .object({
         id: z.string().default(""),
@@ -45,25 +48,45 @@ function harness(
         input: z.object({ value: z.string() }).optional()
       })
       .parse(JSON.parse(args[3] ?? "{}"))
+
     if (document.includes("mutation Maintenance")) {
-      if (options.hasMarkerWriteFailure) throw new Error("marker failure")
+      if (options.hasMarkerWriteFailure) {
+        throw new Error("marker failure")
+      }
+
       markers.push(variables.input?.value === "true")
+
       return JSON.stringify({ data: { variableUpsert: true } })
     }
+
     if (document.includes("mutation Remove")) {
       stoppedIds.push(variables.id)
-      if (variables.id === options.stopFails) throw new Error("stop failure")
-      if (!options.isStopIgnored) stopped.set(variables.id, true)
+
+      if (variables.id === options.stopFails) {
+        throw new Error("stop failure")
+      }
+
+      if (!options.isStopIgnored) {
+        stopped.set(variables.id, true)
+      }
+
       return JSON.stringify({ data: { deploymentRemove: true } })
     }
+
     if (document.includes("mutation Restore")) {
-      if (options.restoreFails || variables.id === options.restoreFailureService) throw new Error("restore failure")
+      if (options.restoreFails || variables.id === options.restoreFailureService) {
+        throw new Error("restore failure")
+      }
+
       restoredIds.push(variables.id)
       stopped.set(variables.id, false)
+
       return JSON.stringify({ data: { deploymentRedeploy: { id: variables.id } } })
     }
+
     const service = variables.serviceId
     const isStoppedMcp = options.hasStoppedMcp && service === "mcp" && stopped.get(service)
+
     const deployment = {
       id: service,
       environmentId: options.hasWrongScope ? "production" : "staging",
@@ -76,6 +99,7 @@ function harness(
         }
       ]
     }
+
     return JSON.stringify({
       data: {
         environment: {
@@ -105,12 +129,15 @@ function harness(
       }
     })
   })
+
   const request = vi.fn(
     async (_url: URL, _init: RequestInit) =>
       new Response(options.responseBody ?? null, { status: options.status ?? 503 })
   )
+
   const sleep = vi.fn(async () => {})
   const controller = createVerifiedRailwayMaintenance(config, { run, request, sleep, attempts: 3, interval: 1 })
+
   return { controller, run, request, stopped, markers, stoppedIds, restoredIds }
 }
 
@@ -170,6 +197,7 @@ describe("verified Railway maintenance", () => {
         request_id: "request"
       })
     })
+
     await test.controller.set(true)
     expect(test.request).toHaveBeenCalledTimes(4)
   })
@@ -238,6 +266,7 @@ describe("verified Railway maintenance", () => {
           )
         : new Response(null, { status: 502 })
     )
+
     const restarted = createVerifiedRailwayMaintenance(config, {
       run: test.run,
       request: test.request,

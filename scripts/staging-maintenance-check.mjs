@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 
 export function assertStagingDeploymentAvailable(payload) {
   const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+
   if (
     !isRecord(payload) ||
     (payload.errors !== undefined && (!Array.isArray(payload.errors) || payload.errors.length !== 0)) ||
@@ -11,7 +12,9 @@ export function assertStagingDeploymentAvailable(payload) {
   ) {
     throw new Error("Unable to verify the staging maintenance marker; deployment is blocked.")
   }
+
   const marker = payload.data.variables.LEGISLATION_STAGING_REFRESH_MAINTENANCE
+
   if (marker !== undefined && marker !== "false") {
     throw new Error("Staging refresh maintenance is active or invalid; deployment is blocked.")
   }

@@ -53,10 +53,13 @@ import { reconcileEventSnapshotRelationships, upsertEventSnapshots, type EventSn
 
 const databaseUrl = process.env.LEGISLATION_INGESTION_TEST_DATABASE_URL
 const describePostgres = databaseUrl === undefined ? describe.skip : describe
+
 const migrationsFolder = dirname(
   fileURLToPath(import.meta.resolve("@repo/legislation-core/database/migrations/0000_melted_captain_america.sql"))
 )
+
 const contentHash = "a".repeat(64)
+
 if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation_ingestion_test") {
   throw new Error("LEGISLATION_INGESTION_TEST_DATABASE_URL must target the legislation_ingestion_test database")
 }
@@ -178,6 +181,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const jurisdictionId = "jurisdiction:foundation"
     const incompleteSessionId = "session:foundation:2026"
     const lateSessionId = "session:foundation:late"
+
     const source = {
       isOfficial: true,
       provider: "official-legislature",
@@ -185,6 +189,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       sourceUpdatedAt: null,
       url: "https://legislature.example.test/foundation"
     }
+
     await database.insert(schema.jurisdictions).values({
       classification: "state",
       countryCode: "US",
@@ -228,6 +233,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         source
       }
     ]
+
     const first = await importCanonicalFoundationRecords(database, resumableRecords, { contentHash: "a".repeat(64) })
     expect(first).toMatchObject({
       audit: { complete: false, incompleteSessionIds: [incompleteSessionId] },
@@ -273,6 +279,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       ],
       { contentHash: "b".repeat(64) }
     )
+
     expect(completed).toMatchObject({
       audit: { complete: true, incompleteJurisdictionIds: [], incompleteSessionIds: [] },
       checkpoint: { complete: true, index: 3 },
@@ -316,6 +323,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const organizationId = "organization:official:civic-child"
     const termId = `${personId}:term:civic-foundation`
     const membershipId = `${organizationId}:membership:civic-foundation`
+
     const source = {
       isOfficial: true,
       provider: "official-legislature",
@@ -323,6 +331,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       sourceUpdatedAt: null,
       url: "https://legislature.example.test/civic-foundation"
     }
+
     await database.insert(schema.jurisdictions).values({
       classification: "state",
       countryCode: "US",
@@ -440,6 +449,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       ],
       { contentHash }
     )
+
     expect(result).toMatchObject({
       audit: {
         complete: true,
@@ -465,6 +475,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
 
   it("records a budget handoff as deferred without advancing a generic checkpoint or retaining the lease", async () => {
     const retryAt = new Date("2026-08-18T13:00:00.000Z")
+
     const result = await runIngestionJob(
       database,
       {
@@ -481,10 +492,12 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     )
 
     expect(result).toMatchObject({ deferKind: "allocation_exhausted", failures: [], retryAt, status: "deferred" })
+
     const persisted = await database
       .select({ scope: schema.ingestionRuns.scope, status: schema.ingestionRuns.status })
       .from(schema.ingestionRuns)
       .where(eq(schema.ingestionRuns.id, result.runId))
+
     expect(persisted).toEqual([
       {
         scope: {
@@ -511,12 +524,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       classification: "state",
       countryCode: "US"
     }
+
     const session = {
       id: `session:sparse-${writer}`,
       jurisdictionId: jurisdiction.id,
       identifier: "2026",
       name: "2026"
     }
+
     const person = {
       id: `person:sparse-${writer}`,
       jurisdictionId: jurisdiction.id,
@@ -534,6 +549,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       sourceUpdatedAt: new Date("2026-08-31"),
       upstreamIds: { bioguide: "P001" }
     }
+
     const aggregate = {
       jurisdiction,
       session,
@@ -547,7 +563,9 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         sourceUrl: "https://example.test/sparse-bill"
       }
     }
+
     await upsertBillAggregate(database, aggregate)
+
     const sparse: CanonicalBillAggregate = {
       ...aggregate,
       people: [
@@ -562,11 +580,13 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         { id: `${person.id}-new`, name: "New Sponsor", upstreamIds: {} }
       ]
     }
+
     if (writer === "single") {
       await upsertBillAggregate(database, sparse)
     } else {
       await upsertBillAggregates(database, [sparse])
     }
+
     const [saved] = await database.select().from(schema.people).where(eq(schema.people.id, person.id))
     expect(saved).toMatchObject({ ...person, upstreamIds: { bioguide: "P001", govinfo: "P001" } })
     await expect(
@@ -584,7 +604,9 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         constraint: "people_provenance_complete_check"
       })
     })
+
     const cleanup = vi.spyOn(database, "execute").mockRejectedValueOnce(new Error("cleanup connection failed"))
+
     try {
       await expect(
         runIngestionJob(
@@ -605,10 +627,12 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     } finally {
       cleanup.mockRestore()
     }
+
     const [run] = await database
       .select()
       .from(schema.ingestionRuns)
       .where(eq(schema.ingestionRuns.correlationId, "cause-test"))
+
     expect(run).toMatchObject({ status: "failed", workflowExecutionId: "workflow-cause-test" })
     expect(run?.errorSummary).toContain("SQLSTATE 23514")
     expect(run?.errorSummary).not.toMatch(/secret SQL|secret-parameter|cleanup connection/)
@@ -618,6 +642,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("upserts aggregates idempotently and rolls back a failed child replacement", async () => {
     const billId = "bill:wa:2025-2026:hb:2468"
     const actionId = `${billId}:action:1`
+
     const aggregate = {
       actions: [{ billId, description: "Introduced", id: actionId, ordinal: 0 }],
       bill: {
@@ -668,6 +693,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("preserves and advances sponsor observation bounds across aggregate refreshes", async () => {
     const billId = "bill:wa:2025-2026:hb:2469"
     const sponsorId = `${billId}:sponsor:example`
+
     const aggregate = {
       bill: {
         id: billId,
@@ -717,6 +743,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     ) {
       throw new Error("Expected sponsor observation to persist")
     }
+
     expect(first.firstObservedAt).toEqual(refreshed.firstObservedAt)
     expect(refreshed.latestObservedAt.getTime()).toBeGreaterThan(first.latestObservedAt.getTime())
 
@@ -729,6 +756,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("preserves sponsor observation bounds during batch aggregate refreshes", async () => {
     const billId = "bill:wa:2025-2026:hb:2470"
     const sponsorId = `${billId}:sponsor:example`
+
     const aggregate = {
       bill: {
         id: billId,
@@ -778,6 +806,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     ) {
       throw new Error("Expected batch sponsor observation to persist")
     }
+
     expect(first.firstObservedAt).toEqual(refreshed.firstObservedAt)
     expect(refreshed.latestObservedAt.getTime()).toBeGreaterThan(first.latestObservedAt.getTime())
 
@@ -789,6 +818,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
 
   it("merges federal provenance and preserves GovInfo documents during a Congress.gov update", async () => {
     const billId = "bill:us:119:hr:1234"
+
     const base = {
       bill: {
         id: billId,
@@ -802,6 +832,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       jurisdiction: { classification: "country", countryCode: "US", id: "jurisdiction:us", name: "United States" },
       session: { id: "session:us:119", identifier: "119", jurisdictionId: "jurisdiction:us", name: "119th Congress" }
     }
+
     const documentId = `${billId}:document:introduced`
 
     await upsertBillAggregate(database, {
@@ -904,17 +935,22 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     }
 
     await upsertBillAggregates(database, [aggregate])
+
     const initialJurisdiction = await database.query.jurisdictions.findFirst({
       where: eq(schema.jurisdictions.id, aggregate.jurisdiction.id)
     })
+
     const initialSession = await database.query.legislativeSessions.findFirst({
       where: eq(schema.legislativeSessions.id, aggregate.session.id)
     })
+
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 5))
     await upsertBillAggregates(database, [aggregate])
+
     const unchangedJurisdiction = await database.query.jurisdictions.findFirst({
       where: eq(schema.jurisdictions.id, aggregate.jurisdiction.id)
     })
+
     const unchangedSession = await database.query.legislativeSessions.findFirst({
       where: eq(schema.legislativeSessions.id, aggregate.session.id)
     })
@@ -926,6 +962,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("atomically persists document sections and skips unchanged content", async () => {
     await seedBillPrerequisites()
     const documentId = "bill:us:119:hr:1234:document:introduced"
+
     const bytes = new TextEncoder().encode(
       "SECTION 1. SHORT TITLE.\nThis Act may be cited.\n\nSEC. 2. DATA.\nData shall be open."
     )
@@ -944,12 +981,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const sectionRoute = embeddingRouteFor("document-section")
     const billEmbedding = Array.from({ length: billRoute.dimensions }, () => 0.1)
     const sectionEmbedding = Array.from({ length: sectionRoute.dimensions }, () => 0.1)
+
     const billEmbeddingClient = {
       embed: async (input: string[]) => ({ embeddings: input.map(() => billEmbedding), model: billRoute.model })
     }
+
     const sectionEmbeddingClient = {
       embed: async (input: string[]) => ({ embeddings: input.map(() => sectionEmbedding), model: sectionRoute.model })
     }
+
     await expect(
       embedBills(database, billEmbeddingClient, { billId: "bill:us:119:hr:1234", rolloutId: "test" })
     ).resolves.toEqual({
@@ -1011,14 +1051,17 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     })
     const route = embeddingRouteFor("document-section")
     const vector = Array.from({ length: route.dimensions }, () => 0.1)
+
     const client = {
       embed: async (input: string[]) => ({ embeddings: input.map(() => vector), model: route.model })
     }
+
     const targetSections = await database
       .select({ id: schema.documentSections.id })
       .from(schema.documentSections)
       .where(eq(schema.documentSections.documentId, targetDocumentId))
       .orderBy(asc(schema.documentSections.id))
+
     expect(targetSections).toHaveLength(2)
 
     const initialEmbedding = await embedDocumentSections(database, client, {
@@ -1026,7 +1069,9 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       limit: 2,
       rolloutId: "targeted-test"
     })
+
     expect(initialEmbedding).toMatchObject({ complete: true, cursor: "", embedded: 2, scanned: 2 })
+
     const nonDocumentEmbeddingsBefore = await Promise.all([
       database.select().from(schema.billEmbeddings).orderBy(asc(schema.billEmbeddings.billId)),
       database.select().from(schema.amendmentEmbeddings).orderBy(asc(schema.amendmentEmbeddings.amendmentId)),
@@ -1060,11 +1105,13 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
           )
         )
     ).resolves.toEqual([])
+
     const replacementSections = await database
       .select({ id: schema.documentSections.id })
       .from(schema.documentSections)
       .where(eq(schema.documentSections.documentId, targetDocumentId))
       .orderBy(asc(schema.documentSections.id))
+
     expect(replacementSections).toHaveLength(2)
     expect(replacementSections.map((section) => section.id)).not.toEqual(targetSections.map((section) => section.id))
 
@@ -1074,6 +1121,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       rolloutId: "targeted-test",
       scanLimit: 2
     })
+
     expect(first).toMatchObject({ complete: false, cursor: replacementSections[0]?.id, embedded: 1, scanned: 1 })
 
     const second = await embedDocumentSections(database, client, {
@@ -1083,6 +1131,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       rolloutId: "targeted-test",
       scanLimit: 2
     })
+
     expect(second).toMatchObject({ complete: true, cursor: "", embedded: 1, scanned: 1 })
 
     const embeddedSections = await database
@@ -1094,6 +1143,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       .from(schema.documentSectionEmbeddings)
       .innerJoin(schema.documentSections, eq(schema.documentSections.id, schema.documentSectionEmbeddings.sectionId))
       .where(eq(schema.documentSections.documentId, targetDocumentId))
+
     const unrelatedEmbeddings = await database
       .select({ sectionId: schema.documentSectionEmbeddings.sectionId })
       .from(schema.documentSectionEmbeddings)
@@ -1120,8 +1170,10 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("persists only source-backed OCR status and page ranges", async () => {
     await seedBillPrerequisites()
     const documentId = "bill:us:119:hr:1234:document:ocr-page-mapping"
+
     const sourceText =
       "  SECTION 1. CAFE\u0301.  \r\n First  page text. \r\n\r\n SECTION 2. DATA.\r\n Second\tpage text.  "
+
     const secondPageStart = sourceText.indexOf("SECTION 2")
     await database.insert(schema.billDocuments).values({
       billId: "bill:us:119:hr:1234",
@@ -1292,6 +1344,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       .where(eq(schema.billDocuments.id, documentId))
     const ocrClaimed = Promise.withResolvers<void>()
     const allowOcrFailure = Promise.withResolvers<void>()
+
     const ocrProcessing = processOcrRequiredDocuments(database, {
       artifactStore: {
         exists: async () => true,
@@ -1308,6 +1361,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         }
       }
     })
+
     await ocrClaimed.promise
     await expect(
       database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, documentId) })
@@ -1328,19 +1382,24 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       title: "Worker test document"
     })
     const artifacts = new Map<string, Uint8Array>()
+
     const artifactStore: ArtifactStore = {
       exists: async (path) => artifacts.has(path),
       put: async (path, bytes) => {
         const created = !artifacts.has(path)
         artifacts.set(path, bytes)
+
         return created
       },
       read: async (path) => artifacts.get(path) ?? new Uint8Array()
     }
+
     const text = "SECTION 1. WORKER PATH.\nThe complete document worker is exercised."
+
     const fetchDocument: typeof fetch = async () => {
       const response = new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } })
       Object.defineProperty(response, "url", { value: "https://example.test/worker-test.txt" })
+
       return response
     }
 
@@ -1369,12 +1428,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         const response = new Response(new Uint8Array([0, 1, 2, 3]), {
           headers: { "content-type": "application/octet-stream" }
         })
+
         Object.defineProperty(response, "url", { value: "https://example.test/worker-test.txt" })
+
         return response
       },
       force: true,
       maximumAttempts: 4
     })
+
     expect(failedReplacement).toMatchObject({ counts: { failed: 1, unsupported: 1 } })
     await expect(
       database.select().from(schema.documentSections).where(eq(schema.documentSections.documentId, documentId))
@@ -1388,12 +1450,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         const response = new Response("SECTION 1. RETRIED PATH.\nThe targeted retry replaced the text safely.", {
           headers: { "content-type": "text/plain" }
         })
+
         Object.defineProperty(response, "url", { value: "https://example.test/worker-test.txt" })
+
         return response
       },
       force: true,
       maximumAttempts: 4
     })
+
     expect(targetedRetry).toMatchObject({ counts: { failed: 0, processed: 1 } })
     await expect(
       database
@@ -1416,12 +1481,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const artifacts = new Map<string, Uint8Array>()
     const extractionClaimed = Promise.withResolvers<void>()
     const allowExtraction = Promise.withResolvers<void>()
+
     const processing = processPendingDocuments(database, {
       artifactStore: {
         exists: async (path) => artifacts.has(path),
         put: async (path, bytes) => {
           const created = !artifacts.has(path)
           artifacts.set(path, bytes)
+
           return created
         },
         read: async (path) => artifacts.get(path) ?? new Uint8Array()
@@ -1431,6 +1498,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       fetch: async () => {
         extractionClaimed.resolve()
         await allowExtraction.promise
+
         return new Response("SECTION 1. GENERIC CLAIM.", { headers: { "content-type": "text/plain" } })
       },
       maximumAttempts: 2
@@ -1472,23 +1540,30 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       }
     ])
     const artifacts = new Map<string, Uint8Array>()
+
     const artifactStore: ArtifactStore = {
       exists: async (path) => artifacts.has(path),
       put: async (path, bytes) => {
         const created = !artifacts.has(path)
         artifacts.set(path, bytes)
+
         return created
       },
       read: async (path) => artifacts.get(path) ?? new Uint8Array()
     }
+
     let fetches = 0
+
     const fetchDocument: typeof fetch = async () => {
       fetches += 1
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 50))
+
       const response = new Response("SECTION 1. ATOMIC CLAIM.\nOnly one worker fetched this document.", {
         headers: { "content-type": "text/plain" }
       })
+
       Object.defineProperty(response, "url", { value: "https://example.test/atomic-claim.txt" })
+
       return response
     }
 
@@ -1514,37 +1589,44 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     expect(fetches).toBe(1)
 
     let exhaustedFetches = 0
+
     const exhausted = await processPendingDocuments(database, {
       artifactStore,
       concurrency: 1,
       documentId: exhaustedDocumentId,
       fetch: async () => {
         exhaustedFetches += 1
+
         return new Response("SECTION 1. SHOULD NOT RUN.", { headers: { "content-type": "text/plain" } })
       },
       maximumAttempts: 2
     })
+
     expect(exhausted).toMatchObject({ counts: { discovered: 0 } })
     expect(exhaustedFetches).toBe(0)
   })
 
   it("shards bill documents by canonical jurisdiction without omission or overlap", async () => {
     const shardCount = 64
+
     const california = {
       jurisdictionId: "jurisdiction:ca",
       sessionId: "session:ca:2025-2026",
       billId: "bill:ca:2025-2026:ab:1"
     }
+
     const texas = {
       jurisdictionId: "jurisdiction:tx",
       sessionId: "session:tx:2025-2026",
       billId: "bill:tx:2025-2026:hb:1"
     }
+
     const unknown = {
       jurisdictionId: "jurisdiction:unknown",
       sessionId: "session:unknown:2025-2026",
       billId: "bill:unknown:2025-2026:hb:1"
     }
+
     await database.insert(schema.jurisdictions).values([
       {
         classification: "state",
@@ -1613,6 +1695,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         title: "Unknown jurisdiction test bill"
       }
     ])
+
     const documents = [
       ...["one", "two"].map((suffix) => ({
         billId: california.billId,
@@ -1639,11 +1722,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         title: "Unknown jurisdiction retry document"
       }
     ]
+
     await database.insert(schema.billDocuments).values(documents)
 
     const routedShards = new Map<string, number>()
+
     for (const jurisdiction of [california, texas, unknown]) {
       const matchingShards: number[] = []
+
       for (let shardIndex = 0; shardIndex < shardCount; shardIndex += 1) {
         const next = await nextDocumentBackfillAttempt(database, {
           jurisdictionId: jurisdiction.jurisdictionId,
@@ -1651,13 +1737,16 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
           shardCount,
           shardIndex
         })
+
         if (next.hasWork) {
           matchingShards.push(shardIndex)
         }
       }
+
       expect(matchingShards).toHaveLength(1)
       routedShards.set(jurisdiction.jurisdictionId, matchingShards[0]!)
     }
+
     expect(routedShards.get(california.jurisdictionId)).not.toBe(routedShards.get(texas.jurisdictionId))
     await expect(
       nextDocumentBackfillAttempt(database, {
@@ -1685,15 +1774,19 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     ).resolves.toMatchObject({ hasWork: true, nextAttemptAt: new Date("2026-08-19T00:00:00.000Z") })
 
     const fetchedUrls: string[] = []
+
     const artifactStore: ArtifactStore = {
       exists: async () => false,
       put: async () => true,
       read: async () => new Uint8Array()
     }
+
     const fetchDocument: typeof fetch = async (input) => {
       fetchedUrls.push(String(input))
+
       return new Response("SECTION 1. JURISDICTION SHARD.", { headers: { "content-type": "text/plain" } })
     }
+
     for (const jurisdiction of [california, texas]) {
       const shardIndex = routedShards.get(jurisdiction.jurisdictionId)
       await processPendingDocuments(database, {
@@ -1707,6 +1800,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         shardIndex: shardIndex!
       })
     }
+
     expect(fetchedUrls.sort()).toEqual(
       documents
         .filter((document) => document.billId !== unknown.billId)
@@ -1806,6 +1900,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       source: "documents",
       workflowExecutionId
     })
+
     expect(recovered).toMatchObject({ releasedLease: true, startedAt })
     await expect(
       requeueInterruptedDocuments(
@@ -1838,6 +1933,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       sourceUrl: "https://example.test/retry-backoff.txt",
       title: "Retry backoff document"
     })
+
     const artifactStore: ArtifactStore = {
       exists: async () => false,
       put: async () => true,
@@ -1853,6 +1949,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       },
       maximumAttempts: 3
     })
+
     expect(failed.failures).toEqual([
       expect.objectContaining({ category: "download-transient", identifier: documentId, retryable: true })
     ])
@@ -1873,12 +1970,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       maximumAttempts: 3,
       status: "pending"
     })
+
     expect(deferred).toMatchObject({ counts: { discovered: 0 } })
 
     await database
       .update(schema.billDocuments)
       .set({ nextAttemptAt: new Date(0) })
       .where(eq(schema.billDocuments.id, documentId))
+
     const recovered = await processPendingDocuments(database, {
       artifactStore,
       concurrency: 1,
@@ -1888,6 +1987,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       maximumAttempts: 3,
       status: "pending"
     })
+
     expect(recovered).toMatchObject({ counts: { processed: 1 } })
     await expect(
       database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, documentId) })
@@ -1903,6 +2003,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         processingStatus: "pending"
       })
       .where(eq(schema.billDocuments.id, documentId))
+
     const exhausted = await processPendingDocuments(database, {
       artifactStore,
       concurrency: 1,
@@ -1912,6 +2013,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       },
       maximumAttempts: 3
     })
+
     expect(exhausted.failures).toEqual([
       expect.objectContaining({ category: "download-transient", identifier: documentId, retryable: false })
     ])
@@ -2068,16 +2170,21 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const california = await database.query.billDocuments.findFirst({
       where: eq(schema.billDocuments.id, californiaId)
     })
+
     const alaska = await database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, alaskaId) })
     const arkansas = await database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, arkansasId) })
     const hawaii = await database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, hawaiiId) })
+
     const hawaiiNonCandidate = await database.query.billDocuments.findFirst({
       where: eq(schema.billDocuments.id, hawaiiNonCandidateId)
     })
+
     const image = await database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, imageId) })
+
     const inaccessible = await database.query.billDocuments.findFirst({
       where: eq(schema.billDocuments.id, inaccessibleId)
     })
+
     const office = await database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, officeId) })
     expect(california).toMatchObject({
       blobPath: null,
@@ -2143,20 +2250,25 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       title: "Committee report on federal data"
     })
     const artifacts = new Map<string, Uint8Array>()
+
     const artifactStore: ArtifactStore = {
       exists: async (path) => artifacts.has(path),
       put: async (path, bytes) => {
         const created = !artifacts.has(path)
         artifacts.set(path, bytes)
+
         return created
       },
       read: async (path) => artifacts.get(path) ?? new Uint8Array()
     }
+
     const fetchMaterial: typeof fetch = async () => {
       const response = new Response("SECTION 1. FINDINGS.\nThe committee found improved public data access.", {
         headers: { "content-type": "text/plain; charset=utf-8" }
       })
+
       Object.defineProperty(response, "url", { value: "https://example.test/committee-report.txt" })
+
       return response
     }
 
@@ -2170,9 +2282,11 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     ).resolves.toMatchObject({ counts: { failed: 0, processed: 1, read: 1 } })
     const route = embeddingRouteFor("supporting-material-section")
     const embedding = Array.from({ length: route.dimensions }, () => 0.1)
+
     const embeddingClient = {
       embed: async (input: string[]) => ({ embeddings: input.map(() => embedding), model: route.model })
     }
+
     await expect(
       embedSupportingMaterialSections(database, embeddingClient, { materialId, rolloutId: "test" })
     ).resolves.toEqual({
@@ -2196,6 +2310,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   it("reconciles retained event links idempotently and rejects changed evidence without losing links", async () => {
     await seedBillPrerequisites()
     const eventId = "event:integration:retained-reconciliation"
+
     const snapshot: EventSnapshot = {
       event: {
         id: eventId,
@@ -2218,21 +2333,26 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       participants: [],
       sessionIds: ["session:wa:2025-2026"]
     }
+
     await upsertEventSnapshots(database, [snapshot])
+
     const linked: EventSnapshot = {
       ...snapshot,
       agendaItems: snapshot.agendaItems.map((item) => ({ ...item, billIds: ["bill:wa:2025-2026:sb:5678"] }))
     }
+
     for (let replay = 0; replay < 2; replay++) {
       await expect(
         reconcileEventSnapshotRelationships(database, [linked], { refreshReadiness: true })
       ).resolves.toEqual({ events: 1, billLinks: 1, organizationLinks: 0 })
     }
+
     const readLinks = () =>
       database
         .select()
         .from(schema.eventAgendaItemBills)
         .where(eq(schema.eventAgendaItemBills.agendaItemId, `${eventId}:agenda:1`))
+
     const links = await readLinks()
     expect(links).toHaveLength(1)
     await expect(
@@ -2254,12 +2374,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
 
   it("records committed event changes and keeps replays and rollbacks silent", async () => {
     await seedBillPrerequisites()
+
     const insertedRun = await database
       .insert(schema.ingestionRuns)
       .values({ operation: "validate-change-events", source: "integration-test" })
       .returning({ id: schema.ingestionRuns.id })
+
     const runId = insertedRun[0]!.id
     const eventId = "event:integration:wa-data-hearing"
+
     const baseEvent = {
       id: eventId,
       jurisdictionId: "jurisdiction:wa",
@@ -2268,22 +2391,26 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       startAt: new Date("2026-01-10T18:00:00Z"),
       status: "scheduled"
     }
+
     const snapshot = (event: typeof baseEvent & { isDeleted?: boolean }) => ({
       agendaItems: [],
       documents: [],
       event,
       participants: []
     })
+
     await withIngestionRun(runId, () => upsertEventSnapshots(database, [snapshot(baseEvent)]))
     await withIngestionRun(runId, () => upsertEventSnapshots(database, [snapshot(baseEvent)]))
     await withIngestionRun(runId, () =>
       upsertEventSnapshots(database, [snapshot({ ...baseEvent, name: "Corrected Data Committee Hearing" })])
     )
+
     const rescheduled = {
       ...baseEvent,
       name: "Corrected Data Committee Hearing",
       startAt: new Date("2026-01-10T19:00:00Z")
     }
+
     await withIngestionRun(runId, () => upsertEventSnapshots(database, [snapshot(rescheduled)]))
     const cancelled = { ...rescheduled, status: "cancelled" }
     await withIngestionRun(runId, () => upsertEventSnapshots(database, [snapshot(cancelled)]))
@@ -2339,12 +2466,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       id: actionId,
       ordinal: 0
     })
+
     const outcome = {
       actionId,
       eventId,
       linkMethod: "explicit" as const,
       sourceReference: "openstates:agenda-result:wa-data-hearing"
     }
+
     await expect(linkEventOutcome(database, outcome)).resolves.toBe("inserted")
     await expect(linkEventOutcome(database, outcome)).resolves.toBe("unchanged")
     await expect(
@@ -2372,9 +2501,11 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         chamber: "lower"
       })
       .onConflictDoNothing()
+
     const source = openStatesBillSchema.parse(
       JSON.parse(await readFile(new URL("../../tests/fixtures/openstates/wa-hb-1234.json", import.meta.url), "utf8"))
     )
+
     const replacement = {
       ...source,
       id: "ocd-bill/wa-hb-9999",
@@ -2384,6 +2515,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       title: "A replayable legislative record",
       votes: source.votes.map((vote, index) => ({ ...vote, id: `${vote.id ?? "vote"}-replay-${index}` }))
     }
+
     const options = { concurrency: 2, contentHash: "b".repeat(64), stream: "wa-restart-test" }
 
     const first = await importOpenStatesRecords(
@@ -2392,6 +2524,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       [source, { identifier: "invalid" }],
       options
     )
+
     expect(first.failures).toEqual([expect.objectContaining({ identifier: "invalid" })])
     expect(first).toMatchObject({ checkpoint: { complete: false, index: 1 }, counts: { failed: 1, inserted: 1 } })
 
@@ -2401,6 +2534,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       [source, replacement],
       options
     )
+
     expect(replay).toMatchObject({ checkpoint: { complete: true, index: 2 }, counts: { inserted: 1, skipped: 1 } })
     await expect(
       database.select().from(schema.bills).where(eq(schema.bills.id, "bill:wa:2025-2026:hb:9999"))
@@ -2412,6 +2546,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       [source, replacement],
       options
     )
+
     expect(repeated).toMatchObject({ counts: { failed: 0, skipped: 2 } })
 
     const changed = await importOpenStatesRecords(
@@ -2420,6 +2555,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       [source, { ...replacement, title: "A changed legislative record" }],
       { ...options, contentHash: "c".repeat(64) }
     )
+
     expect(changed).toMatchObject({ counts: { failed: 0, updated: 2 } })
     await expect(
       database
@@ -2434,22 +2570,28 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       new URL("../../tests/fixtures/govinfo/BILLSTATUS-119hr1234.xml", import.meta.url),
       "utf8"
     )
+
     let currentXml = xml
     let failFirstPackage = true
+
     const client = new GovInfoClient(
       new RetryingHttpClient({
         fetch: async (input) => {
           const url = String(input)
+
           if (url.endsWith("first.xml") && failFirstPackage) {
             failFirstPackage = false
+
             return new Response("temporary", { status: 503 })
           }
+
           return new Response(currentXml, { headers: { "content-type": "application/xml" } })
         },
         maxAttempts: 1,
         requestTimeoutMs: 1000
       })
     )
+
     const packages = [
       { billType: "hr", congress: 119, packageId: "first", url: new URL("https://example.test/first.xml") },
       { billType: "hr", congress: 119, packageId: "second", url: new URL("https://example.test/second.xml") }
@@ -2471,16 +2613,19 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     expect(identical).toMatchObject({ counts: { read: 0, skipped: 2 } })
 
     currentXml = xml.replace("Legislative Data Access Act", "Legislative Data Access Act, updated")
+
     const changed = await importGovInfoPackages(database, client, packages, {
       force: true,
       stream: "govinfo-restart-test"
     })
+
     expect(changed).toMatchObject({ counts: { failed: 0, updated: 2 } })
     await expect(
       database.query.bills.findFirst({ where: eq(schema.bills.id, "bill:us:119:hr:1234") })
     ).resolves.toMatchObject({
       title: "Legislative Data Access Act, updated"
     })
+
     const versions = await database
       .select({
         documentDate: schema.billDocuments.documentDate,
@@ -2489,6 +2634,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       })
       .from(schema.billDocuments)
       .where(eq(schema.billDocuments.billId, "bill:us:119:hr:1234"))
+
     expect(new Set(versions.map((version) => version.id)).size).toBe(versions.length)
     expect(versions).toEqual(
       expect.arrayContaining([
@@ -2512,11 +2658,13 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         and(eq(schema.syncCheckpoints.source, "govinfo"), eq(schema.syncCheckpoints.stream, "govinfo-restart-test"))
       )
     currentXml = xml.replace("Legislative Data Access Act", "Legislative Data Access Act, resumed")
+
     const resumedRematerialization = await importGovInfoPackages(database, client, packages, {
       force: true,
       restart: false,
       stream: "govinfo-restart-test"
     })
+
     expect(resumedRematerialization).toMatchObject({
       checkpoint: { complete: true, index: 2 },
       counts: { failed: 0, skipped: 1, updated: 1 }
@@ -2536,12 +2684,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       metadataPath: "metadata",
       unchanged: false
     }))
+
     const source = {
       billType: "hr",
       congress: 119,
       packageId: "BILLSTATUS-119hr9998",
       url: new URL("https://example.test/BILLSTATUS-119hr9998.xml")
     }
+
     const result = await importGovInfoPackages(
       database,
       { getBillStatus: async () => "<billStatus><bill><congress>119</congress></bill></billStatus>" },
@@ -2565,6 +2715,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       bill: Record<string, unknown>
       cosponsors: Array<Record<string, unknown>>
     } & Record<string, unknown>
+
     const references = [
       {
         congress: 119,
@@ -2581,14 +2732,17 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         url: "https://api.congress.gov/v3/bill/119/hr/1234"
       }
     ]
+
     let failFirst = true
     let includeLaterUpdate = false
+
     const client = {
       getBillBundle: async (reference: (typeof references)[number]) => {
         if (reference.number === "4321" && failFirst) {
           failFirst = false
           throw new Error("controlled record failure")
         }
+
         return {
           ...fixture,
           actions:
@@ -2631,7 +2785,9 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         )
       }
     }
+
     const progress: Array<Readonly<Record<string, unknown>>> = []
+
     const options = {
       from: new Date("2025-03-01T00:00:00Z"),
       onProgress: (event: Readonly<Record<string, unknown>>) => progress.push(event),
@@ -2663,12 +2819,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       database.select().from(schema.billActions).where(eq(schema.billActions.billId, "bill:us:119:hr:1234")),
       database.select().from(schema.billSponsors).where(eq(schema.billSponsors.billId, "bill:us:119:hr:1234"))
     ])
+
     const identical = await synchronizeCongress(database, client, options)
     expect(identical).toMatchObject({ counts: { failed: 0, unchanged: 2 } })
+
     const afterIdentical = await Promise.all([
       database.select().from(schema.billActions).where(eq(schema.billActions.billId, "bill:us:119:hr:1234")),
       database.select().from(schema.billSponsors).where(eq(schema.billSponsors.billId, "bill:us:119:hr:1234"))
     ])
+
     expect(afterIdentical.map((rows) => rows.length)).toEqual(beforeIdentical.map((rows) => rows.length))
 
     includeLaterUpdate = true
@@ -2685,12 +2844,14 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     ).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ versionCode: "eh" })]))
 
     let interruptAfterFirstRecord = true
+
     const pageClient = {
       getBillBundle: async (reference: (typeof references)[number]) => {
         if (reference.number === "1234" && interruptAfterFirstRecord) {
           interruptAfterFirstRecord = false
           throw new Error("controlled page interruption")
         }
+
         return {
           ...fixture,
           bill: {
@@ -2706,6 +2867,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
         yield* references
       }
     }
+
     const pageOptions = { ...options, onProgress: undefined, stream: "congress-page-commit-test" }
     const interruptedPage = await synchronizeCongress(database, pageClient, pageOptions)
     expect(interruptedPage).toMatchObject({ counts: { failed: 1 } })

@@ -23,12 +23,16 @@ export async function synchronizeCongressAmendments(
   options: Readonly<{ limit?: number; restart?: boolean; sourceStore?: SourceStore }> = {}
 ): Promise<CongressAmendmentSyncResult> {
   const stream = `amendments-${congress}`
+
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "congress"), eq(syncCheckpoints.stream, stream))
   })
+
   const checkpointOffset = checkpoint?.cursor.nextOffset
+
   const startOffset =
     options.restart !== true && typeof checkpointOffset === "number" && checkpointOffset >= 0 ? checkpointOffset : 0
+
   const counts = createJobCounts()
   const failures: CongressAmendmentSyncResult["failures"] = []
   let nextOffset = startOffset
@@ -36,18 +40,22 @@ export async function synchronizeCongressAmendments(
 
   for await (const item of client.amendments(congress, startOffset)) {
     counts.discovered += 1
+
     try {
       const bundle = await client.getAmendmentBundle(item.reference)
       await options.sourceStore?.put("congress", stream, new TextEncoder().encode(JSON.stringify(bundle)), {
         sourceUrl: item.reference.url
       })
       const snapshot = normalizeCongressAmendmentBundle(bundle)
+
       const existing = await database
         .select({ sourceUpdatedAt: amendments.sourceUpdatedAt })
         .from(amendments)
         .where(eq(amendments.id, snapshot.amendment.id))
         .limit(1)
+
       counts.read += 1
+
       if (
         existing[0]?.sourceUpdatedAt !== undefined &&
         snapshot.amendment.sourceUpdatedAt !== undefined &&
@@ -58,14 +66,17 @@ export async function synchronizeCongressAmendments(
         counts.unchanged += 1
       } else {
         await upsertCongressAmendmentSnapshot(database, snapshot)
+
         if (existing[0] === undefined) {
           counts.inserted += 1
         } else {
           counts.updated += 1
         }
       }
+
       nextOffset = item.offset + 1
       await saveCheckpoint(database, stream, nextOffset)
+
       if (options.limit !== undefined && counts.read >= options.limit) {
         complete = false
         break
@@ -74,6 +85,7 @@ export async function synchronizeCongressAmendments(
       if (isCongressRequestBudgetExhaustedError(error)) {
         throw error
       }
+
       counts.failed += 1
       failures.push({
         identifier: `${item.reference.congress}-${item.reference.type}-${item.reference.number}`,
@@ -85,6 +97,7 @@ export async function synchronizeCongressAmendments(
   }
 
   const cursor = { complete, nextOffset }
+
   return { checkpoint: cursor, counts, failures }
 }
 

@@ -39,30 +39,38 @@ export async function retainOpenStatesBillPage(
 ): Promise<readonly RetainedOpenStatesBillPage[]> {
   const parsed = archiveInputSchema.parse(input)
   const bySession = new Map<string, unknown[]>()
+
   for (const record of records) {
     const bill = openStatesBillSchema.parse(record)
     const sourceSession = bill.session ?? bill.legislative_session
+
     if (sourceSession === undefined) {
       throw new Error("Open States bill response is missing its legislative session")
     }
+
     const session = legislativeSessionId(parsed.jurisdiction, sourceSession).split(":").at(-1)
+
     if (session === undefined) {
       throw new Error("Open States bill session could not be canonicalized")
     }
+
     const values = bySession.get(session) ?? []
     values.push(record)
     bySession.set(session, values)
   }
 
   const retained: RetainedOpenStatesBillPage[] = []
+
   const fromIdentity = parsed.from
     .toISOString()
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "")
+
   for (const [session, sessionRecords] of [...bySession].sort(([left], [right]) => left.localeCompare(right))) {
     const stream = `api-${parsed.jurisdiction}-${session}-${fromIdentity}-${parsed.page}`
     const bytes = new TextEncoder().encode(JSON.stringify(sessionRecords))
+
     const stored = await store.put("openstates", stream, bytes, {
       from: parsed.from.toISOString(),
       jurisdiction: parsed.jurisdiction,
@@ -73,7 +81,9 @@ export async function retainOpenStatesBillPage(
       retrievedAt: parsed.retrievedAt.toISOString(),
       session
     })
+
     retained.push({ contentHash: stored.contentHash, records: sessionRecords, session, stream })
   }
+
   return retained
 }

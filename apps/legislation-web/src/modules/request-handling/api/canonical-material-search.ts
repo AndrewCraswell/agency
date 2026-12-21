@@ -76,6 +76,7 @@ export function projectSupportingMaterialSearchHit(
   const material = projectSupportingMaterialSummaryRead(candidate, apiBaseUrl)
   const section = projectSupportingMaterialSectionRead({ material: candidate, section: candidate.section }, apiBaseUrl)
   const relatedRecordIds = relatedIds(candidate)
+
   return {
     match: {
       explanation: explain ? deterministicExplanation(candidate, mode) : null,
@@ -110,13 +111,17 @@ function validateCandidate(
   if (!Number.isSafeInteger(rank) || rank < 1) {
     throw new CanonicalProjectionError("supporting material search rank must be a positive safe integer")
   }
+
   finiteScore(candidate.score, "supporting material search score")
+
   if (candidate.section.materialId !== candidate.id) {
     throw new CanonicalProjectionError("supporting material search section must belong to its material")
   }
+
   if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
     throw new CanonicalProjectionError("supporting material search snippet must be a string or null")
   }
+
   if (
     candidate.matchedFields.length === 0 ||
     new Set(candidate.matchedFields).size !== candidate.matchedFields.length ||
@@ -124,25 +129,31 @@ function validateCandidate(
   ) {
     throw new CanonicalProjectionError("supporting material search matched fields must be a non-empty unique list")
   }
+
   switch (mode) {
     case "lexical":
       finiteScore(candidate.lexicalScore, "supporting material lexical score")
       nullScore(candidate.semanticScore, "supporting material semantic score")
+
       if (candidate.score !== candidate.lexicalScore) {
         throw new CanonicalProjectionError("supporting material lexical search score must equal lexical score")
       }
+
       return
     case "semantic":
       nullScore(candidate.lexicalScore, "supporting material lexical score")
       finiteScore(candidate.semanticScore, "supporting material semantic score")
+
       if (candidate.score !== candidate.semanticScore) {
         throw new CanonicalProjectionError("supporting material semantic search score must equal semantic score")
       }
+
       return
     case "hybrid":
       if (candidate.lexicalScore === null && candidate.semanticScore === null) {
         throw new CanonicalProjectionError("supporting material hybrid search needs a lexical or semantic score")
       }
+
       optionalFiniteScore(candidate.lexicalScore, "supporting material lexical score")
       optionalFiniteScore(candidate.semanticScore, "supporting material semantic score")
   }
@@ -155,9 +166,11 @@ function relatedIds(candidate: Readonly<SupportingMaterialSearchCandidateRead>):
     ...candidate.meetingIds,
     ...candidate.organizationIds
   ]
+
   if (values.some((value) => typeof value !== "string" || value.trim().length === 0)) {
     throw new CanonicalProjectionError("supporting material related record IDs must be non-empty strings")
   }
+
   return [...new Set(values)].sort()
 }
 

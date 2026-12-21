@@ -21,12 +21,15 @@ async function startServer(service: OrganizationBillReadApi) {
     apiHandler: createOrganizationBillReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -53,10 +56,12 @@ function bill(overrides: Partial<OrganizationBillRead> = {}): OrganizationBillRe
 describe("organization bill read API handler", () => {
   it("uses the shared pagination default", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertOrganizationExists: async () => undefined,
       listOrganizationBillReads: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -69,15 +74,19 @@ describe("organization bill read API handler", () => {
 
   it("returns a canonical BillSummary page with the documented filter contract", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertOrganizationExists: async () => undefined,
       listOrganizationBillReads: async (input) => {
         received = input
+
         return { items: [bill()], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/organizations/organization%3Aus%3Ahouse%3Aways-and-means/bills?sessionId=session%3Aus%3A119&status=pending&relationship=referred-to&from=2026-01-01&to=2026-12-31&limit=1"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "organization-bills" } })
 
     expect(response.status).toBe(200)
@@ -110,15 +119,18 @@ describe("organization bill read API handler", () => {
 
   it("returns a correlated parent 404 before listing bills", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertOrganizationExists: async () => {
         throw new LegislationError("not_found", "Organization was not found")
       },
       listOrganizationBillReads: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3Amissing/bills`, {
       headers: { "x-correlation-id": "missing-organization" }
     })
@@ -135,7 +147,9 @@ describe("organization bill read API handler", () => {
       assertOrganizationExists: async () => undefined,
       listOrganizationBillReads: async () => ({ items: [], truncated: false })
     })
+
     const oversizedStatus = "a".repeat(257)
+
     const [
       extraPath,
       wrongMethod,
@@ -176,6 +190,7 @@ describe("organization bill read API handler", () => {
       assertOrganizationExists: async () => undefined,
       listOrganizationBillReads: async () => ({ items: [bill({ sourceUrl: "not-a-url" })], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3A1/bills`)
 
     expect(response.status).toBe(422)
@@ -185,6 +200,7 @@ describe("organization bill read API handler", () => {
   it("fails closed with a 422 rather than an internal error for an incomplete bill payload", async () => {
     const incomplete = structuredClone(bill())
     Reflect.deleteProperty(incomplete, "classification")
+
     const baseUrl = await startServer({
       assertOrganizationExists: async () => undefined,
       listOrganizationBillReads: async (): Promise<OrganizationBillReadPage> => ({
@@ -192,6 +208,7 @@ describe("organization bill read API handler", () => {
         truncated: false
       })
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3A1/bills`)
 
     expect(response.status).toBe(422)

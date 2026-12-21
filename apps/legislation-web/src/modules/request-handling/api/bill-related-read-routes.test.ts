@@ -22,12 +22,15 @@ async function startServer(service: BillRelatedReadApi) {
     apiHandler: createBillRelatedReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -71,17 +74,20 @@ function relatedHit(overrides: Partial<BillRelatedHitRead> = {}): BillRelatedHit
 
 async function getPage(service: BillRelatedReadApi, path: string) {
   const baseUrl = await startServer(service)
+
   return await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "bill-related-test" } })
 }
 
 describe("bill related read API handler", () => {
   it("projects explicit relation provenance and preserves repeated classifications", async () => {
     let received: unknown
+
     const response = await getPage(
       {
         assertBillExists: async () => undefined,
         listBillRelatedBills: async (input) => {
           received = input
+
           return { items: [relatedHit()], nextCursor: "next", truncated: true }
         }
       },
@@ -151,6 +157,7 @@ describe("bill related read API handler", () => {
 
   it("checks parent existence before querying related rows", async () => {
     let listed = false
+
     const response = await getPage(
       {
         assertBillExists: async () => {
@@ -158,6 +165,7 @@ describe("bill related read API handler", () => {
         },
         listBillRelatedBills: async (): Promise<BillRelatedPage> => {
           listed = true
+
           return { items: [], truncated: false }
         }
       },
@@ -175,10 +183,13 @@ describe("bill related read API handler", () => {
         if (input.cursor === "not-a-cursor") {
           throw new LegislationError("invalid_request", "Invalid related bills pagination cursor")
         }
+
         return { items: [], truncated: false }
       }
     }
+
     const baseUrl = await startServer(service)
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3A1/related?unknown=1`),
       fetch(`${baseUrl}/api/bills/bill%3A1/related?mode=explicit&mode=similar`),
@@ -187,23 +198,28 @@ describe("bill related read API handler", () => {
       fetch(`${baseUrl}/api/bills/bill%3A1/related?limit=101`),
       fetch(`${baseUrl}/api/bills/bill%3A1/related?cursor=not-a-cursor`)
     ])
+
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400])
   })
 
   it("does not treat doubled or trailing slashes as the canonical route", async () => {
     let called = false
+
     const baseUrl = await startServer({
       assertBillExists: async () => undefined,
       listBillRelatedBills: async () => {
         called = true
+
         return { items: [], truncated: false }
       }
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api//bills/bill%3A1/related`),
       fetch(`${baseUrl}/api/bills//related`),
       fetch(`${baseUrl}/api/bills/bill%3A1/related/`)
     ])
+
     expect(responses.map((response) => response.status)).toEqual([404, 404, 404])
     expect(called).toBe(false)
   })

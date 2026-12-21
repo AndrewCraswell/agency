@@ -5,6 +5,7 @@ import { recoverLocalScraperOwnership } from "./scraper-recovery.js"
 
 function fixture() {
   const database = drizzle({ connection: "postgresql://unused", schema })
+
   const record = {
     ownershipStream: "ownership:nc-bills:2025:inventory:batch",
     token: "held-attempt",
@@ -12,7 +13,9 @@ function fixture() {
     released: false,
     executor: { host: "same-host", pid: 123, runtimeId: "same-runtime" }
   }
+
   type Dependencies = NonNullable<Parameters<typeof recoverLocalScraperOwnership>[2]>
+
   const dependencies = {
     read: vi.fn<Dependencies["read"]>().mockResolvedValue(record),
     release: vi.fn<Dependencies["release"]>().mockResolvedValue(true),
@@ -21,6 +24,7 @@ function fixture() {
     hasExecutor: vi.fn<Dependencies["hasExecutor"]>().mockResolvedValue(false),
     hasContainer: vi.fn<Dependencies["hasContainer"]>().mockResolvedValue(false)
   }
+
   return { database, record, dependencies }
 }
 
@@ -41,21 +45,25 @@ describe("local held-attempt recovery", () => {
   })
   it.each(["executor", "container"] as const)("refuses a remaining %s", async (kind) => {
     const { database, dependencies } = fixture()
+
     if (kind === "executor") {
       dependencies.hasExecutor.mockResolvedValue(true)
     } else {
       dependencies.hasContainer.mockResolvedValue(true)
     }
+
     await expect(recoverLocalScraperOwnership(database, "held-attempt", dependencies)).rejects.toThrow("still exists")
     expect(dependencies.release).not.toHaveBeenCalled()
   })
   it.each(["executor", "container"] as const)("refuses uncertain %s inspection", async (kind) => {
     const { database, dependencies } = fixture()
+
     if (kind === "executor") {
       dependencies.hasExecutor.mockRejectedValue(new Error("inspection unavailable"))
     } else {
       dependencies.hasContainer.mockRejectedValue(new Error("inspection unavailable"))
     }
+
     await expect(recoverLocalScraperOwnership(database, "held-attempt", dependencies)).rejects.toThrow(
       "inspection unavailable"
     )
@@ -63,6 +71,7 @@ describe("local held-attempt recovery", () => {
   })
   it("rejects different hosts, stale tokens and missing provenance", async () => {
     const { database, record, dependencies } = fixture()
+
     for (const value of [
       null,
       { ...record, executor: null },
@@ -74,6 +83,7 @@ describe("local held-attempt recovery", () => {
         /Invalid|original host/
       )
     }
+
     expect(dependencies.release).not.toHaveBeenCalled()
   })
   it("does not report success when ownership changes before release", async () => {

@@ -8,6 +8,7 @@ import { sourceProjectionContext } from "./canonical-read"
 
 export function projectDocumentSummaryRead(value: CanonicalDocumentRead, apiBaseUrl: string) {
   assertCanonicalDocumentStatuses(value)
+
   return projectDocumentSummary(
     {
       ...value,
@@ -19,6 +20,7 @@ export function projectDocumentSummaryRead(value: CanonicalDocumentRead, apiBase
 
 export function projectDocumentDetailRead(value: CanonicalDocumentDetailRead, apiBaseUrl: string) {
   assertCanonicalDocumentStatuses(value)
+
   return projectDocumentDetail(
     {
       ...value,
@@ -39,6 +41,7 @@ function assertCanonicalDocumentStatuses(value: Pick<CanonicalDocumentRead, "ocr
   ) {
     throw new LegislationError("unprocessable", "Document OCR status is not canonical")
   }
+
   if (
     value.processingStatus !== "pending" &&
     value.processingStatus !== "processing" &&

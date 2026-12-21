@@ -33,6 +33,7 @@ const { values } = parseArgs({
     limit: { type: "string", default: "10000" }
   }
 })
+
 const required = (value: unknown) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(required(values.manifest), "utf8")))
 const rawRoot = required(values.raw)
@@ -41,43 +42,59 @@ const metadataRoot = required(values["metadata-root"])
 const outputRoot = required(values.output)
 const concurrency = z.coerce.number().int().min(1).max(16).parse(values.concurrency)
 const limit = z.coerce.number().int().min(1).max(10_000).parse(values.limit)
+
 const units = manifest.units
   .filter(
     (unit): unit is AcquisitionUnit & { issueDate: string } => unit.sourceId === "govinfo-fr" && unit.issueDate !== null
   )
   .slice(0, limit)
+
 invariant(units.length > 0, "manifest_has_no_fr_issues")
+
 await mkdir(join(outputRoot, "issues"), { recursive: true })
+
 const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))
 
 async function writeReplayStable(path: string, value: unknown) {
   const body = `${JSON.stringify(value, null, 2)}\n`
+
   try {
     await writeFile(path, body, { flag: "wx" })
+
     return false
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
+      throw error
+    }
+
     invariant((await readFile(path, "utf8")) === body, "reconciliation_report_replay_mismatch")
+
     return true
   }
 }
 
 async function readRecords(directory: string, shards: readonly { file: string }[]) {
   const records: z.infer<typeof regulatoryRecordSchema>[] = []
+
   for (const shard of shards) {
     const stream = createReadStream(join(directory, shard.file), { encoding: "utf8" })
     const lines = createInterface({ input: stream, crlfDelay: Infinity })
+
     try {
-      for await (const line of lines) records.push(regulatoryRecordSchema.parse(JSON.parse(line)))
+      for await (const line of lines) {
+        records.push(regulatoryRecordSchema.parse(JSON.parse(line)))
+      }
     } finally {
       lines.close()
       stream.destroy()
     }
   }
+
   return records
 }
 
 const byKey = new Map(units.map((unit) => [unit.key, unit]))
+
 const batch = await runFrReconciliationBatch({
   units,
   concurrency,
@@ -88,12 +105,15 @@ const batch = await runFrReconciliationBatch({
     invariant(unit, "fr_unit_disappeared")
     const receipt = receiptSchema.parse(JSON.parse(await readFile(join(rawRoot, "units", `${unit.key}.json`), "utf8")))
     invariant(JSON.stringify(receipt.unit) === JSON.stringify(unit), "receipt_unit_mismatch")
+
     const generation = digest(
       JSON.stringify([regulatoryParserContract, parserCodeHash, unit.key, receipt.sha256, parserLimits])
     )
+
     const directory = join(normalizedRoot, generation)
     const summary = await validateRegulatoryOutput(directory, unit, receipt.sha256, parserCodeHash)
     const records = await readRecords(directory, summary.shards)
+
     const report = reconcileFrIssue({
       unit,
       summary,
@@ -101,9 +121,11 @@ const batch = await runFrReconciliationBatch({
       metadata: metadata.records,
       metadataManifestId: metadata.id
     })
+
     invariant(report.metadataComplete, `fr_issue_incomplete:${report.gaps.map((gap) => gap.reason).join(",")}`)
     const reportPath = join(outputRoot, "issues", `${unit.issueDate}.json`)
     await writeReplayStable(reportPath, report)
+
     return {
       unitKey: unit.key,
       issueDate: unit.issueDate,
@@ -117,7 +139,9 @@ const batch = await runFrReconciliationBatch({
     }
   }
 })
+
 const totals = summarizeFrReconciliationBatch(batch.outcomes)
+
 const aggregate = {
   contract: "fr-backfill-reconciliation-2026-09-17",
   manifestId: manifest.id,
@@ -132,7 +156,13 @@ const aggregate = {
   recurringIngestionEnabled: false,
   status: totals.failedIssues === 0 && totals.reconciledIssues === units.length ? "reconciled" : "incomplete"
 }
+
 const aggregatePath = join(outputRoot, "summary.json")
+
 await writeReplayStable(aggregatePath, aggregate)
+
 process.stdout.write(`${JSON.stringify({ report: aggregatePath, ...aggregate })}\n`)
-if (aggregate.status !== "reconciled") process.exitCode = 1
+
+if (aggregate.status !== "reconciled") {
+  process.exitCode = 1
+}

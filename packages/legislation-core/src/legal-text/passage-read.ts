@@ -27,9 +27,11 @@ export async function readLegalPassageScope(client: pg.PoolClient, scope: z.infe
       WHERE v.id=$1 AND o.id=$2 FOR SHARE OF v,o,b`,
           [scope.versionId, scope.observationId]
         )
+
   invariant(result.rows.length === 1, "legal_passage_source_unavailable")
   const snapshot = scopeMetadataSchema.parse(result.rows[0])
   await requireRights(client, snapshot.rights_profile_id, "displayText")
   await requireRights(client, snapshot.rights_profile_id, "localSearch")
+
   return snapshot
 }

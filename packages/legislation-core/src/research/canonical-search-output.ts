@@ -22,6 +22,7 @@ export type BillSearchPage = z.infer<typeof billSearchPageSchema>
 
 const nonEmptyString = z.string().min(1)
 const timestamp = z.string().datetime({ offset: true })
+
 const sourceReferenceSchema = z
   .object({
     isOfficial: z.boolean(),
@@ -31,6 +32,7 @@ const sourceReferenceSchema = z
     sourceUrl: z.url()
   })
   .strict()
+
 const billSummarySchema = z
   .object({
     canonicalUrl: z.url(),
@@ -49,6 +51,7 @@ const billSummarySchema = z
     updatedAt: timestamp
   })
   .strict()
+
 const billSearchHitSchema = z
   .object({
     match: z
@@ -72,6 +75,7 @@ const billSearchHitSchema = z
     sources: z.tuple([sourceReferenceSchema]).rest(sourceReferenceSchema)
   })
   .strict()
+
 const billSearchPageSchema = z
   .object({
     data: z.array(billSearchHitSchema),

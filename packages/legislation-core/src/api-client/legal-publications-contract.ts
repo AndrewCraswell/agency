@@ -5,6 +5,7 @@ import { pageSchema, resourceSchema } from "./envelopes"
 const id = z.string().trim().min(1).max(256)
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const publicationKind = z.enum(["proposed_rule", "final_rule", "notice", "other"])
+
 const cursor = z
   .string()
   .regex(/^[A-Za-z0-9_-]+$/)
@@ -32,13 +33,16 @@ export const legalPublicationsRequestSchema = z
     if (value.sourceAgencyId !== undefined && value.sourceId === undefined) {
       context.addIssue({ code: "custom", message: "sourceAgencyId requires sourceId", path: ["sourceAgencyId"] })
     }
+
     if (value.sourceAgencyId !== undefined && value.agencyId !== undefined) {
       context.addIssue({ code: "custom", message: "Select sourceAgencyId or agencyId", path: ["agencyId"] })
     }
+
     if (value.publishedFrom && value.publishedTo && value.publishedFrom > value.publishedTo) {
       context.addIssue({ code: "custom", message: "Invalid publication date range", path: ["publishedTo"] })
     }
   })
+
 export type LegalPublicationsRequest = z.input<typeof legalPublicationsRequestSchema>
 
 export const legalPublicationSummarySchema = z.strictObject({
@@ -69,16 +73,20 @@ export const legalPublicationDetailSchema = legalPublicationSummarySchema.extend
   contentHash: hash,
   attribution: z.string().nullable()
 })
+
 export const legalPublicationResponseSchema = resourceSchema.extend({ data: legalPublicationDetailSchema })
 
 export const legalPublicationVersionsRequestSchema = z.strictObject({
   cursor,
   limit: z.int().min(1).max(100).default(20)
 })
+
 export type LegalPublicationVersionsRequest = z.input<typeof legalPublicationVersionsRequestSchema>
+
 export const legalPublicationVersionSchema = legalPublicationDetailSchema.omit({ canonicalUrl: true }).extend({
   canonicalUrl: z.string().startsWith("/api/legal/publications/")
 })
+
 export const legalPublicationVersionsResponseSchema = pageSchema.extend({
   data: z.array(legalPublicationVersionSchema).max(100)
 })
@@ -94,6 +102,7 @@ function validateSummary(row: z.infer<typeof legalPublicationSummarySchema>) {
 export function validateLegalPublicationsResponse(value: unknown, request: LegalPublicationsRequest) {
   const input = legalPublicationsRequestSchema.parse(request)
   const response = legalPublicationsResponseSchema.parse(value)
+
   if (
     response.meta.limit !== input.limit ||
     response.data.length > input.limit ||
@@ -116,6 +125,7 @@ export function validateLegalPublicationsResponse(value: unknown, request: Legal
   ) {
     throw new Error("legal_publications_response_mismatch")
   }
+
   return response
 }
 
@@ -123,6 +133,7 @@ export function validateLegalPublicationResponse(value: unknown, documentId: str
   const id = z.uuid().parse(documentId)
   const version = versionId === undefined ? undefined : z.uuid().parse(versionId)
   const response = legalPublicationResponseSchema.parse(value)
+
   if (
     response.data.id !== id ||
     (version !== undefined && response.data.versionId !== version) ||
@@ -130,6 +141,7 @@ export function validateLegalPublicationResponse(value: unknown, documentId: str
   ) {
     throw new Error("legal_publication_response_mismatch")
   }
+
   return response
 }
 
@@ -141,6 +153,7 @@ export function validateLegalPublicationVersionsResponse(
   const id = z.uuid().parse(documentId)
   const input = legalPublicationVersionsRequestSchema.parse(request)
   const response = legalPublicationVersionsResponseSchema.parse(value)
+
   if (
     response.meta.limit !== input.limit ||
     response.data.length > input.limit ||
@@ -151,5 +164,6 @@ export function validateLegalPublicationVersionsResponse(
   ) {
     throw new Error("legal_publication_versions_response_mismatch")
   }
+
   return response
 }

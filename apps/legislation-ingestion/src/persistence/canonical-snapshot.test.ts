@@ -6,17 +6,21 @@ import { observeCanonicalSnapshot, planCanonicalChange } from "./changes.js"
 
 const { database, pool } = createDatabase(loadConfig({ NODE_ENV: "test" }).database)
 const query = vi.spyOn(pool, "query")
+
 beforeEach(() => query.mockReset().mockImplementation(vi.fn(async () => ({ rows: [] }))))
+
 afterAll(async () => {
   query.mockRestore()
   await pool.end()
 })
+
 const input = (id: string) => ({
   recordType: "organization-membership",
   recordId: id,
   fields: { isActive: false },
   source: { sourceUrl: "https://www.govinfo.gov/test", sourceProvider: "govinfo", sourceIsOfficial: true }
 })
+
 const tracked = (operation: () => Promise<void>) => withIngestionRun("00000000-0000-4000-8000-000000000001", operation)
 
 describe("canonical snapshot batches", () => {

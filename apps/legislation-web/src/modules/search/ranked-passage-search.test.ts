@@ -76,6 +76,7 @@ describe("ranked passage API integration", () => {
       statuses: ["introduced"],
       subjects: ["health"]
     }
+
     const cursor = encodePassageSearchCursor(20, input)
 
     expect(decodePassageSearchCursor(cursor, input)).toBe(20)
@@ -117,6 +118,7 @@ describe("ranked passage API integration", () => {
 
   it("preserves ranked order and passes only private index facts to canonical hydration", async () => {
     const hydrate = vi.fn<typeof hydrateRankedPassageSearch>(async () => ({ items: [], truncated: false }))
+
     const search = createRankedPassageSearch({
       canonicalDatabase: database,
       executeRankedQuery: async () => [
@@ -199,15 +201,19 @@ describe("ranked passage API integration", () => {
     })
 
     let caught: unknown
+
     try {
       await search.search({ query: "health" })
     } catch (error) {
       caught = error
     }
+
     expect(caught).toBeInstanceOf(LegislationError)
+
     if (!(caught instanceof LegislationError)) {
       throw new Error("Expected ranked hydration failure to be a LegislationError")
     }
+
     expect(caught.category).toBe("dependency_unavailable")
     expect(caught.details).toEqual({
       dependency: "passage_search_database",
@@ -227,6 +233,7 @@ describe("ranked passage API integration", () => {
       score: 1,
       sectionId: "section"
     }
+
     expect(() =>
       assertRankedPassageHydrationFreshness(
         {

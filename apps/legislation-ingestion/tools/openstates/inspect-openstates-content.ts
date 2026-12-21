@@ -14,13 +14,16 @@ const command = new Command()
     "read the database URL from this environment variable instead of the local test database"
   )
   .parse()
+
 const options = command.opts<{ databaseEnv?: string }>()
 const selectedState = command.args[0] === undefined ? undefined : stateContentScope.parse(command.args[0])
+
 const selectedSession = z
   .string()
   .regex(/^[A-Za-z0-9-]+$/)
   .optional()
   .parse(command.args[1])
+
 if (selectedSession !== undefined && selectedState === undefined) {
   throw new Error("A state is required when selecting a session")
 }
@@ -33,24 +36,29 @@ const config = loadConfig({
     ? z.string().url().parse(process.env[options.databaseEnv])
     : "postgresql://legislation:legislation@127.0.0.1:55432/legislation_test"
 })
+
 const { pool } = createDatabase(config.database)
 const client = await pool.connect()
+
 try {
   await client.query("begin transaction isolation level repeatable read read only")
   await client.query("set local statement_timeout = '30s'")
   const billRoute = embeddingRouteFor("bill")
   const sectionRoute = embeddingRouteFor("document-section")
   const states = []
+
   const scopes = (selectedState ? [selectedState] : stateContentScope.options).map((state) => ({
     jurisdictionId: jurisdictionId(state),
     sessionId: legislativeSessionId(state, stateContentSession(state, selectedSession)),
     state
   }))
+
   for (const scope of scopes) {
     const billRows = await client.query<{ id: string }>(
       "select id from legislation.bills where jurisdiction_id=$1 and session_id=$2 order by id",
       [scope.jurisdictionId, scope.sessionId]
     )
+
     const report = {
       state: scope.state,
       session: scope.sessionId,
@@ -63,8 +71,10 @@ try {
       sections: 0,
       sections_missing_routed_embeddings: 0
     }
+
     for (let offset = 0; offset < billRows.rows.length; offset += 25) {
       const billIds = billRows.rows.slice(offset, offset + 25).map((row) => row.id)
+
       const billEmbeddings = await client.query<{ missing: number }>(
         `select count(*) filter (where e.bill_id is null)::int as missing
            from unnest($1::text[]) as scoped(id)
@@ -72,6 +82,7 @@ try {
              and e.model=$2 and e.input_contract=$3 and e.dimensions=$4`,
         [billIds, billRoute.model, billRoute.embeddingInputContract, billRoute.dimensions]
       )
+
       const documents = await client.query<{
         ocr_processed: number
         processed_documents_without_sections: number
@@ -95,6 +106,7 @@ try {
            ) status_counts`,
         [billIds]
       )
+
       const sections = await client.query<{ missing: number; total: number }>(
         `select count(*)::int as total,
              count(*) filter (where e.section_id is null)::int as missing
@@ -105,25 +117,31 @@ try {
            where d.bill_id=any($1::text[])`,
         [billIds, sectionRoute.model, sectionRoute.embeddingInputContract, sectionRoute.dimensions]
       )
+
       report.bills_missing_routed_embeddings += billEmbeddings.rows[0]?.missing ?? 0
       const documentBatch = documents.rows[0]
       report.ocr_processed += documentBatch?.ocr_processed ?? 0
       report.unresolved_ocr += documentBatch?.unresolved_ocr ?? 0
       report.processed_documents_without_sections += documentBatch?.processed_documents_without_sections ?? 0
+
       for (const [status, total] of Object.entries(documentBatch?.statuses ?? {})) {
         report.document_statuses[status] = (report.document_statuses[status] ?? 0) + total
       }
+
       report.sections += sections.rows[0]?.total ?? 0
       report.sections_missing_routed_embeddings += sections.rows[0]?.missing ?? 0
     }
+
     states.push(report)
   }
+
   const indexes = await client.query(`
     select c.relname as name, i.indisvalid as valid, i.indisready as ready
     from pg_index i join pg_class c on c.oid=i.indexrelid join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='legislation' and c.relname in
       ('bill_embeddings_hnsw_idx','document_section_embeddings_hnsw_idx') order by c.relname
   `)
+
   await client.query("commit")
   process.stdout.write(
     `${JSON.stringify(

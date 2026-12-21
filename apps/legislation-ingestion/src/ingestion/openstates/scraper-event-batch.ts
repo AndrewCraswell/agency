@@ -19,22 +19,29 @@ export function normalizeAlaskaScraperEvent(input: unknown, retrievedAt: Date) {
   const record = eventSchema.parse(input)
   const [chamber, sponsor, ...timestampParts] = record.upstream_id.split(":")
   const timestamp = timestampParts.join(":")
+
   if (Date.parse(timestamp) !== Date.parse(record.start_date)) {
     throw new Error("Alaska meeting timestamp disagrees with occurrence identity")
   }
+
   const expectedMeeting = `${chamber}${sponsor} ${timestamp.slice(0, 10)} ${timestamp.slice(11, 19)}`
+
   const source = record.sources.find(({ url }) => {
     const parsed = new URL(url)
+
     return (
       parsed.origin === "https://www.akleg.gov" &&
       parsed.pathname === "/basis/Meeting/Detail" &&
       parsed.searchParams.get("Meeting") === expectedMeeting
     )
   })
+
   if (!source) {
     throw new Error("Alaska meeting lacks matching official occurrence source")
   }
+
   const id = `ak-meeting-34-${createHash("sha256").update(record.upstream_id).digest("hex")}`
+
   const result = normalizeOpenStatesEvent(
     {
       ...record,
@@ -47,6 +54,7 @@ export function normalizeAlaskaScraperEvent(input: unknown, retrievedAt: Date) {
     },
     { jurisdictionCode: "ak", retrievedAt }
   )
+
   result.event.sourceId = record.upstream_id
   result.event.upstreamIds = { alaskaMeetingOccurrence: record.upstream_id, session: "34" }
   result.sessionIds = ["session:ak:34"]
@@ -61,17 +69,21 @@ export function normalizeAlaskaScraperEvent(input: unknown, retrievedAt: Date) {
     hostDeclared &&
     result.event.provenanceComplete === true &&
     !["HOUSE", "SENATE", "JOINT"].includes(result.event.name.trim())
+
   for (const [ordinal, item] of record.agenda.entries()) {
     const agenda = result.agendaItems.find((entry) => entry.agendaItem.ordinal === ordinal)
+
     if (!agenda) {
       continue
     }
+
     agenda.billReferences = scraperEventBillReferences(item.related_entities ?? [], {
       state: "ak",
       session: "34",
       identifier: /^[HS](?:B|R|JR|J|CR|SC|SCR) [1-9][0-9]{0,4}$/
     }).references
   }
+
   return result
 }
 
@@ -84,6 +96,7 @@ export async function prepareAlaskaEventBatch(
 ) {
   const archive = await readArchivedScraperAttempt(store, manifestPath)
   const { attempt } = archive
+
   if (
     attempt.build_inputs_sha256 !== approvedBuild ||
     attempt.request.jurisdiction !== "ak" ||
@@ -92,9 +105,11 @@ export async function prepareAlaskaEventBatch(
   ) {
     throw new Error("Alaska event batch is not an approved successful extraction")
   }
+
   assertSuccessfulScraperAttempt(attempt)
   const selected = attempt.request.event_keys ?? []
   const reportRecord = archive.records.find((record) => record.path === "_data/ak/meeting_partition.json")
+
   const report = z
     .object({
       selected_occurrences: z.array(z.string()),
@@ -102,16 +117,20 @@ export async function prepareAlaskaEventBatch(
       quarantined: z.array(z.object({ occurrence_key: z.string(), source_rows: z.array(z.string()).min(2) }))
     })
     .parse(reportRecord?.value)
+
   if (
     JSON.stringify([...selected].sort()) !== JSON.stringify([...report.selected_occurrences].sort()) ||
     report.quarantined.some((item) => selected.includes(item.occurrence_key))
   ) {
     throw new Error("Alaska event batch selection or quarantine mismatch")
   }
+
   const snapshots = archive.records
     .filter((record) => record.path.startsWith("_data/ak/event_"))
     .map((record) => normalizeAlaskaScraperEvent(record.value, retrievedAt))
+
   const keys = snapshots.map((snapshot) => snapshot.event.sourceId)
+
   if (
     !selected.length ||
     keys.length !== selected.length ||
@@ -120,5 +139,6 @@ export async function prepareAlaskaEventBatch(
   ) {
     throw new Error("Alaska event batch is missing or duplicates selected occurrences")
   }
+
   return { snapshots, quarantinedOccurrences: report.quarantined.length, completeSnapshot: false as const }
 }

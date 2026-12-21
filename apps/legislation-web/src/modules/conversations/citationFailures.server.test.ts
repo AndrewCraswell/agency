@@ -23,6 +23,7 @@ const context = {
   model: "openai/research-model",
   promptVersion: 2
 }
+
 const events: EvalEvent[] = [
   {
     turn: 0,
@@ -43,6 +44,7 @@ const events: EvalEvent[] = [
     }
   }
 ]
+
 const answer = { text: "Claim [1](#citation-known).", events, termination: "stop", isInterrupted: false }
 
 describe("missing citation telemetry", () => {
@@ -68,6 +70,7 @@ describe("missing citation telemetry", () => {
   it("accepts exact short references in evaluation without treating unknown aliases as valid", () => {
     const item = smokeDataset.cases.find((candidate) => candidate.id === "bill-identity")
     invariant(item)
+
     const event: EvalEvent = {
       turn: 0,
       step: 1,
@@ -87,6 +90,7 @@ describe("missing citation telemetry", () => {
         ]
       }
     }
+
     const turn: EvalTurn = {
       text: "Answer [1](#citation-e1)",
       termination: "stop",
@@ -96,6 +100,7 @@ describe("missing citation telemetry", () => {
       outputTokens: 1,
       responses: []
     }
+
     const valid = checkRun(item, [turn], [event])
     expect(valid.find((score) => score.name === "citation-validity")?.value).toBe(1)
     expect(valid.find((score) => score.name === "required-citation")?.value).toBe(1)
@@ -133,6 +138,7 @@ describe("missing citation telemetry", () => {
         controller.close()
       }
     })
+
     await observeChatResponse({
       sessionId: context.runId,
       input: "PRIVATE QUESTION",
@@ -179,6 +185,7 @@ describe("missing citation telemetry", () => {
         ]
       }
     }))
+
     createCitationFailureReporter(context)({
       ...answer,
       events: currentEvents,
@@ -196,10 +203,12 @@ describe("missing citation telemetry", () => {
   it("reports each missing reference once per response without logging its contents", () => {
     const report = createCitationFailureReporter(context)
     const missing = "PRIVATE_REFERENCE"
+
     const input = {
       ...answer,
       text: `PRIVATE QUESTION [3](#citation-${missing}) [4](#citation-${missing}) [1](#citation-known)`
     }
+
     report(input)
     report(input)
     expect(captureException).toHaveBeenCalledOnce()
@@ -256,6 +265,7 @@ describe("missing citation telemetry", () => {
 
   it("waits for complete composed text rather than reporting partial streamed anchors", async () => {
     const report = createCitationFailureReporter(context)
+
     const chunks: UIMessageChunk[] = [
       { type: "text-start", id: "text" },
       { type: "text-delta", id: "text", delta: "Claim [1](#citation-k" },
@@ -263,12 +273,14 @@ describe("missing citation telemetry", () => {
       { type: "text-end", id: "text" },
       { type: "finish", finishReason: "stop" }
     ]
+
     const source = new ReadableStream<UIMessageChunk>({
       start(controller) {
         chunks.forEach((chunk) => controller.enqueue(chunk))
         controller.close()
       }
     })
+
     const reader = createCompositionStream(source, {
       resolveRecord: () => {
         throw new Error("No card requested")
@@ -276,12 +288,15 @@ describe("missing citation telemetry", () => {
       onComplete: (composition) =>
         report({ ...answer, text: composition.text, isInterrupted: composition.isInterrupted })
     }).getReader()
+
     await reader.read()
     expect(captureException).not.toHaveBeenCalled()
     let result = await reader.read()
+
     while (!result.done) {
       result = await reader.read()
     }
+
     reader.releaseLock()
     expect(captureException).toHaveBeenCalledOnce()
     expect(captureException).toHaveBeenCalledWith(
@@ -301,12 +316,14 @@ describe("missing citation telemetry", () => {
       expect.any(Error),
       expect.objectContaining({ fingerprint: ["citation_resolution", "unmatched_reference"] })
     )
+
     const projected = sentryOptions.beforeSend({
       type: undefined,
       fingerprint: ["citation_resolution", "unmatched_reference"],
       exception: { values: [{ type: "Error", value: "PRIVATE research" }] },
       tags: { operation: "citation_resolution", category: "invalid_response" }
     })
+
     expect(projected).toMatchObject({
       fingerprint: ["citation_resolution", "unmatched_reference"],
       tags: { operation: "citation_resolution", category: "invalid_response" }

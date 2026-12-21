@@ -24,9 +24,12 @@ export function ThemeToggle() {
   function handleValueChange(value: string) {
     if (value === "system") {
       setPreference(value)
+
       return
     }
+
     const override = parseThemeOverride(value)
+
     if (override !== undefined) {
       setPreference(override)
     }

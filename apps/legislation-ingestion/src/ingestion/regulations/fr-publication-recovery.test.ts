@@ -27,6 +27,7 @@ describe("Federal Register publication recovery", () => {
         }
       ]
     }))
+
     const page = await planFrPublicationRecoveryPage({ query } as never, { scopeKey, limit: 2 })
     expect(page).toMatchObject({
       selected: 2,

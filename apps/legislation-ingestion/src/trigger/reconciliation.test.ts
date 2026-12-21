@@ -59,9 +59,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
 
   it("deactivates OpenStates schedules during standard activation when they are remotely active", () => {
     const activeManifest = createSynchronizationScheduleManifest({ active: true })
+
     const remote = activeManifest.map((schedule) =>
       remoteSchedule(schedule, { active: schedule.identity.provider === "openstates" })
     )
+
     const plan = planSynchronizationScheduleReconciliation(activeManifest, remote)
 
     expect(plan.actions.filter((action) => action.type === "activate")).toHaveLength(3)
@@ -73,9 +75,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
   it("updates drift and deactivates an active desired schedule", () => {
     const desired = manifest[0]
     expect(desired).toBeDefined()
+
     if (desired === undefined) {
       return
     }
+
     const plan = planSynchronizationScheduleReconciliation(manifest, [
       remoteSchedule(desired, { active: true, cron: "0 0 * * *" })
     ])
@@ -93,11 +97,13 @@ describe("planSynchronizationScheduleReconciliation", () => {
       taskIdentifier: "schedule-dispatcher",
       timezone: "UTC"
     }
+
     const unrelated: RemoteSynchronizationSchedule = {
       ...stale,
       deduplicationKey: "another-product:daily-report",
       id: "unrelated"
     }
+
     const remote = [...manifest.map((schedule) => remoteSchedule(schedule)), stale, unrelated]
     const plan = planSynchronizationScheduleReconciliation(manifest, remote)
 
@@ -115,9 +121,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
   it("rejects duplicate managed schedule keys", () => {
     const desired = manifest[0]
     expect(desired).toBeDefined()
+
     if (desired === undefined) {
       return
     }
+
     const remote = remoteSchedule(desired)
 
     expect(() => planSynchronizationScheduleReconciliation(manifest, [remote, { ...remote, id: "duplicate" }])).toThrow(
@@ -141,9 +149,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
   it("rejects inconsistent remote provider identities before applying a scoped plan", () => {
     const desired = manifest.find((schedule) => schedule.identity.provider === "openstates")
     expect(desired).toBeDefined()
+
     if (desired === undefined) {
       return
     }
+
     expect(() =>
       selectSynchronizationScheduleScope(
         manifest,
@@ -156,9 +166,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
   it("safely configures newly created inactive schedules", async () => {
     const schedule = manifest[0]
     expect(schedule).toBeDefined()
+
     if (schedule === undefined) {
       return
     }
+
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
       create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: "created" })),
@@ -195,10 +207,13 @@ describe("planSynchronizationScheduleReconciliation", () => {
       active: true,
       openStatesActiveJurisdictions: ["al"]
     })[0]
+
     expect(schedule).toBeDefined()
+
     if (schedule === undefined) {
       return
     }
+
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
       create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: "created" })),
@@ -220,7 +235,9 @@ describe("planSynchronizationScheduleReconciliation", () => {
       active: true,
       openStatesActiveJurisdictions: supportedOpenStatesJurisdictions
     })
+
     let nextId = 0
+
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
       create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: `created-${nextId++}` })),
@@ -241,6 +258,7 @@ describe("planSynchronizationScheduleReconciliation", () => {
     expect(client.deactivate).toHaveBeenCalledTimes(164)
     expect(client.update).toHaveBeenCalledTimes(164)
     expect(client.activate).toHaveBeenCalledTimes(159)
+
     for (let index = 0; index < activeManifest.length; index += 1) {
       const createOrder = client.create.mock.invocationCallOrder[index]
       const deactivateOrder = client.deactivate.mock.invocationCallOrder[index]
@@ -248,9 +266,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
       expect(createOrder).toBeLessThan(deactivateOrder ?? 0)
       expect(deactivateOrder).toBeLessThan(updateOrder ?? 0)
     }
+
     const activeUpdateOrders = activeManifest.flatMap((schedule, index) =>
       schedule.active ? [client.update.mock.invocationCallOrder[index]] : []
     )
+
     expect(
       activeUpdateOrders.every(
         (updateOrder, index) => (updateOrder ?? 0) < (client.activate.mock.invocationCallOrder[index] ?? 0)

@@ -33,7 +33,9 @@ export async function readAnnualCfrSourceObservation(connection: pg.Pool | pg.Po
       (SELECT 1 FROM legislation.legal_annual_edition_volumes v WHERE v.edition_id=e.id)`,
     [generationId]
   )
+
   const row = rows.rows[0]
+
   return row === undefined ? null : { ...observationSchema.parse(row), canCreatePackageYearEdition: false as const }
 }
 
@@ -41,8 +43,10 @@ export async function readAnnualCfrSourceObservation(connection: pg.Pool | pg.Po
 export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: RegulatoryLease) {
   return withLease(pool, lease, async (client, generation) => {
     invariant(generation.unit.sourceId === "govinfo-cfr", "annual_observation_source_required")
+
     const existing =
       generation.state === "observed" ? await readAnnualCfrSourceObservation(client, lease.generationId) : null
+
     invariant(generation.state !== "observed" || existing, "annual_observation_anchor_unavailable")
     invariant(
       generation.state === "blocked" || generation.state === "observed",
@@ -52,6 +56,7 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
     const dates = summary.sourceDates.filter((row) => row.kind === "printed_revision").map((row) => row.value)
     const revision = dates[0]
     const native = /^CFR-(\d{4})-title([1-9][0-9]*)-vol([1-9][0-9]*)$/.exec(generation.unit.nativeId)
+
     if (
       !native ||
       !revision ||
@@ -63,7 +68,9 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
     ) {
       return null
     }
+
     const anchorNative = `CFR-${revision.slice(0, 4)}-title${native[2]}-vol${native[3]}`
+
     const candidates = await client.query(
       `SELECT a.id,a.unit,a.summary,e.id AS edition_id,e.code_id,a.rights_profile_id,
         coalesce(a.lease_expires_at>clock_timestamp(),false) AS busy
@@ -77,9 +84,11 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
       ORDER BY a.id LIMIT 2 FOR SHARE OF a,e`,
       [generation.artifact_hash, summary.parserCodeHash, anchorNative, revision, Number(revision.slice(0, 4))]
     )
+
     if (candidates.rows.length !== 1) {
       return null
     }
+
     const anchor = z
       .object({
         id: z.string(),
@@ -91,6 +100,7 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
         busy: z.boolean()
       })
       .parse(candidates.rows[0])
+
     if (
       anchor.busy ||
       anchor.summary.warnings.length > 0 ||
@@ -100,7 +110,9 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
     ) {
       return null
     }
+
     await requireRights(client, anchor.rights_profile_id, "retainRaw")
+
     const assessment = assessAnnualCfrDates(
       [generation, { ...generation, unit: anchor.unit, summary: anchor.summary }].map((item) => ({
         unitKey: item.unit.key,
@@ -112,7 +124,9 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
           .map((date) => date.value)
       }))
     ).units[0]
+
     invariant(assessment?.disposition === "retain_duplicate_revision_observation", "annual_observation_date_unverified")
+
     // Compare every staged payload, including retained quote/table XML, after removing acquisition-local IDs.
     // Parent locators and canonical anchor bodies are compared independently; matching counts alone cannot pass.
     const comparison = await client.query<{ count: number; mismatches: number }>(
@@ -137,10 +151,12 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
       LEFT JOIN legislation.legal_provision_versions v ON v.id=m.version_id`,
       [lease.generationId, anchor.id, anchor.edition_id, generation.unit.nativeId, anchor.code_id]
     )
+
     invariant(
       comparison.rows[0]?.count === summary.records && comparison.rows[0].mismatches === 0,
       "annual_observation_content_mismatch"
     )
+
     if (existing) {
       invariant(
         existing.anchorEditionId === anchor.edition_id &&
@@ -148,8 +164,10 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
           existing.packageYear === Number(generation.unit.edition),
         "annual_observation_evidence_changed"
       )
+
       return { ...existing, reused: true }
     }
+
     await client.query(
       `INSERT INTO legislation.legal_annual_source_observations
       (generation_id,anchor_edition_id,package_year,revision_date,disposition,evidence)
@@ -162,6 +180,7 @@ export async function resolveAnnualCfrObservation(pool: pg.Pool, lease: Regulato
     )
     const observation = await readAnnualCfrSourceObservation(client, lease.generationId)
     invariant(observation, "annual_observation_missing")
+
     return { ...observation, reused: false }
   })
 }

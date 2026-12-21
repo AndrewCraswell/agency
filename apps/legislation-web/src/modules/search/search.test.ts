@@ -57,6 +57,7 @@ describe("hybrid search ranking", () => {
       query: "  housing  ",
       statuses: ["introduced"]
     }
+
     const cursor = encodeSearchCursor(300, input)
 
     expect(decodeSearchCursor(cursor, { ...input, query: "housing" })).toBe(300)
@@ -71,6 +72,7 @@ describe("hybrid search ranking", () => {
     expect(decodeSearchCursor(semanticCursor, { ...input, mode: "semantic" })).toBe(1)
     expect(() => decodeSearchCursor(semanticCursor, { ...input, mode: "hybrid" })).toThrow("Invalid search cursor")
     const boundPayload: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof boundPayload !== "object" ||
       boundPayload === null ||
@@ -79,6 +81,7 @@ describe("hybrid search ranking", () => {
     ) {
       throw new Error("Expected a bound cursor payload")
     }
+
     expect(() =>
       decodeSearchCursor(
         Buffer.from(JSON.stringify({ binding: boundPayload.binding, offset: 1 })).toString("base64url"),
@@ -118,6 +121,7 @@ describe("hybrid search ranking", () => {
 
   it("conservatively reports a capped lexical bill version candidate window", () => {
     expect(hasCappedLexicalBillVersionCoverage([{ versionCoverageCapped: false }])).toBe(false)
+
     const capped = hasCappedLexicalBillVersionCoverage([
       { versionCoverageCapped: false },
       { versionCoverageCapped: true }
@@ -180,6 +184,7 @@ describe("lexical bill candidate query", () => {
     const result = dialect.sqlToQuery(
       buildLexicalBillVersionSnippetQuery(["bill:us:119:hr:1"], "education savings account")
     )
+
     expect(result.sql).toContain("cross join lateral")
     expect(result.sql).toContain("limit 1")
     expect(result.sql).toContain("ts_headline('english', selected.text")
@@ -189,6 +194,7 @@ describe("lexical bill candidate query", () => {
     expect(result.params).toContain("bill:us:119:hr:1")
     expect(result.sql).toContain("unnest(array[")
   })
+
   function renderBillSearch(input: Parameters<typeof buildLexicalBillSearchQuery>[0]) {
     return dialect.sqlToQuery(buildLexicalBillSearchQuery(input, input.query, 25, 0))
   }

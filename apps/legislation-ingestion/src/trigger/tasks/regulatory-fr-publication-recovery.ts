@@ -19,6 +19,7 @@ export const regulatoryFrPublicationRecovery = task({
 export async function runRegulatoryFrPublicationRecovery(value: unknown) {
   const input = frPublicationRecoveryInputSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -26,16 +27,20 @@ export async function runRegulatoryFrPublicationRecovery(value: unknown) {
   ) {
     throw new Error("Federal Register recovery requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     const page = await planFrPublicationRecoveryPage(pool, input)
     const runs = []
+
     for (const item of page.items) {
       const taskId = item.kind === "rendition" ? "regulatory-fr-rendition" : "regulatory-fr-publication-finalize"
+
       const payload =
         item.kind === "rendition"
           ? {
@@ -45,12 +50,15 @@ export async function runRegulatoryFrPublicationRecovery(value: unknown) {
               documentNumber: item.documentNumber
             }
           : { manifestId: item.manifestId, unitKey: item.unitKey }
+
       const identity = digest(JSON.stringify(["regulatory-fr-publication-recovery-2026-09-18", item]))
+
       const run = await tasks.trigger(taskId, payload, {
         idempotencyKey: await idempotencyKeys.create(`regulatory-fr-publication-recovery:${identity}`, {
           scope: "global"
         })
       })
+
       runs.push({
         kind: item.kind,
         unitKey: item.unitKey,
@@ -58,7 +66,9 @@ export async function runRegulatoryFrPublicationRecovery(value: unknown) {
         runId: z.object({ id: z.string().min(1).max(256) }).parse(run).id
       })
     }
+
     let continuationRunId: string | null = null
+
     if (!page.exhausted) {
       const continuation = {
         scopeKey: input.scopeKey,
@@ -66,14 +76,18 @@ export async function runRegulatoryFrPublicationRecovery(value: unknown) {
         afterDocumentNumber: page.afterDocumentNumber,
         limit: input.limit
       }
+
       const identity = digest(JSON.stringify(["regulatory-fr-publication-recovery-page-2026-09-18", continuation]))
+
       const run = await tasks.trigger("regulatory-fr-publication-recovery", continuation, {
         idempotencyKey: await idempotencyKeys.create(`regulatory-fr-publication-recovery:${identity}`, {
           scope: "global"
         })
       })
+
       continuationRunId = z.object({ id: z.string().min(1).max(256) }).parse(run).id
     }
+
     return { ...page, runs, continuationRunId }
   } finally {
     await pool.end()

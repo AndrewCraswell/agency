@@ -7,7 +7,9 @@ const judgment = (grade: number, reviewerKind: "human" | "automated") => ({
   reviewer: `${reviewerKind}-reviewer`,
   reviewerKind
 })
+
 type Judgment = ReturnType<typeof judgment>
+
 const candidate = (id: string, reviews: Judgment[], adjudication: Judgment | null = null) => ({
   id,
   versionId: `version-${id}`,
@@ -16,6 +18,7 @@ const candidate = (id: string, reviews: Judgment[], adjudication: Judgment | nul
   reviews,
   adjudication
 })
+
 const packet = (candidates: ReturnType<typeof candidate>[]) => ({
   contract: "regulatory-judgment-pool",
   manifestHash: "a".repeat(64),

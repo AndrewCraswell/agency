@@ -30,13 +30,16 @@ export function createMeetingDocumentReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleMeetingDocumentRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -50,9 +53,11 @@ async function handleMeetingDocumentRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const meetingId = routeMatch(request.method, url.pathname)
+
   if (meetingId === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, ["classification", "cursor", "limit"])
   const limit = queryLimit(url)
   const classification = queryText(url, "classification", 256)
@@ -60,6 +65,7 @@ async function handleMeetingDocumentRequest(
   await service.assertMeetingExists(meetingId)
   const page = await service.listMeetingDocuments({ classification, cursor, limit, meetingId })
   sendApiJson(response, 200, apiPage(request, projectPage(page, apiBaseUrl), limit))
+
   return true
 }
 
@@ -89,6 +95,7 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -99,42 +106,56 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments.length !== 4 || segments[0] !== "api" || segments[1] !== "meetings" || segments[3] !== "documents") {
     return undefined
   }
+
   const meetingId = segments[2]
+
   if (meetingId === undefined || meetingId.length < 1 || meetingId.length > 256) {
     throw new LegislationError("invalid_request", "meetingId must be between 1 and 256 characters")
   }
+
   return meetingId
 }
 
 function queryLimit(url: URL): number {
   const value = queryText(url, "limit", 16)
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", "limit must be a positive integer")
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }

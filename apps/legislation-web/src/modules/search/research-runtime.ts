@@ -15,9 +15,11 @@ declare global {
 
 function createResearchRuntime(config: LegislationConfig = loadConfig()) {
   const canonical = createDatabase(config.database, { waitForConnection: true })
+
   const search = config.passageSearch.enabled
     ? createDatabase(config.passageSearch.database, { waitForConnection: true })
     : undefined
+
   const observeDatabaseQuery = createDatabaseQueryObserver({
     canonical: canonical.pool,
     passageSearch: search?.pool
@@ -26,12 +28,14 @@ function createResearchRuntime(config: LegislationConfig = loadConfig()) {
   return {
     async run<Result>(operation: (service: LegislationQueryService) => Promise<Result>, signal?: AbortSignal) {
       signal?.throwIfAborted()
+
       const database = createReadOnlyDatabase(
         canonical.pool,
         config.database.apiStatementTimeoutMs,
         signal,
         (observation) => recordDatabaseConnectionAcquired("canonical", observation)
       )
+
       const retrieval =
         config.model.apiKey === undefined
           ? undefined
@@ -43,13 +47,16 @@ function createResearchRuntime(config: LegislationConfig = loadConfig()) {
               rerankTimeoutMs: config.model.rerankTimeoutMs,
               signal
             })
+
       const passageConfig = config.passageSearch
+
       const searchDatabase =
         search && passageConfig.enabled
           ? createReadOnlyDatabase(search.pool, passageConfig.database.apiStatementTimeoutMs, signal, (observation) =>
               recordDatabaseConnectionAcquired("passage_search", observation)
             )
           : undefined
+
       const ranked =
         searchDatabase && passageConfig.enabled
           ? createRankedPassageSearch({
@@ -59,9 +66,11 @@ function createResearchRuntime(config: LegislationConfig = loadConfig()) {
               executeRankedQuery: async (query) => (await searchDatabase.execute(query)).rows
             })
           : undefined
+
       try {
         const result = await operation(new LegislationQueryService(database, retrieval, ranked, observeDatabaseQuery))
         signal?.throwIfAborted()
+
         return result
       } catch (error) {
         signal?.throwIfAborted()
@@ -76,5 +85,6 @@ function createResearchRuntime(config: LegislationConfig = loadConfig()) {
 
 export function getResearchRuntime() {
   globalThis.__legislationResearchRuntime ??= createResearchRuntime()
+
   return globalThis.__legislationResearchRuntime
 }

@@ -5,6 +5,7 @@ const { createDatabase, createReadOnlyDatabase, configuration, retrieval } = vi.
   const end = vi.fn<() => Promise<void>>(async () => undefined)
   const databaseFixture = () => ({ pool: { end }, database: {} })
   const readOnlyFixture = () => ({})
+
   return {
     end,
     createDatabase: vi.fn<typeof databaseFixture>(databaseFixture),
@@ -29,8 +30,11 @@ const { createDatabase, createReadOnlyDatabase, configuration, retrieval } = vi.
 })
 
 vi.mock("@repo/legislation-core/database/database", () => ({ createDatabase }))
+
 vi.mock("@repo/legislation-core/database/read-only-database", () => ({ createReadOnlyDatabase }))
+
 vi.mock("../configuration/config", () => ({ loadConfig: () => configuration }))
+
 vi.mock("../../services/openrouter/openrouter-retrieval", () => ({
   OpenRouterRetrievalClient: class {
     constructor(options: unknown) {
@@ -38,7 +42,9 @@ vi.mock("../../services/openrouter/openrouter-retrieval", () => ({
     }
   }
 }))
+
 vi.mock("../legislation/query-service", () => ({ LegislationQueryService: class {} }))
+
 vi.mock("./ranked-passage-search", () => ({ createRankedPassageSearch: vi.fn<() => void>() }))
 
 afterEach(async () => {
@@ -119,6 +125,7 @@ it("does not start cancelled research and discards late results", async () => {
   await expect(
     getResearchRuntime().run(async () => {
       active.abort(cancellation)
+
       return "late result"
     }, active.signal)
   ).rejects.toBe(cancellation)

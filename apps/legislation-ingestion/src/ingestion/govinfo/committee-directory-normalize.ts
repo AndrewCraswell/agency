@@ -16,10 +16,12 @@ import { reviewedHistoricalAssignments } from "./committee-historical-assignment
 import { reviewedGovInfoAnnotations, reviewedGovInfoIdentities } from "./committee-reviewed-identities.js"
 
 type PersonRow = Pick<typeof people.$inferSelect, "familyName" | "givenName" | "id" | "name">
+
 type AliasRow = Pick<typeof personAliases.$inferSelect, "name" | "personId"> & {
   state?: string
   chamber?: CongressionalChamber
 }
+
 type TermRow = Pick<typeof legislativeTerms.$inferSelect, "chamber" | "district" | "isActive" | "personId" | "sourceId">
 
 export interface GovInfoPersonCatalog {
@@ -53,8 +55,10 @@ export function normalizeGovInfoCommitteeDirectory(
   const reviewed = reviewedGovInfoIdentities(records, directoryPackage, catalog)
   const annotations = reviewedGovInfoAnnotations(directoryPackage, reviewed)
   const historical = reviewedHistoricalAssignments(records, directoryPackage, catalog)
+
   const organizations = records.map((record) => {
     const sourceId = organizationSourceId(record)
+
     return {
       chamber: record.chamber,
       childRelationsComplete: true,
@@ -82,12 +86,15 @@ export function normalizeGovInfoCommitteeDirectory(
       upstreamIds: { govinfo: `${directoryPackage.packageId}:${sourceId}` }
     }
   })
+
   const memberships: EntitySnapshot["memberships"] = []
   const sessionId = legislativeSessionId("us", String(directoryPackage.congress))
   const unmatched: GovInfoCommitteeNormalizationResult["unmatched"][number][] = []
   const quarantined: GovInfoCommitteeNormalizationResult["quarantined"][number][] = []
+
   for (const record of records) {
     const canonicalOrganizationId = organizationId("govinfo", organizationSourceId(record))
+
     for (const member of record.members) {
       // Reviewed against the printed 117th roster and Bioguide U000039:
       // Udall's Senate service ended January 3, 2021. Never infer a replacement.
@@ -114,24 +121,31 @@ export function normalizeGovInfoCommitteeDirectory(
         })
         continue
       }
+
       const matches = matchingPeople(
         { ...member, name: crossCheckedPrintedName(member, records, directoryPackage) },
         people
       )
+
       const reviewedMatch = historical.get(member) ?? reviewed.get(member)
+
       if (reviewedMatch !== undefined && matches.size === 1 && !matches.has(reviewedMatch)) {
         throw new Error(`GovInfo strict identity conflicts with reviewed identity for ${member.name}`)
       }
+
       let match: string | undefined
+
       if (matches.size === 1) {
         match = [...matches][0]
       } else if (matches.size === 0) {
         match = reviewedMatch
       }
+
       if (match === undefined) {
         unmatched.push({ chamber: record.chamber, name: member.name, organization: record.name })
         continue
       }
+
       const sourceId = `${directoryPackage.congress}:${organizationSourceId(record)}:${match}`
       const annotation = annotations.get(member)
       memberships.push({
@@ -158,9 +172,11 @@ export function normalizeGovInfoCommitteeDirectory(
       })
     }
   }
+
   if (quarantined.length > 1) {
     throw new Error("GovInfo reviewed Udall quarantine changed cardinality; source review is required")
   }
+
   for (const organization of organizations) {
     if (
       quarantined.some((entry) => entry.chamber === organization.chamber && entry.organization === organization.name)
@@ -168,6 +184,7 @@ export function normalizeGovInfoCommitteeDirectory(
       organization.membershipRelationsComplete = false
     }
   }
+
   return {
     snapshot: {
       memberships,
@@ -191,15 +208,19 @@ function crossCheckedPrintedName(
   const reviewed108 =
     directory.congress === 108 &&
     ["CDIR-2003-07-11", "CDIR-2003-11-01", "CDIR-2004-01-01", "CDIR-2004-08-01"].includes(directory.packageId)
+
   const reviewed109 = directory.congress === 109 && ["CDIR-2005-07-11", "CDIR-2006-09-01"].includes(directory.packageId)
+
   if ((reviewed109 || (reviewed108 && member.name === "Eni Faleomaveaga")) && member.chamber === "lower") {
     const correction = new Map([
       ["Eni Faleomaveaga", { name: "Eni F.H. Faleomavaega", state: "AS" }],
       ["Willliam Jefferson", { name: "William J. Jefferson", state: "LA" }]
     ]).get(member.name)
+
     const corroborators = records
       .flatMap((record) => record.members)
       .filter((candidate) => candidate.name === correction?.name)
+
     if (
       correction?.state === member.state &&
       corroborators.length > 0 &&
@@ -208,6 +229,7 @@ function crossCheckedPrintedName(
       return correction.name
     }
   }
+
   if (
     ["CDIR-2007-08-09", "CDIR-2008-08-01"].includes(directory.packageId) &&
     directory.congress === 110 &&
@@ -223,10 +245,12 @@ function crossCheckedPrintedName(
           candidate.state === "PR" &&
           normalizeName(candidate.name) === "luis g fortuno"
       )
+
     if (corroboration !== undefined) {
       return corroboration.name
     }
   }
+
   if (
     ["CDIR-2018-07-27", "CDIR-2018-10-01"].includes(directory.packageId) &&
     directory.congress === 115 &&
@@ -236,6 +260,7 @@ function crossCheckedPrintedName(
       ["Benajmin L. Cardin", { name: "Benjamin L. Cardin", state: "MD" }],
       ["Thom Tills", { name: "Thom Tillis", state: "NC" }]
     ]).get(member.name)
+
     if (
       correction?.state === member.state &&
       records.some((record) =>
@@ -248,10 +273,13 @@ function crossCheckedPrintedName(
       return correction.name
     }
   }
+
   if (directory.packageId === "CDIR-2022-10-26" && directory.congress === 117) {
     const suffix = `, ${member.state}`
+
     if (member.name.endsWith(suffix)) {
       const name = member.name.slice(0, -suffix.length)
+
       if (
         records.some((record) =>
           record.members.some(
@@ -264,9 +292,11 @@ function crossCheckedPrintedName(
       }
     }
   }
+
   if (directory.packageId !== "CDIR-2024-04-25" || directory.congress !== 118 || member.chamber !== "lower") {
     return member.name
   }
+
   const corrections = new Map([
     ["Paul P. Sarbanes", { name: "John P. Sarbanes", state: "MD", district: "3" }],
     ["Debbie Pingell", { name: "Debbie Dingell", state: "MI", district: "6" }],
@@ -274,10 +304,13 @@ function crossCheckedPrintedName(
     ["Garret Graves T4", { name: "Garret Graves", state: "LA", district: "6" }],
     ["Lori Chaves-DeRemer", { name: "Lori Chavez-DeRemer", state: "OR", district: "5" }]
   ])
+
   const correction = corrections.get(member.name)
+
   if (correction === undefined || correction.state !== member.state || correction.district !== member.district) {
     return member.name
   }
+
   const corroborated = records.some((record) =>
     record.members.some(
       (candidate) =>
@@ -287,6 +320,7 @@ function crossCheckedPrintedName(
         candidate.district === correction.district
     )
   )
+
   return corroborated ? correction.name : member.name
 }
 
@@ -299,21 +333,27 @@ interface IndexedPerson {
 
 function buildPersonIndex(catalog: GovInfoPersonCatalog, congress: number, editionYear: number): IndexedPerson[] {
   const aliasesByPerson = new Map<string, string[]>()
+
   for (const alias of catalog.aliases) {
     if (alias.state !== undefined || alias.chamber !== undefined) {
       continue
     }
+
     const aliases = aliasesByPerson.get(alias.personId) ?? []
     aliases.push(alias.name)
     aliasesByPerson.set(alias.personId, aliases)
   }
+
   const peopleById = new Map(catalog.people.map((person) => [person.id, person]))
+
   return catalog.terms.flatMap((term) => {
     const person = peopleById.get(term.personId)
     const chamber = canonicalChamber(term.chamber)
+
     if (person === undefined || chamber === undefined || !termAppliesToCongress(term, congress, editionYear)) {
       return []
     }
+
     const names = [
       person.name,
       // GovInfo prints the senator's preferred first name; Congress.gov uses Thomas.
@@ -321,6 +361,7 @@ function buildPersonIndex(catalog: GovInfoPersonCatalog, congress: number, editi
       person.givenName !== null && person.familyName !== null ? `${person.givenName} ${person.familyName}` : undefined,
       ...(aliasesByPerson.get(person.id) ?? [])
     ]
+
     return [
       {
         chamber,
@@ -340,6 +381,7 @@ function matchingPeople(member: GovInfoCommitteeMember, people: readonly Indexed
   // Directory district annotations contain typos and Congress.gov omits some at-large
   // districts. Require a unique full-name identity within the Congress and chamber.
   const names = nameVariants(member.name)
+
   const scopedMatches = new Set(
     people
       .filter(
@@ -351,14 +393,17 @@ function matchingPeople(member: GovInfoCommitteeMember, people: readonly Indexed
       )
       .map((person) => person.personId)
   )
+
   if (scopedMatches.size > 0) {
     return scopedMatches
   }
+
   const matches = new Set(
     people
       .filter((person) => person.chamber === member.chamber && names.some((name) => person.names.has(name)))
       .map((person) => person.personId)
   )
+
   return matches
 }
 
@@ -366,9 +411,11 @@ function termAppliesToCongress(term: TermRow, congress: number, editionYear: num
   if (term.sourceId?.startsWith(`${congress}:`) !== true) {
     return false
   }
+
   // Canonical source IDs retain Congress.gov's term years. A future start
   // cannot support this edition; unknown years and same-year ties stay ambiguous.
   const years = /^\d+:(?:upper|lower):(\d{4}):(?:\d{4}|current)$/.exec(term.sourceId)
+
   return years === null || Number(years[1]) <= editionYear
 }
 
@@ -376,9 +423,11 @@ function nameVariants(value: string): string[] {
   const withoutNickname = value
     .replaceAll(/\s+(?:["“][^"”]+["”]|[‘’]{2}[^‘’]+[‘’]{2}|\([^()]+\))\s*/g, " ")
     .replace(/,+$/, "")
+
   const withoutSuffix = withoutNickname.replace(/,?\s+(jr\.?|sr\.?|ii|iii|iv)$/i, "")
   const normalized = normalizeName(withoutSuffix)
   const comma = withoutSuffix.split(",").map((part) => part.trim())
+
   return [...new Set([normalized, ...(comma.length === 2 ? [normalizeName(`${comma[1]} ${comma[0]}`)] : [])])]
 }
 
@@ -393,18 +442,22 @@ function scopedSourceNameVariants(value: string): string[] {
     /^[\p{L}\p{M}.'’ -]+?\s+(?:"([\p{L}\p{M}'’-]+)"|“([\p{L}\p{M}'’-]+)”|\(([\p{L}\p{M}'’-]+)\))\s+([\p{L}\p{M}.'’ -]+(?:,\s*(?:Jr\.?|Sr\.?|II|III|IV))?)$/u.exec(
       value.trim()
     )
+
   const nickname = explicit?.[1] ?? explicit?.[2] ?? explicit?.[3]
   const surname = explicit?.[4]
   const explicitNames = nickname === undefined || surname === undefined ? [] : nameVariants(`${nickname} ${surname}`)
+
   // Preserve all spelled-out names. Only raw first-name-order metadata with a
   // literal dotted initial and at least two remaining full tokens qualifies.
   const withoutLeadingInitial = /^[A-Za-z]\.\s+([\p{L}][\p{L}\p{M}'’-]+(?:\s+[\p{L}][\p{L}\p{M}'’-]+)+)$/u.exec(
     value.trim()
   )?.[1]
+
   const leadingInitialNames =
     withoutLeadingInitial === undefined || /(?:^|\s)(?:jr|sr|ii|iii|iv)$/i.test(withoutLeadingInitial)
       ? []
       : nameVariants(withoutLeadingInitial)
+
   return [
     ...new Set(
       [...nameVariants(value), ...explicitNames, ...leadingInitialNames].flatMap((name) => [

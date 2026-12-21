@@ -12,6 +12,7 @@ const script = fileURLToPath(new URL("./run-state-extraction-repairs.ts", import
 
 let directory: string
 let path: string
+
 const payload = {
   state: "nc",
   session: "2025",
@@ -25,14 +26,17 @@ const payload = {
     }
   ]
 }
+
 const bytes = JSON.stringify(payload)
 const digest = createHash("sha256").update(bytes).digest("hex")
+
 const invoke = (hash: string, extra: string[] = []) =>
   execute(
     process.execPath,
     ["--import", "tsx", script, "--payload", path, "--sha256", hash, "--version", "20260916.1", ...extra],
     { timeout: 20_000 }
   )
+
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "state-repair-dispatch-"))
   path = join(directory, "payload.json")

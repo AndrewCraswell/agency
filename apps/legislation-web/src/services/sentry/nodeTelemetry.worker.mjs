@@ -23,6 +23,7 @@ if (mode === "unsafe_target") {
     },
     undefined
   )
+
   assert.ok(runtime)
   assert.deepEqual(Sentry.getClient().getOptions().tracePropagationTargets, [])
   await runtime.shutdown()
@@ -76,6 +77,7 @@ if (mode === "unsafe_target") {
       })
     }
   })
+
   await assert.rejects(runtime.flush(), /timed out/)
   process.stdout.write(`${JSON.stringify({ mode, passed: true })}\n`)
   process.exit(0)
@@ -93,7 +95,9 @@ if (mode === "unsafe_target") {
           if (mode === "offline") {
             throw new Error("synthetic collector unavailable")
           }
+
           envelopes.push(structuredClone(envelope))
+
           return { statusCode: 200 }
         },
         async flush() {
@@ -125,7 +129,9 @@ if (mode === "unsafe_target") {
         }
       : undefined
   })
+
   const tracer = trace.getTracer("rostra-runtime-test")
+
   const run = (operation) =>
     Sentry.withIsolationScope(async (scope) => {
       scope.setTag("operation", operation)
@@ -136,6 +142,7 @@ if (mode === "unsafe_target") {
         async (root) => {
           await new Promise((resolve) => setTimeout(resolve, operation === "record_inspection" ? 5 : 1))
           assert.equal(Sentry.getIsolationScope().getScopeData().tags.operation, operation)
+
           const child = tracer.startSpan("get_bill", {
             attributes: {
               "probe.eligible": true,
@@ -144,6 +151,7 @@ if (mode === "unsafe_target") {
               "gen_ai.usage.input_tokens": 3
             }
           })
+
           originals.push({ span: child, traceId: child.spanContext().traceId, flags: child.spanContext().traceFlags })
           Sentry.captureException(new Error("PRIVATE_MODEL"))
           child.end()
@@ -151,38 +159,48 @@ if (mode === "unsafe_target") {
         }
       )
     })
+
   try {
     await Promise.all([run("record_inspection"), run("reference_search")])
+
     if (mode === "offline") {
       await assert.rejects(runtime.flush(), /did not flush/)
     } else {
       await runtime.flush()
     }
+
     const items = envelopes.flatMap((envelope) => envelope[1])
     const transactions = items.filter(([header]) => header.type === "transaction")
     const errors = items.filter(([header]) => header.type === "event")
     assert.equal(transactions.length, sentryEnabled && rate === 1 ? 2 : 0)
     assert.equal(errors.length, sentryEnabled && mode !== "offline" ? 2 : 0)
+
     for (const [, event] of errors) {
       assert.ok(originals.some((original) => original.traceId === event.contexts.trace.trace_id))
     }
+
     for (const [, transaction] of transactions) {
       assert.equal(transaction.spans.length, 1)
       assert.equal(new Set(transaction.spans.map((span) => span.span_id)).size, transaction.spans.length)
     }
+
     assert.equal(spans.length, langfuseEnabled ? 4 : 0)
     assert.ok(!JSON.stringify(envelopes).includes("PRIVATE"))
     assert.ok(!JSON.stringify(spans).includes("PRIVATE"))
     assert.ok(originals.every((entry) => entry.flags === (rate === 1 ? TraceFlags.SAMPLED : TraceFlags.NONE)))
+
     if (langfuseEnabled) {
       assert.equal(new Set(spans.map((span) => span.traceId)).size, 2)
+
       for (const root of spans.filter((span) => !span.parentId)) {
         assert.ok(spans.some((child) => child.parentId === root.spanId && child.traceId === root.traceId))
       }
+
       assert.ok(
         originals.every((entry) => entry.span.attributes["langfuse.observation.input"].includes("PRIVATE_MODEL"))
       )
     }
+
     process.stdout.write(
       `${JSON.stringify({ mode, passed: true, transactions: transactions.length, observations: spans.length })}\n`
     )

@@ -6,6 +6,7 @@ import { createConversationDiagnostics } from "./conversationDiagnostics"
 vi.mock("../../services/sentry/diagnosticBreadcrumb", () => ({
   diagnosticBreadcrumb: vi.fn<typeof diagnosticBreadcrumb>()
 }))
+
 vi.mock("@sentry/core", async (original) => ({
   ...(await original<typeof import("@sentry/core")>()),
   startInactiveSpan: vi.fn<typeof startInactiveSpan>()
@@ -21,6 +22,7 @@ async function fixture() {
   vi.mocked(startInactiveSpan).mockReturnValue(span)
   let time = 0
   const diagnostics = createConversationDiagnostics(() => time)
+
   return {
     diagnostics,
     attributes,

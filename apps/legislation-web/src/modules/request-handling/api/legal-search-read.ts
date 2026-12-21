@@ -26,44 +26,58 @@ export function createLegalSearch(
 ) {
   const searchEditions =
     target === undefined ? undefined : createLegalEditionSearch(source, target, allowedOrganizations)
+
   const searchPublications =
     target === undefined ? undefined : createLegalPublicationSearch(source, target, allowedOrganizations)
+
   return async (value: unknown, origin: string): Promise<LegalSearchOperationPage> => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowedOrganizations.includes(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const input = legalSearchRequestSchema.parse(value)
+
     if (input.asOf !== undefined) {
       throw new LegislationError("conflict", "Historical date selection is not available", {
         details: { reason: "historical_coverage_unavailable" }
       })
     }
+
     const unavailable = (reason: string) =>
       new LegislationError("dependency_unavailable", "Requested search capability is not available", {
         details: { reason }
       })
+
     if (input.corpora.length !== 1 || !["regulation", "regulatory_publication"].includes(input.corpora[0] ?? "")) {
       throw unavailable("corpus_search_unavailable")
     }
+
     if (input.jurisdictionIds?.some((id) => id !== "jurisdiction:us")) {
       throw unavailable("jurisdiction_search_unavailable")
     }
+
     if (input.mode !== "lexical" && !input.allowDegraded) {
       throw unavailable("semantic_search_unavailable")
     }
+
     if (searchEditions === undefined) {
       throw unavailable("lexical_search_unavailable")
     }
+
     if (input.corpora[0] === "regulatory_publication") {
       if (searchPublications === undefined) {
         throw unavailable("lexical_search_unavailable")
       }
+
       const { cursor: _cursor, ...filters } = input
       const requestBinding = digest(JSON.stringify({ ...filters, corpora: input.corpora.toSorted() }))
+
       const page = await searchPublications({
         query: input.query,
         publicationKinds: input.publicationKinds,
@@ -74,6 +88,7 @@ export function createLegalSearch(
         requestBinding,
         ...(input.cursor === undefined ? {} : { cursor: input.cursor })
       })
+
       return {
         items: page.hits.map((hit) => ({
           kind: "publication" as const,
@@ -111,9 +126,11 @@ export function createLegalSearch(
             if (hit.agencies.length === 0) {
               return ["Federal Register source agency metadata is not available for this result."]
             }
+
             if (hit.agencies.some((agency) => agency.status === "unresolved")) {
               return ["Agency references use Federal Register source identities and are not mapped to organizations."]
             }
+
             return []
           })(),
           publicationKind: hit.publication_kind,
@@ -135,14 +152,18 @@ export function createLegalSearch(
         }
       }
     }
+
     if (input.agencyIds !== undefined) {
       throw unavailable("agency_search_unavailable")
     }
+
     const explicit = input.editionIds === undefined ? undefined : z.array(z.uuid()).safeParse(input.editionIds)
     const codes = input.codeIds === undefined ? undefined : z.array(z.uuid()).safeParse(input.codeIds)
+
     if ((explicit && !explicit.success) || (codes && !codes.success)) {
       throw new LegislationError("invalid_request", "Invalid code or edition ID")
     }
+
     // Metadata selection only. The edition service locks rights and all selected memberships before ranking/text.
     const result = await source.query<{ id: string; code_id: string }>(
       `SELECT e.id,e.code_id FROM legislation.legal_editions e
@@ -155,9 +176,11 @@ export function createLegalSearch(
        ORDER BY e.id LIMIT 101`,
       [input.editionIds ?? null, input.codeIds ?? null]
     )
+
     if (result.rows.length > 100) {
       throw unavailable("search_scope_limit")
     }
+
     if (
       result.rows.length === 0 ||
       (input.editionIds !== undefined && result.rows.length !== input.editionIds.length) ||
@@ -165,7 +188,9 @@ export function createLegalSearch(
     ) {
       throw new LegislationError("not_found", "Selected published code editions were not found")
     }
+
     const { cursor: _cursor, ...filters } = input
+
     const requestBinding = digest(
       JSON.stringify({
         ...filters,
@@ -175,6 +200,7 @@ export function createLegalSearch(
         corpora: input.corpora.toSorted()
       })
     )
+
     const page = await searchEditions({
       editionIds: result.rows.map((row) => row.id),
       query: input.query,
@@ -182,9 +208,11 @@ export function createLegalSearch(
       requestBinding,
       ...(input.cursor === undefined ? {} : { cursor: input.cursor })
     })
+
     return {
       items: page.hits.map((hit) => {
         const section = /^cfr:(\d+):section:(.+)$/.exec(hit.nativeId)
+
         return {
           kind: "provision" as const,
           corpus: "regulation" as const,

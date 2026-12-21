@@ -14,10 +14,13 @@ describe("embedding freshness", () => {
   it("does not persist the original hash when the provider rejects an oversized input", async () => {
     const route = embeddingRouteFor("document-section")
     const persist = vi.fn<(records: unknown[]) => Promise<void>>()
+
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(new Response("Invalid 'input[0]': maximum input length is 8192 tokens.", { status: 400 }))
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "fixture", route, fetch })
+
     const candidate = {
       id: "section:test",
       embedding: null,
@@ -27,6 +30,7 @@ describe("embedding freshness", () => {
       input: "x".repeat(16000),
       inputHash: "a".repeat(64)
     }
+
     await expect(
       embedSelected(client, route, { candidates: [candidate], complete: true, cursor: "", scanned: 1 }, persist)
     ).rejects.toThrow("HTTP 400")
@@ -35,6 +39,7 @@ describe("embedding freshness", () => {
   })
   it("chunks bulk candidates for the provider and groups persistence writes", async () => {
     const route = embeddingRouteFor("bill")
+
     const candidates = Array.from({ length: 5 }, (_, index) => ({
       embedding: null,
       embeddingInputContract: null,
@@ -44,11 +49,14 @@ describe("embedding freshness", () => {
       input: `Bill ${index}`,
       inputHash: String(index).padStart(64, "0")
     }))
+
     const embed = vi.fn<(input: string[]) => Promise<{ embeddings: number[][]; model: string }>>(async (input) => ({
       embeddings: input.map(() => [0.1]),
       model: route.model
     }))
+
     const persistedBatchSizes: number[] = []
+
     const persist = vi.fn<(records: unknown[]) => Promise<void>>(async (records) => {
       persistedBatchSizes.push(records.length)
     })
@@ -127,6 +135,7 @@ describe("embedding freshness", () => {
   it("advances past fresh records to find a later stale record instead of falsely completing", () => {
     const route = embeddingRouteFor("bill")
     const freshInput = billEmbeddingInputHash({ subjects: [], summary: null, title: "Fresh" })
+
     const records = [
       ...Array.from({ length: 64 }, (_, index) => ({
         embedding: "[0.1]",
@@ -162,6 +171,7 @@ describe("embedding freshness", () => {
 
   it("keeps an incomplete cursor after scanning a full fresh page", () => {
     const route = embeddingRouteFor("bill")
+
     const records = Array.from({ length: 512 }, (_, index) => ({
       embedding: "[0.1]",
       embeddingInputContract: route.embeddingInputContract,
@@ -184,6 +194,7 @@ describe("embedding freshness", () => {
 
   it("keeps a cursor when a short page holds more stale records than one embedding batch", () => {
     const route = embeddingRouteFor("bill")
+
     const records = Array.from({ length: 65 }, (_, index) => ({
       embedding: null,
       embeddingInputContract: null,

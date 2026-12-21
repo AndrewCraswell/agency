@@ -9,10 +9,12 @@ test("accepts readiness only for the exact deployed commit", async () => {
     LEGISLATION_READINESS_BASE_URL: "https://staging.example.test",
     LEGISLATION_DEPLOYMENT_COMMIT_SHA: commitSha
   })
+
   let requestCount = 0
   await waitForReadiness(configuration, {
     fetch: async () => {
       requestCount += 1
+
       return Response.json({
         status: "ready",
         commitSha: requestCount === 1 ? "b".repeat(40) : commitSha.toUpperCase()
@@ -30,6 +32,7 @@ test("fails closed after bounded readiness attempts", async () => {
     LEGISLATION_READINESS_BASE_URL: "https://staging.example.test",
     LEGISLATION_DEPLOYMENT_COMMIT_SHA: commitSha
   })
+
   await assert.rejects(
     waitForReadiness(configuration, {
       fetch: async () => Response.json({ status: "unavailable", commitSha }, { status: 503 }),

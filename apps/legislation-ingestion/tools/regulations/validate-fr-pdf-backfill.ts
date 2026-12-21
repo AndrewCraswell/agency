@@ -26,6 +26,7 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const metadataRoot = path(values.metadataRoot)
 const pdfDirectory = path(values.directory)
@@ -35,7 +36,9 @@ const reportsDirectory = path(values.reports)
 const output = path(values.output)
 const start = z.iso.date().optional().parse(values.start)
 const end = z.iso.date().optional().parse(values.end)
+
 invariant(start === undefined || end === undefined || start <= end, "fr_pdf_validation_invalid_range")
+
 const concurrency = z.coerce.number().int().min(1).max(4).parse(values.concurrency)
 const startMonth = start?.slice(0, 7)
 const endMonth = end?.slice(0, 7)
@@ -45,15 +48,25 @@ const manifestInventory: Array<{
   id: string
   units: Array<{ date: string; expected: number }>
 }> = []
+
 const plannedDates: string[] = []
+
 for (const item of (await readdir(metadataRoot, { withFileTypes: true })).sort((a, b) =>
   a.name.localeCompare(b.name)
 )) {
-  if (!item.isDirectory() || !/^fr-metadata-\d{4}-\d{2}$/.test(item.name)) continue
+  if (!item.isDirectory() || !/^fr-metadata-\d{4}-\d{2}$/.test(item.name)) {
+    continue
+  }
+
   const month = item.name.slice("fr-metadata-".length)
-  if ((startMonth !== undefined && month < startMonth) || (endMonth !== undefined && month > endMonth)) continue
+
+  if ((startMonth !== undefined && month < startMonth) || (endMonth !== undefined && month > endMonth)) {
+    continue
+  }
+
   const manifestPath = join(metadataRoot, item.name, "manifest.json")
   const manifest = await replayFrMetadata(JSON.parse(await readFile(manifestPath, "utf8")))
+
   const units = [
     ...new Set(
       manifest.records
@@ -69,12 +82,17 @@ for (const item of (await readdir(metadataRoot, { withFileTypes: true })).sort((
         (record) => record.publication_date === date && isSupportedFrMetadataType(record.type)
       ).length
     }))
+
   plannedDates.push(...units.map(({ date }) => date))
   manifestInventory.push({ path: manifestPath, id: manifest.id, units })
 }
+
 invariant(manifestInventory.length > 0, "fr_pdf_validation_metadata_missing")
+
 invariant(plannedDates.length > 0, "fr_pdf_validation_range_empty")
+
 invariant(new Set(plannedDates).size === plannedDates.length, "fr_pdf_validation_duplicate_date")
+
 invariant(
   plannedDates.every((date, index) => index === 0 || plannedDates[index - 1]! < date),
   "fr_pdf_validation_date_order_invalid"
@@ -86,15 +104,19 @@ const validatorCodeHash = digest(
     await readFile(new URL("../../src/ingestion/regulations/fr-pdf-backfill-validation.ts", import.meta.url))
   ])
 )
+
 await mkdir(reportsDirectory, { recursive: true })
+
 let checkpointedDates = 0
 let validatedDates = 0
 let supportedPublications = 0
 let validatedPublications = 0
 let reusedPublicationReceipts = 0
+
 for (const inventory of manifestInventory) {
   const manifest = await replayFrMetadata(JSON.parse(await readFile(inventory.path, "utf8")))
   invariant(manifest.id === inventory.id, "fr_pdf_validation_manifest_changed_after_preflight")
+
   for (const unit of inventory.units) {
     supportedPublications += unit.expected
     const acquisitionPath = join(acquisitionsDirectory, `${unit.date}.json`)
@@ -110,8 +132,10 @@ for (const inventory of manifestInventory) {
     )
     const checkpointPath = join(reportsDirectory, `${unit.date}.json`)
     let checkpoint: z.infer<typeof frPdfDateValidationReportSchema> | undefined
+
     try {
       const retained = frPdfDateValidationReportSchema.parse(JSON.parse(await readFile(checkpointPath, "utf8")))
+
       const reusable =
         retained.metadataManifestId === manifest.id &&
         retained.acquisitionReportHash === acquisitionReportHash &&
@@ -121,6 +145,7 @@ for (const inventory of manifestInventory) {
         retained.results.length === unit.expected &&
         retained.validationComplete &&
         retained.results.every((result) => result.status === "validated")
+
       if (reusable) {
         checkpoint = retained
       } else {
@@ -131,8 +156,11 @@ for (const inventory of manifestInventory) {
         )
       }
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        throw error
+      }
     }
+
     if (checkpoint !== undefined) {
       checkpointedDates++
       validatedPublications += checkpoint.results.length
@@ -142,7 +170,9 @@ for (const inventory of manifestInventory) {
       )
       continue
     }
+
     invariant(values.apply, `fr_pdf_validation_checkpoint_missing:${unit.date}`)
+
     const report = await validateFrPdfDate({
       records: manifest.records,
       acquisitionCheckpoint,
@@ -152,11 +182,13 @@ for (const inventory of manifestInventory) {
       validationDirectory,
       concurrency
     })
+
     if (!report.validationComplete) {
       const failedPath = join(
         reportsDirectory,
         `${unit.date}.failed-${new Date().toISOString().replaceAll(":", "-")}.json`
       )
+
       await writeFile(failedPath, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", flush: true })
       const failures = report.results.filter((result) => result.status === "failed")
       process.stdout.write(`${JSON.stringify({ date: unit.date, status: "failed", failures, report: failedPath })}\n`)
@@ -164,13 +196,16 @@ for (const inventory of manifestInventory) {
         `fr_pdf_validation_date_incomplete:${unit.date}:${failures.map((result) => result.documentNumber).join(",")}`
       )
     }
+
     const temporary = `${checkpointPath}.${process.pid}.tmp`
+
     try {
       await writeFile(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", flush: true })
       await rename(temporary, checkpointPath)
     } finally {
       await rm(temporary, { force: true })
     }
+
     validatedDates++
     validatedPublications += report.results.length
     reusedPublicationReceipts += report.results.filter(
@@ -199,5 +234,7 @@ const summary = {
   canonicalWrites: false,
   recurringIngestionEnabled: false
 }
+
 await writeFile(output, `${JSON.stringify(summary, null, 2)}\n`, { flag: "wx" })
+
 process.stdout.write(`${JSON.stringify({ output, ...summary })}\n`)

@@ -9,6 +9,7 @@ import {
 const versionId = "00000000-0000-4000-8000-000000000001"
 const editionId = "00000000-0000-4000-8000-000000000002"
 const passageId = "a".repeat(64)
+
 const context = {
   kind: "provision" as const,
   editionId,
@@ -24,6 +25,7 @@ const context = {
   basis: "observed_snapshot" as const,
   legalStatus: "unknown" as const
 }
+
 const passage = {
   id: passageId,
   generationId: "d".repeat(64),
@@ -55,6 +57,7 @@ it("validates bounded ordered pages and binds every passage to the requested con
     links: { self: `/api/legal/versions/${versionId}/passages`, next: null },
     meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
   }
+
   expect(validateLegalPassagesResponse(response, versionId, { editionId }).data).toEqual([passage])
   expect(() => validateLegalPassagesResponse(response, versionId, { sourceObservationId: editionId })).toThrow(
     "legal_passages_response_mismatch"
@@ -72,6 +75,7 @@ it("validates direct identities without exposing embedding input text", () => {
     links: { self: `/api/legal/passages/${passageId}` },
     meta: { correlationId: "test", warnings: [] }
   }
+
   expect(validateLegalPassageResponse(response, passageId, { editionId }).data.text).toBe("Source text")
   expect(() => validateLegalPassageResponse(response, "0".repeat(64), { editionId })).toThrow(
     "legal_passage_response_mismatch"

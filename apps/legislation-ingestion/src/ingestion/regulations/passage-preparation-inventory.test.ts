@@ -14,11 +14,14 @@ function inventoryItem(ordinal: number) {
 
 it("reads a large inventory with an exclusive ordinal cursor", async () => {
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
+
   const query = vi.spyOn(client, "query").mockImplementation(async (...arguments_) => {
     const values = arguments_[1]
     const afterOrdinal = Number(values?.[1])
+
     const rows =
       afterOrdinal === -1 ? Array.from({ length: 1000 }, (_, ordinal) => inventoryItem(ordinal)) : [inventoryItem(1000)]
+
     return { rows, command: "SELECT", rowCount: rows.length, oid: 0, fields: [] }
   })
 

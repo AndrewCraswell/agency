@@ -14,6 +14,7 @@ import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/can
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
+
 const CANONICAL_ORGANIZATION_CLASSIFICATIONS = [
   "agency",
   "chamber",
@@ -23,6 +24,7 @@ const CANONICAL_ORGANIZATION_CLASSIFICATIONS = [
   "other",
   "subcommittee"
 ] as const
+
 const CANONICAL_ORGANIZATION_CHAMBERS = ["lower", "upper", "unicameral", "legislature"] as const
 
 export type OrganizationSort = "name-asc" | "updated-desc"
@@ -73,11 +75,13 @@ export interface OrganizationPage<T> {
 }
 
 export type OrganizationRow = typeof organizations.$inferSelect
+
 export type OrganizationMembershipRow = {
   membership: typeof organizationMemberships.$inferSelect
   organization: OrganizationRow
   person: typeof people.$inferSelect
 }
+
 export type OrganizationBillRow = {
   bill: typeof bills.$inferSelect
   latestActionAt: Date | null
@@ -110,7 +114,9 @@ export type MembershipCursorScope = {
   role: string | null
   to: string | null
 }
+
 type MembershipCursor = { id: string; personName: string; role: string; scope: MembershipCursorScope; version: 1 }
+
 export type BillCursorScope = {
   from: string | null
   organizationId: string
@@ -119,6 +125,7 @@ export type BillCursorScope = {
   status: string | null
   to: string | null
 }
+
 type BillCursor = { id: string; scope: BillCursorScope; sortAt: string; version: 1 }
 
 export function buildOrganizationListQuery(database: LegislationDatabase, input: OrganizationListInput = {}) {
@@ -177,9 +184,11 @@ function canonicalOrganizationPredicate(): SQL {
       isNotNull(organizations.parentOrganizationId)
     )
   )
+
   if (predicate === undefined) {
     throw new Error("canonical organization predicate must contain conditions")
   }
+
   return predicate
 }
 
@@ -192,6 +201,7 @@ export async function listOrganizations(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -245,6 +255,7 @@ export function buildOrganizationMembershipListQuery(
   const scope = membershipCursorScope(input)
   const cursor = decodeMembershipCursor(input.cursor, scope)
   const role = membershipRoleExpression()
+
   const cursorPredicate =
     cursor === undefined
       ? undefined
@@ -253,6 +264,7 @@ export function buildOrganizationMembershipListQuery(
           and(eq(role, cursor.role), gt(people.name, cursor.personName)),
           and(eq(role, cursor.role), eq(people.name, cursor.personName), gt(organizationMemberships.id, cursor.id))
         )
+
   const dateBounds = membershipDateBounds(input.from, input.to)
 
   return database
@@ -286,6 +298,7 @@ export async function listOrganizationMemberships(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -329,6 +342,7 @@ export function buildOrganizationBillListQuery(database: LegislationDatabase, in
   validateDateRange(input.from, input.to)
   const scope = billCursorScope(input)
   const cursor = decodeBillCursor(input.cursor, scope)
+
   const latestActions = database
     .select({
       latestActionAt: sql<Date | null>`max(${billActionTimestamp()})`
@@ -338,7 +352,9 @@ export function buildOrganizationBillListQuery(database: LegislationDatabase, in
     .from(billActions)
     .where(eq(billActions.billId, bills.id))
     .as("organization_bill_latest_actions")
+
   const latestActivity = sql<Date>`coalesce(${latestActions.latestActionAt}, ${bills.sourceUpdatedAt}, ${bills.updatedAt})`
+
   const cursorPredicate =
     cursor === undefined
       ? undefined
@@ -346,8 +362,10 @@ export function buildOrganizationBillListQuery(database: LegislationDatabase, in
           lt(latestActivity, new Date(cursor.sortAt)),
           and(eq(latestActivity, new Date(cursor.sortAt)), gt(bills.id, cursor.id))
         )
+
   const relationshipPredicate =
     input.relationship === undefined ? undefined : eq(billOrganizations.classification, input.relationship)
+
   const organizationLink = sql`exists (select 1 from ${billOrganizations} where ${billOrganizations.billId} = ${bills.id} and ${billOrganizations.organizationId} = ${input.organizationId}${relationshipPredicate === undefined ? sql`` : sql` and ${relationshipPredicate}`})`
 
   return database
@@ -379,6 +397,7 @@ export async function listOrganizationBills(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -402,6 +421,7 @@ export function encodeOrganizationCursor(
     sort === "name-asc"
       ? { id: row.id, name: row.name, scope, sort, version: 1 }
       : { id: row.id, scope, sort, updatedAt: row.updatedAt.toISOString(), version: 1 }
+
   return encodeCursor(cursor)
 }
 
@@ -436,6 +456,7 @@ function organizationCursorScope(input: OrganizationListInput): OrganizationCurs
       ? {}
       : { parentOrganizationIds: inputTexts(input.parentOrganizationIds, "parentOrganizationIds") })
   }
+
   return { ...scope, ...updatedScope(input) }
 }
 
@@ -464,13 +485,16 @@ function organizationCursorPredicate(cursor: OrganizationCursor | undefined): SQ
   if (cursor === undefined) {
     return undefined
   }
+
   if (cursor.sort === "name-asc") {
     return or(
       gt(organizations.name, cursor.name),
       and(eq(organizations.name, cursor.name), gt(organizations.id, cursor.id))
     )
   }
+
   const updatedAt = new Date(cursor.updatedAt)
+
   return or(
     lt(organizations.updatedAt, updatedAt),
     and(eq(organizations.updatedAt, updatedAt), gt(organizations.id, cursor.id))
@@ -484,6 +508,7 @@ function organizationJurisdictionPredicate(
   if (scope.jurisdictionIds !== undefined) {
     return inArray(organizations.jurisdictionId, scope.jurisdictionIds)
   }
+
   return input.jurisdictionId === undefined ? undefined : eq(organizations.jurisdictionId, input.jurisdictionId)
 }
 
@@ -494,6 +519,7 @@ function organizationClassificationPredicate(
   if (scope.classifications !== undefined) {
     return inArray(organizations.classification, scope.classifications)
   }
+
   return input.classification === undefined ? undefined : eq(organizations.classification, input.classification)
 }
 
@@ -501,6 +527,7 @@ function organizationParentPredicate(input: OrganizationListInput, scope: Organi
   if (scope.parentOrganizationIds !== undefined) {
     return inArray(organizations.parentOrganizationId, scope.parentOrganizationIds)
   }
+
   return input.parentOrganizationId === undefined
     ? undefined
     : eq(organizations.parentOrganizationId, input.parentOrganizationId)
@@ -512,6 +539,7 @@ function updatedScope(
   if (input.updatedFrom === undefined && input.updatedTo === undefined && input.updatedToExclusive === undefined) {
     return {}
   }
+
   return {
     updatedFrom: input.updatedFrom?.toISOString() ?? null,
     updatedTo: input.updatedTo?.toISOString() ?? null,
@@ -539,6 +567,7 @@ function updatedToExclusivePredicate(scope: OrganizationCursorScope): SQL | unde
 
 function membershipDateBounds(from: string | undefined, to: string | undefined): SQL | undefined {
   validateDateRange(from, to)
+
   return and(
     from === undefined
       ? undefined
@@ -555,25 +584,31 @@ function billDateBound(expression: SQL, value: string, direction: "from" | "to")
       ? sql`${expression} >= ${value}::date`
       : sql`${expression} < (${value}::date + interval '1 day')`
   }
+
   return direction === "from" ? gte(expression, value) : lte(expression, value)
 }
 
 function parseLimit(limit: number | undefined): number {
   const value = limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(value) || value < 1 || value > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be an integer between 1 and ${MAX_LIMIT}`)
   }
+
   return value
 }
 
 function inputTexts(values: readonly string[], name: string): readonly string[] {
   const normalized = values.map((value) => value.trim())
+
   if (normalized.length === 0 || normalized.length > 25 || normalized.some((value) => value.length === 0)) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 non-empty values`)
   }
+
   if (new Set(normalized).size !== normalized.length) {
     throw new LegislationError("invalid_request", `${name} must contain unique values`)
   }
+
   return normalized
 }
 
@@ -581,16 +616,20 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
   if (from !== undefined && !validDateBound(from)) {
     throw new LegislationError("invalid_request", "from must be an ISO date or RFC3339 timestamp")
   }
+
   if (to !== undefined && !validDateBound(to)) {
     throw new LegislationError("invalid_request", "to must be an ISO date or RFC3339 timestamp")
   }
+
   if (from !== undefined && to !== undefined) {
     if (isDateOnly(from) !== isDateOnly(to)) {
       throw new LegislationError("invalid_request", "from and to must use the same format")
     }
+
     const fromTimestamp = normalizedDateBound(from, "from")
     const toTimestamp = normalizedDateBound(to, "to")
     const inverted = isDateOnly(to) ? fromTimestamp >= toTimestamp : fromTimestamp > toTimestamp
+
     if (inverted) {
       throw new LegislationError("invalid_request", "from must be less than or equal to to")
     }
@@ -607,6 +646,7 @@ function validDateBound(value: string): boolean {
 
 function normalizedDateBound(value: string, direction: "from" | "to"): number {
   const timestamp = Date.parse(value)
+
   return direction === "to" && isDateOnly(value) ? timestamp + 86_400_000 : timestamp
 }
 
@@ -619,6 +659,7 @@ function decodeOrganizationCursor(
   expectedScope: OrganizationCursorScope
 ): OrganizationCursor | undefined {
   const parsed = decodeCursor(cursor)
+
   if (
     parsed === undefined ||
     parsed.version !== 1 ||
@@ -629,11 +670,14 @@ function decodeOrganizationCursor(
     if (cursor === undefined) {
       return undefined
     }
+
     throw new LegislationError("invalid_request", "Invalid organization pagination cursor")
   }
+
   if (expectedScope.sort === "name-asc" && typeof parsed.name === "string") {
     return { id: parsed.id, name: parsed.name, scope: expectedScope, sort: expectedScope.sort, version: 1 }
   }
+
   if (
     expectedScope.sort === "updated-desc" &&
     typeof parsed.updatedAt === "string" &&
@@ -641,6 +685,7 @@ function decodeOrganizationCursor(
   ) {
     return { id: parsed.id, scope: expectedScope, sort: expectedScope.sort, updatedAt: parsed.updatedAt, version: 1 }
   }
+
   throw new LegislationError("invalid_request", "Invalid organization pagination cursor")
 }
 
@@ -651,7 +696,9 @@ function decodeMembershipCursor(
   if (cursor === undefined) {
     return undefined
   }
+
   const parsed = decodeCursor(cursor)
+
   if (
     parsed === undefined ||
     parsed.version !== 1 ||
@@ -662,6 +709,7 @@ function decodeMembershipCursor(
   ) {
     throw new LegislationError("invalid_request", "Invalid organization membership pagination cursor")
   }
+
   return { id: parsed.id, personName: parsed.personName, role: parsed.role, scope: expectedScope, version: 1 }
 }
 
@@ -669,7 +717,9 @@ function decodeBillCursor(cursor: string | undefined, expectedScope: BillCursorS
   if (cursor === undefined) {
     return undefined
   }
+
   const parsed = decodeCursor(cursor)
+
   if (
     parsed === undefined ||
     parsed.version !== 1 ||
@@ -680,6 +730,7 @@ function decodeBillCursor(cursor: string | undefined, expectedScope: BillCursorS
   ) {
     throw new LegislationError("invalid_request", "Invalid organization bill pagination cursor")
   }
+
   return { id: parsed.id, scope: expectedScope, sortAt: parsed.sortAt, version: 1 }
 }
 
@@ -687,11 +738,14 @@ function decodeCursor(cursor: string | undefined): Record<string, unknown> | und
   if (cursor === undefined) {
     return undefined
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       throw new Error("invalid")
     }
+
     return isRecord(parsed) ? parsed : undefined
   } catch {
     return undefined

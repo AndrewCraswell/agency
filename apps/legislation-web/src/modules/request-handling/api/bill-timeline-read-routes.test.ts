@@ -17,12 +17,15 @@ async function startServer(service: BillTimelineReadApi) {
     apiHandler: createBillTimelineReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -145,13 +148,16 @@ function rows(): BillTimelinePersistenceRead[] {
 describe("bill timeline API", () => {
   it("projects every canonical union branch and passes the exact repeated type filter", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertBillTimelineParentExists: async () => undefined,
       listBillTimeline: async (input) => {
         received = input
+
         return { items: rows(), truncated: false }
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1/timeline?type=vote&type=meeting-outcome&type=action`
     )
@@ -188,7 +194,9 @@ describe("bill timeline API", () => {
       assertBillTimelineParentExists: async () => undefined,
       listBillTimeline: async () => ({ items: [], truncated: false })
     })
+
     const timestamp = "2026-02-01T10:00:00.000Z"
+
     const response = await fetch(
       `${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1/timeline?from=${encodeURIComponent(timestamp)}&to=${encodeURIComponent(timestamp)}`
     )
@@ -201,6 +209,7 @@ describe("bill timeline API", () => {
       assertBillTimelineParentExists: async () => undefined,
       listBillTimeline: async () => ({ items: [], truncated: false })
     })
+
     const response = await fetch(
       `${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1/timeline?from=2026-01-02T00%3A00%3A00Z&to=2026-01-01`
     )

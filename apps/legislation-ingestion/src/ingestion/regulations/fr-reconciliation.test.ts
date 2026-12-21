@@ -12,16 +12,22 @@ import { frPdfLocation, reconcileFrIssue } from "./fr-reconciliation.js"
 import { parseRegulatoryArtifact } from "./parser-bridge.js"
 
 const fixtures = new URL("./fixtures/", import.meta.url)
+
 const source = z
   .array(z.object({ fixture: z.string(), sourceUnit: acquisitionUnitSchema, fixtureHash: z.string() }))
   .parse(JSON.parse(await readFile(new URL("provenance.json", fixtures), "utf8")))
   .find((row) => row.fixture === "fr-2024-01-02-excerpt.xml")
+
 invariant(source, "missing_fr_fixture")
+
 const fixtureSource = source
+
 const metadata = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("fr-2024-01-02-metadata.json", fixtures), "utf8"))
 ).results
+
 const directory = await mkdtemp(join(tmpdir(), "rostra-fr-reconciliation-"))
+
 async function loadFixture() {
   const result = await parseRegulatoryArtifact({
     unit: fixtureSource.sourceUnit,
@@ -29,12 +35,15 @@ async function loadFixture() {
     path: fileURLToPath(new URL(fixtureSource.fixture, fixtures)),
     outputRoot: directory
   })
+
   const records: z.infer<typeof regulatoryRecordSchema>[] = []
+
   for (const shard of result.summary.shards) {
     for (const line of (await readFile(join(result.directory, shard.file), "utf8")).trimEnd().split("\n")) {
       records.push(regulatoryRecordSchema.parse(JSON.parse(line)))
     }
   }
+
   return {
     unit: fixtureSource.sourceUnit,
     summary: result.summary,
@@ -43,10 +52,13 @@ async function loadFixture() {
     metadataManifestId: digest("synthetic selection of retained source metadata for three XML excerpts")
   }
 }
+
 let fixture: Awaited<ReturnType<typeof loadFixture>>
+
 beforeAll(async () => {
   fixture = await loadFixture()
 })
+
 afterAll(async () => {
   await rm(directory, { recursive: true, force: true })
 })
@@ -73,11 +85,13 @@ describe("Federal Register text/metadata union", () => {
   })
   it("records presidential documents as explicit exclusions, matching the XML source count", () => {
     const presidents = metadata.filter((row) => row.type === "Presidential Document")
+
     const report = reconcileFrIssue({
       ...fixture,
       metadata: [...fixture.metadata, ...presidents],
       summary: { ...fixture.summary, sourceTagCounts: { ...fixture.summary.sourceTagCounts, PRESDOCU: 2 } }
     })
+
     expect(report.outsideScope).toHaveLength(2)
     expect(report.metadataComplete).toBe(true)
     expect(reconcileFrIssue({ ...fixture, metadata: [...fixture.metadata, ...presidents] }).gaps).toContainEqual({
@@ -96,10 +110,12 @@ describe("Federal Register text/metadata union", () => {
       documentNumber: first.document_number,
       reason: "ambiguous_metadata_match"
     })
+
     const extra = metadata.find(
       (row) =>
         row.type !== "Presidential Document" && !fixture.metadata.some((r) => r.document_number === row.document_number)
     )
+
     invariant(extra, "missing_extra")
     expect(reconcileFrIssue({ ...fixture, metadata: [...fixture.metadata, extra] }).gaps).toContainEqual({
       documentNumber: extra.document_number,
@@ -121,12 +137,14 @@ describe("Federal Register text/metadata union", () => {
   it("resolves an uncategorized publisher classification from the corresponding GovInfo XML record", () => {
     const first = fixture.metadata[0]
     invariant(first, "missing_fixture")
+
     const report = reconcileFrIssue({
       ...fixture,
       metadata: fixture.metadata.map((row) =>
         row.document_number === first.document_number ? { ...row, type: "Uncategorized Document" } : row
       )
     })
+
     expect(report.matches).toContainEqual(
       expect.objectContaining({
         documentNumber: first.document_number,
@@ -141,6 +159,7 @@ describe("Federal Register text/metadata union", () => {
       ...fixture,
       metadata: fixture.metadata.map((row) => ({ ...row, pdf_url: null }))
     })
+
     expect(report).toMatchObject({ metadataComplete: true, artifactsComplete: false, listedPdfsNotAcquired: 0 })
     expect(report.matches.every((row) => row.pdfStatus === "not_listed")).toBe(true)
   })

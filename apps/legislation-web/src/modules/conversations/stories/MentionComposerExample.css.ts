@@ -7,5 +7,6 @@ export const stage = style({
   padding: "24px 16px",
   background: "var(--background)"
 })
+
 export const workspace = style({ width: "100%", maxWidth: 720, marginInline: "auto" })
 export const sent = style({ marginBottom: 24, fontSize: 16, overflowWrap: "anywhere" })

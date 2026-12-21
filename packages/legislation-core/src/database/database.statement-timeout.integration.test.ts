@@ -10,6 +10,7 @@ const pools = new Set<pg.Pool>()
 
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/legislation_core_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("LEGISLATION_CORE_TEST_DATABASE_URL must target a local disposable legislation_core_test database")
   }
@@ -24,6 +25,7 @@ describePostgres("PostgreSQL statement deadlines", () => {
   it("cancels timed-out work at PostgreSQL and leaves no active statement behind", async () => {
     assert(databaseUrl)
     const applicationName = `legislation-statement-timeout-${randomUUID()}`
+
     const { pool } = createDatabase(
       {
         connectionTimeoutMs: 10_000,
@@ -33,10 +35,12 @@ describePostgres("PostgreSQL statement deadlines", () => {
       },
       { statementTimeoutMs: 1_000 }
     )
+
     const observer = new pg.Pool({
       connectionString: databaseUrlWithApplicationName(databaseUrl, `${applicationName}-observer`),
       max: 1
     })
+
     pools.add(pool)
     pools.add(observer)
 
@@ -57,5 +61,6 @@ describePostgres("PostgreSQL statement deadlines", () => {
 function databaseUrlWithApplicationName(value: string, applicationName: string): string {
   const url = new URL(value)
   url.searchParams.set("application_name", applicationName)
+
   return url.toString()
 }

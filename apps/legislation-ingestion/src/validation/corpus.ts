@@ -49,6 +49,7 @@ const entityQualityQueries = {
 } as const
 
 const EMBEDDING_INTEGRITY_PAGE_SIZE = 1_000
+
 const embeddingIntegrityMetricNames = new Set([
   "missingAmendmentEmbeddings",
   "missingBillEmbeddings",
@@ -94,11 +95,13 @@ export function countEmbeddingIntegrity(
       if (!needsEmbeddingRefresh(record.inputHash, record, route)) {
         return counts
       }
+
       if (record.embedding === null) {
         counts.missing += 1
       } else {
         counts.stale += 1
       }
+
       return counts
     },
     { missing: 0, stale: 0 }
@@ -107,20 +110,24 @@ export function countEmbeddingIntegrity(
 
 export async function validateCorpus(database: LegislationDatabase): Promise<CorpusValidationReport> {
   const metrics: Record<string, number> = {}
+
   for (const [name, query] of Object.entries(validationQueries)) {
     const result = await database.execute<{ count: number }>(query)
     metrics[name] = result.rows[0]?.count ?? 0
   }
+
   for (const [name, query] of Object.entries(entityQualityQueries)) {
     const result = await database.execute<{ count: number }>(query)
     metrics[name] = result.rows[0]?.count ?? 0
   }
+
   const amendmentEmbeddingIntegrity = await scanEmbeddingIntegrity(
     database,
     loadAmendmentEmbeddingRows,
     (row) => ({ ...row, inputHash: amendmentEmbeddingInputHash(row) }),
     embeddingRouteFor("structured-amendment")
   )
+
   const billEmbeddingIntegrity = await scanEmbeddingIntegrity(
     database,
     loadBillEmbeddingRows,
@@ -130,18 +137,21 @@ export async function validateCorpus(database: LegislationDatabase): Promise<Cor
     }),
     embeddingRouteFor("bill")
   )
+
   const documentSectionEmbeddingIntegrity = await scanEmbeddingIntegrity(
     database,
     loadDocumentSectionEmbeddingRows,
     (row) => ({ ...row, inputHash: sectionEmbeddingInputHash(row) }),
     embeddingRouteFor("document-section")
   )
+
   const supportingMaterialSectionEmbeddingIntegrity = await scanEmbeddingIntegrity(
     database,
     loadSupportingMaterialSectionEmbeddingRows,
     (row) => ({ ...row, inputHash: materialSectionEmbeddingInputHash(row) }),
     embeddingRouteFor("supporting-material-section")
   )
+
   Object.assign(metrics, {
     missingAmendmentEmbeddings: amendmentEmbeddingIntegrity.missing,
     missingBillEmbeddings: billEmbeddingIntegrity.missing,
@@ -152,6 +162,7 @@ export async function validateCorpus(database: LegislationDatabase): Promise<Cor
     staleDocumentSectionEmbeddings: documentSectionEmbeddingIntegrity.stale,
     staleSupportingMaterialSectionEmbeddings: supportingMaterialSectionEmbeddingIntegrity.stale
   })
+
   const completion = await database.execute<{
     amendments: number
     documents: number
@@ -172,7 +183,9 @@ export async function validateCorpus(database: LegislationDatabase): Promise<Cor
       (select count(*)::int from legislation.document_sections) as sections,
       (select count(*)::int from legislation.document_section_embeddings) as embedded_sections
   `)
+
   const row = completion.rows[0]
+
   if (row !== undefined) {
     Object.assign(metrics, {
       amendments: row.amendments,
@@ -185,16 +198,20 @@ export async function validateCorpus(database: LegislationDatabase): Promise<Cor
       totalBills: row.total_bills
     })
   }
+
   const unresolvedRelations = await database.execute<{ count: number }>(sql`
     select count(*)::int as count
     from legislation.bill_relations relation
     left join legislation.bills related on related.id = relation.related_bill_id
     where related.id is null
   `)
+
   metrics.unresolvedRelations = unresolvedRelations.rows[0]?.count ?? 0
+
   const criticalIssues = Object.entries(metrics)
     .filter(([name]) => name in validationQueries || embeddingIntegrityMetricNames.has(name))
     .reduce((total, [, count]) => total + count, 0)
+
   return { checkedAt: new Date().toISOString(), criticalIssues, metrics, valid: criticalIssues === 0 }
 }
 
@@ -206,18 +223,23 @@ async function scanEmbeddingIntegrity<Row extends Readonly<{ id: string }>>(
 ): Promise<EmbeddingIntegrityCounts> {
   const counts: EmbeddingIntegrityCounts = { missing: 0, stale: 0 }
   let afterId = ""
+
   while (true) {
     const rows = await load(database, afterId)
     const pageCounts = countEmbeddingIntegrity(rows.map(toFreshnessState), route)
     counts.missing += pageCounts.missing
     counts.stale += pageCounts.stale
+
     if (rows.length < EMBEDDING_INTEGRITY_PAGE_SIZE) {
       return counts
     }
+
     const lastRow = rows.at(-1)
+
     if (lastRow === undefined) {
       return counts
     }
+
     afterId = lastRow.id
   }
 }
@@ -227,6 +249,7 @@ async function loadAmendmentEmbeddingRows(
   afterId: string
 ): Promise<AmendmentEmbeddingRow[]> {
   const route = embeddingRouteFor("structured-amendment")
+
   const result = await database.execute<AmendmentEmbeddingRow>(sql`
     select
       source.id,
@@ -246,11 +269,13 @@ async function loadAmendmentEmbeddingRows(
     order by source.id
     limit ${EMBEDDING_INTEGRITY_PAGE_SIZE}
   `)
+
   return result.rows
 }
 
 async function loadBillEmbeddingRows(database: LegislationDatabase, afterId: string): Promise<BillEmbeddingRow[]> {
   const route = embeddingRouteFor("bill")
+
   const result = await database.execute<BillEmbeddingRow>(sql`
     select
       source.id,
@@ -270,6 +295,7 @@ async function loadBillEmbeddingRows(database: LegislationDatabase, afterId: str
     order by source.id
     limit ${EMBEDDING_INTEGRITY_PAGE_SIZE}
   `)
+
   return result.rows
 }
 
@@ -278,6 +304,7 @@ async function loadDocumentSectionEmbeddingRows(
   afterId: string
 ): Promise<SectionEmbeddingRow[]> {
   const route = embeddingRouteFor("document-section")
+
   const result = await database.execute<SectionEmbeddingRow>(sql`
     select
       source.id,
@@ -296,6 +323,7 @@ async function loadDocumentSectionEmbeddingRows(
     order by source.id
     limit ${EMBEDDING_INTEGRITY_PAGE_SIZE}
   `)
+
   return result.rows
 }
 
@@ -304,6 +332,7 @@ async function loadSupportingMaterialSectionEmbeddingRows(
   afterId: string
 ): Promise<SectionEmbeddingRow[]> {
   const route = embeddingRouteFor("supporting-material-section")
+
   const result = await database.execute<SectionEmbeddingRow>(sql`
     select
       source.id,
@@ -322,5 +351,6 @@ async function loadSupportingMaterialSectionEmbeddingRows(
     order by source.id
     limit ${EMBEDDING_INTEGRITY_PAGE_SIZE}
   `)
+
   return result.rows
 }

@@ -21,6 +21,7 @@ it("preserves reviewed leave and ranking information only for validated edition 
     sourceUrl: new URL("https://www.govinfo.gov/"),
     textUrl: new URL("https://www.govinfo.gov/")
   }
+
   const member = { name: "Julian C. Dixon, 1", state: "CA", chamber: "lower" as const }
   const validated = new Map([[member, "person:congress:d000373"]])
   expect(reviewedGovInfoAnnotations(directory, validated).get(member)).toEqual({
@@ -61,6 +62,7 @@ function fixture() {
       members: [{ name: "Jerry Nadler", state: "NY", chamber: "lower" }]
     }
   ]
+
   const directory: GovInfoDirectoryPackage = {
     congress: 113,
     packageId: "CDIR-2014-02-18",
@@ -69,6 +71,7 @@ function fixture() {
     sourceUrl: new URL("https://www.govinfo.gov/app/details/CDIR-2014-02-18"),
     textUrl: new URL("https://www.govinfo.gov/content/pkg/CDIR-2014-02-18/text/CDIR-2014-02-18.txt")
   }
+
   const catalog: GovInfoPersonCatalog = {
     people: [
       { id: "person:congress:h001066", name: "Horsford, Steven", givenName: "Steven", familyName: "Horsford" },
@@ -92,6 +95,7 @@ function fixture() {
       }
     ]
   }
+
   const review: Parameters<typeof validateGovInfoIdentityReview>[0] = {
     packageId: directory.packageId,
     congress: 113,
@@ -124,6 +128,7 @@ function fixture() {
       }
     ]
   }
+
   return { records, directory, catalog, review }
 }
 
@@ -144,12 +149,14 @@ describe("offline-reviewed GovInfo identity validation", () => {
   ])("validates the exact reviewed %s cells", (printedName) => {
     const manifest = committeeIdentityReviews.find((review) => review.packageId === "CDIR-1999-06-15")!
     const identity = manifest.identities.find((candidate) => candidate.printedName === printedName)!
+
     const records: GovInfoCommitteeRecord[] = identity.contexts.map((context) => ({
       ...context,
       chamber: identity.chamber,
       classification: context.parentName === undefined ? "committee" : "subcommittee",
       members: [{ name: printedName, state: identity.state, chamber: identity.chamber }]
     }))
+
     if (identity.corroboration) {
       records.push({
         name: "Armed Services",
@@ -158,12 +165,14 @@ describe("offline-reviewed GovInfo identity validation", () => {
         members: [{ name: identity.corroboration.name, state: identity.state, chamber: "lower" }]
       })
     }
+
     const directory = {
       ...fixture().directory,
       packageId: manifest.packageId,
       congress: 106,
       issuedAt: new Date("1999-06-15")
     }
+
     const catalog: GovInfoPersonCatalog = {
       aliases: [],
       people: [
@@ -184,6 +193,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         }
       ]
     }
+
     const review = {
       ...manifest,
       identities: [identity],
@@ -191,6 +201,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
       entries: records.length,
       fingerprint: digest(records)
     }
+
     expect([...validateGovInfoIdentityReview(review, records, directory, catalog).values()]).toEqual(
       identity.contexts.map(() => identity.personId)
     )
@@ -203,6 +214,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
   it("accepts only reviewed name-and-state contradictions under the same corroborated parent", () => {
     const manifest = committeeIdentityReviews.find((review) => review.packageId === "CDIR-1999-06-15")!
     const identity = manifest.identities.find((candidate) => candidate.printedName === "Kent Cochran")!
+
     const records: GovInfoCommitteeRecord[] = [
       {
         name: "Agriculture, Nutrition and Forestry",
@@ -217,12 +229,14 @@ describe("offline-reviewed GovInfo identity validation", () => {
         members: [{ name: "Kent Cochran", state: "ND", chamber: "upper" as const }]
       }))
     ]
+
     const directory = {
       ...fixture().directory,
       packageId: manifest.packageId,
       congress: 106,
       issuedAt: new Date("1999-06-15")
     }
+
     const catalog: GovInfoPersonCatalog = {
       aliases: [],
       people: [
@@ -243,6 +257,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         }
       ]
     }
+
     const review = { ...manifest, identities: [identity], organizations: 3, entries: 3, fingerprint: digest(records) }
     const before = JSON.stringify(records)
     expect([...validateGovInfoIdentityReview(review, records, directory, catalog).values()]).toEqual([
@@ -250,6 +265,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
       identity.personId
     ])
     expect(JSON.stringify(records)).toBe(before)
+
     for (const contexts of [
       [],
       [{ name: identity.contexts[0]!.name }],
@@ -264,6 +280,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         ).size
       ).toBe(0)
     }
+
     records[0]!.members[0]!.name = "Kent Conrad"
     expect(
       validateGovInfoIdentityReview({ ...review, fingerprint: digest(records) }, records, directory, catalog).size
@@ -271,14 +288,17 @@ describe("offline-reviewed GovInfo identity validation", () => {
   })
   it("rejects a different unique strict identity and never uses reviews for ambiguous strict matches", () => {
     const f = fixture()
+
     const spy = vi
       .spyOn(reviewedIdentityModule, "reviewedGovInfoIdentities")
       .mockReturnValue(new Map([[f.records[0]!.members[0]!, "person:congress:h001066"]]))
+
     try {
       const alias = { name: "Steven A. Horsford", personId: "person:congress:n000002" }
       expect(() =>
         normalizeGovInfoCommitteeDirectory(f.records, f.directory, { ...f.catalog, aliases: [alias] }, new Date())
       ).toThrow("strict identity conflicts")
+
       const ambiguous = normalizeGovInfoCommitteeDirectory(
         f.records,
         f.directory,
@@ -288,6 +308,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         },
         new Date()
       )
+
       expect(ambiguous.unmatched.filter((member) => member.name === "Steven A. Horsford")).toHaveLength(2)
     } finally {
       spy.mockRestore()
@@ -316,8 +337,10 @@ describe("offline-reviewed GovInfo identity validation", () => {
         members: [{ name: "John W. Warner", chamber: "upper", state: "VA" }]
       }
     ]
+
     const f = fixture()
     const directory = { ...f.directory, congress: 108, packageId: "CDIR-2003-07-11", issuedAt: new Date("2003-07-11") }
+
     const catalog: GovInfoPersonCatalog = {
       people: [{ id: "person:congress:w000154", name: "Warner, John", givenName: "JOHN", familyName: "WARNER" }],
       aliases: [],
@@ -331,6 +354,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         }
       ]
     }
+
     const identity = {
       printedName: "John W. Warner",
       state: "MO",
@@ -349,6 +373,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         contexts: [{ name: "Environment and Public Works" }]
       }
     } satisfies Parameters<typeof validateGovInfoIdentityReview>[0]["identities"][number]
+
     const review = {
       packageId: directory.packageId,
       congress: 108,
@@ -357,9 +382,11 @@ describe("offline-reviewed GovInfo identity validation", () => {
       entries: 3,
       identities: [identity]
     }
+
     expect([...validateGovInfoIdentityReview(review, records, directory, catalog).keys()]).toEqual([
       records[1]!.members[0]
     ])
+
     for (const altered of [
       { ...identity, canonicalState: undefined },
       { ...identity, canonicalState: "MO" },
@@ -372,6 +399,7 @@ describe("offline-reviewed GovInfo identity validation", () => {
         validateGovInfoIdentityReview({ ...review, identities: [altered] }, records, directory, catalog).size
       ).toBe(0)
     }
+
     records[0]!.members[0]!.state = "MO"
     expect(
       validateGovInfoIdentityReview({ ...review, fingerprint: digest(records) }, records, directory, catalog).size
@@ -409,24 +437,31 @@ describe("offline-reviewed GovInfo identity validation", () => {
     "rejects incorrect %s",
     (change) => {
       const f = fixture()
+
       if (change === "digest") {
         f.review.fingerprint = "0".repeat(64)
       }
+
       if (change === "package") {
         f.directory.packageId = "CDIR-2014-02-19"
       }
+
       if (change === "congress") {
         f.directory.congress = 114
       }
+
       if (change === "issueDate") {
         f.directory.issuedAt = new Date("2014-03-01")
       }
+
       if (change === "organizationCount") {
         f.review.organizations++
       }
+
       if (change === "entryCount") {
         f.review.entries++
       }
+
       expect(validateGovInfoIdentityReview(f.review, f.records, f.directory, f.catalog).size).toBe(0)
     }
   )
@@ -437,33 +472,43 @@ describe("offline-reviewed GovInfo identity validation", () => {
       const f = fixture()
       const people = f.catalog.people.map((person) => ({ ...person }))
       const terms = f.catalog.terms.map((term) => ({ ...term }))
+
       if (change === "name") {
         people[0]!.name = "Changed, Steven"
       }
+
       if (change === "given") {
         people[0]!.givenName = "Stephen"
       }
+
       if (change === "family") {
         people[0]!.familyName = "Other"
       }
+
       if (change === "missing") {
         people.shift()
       }
+
       if (change === "wrongTerm") {
         terms[0]!.sourceId = "114:lower:2015:2017"
       }
+
       if (change === "futureTerm") {
         terms[0]!.sourceId = "113:lower:2015:2017"
       }
+
       if (change === "expiredTerm") {
         terms[0]!.sourceId = "113:lower:2011:2013"
       }
+
       if (change === "district") {
         terms[0]!.district = "3"
       }
+
       if (change === "chamber") {
         terms[0]!.chamber = "upper"
       }
+
       expect(
         validateGovInfoIdentityReview(f.review, f.records, f.directory, { ...f.catalog, people, terms }).size
       ).toBe(0)
@@ -474,27 +519,35 @@ describe("offline-reviewed GovInfo identity validation", () => {
     "rejects inconsistent %s even if a manifest fingerprint were updated",
     (change) => {
       const f = fixture()
+
       if (change === "state") {
         f.records[1]!.members[0]!.state = "NY"
       }
+
       if (change === "chamber") {
         f.records[1]!.members[0]!.chamber = "upper"
       }
+
       if (change === "parent") {
         f.records[1]!.parentName = "Other"
       }
+
       if (change === "classification") {
         f.records[1]!.classification = "committee"
       }
+
       if (change === "count") {
         f.records[1]!.members[0]!.name = "Steven Horsford"
       }
+
       if (change === "corroborator") {
         f.records[2]!.members[0]!.state = "NV"
       }
+
       if (change === "duplicate") {
         f.records[1]!.name = "Homeland Security"
       }
+
       f.review.fingerprint = digest(f.records)
       expect(validateGovInfoIdentityReview(f.review, f.records, f.directory, f.catalog).size).toBe(0)
     }

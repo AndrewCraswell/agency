@@ -8,9 +8,11 @@ let failures = 0
 export function observeTool<T>(name: string, execute: (span: Span) => Promise<T>): Promise<T> {
   diagnosticBreadcrumb("research.tool_started", { tool_name: name })
   const active = getActiveSpan()
+
   if (active && spanToJSON(active).data?.["gen_ai.tool.name"] === name) {
     return execute(active)
   }
+
   return startSpan({ name: "research.tool", op: "gen_ai.execute_tool", attributes: { tool_name: name } }, execute)
 }
 
@@ -32,6 +34,7 @@ export function recordToolMeasurement(
       },
       {}
     )
+
     span.setAttributes(data)
     span.setStatus({ code: measurement.outcome === "success" ? 1 : 2 })
     diagnosticBreadcrumb("research.tool_finished", data)

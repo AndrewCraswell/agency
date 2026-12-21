@@ -8,12 +8,14 @@ import type { LegislationConfig } from "../config/config.js"
 export function createTelemetry(config: LegislationConfig): Telemetry {
   const publicKey = config.observability.langfusePublicKey
   const secretKey = config.observability.langfuseSecretKey
+
   if (publicKey === undefined || secretKey === undefined) {
     return {
       observe: async (_name, _metadata, operation) => operation(),
       shutdown: async () => undefined
     }
   }
+
   const processor = new LangfuseSpanProcessor({
     baseUrl: config.observability.langfuseBaseUrl,
     environment: config.environment,
@@ -22,8 +24,10 @@ export function createTelemetry(config: LegislationConfig): Telemetry {
     publicKey,
     secretKey
   })
+
   const sdk = new NodeSDK({ spanProcessors: [processor] })
   sdk.start()
+
   return {
     observe: async (name, metadata, operation) =>
       startActiveObservation(
@@ -34,9 +38,11 @@ export function createTelemetry(config: LegislationConfig): Telemetry {
               Object.entries(metadata).map(([key, value]) => [key, sanitizeTelemetry(value, key)])
             )
           })
+
           try {
             const result = await operation()
             observation.update({ output: { resultCount: resultCount(result), status: "succeeded" } })
+
             return result
           } catch (error) {
             observation.update({
@@ -53,6 +59,9 @@ export function createTelemetry(config: LegislationConfig): Telemetry {
 }
 
 function resultCount(value: unknown): number | undefined {
-  if (typeof value !== "object" || value === null || !("items" in value)) return undefined
+  if (typeof value !== "object" || value === null || !("items" in value)) {
+    return undefined
+  }
+
   return Array.isArray(value.items) ? value.items.length : undefined
 }

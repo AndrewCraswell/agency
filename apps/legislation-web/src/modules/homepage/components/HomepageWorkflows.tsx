@@ -11,6 +11,7 @@ import * as styles from "./HomepageWorkflows.css"
 
 const comparisonUrl = "https://leginfo.legislature.ca.gov/faces/billVersionsCompareClient.xhtml?bill_id=202320240AB2652"
 const historyUrl = "https://leginfo.legislature.ca.gov/faces/billHistoryClient.xhtml?bill_id=202320240AB2652"
+
 const updates = [
   {
     id: "committee",
@@ -29,6 +30,7 @@ const updates = [
     href: comparisonUrl
   }
 ]
+
 const findings = [
   "AB 2652 would establish a working group on artificial intelligence in public schools.",
   "The Superintendent would convene the group in consultation with the State Board of Education."

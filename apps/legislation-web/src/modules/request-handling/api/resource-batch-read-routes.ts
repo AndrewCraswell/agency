@@ -50,6 +50,7 @@ type BatchItemError = Readonly<{
 export function createResourceBatchReadApiHandler(repository: ResourceBatchReadRepository): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/resources/batch") {
       return false
     }
@@ -71,9 +72,11 @@ export function createResourceBatchReadApiHandler(repository: ResourceBatchReadR
           warnings: []
         }
       })
+
       return true
     } catch (error) {
       sendApiError(request, response, error)
+
       return true
     }
   }
@@ -85,9 +88,11 @@ async function resolveItem(
 ): Promise<BatchItem> {
   try {
     const resource = await repository.getResource(item)
+
     if (!matchesRequestedResource(resource, item)) {
       throw new LegislationError("dependency_unavailable", "Canonical resource did not match the requested item")
     }
+
     return { data: resource, id: item.id, status: "ok" }
   } catch (error) {
     return { error: toBatchItemError(error), id: item.id, status: "error" }
@@ -99,10 +104,12 @@ function toBatchItemError(error: unknown): BatchItemError {
     if (error.category === "not_found" || error.category === "forbidden") {
       return { category: error.category, message: error.message, retryable: false }
     }
+
     if (error.category === "dependency_unavailable") {
       return { category: error.category, message: error.message, retryable: true }
     }
   }
+
   return {
     category: "dependency_unavailable",
     message: "The canonical resource is currently unavailable",
@@ -114,21 +121,28 @@ function parseRequestItems(body: JsonRecord): ResourceBatchRequestItem[] {
   if (!hasExactKeys(body, ["items"])) {
     throw new LegislationError("invalid_request", "Request body must contain only an items property")
   }
+
   const value = body.items
+
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_BATCH_ITEMS) {
     throw new LegislationError("invalid_request", `items must contain between 1 and ${MAX_BATCH_ITEMS} resources`)
   }
+
   return value.map((item, index) => parseRequestItem(item, index))
 }
 
 function deduplicateRequestItems(items: readonly ResourceBatchRequestItem[]): ResourceBatchRequestItem[] {
   const seen = new Set<string>()
+
   return items.filter((item) => {
     const key = `${item.type}\u0000${item.id}`
+
     if (seen.has(key)) {
       return false
     }
+
     seen.add(key)
+
     return true
   })
 }
@@ -137,19 +151,24 @@ function parseRequestItem(value: unknown, index: number): ResourceBatchRequestIt
   if (!isRecord(value) || !hasExactKeys(value, ["type", "id"])) {
     throw new LegislationError("invalid_request", `items[${index}] must contain only type and id`)
   }
+
   if (!isResourceType(value.type)) {
     throw new LegislationError("invalid_request", `items[${index}].type is not supported`)
   }
+
   if (typeof value.id !== "string") {
     throw new LegislationError("invalid_request", `items[${index}].id must be a string`)
   }
+
   const id = value.id.trim()
+
   if (id.length < 1 || id.length > MAX_RESOURCE_ID_LENGTH) {
     throw new LegislationError(
       "invalid_request",
       `items[${index}].id must be between 1 and ${MAX_RESOURCE_ID_LENGTH} characters`
     )
   }
+
   return { id, type: value.type }
 }
 
@@ -157,6 +176,7 @@ function matchesRequestedResource(value: unknown, item: ResourceBatchRequestItem
   if (!isRecord(value) || typeof value.id !== "string" || value.id !== item.id) {
     return false
   }
+
   return isCanonicalResourceType(value.type) && value.type === item.type
 }
 
@@ -174,5 +194,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value)
+
   return actual.length === expected.length && expected.every((key) => actual.includes(key))
 }

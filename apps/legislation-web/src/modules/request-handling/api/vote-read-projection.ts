@@ -47,6 +47,7 @@ export function projectVote(vote: VoteRead, apiBaseUrl: string): VoteSummary {
 
 function voteInput(vote: VoteRead) {
   const { date, heldAt } = voteOccurrence(vote)
+
   return {
     billId: vote.billId,
     classification: vote.classification,
@@ -74,6 +75,7 @@ function voteInput(vote: VoteRead) {
 
 export function projectVotePosition(value: VotePositionRead, apiBaseUrl: string): VotePosition {
   const p = value.position
+
   return {
     canonicalUrl: new URL(
       `/api/votes/${encodeURIComponent(value.vote.id)}#${encodeURIComponent(p.sourceIdentity)}`,
@@ -95,6 +97,7 @@ function projectPerson(person: NonNullable<VotePositionRead["person"]>, apiBaseU
   if (!person.provenanceComplete || person.jurisdictionId === null || person.isActive === null) {
     fail("Vote position person canonical provenance is incomplete")
   }
+
   return projectPersonSummary(
     {
       familyName: person.familyName,
@@ -177,6 +180,7 @@ function storedVoteResult(value: string | null): VoteResult {
   if (value === "passed" || value === "failed" || value === "other") {
     return value
   }
+
   return fail("Vote result is incomplete")
 }
 
@@ -184,6 +188,7 @@ function requiredText(value: string | null, name: string): string {
   if (value === null || !value.trim()) {
     fail(`${name} is incomplete`)
   }
+
   return value
 }
 
@@ -191,6 +196,7 @@ function requiredDate(value: Date | null, name: string): Date {
   if (!(value instanceof Date) || Number.isNaN(value.valueOf())) {
     fail(`${name} is incomplete`)
   }
+
   return value
 }
 
@@ -198,6 +204,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     fail(`${name} is incomplete`)
   }
+
   return value
 }
 
@@ -205,6 +212,7 @@ function count(value: number | null, name: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
     fail(`Vote ${name} count is incomplete`)
   }
+
   return value
 }
 

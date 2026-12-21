@@ -8,6 +8,7 @@ import { z } from "zod"
 
 const execute = promisify(execFile)
 export const frPdfValidationContract = "fr-pdf-parse-2026-09-14"
+
 export const frPdfInspectionSchema = z.strictObject({
   contract: z.literal(frPdfValidationContract),
   artifactHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -26,6 +27,7 @@ export function containsFrDocumentNumber(text: string, documentNumber: string) {
   const normalizedText = text.replaceAll(/[\u2010-\u2015]/g, "-").toUpperCase()
   const normalizedNumber = documentNumber.replaceAll(/[\u2010-\u2015]/g, "-").toUpperCase()
   const pattern = normalizedNumber.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("-", "\\s*-\\s*")
+
   return new RegExp(`(?<![0-9A-Z-])${pattern}(?![0-9A-Z-])`).test(normalizedText)
 }
 
@@ -44,6 +46,7 @@ export async function inspectFrPdf(path: string, documentNumber: string) {
     Path2D: { configurable: true, value: Path2D, writable: true }
   })
   const { getDocument, version } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+
   const loading = getDocument({
     data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
     stopAtErrors: true,
@@ -54,12 +57,14 @@ export async function inspectFrPdf(path: string, documentNumber: string) {
       new URL("standard_fonts/", import.meta.resolve("pdfjs-dist/package.json"))
     ).replaceAll("\\", "/")
   })
+
   try {
     const document = await loading.promise
     invariant(document.numPages >= 1 && document.numPages <= 5000, "fr_pdf_validation_page_limit")
     const texts: string[] = []
     const emptyTextPages: number[] = []
     let characters = 0
+
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number)
       const content = await page.getTextContent()
@@ -68,12 +73,16 @@ export async function inspectFrPdf(path: string, documentNumber: string) {
       characters += text.length
       invariant(characters <= 256 * 1024 * 1024, "fr_pdf_validation_text_limit")
       texts.push(text)
+
       if (text.trim().length === 0) {
         emptyTextPages.push(number)
       }
+
       page.cleanup()
     }
+
     const text = texts.join("\n")
+
     return frPdfInspectionSchema.parse({
       contract: frPdfValidationContract,
       artifactHash,
@@ -95,6 +104,7 @@ export async function inspectFrPdf(path: string, documentNumber: string) {
 /** Hard process timeout and heap ceiling keep malformed local artifacts out of the orchestration process. */
 export async function validateFrPdfInWorker(path: string, documentNumber: string) {
   const worker = fileURLToPath(new URL("./workers/inspect-fr-pdf.ts", import.meta.url))
+
   const result = await execute(
     process.execPath,
     ["--max-old-space-size=1536", "--import", "tsx", worker, path, documentNumber],
@@ -109,6 +119,7 @@ export async function validateFrPdfInWorker(path: string, documentNumber: string
       )
     }
   )
+
   return frPdfInspectionSchema.parse(JSON.parse(result.stdout))
 }
 
@@ -125,5 +136,6 @@ export function validateFrPdfEvidence(input: {
   )
   invariant(inspection.pages === input.expectedPages, "fr_pdf_publisher_page_count_mismatch")
   invariant(inspection.documentNumberFound, "fr_pdf_document_identity_unconfirmed")
+
   return inspection
 }

@@ -16,9 +16,11 @@ function explicitAlaskaOutcome(motion: string) {
   if (/\b(?:FAILED|NOT ADOPTED)\b/.test(motion)) {
     return "fail"
   }
+
   if (/\b(?:PASSED|ADOPTED)\b/.test(motion)) {
     return "pass"
   }
+
   return "unknown"
 }
 
@@ -26,6 +28,7 @@ function explicitAlaskaOutcome(motion: string) {
 export function normalizeNcScraperEvents(records: readonly unknown[], retrievedAt: Date) {
   z.date().parse(retrievedAt)
   const seen = new Set<string>()
+
   return records.map((input) => {
     const record = z
       .object({
@@ -37,12 +40,16 @@ export function normalizeNcScraperEvents(records: readonly unknown[], retrievedA
       })
       .passthrough()
       .parse(input)
+
     const prefix = `https://www.ncleg.gov/Committees/NoticeDocument/${record.upstream_id}/`
     const notice = record.sources.find((entry) => entry.url.startsWith(prefix))
+
     if (!notice || seen.has(record.upstream_id)) {
       throw new Error("Missing or duplicate NC meeting notice identity")
     }
+
     seen.add(record.upstream_id)
+
     const snapshot = normalizeOpenStatesEvent(
       {
         ...record,
@@ -55,6 +62,7 @@ export function normalizeNcScraperEvents(records: readonly unknown[], retrievedA
       },
       { jurisdictionCode: "nc", retrievedAt }
     )
+
     snapshot.event.sourceId = record.upstream_id
     snapshot.event.upstreamIds = { ncNoticeDocument: record.upstream_id }
     snapshot.event.sessionRelationsComplete = false
@@ -62,6 +70,7 @@ export function normalizeNcScraperEvents(records: readonly unknown[], retrievedA
     const organizationReferences = Object.keys(northCarolinaCommitteeIdentifiers(record.sources))
     snapshot.event.organizationRelationsComplete = organizationReferences.length === 1
     snapshot.organizationReferences = organizationReferences.map((reference) => [reference])
+
     return snapshot
   })
 }
@@ -77,13 +86,17 @@ export async function prepareArchivedNcScraperEvents(input: {
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.approvedBuildInputsSha256)
+
   z.date().parse(input.retrievedAt)
   const archive = await readArchivedScraperAttempt(input.store, input.manifestPath)
   const { attempt, records } = archive
+
   if (attempt.build_inputs_sha256 !== approved) {
     throw new Error("Scraper build is not approved for corrected meeting facts")
   }
+
   assertSuccessfulScraperAttempt(attempt)
+
   if (
     attempt.request.jurisdiction !== "nc" ||
     attempt.request.domain !== "events" ||
@@ -93,9 +106,11 @@ export async function prepareArchivedNcScraperEvents(input: {
   ) {
     throw new Error("Scraper attempt is not a completed North Carolina event extraction")
   }
+
   const eventRecords = records
     .filter((record) => record.path.startsWith("_data/nc/event_"))
     .map((record) => record.value)
+
   return {
     status: "prepared" as const,
     canonicalWrites: false as const,
@@ -115,6 +130,7 @@ export async function prepareArchivedNcScraperEvents(input: {
 const source = z.object({ url: z.url({ protocol: /^https$/ }) })
 const personReference = z.string().regex(/^ocd-person\/[a-f0-9-]{36}$/)
 const position = z.object({ voter_name: z.string().min(1), voter_id: z.string().optional(), option: z.string().min(1) })
+
 const voteSchema = z
   .object({
     _id: z.string().min(1),
@@ -127,6 +143,7 @@ const voteSchema = z
     motion_classification: z.array(z.string())
   })
   .passthrough()
+
 const billSchema = z
   .object({
     _id: z.string().min(1),
@@ -180,6 +197,7 @@ export async function normalizeArchivedScraperBills(input: {
   retrievedAt: Date
 }) {
   const archive = await readArchivedScraperAttempt(input.store, input.manifestPath)
+
   return normalizeVerifiedArchive(archive, input.approvedBuildInputsSha256, input.retrievedAt)
 }
 
@@ -196,16 +214,21 @@ export async function prepareArchivedScraperBillBatch(input: {
 }) {
   z.date().parse(input.retrievedAt)
   const dispatch = await readScraperBillDispatch(input.store, input.dispatchPath, input.now)
+
   if (dispatch.planPath !== input.planPath || dispatch.batchId !== input.batchId) {
     throw new Error("Scraper dispatch does not match requested batch")
   }
+
   const plan = await readScraperBillPlan(input.store, input.planPath)
   const archive = await readArchivedScraperAttempt(input.store, input.manifestPath)
+
   if (archive.runId !== dispatch.runId) {
     throw new Error("Scraper archive does not match dispatched attempt")
   }
+
   assertScraperBillBatchScope(plan, input.batchId, archive.attempt.request)
   const rows = normalizeVerifiedArchive(archive, input.approvedBuildInputsSha256, input.retrievedAt)
+
   return {
     status: "prepared" as const,
     canonicalWrites: false as const,
@@ -233,11 +256,15 @@ function normalizeVerifiedArchive(
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(approvedBuildInputsSha256)
+
   const { attempt, records } = archive
+
   if (attempt.build_inputs_sha256 !== approved) {
     throw new Error("Scraper build is not approved for corrected vote clocks")
   }
+
   assertSuccessfulScraperAttempt(attempt)
+
   if (
     attempt.request.domain !== "bills" ||
     attempt.request.session !== scraperBillProfiles[attempt.request.jurisdiction].session ||
@@ -245,6 +272,7 @@ function normalizeVerifiedArchive(
   ) {
     throw new Error("Scraper attempt is not a completed bounded bill extraction")
   }
+
   return normalizeBills(
     {
       bills: records
@@ -267,9 +295,11 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
   const profile = scraperBillProfiles[jurisdiction]
   const session = profile.session
   const requested = z.array(z.string().regex(profile.identifier)).min(1).max(10).parse(input.requestedIds)
+
   if (new Set(requested).size !== requested.length || new Set(requested.map((id) => id[0])).size !== 1) {
     throw new Error("Invalid NC batch scope")
   }
+
   const bills = input.bills.map((record) =>
     billSchema
       .extend({
@@ -278,12 +308,16 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
       })
       .parse(record)
   )
+
   const votes = input.votes.map((record) => voteSchema.parse(record))
   const rawIds = new Set(bills.map((bill) => bill._id))
+
   if (rawIds.size !== bills.length || votes.some((vote) => !rawIds.has(vote.bill))) {
     throw new Error("Ambiguous or orphaned scraper relationship")
   }
+
   const emitted = bills.map((bill) => (isNc ? bill.identifier.replace(/(?:B|JR|R) /, "") : bill.identifier))
+
   if (
     new Set(emitted).size !== emitted.length ||
     emitted.length !== requested.length ||
@@ -291,10 +325,13 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
   ) {
     throw new Error("Incomplete or out-of-scope NC bill batch")
   }
+
   const seenVotes = new Set<string>()
+
   return bills.map((bill, index) => {
     const observations = bill.sponsorships.map((sponsor) => {
       const reference = sponsor.person_id
+
       // A lookup expression is evidence, not a resolved person. Canonicalize its
       // fields so JSON whitespace/key order cannot change the observation ID.
       const selector = reference?.startsWith("~")
@@ -302,12 +339,15 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
             .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
             .parse(JSON.parse(reference.slice(1)))
         : undefined
+
       const qualifiers = Object.entries(selector ?? {})
         .filter(([key]) => key !== "name")
         .sort(([left], [right]) => left.localeCompare(right))
+
       // Resolved IDs enrich an observation; they are not its identity. Name-only
       // selectors retain the ordinary name/classification observation key.
       const identity = [sponsor.name, sponsor.classification]
+
       return {
         ...sponsor,
         source_observation_id: JSON.stringify(
@@ -315,17 +355,23 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
         )
       }
     })
+
     const uniqueSponsors = new Map<string, (typeof observations)[number]>()
+
     for (const sponsor of observations) {
       const previous = uniqueSponsors.get(sponsor.source_observation_id)
+
       if (previous !== undefined && !isDeepStrictEqual(previous, sponsor)) {
         throw new Error("Ambiguous duplicate sponsor observation")
       }
+
       // Repeated identical publisher rows do not create another relationship.
       // The untouched retained archive remains the evidence for every occurrence.
       uniqueSponsors.set(sponsor.source_observation_id, sponsor)
     }
+
     const sponsorships = [...uniqueSponsors.values()]
+
     const official = isNc
       ? `https://www.ncleg.gov/BillLookUp/2025/${emitted[index]}`
       : isWa
@@ -333,14 +379,18 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           bill.identifier.split(" ")[1] +
           "&Year=2025&Initiative=false"
         : `https://www.akleg.gov/basis/Bill/Detail/34?Root=${emitted[index]}`
+
     if (!bill.sources.some((entry) => entry.url === official)) {
       throw new Error("NC bill source identity mismatch")
     }
+
     const washingtonFacts = new Map<string, ReturnType<typeof washingtonVoteEvidence>>()
+
     const selectedVotes = votes
       .filter((vote) => vote.bill === bill._id)
       .map((vote) => {
         const wa = isWa ? washingtonVoteEvidence(vote, bill) : undefined
+
         const urls = vote.sources
           .map((entry) => entry.url)
           .filter((url) =>
@@ -355,35 +405,48 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
                   new URL(url).searchParams.get("Bill") === bill.identifier &&
                   /^[0-9]+$/.test(new URL(url).searchParams.get("Page") ?? "")
           )
+
         const officialVoteUrl = urls[0]
+
         if (urls.length !== 1 || officialVoteUrl === undefined) {
           throw new Error("Missing or duplicate official roll-call source")
         }
+
         // A journal page can contain passage, amendments and effective-date votes.
         // Tally corrections must not rename the same motion observation.
         const motionIdentity = vote.motion_text
           .replace(/\b[YNEA][0-9]+\b/g, "")
           .replace(/\s+/g, " ")
           .trim()
+
         const identity = wa
           ? wa.identity
           : isNc
             ? officialVoteUrl
             : JSON.stringify([officialVoteUrl, z.iso.date().parse(vote.start_date), motionIdentity])
+
         if (seenVotes.has(identity)) {
           throw new Error("Missing or duplicate official roll-call identity")
         }
+
         seenVotes.add(identity)
-        if (wa) washingtonFacts.set(identity, wa)
+
+        if (wa) {
+          washingtonFacts.set(identity, wa)
+        }
+
         if (new Set(vote.votes.map((entry) => entry.voter_id ?? entry.voter_name)).size !== vote.votes.length) {
           throw new Error("Ambiguous duplicate source voter")
         }
+
         let verifiedStartDate: string | undefined
+
         if (hasVerifiedClock) {
           verifiedStartDate = isNc
             ? z.iso.datetime({ offset: true }).parse(vote.start_date)
             : z.iso.date().parse(vote.start_date)
         }
+
         return {
           ...vote,
           id: identity,
@@ -402,6 +465,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           }))
         }
       })
+
     const result = normalizeOpenStatesBill(
       {
         ...bill,
@@ -424,6 +488,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
         retrievedAt: input.retrievedAt
       }
     )
+
     const aggregate = result.aggregate
     // This adapter does not resolve these references. Absence is not a removal snapshot.
     aggregate.organizations = undefined
@@ -433,6 +498,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
       const identity = JSON.stringify([action.actionDate, action.description, action.classification])
       const occurrence = occurrences.get(identity) ?? 0
       occurrences.set(identity, occurrence + 1)
+
       return { ...action, id: childId("action", aggregate.bill.id, `${identity}:${occurrence}`) }
     })
     // Preserve source-only positions; never manufacture people from a name expression.
@@ -467,11 +533,13 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
             if (entryPosition.sourcePersonId?.startsWith("vote-name:")) {
               return { ...entryPosition, personId: undefined, sourcePersonId: undefined }
             }
+
             return entryPosition
           })
         : undefined
     }))
     aggregate.bill.chamber = bill.identifier.startsWith("H") ? "lower" : "upper"
+
     return {
       aggregate,
       unresolvedPositions:

@@ -23,23 +23,30 @@ const { values } = parseArgs({
     "maximum-requests": { type: "string", default: "100" }
   }
 })
+
 function list(value: string | undefined) {
   if (value === undefined) {
     return []
   }
+
   if (value === "all") {
     return Array.from({ length: 50 }, (_, i) => i + 1)
   }
+
   return value.split(",").map((item) => z.coerce.number().int().parse(item))
 }
+
 const output = resolve(z.string().min(1).parse(values.output))
+
 const replay =
   values.replay === undefined
     ? null
     : await replayRegulatoryBackfill(JSON.parse(await readFile(resolve(values.replay), "utf8")))
+
 const client = new RegulatorySourceClient()
 const maximumRequests = z.coerce.number().int().min(1).max(500).parse(values["maximum-requests"])
 const inventoryDirectory = replay === null ? resolve(z.string().min(1).parse(values["inventory-directory"])) : null
+
 const inventoryReader =
   inventoryDirectory === null
     ? null
@@ -48,6 +55,7 @@ const inventoryReader =
         maximumRequests,
         fetchEvidence: (source, url) => client.inventory(source, url)
       })
+
 const scope = replay?.scope ?? {
   cutoff: values.cutoff,
   ecfrTitles: list(values["ecfr-titles"]),
@@ -60,32 +68,43 @@ const scope = replay?.scope ?? {
       ? null
       : { years: list(values["cfr-years"]), titles: list(values["cfr-titles"]) }
 }
+
 const evidence: InventoryEvidence[] = []
+
 try {
   const manifest = await planRegulatoryBackfill(scope, async (source, url) => {
     const retained = replay?.inventory.find((item) => item.sourceId === source && item.url === url)
+
     if (replay !== null && retained === undefined) {
       throw new Error("Replay is missing requested inventory")
     }
+
     if (retained !== undefined) {
       evidence.push(retained)
+
       return retained
     }
+
     if (inventoryReader === null) {
       throw new Error("Replay is missing requested inventory")
     }
+
     const result = await inventoryReader.read(source, url)
     evidence.push(result)
+
     return result
   })
+
   await mkdir(resolve(output, ".."), { recursive: true })
   await writeFile(output, JSON.stringify(manifest, null, 2), { flag: "wx" })
+
   if (values["delivery-output"] !== undefined) {
     const delivery = await planRegulatoryDelivery(manifest)
     const deliveryOutput = resolve(values["delivery-output"])
     await mkdir(resolve(deliveryOutput, ".."), { recursive: true })
     await writeFile(deliveryOutput, JSON.stringify(delivery, null, 2), { flag: "wx" })
   }
+
   process.stdout.write(
     `${JSON.stringify({ output, id: manifest.id, units: manifest.units.length, exclusions: manifest.exclusions, estimatedKnownBytes: manifest.estimatedKnownBytes, unknownSizeUnits: manifest.unknownSizeUnits, inventory: inventoryReader?.stats() ?? { replay: true }, canonicalWrites: false, status: manifest.status })}\n`
   )
@@ -111,6 +130,7 @@ try {
     ),
     { flag: "wx" }
   )
+
   if (requestLimitReached) {
     process.stdout.write(
       `${JSON.stringify({ status: "request_limit_reached", receiptPath, inventory: inventoryReader?.stats() })}\n`

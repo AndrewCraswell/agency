@@ -10,12 +10,19 @@ import type {
 } from "@repo/legislation-core/database/schema/schema"
 
 type MembershipInsert = typeof organizationMemberships.$inferInsert
+
 type OrganizationInsert = typeof organizations.$inferInsert
+
 type PersonAliasInsert = typeof personAliases.$inferInsert
+
 type PersonDetailInsert = typeof personDetails.$inferInsert
+
 type PersonExternalIdentifierInsert = typeof personExternalIdentifiers.$inferInsert
+
 type PersonInsert = typeof people.$inferInsert
+
 type PersonJurisdictionInsert = typeof personJurisdictions.$inferInsert
+
 type TermInsert = typeof legislativeTerms.$inferInsert
 
 /** Provider-neutral canonical entity data collected for one jurisdiction snapshot. */

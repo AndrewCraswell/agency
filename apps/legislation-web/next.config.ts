@@ -5,9 +5,11 @@ import { createVanillaExtractPlugin } from "@vanilla-extract/next-plugin"
 import type { NextConfig } from "next"
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+
 const withVanillaExtract = createVanillaExtractPlugin({
   unstable_turbopack: { mode: "auto" }
 })
+
 const deploymentCommitSha = process.env.RAILWAY_GIT_COMMIT_SHA?.trim()
 const privateNoStoreHeaders = [{ key: "Cache-Control", value: "private, no-store" }]
 

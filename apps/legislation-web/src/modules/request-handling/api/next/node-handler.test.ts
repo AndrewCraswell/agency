@@ -13,6 +13,7 @@ describe("Next Node HTTP handler bridge", () => {
         links: { self: "/api/bills/bill-1" },
         meta: { correlationId: request.headers["x-correlation-id"], warnings: [] }
       })
+
       return true
     }
 
@@ -29,8 +30,10 @@ describe("Next Node HTTP handler bridge", () => {
 
   it("installs a verified identity for the complete Node handler execution", async () => {
     const identity = { organizationId: "organization:test", userId: "user:test" }
+
     const handler: HttpApiHandler = async (_request, response) => {
       sendApiJson(response, 200, { data: getRequestContext()?.identity })
+
       return true
     }
 
@@ -47,6 +50,7 @@ describe("Next Node HTTP handler bridge", () => {
     const handler: HttpApiHandler = async (_request, response) => {
       response.setHeader("etag", 'W/"bill-1"')
       sendApiJson(response, 200, { data: { id: "bill-1" } })
+
       return true
     }
 
@@ -83,6 +87,7 @@ describe("Next Node HTTP handler bridge", () => {
   it("preserves Node error headers", async () => {
     const handler: HttpApiHandler = async (request, response) => {
       sendApiError(request, response, new LegislationError("dependency_unavailable", "Database is unavailable"))
+
       return true
     }
 
@@ -149,12 +154,14 @@ describe("Next Node HTTP handler bridge", () => {
         throw new CanonicalProjectionError("missing source")
       }
     )
+
     const database = await executeNextHttpApiHandler(
       new Request("https://api.example.test/api/search/bills", { headers: { "x-correlation-id": "database-error" } }),
       async () => {
         throw { cause: { code: "53100" }, code: "XX000" }
       }
     )
+
     const sqlBug = await executeNextHttpApiHandler(
       new Request("https://api.example.test/api/search/bills", { headers: { "x-correlation-id": "sql-bug" } }),
       async () => {
@@ -174,6 +181,7 @@ describe("Next Node HTTP handler bridge", () => {
     const handler: HttpApiHandler = async (request, response) => {
       const body = await readJsonBody(request)
       sendApiJson(response, 200, { data: body })
+
       return true
     }
 
@@ -197,6 +205,7 @@ describe("Next Node HTTP handler bridge", () => {
       } catch (error) {
         sendApiError(request, response, error)
       }
+
       return true
     }
 
@@ -216,18 +225,22 @@ describe("Next Node HTTP handler bridge", () => {
 
   it("cancels the Node stream and rejects when the Web request is aborted", async () => {
     const abortController = new AbortController()
+
     const handler: HttpApiHandler = async (request) => {
       for await (const _chunk of request) {
         throw new Error("The body should not produce a chunk")
       }
+
       return true
     }
+
     const requestInit: RequestInit & { duplex: "half" } = {
       body: new ReadableStream<Uint8Array>({}),
       duplex: "half",
       method: "POST",
       signal: abortController.signal
     }
+
     const request = new Request("https://api.example.test/api/resources/batch", requestInit)
     const pending = executeNextHttpApiHandler(request, handler)
 

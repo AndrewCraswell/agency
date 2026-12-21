@@ -10,12 +10,17 @@ try {
   const application = createMcpApplication(process.env)
   const server = createMcpServer(application)
   let shutdown: Promise<void> | undefined
+
   const stop = () => {
-    if (shutdown !== undefined) return
+    if (shutdown !== undefined) {
+      return
+    }
+
     const deadline = setTimeout(() => {
       server.closeAllConnections()
       process.exit(1)
     }, 10_000)
+
     deadline.unref()
     shutdown ??= close(server, application)
     void shutdown.then(
@@ -27,8 +32,10 @@ try {
       }
     )
   }
+
   process.once("SIGTERM", stop)
   process.once("SIGINT", stop)
+
   try {
     await listen(server, port)
   } catch (error) {

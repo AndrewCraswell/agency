@@ -18,6 +18,7 @@ export const legalAgenciesRequestSchema = z.strictObject({
     .optional(),
   limit: z.int().min(1).max(100).default(20)
 })
+
 export type LegalAgenciesRequest = z.input<typeof legalAgenciesRequestSchema>
 
 export const legalAgencyDirectoryEntrySchema = z
@@ -52,6 +53,7 @@ export function validateLegalAgenciesResponse(value: unknown, request: LegalAgen
   const input = legalAgenciesRequestSchema.parse(request)
   const response = legalAgenciesResponseSchema.parse(value)
   const query = input.q?.toLocaleLowerCase("en-US")
+
   if (
     response.meta.limit !== input.limit ||
     response.data.length > input.limit ||
@@ -68,5 +70,6 @@ export function validateLegalAgenciesResponse(value: unknown, request: LegalAgen
   ) {
     throw new Error("legal_agencies_response_mismatch")
   }
+
   return response
 }

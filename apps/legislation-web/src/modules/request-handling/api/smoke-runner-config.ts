@@ -4,6 +4,7 @@ export type SmokeRunnerEnvironment = Readonly<Record<string, string | undefined>
 
 function fixture(environment: SmokeRunnerEnvironment, name: keyof SmokeFixture): string | undefined {
   const environmentName = `LEGISLATION_SMOKE_${name.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase()}`
+
   return environment[environmentName]?.trim() || undefined
 }
 

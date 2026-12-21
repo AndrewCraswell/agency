@@ -19,6 +19,7 @@ type DocumentReferenceProps = Readonly<{
 
 function DocumentReference({ side, document, displayLabel, validatedSourceUrl }: DocumentReferenceProps) {
   const source = sourceUrlSchema.safeParse(validatedSourceUrl)
+
   return (
     <div className={styles.document}>
       <p className={styles.side}>
@@ -54,6 +55,7 @@ const countLabels = [
 
 function HunkCounts({ comparison }: Readonly<{ comparison: DocumentComparison }>) {
   const counts = readComparisonDiff(comparison)
+
   return (
     <div className={styles.summary}>
       <p className={styles.summaryLabel}>Line changes</p>
@@ -81,6 +83,7 @@ export function ComparisonMetadata({
   onRetry
 }: ComparisonMetadataProps) {
   const documents = state.status === "ready" ? state.comparison : state
+
   return (
     <div className={styles.root}>
       <div className={styles.documents}>

@@ -46,6 +46,7 @@ let billAmendmentVoteHandler: HttpApiHandler | undefined
  */
 export async function handleBillAmendmentVoteRequest(request: Request): Promise<Response> {
   billAmendmentVoteHandler ??= createBillAmendmentVoteHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, billAmendmentVoteHandler)
 }
 
@@ -53,8 +54,10 @@ export function createBillAmendmentVoteRequestHandler(
   dependencies: BillAmendmentVoteRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -139,9 +142,11 @@ export function createBillAmendmentVoteHttpApiHandler(application: BillAmendment
 
 function requiredPublicApiBaseUrl(application: BillAmendmentVoteRouteApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -166,9 +171,11 @@ function isBillCollectionRoute(request: Readonly<{ method?: string; url?: string
 
 function isBillDetailRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   if (request.method === "POST") {
     return segments.length === 4 && segments[1] === "api" && segments[2] === "bills" && segments[3] === "batch"
   }
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -180,6 +187,7 @@ function isBillDetailRoute(request: Readonly<{ method?: string; url?: string }>)
 
 function isAmendmentRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   if (request.method === "POST") {
     return (
       (segments.length === 4 && segments[1] === "api" && segments[2] === "amendments" && segments[3] === "batch") ||
@@ -190,6 +198,7 @@ function isAmendmentRoute(request: Readonly<{ method?: string; url?: string }>):
         segments[4] === "batch")
     )
   }
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -204,9 +213,11 @@ function isAmendmentRoute(request: Readonly<{ method?: string; url?: string }>):
 
 function isVoteRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   if (request.method === "POST") {
     return segments.length === 4 && segments[1] === "api" && segments[2] === "votes" && segments[3] === "batch"
   }
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -239,6 +250,7 @@ function isBillTimelineRoute(request: Readonly<{ method?: string; url?: string }
 
 function isNamedBillChildRoute(request: Readonly<{ method?: string; url?: string }>, child: string): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments.length === 5 &&
@@ -253,6 +265,7 @@ function hasDynamicRouteId(value: string | undefined): value is string {
   if (value === undefined || value.length === 0) {
     return false
   }
+
   try {
     return decodeURIComponent(value) !== "batch"
   } catch {
@@ -268,11 +281,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

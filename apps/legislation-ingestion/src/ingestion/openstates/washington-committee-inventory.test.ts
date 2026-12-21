@@ -8,7 +8,9 @@ import {
 
 const row =
   "<Committee><Id>34080</Id><Agency>Senate</Agency><Acronym>LGV</Acronym><Name>Changed name</Name></Committee>"
+
 const xml = `<ArrayOfCommittee>${row}</ArrayOfCommittee>`
+
 describe("retained Washington committee identity inventory", () => {
   it("binds publisher IDs through exact accepted code identities, not names", () => {
     const inventory = parseWashingtonCommitteeInventory(xml, "2025-26")
@@ -17,6 +19,7 @@ describe("retained Washington committee identity inventory", () => {
     expect(result[0]?.upstreamIds).toHaveProperty("waCommitteeId:2025-26:senate:34080", inventory.sourceUrl)
     expect(bindCommitteeInventory(result, inventory.entries)).toEqual(result)
     expect(organizations[0]?.upstreamIds).not.toHaveProperty("waCommitteeId:2025-26:senate:34080")
+
     for (const candidates of [
       [],
       [...organizations, { ...organizations[0]!, id: "org:b" }],
@@ -33,25 +36,34 @@ describe("retained Washington committee identity inventory", () => {
       `<ArrayOfCommittee>${row}${row}</ArrayOfCommittee>`,
       xml.replace("Senate", "Other"),
       xml.replace("34080", "0")
-    ])
+    ]) {
       expect(() => parseWashingtonCommitteeInventory(text, "2025-26")).toThrow()
+    }
+
     expect(() => parseWashingtonCommitteeInventory(xml, "2024-25")).toThrow()
     expect(() => parseWashingtonCommitteeInventory(xml, "2025-27")).toThrow()
   })
   it("replays exact retained bytes and rejects corruption", async () => {
     const values = new Map<string, Uint8Array>()
+
     const store = {
       exists: async (path: string) => values.has(path),
       put: async (path: string, bytes: Uint8Array) => {
         values.set(path, bytes)
+
         return true
       },
       read: async (path: string) => {
         const value = values.get(path)
-        if (!value) throw new Error("missing")
+
+        if (!value) {
+          throw new Error("missing")
+        }
+
         return value
       }
     }
+
     const retained = await retainWashingtonCommitteeInventory(store, xml, "2025-26")
     expect(await readWashingtonCommitteeInventory(store, retained.path)).toEqual(retained.inventory)
     values.set(retained.path, Buffer.from(xml.replace("Changed name", "Different")))

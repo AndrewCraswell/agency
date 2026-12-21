@@ -5,6 +5,7 @@ import { publishAnnualCfrEdition } from "../../ingestion/regulations/annual-cfr-
 import { finalizeAnnualCfrDiscoveryPublication } from "../../ingestion/regulations/annual-discovery-publication.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const regulatoryAnnualPublicationPayloadSchema = z.strictObject({
   manifestId: hashSchema,
   year: z.int().min(1996).max(9999),
@@ -24,6 +25,7 @@ export const regulatoryAnnualPublication = task({
 export async function runRegulatoryAnnualPublication(value: unknown) {
   const payload = regulatoryAnnualPublicationPayloadSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -31,18 +33,23 @@ export async function runRegulatoryAnnualPublication(value: unknown) {
   ) {
     throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 3,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     const database = await pool.query("SELECT current_database() AS name")
+
     if (typeof database.rows[0]?.name !== "string" || database.rows[0].name === "legislation_passage_search") {
       throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
     }
+
     const published = await publishAnnualCfrEdition(pool, payload)
     const discovery = await finalizeAnnualCfrDiscoveryPublication(pool, payload)
+
     return { ...published, discovery }
   } finally {
     await pool.end()

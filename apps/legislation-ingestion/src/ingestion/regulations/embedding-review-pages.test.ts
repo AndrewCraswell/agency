@@ -31,6 +31,7 @@ it("extracts bounded cursor pages and applies only reviewed fields", () => {
   const source = packet()
   const first = extractRegulatoryJudgmentReviewPage(source, { limit: 2 })
   expect(first).toMatchObject({ afterQueryId: null, nextAfterQueryId: "two", exhausted: false })
+
   const reviewed = {
     ...first,
     queries: first.queries.map((query) => ({
@@ -48,6 +49,7 @@ it("extracts bounded cursor pages and applies only reviewed fields", () => {
       }))
     }))
   }
+
   const applied = applyRegulatoryJudgmentReviewPage(source, reviewed)
   expect(applied.queries[0]?.candidates[0]?.reviews).toHaveLength(1)
   expect(applied.queries[1]?.candidates[0]?.reviews).toHaveLength(1)
@@ -68,6 +70,7 @@ it("rejects stale pages, changed evidence and invalid cursors", () => {
   expect(() => applyRegulatoryJudgmentReviewPage({ ...source, depth: 10 }, page)).toThrow(
     "regulatory_review_page_stale_packet"
   )
+
   const changed = {
     ...page,
     queries: page.queries.map((query) => ({
@@ -75,5 +78,6 @@ it("rejects stale pages, changed evidence and invalid cursors", () => {
       candidates: query.candidates.map((candidate) => ({ ...candidate, text: "changed" }))
     }))
   }
+
   expect(() => applyRegulatoryJudgmentReviewPage(source, changed)).toThrow("regulatory_review_page_evidence_changed")
 })

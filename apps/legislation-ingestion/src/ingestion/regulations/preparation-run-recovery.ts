@@ -6,22 +6,29 @@ import { legalPassagePreparationIdentity, legalPreparationScopeSchema } from "./
 import { submitLegalPreparation } from "./preparation-dispatch.js"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const preparationRunRecoverySchema = z.strictObject({
   waveId: z.uuid(),
   afterDispatchId: hash.nullable().default(null),
   limit: z.int().min(1).max(10).default(10)
 })
+
 type RunStatus = z.infer<typeof triggerRunStatusSchema>
+
 type Inspect = (runId: string) => Promise<{ status: RunStatus }>
+
 type Submit = Parameters<typeof submitLegalPreparation>[2]
+
 const failedStatuses = new Set<RunStatus>(["CANCELED", "CRASHED", "EXPIRED", "FAILED", "SYSTEM_FAILURE", "TIMED_OUT"])
 const activeStatuses = new Set<RunStatus>(["DELAYED", "DEQUEUED", "EXECUTING", "PENDING_VERSION", "QUEUED", "WAITING"])
+
 const payloadSchema = z.strictObject({
   scope: legalPreparationScopeSchema,
   model: z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"]),
   limit: z.int().min(1).max(25),
   retryBlocked: z.boolean()
 })
+
 const candidateSchema = z.object({
   id: hash,
   preparation_id: hash,
@@ -30,6 +37,7 @@ const candidateSchema = z.object({
   uncertain_expired: z.boolean(),
   missing_expired: z.boolean()
 })
+
 const lockedSchema = z.object({
   state: z.enum(["pending", "submitting", "submitted"]),
   run_id: z.string().nullable(),
@@ -46,19 +54,23 @@ async function reconcileDisposition(
   replaceEligible: boolean
 ) {
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const selected = await client.query(
       `SELECT d.state,d.run_id,d.attempt,
        (SELECT p.state FROM legislation.legal_passage_preparations p WHERE p.id=$2) preparation_state
        FROM legislation.legal_preparation_dispatches d WHERE d.id=$1 FOR UPDATE OF d`,
       [dispatchId, preparationId]
     )
+
     invariant(selected.rowCount === 1, "legal_preparation_dispatch_missing")
     const row = lockedSchema.parse(selected.rows[0])
     invariant(row.run_id === expectedRunId, "legal_preparation_dispatch_run_changed")
+
     if (row.preparation_state === "prepared" || row.preparation_state === "blocked") {
       await client.query(
         `UPDATE legislation.legal_preparation_dispatches
@@ -67,8 +79,10 @@ async function reconcileDisposition(
         [dispatchId, status, row.preparation_state === "blocked" ? "source_records_blocked" : null]
       )
       await client.query("COMMIT")
+
       return { disposition: row.preparation_state, replacement: false }
     }
+
     if (status === "COMPLETED") {
       await client.query(
         `UPDATE legislation.legal_preparation_dispatches
@@ -77,8 +91,10 @@ async function reconcileDisposition(
         [dispatchId, status]
       )
       await client.query("COMMIT")
+
       return { disposition: "state_mismatch", replacement: false }
     }
+
     if (activeStatuses.has(status) || !replaceEligible) {
       await client.query(
         `UPDATE legislation.legal_preparation_dispatches
@@ -86,8 +102,10 @@ async function reconcileDisposition(
         [dispatchId, status]
       )
       await client.query("COMMIT")
+
       return { disposition: "retained", replacement: false }
     }
+
     invariant(failedStatuses.has(status) || status === "MISSING", "legal_preparation_run_status_unhandled")
     await client.query(
       `UPDATE legislation.legal_preparation_dispatches
@@ -99,6 +117,7 @@ async function reconcileDisposition(
       [dispatchId, status]
     )
     await client.query("COMMIT")
+
     return { disposition: "replacement_ready", replacement: true }
   } catch (error) {
     await client.query("ROLLBACK")
@@ -111,6 +130,7 @@ async function reconcileDisposition(
 /** Reconciles one bounded wave page and replaces only terminal or retention-expired preparation runs. */
 export async function recoverLegalPreparationRunPage(pool: pg.Pool, value: unknown, inspect: Inspect, submit: Submit) {
   const input = preparationRunRecoverySchema.parse(value)
+
   const selected = await pool.query(
     `SELECT id,preparation_id,run_id,payload,
        COALESCE(first_attempt_at<=clock_timestamp()-interval '6 days',false) uncertain_expired,
@@ -120,19 +140,26 @@ export async function recoverLegalPreparationRunPage(pool: pg.Pool, value: unkno
        AND state IN ('submitting','submitted') ORDER BY id LIMIT $3`,
     [input.waveId, input.afterDispatchId, input.limit]
   )
+
   const results = []
+
   for (const value of selected.rows) {
     const candidate = candidateSchema.parse(value)
+
     const { id: preparationId } = await legalPassagePreparationIdentity(
       candidate.payload.scope,
       candidate.payload.model
     )
+
     invariant(preparationId === candidate.preparation_id, "legal_preparation_dispatch_identity_changed")
+
     const status =
       candidate.run_id === null ? "MISSING" : triggerRunStatusSchema.parse((await inspect(candidate.run_id)).status)
+
     const replaceEligible =
       failedStatuses.has(status) ||
       (status === "MISSING" && (candidate.run_id === null ? candidate.uncertain_expired : candidate.missing_expired))
+
     const reconciled = await reconcileDisposition(
       pool,
       candidate.id,
@@ -141,11 +168,14 @@ export async function recoverLegalPreparationRunPage(pool: pg.Pool, value: unkno
       status,
       replaceEligible
     )
+
     const replacement = reconciled.replacement
       ? await submitLegalPreparation(pool, { waveId: input.waveId, ...candidate.payload }, submit)
       : false
+
     results.push({ dispatchId: candidate.id, preparationId, status, ...reconciled, replacement })
   }
+
   return {
     waveId: input.waveId,
     inspected: results.length,

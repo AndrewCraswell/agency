@@ -10,9 +10,11 @@ import { verifyEvaluationCodeSnapshot } from "./embedding-canonical-code.js"
 
 function snapshot() {
   const body = "A complete source provision."
+
   const blocks = regulatoryRecordSchema.shape.blocks.parse([
     { ordinal: 0, kind: "text", tag: "P", text: body, xml: `<P>${body}</P>` }
   ])
+
   const row = {
     edition_id: "00000000-0000-4000-8000-000000000001",
     version_id: "00000000-0000-4000-8000-000000000002",
@@ -41,6 +43,7 @@ function snapshot() {
     language: "en",
     context: "US\nTitle 3\ncfr:3:section:1.1\nScope"
   }
+
   return { row, selection: { editionId: row.edition_id, versionId: row.version_id, contentHash: row.content_hash } }
 }
 
@@ -96,6 +99,7 @@ it("rejects modified source content or rights with retained hashes", () => {
 
 it("rejects unsupported source families, foreign jurisdictions and oversized context", () => {
   const { row, selection } = snapshot()
+
   for (const changed of [
     { source_id: "licensed-state" },
     { jurisdiction_id: "US-CA" },

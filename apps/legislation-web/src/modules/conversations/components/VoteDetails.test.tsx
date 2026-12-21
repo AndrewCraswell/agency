@@ -9,6 +9,7 @@ import { VoteDetails } from "./VoteDetails"
 const session = vi.hoisted(() => ({
   loadVoteDetails: vi.fn<(resultId: string, recordId: string, signal: AbortSignal) => Promise<VoteDetailsData>>()
 }))
+
 vi.mock("./ConversationSession", () => ({ useConversationSession: () => session }))
 
 afterEach(() => {
@@ -17,6 +18,7 @@ afterEach(() => {
 })
 
 const selection = { resultId: "result-check", recordId: "vote-check" }
+
 const details: VoteDetailsData = {
   record: { id: "vote-check", kind: "vote", title: "Published motion", sourceUrl: null, fields: [], tallies: [] },
   hasCompleteTally: false,

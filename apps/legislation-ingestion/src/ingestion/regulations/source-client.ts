@@ -35,6 +35,7 @@ export class RegulatorySourceClient {
 
   async response(sourceId: SourceId, input: string, accept: string) {
     const url = officialUrl(input, sourceId)
+
     // Canonical endpoints require no redirects. Reject every redirect before following it.
     const response = await this.#http.get(
       url,
@@ -45,22 +46,27 @@ export class RegulatorySourceClient {
       },
       { streamBody: true }
     )
+
     if (response.status !== 200) {
       await response.body?.cancel()
       throw new Error(`Unexpected regulatory HTTP status ${response.status}`)
     }
+
     return response
   }
 
   async inventory(sourceId: SourceId, url: string): Promise<InventoryEvidence> {
     const response = await this.response(sourceId, url, "application/json")
     const contentType = response.headers.get("content-type") ?? ""
+
     if (!contentType.includes("json")) {
       await response.body?.cancel()
       throw new Error("Source inventory did not return JSON")
     }
+
     const bytes = await readBounded(response, 8 * 1024 * 1024)
     const body = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+
     return {
       sourceId,
       url,

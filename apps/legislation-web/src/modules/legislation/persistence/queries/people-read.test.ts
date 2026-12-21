@@ -69,6 +69,7 @@ describe("people collection repository", () => {
   it("binds updated-at bounds into the pagination cursor scope", () => {
     const updatedFrom = new Date("2026-08-01T00:00:00.000Z")
     const updatedToExclusive = new Date("2026-09-01T00:00:00.000Z")
+
     const scope = {
       isActive: null,
       jurisdictionId: null,
@@ -80,6 +81,7 @@ describe("people collection repository", () => {
       updatedTo: null,
       updatedToExclusive: updatedToExclusive.toISOString()
     }
+
     const base = {
       cursor: cursor(scope, "updated-desc"),
       sort: "updated-desc" as const,
@@ -102,6 +104,7 @@ describe("people collection repository", () => {
       q: null,
       sort: "updated-desc"
     }
+
     const generated = buildPeopleListQuery(database, {
       cursor: cursor(scope, "updated-desc"),
       isActive: false,

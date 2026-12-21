@@ -54,28 +54,37 @@ export async function executeScraperBillBatch(
     .parse(input.approvedBuildInputsSha256)
   const plan = await readScraperBillPlan(input.store, input.planPath)
   const batch = plan.batches.find((entry) => entry.id === input.batchId)
+
   if (!batch) {
     throw new Error("Batch is not part of this frozen inventory")
   }
+
   const scope = scraperBillPromotionOwnership(plan)
   const owner = scraperBillBatchOwnership(plan.inventoryId, input.batchId, input.runId, scope)
+
   // Persist the confirmation requirement before starting a worker, including for crashes or DB outages afterward.
   const isNewOwner = await dependencies.claim(database, owner, scraperBillBatchOwnershipSeconds, {
     requireConfirmedRelease: true,
     group: { stream: scope.stream, cohort: plan.inventoryId },
     executor: { host: hostname(), pid: process.pid, runtimeId: input.runtimeId }
   })
+
   if (!isNewOwner) {
     throw new Error("This attempt already owns the lease; duplicate execution is not permitted")
   }
+
   let isWorkerStopped = true
+
   try {
     // Selection may have happened before another worker committed. Recheck under session ownership.
     const cycle = await dependencies.inspect(database, input.store, input.planPath)
+
     if (!cycle.pending.some((entry) => entry.id === input.batchId)) {
       throw new ScraperBatchAlreadyPromotedError()
     }
+
     const issuedAt = dependencies.now()
+
     const dispatch = await archiveScraperBillDispatch(input.store, {
       planPath: input.planPath,
       batchId: input.batchId,
@@ -83,6 +92,7 @@ export async function executeScraperBillBatch(
       issuedAt,
       expiresAt: new Date(issuedAt.getTime() + scraperBillBatchOwnershipSeconds * 1000)
     })
+
     const archive = await input.extractAndArchive({
       runId: input.runId,
       dispatchPath: dispatch.path,
@@ -90,7 +100,9 @@ export async function executeScraperBillBatch(
       maxDurationSeconds: 1500,
       runtimeId: input.runtimeId
     })
+
     const retrievedAt = dependencies.now()
+
     return await dependencies.promote(database, {
       store: input.store,
       planPath: input.planPath,

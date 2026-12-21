@@ -11,21 +11,27 @@ import { RegulatorySourceClient } from "./source-client.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const record = fixture.results.find((item) => item.type === "Rule")
+
 invariant(record, "fixture_rule_missing")
+
 const pdf = "%PDF-1.7\nfixture acquisition bytes, not a structurally valid document\n%%EOF\n"
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 async function setup(
   response: () => Response = () => new Response(pdf, { headers: { "content-type": "application/pdf" } })
 ) {
   const directory = await mkdtemp(join(tmpdir(), "fr-pdf-"))
   directories.push(directory)
   const fetcher = vi.fn<typeof fetch>(async () => response())
+
   return {
     input: {
       metadataManifestId: digest("metadata"),
@@ -38,6 +44,7 @@ async function setup(
     fetcher
   }
 }
+
 describe("Federal Register PDF acquisition", () => {
   it("retains immutable bytes and replays without network while keeping structural validation pending", async () => {
     const { input, fetcher } = await setup()

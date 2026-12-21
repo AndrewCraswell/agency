@@ -146,6 +146,7 @@ const trustedIntermediates = new Map([
   ["www.legislature.mi.gov", DIGICERT_GLOBAL_G2_TLS_RSA_SHA256_2020_CA1_INTERMEDIATE],
   ["www.legislature.ohio.gov", SECTIGO_PUBLIC_SERVER_AUTHENTICATION_CA_OV_R36_INTERMEDIATE]
 ])
+
 const freshConnectionHosts = new Set(["gc.nh.gov", "www.gencourt.state.nh.us"])
 const agents = new Map<string, HttpsAgent>()
 const MAXIMUM_TRUSTED_DOCUMENT_REDIRECTS = 5
@@ -172,6 +173,7 @@ export function isApprovedDocumentRelayUrl(url: URL): boolean {
   const pennsylvaniaAmendmentQueryApproved =
     url.search.length === 0 ||
     (url.searchParams.size === 1 && /^(?:DOC|HTM|PDF)$/.test(url.searchParams.get("txtType") ?? ""))
+
   return (
     url.protocol === "https:" &&
     url.username.length === 0 &&
@@ -188,11 +190,14 @@ export function isApprovedDocumentRelayUrl(url: URL): boolean {
 
 export function relayedDocumentSource(response: Response): URL | undefined {
   const value = response.headers.get(DOCUMENT_FETCH_RELAY_HEADER)
+
   if (value === null) {
     return undefined
   }
+
   try {
     const url = new URL(value)
+
     return isApprovedDocumentRelayUrl(url) ? url : undefined
   } catch {
     return undefined
@@ -215,6 +220,7 @@ async function fetchDocumentWithTrustedIntermediatesAtRedirect(
 ): Promise<Response> {
   const relayUrl = process.env.DOCUMENT_FETCH_RELAY_URL?.trim()
   const relayToken = process.env.DOCUMENT_FETCH_RELAY_TOKEN?.trim()
+
   if (
     relayUrl !== undefined &&
     relayToken !== undefined &&
@@ -231,8 +237,10 @@ async function fetchDocumentWithTrustedIntermediatesAtRedirect(
       signal: init.signal
     })
   }
+
   const intermediate = trustedIntermediates.get(url.hostname.toLowerCase())
   let response: Response
+
   if (usesFreshConnectionDocumentTransport(url)) {
     response = await fetchHttpsWithAgent(url, { ...init, redirect: "manual" }, false)
   } else if (url.protocol === "https:" && intermediate !== undefined) {
@@ -240,38 +248,50 @@ async function fetchDocumentWithTrustedIntermediatesAtRedirect(
   } else {
     response = await fetch(url, { ...init, redirect: "manual" })
   }
+
   if (![301, 302, 303, 307, 308].includes(response.status)) {
     return response
   }
+
   if (init.redirect === "manual") {
     return response
   }
+
   if (init.redirect === "error") {
     await response.body?.cancel()
     throw new TypeError("Document redirect is not allowed")
   }
+
   const location = response.headers.get("location")
+
   if (location === null) {
     return response
   }
+
   if (redirectCount >= MAXIMUM_TRUSTED_DOCUMENT_REDIRECTS) {
     await response.body?.cancel()
     throw new TypeError("Document redirect limit exceeded")
   }
+
   const redirectedUrl = new URL(location, url)
+
   if (redirectedUrl.protocol !== "https:") {
     await response.body?.cancel()
     throw new TypeError("Document redirect changed to an unsupported protocol")
   }
+
   await response.body?.cancel()
   const redirectedHeaders = new Headers(init.headers)
+
   if (redirectedUrl.origin !== url.origin) {
     redirectedHeaders.delete("authorization")
     redirectedHeaders.delete("cookie")
     redirectedHeaders.delete("proxy-authorization")
   }
+
   const switchToGet =
     response.status === 303 || ((response.status === 301 || response.status === 302) && init.method === "POST")
+
   return await fetchDocumentWithTrustedIntermediatesAtRedirect(
     redirectedUrl,
     {
@@ -287,14 +307,18 @@ async function fetchDocumentWithTrustedIntermediatesAtRedirect(
 
 function agentFor(host: string, intermediate: string): HttpsAgent {
   const existing = agents.get(host)
+
   if (existing !== undefined) {
     return existing
   }
+
   const agent = new HttpsAgent({
     ca: [...rootCertificates, intermediate],
     keepAlive: true
   })
+
   agents.set(host, agent)
+
   return agent
 }
 
@@ -304,6 +328,7 @@ async function fetchHttpsWithTrustedIntermediate(url: URL, init: RequestInit, in
 
 async function fetchHttpsWithAgent(url: URL, init: RequestInit, agent: HttpsAgent | false): Promise<Response> {
   const headers = new Headers(init.headers)
+
   return await new Promise<Response>((resolve, reject) => {
     const request = httpsRequest(url, {
       agent,
@@ -311,17 +336,21 @@ async function fetchHttpsWithAgent(url: URL, init: RequestInit, agent: HttpsAgen
       method: init.method ?? "GET",
       signal: init.signal ?? undefined
     })
+
     request.once("error", reject)
     request.once("response", (response) => {
       const responseHeaders = new Headers()
+
       for (const [name, value] of Object.entries(response.headers)) {
         if (value === undefined) {
           continue
         }
+
         for (const entry of Array.isArray(value) ? value : [value]) {
           responseHeaders.append(name, entry)
         }
       }
+
       resolve(
         new Response(Readable.toWeb(response) as ReadableStream<Uint8Array>, {
           headers: responseHeaders,
@@ -337,16 +366,22 @@ async function fetchHttpsWithAgent(url: URL, init: RequestInit, agent: HttpsAgen
 function writeRequestBody(request: ReturnType<typeof httpsRequest>, body: RequestInit["body"]) {
   if (body === undefined || body === null) {
     request.end()
+
     return
   }
+
   if (typeof body === "string" || body instanceof Uint8Array) {
     request.end(body)
+
     return
   }
+
   if (body instanceof URLSearchParams) {
     request.end(body.toString())
+
     return
   }
+
   request.destroy(
     new TypeError("Trusted document transport supports only string, URLSearchParams, and Uint8Array bodies")
   )

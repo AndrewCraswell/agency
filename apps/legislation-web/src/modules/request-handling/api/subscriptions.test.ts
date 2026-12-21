@@ -16,15 +16,18 @@ function repository(): SubscriptionRepository & WebhookRepository {
   const fingerprints = new Map<string, string>()
   const webhooks = new Map<string, Webhook>()
   const noEvents = async () => ({ items: [], truncated: false }) as const
+
   return {
     activateWebhook: async ({ id, revision, when }) => {
       const existing = webhooks.get(id)!
       const next: Webhook = { ...existing, revision: `${revision}-active`, status: "active", updatedAt: when }
       webhooks.set(id, next)
+
       return next
     },
     cancelSubscription: async ({ id, revision, when }) => {
       const existing = subscriptions.get(id)!
+
       const next = {
         ...existing,
         cancelledAt: when,
@@ -32,11 +35,14 @@ function repository(): SubscriptionRepository & WebhookRepository {
         status: "cancelled" as const,
         updatedAt: when
       }
+
       subscriptions.set(id, next)
+
       return next
     },
     cancelWebhook: async ({ id, revision, when }) => {
       const existing = webhooks.get(id)!
+
       const next = {
         ...existing,
         cancelledAt: when,
@@ -44,16 +50,20 @@ function repository(): SubscriptionRepository & WebhookRepository {
         status: "cancelled" as const,
         updatedAt: when
       }
+
       webhooks.set(id, next)
+
       return next
     },
     createSubscription: async ({ fingerprint, subscription }) => {
       subscriptions.set(subscription.id, subscription)
       fingerprints.set(subscription.id, fingerprint)
+
       return subscription
     },
     createWebhook: async ({ webhook }) => {
       webhooks.set(webhook.id, webhook)
+
       return webhook
     },
     findExactSubscription: async (owner, fingerprint) =>
@@ -83,6 +93,7 @@ function repository(): SubscriptionRepository & WebhookRepository {
     }),
     rotateWebhookSecret: async ({ id, keyId, overlapEndsAt, revision, when }) => {
       const existing = webhooks.get(id)!
+
       const next = {
         ...existing,
         activeKeyIds: overlapEndsAt === null ? [keyId] : [...existing.activeKeyIds, keyId],
@@ -90,19 +101,23 @@ function repository(): SubscriptionRepository & WebhookRepository {
         revision: `${revision}-rotated`,
         updatedAt: when
       }
+
       webhooks.set(id, next)
+
       return next
     },
     updateSubscription: async ({ id, patch, revision, when }) => {
       const existing = subscriptions.get(id)!
       const next: Subscription = { ...existing, ...patch, revision: `${revision}-next`, updatedAt: when }
       subscriptions.set(id, next)
+
       return next
     },
     updateWebhook: async ({ id, patch, revision, when }) => {
       const existing = webhooks.get(id)!
       const next: Webhook = { ...existing, ...patch, revision: `${revision}-next`, updatedAt: when }
       webhooks.set(id, next)
+
       return next
     }
   }
@@ -114,6 +129,7 @@ describe("SubscriptionService", () => {
 
   function service() {
     let sequence = 0
+
     return new SubscriptionService(
       repository(),
       createWebhookSecretProtector(async (secret) => `encrypted:${secret}`),
@@ -124,6 +140,7 @@ describe("SubscriptionService", () => {
 
   it("creates an organization-owned subscription and prevents a foreign user from reading it", async () => {
     const subject = service()
+
     const created = await subject.createSubscription(identity, {
       delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
       eventTypes: ["vote-added"],
@@ -141,6 +158,7 @@ describe("SubscriptionService", () => {
 
   it("rejects only identical active subscriptions and permits recreation after cancellation", async () => {
     const subject = service()
+
     const input: CreateSubscriptionInput = {
       delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
       eventTypes: ["vote-added"],
@@ -149,6 +167,7 @@ describe("SubscriptionService", () => {
       target: { recordId: "bill:us:119:hr:1", recordType: "bill", type: "record" },
       timezone: "America/Los_Angeles"
     }
+
     const personalIdentity = { userId: "user:one" }
     const created = await subject.createSubscription(personalIdentity, input)
     await expect(
@@ -156,10 +175,12 @@ describe("SubscriptionService", () => {
     ).rejects.toMatchObject({
       category: "conflict"
     })
+
     const different = await subject.createSubscription(personalIdentity, {
       ...input,
       target: { recordId: "bill:us:119:hr:2", recordType: "bill", type: "record" }
     })
+
     expect(different.id).not.toBe(created.id)
     const otherOwner = await subject.createSubscription({ userId: "user:two" }, input)
     expect(otherOwner.owner).toEqual({ userId: "user:two", organizationId: null })
@@ -171,6 +192,7 @@ describe("SubscriptionService", () => {
 
   it("requires a current revision for mutation and cancellation", async () => {
     const subject = service()
+
     const created = await subject.createSubscription(identity, {
       delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
       eventTypes: ["vote-added"],
@@ -191,6 +213,7 @@ describe("SubscriptionService", () => {
 
   it("creates a pending-verification webhook and rotates the secret with a bounded overlap", async () => {
     const subject = service()
+
     const created = await subject.createWebhook(identity, {
       eventTypes: ["vote-added"],
       name: "Policy pipeline",

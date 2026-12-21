@@ -14,11 +14,14 @@ const command = new Command()
   .option("--database-env <name>", "database URL environment variable", "DATABASE_URL")
   .option("--sample <count>", "include deterministic unresolved relationship groups", "0")
   .parse()
+
 const state = z.enum(["ak", "nc"]).parse(command.args[0])
+
 const session = z
   .string()
   .regex(/^[A-Za-z0-9-]+$/)
   .parse(command.args[1])
+
 const options = command.opts<{ databaseEnv: string; sample: string }>()
 const sampleLimit = z.coerce.number().int().min(0).max(20).parse(options.sample)
 const databaseUrl = z.string().url().parse(process.env[options.databaseEnv])
@@ -26,8 +29,14 @@ const jurisdictionId = `jurisdiction:${state}`
 const sessionId = `session:${state}:${session}`
 
 function sponsorSamplePriority(sample: { name: string; reason: string }) {
-  if (sample.reason === "ambiguous") return 0
-  if (!/^(?:House|Senate)\s/.test(sample.name)) return 1
+  if (sample.reason === "ambiguous") {
+    return 0
+  }
+
+  if (!/^(?:House|Senate)\s/.test(sample.name)) {
+    return 1
+  }
+
   return 2
 }
 
@@ -42,13 +51,19 @@ try {
   const report = await withReadOnlyDatabase(pool, 30_000, async (transaction) => {
     const candidates = await loadScraperPersonCandidates(transaction, jurisdictionId)
     const resolvePerson = createScraperPersonResolver(candidates)
+
     const sessionRows = await transaction.execute<{ end_date: string | null; start_date: string | null }>(sql`
       select end_date, start_date
       from legislation.legislative_sessions
       where id = ${sessionId} and jurisdiction_id = ${jurisdictionId}
     `)
-    if (sessionRows.rows.length !== 1) throw new Error("Canonical state session was not found")
+
+    if (sessionRows.rows.length !== 1) {
+      throw new Error("Canonical state session was not found")
+    }
+
     const sessionRow = sessionRows.rows[0]!
+
     const sponsorRows = await transaction.execute<{
       chamber: string | null
       observed_date: string | null
@@ -67,6 +82,7 @@ try {
       group by bill.chamber, first_action.observed_date, sponsor.name
       order by bill.chamber, sponsor.name, observed_date
     `)
+
     const positionRows = await transaction.execute<{
       name: string | null
       motion: string
@@ -91,6 +107,7 @@ try {
         coalesce(vote.held_date, vote.held_at::date)
       order by vote.source_url, position.source_name, observed_date
     `)
+
     const blank = () => ({
       ambiguous: 0,
       groups: 0,
@@ -100,18 +117,23 @@ try {
       resolved: 0,
       total: 0
     })
+
     const sponsors = blank()
+
     const unresolvedSponsorSamples: Array<{
       chamber: string | null
       name: string
       reason: "ambiguous" | "missing_chamber_evidence" | "not_found"
       uses: number
     }> = []
+
     for (const row of sponsorRows.rows) {
       sponsors.groups += 1
       sponsors.total += row.uses
+
       if (row.chamber !== "lower" && row.chamber !== "upper" && row.chamber !== "unicameral") {
         sponsors.notFound += row.uses
+
         if (sampleLimit > 0) {
           unresolvedSponsorSamples.push({
             chamber: row.chamber,
@@ -120,8 +142,10 @@ try {
             uses: row.uses
           })
         }
+
         continue
       }
+
       const result = resolvePerson({
         allowChamberHistoryFallback: true,
         allowUniqueCrossChamberFallback: true,
@@ -131,29 +155,37 @@ try {
         sessionEndDate: sessionRow.end_date ?? undefined,
         sessionStartDate: sessionRow.start_date ?? undefined
       })
-      if (result.status === "resolved") sponsors.resolved += row.uses
-      else if (result.status === "ambiguous") {
+
+      if (result.status === "resolved") {
+        sponsors.resolved += row.uses
+      } else if (result.status === "ambiguous") {
         sponsors.ambiguous += row.uses
+
         if (sampleLimit > 0) {
           unresolvedSponsorSamples.push({ chamber: row.chamber, name: row.name, reason: "ambiguous", uses: row.uses })
         }
       } else {
         sponsors.notFound += row.uses
+
         if (sampleLimit > 0) {
           unresolvedSponsorSamples.push({ chamber: row.chamber, name: row.name, reason: "not_found", uses: row.uses })
         }
       }
     }
+
     const positions = blank()
+
     const unresolvedPositionSamples: Array<{
       name: string | null
       reason: "ambiguous" | "missing_chamber_evidence" | "missing_name" | "not_found"
       sourceUrl: string | null
       uses: number
     }> = []
+
     for (const row of positionRows.rows) {
       positions.groups += 1
       positions.total += row.uses
+
       const voteChamber = scraperVoteChamberFromEvidence({
         motion: row.motion,
         positionCount: row.position_count,
@@ -161,9 +193,11 @@ try {
         sourceUrl: row.source_url,
         state
       })
+
       if (row.name === null) {
         positions.missingName += row.uses
         positions.notFound += row.uses
+
         if (unresolvedPositionSamples.length < sampleLimit) {
           unresolvedPositionSamples.push({
             name: row.name,
@@ -172,11 +206,14 @@ try {
             uses: row.uses
           })
         }
+
         continue
       }
+
       if (voteChamber === undefined) {
         positions.missingChamberEvidence += row.uses
         positions.notFound += row.uses
+
         if (unresolvedPositionSamples.length < sampleLimit) {
           unresolvedPositionSamples.push({
             name: row.name,
@@ -185,8 +222,10 @@ try {
             uses: row.uses
           })
         }
+
         continue
       }
+
       const result = resolvePerson({
         allowChamberHistoryFallback: true,
         chamber: voteChamber,
@@ -195,9 +234,12 @@ try {
         sessionEndDate: sessionRow.end_date ?? undefined,
         sessionStartDate: sessionRow.start_date ?? undefined
       })
-      if (result.status === "resolved") positions.resolved += row.uses
-      else if (result.status === "ambiguous") {
+
+      if (result.status === "resolved") {
+        positions.resolved += row.uses
+      } else if (result.status === "ambiguous") {
         positions.ambiguous += row.uses
+
         if (unresolvedPositionSamples.length < sampleLimit) {
           unresolvedPositionSamples.push({
             name: row.name,
@@ -208,6 +250,7 @@ try {
         }
       } else {
         positions.notFound += row.uses
+
         if (unresolvedPositionSamples.length < sampleLimit) {
           unresolvedPositionSamples.push({
             name: row.name,
@@ -218,6 +261,7 @@ try {
         }
       }
     }
+
     return {
       candidates: candidates.length,
       jurisdictionId,
@@ -238,6 +282,7 @@ try {
           })
     }
   })
+
   process.stdout.write(`${JSON.stringify(report)}\n`)
 } finally {
   await pool.end()

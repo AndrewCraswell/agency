@@ -42,6 +42,7 @@ import { voteDateBound, voteSortInstant, voteSortTimestamp } from "./vote-occurr
 import { assertCanonicalVotePersistence, assertVotePositionSequence, listVotePositionReads } from "./vote-reads"
 
 const MAX_CHILD_LIMIT = 25
+
 /** Vote details embed positions, so this relationship keeps the 25-item cap. */
 export const MAX_BILL_VOTE_LIMIT = 25
 
@@ -58,6 +59,7 @@ export const BILL_DETAIL_READ_LIMITS = {
 } as const
 
 export type BillDetailReadInput = Readonly<{ childLimit?: number; id: string }>
+
 export type BillVoteReadInput = Readonly<{
   billId: string
   classification?: string
@@ -68,6 +70,7 @@ export type BillVoteReadInput = Readonly<{
   result?: "failed" | "other" | "passed"
   to?: Date
 }>
+
 export type BillDetailPage<T> = Readonly<{ items: readonly T[]; nextCursor?: string; truncated: boolean }>
 
 /**
@@ -82,6 +85,7 @@ export async function getBillDetailRead(
   const childLimit = parseChildLimit(input.childLimit)
   const id = requiredId(input.id)
   const bill = await database.query.bills.findFirst({ where: eq(bills.id, id) })
+
   if (bill === undefined) {
     throw new LegislationError("not_found", `Bill ${id} was not found`)
   }
@@ -137,11 +141,13 @@ export async function getBillDetailRead(
   if (organizationRows.length > 250) {
     throw incomplete("Bill organizations exceed the canonical persistence maximum")
   }
+
   if (actionRows.length > 100 || sponsorRows.length > 500 || relations.length > 500) {
     throw incomplete("Bill child collection exceeds its canonical persistence maximum")
   }
 
   const voteIds = voteRows.map((vote) => vote.id)
+
   const votePositionRows =
     voteIds.length === 0
       ? []
@@ -209,13 +215,16 @@ export async function getBillDetailRead(
     id,
     structuredAmendments.length > childLimit || documentAmendments.length > childLimit
   )
+
   const documents = documentPage.items.map((document) => projectDocumentSummaryRead(document, apiBaseUrl))
   const canonicalOrganizations = organizationRows.map(({ row }) => projectOrganizationRow(row, apiBaseUrl))
   const latestActions = actionRows.map((action) => projectAction(action, canonicalOrganizations, apiBaseUrl))
   const sponsors = sponsorRows.map(({ person, sponsor }) => projectSponsor(sponsor, person, canonicalBill, apiBaseUrl))
+
   const canonicalRelations = relations.map(({ relatedBill, relation }) =>
     projectRelation(relation, relatedBill, canonicalBill, apiBaseUrl)
   )
+
   const detailVoteRows = voteRows.slice(0, childLimit)
   assertCanonicalBillVotes(detailVoteRows, votePositionRows)
   const votePageInfo = billDetailVotePageInfo(voteRows.length, detailVoteRows.at(-1), childLimit, { billId: id })
@@ -276,6 +285,7 @@ export async function listBillVoteReads(
   const scope = billVoteScope(input, billId)
   const after = decodeBillVoteCursor(input.cursor, scope)
   await assertBillDetailParent(database, billId)
+
   const voteRows = await database
     .select()
     .from(votes)
@@ -292,14 +302,18 @@ export async function listBillVoteReads(
     )
     .orderBy(asc(voteSortTimestamp()), asc(votes.id))
     .limit(limit + 1)
+
   const items: VoteDetail[] = []
+
   for (const vote of voteRows.slice(0, limit)) {
     assertCanonicalVotePersistence(vote)
     const positions = await listVotePositionReads(database, { voteId: vote.id, limit: 25 })
     items.push(projectVoteDetailRead(vote, positions, apiBaseUrl))
   }
+
   const truncated = voteRows.length > limit
   const lastVote = voteRows[limit - 1]
+
   return {
     items,
     nextCursor: truncated && lastVote !== undefined ? encodeBillVoteCursor(voteKey(lastVote), scope) : undefined,
@@ -309,6 +323,7 @@ export async function listBillVoteReads(
 
 async function assertBillDetailParent(database: LegislationDatabase, billId: string): Promise<void> {
   const bill = await database.query.bills.findFirst({ where: eq(bills.id, billId) })
+
   if (bill === undefined) {
     throw new LegislationError("not_found", `Bill ${billId} was not found`)
   }
@@ -316,17 +331,21 @@ async function assertBillDetailParent(database: LegislationDatabase, billId: str
 
 function parseChildLimit(value: number | undefined): number {
   const limit = value ?? MAX_CHILD_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_CHILD_LIMIT) {
     throw new LegislationError("invalid_request", `childLimit must be an integer between 1 and ${MAX_CHILD_LIMIT}`)
   }
+
   return limit
 }
 
 export function parseBillVoteLimit(value: number | undefined): number {
   const limit = value ?? MAX_CHILD_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_BILL_VOTE_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be an integer between 1 and ${MAX_BILL_VOTE_LIMIT}`)
   }
+
   return limit
 }
 
@@ -345,6 +364,7 @@ export function billDetailAmendmentPage(
   const items = ordered.slice(0, childLimit)
   const last = items.at(-1)
   const truncated = ordered.length > childLimit || hasAdditionalSourceRows
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? amendmentContinuationCursor(last, { billId }) : null,
@@ -370,12 +390,15 @@ function projectAction(
   apiBaseUrl: string
 ): BillAction {
   const date = action.actionAt?.toISOString().slice(0, 10) ?? action.actionDate
+
   if (date === null) {
     throw incomplete("Bill action date is not persisted")
   }
+
   if (action.sourceUrl === null) {
     throw incomplete("Bill action canonical provenance is not persisted")
   }
+
   const organization =
     action.organizationId === null
       ? null
@@ -383,6 +406,7 @@ function projectAction(
         (() => {
           throw incomplete("Bill action organization is not canonically available")
         })())
+
   return {
     billId: action.billId,
     // Contract gap: no singular action route exists. This stable timeline
@@ -409,11 +433,14 @@ function projectActionSources(action: typeof billActions.$inferSelect, apiBaseUr
   if (action.sourceUrl === null) {
     throw incomplete("Bill action canonical provenance is not persisted")
   }
+
   const context = sourceProjectionContext(
     { createdAt: action.createdAt, id: action.id, sourceUrl: action.sourceUrl, updatedAt: action.createdAt },
     apiBaseUrl
   )
+
   const source = context.sources[0]
+
   return [
     {
       isOfficial: source.isOfficial,
@@ -456,6 +483,7 @@ function projectSponsorPerson(person: typeof people.$inferSelect, apiBaseUrl: st
   ) {
     throw incomplete("Bill sponsor person canonical provenance is incomplete")
   }
+
   return projectPersonSummary(
     {
       familyName: person.familyName,
@@ -491,6 +519,7 @@ function projectRelation(
   if (relatedBill === null) {
     throw incomplete("Related bill is not canonically available")
   }
+
   return {
     classification: relationClassification(relation.classification),
     relatedBill: projectBillSummary(
@@ -517,6 +546,7 @@ export function requiredVoteSourceUrl(sourceUrl: string | null): string {
   if (sourceUrl === null) {
     throw incomplete("Vote canonical provenance is not persisted")
   }
+
   return sourceUrl
 }
 
@@ -527,6 +557,7 @@ export function billDetailVotePageInfo(
   scope: BillVoteCursorScope
 ): Readonly<{ nextCursor: string | null; truncated: boolean }> {
   const truncated = candidateCount > childLimit
+
   return {
     nextCursor: truncated && lastVote !== undefined ? encodeBillVoteCursor(voteKey(lastVote), scope) : null,
     truncated
@@ -563,9 +594,11 @@ function relationClassification(value: string): BillRelation["classification"] {
 
 function requiredId(value: string): string {
   const id = value.trim()
+
   if (id.length < 1 || id.length > 256) {
     throw new LegislationError("invalid_request", "billId must be between 1 and 256 characters")
   }
+
   return id
 }
 
@@ -601,12 +634,15 @@ function encodeBillVoteCursor(key: VoteKey, scope: BillVoteCursorScope): string 
 
 function decodeBillVoteCursor(cursor: string | undefined, scope: BillVoteCursorScope): VoteKey | undefined {
   const parsed = decodeCursor(cursor, scope, "bill vote")
+
   if (parsed === undefined) {
     return undefined
   }
+
   if (!isVoteKey(parsed.key)) {
     throw new LegislationError("invalid_request", "Invalid bill vote pagination cursor")
   }
+
   return parsed.key
 }
 
@@ -618,11 +654,14 @@ function decodeCursor(
   if (cursor === undefined) {
     return undefined
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (!isCursor(parsed) || JSON.stringify(parsed.scope) !== JSON.stringify(scope)) {
       throw new Error("invalid")
     }
+
     return parsed
   } catch {
     throw new LegislationError("invalid_request", `Invalid ${label} pagination cursor`)

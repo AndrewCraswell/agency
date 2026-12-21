@@ -29,6 +29,7 @@ import { parseSynchronizationIdentity } from "../identities.js"
 import { requireSuccessfulSynchronizationResult } from "./synchronization-policy.js"
 
 const congressWaveCoordinatorQueue = queue({ concurrencyLimit: 1, name: "congress-wave-coordinator" })
+
 const congressWaveChildQueue = queue({
   concurrencyLimit: CONGRESS_WAVE_CHILD_CONCURRENCY,
   name: "congress-wave-child"
@@ -72,6 +73,7 @@ export const congressWaveChild = task({
   queue: congressWaveChildQueue,
   run: async (payload: unknown, { ctx }): Promise<CongressWaveChildResult> => {
     const input = childPayloadSchema.parse(payload)
+
     return await executeCongressWaveChild(input.scope, input.assignment, input.correlationId, ctx.run.id)
   }
 })
@@ -87,6 +89,7 @@ export const congressWaveCoordinator = task({
   run: async (payload: unknown, { ctx }) => {
     const input = wavePayloadSchema.parse(payload)
     const activeWave = await findOtherActiveCongressWave(ctx.run.id)
+
     if (activeWave !== undefined) {
       return {
         activeWaveRunId: activeWave.id,
@@ -94,28 +97,36 @@ export const congressWaveCoordinator = task({
         skipped: "active-wave" as const
       }
     }
+
     const scopes = congressWavePayloadScopes(input)
+
     const result = await runCongressWave(scopes, {
       executeChild: createBatchChildExecutor(ctx.run.id),
       waitUntil: async (date) => await wait.until({ date })
     })
+
     const derivedDispatch =
       input.kind === "recurring" ? await dispatchCongressRecurringDerivedWork(ctx.run.id) : undefined
+
     return { ...result, derivedDispatch, kind: input.kind }
   }
 })
 
 export function congressWavePayloadScopes(payload: unknown): string[] {
   const input = wavePayloadSchema.parse(payload)
+
   if (input.kind === "recurring") {
     return congressRecurringWaveScopes(input.currentCongress)
   }
+
   const history = congressHistoryWaveScopes(input.startCongress, input.endCongress)
+
   return input.kind === "entities" ? history.filter((scope) => scope.startsWith("congress:entities-range:")) : history
 }
 
 export function congressRecurringDerivedPayloads(waveRunId: string, includeMaterials: boolean) {
   const rebuildId = `recurring-congress:${waveRunId}`
+
   return [
     {
       key: "documents",
@@ -151,6 +162,7 @@ async function dispatchCongressRecurringDerivedWork(waveRunId: string) {
   const activeBackfill = await findActiveLegislationBackfill()
   const items = congressRecurringDerivedPayloads(waveRunId, activeBackfill === undefined)
   const handles = []
+
   for (const item of items) {
     handles.push(
       await tasks.trigger("backfill-derived-shard-controller", item.payload, {
@@ -158,6 +170,7 @@ async function dispatchCongressRecurringDerivedWork(waveRunId: string) {
       })
     )
   }
+
   return {
     materialsDeferredByBackfillRunId: activeBackfill?.id,
     runIds: handles.map((handle) => handle.id)
@@ -171,6 +184,7 @@ async function findActiveLegislationBackfill() {
     status: [...activeCongressWaveStatuses],
     taskIdentifier: "legislation-backfill"
   })
+
   return page.data[0]
 }
 
@@ -181,6 +195,7 @@ async function findOtherActiveCongressWave(currentRunId: string) {
     status: [...activeCongressWaveStatuses],
     taskIdentifier: "congress-wave-coordinator"
   })
+
   return firstOtherActiveCongressWave(page.data, currentRunId)
 }
 
@@ -201,6 +216,7 @@ function createBatchChildExecutor(waveRunId: string) {
     resolve: (value: CongressWaveChildResult) => void
     reject: (reason?: unknown) => void
   }> = []
+
   let flush: Promise<void> | undefined
   let generation = 0
 
@@ -212,6 +228,7 @@ function createBatchChildExecutor(waveRunId: string) {
         generation += 1
         const batchGeneration = generation
         flush = undefined
+
         try {
           const result = await congressWaveChild.batchTriggerAndWait(
             batch.map(({ input: child }) => ({
@@ -223,12 +240,16 @@ function createBatchChildExecutor(waveRunId: string) {
               }
             }))
           )
+
           assertCongressWaveBatchCardinality(batch.length, result.runs.length)
+
           for (const [index, run] of result.runs.entries()) {
             const child = batch[index]
+
             if (child === undefined) {
               continue
             }
+
             if (!run.ok) {
               child.reject(run.error)
             } else {
@@ -248,6 +269,7 @@ export function congressWaveChildIdempotencyKey(waveRunId: string, generation: n
   if (!Number.isSafeInteger(generation) || generation < 1) {
     throw new Error("Congress wave child generation must be a positive integer")
   }
+
   return `${waveRunId}:${generation}:${scope}`
 }
 
@@ -265,10 +287,13 @@ async function executeCongressWaveChild(
 ): Promise<CongressWaveChildResult> {
   const config = loadConfig()
   const apiKey = config.ingestion.congressApiKey
+
   if (apiKey === undefined) {
     throw new Error("CONGRESS_API_KEY is required for Congress wave work")
   }
+
   const budget = new CongressAssignedRequestBudget(assignment)
+
   const client = new CongressClient({
     apiKey,
     baseUrl: new URL(config.ingestion.congressApiUrl),
@@ -279,10 +304,12 @@ async function executeCongressWaveChild(
       requestTimeoutMs: config.ingestion.requestTimeoutMs
     })
   })
+
   const entityRange = parseCongressEntityRangeScope(scope)
   // Queue concurrency is 15. Every child gets operation and heartbeat
   // connections so a long transaction cannot starve lease renewal (30 maximum).
   const { database, pool } = createDatabase(congressWaveChildDatabaseConfig(config))
+
   try {
     const result =
       entityRange === undefined
@@ -307,21 +334,27 @@ async function executeCongressWaveChild(
             },
             { client }
           )
+
     if (result.status === "deferred") {
       if (result.retryAt === undefined) {
         throw new Error(`Congress wave child ${scope} deferred without a retry time`)
       }
+
       return deferredCongressWaveChildResult(scope, budget.attempts, result)
     }
+
     if (result.status !== "succeeded") {
       requireSuccessfulSynchronizationResult(result)
     }
+
     return { attempts: budget.attempts, scope, status: "complete" }
   } catch (error) {
     if (error instanceof JobAlreadyRunningError) {
       const retryAt = await ingestionJobHandoffRetryAt(database, error)
+
       return congressWaveLeaseHandoffResult(scope, budget.attempts, retryAt)
     }
+
     if (isCongressRequestBudgetExhaustedError(error)) {
       return {
         attempts: budget.attempts,
@@ -330,6 +363,7 @@ async function executeCongressWaveChild(
         status: "incomplete"
       }
     }
+
     throw error
   } finally {
     await pool.end()
@@ -348,14 +382,18 @@ export function parseCongressEntityRangeScope(
   scope: string
 ): Readonly<{ endCongress: number; startCongress: number }> | undefined {
   const match = /^congress:entities-range:([1-9]\d*)-([1-9]\d*)$/.exec(scope)
+
   if (match === null) {
     return undefined
   }
+
   const startCongress = Number(match[1])
   const endCongress = Number(match[2])
+
   if (startCongress > endCongress) {
     throw new Error("Congress entity range scope must be ascending")
   }
+
   return { endCongress, startCongress }
 }
 
@@ -367,6 +405,7 @@ export function deferredCongressWaveChildResult(
   if (result.retryAt === undefined) {
     throw new Error(`Congress wave child ${scope} deferred without a retry time`)
   }
+
   return {
     attempts,
     ...(result.deferKind === "provider_cooldown" ? { retryAt: result.retryAt } : {}),

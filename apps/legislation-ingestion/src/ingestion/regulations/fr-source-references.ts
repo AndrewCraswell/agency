@@ -14,11 +14,13 @@ export function projectFrSourceReferences(input: unknown) {
   const record = frMetadataRecordSchema.parse(input)
   const documentNumber = normalizeFrDocumentNumber(record.document_number)
   const agencies = projectFrAgencyReferences(documentNumber, record.agencies)
+
   const identifiers = (kind: "rin" | "docket", values: string[]) =>
     values.map((rawValue, ordinal) => {
       const value = rawValue.trim()
       // Docket strings can collide across agencies. Unreviewed dockets stay document-scoped.
       const identityScope = kind === "docket" ? documentNumber : sourceId
+
       return {
         kind,
         ordinal,
@@ -30,6 +32,7 @@ export function projectFrSourceReferences(input: unknown) {
         reason: value.length === 0 ? ("empty_source_identifier" as const) : null
       }
     })
+
   const result = {
     contract: frSourceReferenceContract,
     sourceId,
@@ -41,5 +44,6 @@ export function projectFrSourceReferences(input: unknown) {
     canonicalOrganizationsAssigned: false,
     canonicalActionsAssigned: false
   }
+
   return { ...result, hash: digest(JSON.stringify(result)) }
 }

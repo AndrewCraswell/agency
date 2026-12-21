@@ -219,6 +219,7 @@ describe("GovInfo normalization", () => {
   it("ignores malformed optional collections, duplicate sponsors, and self-relations", () => {
     const repeatedSponsor = fixture.match(/<sponsors>([\s\S]*?)<\/sponsors>/)?.[1]
     expect(repeatedSponsor).toBeDefined()
+
     const inconsistent = fixture
       .replace("<cosponsors>", `<cosponsors>${repeatedSponsor ?? ""}`)
       .replace(

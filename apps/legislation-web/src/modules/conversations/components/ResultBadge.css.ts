@@ -36,4 +36,5 @@ export const badge = style({
     "(forced-colors: active)": { color: "CanvasText", background: "Canvas", borderColor: "CanvasText" }
   }
 })
+
 export const icon = style({ width: 12, height: 12, flexShrink: 0 })

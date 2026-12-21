@@ -7,11 +7,13 @@ import { verifyEvaluationPublicationSnapshot } from "./embedding-canonical-publi
 
 function snapshot(html = false) {
   const body = "A complete publication with its exact source text."
+
   const blocks = html
     ? buildLegalTextProjection({ versionId: "fixture", body, blocks: [] }).blocks
     : regulatoryRecordSchema.shape.blocks.parse([
         { ordinal: 0, kind: "text", tag: "P", text: body, xml: `<P>${body}</P>` }
       ])
+
   const row = {
     observation_id: "00000000-0000-4000-8000-000000000001",
     document_id: "00000000-0000-4000-8000-000000000002",
@@ -40,6 +42,7 @@ function snapshot(html = false) {
     input_contract: html ? "fr-html-publication-2026-09-14" : "fr-source-publication-2026-09-15",
     context: "jurisdiction:us\nGPO\n2026-1\nnotice\nNotice"
   }
+
   return {
     row,
     selection: { observationId: row.observation_id, versionId: row.version_id, contentHash: row.content_hash }
@@ -65,11 +68,13 @@ it.each([false, true])("verifies canonical content using the actual publication 
 it.each([false, true])("rejects changed content in each storage format (HTML=%s)", (html) => {
   const { row, selection } = snapshot(html)
   const body = row.body + " Changed."
+
   const blocks = html
     ? buildLegalTextProjection({ versionId: "fixture", body, blocks: [] }).blocks
     : regulatoryRecordSchema.shape.blocks.parse([
         { ordinal: 0, kind: "text", tag: "P", text: body, xml: `<P>${body}</P>` }
       ])
+
   expect(() => verifyEvaluationPublicationSnapshot({ ...row, body, blocks }, selection)).toThrow(
     "evaluation_publication_content_mismatch"
   )
@@ -98,6 +103,7 @@ it("rejects policy tampering, unsupported formats and oversized context", () => 
   expect(() => verifyEvaluationPublicationSnapshot({ ...row, policy_hash: "c".repeat(64) }, selection)).toThrow(
     "evaluation_publication_rights_hash_mismatch"
   )
+
   for (const changed of [
     { input_contract: "unknown" },
     { context: "x".repeat(16001) },

@@ -25,6 +25,7 @@ export async function upsertFederalVoteSnapshot(
   const billId = snapshot.vote.billId ?? undefined
   const organizationId = snapshot.vote.organizationId ?? undefined
   const sessionId = snapshot.vote.sessionId ?? undefined
+
   const [amendment, bill, organization, session] = await Promise.all([
     amendmentId === undefined
       ? []
@@ -45,9 +46,11 @@ export async function upsertFederalVoteSnapshot(
           .where(eq(legislativeSessions.id, sessionId))
           .limit(1)
   ])
+
   const personIds = snapshot.positions.flatMap((position) =>
     position.personId === undefined || position.personId === null ? [] : [position.personId]
   )
+
   const existingPeople =
     personIds.length === 0
       ? []
@@ -65,6 +68,7 @@ export async function upsertFederalVoteSnapshot(
           })
           .from(people)
           .where(inArray(people.id, personIds))
+
   const validPeople = new Set(existingPeople.filter(isVotePositionPersonLinkable).map((person) => person.id))
 
   await database.transaction(async (transaction) => {
@@ -113,6 +117,7 @@ export async function upsertFederalVoteSnapshot(
         target: votes.id
       })
     await transaction.delete(votePositions).where(eq(votePositions.voteId, snapshot.vote.id))
+
     if (snapshot.positions.length > 0) {
       await transaction.insert(votePositions).values(
         snapshot.positions.map((position) => ({
@@ -124,6 +129,7 @@ export async function upsertFederalVoteSnapshot(
         }))
       )
     }
+
     await observeCanonicalRecord(transaction, {
       fields: {
         amendmentId: amendment[0]?.id,

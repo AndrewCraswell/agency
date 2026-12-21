@@ -10,7 +10,9 @@ export function projectOrganizationRow(
   if (expectedJurisdictionId !== undefined && row.jurisdictionId !== expectedJurisdictionId) {
     throw new LegislationError("unprocessable", "organization does not belong to its jurisdiction path")
   }
+
   const source = canonicalSource(row, "organization", apiBaseUrl)
+
   return projectOrganizationSummary(
     {
       chamber: canonicalChamber(row.chamber),
@@ -36,6 +38,7 @@ function canonicalSource(row: OrganizationRow, name: string, apiBaseUrl: string)
   ) {
     throw new LegislationError("unprocessable", `${name} canonical provenance is incomplete`)
   }
+
   return {
     apiBaseUrl,
     sources: [
@@ -83,6 +86,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -90,6 +94,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

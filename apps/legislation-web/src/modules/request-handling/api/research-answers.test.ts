@@ -15,6 +15,7 @@ import {
 } from "./research-answers"
 
 const servers = new Set<ReturnType<typeof createServer>>()
+
 const citation: ResearchCitation = {
   billId: "bill:wa:2026:hb:1",
   documentId: "document:wa:2026:hb:1:engrossed",
@@ -36,6 +37,7 @@ const citation: ResearchCitation = {
   ],
   title: "HB 1, section 1"
 }
+
 const generationModel: ModelUsage = {
   dimensions: null,
   model: "openai/gpt-5-mini",
@@ -50,17 +52,21 @@ afterEach(async () => {
 
 async function start(service: ResearchAnswerApi): Promise<string> {
   const handler = createResearchAnswerApiHandler(service)
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -69,17 +75,21 @@ async function startComposed(service: ResearchAnswerApi): Promise<string> {
     apiBaseUrl: "https://api.example.test",
     researchAnswerApi: service
   })
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -119,10 +129,12 @@ function answerService(overrides: Partial<ResearchAnswerApi> = {}): ResearchAnsw
 describe("research answer HTTP API", () => {
   it("enforces scope and applies the documented defaults before calling the answer service", async () => {
     let received: Parameters<ResearchAnswerApi["answer"]>[0] | undefined
+
     const baseUrl = await start(
       answerService({
         answer: async (input) => {
           received = input
+
           return await answerService().answer(input)
         }
       })
@@ -147,10 +159,12 @@ describe("research answer HTTP API", () => {
 
   it("rejects an unscoped request before retrieval", async () => {
     let calls = 0
+
     const baseUrl = await start(
       answerService({
         answer: async (input) => {
           calls += 1
+
           return await answerService().answer(input)
         }
       })
@@ -168,6 +182,7 @@ describe("research answer HTTP API", () => {
 
   it("returns an explicit insufficient-evidence answer without invoking generation", async () => {
     let generationCalls = 0
+
     const service = createResearchAnswerService(
       {
         retrieve: async () => ({ candidateCount: 0, citations: [], models: [], rerankedProducts: [] })
@@ -175,11 +190,13 @@ describe("research answer HTTP API", () => {
       {
         generate: async () => {
           generationCalls += 1
+
           return { answer: "unexpected", claims: [], model: generationModel }
         }
       },
       { newId: () => "research-answer:empty", now: () => new Date("2026-08-25T00:00:00.000Z") }
     )
+
     const baseUrl = await start(service)
 
     const response = await post(baseUrl, {
@@ -213,6 +230,7 @@ describe("research answer HTTP API", () => {
         })
       }
     )
+
     const baseUrl = await start(service)
 
     const response = await post(baseUrl, {
@@ -229,6 +247,7 @@ describe("research answer HTTP API", () => {
 
   it("surfaces an absent retrieval dependency as a typed 503", async () => {
     const baseUrl = await start(createUnavailableResearchAnswerApi())
+
     const response = await post(baseUrl, {
       question: "What does the bill require?",
       retrieval: { mode: "semantic", recordTypes: ["passage"] },
@@ -246,6 +265,7 @@ describe("research answer HTTP API", () => {
       retrieval: { maxEvidence: 20, mode: "lexical", recordTypes: ["passage"] },
       scope: { billIds: ["bill:wa:2026:hb:1"] }
     })
+
     const baseUrl = await start(
       answerService({
         answer: async () => ({ ...base, answer: "a".repeat(270_000) })
@@ -274,6 +294,7 @@ describe("research answer HTTP API", () => {
       },
       undefined
     )
+
     const baseUrl = await start(service)
 
     const response = await post(baseUrl, {
@@ -298,6 +319,7 @@ describe("research answer HTTP API", () => {
       },
       undefined
     )
+
     const baseUrl = await start(service)
 
     const response = await post(baseUrl, {
@@ -371,10 +393,12 @@ describe("research answer HTTP API", () => {
 
   it("retrieves every requested compatible product before selecting bounded fused evidence", async () => {
     let amendmentCalls = 0
+
     const retriever = createCanonicalResearchEvidenceRetriever(
       {
         searchAmendments: async () => {
           amendmentCalls += 1
+
           return { items: [], truncated: false }
         },
         searchBillText: async () => ({ items: [], search: { isReranked: false, models: [] }, truncated: false }),
@@ -457,13 +481,16 @@ describe("research answer HTTP API", () => {
           model: "openai/gpt-5-mini"
         })
       )
+
       const generator = createOpenRouterResearchAnswerGenerator(
         new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock }),
         "openai/gpt-5-mini"
       )
+
       if (generator === undefined) {
         throw new Error("Expected a configured research generator")
       }
+
       const citations = [
         citation,
         {
@@ -473,10 +500,12 @@ describe("research answer HTTP API", () => {
           snippet: "The report must be available online."
         }
       ]
+
       const service = createResearchAnswerService(
         { retrieve: async () => ({ candidateCount: 2, citations, models: [], rerankedProducts: [] }) },
         generator
       )
+
       const answer = await service.answer({
         answerFormat,
         question: "What does the bill require?",
@@ -532,11 +561,14 @@ describe("research answer HTTP API", () => {
         content,
         model: generationModel.model
       })
+
       const service = createResearchAnswerService(
         { retrieve: async () => ({ candidateCount: 1, citations: [citation], models: [], rerankedProducts: [] }) },
         createOpenRouterResearchAnswerGenerator({ completeChat }, generationModel.model)
       )
+
       const baseUrl = await start(service)
+
       const response = await post(baseUrl, {
         question: "What does the bill require?",
         retrieval: { mode: "lexical", recordTypes: ["passage"] },
@@ -551,6 +583,7 @@ describe("research answer HTTP API", () => {
 
   it("is reachable through the composed legislation handler when dependencies are configured", async () => {
     const baseUrl = await startComposed(answerService())
+
     const response = await post(baseUrl, {
       question: "What does the bill require?",
       retrieval: { mode: "lexical", recordTypes: ["passage"] },

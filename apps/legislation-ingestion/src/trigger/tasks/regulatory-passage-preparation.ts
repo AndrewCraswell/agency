@@ -12,6 +12,7 @@ const payloadSchema = z.strictObject({
   limit: z.int().min(1).max(25).default(10),
   retryBlocked: z.boolean().optional()
 })
+
 const resultSchema = z
   .strictObject({
     preparationId: z.string().regex(/^[a-f0-9]{64}$/),
@@ -46,12 +47,15 @@ export async function continueRegulatoryPassagePreparation(unparsed: unknown, wo
   const payload = payloadSchema.parse(unparsed)
   const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
   const result = resultSchema.parse(await runRegulatoryPassagePreparation(payload))
+
   if (result.processed > payload.limit) {
     throw new Error("regulatory_preparation_batch_limit_exceeded")
   }
+
   if (result.state === "blocked") {
     return { ...result, continuationRunId: null }
   }
+
   if (result.state === "prepared") {
     const next = await tasks.trigger(
       "regulatory-passage-copy",
@@ -62,11 +66,14 @@ export async function continueRegulatoryPassagePreparation(unparsed: unknown, wo
         })
       }
     )
+
     return { ...result, continuationRunId: next.id }
   }
+
   if (result.processed === 0) {
     throw new Error("regulatory_preparation_no_progress")
   }
+
   // The canonical checkpoint selects the remaining items. Never place offsets or source text in task payloads.
   const next = await tasks.trigger(
     "regulatory-passage-preparation",
@@ -75,12 +82,14 @@ export async function continueRegulatoryPassagePreparation(unparsed: unknown, wo
       idempotencyKey: `regulatory-passage-preparation:continue:${runId}`
     }
   )
+
   return { ...result, continuationRunId: next.id }
 }
 
 export async function runRegulatoryPassagePreparation(unparsed: unknown) {
   const payload = payloadSchema.parse(unparsed)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -88,13 +97,17 @@ export async function runRegulatoryPassagePreparation(unparsed: unknown) {
   ) {
     throw new Error("Regulatory preparation requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({ connectionString: databaseUrl.href, max: 2, connectionTimeoutMillis: 10_000 })
+
   try {
     // Verify the actual database too: connection options must not redirect writes into the isolated search store.
     const name = await pool.query("SELECT current_database() AS name")
+
     if (name.rows[0]?.name === "legislation_passage_search" || typeof name.rows[0]?.name !== "string") {
       throw new Error("Regulatory preparation requires a canonical PostgreSQL database")
     }
+
     return await runLegalPassagePreparationBatch(pool, payload)
   } finally {
     await pool.end()

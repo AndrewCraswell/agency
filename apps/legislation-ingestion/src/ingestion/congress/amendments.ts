@@ -19,6 +19,7 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const actionSchema = z
   .object({
     actionCode: optionalString,
@@ -28,16 +29,21 @@ const actionSchema = z
     type: optionalString
   })
   .passthrough()
+
 const formatSchema = z.object({ type: z.string().min(1), url: z.string().url() }).passthrough()
+
 const textVersionSchema = z
   .object({ date: optionalString, formats: z.array(formatSchema).default([]), type: optionalString })
   .passthrough()
+
 const sponsorSchema = z
   .object({ bioguideId: optionalString, fullName: optionalString, name: optionalString })
   .passthrough()
+
 const amendedBillSchema = z
   .object({ congress: z.number().int().positive(), number: z.string().min(1), type: z.string().min(1) })
   .passthrough()
+
 const bundleSchema = z.object({
   actions: z.array(actionSchema).default([]),
   amendment: z
@@ -60,8 +66,11 @@ const bundleSchema = z.object({
 })
 
 type AmendmentInsert = typeof amendments.$inferInsert
+
 type ActionInsert = typeof amendmentActions.$inferInsert
+
 type MaterialInsert = typeof supportingMaterials.$inferInsert
+
 type MaterialLinkInsert = typeof supportingMaterialLinks.$inferInsert
 
 export interface CongressAmendmentSnapshot {
@@ -76,34 +85,43 @@ function dateOnly(value: string | undefined): string | undefined {
 
 function chamber(value: string | undefined): "lower" | "upper" | undefined {
   const normalized = value?.toLowerCase()
+
   if (normalized?.includes("house")) {
     return "lower"
   }
+
   return normalized?.includes("senate") ? "upper" : undefined
 }
 
 function amendmentStatus(latestAction: string | undefined): string | undefined {
   const normalized = latestAction?.toLowerCase()
+
   if (normalized?.includes("failed")) {
     return "failed"
   }
+
   if (normalized?.includes("agreed to")) {
     return "agreed"
   }
+
   if (normalized?.includes("withdrawn")) {
     return "withdrawn"
   }
+
   return undefined
 }
 
 function contentType(format: string): string | undefined {
   const normalized = format.toLowerCase()
+
   if (normalized === "pdf") {
     return "application/pdf"
   }
+
   if (normalized === "html") {
     return "text/html"
   }
+
   return normalized === "text" ? "text/plain" : undefined
 }
 
@@ -111,15 +129,19 @@ export function normalizeCongressAmendmentBundle(input: unknown): CongressAmendm
   const source = bundleSchema.parse(input)
   const amendment = source.amendment
   const canonicalAmendmentId = federalAmendmentId(amendment.congress, amendment.type, amendment.number)
+
   const relatedBillId =
     amendment.amendedBill === undefined
       ? undefined
       : federalBillId(amendment.amendedBill.congress, amendment.amendedBill.type, amendment.amendedBill.number)
+
   const sponsor = amendment.sponsors[0]
   const printedIdentifier = `${amendment.type.toUpperCase()} ${amendment.number}`
+
   return {
     actions: source.actions.flatMap((action, ordinal) => {
       const description = action.text ?? action.actionCode ?? action.type
+
       return description === undefined
         ? []
         : [
@@ -159,6 +181,7 @@ export function normalizeCongressAmendmentBundle(input: unknown): CongressAmendm
       version.formats.map((format, formatIndex) => {
         const identity = `${versionIndex}:${formatIndex}:${format.url}`
         const materialId = supportingMaterialId("congress", `${canonicalAmendmentId}:${identity}`)
+
         return {
           link: { amendmentId: canonicalAmendmentId, billId: relatedBillId, materialId },
           material: {

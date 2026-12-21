@@ -25,9 +25,11 @@ export const billProgressSchema = z.strictObject({
 
 export function projectBillProgress(data: unknown, page: EntityPage) {
   const record = page.items[0]
+
   if (!record || record.kind !== "bill") {
     return undefined
   }
+
   const parsed = z
     .object({
       bill: z.object({
@@ -54,12 +56,15 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
       progressTruncated: z.boolean()
     })
     .safeParse(data)
+
   if (!parsed.success) {
     return undefined
   }
+
   const { bill, progressTruncated } = parsed.data
   const progressActions = parsed.data.progressActions.map((action) => normalizeBillAction(action, bill.jurisdictionId))
   const chambers: Record<string, string> = { lower: "House floor", upper: "Senate", unicameral: "Legislature" }
+
   const stages: z.infer<typeof billProgressSchema>["stages"] = [
     {
       id: "introduced",
@@ -71,28 +76,36 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
     { id: "committee", label: "Committee", state: "unknown" },
     { id: "first", label: chambers[bill.chamber ?? ""] ?? "First chamber", state: "unknown" }
   ]
+
   if (bill.chamber !== "unicameral") {
     let label = "Second chamber"
+
     if (bill.chamber === "lower") {
       label = "Senate"
     }
+
     if (bill.chamber === "upper") {
       label = "House floor"
     }
+
     stages.push({ id: "second", label, state: "unknown" })
   }
+
   stages.push({
     id: "executive",
     label: bill.jurisdictionId === "jurisdiction:us" ? "President" : "Governor",
     state: "unknown"
   })
   let current: string | undefined
+
   for (const action of progressActions) {
     const classification = action.classification
     let stageId: string | undefined
+
     if (classification.includes("introduction")) {
       stageId = "introduced"
     }
+
     if (
       classification.some((value) =>
         [
@@ -105,9 +118,11 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
     ) {
       stageId = "committee"
     }
+
     if (classification.includes("passage") && action.chamber && bill.chamber) {
       stageId = action.chamber === bill.chamber ? "first" : "second"
     }
+
     if (
       classification.some((value) =>
         ["executive-receipt", "executive-signature", "executive-veto", "became-law"].includes(value)
@@ -115,7 +130,9 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
     ) {
       stageId = "executive"
     }
+
     const stage = stages.find((stage) => stage.id === stageId)
+
     if (stage) {
       stage.state = "recorded"
       stage.date = action.actionAt
@@ -125,12 +142,15 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
       current = stage.id
     }
   }
+
   const latest = stages.find((stage) => stage.id === current)
+
   const hasTerminalOutcome =
     hasTerminalBillStatus(bill.status) ||
     progressActions.some((action) =>
       action.classification.some((value) => ["executive-signature", "executive-veto", "became-law"].includes(value))
     )
+
   if (
     latest &&
     !hasTerminalOutcome &&
@@ -139,6 +159,7 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
   ) {
     latest.state = "current"
   }
+
   return billProgressSchema.parse({
     id: crypto.randomUUID(),
     kind: "bill-progress",

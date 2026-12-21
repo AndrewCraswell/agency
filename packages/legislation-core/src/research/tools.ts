@@ -46,6 +46,7 @@ type JSONValue = z.infer<ReturnType<typeof z.json>>
 const canonicalBillId = z.string().regex(/^bill:[a-z0-9-]+:[^:]+:[a-z0-9-]+:[a-z0-9-]+$/)
 const canonicalId = (prefix: string) => z.string().regex(new RegExp(`^${prefix}:[a-z0-9-]+(?::[^:]+)*$`))
 const entityLookupSchema = (prefix: string) => z.object({ id: canonicalId(prefix) })
+
 const cursorSchema = z
   .string()
   .min(1)
@@ -53,13 +54,16 @@ const cursorSchema = z
     "Omit on the first request. For another page, copy nextCursor exactly from the previous result without changing filters. Never invent a cursor or send an empty string."
   )
   .optional()
+
 const pageSchema = {
   cursor: cursorSchema,
   limit: z.number().int().min(1).max(100).optional()
 }
+
 // Tool schemas can be validated more than once by the SDK/tool wrapper. Keep their outputs wire-safe.
 const optionalDateTime = z.iso.datetime().optional()
 const serviceDate = (value: string | undefined) => (value === undefined ? undefined : new Date(value))
+
 const searchFilters = {
   classifications: z.array(z.string()).optional(),
   cursor: cursorSchema,
@@ -73,14 +77,18 @@ const searchFilters = {
   statuses: z.array(z.string()).optional(),
   subjects: z.array(z.string()).optional()
 }
+
 const outputSchema = z.object({ data: z.json() })
 const MAXIMUM_RESPONSE_BYTES = 900_000
 const MAXIMUM_BATCH_LOOKUPS = 25
 const internalSearchFields = new Set(["embedding", "embeddingInputHash", "embeddingModel", "searchVector"])
 
 type PageInput = Readonly<{ cursor?: string; limit?: number }>
+
 type EntityInput = Readonly<{ id: string }>
+
 type BillInput = Readonly<{ childLimit?: number; id: string; childCursor?: string }>
+
 type BillTextInput = Readonly<{
   cursor?: string
   limit?: number
@@ -88,6 +96,7 @@ type BillTextInput = Readonly<{
   id: string
   versionCode?: string
 }>
+
 type BillSearchInput = Readonly<{
   classifications?: string[]
   cursor?: string
@@ -102,6 +111,7 @@ type BillSearchInput = Readonly<{
   statuses?: string[]
   subjects?: string[]
 }>
+
 type BillTextSearchInput = Readonly<{
   billIds?: string[]
   documentClassifications?: string[]
@@ -234,6 +244,7 @@ export type LegislationQueryApi = Readonly<{
 function success(data: JSONValue) {
   const serialized = JSON.stringify(data)
   const response = { content: [{ text: serialized, type: "text" as const }], structuredContent: { data } }
+
   // Both copies and JSON escaping count toward the transport budget.
   if (Buffer.byteLength(JSON.stringify(response), "utf8") > MAXIMUM_RESPONSE_BYTES) {
     return {
@@ -246,6 +257,7 @@ function success(data: JSONValue) {
       isError: true
     }
   }
+
   return response
 }
 
@@ -253,15 +265,19 @@ function toJsonValue(value: unknown): JSONValue {
   if (value === null || typeof value === "string" || typeof value === "boolean") {
     return value
   }
+
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null
   }
+
   if (value instanceof Date) {
     return value.toISOString()
   }
+
   if (Array.isArray(value)) {
     return value.map(toJsonValue)
   }
+
   if (typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)
@@ -269,18 +285,23 @@ function toJsonValue(value: unknown): JSONValue {
         .map(([key, item]) => [key, toJsonValue(item)])
     )
   }
+
   return null
 }
 
 function failure(error: unknown, logger: Logger) {
   let normalized = normalizeLegislationError(error)
+
   if (error instanceof z.ZodError) {
     normalized = new LegislationError("invalid_request", "Invalid tool inputs. Check the identifiers and filters.")
   }
+
   if (!(error instanceof LegislationError) && !(error instanceof z.ZodError)) {
     logger.error("MCP tool failed", errorContext(error))
   }
+
   const retryable = normalized.details?.retryable
+
   return {
     content: [
       {
@@ -304,16 +325,20 @@ async function executeTool<T>(
   telemetry?: Telemetry
 ) {
   const context = getRequestContext()
+
   const metadata = {
     ...input,
     correlationId: context?.correlationId,
     organizationId: context?.identity?.organizationId,
     userId: context?.identity?.userId
   }
+
   const execute = telemetry === undefined ? operation : () => telemetry.observe(`mcp.${name}`, metadata, operation)
   const startedAt = performance.now()
+
   try {
     const value = await execute()
+
     return { value: toJsonValue(value) }
   } catch (error) {
     telemetry?.reportFailure?.(
@@ -321,6 +346,7 @@ async function executeTool<T>(
       { ...metadata, stage: "execution", durationMs: performance.now() - startedAt },
       error
     )
+
     return failure(error, logger)
   }
 }
@@ -331,17 +357,21 @@ async function batchLookup<T>(
   report?: (id: string, error: unknown) => void
 ) {
   const uniqueIds = [...new Set(ids)]
+
   const items = await mapConcurrent(uniqueIds, 1, async (id) => {
     try {
       return { data: await operation(id), id }
     } catch (error) {
       report?.(id, error)
+
       if (error instanceof LegislationError) {
         return { error: { category: error.category, message: error.message }, id }
       }
+
       throw error
     }
   })
+
   return { items }
 }
 
@@ -376,7 +406,9 @@ export function createLegislationResearchTools(
   ) {
     return executeTool(name, input, operation, logger, telemetry)
   }
+
   const definitions: ResearchToolDefinition[] = []
+
   const server = {
     registerTool<Schema extends z.ZodType>(
       name: string,
@@ -385,9 +417,11 @@ export function createLegislationResearchTools(
     ) {
       const requestSchema =
         definition.inputSchema instanceof z.ZodPipe ? definition.inputSchema.in : definition.inputSchema
+
       if (!(requestSchema instanceof z.ZodObject)) {
         throw new Error("Research tools require object inputs")
       }
+
       const acceptsCursor = "cursor" in requestSchema.shape
       const inputSchema = acceptsCursor ? definition.inputSchema : requestSchema.safeExtend({ cursor: cursorSchema })
       definitions.push({
@@ -401,6 +435,7 @@ export function createLegislationResearchTools(
         execute: async (input, measureResult) => {
           const startedAt = performance.now()
           let stage = "validation"
+
           try {
             const parsed = inputSchema.parse(input)
             const selection = z.record(z.string(), z.unknown()).parse(parsed)
@@ -409,15 +444,20 @@ export function createLegislationResearchTools(
             const { cursor: _cursor, ...withoutCursor } = page.input
             const executionInput = definition.inputSchema.parse(acceptsCursor ? page.input : withoutCursor)
             const snapshotKey = JSON.stringify([name, executionInput])
+
             const retained =
               name === "analyze_legislation" && page.snapshot !== undefined
                 ? analyticsSnapshots.get(snapshotKey)
                 : undefined
+
             const result = retained !== undefined ? { value: retained } : await execute(executionInput)
+
             if (!("value" in result)) {
               return result
             }
+
             stage = "serialization"
+
             const prepared = prepareResultPage(
               name,
               page.input,
@@ -427,6 +467,7 @@ export function createLegislationResearchTools(
               measureResult,
               page.fragment
             )
+
             // Analytics receipts include execution timestamps; continuations read the original query snapshot.
             if (name === "analyze_legislation") {
               if (
@@ -440,7 +481,9 @@ export function createLegislationResearchTools(
                 analyticsSnapshots.delete(snapshotKey)
               }
             }
+
             const response = success(prepared)
+
             if ("isError" in response && response.isError) {
               telemetry?.reportFailure?.(
                 `mcp.${name}`,
@@ -448,6 +491,7 @@ export function createLegislationResearchTools(
                 new LegislationError("payload_too_large", "The serialized response exceeds the transport limit")
               )
             }
+
             return response
           } catch (error) {
             telemetry?.reportFailure?.(
@@ -455,6 +499,7 @@ export function createLegislationResearchTools(
               { stage, input, durationMs: performance.now() - startedAt },
               error
             )
+
             return failure(error, logger)
           }
         }
@@ -463,6 +508,7 @@ export function createLegislationResearchTools(
   }
 
   const searchLegal = service.searchLegal
+
   if (service.analyzeLegislation) {
     const analyze = service.analyzeLegislation.bind(service)
     const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -480,8 +526,10 @@ export function createLegislationResearchTools(
           "describe_analytics",
           input,
           async () => {
-            if (!service.describeAnalytics)
+            if (!service.describeAnalytics) {
               throw new LegislationError("dependency_unavailable", "Analytics catalog is unavailable")
+            }
+
             return await service.describeAnalytics(input.datasets)
           },
           logger,
@@ -500,6 +548,7 @@ export function createLegislationResearchTools(
       (input) => tool("analyze_legislation", input, () => analyze(input), logger, telemetry)
     )
   }
+
   if (service.readRecordCollection) {
     const read = service.readRecordCollection.bind(service)
     server.registerTool(
@@ -513,6 +562,7 @@ export function createLegislationResearchTools(
       (input) => tool("read_record_collection", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.resolveRecord) {
     const read = service.resolveRecord.bind(service)
     server.registerTool(
@@ -526,6 +576,7 @@ export function createLegislationResearchTools(
       (input) => tool("resolve_record", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.listJurisdictions) {
     const read = service.listJurisdictions.bind(service)
     server.registerTool(
@@ -539,6 +590,7 @@ export function createLegislationResearchTools(
       (input) => tool("list_jurisdictions", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.listSessions) {
     const read = service.listSessions.bind(service)
     server.registerTool(
@@ -556,6 +608,7 @@ export function createLegislationResearchTools(
       (input) => tool("list_sessions", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.getMemberships) {
     const read = service.getMemberships.bind(service)
     server.registerTool(
@@ -576,6 +629,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_memberships", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.getSponsoredBills) {
     const read = service.getSponsoredBills.bind(service)
     server.registerTool(
@@ -589,6 +643,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_sponsored_bills", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.getCommitteeBillActivity) {
     const read = service.getCommitteeBillActivity.bind(service)
     server.registerTool(
@@ -602,6 +657,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_committee_bills", input, () => read(input), logger, telemetry)
     )
   }
+
   if (service.getDocumentSections) {
     const read = service.getDocumentSections.bind(service)
     server.registerTool(
@@ -615,6 +671,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_document_sections", input, () => read(input), logger, telemetry)
     )
   }
+
   if (searchLegal !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "search_regulations",
@@ -630,6 +687,7 @@ export function createLegislationResearchTools(
   }
 
   const getRegulatoryCoverage = service.getRegulatoryCoverage
+
   if (getRegulatoryCoverage !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_regulatory_coverage",
@@ -647,6 +705,7 @@ export function createLegislationResearchTools(
   const listLegalCodes = service.listLegalCodes
   const listRegulatoryDocuments = service.listRegulatoryDocuments
   const getRegulatoryDocument = service.getRegulatoryDocument
+
   if (getRegulatoryDocument !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_regulatory_document",
@@ -660,6 +719,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_regulatory_document", input, () => getRegulatoryDocument(input), logger, telemetry)
     )
   }
+
   if (listRegulatoryDocuments !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_regulatory_documents",
@@ -673,7 +733,9 @@ export function createLegislationResearchTools(
       (input) => tool("list_regulatory_documents", input, () => listRegulatoryDocuments(input), logger, telemetry)
     )
   }
+
   const listLegalAgencies = service.listLegalAgencies
+
   if (listLegalAgencies !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_legal_agencies",
@@ -687,7 +749,9 @@ export function createLegislationResearchTools(
       (input) => tool("list_legal_agencies", input, () => listLegalAgencies(input), logger, telemetry)
     )
   }
+
   const getLegalCode = service.getLegalCode
+
   if (getLegalCode !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_legal_code",
@@ -701,6 +765,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_legal_code", input, () => getLegalCode(input), logger, telemetry)
     )
   }
+
   if (listLegalCodes !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_legal_codes",
@@ -717,6 +782,7 @@ export function createLegislationResearchTools(
 
   const listLegalEditions = service.listLegalEditions
   const getLegalEdition = service.getLegalEdition
+
   if (getLegalEdition !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_legal_edition",
@@ -730,6 +796,7 @@ export function createLegislationResearchTools(
       (input) => tool("get_legal_edition", input, () => getLegalEdition(input), logger, telemetry)
     )
   }
+
   if (listLegalEditions !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_legal_editions",
@@ -743,7 +810,9 @@ export function createLegislationResearchTools(
       (input) => tool("list_legal_editions", input, () => listLegalEditions(input), logger, telemetry)
     )
   }
+
   const listLegalProvisions = service.listLegalProvisions
+
   if (listLegalProvisions !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_legal_provisions",
@@ -759,6 +828,7 @@ export function createLegislationResearchTools(
   }
 
   const getLegalProvision = service.getLegalProvision
+
   if (getLegalProvision !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_legal_provision",
@@ -774,6 +844,7 @@ export function createLegislationResearchTools(
   }
 
   const getLegalText = service.getLegalText
+
   if (getLegalText !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_legal_text",
@@ -792,6 +863,7 @@ export function createLegislationResearchTools(
   }
 
   const listLegalPassages = service.listLegalPassages
+
   if (listLegalPassages !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "list_legal_passages",
@@ -810,6 +882,7 @@ export function createLegislationResearchTools(
   }
 
   const getLegalPassage = service.getLegalPassage
+
   if (getLegalPassage !== undefined && service.canReadLegalText?.() === true) {
     server.registerTool(
       "get_legal_passage",
@@ -911,6 +984,7 @@ export function createLegislationResearchTools(
         input,
         () => {
           const { billId, classifications, ...selection } = input
+
           return service.searchBillText({
             ...selection,
             billIds: billId ? [billId] : undefined,
@@ -951,9 +1025,11 @@ export function createLegislationResearchTools(
         () => {
           const leftDocumentId = input.documentIds[0]
           const rightDocumentId = input.documentIds[1]
+
           if (leftDocumentId === undefined || rightDocumentId === undefined) {
             throw new LegislationError("invalid_request", "Exactly two document IDs are required")
           }
+
           return service.compareBillVersions({
             billId: input.billId,
             cursor: input.cursor,
@@ -1237,10 +1313,14 @@ export function createLegislationResearchTools(
         "search_supporting_materials",
         input,
         () => {
-          if (input.documentFrom && input.documentTo && input.documentFrom > input.documentTo)
+          if (input.documentFrom && input.documentTo && input.documentFrom > input.documentTo) {
             throw new LegislationError("invalid_request", "Document date range is reversed")
-          if (input.sessionIds && !input.query)
+          }
+
+          if (input.sessionIds && !input.query) {
             throw new LegislationError("invalid_request", "Session filters require a material search query")
+          }
+
           return service.searchSupportingMaterials(input)
         },
         logger,
@@ -1290,5 +1370,6 @@ export function createLegislationResearchTools(
         telemetry
       )
   )
+
   return definitions
 }

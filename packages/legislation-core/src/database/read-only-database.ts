@@ -20,8 +20,11 @@ import {
   type ExtractTablesWithRelations
 } from "drizzle-orm/relations"
 import type pg from "pg"
+
 type Tables = ExtractTablesWithRelations<typeof schema>
+
 type Transaction = PgTransaction<NodePgQueryResultHKT, typeof schema, Tables>
+
 type PreparedExecution<T extends PreparedQueryConfig> = (
   values: Record<string, unknown> | undefined,
   joins: Record<string, boolean> | undefined
@@ -61,6 +64,7 @@ export function createReadOnlyDatabase(
   const dialect = new PgDialect()
   const tables = extractTablesRelationalConfig<Tables>(schema, createTableRelationsHelpers)
   const relationalSchema = { fullSchema: schema, schema: tables.tables, tableNamesMap: tables.tableNamesMap }
+
   const run = <Result>(operation: (database: LegislationDatabase) => Promise<Result>) =>
     withReadOnlyDatabase(pool, statementTimeoutMs, operation, signal, undefined, onConnectionAcquired)
 
@@ -75,7 +79,11 @@ export function createReadOnlyDatabase(
       return new ReadOnlyPreparedQuery<T>(query, arrayMode, (values, joins) =>
         run(async (database) => {
           const prepared = database._.session.prepareQuery<T>(query, fields, name, arrayMode, mapper)
-          if (joins !== undefined) Object.assign(prepared, { joinsNotNullableMap: joins })
+
+          if (joins !== undefined) {
+            Object.assign(prepared, { joinsNotNullableMap: joins })
+          }
+
           return await prepared.execute(values)
         })
       )

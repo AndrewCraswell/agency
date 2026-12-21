@@ -8,6 +8,7 @@ const person: StagedReference = {
   recordId: "person:1",
   record: { id: "person:1", kind: "person", title: "Same name", sourceUrl: null, fields: [], tallies: [] }
 }
+
 const references = Array.from(
   { length: 13 },
   (_, index): StagedReference => ({
@@ -16,6 +17,7 @@ const references = Array.from(
     record: { ...person.record, id: `person:${index}` }
   })
 )
+
 const mentioned: ComposerDraft = [{ type: "mention", reference: person }]
 
 describe("composer submission policy", () => {
@@ -88,6 +90,7 @@ describe("composer reference selection", () => {
         organizationSummary: { classification: "committee", membershipCompleteness: "unknown" }
       }
     }
+
     expect(canAddComposerReference(organization, [], references.slice(0, 12))).toBe(false)
   })
 })

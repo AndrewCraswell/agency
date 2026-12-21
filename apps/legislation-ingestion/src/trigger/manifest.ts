@@ -57,6 +57,7 @@ export function createSynchronizationScheduleManifest(
   const resolvedOptions = resolveManifestOptions(options)
   const manifest = buildSynchronizationScheduleManifest(resolvedOptions)
   validateSynchronizationScheduleManifest(manifest, resolvedOptions)
+
   return manifest
 }
 
@@ -66,11 +67,13 @@ export function parseManagedSynchronizationIdentity(
 ): SynchronizationIdentity {
   const identity = parseSynchronizationIdentity(value)
   const externalId = formatSynchronizationIdentity(identity)
+
   if (!manifest.some((schedule) => schedule.externalId === externalId)) {
     throw new SynchronizationScheduleManifestError(
       `Synchronization identity is not managed by this schedule manifest: ${externalId}`
     )
   }
+
   return identity
 }
 
@@ -80,6 +83,7 @@ export function validateSynchronizationScheduleManifest(
 ): void {
   const resolvedOptions = resolveManifestOptions(options)
   const expectedManifest = buildSynchronizationScheduleManifest(resolvedOptions)
+
   if (manifest.length !== expectedManifest.length) {
     throw new SynchronizationScheduleManifestError(
       `Expected ${expectedManifest.length} synchronization schedules, received ${manifest.length}`
@@ -87,18 +91,22 @@ export function validateSynchronizationScheduleManifest(
   }
 
   const actualByExternalId = new Map<string, SynchronizationScheduleManifestEntry>()
+
   for (const schedule of manifest) {
     if (actualByExternalId.has(schedule.externalId)) {
       throw new SynchronizationScheduleManifestError(`Duplicate schedule external ID: ${schedule.externalId}`)
     }
+
     actualByExternalId.set(schedule.externalId, schedule)
   }
 
   for (const expected of expectedManifest) {
     const actual = actualByExternalId.get(expected.externalId)
+
     if (actual === undefined) {
       throw new SynchronizationScheduleManifestError(`Missing managed schedule: ${expected.externalId}`)
     }
+
     validateScheduleEntry(actual, expected)
   }
 }
@@ -120,6 +128,7 @@ function buildSynchronizationScheduleManifest(
   const schedules: SynchronizationScheduleManifestEntry[] = []
 
   const activeOpenStatesJurisdictions = new Set(options.openStatesActiveJurisdictions)
+
   for (const [index, jurisdiction] of supportedOpenStatesJurisdictions.entries()) {
     schedules.push(
       createSchedule(
@@ -219,6 +228,7 @@ function createSchedule(
   timezone: SynchronizationScheduleManifestEntry["timezone"] = "UTC"
 ): SynchronizationScheduleManifestEntry {
   const externalId = formatSynchronizationIdentity(identity)
+
   return {
     active,
     cron,
@@ -238,32 +248,39 @@ function validateScheduleEntry(
   expected: SynchronizationScheduleManifestEntry
 ): void {
   const externalId = formatSynchronizationIdentity(actual.identity)
+
   if (actual.externalId !== externalId) {
     throw new SynchronizationScheduleManifestError(
       `Schedule external ID does not match its identity: ${actual.externalId}`
     )
   }
+
   if (actual.cron !== expected.cron) {
     throw new SynchronizationScheduleManifestError(`Schedule cron does not match its identity: ${actual.externalId}`)
   }
+
   if (actual.deduplicationKey !== expected.deduplicationKey) {
     throw new SynchronizationScheduleManifestError(
       `Schedule deduplication key does not match its identity: ${actual.externalId}`
     )
   }
+
   if (actual.managed !== true || actual.active !== expected.active || actual.timezone !== expected.timezone) {
     throw new SynchronizationScheduleManifestError(`Schedule management state is invalid: ${actual.externalId}`)
   }
+
   if (actual.taskIdentifier !== expected.taskIdentifier) {
     throw new SynchronizationScheduleManifestError(
       `Schedule dispatcher target does not match its identity: ${actual.externalId}`
     )
   }
+
   if (actual.workerTaskIdentifier !== expected.workerTaskIdentifier) {
     throw new SynchronizationScheduleManifestError(
       `Schedule worker routing does not match its identity: ${actual.externalId}`
     )
   }
+
   if (actual.queue.name !== expected.queue.name || actual.queue.concurrencyLimit !== expected.queue.concurrencyLimit) {
     throw new SynchronizationScheduleManifestError(`Schedule queue does not match its identity: ${actual.externalId}`)
   }
@@ -271,6 +288,7 @@ function validateScheduleEntry(
 
 function openStatesBillsCron(index: number): string {
   const phase = index % 30
+
   return `${phase},${phase + 30} * * * *`
 }
 
@@ -278,10 +296,12 @@ function openStatesEntitiesCron(index: number): string {
   const minutesAfterFiveUtc = index * 2
   const minute = minutesAfterFiveUtc % 60
   const hour = 5 + Math.floor(minutesAfterFiveUtc / 60)
+
   return `${minute} ${hour} * * *`
 }
 
 function openStatesEventsCron(index: number): string {
   const phase = index % 30
+
   return `${(phase + 10) % 30} */2 * * *`
 }

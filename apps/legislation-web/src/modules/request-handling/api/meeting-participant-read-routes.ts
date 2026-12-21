@@ -24,13 +24,16 @@ export function createMeetingParticipantReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleMeetingParticipantRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -44,12 +47,15 @@ async function handleMeetingParticipantRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, [])
   const read = await service.getMeetingParticipant(route)
   sendApiJson(response, 200, apiResource(request, projectMeetingParticipantRead(read, apiBaseUrl)))
+
   return true
 }
 
@@ -60,6 +66,7 @@ function routeMatch(
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -70,9 +77,11 @@ function routeMatch(
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments.length !== 5 || segments[0] !== "api" || segments[1] !== "meetings" || segments[3] !== "participants") {
     return undefined
   }
+
   return {
     meetingId: canonicalPathId(segments[2], "meetingId"),
     participantId: canonicalPathId(segments[4], "participantId")
@@ -83,5 +92,6 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }

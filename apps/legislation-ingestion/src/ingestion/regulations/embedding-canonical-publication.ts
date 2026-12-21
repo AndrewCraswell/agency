@@ -6,6 +6,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const evaluationPublicationSelectionSchema = z.strictObject({
   observationId: z.uuid(),
   versionId: z.uuid(),
@@ -15,6 +16,7 @@ export const evaluationPublicationSelectionSchema = z.strictObject({
 /** Canonical observation verification preserves source-reviewed metadata without upgrading its authority. */
 export function verifyEvaluationPublicationSnapshot(value: unknown, selectionValue: unknown) {
   const selection = evaluationPublicationSelectionSchema.parse(selectionValue)
+
   const row = z
     .object({
       observation_id: z.uuid(),
@@ -39,6 +41,7 @@ export function verifyEvaluationPublicationSnapshot(value: unknown, selectionVal
       context: z.string().max(16000)
     })
     .parse(value)
+
   invariant(
     row.observation_id === selection.observationId &&
       row.version_id === selection.versionId &&
@@ -54,11 +57,14 @@ export function verifyEvaluationPublicationSnapshot(value: unknown, selectionVal
     "evaluation_publication_source_byte_limit"
   )
   const blocks = storedLegalSourceBlocks({ body: row.body, blocks: row.blocks, inputContract: row.input_contract })
+
   const contentHash =
     row.input_contract === "fr-source-publication-2026-09-15"
       ? digest(JSON.stringify([regulatoryParserContract, row.heading, row.body, blocks, row.publication_kind]))
       : digest(JSON.stringify(["fr-publication-input-2026-09-14", "html_preformatted", digest(row.body)]))
+
   invariant(contentHash === row.content_hash, "evaluation_publication_content_mismatch")
+
   return {
     input: {
       versionId: row.version_id,

@@ -47,6 +47,7 @@ function createClient(
     getHouseVoteBundle,
     async *houseVotes(_congress, _session, startOffset = 0) {
       starts.push(startOffset)
+
       for (const [offset, reference] of references.entries()) {
         if (offset >= startOffset) {
           yield { offset, reference }
@@ -63,15 +64,19 @@ function createDatabaseHarness(initialOffset?: number): {
 } {
   let checkpoint =
     initialOffset === undefined ? undefined : { cursor: { nextOffset: initialOffset }, source: "congress" }
+
   const checkpointWrites: number[] = []
+
   const database = {
     insert: () => ({
       values: (value: { cursor: Record<string, unknown> }) => ({
         onConflictDoUpdate: async () => {
           const nextOffset = value.cursor.nextOffset
+
           if (typeof nextOffset !== "number") {
             throw new Error("Test checkpoint did not contain a numeric offset")
           }
+
           checkpoint = { cursor: { nextOffset }, source: "congress" }
           checkpointWrites.push(nextOffset)
         }
@@ -82,6 +87,7 @@ function createDatabaseHarness(initialOffset?: number): {
       from: () => ({ where: () => ({ limit: async () => [] }) })
     })
   } as unknown as LegislationDatabase
+
   return {
     checkpointWrites,
     database,
@@ -97,10 +103,13 @@ describe("Congress House vote synchronization", () => {
   it("runs a bounded batch concurrently without exceeding the exact limit", async () => {
     const references = [1, 2, 3, 4].map(voteReference)
     const pending = new Map<number, () => void>()
+
     const getHouseVoteBundle = vi.fn<HouseVoteClient["getHouseVoteBundle"]>(async (reference) => {
       await new Promise<void>((resolve) => pending.set(reference.rollCallNumber, resolve))
+
       return voteBundle(reference)
     })
+
     const starts: number[] = []
     const client = createClient(references, getHouseVoteBundle, starts)
     const harness = createDatabaseHarness()
@@ -130,14 +139,18 @@ describe("Congress House vote synchronization", () => {
     mocks.upsertFederalVote.mockImplementation(async (_database, snapshot) => {
       persisted.add(snapshot.vote.id)
     })
+
     const getHouseVoteBundle = vi.fn<HouseVoteClient["getHouseVoteBundle"]>(async (reference) => {
       const attempt = (attempts.get(reference.rollCallNumber) ?? 0) + 1
       attempts.set(reference.rollCallNumber, attempt)
+
       if (reference.rollCallNumber === 2 && attempt === 1) {
         throw new Error("controlled middle-batch failure")
       }
+
       return voteBundle(reference)
     })
+
     const client = createClient(references, getHouseVoteBundle, starts)
     const harness = createDatabaseHarness()
 

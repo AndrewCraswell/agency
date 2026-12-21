@@ -24,6 +24,7 @@ interface ImportOptions {
 }
 
 type PreparedRecord = { aggregate: CanonicalBillAggregate; identifier?: string; record: unknown }
+
 type RecordResult =
   | { failure: { identifier?: string; message: string; retryable: boolean }; status: "failed" }
   | { record: unknown; status: "inserted" | "prepared" | "updated" }
@@ -37,11 +38,14 @@ export async function importOpenStatesRecords(
   const counts = createJobCounts({ discovered: records.length })
   const failures: OpenStatesImportResult["failures"] = []
   const diagnostics: NormalizationDiagnostic[] = []
+
   const existingCheckpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "openstates"), eq(syncCheckpoints.stream, options.stream))
   })
+
   const existingCursor = existingCheckpoint?.cursor
   let startingIndex = 0
+
   if (
     options.force !== true &&
     existingCursor?.contentHash === options.contentHash &&
@@ -49,17 +53,21 @@ export async function importOpenStatesRecords(
   ) {
     startingIndex = Math.min(existingCursor.index, records.length)
   }
+
   counts.skipped = startingIndex
   const pending = records.slice(startingIndex)
   const batchSize = Math.max(options.concurrency, options.batchSize ?? 96)
   let canAdvanceCheckpoint = true
   let durableIndex = startingIndex
+
   for (let offset = 0; offset < pending.length; offset += batchSize) {
     const batch = pending.slice(offset, offset + batchSize)
+
     const prepared = batch.map((record): PreparedRecord | RecordResult => {
       try {
         const result = normalizeOpenStatesBill(record, context)
         diagnostics.push(...result.diagnostics)
+
         return { aggregate: result.aggregate, identifier: recordIdentifier(record), record }
       } catch (error) {
         return {
@@ -72,14 +80,17 @@ export async function importOpenStatesRecords(
         }
       }
     })
+
     const batchResults: RecordResult[] = prepared.map((result) =>
       "aggregate" in result ? { record: result.record, status: "prepared" } : result
     )
+
     await persistPrepared(
       database,
       prepared.filter((result): result is PreparedRecord => "aggregate" in result),
       batchResults
     )
+
     for (const result of batchResults) {
       if (result.status === "failed") {
         counts.failed += 1
@@ -89,8 +100,10 @@ export async function importOpenStatesRecords(
         counts[result.status] += 1
       }
     }
+
     if (canAdvanceCheckpoint) {
       const firstFailure = batchResults.findIndex((result) => result.status === "failed")
+
       if (firstFailure === -1) {
         durableIndex = startingIndex + offset + batch.length
       } else {
@@ -98,12 +111,14 @@ export async function importOpenStatesRecords(
         canAdvanceCheckpoint = false
       }
     }
+
     await saveCheckpoint(database, options.stream, options.contentHash, durableIndex, false)
   }
 
   const complete = failures.length === 0
   const checkpoint = { complete, contentHash: options.contentHash, index: complete ? records.length : durableIndex }
   await saveCheckpoint(database, options.stream, options.contentHash, checkpoint.index, complete)
+
   return { checkpoint, counts, diagnostics, failures }
 }
 
@@ -115,13 +130,16 @@ async function persistPrepared(
   if (prepared.length === 0) {
     return
   }
+
   try {
     const existing = await upsertBillAggregates(
       database,
       prepared.map((item) => item.aggregate)
     )
+
     for (const item of prepared) {
       const result = results.find((candidate) => "record" in candidate && candidate.record === item.record)
+
       if (result !== undefined && "record" in result) {
         result.status = existing.has(item.aggregate.bill.id) ? "updated" : "inserted"
       }
@@ -131,13 +149,18 @@ async function persistPrepared(
       const midpoint = Math.ceil(prepared.length / 2)
       await persistPrepared(database, prepared.slice(0, midpoint), results)
       await persistPrepared(database, prepared.slice(midpoint), results)
+
       return
     }
+
     const item = prepared[0]
+
     if (item === undefined) {
       return
     }
+
     const index = results.findIndex((candidate) => "record" in candidate && candidate.record === item.record)
+
     if (index >= 0) {
       results[index] = {
         failure: {
@@ -176,5 +199,6 @@ function recordIdentifier(record: unknown): string | undefined {
   ) {
     return record.identifier
   }
+
   return undefined
 }

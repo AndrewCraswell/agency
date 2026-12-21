@@ -32,15 +32,19 @@ export type DevelopmentConversation = Readonly<{
 
 export async function parseDevelopmentConversation(serialized: string): Promise<DevelopmentConversation | undefined> {
   let input: unknown
+
   try {
     input = JSON.parse(serialized)
   } catch {
     return undefined
   }
+
   const snapshot = snapshotSchema.safeParse(input)
+
   if (!snapshot.success) {
     return undefined
   }
+
   const validated = await safeValidateUIMessages({
     messages: snapshot.data.messages,
     dataSchemas: {
@@ -50,21 +54,27 @@ export async function parseDevelopmentConversation(serialized: string): Promise<
       "tool-measurement": researchToolMeasurementSchema
     }
   })
+
   if (!validated.success) {
     return undefined
   }
+
   const messages = validated.data.map((message) => ({
     ...message,
     parts: message.parts.map((part) => {
       if (part.type !== "dynamic-tool" || part.toolName !== "ask_clarification" || part.state !== "output-available") {
         return part
       }
+
       const output = z.object({ clarification: clarificationRequestSchema }).safeParse(part.output)
+
       if (!output.success || snapshot.data.clarificationAnswers[output.data.clarification.id]) {
         return part
       }
+
       return { ...part, output: { clarification: { ...output.data.clarification, state: "expired" } } }
     })
   }))
+
   return { ...snapshot.data, messages }
 }

@@ -9,9 +9,11 @@ export const card = style({
   borderRadius: 6,
   overflow: "hidden"
 })
+
 export const fullCard = style([card, { borderColor: "var(--border)", borderRadius: 8 }])
 export const identity = style({ display: "flex", flexDirection: "column", gap: 8, padding: "14px 16px" })
 export const eyebrow = style({ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexWrap: "wrap" })
+
 export const kindLabel = style({
   color: "var(--primary)",
   fontFamily: "var(--font-ibm-plex-mono), monospace",
@@ -19,6 +21,7 @@ export const kindLabel = style({
   textTransform: "uppercase",
   letterSpacing: 0
 })
+
 export const identifier = style({
   borderLeft: "1px solid var(--border)",
   paddingLeft: 8,
@@ -27,6 +30,7 @@ export const identifier = style({
   fontSize: 10,
   overflowWrap: "anywhere"
 })
+
 export const fullTitle = style({
   fontFamily: "var(--font-public-sans), sans-serif",
   fontSize: 15,
@@ -39,6 +43,7 @@ export const fullTitle = style({
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 },
   selectors: { "&:is(a,button):hover": { textDecoration: "underline" } }
 })
+
 export const headerStatus = style({
   marginLeft: "auto",
   maxWidth: "100%",
@@ -48,6 +53,7 @@ export const headerStatus = style({
   lineHeight: 1.35,
   overflowWrap: "anywhere"
 })
+
 export const facts = style({
   display: "grid",
   gridTemplateColumns: "repeat(3, minmax(0,1fr))",
@@ -57,7 +63,9 @@ export const facts = style({
   borderTop: "1px solid var(--border)",
   "@media": { "(max-width: 30rem)": { gridTemplateColumns: "repeat(2, minmax(0,1fr))" } }
 })
+
 export const fact = style({ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 })
+
 export const factLabel = style({
   fontFamily: "var(--font-ibm-plex-mono), monospace",
   fontSize: 10,
@@ -67,6 +75,7 @@ export const factLabel = style({
   textTransform: "uppercase",
   letterSpacing: 0
 })
+
 export const factValue = style({
   margin: 0,
   fontSize: 13,
@@ -75,6 +84,7 @@ export const factValue = style({
   color: "var(--foreground)",
   overflowWrap: "anywhere"
 })
+
 export const factDetail = style({
   margin: 0,
   fontSize: 11,
@@ -83,6 +93,7 @@ export const factDetail = style({
   overflowWrap: "anywhere",
   lineHeight: 1.4
 })
+
 export const fullActions = style({
   display: "flex",
   flexWrap: "wrap",
@@ -92,6 +103,7 @@ export const fullActions = style({
   borderTop: "1px solid var(--border)",
   background: "var(--secondary)"
 })
+
 export const fullQuote = style({
   margin: 0,
   paddingLeft: 10,
@@ -102,8 +114,11 @@ export const fullQuote = style({
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere"
 })
+
 globalStyle(`${factValue}[data-vote-option="yes"]`, { color: "var(--state-success)", whiteSpace: "nowrap" })
+
 globalStyle(`${factValue}[data-vote-option="no"]`, { color: "var(--state-danger)", whiteSpace: "nowrap" })
+
 export const identityMetadata = style({
   display: "flex",
   alignItems: "center",
@@ -113,12 +128,15 @@ export const identityMetadata = style({
   lineHeight: 1.4,
   color: "var(--muted-foreground)"
 })
+
 export const metadataPart = style({
   minWidth: 0,
   overflowWrap: "anywhere",
   selectors: { "&:not(:first-child)": { borderLeft: "1px solid var(--border)", paddingLeft: 10 } }
 })
+
 globalStyle(`${identity} > p`, { margin: 0 })
+
 export const actionButton = style({
   height: "auto",
   minHeight: 16,
@@ -137,7 +155,9 @@ export const actionButton = style({
   selectors: { '&[data-state="on"]': { color: "var(--primary)" } },
   "@media": { "(hover: none), (pointer: coarse)": { minHeight: 44 } }
 })
+
 export const primaryActionButton = style([actionButton, { color: "var(--primary)", fontWeight: 700 }])
+
 export const statusIcon = style({
   width: 13,
   height: 13,
@@ -149,6 +169,7 @@ export const statusIcon = style({
     '[data-result-tone="pending"] > &': { color: "var(--state-pending)" }
   }
 })
+
 export const title = style({
   display: "block",
   fontSize: 14,
@@ -159,6 +180,7 @@ export const title = style({
   ":hover": { textDecoration: "underline" },
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const subtitle = style({
   fontSize: 12,
   lineHeight: 1.4,
@@ -166,6 +188,7 @@ export const subtitle = style({
   overflowWrap: "anywhere",
   marginTop: 4
 })
+
 export const statusRow = style({
   display: "flex",
   alignItems: "center",
@@ -174,6 +197,7 @@ export const statusRow = style({
   fontSize: 12,
   lineHeight: 1.4
 })
+
 export const row = style({
   display: "flex",
   alignItems: "center",
@@ -186,6 +210,7 @@ export const row = style({
   cursor: "pointer",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const index = style({
   width: 24,
   flexShrink: 0,
@@ -195,6 +220,7 @@ export const index = style({
   lineHeight: 1.5,
   color: "var(--subtle)"
 })
+
 export const pager = style({
   display: "flex",
   alignItems: "center",
@@ -203,7 +229,9 @@ export const pager = style({
   paddingTop: 16,
   marginTop: 12
 })
+
 export const pageButton = style({ minHeight: 44, padding: "0 12px", borderRadius: 6, fontSize: 14, fontWeight: 600 })
+
 export const retrievalStatus = style({
   display: "flex",
   flexDirection: "column",
@@ -218,4 +246,5 @@ export const retrievalStatus = style({
   overflowWrap: "anywhere",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const retryButton = style({ minHeight: 44, padding: "0 12px", borderRadius: 6, fontSize: 14, fontWeight: 600 })

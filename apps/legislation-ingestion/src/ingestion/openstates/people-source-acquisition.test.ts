@@ -18,14 +18,22 @@ class MemoryStore implements ArtifactStore {
   }
 
   async put(path: string, bytes: Uint8Array) {
-    if (this.objects.has(path)) return false
+    if (this.objects.has(path)) {
+      return false
+    }
+
     this.objects.set(path, bytes)
+
     return true
   }
 
   async read(path: string) {
     const bytes = this.objects.get(path)
-    if (!bytes) throw new Error(`Missing test object: ${path}`)
+
+    if (!bytes) {
+      throw new Error(`Missing test object: ${path}`)
+    }
+
     return bytes
   }
 }
@@ -43,6 +51,7 @@ describe("Open States people source acquisition", () => {
       [`people-${revision}/data/ca/legislature/ignored.yml`]: Buffer.from("ignored"),
       [`people-${revision}/README.md`]: Buffer.from("ignored")
     })
+
     const fetcher = async () => new Response(archive, { status: 200 })
     await expect(downloadPeopleRepositoryRevision(revision, fetcher as typeof fetch)).resolves.toEqual([
       { path: "data/ak/legislature/a.yml", content: "id: person-a" },
@@ -52,6 +61,7 @@ describe("Open States people source acquisition", () => {
 
   it("archives both immutable lanes at a newly resolved revision", async () => {
     const store = new MemoryStore()
+
     const result = await archivePeopleRepositoryRevision(store, {
       files: [
         { path: "data/ak/legislature/a.yml", content: "id: person-a" },
@@ -62,19 +72,23 @@ describe("Open States people source acquisition", () => {
       revision,
       state: "ak"
     })
+
     const [current, history] = await Promise.all([
       readArchivedPeoplePilot(store, result.currentManifestPath),
       readArchivedPeoplePilot(store, result.historyManifestPath)
     ])
+
     expect(current).toMatchObject({ revision, state: "ak", lane: "entities" })
     expect(history).toMatchObject({ revision, state: "ak", lane: "history" })
     const objectsBefore = [...store.objects].map(([path, bytes]) => [path, Buffer.from(bytes).toString("hex")])
+
     const replay = {
       files: [...current.files, ...history.files],
       retrievedAt: new Date("2026-09-19T00:00:00Z"),
       revision,
       state: "ak" as const
     }
+
     expect(await archivePeopleRepositoryRevision(store, replay)).toEqual(result)
     expect([...store.objects].map(([path, bytes]) => [path, Buffer.from(bytes).toString("hex")])).toEqual(objectsBefore)
     await expect(

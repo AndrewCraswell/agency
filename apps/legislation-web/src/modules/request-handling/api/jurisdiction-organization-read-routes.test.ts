@@ -21,12 +21,15 @@ async function startServer(service: JurisdictionOrganizationReadApi) {
     apiHandler: createJurisdictionOrganizationReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -81,15 +84,19 @@ function pageOrganization(input: { collection: "organizations" | "commissions" |
 describe("jurisdiction organization collection API handler", () => {
   it("returns a canonical organization page for the general jurisdiction view", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => undefined,
       listOrganizations: async (input) => {
         received = input
+
         return { items: [pageOrganization(input)], nextCursor: "organization-next", truncated: true }
       }
     })
+
     const path =
       "/api/jurisdictions/jurisdiction%3Aca/organizations?classification=committee&cursor=bound&isActive=true&limit=2&parentOrganizationId=organization%3Aca%3Ahouse&q=rules"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "organization-page" } })
 
     expect(response.status).toBe(200)
@@ -133,13 +140,16 @@ describe("jurisdiction organization collection API handler", () => {
 
   it("uses fixed classification views with their exact documented controls", async () => {
     const received: unknown[] = []
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => undefined,
       listOrganizations: async (input) => {
         received.push(input)
+
         return { items: [pageOrganization(input)], truncated: false }
       }
     })
+
     const committeeResponse = await fetch(
       `${baseUrl}/api/jurisdictions/jurisdiction%3Aca/committees?chamber=lower&isActive=false&parentOrganizationId=organization%3Aca%3Ahouse&q=rules`
     )
@@ -174,15 +184,18 @@ describe("jurisdiction organization collection API handler", () => {
 
   it("checks the jurisdiction parent before listing and returns a correlated 404", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => {
         throw new LegislationError("not_found", "Jurisdiction was not found")
       },
       listOrganizations: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Amissing/organizations`, {
       headers: { "x-correlation-id": "missing-jurisdiction" }
     })
@@ -199,6 +212,7 @@ describe("jurisdiction organization collection API handler", () => {
       assertJurisdictionExists: async () => undefined,
       listOrganizations: async () => ({ items: [], truncated: false })
     })
+
     const [
       organizationChamber,
       commissionClass,
@@ -241,6 +255,7 @@ describe("jurisdiction organization collection API handler", () => {
       assertJurisdictionExists: async () => undefined,
       listOrganizations: async () => ({ items: [organization(overrides)], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aca/organizations`)
 
     expect(response.status).toBe(422)

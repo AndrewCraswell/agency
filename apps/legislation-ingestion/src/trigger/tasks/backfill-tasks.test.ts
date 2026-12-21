@@ -101,6 +101,7 @@ describe("derived backfill task payload", () => {
 
   it("disables the session statement timeout before classification maintenance SQL", async () => {
     const queries: string[] = []
+
     const client = {
       query: async (statement: string) => {
         queries.push(statement)
@@ -297,6 +298,7 @@ describe("derived backfill task payload", () => {
       source: "documents",
       status: "partial" as const
     }
+
     const nextAttemptAt = new Date("2026-08-21T01:00:00.000Z")
 
     expect(reconcileSupportingMaterialOcrCheckpoint(result, { hasWork: true, nextAttemptAt }).checkpoint).toEqual({

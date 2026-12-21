@@ -29,9 +29,11 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
+
 type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const meetingId = "meeting%3Acongress%3Afixture"
+
 const routes: readonly [string, RouteModule, string][] = [
   ["collection", collection, "https://legislation.test/api/meetings?limit=1"],
   ["detail", detail, `https://legislation.test/api/meetings/${meetingId}`],
@@ -87,6 +89,7 @@ describe("meeting calendar route handlers", () => {
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
         expect(response.headers.get("cache-control")).toBe("private, no-store")
         expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
         const expectedBody =
           method === "HEAD"
             ? ""
@@ -98,8 +101,10 @@ describe("meeting calendar route handlers", () => {
                   retryable: false
                 }
               })
+
         await expect(response.text()).resolves.toBe(expectedBody)
       }
+
       expect(handleMeetingCalendarRequest).not.toHaveBeenCalled()
     }
   )

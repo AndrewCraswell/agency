@@ -18,16 +18,21 @@ const mocks = vi.hoisted(() => ({
     }) => unknown
   >((definition) => definition)
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: mocks.register,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../config/config.js", () => ({ loadConfig: mocks.config }))
+
 vi.mock("@repo/legislation-core/database/database", () => ({
   createDatabase: () => ({ database: {}, pool: { end: mocks.end } })
 }))
+
 vi.mock("../../ingestion/documents/artifact-store.js", () => ({ AzureBlobArtifactStore: class {} }))
+
 vi.mock("../../ingestion/openstates/scraper-event-window-cycle.js", () => ({
   advanceWashingtonEventCycle: mocks.advance,
   reconcileWashingtonEventWindow: mocks.reconcile
@@ -40,6 +45,7 @@ const payload = {
   planPath: `openstates/event-window-plans/wa/2025-2026/${"a".repeat(64)}/plan.json`,
   approvedBuild: washingtonScraperCandidateBuild
 }
+
 const definition = mocks.register.mock.calls[0]![0]
 const replayDefinition = mocks.register.mock.calls[1]![0]
 const context = { ctx: { run: { id: "test-run" }, deployment: { version: "20260919.wa" } } }

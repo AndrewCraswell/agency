@@ -21,14 +21,17 @@ function sourceFormatting() {
           node.value = ""
         }
       }
+
       node.children?.forEach(visit)
     }
+
     visit(tree)
   }
 }
 
 function PassageLink({ href, children }: ComponentProps<"a">) {
   const destination = humanReadableUrl(href)
+
   return destination ? (
     <a href={destination} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
       {children}
@@ -44,6 +47,7 @@ function OmittedImage() {
 
 const components = { a: PassageLink, img: OmittedImage }
 const remarkPlugins = [...Object.values(defaultRemarkPlugins), sourceFormatting]
+
 const rehypePlugins = Object.entries(defaultRehypePlugins)
   .filter(([name]) => name !== "raw")
   .map(([, plugin]) => plugin)

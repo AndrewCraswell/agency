@@ -21,13 +21,16 @@ describe("RetryingHttpClient", () => {
             )
         )
         .mockResolvedValueOnce(Response.json({ complete: true }))
+
       const afterAttemptComplete = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+
       const client = new RetryingHttpClient({
         fetch: request,
         maxAttempts: 2,
         requestTimeoutMs: 1000,
         afterAttemptComplete
       })
+
       const response = await client.get(new URL("https://provider.example/data?api_key=secret"))
       expect(await response.json()).toEqual({ complete: true })
       expect(afterAttemptComplete).toHaveBeenCalledTimes(2)
@@ -46,6 +49,7 @@ describe("RetryingHttpClient", () => {
   )
   it("preserves the body failure cause after exhausting retries", async () => {
     const failure = new TypeError("terminated")
+
     const request = vi.fn<typeof fetch>(
       async () =>
         new Response(
@@ -56,6 +60,7 @@ describe("RetryingHttpClient", () => {
           })
         )
     )
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 2, requestTimeoutMs: 1000 })
     await expect(client.get(new URL("https://provider.example/data"))).rejects.toMatchObject({
       cause: failure,
@@ -83,6 +88,7 @@ describe("RetryingHttpClient", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("busy", { status: 503 }))
       .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }))
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 2, requestTimeoutMs: 1000 })
 
     const response = await client.get(new URL("https://provider.example/data"))
@@ -100,6 +106,7 @@ describe("RetryingHttpClient", () => {
 
   it("reports safe per-attempt latency, status, and provider rate-limit telemetry", async () => {
     const telemetry: unknown[] = []
+
     const client = new RetryingHttpClient({
       fetch: vi.fn<typeof fetch>().mockResolvedValue(
         new Response("ok", {
@@ -143,6 +150,7 @@ describe("RetryingHttpClient", () => {
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('{"detail":"exceeded limit of 250/day: 948"}', { status: 429 }))
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 4, requestTimeoutMs: 1000 })
 
     await expect(client.get(new URL("https://provider.example/data"))).rejects.toMatchObject({
@@ -157,6 +165,7 @@ describe("RetryingHttpClient", () => {
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(`{"error":"'NoneType' object has no attribute 'date'"}`, { status: 500 }))
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
 
     await expect(client.get(new URL("https://provider.example/data"))).rejects.toMatchObject({
@@ -172,10 +181,13 @@ describe("RetryingHttpClient", () => {
 
   it("serializes request starts when provider pacing is configured", async () => {
     const requestTimes: number[] = []
+
     const request = vi.fn<typeof fetch>().mockImplementation(() => {
       requestTimes.push(Date.now())
+
       return Promise.resolve(new Response("ok"))
     })
+
     const client = new RetryingHttpClient({
       fetch: request,
       maxAttempts: 1,
@@ -194,6 +206,7 @@ describe("RetryingHttpClient", () => {
   it("honors an HTTP-date Retry-After value", async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-08-17T18:00:00.000Z"))
+
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -203,6 +216,7 @@ describe("RetryingHttpClient", () => {
         })
       )
       .mockResolvedValueOnce(new Response("ok"))
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 2, requestTimeoutMs: 1000 })
 
     const response = client.get(new URL("https://provider.example/data"))
@@ -218,6 +232,7 @@ describe("RetryingHttpClient", () => {
       .fn<typeof fetch>()
       .mockImplementationOnce((_input, init) => {
         expect(new Headers(init?.headers).get("range")).toBeNull()
+
         return Promise.resolve(
           new Response(
             new ReadableStream({
@@ -232,8 +247,10 @@ describe("RetryingHttpClient", () => {
       })
       .mockImplementationOnce((_input, init) => {
         expect(new Headers(init?.headers).get("range")).toBe("bytes=3-")
+
         return Promise.resolve(new Response("def", { status: 206 }))
       })
+
     const client = new RetryingHttpClient({ fetch: request, maxAttempts: 2, requestTimeoutMs: 1000 })
 
     const bytes = await client.getBytes(new URL("https://provider.example/archive"), 10)

@@ -49,6 +49,7 @@ describe("scraper vote completeness reconciliation", () => {
       "nc",
       "2025"
     )
+
     expect(plan.rows).toEqual([expect.objectContaining({ id: "vote:passed", result: "passed" })])
     expect(plan.rejected).toEqual({
       "missing-source-evidence": 1,

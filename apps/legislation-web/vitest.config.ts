@@ -9,12 +9,14 @@ const webTests = [
   "src/modules/representatives/components/**/*.test.{ts,tsx}",
   "src/proxy.test.ts"
 ]
+
 const databaseTests = [
   "**/*.integration.test.{ts,tsx,mjs}",
   "tests/database/**/*.test.{ts,tsx,mjs}",
   "src/modules/request-handling/api/subscription-repository.test.ts",
   "src/modules/request-handling/api/webhook-read-repository.test.ts"
 ]
+
 const acceptanceTests = ["scripts/next-router-acceptance.test.ts", "tests/acceptance/**/*.test.{ts,tsx,mjs}"]
 const nodeTests = ["scripts/webhook-verification-receiver/**/*.test.mjs"]
 

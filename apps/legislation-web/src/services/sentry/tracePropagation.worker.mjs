@@ -6,22 +6,29 @@ import { createCorrelatedFetch } from "./correlatedFetch.ts"
 import { startNodeTelemetry } from "./nodeTelemetry.ts"
 
 const received = []
+
 async function server() {
   const instance = createServer((request, response) => {
     received.push({ host: request.headers.host, headers: { ...request.headers } })
+
     if (request.url === "/redirect" && redirectTarget) {
       response.writeHead(302, { location: redirectTarget })
     }
+
     response.end("fixture")
   })
+
   await new Promise((resolve) => instance.listen(0, "127.0.0.1", resolve))
   const address = instance.address()
   assert.ok(address && typeof address === "object")
+
   return { instance, origin: `http://127.0.0.1:${address.port}` }
 }
+
 const first = await server()
 const second = await server()
 const redirectTarget = `${second.origin}/redirected-source`
+
 const runtime = startNodeTelemetry({
   sentry: {
     dsn: "http://synthetic@127.0.0.1:1/1",
@@ -32,22 +39,27 @@ const runtime = startNodeTelemetry({
     transport: () => ({ send: async () => ({ statusCode: 200 }), flush: async () => true })
   }
 })
+
 try {
   const inbound = {
     "sentry-trace": `${"a".repeat(32)}-${"b".repeat(16)}-1`,
     baggage: "private=PRIVATE_BAG,sentry-transaction=PRIVATE_BAG"
   }
+
   const extracted = propagation.extract(ROOT_CONTEXT, inbound, {
     keys: (carrier) => Object.keys(carrier),
     get: (carrier, key) => carrier[key]
   })
+
   assert.equal(trace.getSpanContext(extracted).traceId, "a".repeat(32))
   assert.equal(trace.getSpanContext(extracted).traceFlags, 0)
   assert.equal(propagation.getBaggage(extracted), undefined)
+
   const withBaggage = propagation.setBaggage(
     extracted,
     propagation.createBaggage({ private: { value: "PRIVATE_BAG" } })
   )
+
   const fetcher = createCorrelatedFetch(fetch, () => first.origin)
   await context.with(withBaggage, async () => {
     await Sentry.startSpan({ name: "/chat", op: "http.server" }, async () => {

@@ -53,11 +53,14 @@ export async function reconcileEventSnapshotRelationships(
   if (snapshots.length === 0) {
     return { events: 0, billLinks: 0, organizationLinks: 0 }
   }
+
   const prepared = await prepareEventSnapshots(database, snapshots)
   const ids = prepared.map((item) => item.event.id)
+
   if (new Set(ids).size !== ids.length) {
     throw new Error("Duplicate event reconciliation identity")
   }
+
   const evidenceKey = (event: EventSnapshot["event"]) => [
     event.id,
     event.sourceId ?? null,
@@ -76,52 +79,68 @@ export async function reconcileEventSnapshotRelationships(
     event.allDay ?? false,
     event.isDeleted ?? false
   ]
+
   return database.transaction(async (transaction) => {
     await transaction.execute(
       sql`select set_config('statement_timeout', '60000', true), set_config('lock_timeout', '10000', true)`
     )
+
     const existing = await transaction
       .select()
       .from(legislativeEvents)
       .where(inArray(legislativeEvents.id, ids))
       .for("update")
+
     if (
       existing.length !== prepared.length ||
       prepared.some((item) => !existing.some((row) => isDeepStrictEqual(evidenceKey(row), evidenceKey(item.event))))
     ) {
       throw new Error("Event changed or is missing; refuse relationship reconciliation")
     }
+
     const agenda = prepared.flatMap((item) => item.agendaItems)
     const expectedAgenda = agenda.map((item) => item.agendaItem.id).sort()
+
     const storedAgenda = await transaction
       .select({ id: eventAgendaItems.id })
       .from(eventAgendaItems)
       .where(inArray(eventAgendaItems.eventId, ids))
+
     if (JSON.stringify(storedAgenda.map((item) => item.id).sort()) !== JSON.stringify(expectedAgenda)) {
       throw new Error("Agenda changed; refuse relationship reconciliation")
     }
+
     const links = agendaItemLinkRows(agenda).billLinks
+
     const organizationLinks = prepared.flatMap((item) =>
       (item.organizationIds ?? []).map((organizationId) => ({ eventId: item.event.id, organizationId }))
     )
+
     if (expectedAgenda.length) {
       await transaction.delete(eventAgendaItemBills).where(inArray(eventAgendaItemBills.agendaItemId, expectedAgenda))
     }
+
     await transaction.delete(eventOrganizations).where(inArray(eventOrganizations.eventId, ids))
+
     if (links.length) {
       await transaction.insert(eventAgendaItemBills).values(links)
     }
+
     if (organizationLinks.length) {
       await transaction.insert(eventOrganizations).values(organizationLinks)
     }
+
     if (options.refreshReadiness) {
       await transaction.delete(eventSessions).where(inArray(eventSessions.eventId, ids))
+
       const sessionLinks = prepared.flatMap((item) =>
         (item.sessionIds ?? []).map((sessionId) => ({ eventId: item.event.id, sessionId }))
       )
+
       if (sessionLinks.length) {
         await transaction.insert(eventSessions).values(sessionLinks)
       }
+
       for (const item of prepared) {
         await transaction
           .update(legislativeEvents)
@@ -133,6 +152,7 @@ export async function reconcileEventSnapshotRelationships(
           .where(eq(legislativeEvents.id, item.event.id))
       }
     }
+
     return { events: prepared.length, billLinks: links.length, organizationLinks: organizationLinks.length }
   })
 }
@@ -152,21 +172,26 @@ export async function upsertEventSnapshots(
   ) {
     throw new Error("Owned event promotion requires a separate immutable receipt")
   }
+
   if (snapshots.length === 0) {
     if (options.receipt) {
       throw new Error("Cannot receipt an empty event batch")
     }
+
     return
   }
+
   const preparedSnapshots = await prepareEventSnapshots(database, snapshots)
   const eventIds = preparedSnapshots.map((snapshot) => snapshot.event.id)
   await database.transaction(async (transaction) => {
     if (options.receipt && (await promotionAlreadyCommitted(transaction, options.receipt))) {
       return
     }
+
     if (options.ownership) {
       await assertBillBatchOwnership(transaction, options.ownership)
     }
+
     await transaction
       .insert(legislativeEvents)
       .values(preparedSnapshots.map((snapshot) => snapshot.event))
@@ -209,37 +234,48 @@ export async function upsertEventSnapshots(
     const documents = preparedSnapshots.flatMap((snapshot) => snapshot.documents)
     const participants = preparedSnapshots.flatMap((snapshot) => snapshot.participants)
     const agendaItems = preparedSnapshots.flatMap((snapshot) => snapshot.agendaItems)
+
     if (documents.length > 0) {
       await transaction.insert(eventDocuments).values(documents)
     }
+
     if (participants.length > 0) {
       await transaction.insert(eventParticipants).values(participants)
     }
+
     if (agendaItems.length > 0) {
       await transaction.insert(eventAgendaItems).values(agendaItems.map((item) => item.agendaItem))
       const { amendmentLinks, billLinks, materialLinks } = agendaItemLinkRows(agendaItems)
+
       if (billLinks.length > 0) {
         await transaction.insert(eventAgendaItemBills).values(billLinks)
       }
+
       if (amendmentLinks.length > 0) {
         await transaction.insert(eventAgendaItemAmendments).values(amendmentLinks)
       }
+
       if (materialLinks.length > 0) {
         await transaction.insert(eventAgendaItemSupportingMaterials).values(materialLinks)
       }
     }
+
     const sessionLinks = preparedSnapshots.flatMap((snapshot) =>
       (snapshot.sessionIds ?? []).map((sessionId) => ({ eventId: snapshot.event.id, sessionId }))
     )
+
     const organizationLinks = preparedSnapshots.flatMap((snapshot) =>
       (snapshot.organizationIds ?? []).map((organizationId) => ({ eventId: snapshot.event.id, organizationId }))
     )
+
     if (sessionLinks.length > 0) {
       await transaction.insert(eventSessions).values(sessionLinks)
     }
+
     if (organizationLinks.length > 0) {
       await transaction.insert(eventOrganizations).values(organizationLinks)
     }
+
     for (const snapshot of preparedSnapshots) {
       await observeCanonicalRecord(transaction, {
         fields: {
@@ -256,6 +292,7 @@ export async function upsertEventSnapshots(
         sourceUpdatedAt: snapshot.event.sourceUpdatedAt ?? undefined
       })
     }
+
     if (options.receipt) {
       await transaction.insert(syncCheckpoints).values({ ...options.receipt, updatedAt: new Date() })
     }
@@ -272,6 +309,7 @@ async function prepareEventSnapshots(
   snapshots: readonly EventSnapshot[]
 ): Promise<EventSnapshot[]> {
   const references = snapshots.flatMap((snapshot) => snapshot.agendaItems.flatMap((item) => item.billReferences ?? []))
+
   const candidates =
     references.length === 0
       ? []
@@ -284,10 +322,13 @@ async function prepareEventSnapshots(
           })
           .from(bills)
           .where(inArray(bills.sessionId, [...new Set(references.map((item) => item.sessionId))]))
+
   snapshots = resolveAgendaBillReferences(snapshots, candidates)
+
   const organizationReferenceScopes = [
     ...new Set(snapshots.filter((item) => item.organizationReferences?.length).map((item) => item.event.jurisdictionId))
   ]
+
   const organizationCandidates =
     organizationReferenceScopes.length === 0
       ? []
@@ -299,15 +340,19 @@ async function prepareEventSnapshots(
           })
           .from(organizations)
           .where(inArray(organizations.jurisdictionId, organizationReferenceScopes))
+
   snapshots = resolveEventOrganizationReferences(snapshots, organizationCandidates)
+
   const sessionIds = uniqueIds(
     snapshots.flatMap((snapshot) => [...(snapshot.sessionIds ?? [])]),
     "sessionId"
   )
+
   const organizationIds = uniqueIds(
     snapshots.flatMap((snapshot) => [...(snapshot.organizationIds ?? [])]),
     "organizationId"
   )
+
   const [persistedSessions, persistedOrganizations] = await Promise.all([
     sessionIds.length === 0
       ? []
@@ -322,22 +367,29 @@ async function prepareEventSnapshots(
           .from(organizations)
           .where(inArray(organizations.id, organizationIds))
   ])
+
   const jurisdictionBySession = new Map(persistedSessions.map((item) => [item.id, item.jurisdictionId]))
   const jurisdictionByOrganization = new Map(persistedOrganizations.map((item) => [item.id, item.jurisdictionId]))
+
   return snapshots.map((snapshot) => {
     const sourceSessionIds = snapshot.sessionIds ?? []
     const sourceOrganizationIds = snapshot.organizationIds ?? []
+
     const validSessionIds = uniqueIds(sourceSessionIds, "sessionId").filter(
       (id) => jurisdictionBySession.get(id) === snapshot.event.jurisdictionId
     )
+
     const validOrganizationIds = uniqueIds(sourceOrganizationIds, "organizationId").filter(
       (id) => jurisdictionByOrganization.get(id) === snapshot.event.jurisdictionId
     )
+
     const sessionRelationsComplete =
       snapshot.event.sessionRelationsComplete === true && validSessionIds.length === sourceSessionIds.length
+
     const organizationRelationsComplete =
       snapshot.event.organizationRelationsComplete === true &&
       validOrganizationIds.length === sourceOrganizationIds.length
+
     return {
       ...snapshot,
       event: {
@@ -374,5 +426,6 @@ function uniqueIds(ids: readonly string[], name: string): string[] {
   if (ids.some((id) => id.trim().length === 0 || id.trim() !== id)) {
     throw new Error(`${name} must be trimmed and nonempty`)
   }
+
   return [...new Set(ids)]
 }

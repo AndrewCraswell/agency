@@ -26,6 +26,7 @@ export async function loadReviewedFrSourceIssue(
   const html = await loadFrHtmlPublications(input)
   const regions = await stageReviewedFrPdfRegions(input.issuePdf, input.regions)
   const file = await stat(input.issuePdf)
+
   return {
     html,
     regions: regions.artifact,
@@ -42,13 +43,16 @@ export async function publishReviewedFrSourceIssue(
   data: Awaited<ReturnType<typeof loadReviewedFrSourceIssue>>
 ) {
   const inventory = await registerFrSourceInventory(pool, lease, data.html.metadata)
+
   const reviews = await registerFrSourceReviews(pool, lease, {
     metadata: data.html.metadata,
     issuePdfPath: data.issuePdf
   })
+
   const publications = new Map(data.html.publications.map((row) => [row.nativeNumber, row]))
   const pdfArtifacts = new Map(data.html.artifacts.map((row) => [row.hash, row]))
   invariant(publications.size === data.html.publications.length, "fr_source_duplicate_html")
+
   return withLease(pool, lease, async (client, generation) => {
     await requireRights(client, generation.rights_profile_id, "displayText")
     await requireRights(client, generation.rights_profile_id, "localSearch")
@@ -56,18 +60,21 @@ export async function publishReviewedFrSourceIssue(
       generation.unit.issueDate === data.html.date && generation.summary.warnings.length === 0,
       "fr_source_publication_scope_mismatch"
     )
+
     const staged = await client.query<{ payload: unknown; record_hash: string; document_id: string }>(
       `SELECT r.payload,r.record_hash,s.document_id FROM legislation.legal_import_records r
       JOIN legislation.regulatory_source_documents s USING(generation_id,record_key)
       WHERE r.generation_id=$1 ORDER BY r.ordinal`,
       [lease.generationId]
     )
+
     invariant(
       staged.rows.length === inventory.sourceRecords &&
         staged.rows.length <= 1000 &&
         Buffer.byteLength(JSON.stringify(staged.rows)) <= 64 * 1024 * 1024,
       "fr_source_publication_inventory_incomplete"
     )
+
     const prepared = staged.rows.map((stagedRow) => {
       const record = regulatoryRecordSchema.parse(stagedRow.payload)
       const source = inventory.observations.find((row) => row.recordKey === record.recordKey)
@@ -83,6 +90,7 @@ export async function publishReviewedFrSourceIssue(
       let metadata: Record<string, unknown> & { document_number: string; publication_date: string }
       let rendition
       let evidence
+
       if (review) {
         const region = data.regions.result.documents.find((row) => row.nativeIdentity === source.nativeIdentity)
         invariant(
@@ -169,6 +177,7 @@ export async function publishReviewedFrSourceIssue(
           pdfArtifactHash: html.supportingPdf.receipt.sha256
         }
       }
+
       return {
         recordKey: record.recordKey,
         documentId: stagedRow.document_id,
@@ -182,6 +191,7 @@ export async function publishReviewedFrSourceIssue(
         )
       }
     })
+
     const coverage = {
       sourceRecords: inventory.sourceRecords,
       publications: prepared.length,
@@ -191,6 +201,7 @@ export async function publishReviewedFrSourceIssue(
       unresolved: 0,
       canonicalTextSource: "xml"
     }
+
     const snapshotHash = digest(
       JSON.stringify([
         contract,
@@ -207,12 +218,14 @@ export async function publishReviewedFrSourceIssue(
         ])
       ])
     )
+
     const existing = (
       await client.query<{ snapshot_hash: string; metadata_manifest: unknown; reconciliation: unknown }>(
         "SELECT snapshot_hash,metadata_manifest,reconciliation FROM legislation.regulatory_publication_batches WHERE generation_id=$1",
         [lease.generationId]
       )
     ).rows[0]
+
     if (existing) {
       invariant(
         existing.snapshot_hash === snapshotHash &&
@@ -228,12 +241,14 @@ export async function publishReviewedFrSourceIssue(
         (generation_id,metadata_manifest_id,metadata_manifest,snapshot_hash,reconciliation) VALUES($1,$2,$3,$4,$5)`,
         [lease.generationId, data.html.metadata.id, data.html.metadata, snapshotHash, coverage]
       )
+
       for (const artifact of data.html.artifacts) {
         await client.query(
           "INSERT INTO legislation.legal_artifacts(hash,bytes,storage_locator,acquired_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
           [artifact.hash, artifact.bytes, artifact.locator, artifact.acquiredAt]
         )
       }
+
       for (const row of prepared) {
         await client.query(
           `INSERT INTO legislation.regulatory_source_renditions(generation_id,record_key,evidence_hash,evidence)
@@ -248,11 +263,13 @@ export async function publishReviewedFrSourceIssue(
           row
         })
       }
+
       await client.query(
         "UPDATE legislation.legal_import_generations SET state='published',blocked_reason=NULL WHERE id=$1",
         [lease.generationId]
       )
     }
+
     // Validate canonical rows even on the initial write: a content-key collision cannot preserve corrupted text.
     const stored = await client.query<{
       document_id: string
@@ -281,10 +298,12 @@ export async function publishReviewedFrSourceIssue(
       WHERE o.generation_id=$1 AND o.rights_profile_id=$2 AND o.publication_date=$3`,
       [lease.generationId, generation.rights_profile_id, generation.unit.issueDate]
     )
+
     invariant(
       stored.rows.length === prepared.length &&
         stored.rows.every((row) => {
           const expected = prepared.find((candidate) => candidate.documentId === row.document_id)
+
           return (
             expected &&
             row.body === expected.record.text &&
@@ -305,6 +324,7 @@ export async function publishReviewedFrSourceIssue(
         }),
       "fr_source_publication_replay_incomplete"
     )
+
     return { generationId: lease.generationId, coverage, reused: !!existing }
   })
 }

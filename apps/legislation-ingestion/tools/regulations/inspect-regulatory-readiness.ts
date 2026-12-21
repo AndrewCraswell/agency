@@ -31,6 +31,7 @@ async function main() {
       limit: { type: "string" }
     }
   })
+
   const request = z
     .union([
       z.strictObject({
@@ -77,6 +78,7 @@ async function main() {
               ? { kind: "copy", value: { preparationId: values.copy } }
               : { kind: "invalid" }
     )
+
   const url = new URL(z.url().parse(process.env.DATABASE_URL))
   invariant(
     ["postgres:", "postgresql:"].includes(url.protocol) &&
@@ -85,6 +87,7 @@ async function main() {
     "legal_preparation_wrong_database"
   )
   const pool = new pg.Pool({ connectionString: url.href, max: 1, connectionTimeoutMillis: 10_000 })
+
   try {
     if (request.kind === "copy") {
       const targetUrl = new URL(z.url().parse(process.env.PASSAGE_SEARCH_DATABASE_URL))
@@ -95,30 +98,47 @@ async function main() {
         "legal_search_wrong_target"
       )
       const target = new pg.Pool({ connectionString: targetUrl.href, max: 1, connectionTimeoutMillis: 10_000 })
+
       try {
         const report = await inspectLegalPassagePipelineCompletion(pool, target, request.value)
         process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-        if (!report.ready) process.exitCode = 1
+
+        if (!report.ready) {
+          process.exitCode = 1
+        }
       } finally {
         await target.end()
       }
+
       return
     }
+
     if (request.kind === "manifest") {
       const report = await inspectLegalDiscoveryManifestCompletion(pool, request.value)
       process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-      if (!report.ready) process.exitCode = 1
+
+      if (!report.ready) {
+        process.exitCode = 1
+      }
+
       return
     }
+
     if (request.kind === "wave") {
       const report = await inspectLegalPreparationWaveCompletion(pool, request.value)
       process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-      if (!report.ready) process.exitCode = 1
+
+      if (!report.ready) {
+        process.exitCode = 1
+      }
+
       return
     }
+
     const report = await inspectLegalPreparationStatus(pool, request.value)
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
     const { blocked, unattempted, missing, unexpected } = report.counts
+
     if (
       report.checkpointState !== "prepared" ||
       blocked + unattempted + missing + unexpected > 0 ||
@@ -131,6 +151,7 @@ async function main() {
     await pool.end()
   }
 }
+
 try {
   await main()
 } catch (error) {

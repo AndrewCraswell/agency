@@ -40,6 +40,7 @@ describe("document resource resource batch route handler", () => {
       headers: { "content-type": "application/json", "x-correlation-id": "route-test" },
       method: "POST"
     })
+
     const response = await (route as RouteModule).POST(request)
 
     expect(response.status).toBe(200)
@@ -65,6 +66,7 @@ describe("document resource resource batch route handler", () => {
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
       expect(response.headers.get("cache-control")).toBe("private, no-store")
       expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
       const expectedBody =
         method === "HEAD"
           ? ""
@@ -76,6 +78,7 @@ describe("document resource resource batch route handler", () => {
                 retryable: false
               }
             })
+
       await expect(response.text()).resolves.toBe(expectedBody)
       expect(handleDocumentResourceRequest).not.toHaveBeenCalled()
     }

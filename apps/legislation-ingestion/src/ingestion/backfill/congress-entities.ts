@@ -36,6 +36,7 @@ export async function executeCongressEntityRangeBackfill(
   const client = dependencies.client ?? createClient(input.config)
   const replaceSnapshot = dependencies.replaceEntitySnapshot ?? replaceEntitySnapshot
   const run = dependencies.runIngestionJob ?? runIngestionJob
+
   const jobInput = {
     correlationId: input.correlationId,
     operation: "current-entities",
@@ -43,6 +44,7 @@ export async function executeCongressEntityRangeBackfill(
     scopeKey: input.startCongress === input.endCongress ? `entities:${input.startCongress}` : "entities:all",
     source: "congress"
   }
+
   return run(
     input.database,
     input.workflowExecutionId === undefined
@@ -53,15 +55,20 @@ export async function executeCongressEntityRangeBackfill(
       const memberSnapshots: Array<Awaited<ReturnType<typeof hydrateCongressMemberSnapshot>>> = []
       const termsById = new Map()
       const memberDetailCache = new Map<string, unknown>()
+
       for (let congress = input.startCongress; congress <= input.endCongress; congress += 1) {
         const members: unknown[] = []
+
         for await (const page of client.members(congress)) {
           members.push(...page)
         }
+
         if (members.length === 0) {
           throw new Error(`Congress ${congress} returned no members; refusing to replace the federal entity snapshot`)
         }
+
         const context = { retrievedAt: new Date() }
+
         const memberSnapshot = await hydrateCongressMemberSnapshot(
           members,
           congress,
@@ -69,14 +76,18 @@ export async function executeCongressEntityRangeBackfill(
           client,
           memberDetailCache
         )
+
         memberSnapshots.push(memberSnapshot)
+
         for (const person of memberSnapshot.people) {
           peopleById.set(person.id, person)
         }
+
         for (const term of memberSnapshot.terms) {
           termsById.set(term.id, term)
         }
       }
+
       await replaceSnapshot(
         input.database,
         "jurisdiction:us",
@@ -105,6 +116,7 @@ export async function executeCongressEntityRangeBackfill(
         { replaceOrganizations: false }
       )
       const records = peopleById.size + termsById.size
+
       return { counts: createJobCounts({ discovered: records, read: records, updated: records }), failures: [] }
     }
   )
@@ -136,9 +148,11 @@ function unique(values: readonly string[]): string[] {
 
 function createClient(config: LegislationConfig): CongressEntityClient {
   const apiKey = config.ingestion.congressApiKey
+
   if (apiKey === undefined) {
     throw new Error("CONGRESS_API_KEY is required for Congress entity backfill")
   }
+
   return new CongressClient({
     apiKey,
     baseUrl: new URL(config.ingestion.congressApiUrl),

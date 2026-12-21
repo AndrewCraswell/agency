@@ -14,6 +14,7 @@ it("filters actual native fetch propagation across two loopback origins", async 
       timeout: 20000
     }
   )
+
   expect(
     z
       .object({

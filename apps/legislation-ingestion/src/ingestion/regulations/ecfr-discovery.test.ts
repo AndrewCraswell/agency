@@ -11,10 +11,12 @@ function fixture(options: { importInProgress?: boolean } = {}) {
     latest_amended_on: index === 1 ? null : "2026-09-09",
     up_to_date_as_of: index === 1 ? null : "2026-09-11"
   }))
+
   const body = JSON.stringify({
     titles,
     meta: { date: "2026-09-11", import_in_progress: options.importInProgress ?? false }
   })
+
   return {
     body,
     titles,
@@ -33,6 +35,7 @@ function fixture(options: { importInProgress?: boolean } = {}) {
 it("registers only changed non-reserved titles with current-source identities", () => {
   const data = fixture()
   const titleOne = data.titles[0]!
+
   const result = planEcfrDiscoveryPage({
     evidence: data.evidence,
     titles: [3, 2, 1],
@@ -45,6 +48,7 @@ it("registers only changed non-reserved titles with current-source identities", 
       }
     ]
   })
+
   expect(result.unchanged).toEqual([1])
   expect(result.reserved).toEqual([2])
   expect(result.units).toHaveLength(1)

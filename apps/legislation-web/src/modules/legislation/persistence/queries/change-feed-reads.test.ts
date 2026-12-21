@@ -74,6 +74,7 @@ describe("change feed queries", () => {
         observedTo: null
       }
     })
+
     const generated = buildChangeFeedQuery(database, { cursor, limit: 1 }).toSQL().sql
 
     expect(generated).toContain('"change_events"."source_is_official" is not null')
@@ -97,6 +98,7 @@ describe("change feed queries", () => {
       observedFrom: null,
       observedTo: null
     } as const
+
     const cursor = encodeChangeFeedCursor({
       id: "change:1",
       observedAt: "2026-08-01T12:00:00.000Z",

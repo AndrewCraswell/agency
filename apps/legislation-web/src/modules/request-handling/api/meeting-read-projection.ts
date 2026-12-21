@@ -5,6 +5,7 @@ import { projectMeetingSummary } from "./canonical-projection"
 
 export function projectMeetingRead(read: MeetingRead, apiBaseUrl: string) {
   const source = completeSource(read)
+
   return projectMeetingSummary(
     {
       calendarId: read.calendarId,
@@ -41,6 +42,7 @@ function completeSource(read: MeetingRead) {
   ) {
     throw new LegislationError("unprocessable", "meeting canonical provenance is incomplete")
   }
+
   return {
     isOfficial: read.sourceIsOfficial,
     provider: read.sourceProvider,
@@ -54,6 +56,7 @@ function location(value: EventLocationPayload | null, virtual: EventVirtualAcces
   if (value === null && virtual === null) {
     return null
   }
+
   return {
     address: optionalText(value?.address),
     name: optionalText(value?.name),
@@ -66,6 +69,7 @@ function classification(value: string | null): "hearing" | "meeting" | "other" |
   if (value === "hearing" || value === "meeting" || value === "other" || value === "session") {
     return value
   }
+
   throw new LegislationError("unprocessable", "meeting classification is not canonical")
 }
 
@@ -73,6 +77,7 @@ function status(value: string): "cancelled" | "completed" | "other" | "postponed
   if (["cancelled", "completed", "other", "postponed", "scheduled"].includes(value)) {
     return value as "cancelled" | "completed" | "other" | "postponed" | "scheduled"
   }
+
   throw new LegislationError("unprocessable", "meeting status is not canonical")
 }
 
@@ -80,6 +85,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isText(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

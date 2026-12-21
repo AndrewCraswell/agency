@@ -140,6 +140,7 @@ export const telemetryMetrics = {
 } as const
 
 export type TelemetryMetricName = keyof typeof telemetryMetrics
+
 export type TelemetryMetricInput = {
   [Name in TelemetryMetricName]: Readonly<{
     name: Name

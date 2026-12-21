@@ -27,6 +27,7 @@ describe("reviewed 1997 source identity contracts", () => {
         chamber: identity.chamber,
         members: [{ name: identity.printedName, state: identity.state, chamber: identity.chamber }]
       }))
+
       if (identity.corroboration) {
         for (let index = 0; index < identity.corroboration.count; index += 1) {
           records.push({
@@ -37,6 +38,7 @@ describe("reviewed 1997 source identity contracts", () => {
           })
         }
       }
+
       const review = {
         ...congress105IdentityReview,
         identities: [identity],
@@ -44,6 +46,7 @@ describe("reviewed 1997 source identity contracts", () => {
         entries: records.reduce((count, record) => count + record.members.length, 0),
         fingerprint: digest(records)
       }
+
       const catalog: GovInfoPersonCatalog = {
         people: [
           {
@@ -64,6 +67,7 @@ describe("reviewed 1997 source identity contracts", () => {
         ],
         aliases: []
       }
+
       expect(validateGovInfoIdentityReview(review, records, directory, catalog).size).toBe(identity.contexts.length)
       expect(validateGovInfoIdentityReview(congress105IdentityReview, records, directory, catalog).size).toBe(0)
       expect(validateGovInfoIdentityReview(review, records, { ...directory, congress: 106 }, catalog).size).toBe(0)
@@ -74,12 +78,14 @@ describe("reviewed 1997 source identity contracts", () => {
           people: catalog.people.map((person) => ({ ...person, familyName: "Different" }))
         }).size
       ).toBe(0)
+
       const changed = records.map((record) => ({
         ...record,
         members: record.members.map((member) =>
           member.name === identity.corroboration?.name ? { ...member, state: "ZZ" } : member
         )
       }))
+
       expect(
         validateGovInfoIdentityReview({ ...review, fingerprint: digest(changed) }, changed, directory, catalog).size
       ).toBe(identity.corroboration ? 0 : identity.contexts.length)

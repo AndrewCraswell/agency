@@ -22,6 +22,7 @@ export async function loadFrHtmlPublications(input: {
   const metadata = await replayFrMetadata(JSON.parse(await readFile(path(input.metadata), "utf8")))
   const date = z.iso.date().parse(input.date)
   invariant(date >= metadata.scope.start && date <= metadata.scope.end, "fr_publication_date_outside_manifest")
+
   const proof = z
     .object({
       metadataManifestId: z.string(),
@@ -38,26 +39,32 @@ export async function loadFrHtmlPublications(input: {
       )
     })
     .parse(JSON.parse(await readFile(path(input.validation), "utf8")))
+
   invariant(proof.metadataManifestId === metadata.id && proof.date === date, "fr_publication_pdf_proof_scope_mismatch")
   invariant(
     proof.validatorCodeHash === digest(await readFile(new URL("./fr-pdf-validation.ts", import.meta.url))),
     "fr_publication_pdf_validator_changed"
   )
+
   const selected = metadata.records.filter(
     (record) => record.publication_date === date && isSupportedFrMetadataType(record.type)
   )
+
   invariant(selected.length > 0 && selected.length <= 1000, "fr_publication_batch_size_limit")
   const byNumber = new Map(proof.results.map((result) => [result.documentNumber, result]))
   invariant(
     byNumber.size === proof.results.length && selected.length === byNumber.size,
     "fr_publication_pdf_proof_count_mismatch"
   )
+
   const client = new RegulatorySourceClient({
     fetch: async () => {
       throw new Error("fr_publication_offline_source_missing")
     }
   })
+
   const publications = []
+
   const quarantine: {
     documentNumber: string
     reason: string
@@ -66,13 +73,16 @@ export async function loadFrHtmlPublications(input: {
     pdfHash: string
     sourceUrl: string
   }[] = []
+
   const artifacts: { hash: string; bytes: number; locator: string; acquiredAt: string }[] = []
   let bytes = 0
+
   for (const record of selected) {
     const html = await acquireFrHtmlEvidence(
       { record, metadataManifestId: metadata.id, directory: path(input.html) },
       client
     )
+
     const number = normalizeFrDocumentNumber(record.document_number)
     const pdf = byNumber.get(number)
     invariant(pdf, "fr_publication_pdf_proof_missing")
@@ -81,6 +91,7 @@ export async function loadFrHtmlPublications(input: {
       pdfBytes.length === pdf.receipt.bytes && digest(pdfBytes) === pdf.receipt.sha256,
       "fr_publication_pdf_hash_mismatch"
     )
+
     try {
       const publication = normalizeFrHtmlPublication({
         metadataRecord: record,
@@ -91,6 +102,7 @@ export async function loadFrHtmlPublications(input: {
         pdfReceipt: pdf.receipt,
         pdfInspection: pdf.inspection
       })
+
       bytes += Buffer.byteLength(JSON.stringify(publication))
       invariant(bytes <= 64 * 1024 * 1024, "fr_publication_batch_bytes_limit")
       publications.push(publication)
@@ -100,6 +112,7 @@ export async function loadFrHtmlPublications(input: {
       if (!(error instanceof FrHtmlSubjectMismatch)) {
         throw error
       }
+
       quarantine.push({
         documentNumber: number,
         reason: "fr_html_subject_mismatch",
@@ -109,6 +122,7 @@ export async function loadFrHtmlPublications(input: {
         sourceUrl: html.receipt.sourceUrl
       })
     }
+
     artifacts.push(
       {
         hash: html.receipt.sha256,
@@ -124,6 +138,7 @@ export async function loadFrHtmlPublications(input: {
       }
     )
   }
+
   return {
     metadata,
     artifacts,

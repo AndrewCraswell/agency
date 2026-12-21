@@ -30,6 +30,7 @@ const identifiers = uniqueArray(identifier, "ID arrays must contain unique value
 const values = uniqueArray(z.string().trim().min(1).max(256), "Filter arrays must contain unique values")
 const recordTypes = uniqueArray(z.enum(["document", "structured"]), "recordTypes must contain unique values")
 const temporalBound = z.union([z.string().date(), z.string().datetime({ offset: true })])
+
 const requestSchema = z
   .object({
     billIds: identifiers,
@@ -69,9 +70,11 @@ export function createAmendmentSearchApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/search/amendments") {
       return false
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const body = requestSchema.parse(await readJsonBody(request))
@@ -79,6 +82,7 @@ export function createAmendmentSearchApiHandler(
       validateSearchTemporalRange(body.submittedFrom, body.submittedTo, ["submittedFrom", "submittedTo"])
       const mode = body.mode ?? "lexical"
       const limit = limitFor(mode, body.limit)
+
       const input: AmendmentSearchInput = {
         billIds: body.billIds,
         cursor: body.cursor ?? undefined,
@@ -94,12 +98,15 @@ export function createAmendmentSearchApiHandler(
         submittedTo: body.submittedTo,
         ...updatedRange
       }
+
       let offset: number
+
       try {
         offset = decodeAmendmentSearchCursor(input.cursor, input)
       } catch {
         throw new LegislationError("invalid_request", "cursor must be a valid amendment search cursor")
       }
+
       const page = await service.searchAmendmentHits(input)
       const search = searchExecution(page.search, mode, "amendment")
       sendApiJson(
@@ -126,14 +133,17 @@ export function createAmendmentSearchApiHandler(
         sendApiError(request, response, error)
       }
     }
+
     return true
   }
 }
 
 function limitFor(mode: AmendmentSearchMode, requested: number | undefined): number {
   const limit = requested ?? 20
+
   if (mode !== "lexical" && limit > 25) {
     throw new LegislationError("invalid_request", "limit must be between 1 and 25 for semantic or hybrid search")
   }
+
   return limit
 }

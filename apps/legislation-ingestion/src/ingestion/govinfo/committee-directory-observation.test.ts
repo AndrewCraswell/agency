@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { committeeRosterFingerprint, directoryDetectionDate } from "./committee-directory-observation.js"
 
 const fingerprint = "a".repeat(64)
+
 const previous = {
   packageId: "CDIR-2026-02-20",
   issuedAt: "2026-02-20T00:00:00.000Z",
@@ -9,6 +10,7 @@ const previous = {
   lastModified: "2026-07-14T00:00:00.000Z",
   fingerprint
 }
+
 const input = {
   packageId: previous.packageId,
   issuedAt: new Date(previous.issuedAt),

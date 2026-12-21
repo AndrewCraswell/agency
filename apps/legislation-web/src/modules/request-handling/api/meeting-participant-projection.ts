@@ -60,10 +60,13 @@ type OrganizationPersistenceRead = Readonly<{
 
 export function projectMeetingParticipantRead(read: MeetingParticipantProjectionRead, apiBaseUrl: string) {
   const meetingId = requiredText(read.participant.eventId ?? read.meeting.id, "meeting participant meetingId")
+
   if (read.participant.eventId !== undefined && read.participant.eventId !== read.meeting.id) {
     throw new LegislationError("unprocessable", "meeting participant does not belong to its projected meeting")
   }
+
   const source = meetingSource(read.meeting)
+
   return projectMeetingParticipant(
     {
       id: requiredText(read.participant.id, "meeting participant ID"),
@@ -80,6 +83,7 @@ export function projectMeetingParticipantRead(read: MeetingParticipantProjection
 
 function projectPerson(read: PersonPersistenceRead, apiBaseUrl: string): PersonSummary {
   const context = persistedSourceProjectionContext([read], apiBaseUrl, "person")
+
   return projectPersonSummary(
     {
       familyName: read.familyName,
@@ -98,6 +102,7 @@ function projectPerson(read: PersonPersistenceRead, apiBaseUrl: string): PersonS
 
 function projectOrganization(read: OrganizationPersistenceRead, apiBaseUrl: string): OrganizationSummary {
   const context = persistedSourceProjectionContext([read], apiBaseUrl, "organization")
+
   return projectOrganizationSummary(
     {
       chamber: canonicalChamber(read.chamber),
@@ -155,6 +160,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -162,6 +168,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

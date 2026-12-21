@@ -30,10 +30,12 @@ describe("citation presentation", () => {
   it("leaves conflicting UUID representations unresolved", () => {
     const id = "10cf92b0-a39b-8018-a5ab-f1c0b43ef54e"
     const reference = `#citation-${id}`
+
     const presentation = createCitationPresentation("answer", `[1](${reference})`, [
       source(id),
       source(id.replaceAll("-", ""))
     ])
+
     expect(presentation.resolveCitation(reference)).toBeUndefined()
     expect(presentation.missingReferences).toEqual([id])
   })
@@ -58,11 +60,13 @@ describe("citation presentation", () => {
 
   it("exposes malformed missing and ambiguous IDs as unavailable without guessing another source", () => {
     const text = "[7](#citation-e549] [4](#citation-e139]"
+
     const presentation = createCitationPresentation("answer", text, [
       source("nearby", { citationRef: "e54" }),
       source("first-match", { citationRef: "e139" }),
       source("conflict", { citationRef: "e139" })
     ])
+
     expect(presentation.formatCitationGroups(text)).toBe("[7](#citation-e549) [4](#citation-e139)")
     expect(presentation.citations).toEqual([])
     expect(presentation.missingReferences).toEqual(["e549", "e139"])
@@ -88,11 +92,14 @@ describe("citation presentation", () => {
       "",
       "[7](#citation-e549suffix] [7](#citation-e0549] [7](#citation-e549"
     ].join("\n")
+
     const prose =
       "\n\n**Claim [7](#citation-e549]**\n\n| Claim | Source |\n| --- | --- |\n| Text | [7](#citation-e549] |"
+
     const presentation = createCitationPresentation("answer", untouched + prose, [
       source("exact", { citationRef: "e549" })
     ])
+
     expect(presentation.formatCitationGroups(untouched + prose)).toBe(
       untouched + prose.replaceAll("[7](#citation-e549]", "[7](#citation-e549)")
     )
@@ -145,6 +152,7 @@ describe("citation presentation", () => {
     const presentation = createCitationPresentation("next-answer", "[1](#citation-e1) [2](#citation-e8)", [
       source("current", { citationRef: "e8" })
     ])
+
     expect(presentation.resolveCitation("#citation-e1")).toBeUndefined()
     expect(presentation.resolveCitation("#citation-e8")?.evidence.id).toBe("current")
     expect(presentation.missingReferences).toEqual(["e1"])
@@ -153,11 +161,13 @@ describe("citation presentation", () => {
   it("numbers by citation order, ignoring model labels and consolidating repeated identities", () => {
     const first = source("first")
     const second = source("second")
+
     const presentation = createCitationPresentation(
       "answer",
       "[fabricated](#citation-unknown) [99](#citation-second) [1](#citation-first) [88](#citation-second)",
       [first, second, source("unused"), { ...second }]
     )
+
     expect(presentation.citations).toEqual([
       { answerId: "answer", number: 2, evidence: second },
       { answerId: "answer", number: 3, evidence: first }
@@ -191,8 +201,10 @@ describe("citation presentation", () => {
     const introduction = "[first](#citation-first), [missing](#citation-missing), [second](#citation-second).\n\n"
     const claim = "Claim [3](#citation-second)[2](#citation-missing), [1](#citation-first); [again](#citation-second)."
     const separate = "Different [3](#citation-second) and [1](#citation-first)."
+
     const untouched =
       "`[3](#citation-second) [1](#citation-first)` ![image](#citation-first) [link](https://unrelated.example)."
+
     const text = introduction + [claim, separate, untouched].join("\n\n")
     const presentation = createCitationPresentation("answer", text, [source("first"), source("second")])
     expect(presentation.formatCitationGroups(text)).toBe(
@@ -218,6 +230,7 @@ describe("citation presentation", () => {
     const first = source("first", { sourceUrl: "https://publisher.example/text/(2026)#section-2" })
     const second = source("second")
     const ignored = source("ignored")
+
     const text = [
       "[unused]: #citation-ignored",
       "",
@@ -242,6 +255,7 @@ describe("citation presentation", () => {
       "[REF]: #citation-first",
       "[Second]: #citation-second"
     ].join("\n")
+
     const presentation = createCitationPresentation("answer", text, [ignored, second, first])
     expect(presentation.citations.map((citation) => citation.evidence.id)).toEqual(["first", "second"])
     expect(presentation.resolveCitation(first.sourceUrl ?? undefined)?.number).toBe(1)
@@ -252,11 +266,13 @@ describe("citation presentation", () => {
       sourceUrl: "https://publisher.example/text.xml",
       readableUrl: "https://publisher.example/text.pdf"
     })
+
     const presentation = createCitationPresentation(
       "answer",
       "[9](https://PUBLISHER.example:443/text.pdf) [4](https://publisher.example/text.xml)",
       [evidence]
     )
+
     expect(presentation.citations).toEqual([{ answerId: "answer", number: 1, evidence }])
     expect(presentation.citations[0]?.evidence).toBe(evidence)
     expect(presentation.resolveCitation(evidence.sourceUrl ?? undefined)?.number).toBe(1)
@@ -268,11 +284,13 @@ describe("citation presentation", () => {
     const first = source("section-1", { sourceUrl: shared })
     const second = source("section-2", { sourceUrl: shared })
     const third = source("revision-2", { readableUrl: shared })
+
     const presentation = createCitationPresentation(
       "answer",
       `[ambiguous](${shared}) [specific](#citation-section-2) [different](#citation-section-1)`,
       [first, second, third]
     )
+
     expect(presentation.resolveCitation(shared)).toBeUndefined()
     expect(presentation.citations.map(({ number, evidence }) => [number, evidence.id])).toEqual([
       [1, "section-2"],
@@ -282,11 +300,13 @@ describe("citation presentation", () => {
 
   it("keeps URL-less evidence inspectable by ID and rejects unknown or unsafe destinations", () => {
     const evidence = source("offline", { sourceUrl: null })
+
     const presentation = createCitationPresentation(
       "answer",
       "[offline](#citation-offline) [foreign](#citation-foreign) [unsafe](javascript:alert(1))",
       [evidence]
     )
+
     expect(presentation.citations).toEqual([{ answerId: "answer", number: 1, evidence }])
     expect(presentation.resolveCitation("javascript:alert(1)")).toBeUndefined()
     expect(presentation.resolveCitation(undefined)).toBeUndefined()
@@ -295,19 +315,23 @@ describe("citation presentation", () => {
   it("retains assigned numbers across streamed additions and late reference definitions", () => {
     const evidence = [source("first"), source("second"), source("third")]
     const initial = createCitationPresentation("answer", "[later] [99](#citation-second)", evidence)
+
     const partial = createCitationPresentation(
       "answer",
       "[later] [99](#citation-second) [next](#citation-third",
       evidence,
       initial.numbers
     )
+
     expect(partial.citations.map(({ number }) => number)).toEqual([1])
+
     const complete = createCitationPresentation(
       "answer",
       "[later] [99](#citation-second) [next](#citation-third)\n\n[later]: #citation-first",
       evidence,
       partial.numbers
     )
+
     expect(complete.citations.map(({ number, evidence: cited }) => [number, cited.id])).toEqual([
       [1, "second"],
       [2, "first"],
@@ -322,12 +346,14 @@ describe("citation presentation", () => {
 
   it("numbers used footnote citations after the answer body and excludes unused footnotes", () => {
     const evidence = [source("note"), source("body"), source("unused")]
+
     const text = [
       "[^note]: [support](#citation-note)",
       "[^unused]: [unused](#citation-unused)",
       "",
       "A statement[^note] and [body](#citation-body)."
     ].join("\n")
+
     const presentation = createCitationPresentation("answer", text, evidence)
     expect(presentation.citations.map((citation) => citation.evidence.id)).toEqual(["body", "note"])
   })

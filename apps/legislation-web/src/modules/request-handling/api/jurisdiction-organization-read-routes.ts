@@ -32,6 +32,7 @@ const ORGANIZATION_CLASSIFICATIONS = [
   "other",
   "subcommittee"
 ] as const
+
 const ORGANIZATION_CHAMBERS = ["lower", "upper", "unicameral", "legislature"] as const
 
 export interface JurisdictionOrganizationReadApi {
@@ -45,13 +46,16 @@ export function createJurisdictionOrganizationReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleJurisdictionOrganizationRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -65,9 +69,11 @@ async function handleJurisdictionOrganizationRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, allowedQueryParameters(route.collection))
   const input = listInput(url, route)
   await service.assertJurisdictionExists(route.jurisdictionId)
@@ -77,6 +83,7 @@ async function handleJurisdictionOrganizationRequest(
     200,
     apiPage(request, projectPage(page, apiBaseUrl, route.jurisdictionId), input.limit ?? DEFAULT_LIMIT)
   )
+
   return true
 }
 
@@ -98,14 +105,19 @@ function routeMatch(
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/").filter(Boolean).map(decodePathSegment)
+
   if (segments.length !== 4 || segments[0] !== "api" || segments[1] !== "jurisdictions") {
     return undefined
   }
+
   const collection = segments[3]
+
   if (collection !== "organizations" && collection !== "commissions" && collection !== "committees") {
     return undefined
   }
+
   return { collection, jurisdictionId: canonicalPathId(segments[2], "jurisdictionId") }
 }
 
@@ -120,6 +132,7 @@ function listInput(
     limit: queryLimit(url),
     query: queryText(url, "q", MAX_QUERY_LENGTH)
   }
+
   switch (route.collection) {
     case "organizations":
       return {
@@ -153,67 +166,87 @@ function allowedQueryParameters(collection: JurisdictionOrganizationCollection):
 
 function queryLimit(url: URL): number {
   const value = queryText(url, "limit", 16)
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function queryBoolean(url: URL, name: string): boolean | undefined {
   const value = queryText(url, name, 5)
+
   if (value === undefined) {
     return undefined
   }
+
   if (value === "true") {
     return true
   }
+
   if (value === "false") {
     return false
   }
+
   throw new LegislationError("invalid_request", `${name} must be true or false`)
 }
 
 function queryClassification(url: URL, name: string): string | undefined {
   const value = queryText(url, name, MAX_TEXT_LENGTH)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!(ORGANIZATION_CLASSIFICATIONS as readonly string[]).includes(value)) {
     throw new LegislationError("invalid_request", `${name} is not a supported organization classification`)
   }
+
   return value
 }
 
 function queryChamber(url: URL): string | undefined {
   const value = queryText(url, "chamber", MAX_TEXT_LENGTH)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!(ORGANIZATION_CHAMBERS as readonly string[]).includes(value)) {
     throw new LegislationError("invalid_request", "chamber is not a supported organization chamber")
   }
+
   return value
 }
 
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
 
@@ -229,5 +262,6 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > MAX_TEXT_LENGTH) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${MAX_TEXT_LENGTH} characters`)
   }
+
   return value
 }

@@ -13,6 +13,7 @@ const pools = new Set<pg.Pool>()
 
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/legislation_core_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("LEGISLATION_CORE_TEST_DATABASE_URL must target a local disposable legislation_core_test database")
   }
@@ -25,11 +26,14 @@ afterEach(async () => {
 
 function researchPool() {
   assert(databaseUrl)
+
   const { pool } = createDatabase(
     { connectionTimeoutMs: 150, idleTimeoutMs: 1000, maxConnections: 1, url: databaseUrl },
     { waitForConnection: true }
   )
+
   pools.add(pool)
+
   return pool
 }
 
@@ -38,10 +42,12 @@ describePostgres("read-only research database", () => {
     const pool = researchPool()
     const held = Promise.withResolvers<void>()
     const acquired = Promise.withResolvers<void>()
+
     const occupied = withReadOnlyDatabase(pool, 1000, async () => {
       acquired.resolve()
       await held.promise
     })
+
     await acquired.promise
     const caller = new AbortController()
     const cancelled = withReadOnlyDatabase(pool, 1000, async () => "not called", caller.signal)
@@ -63,24 +69,30 @@ describePostgres("read-only research database", () => {
     const pool = researchPool()
     const database = createReadOnlyDatabase(pool, 1000)
     expect(pool.totalCount).toBe(0)
+
     const table = pgTable("research_read_fixture", {
       id: integer("id").notNull(),
       day: date("day", { mode: "string" }).notNull()
     })
+
     await pool.query("create temporary table research_read_fixture (id integer not null, day date not null)")
     await pool.query("insert into research_read_fixture values (1, '2026-01-02')")
     const other = alias(table, "other")
+
     const query = database
       .select({ record: { id: table.id, day: table.day }, other: { id: other.id } })
       .from(table)
       .leftJoin(other, sql`false`)
       .where(eq(table.id, sql.placeholder("id")))
       .prepare("read_fixture")
+
     await expect(query.execute({ id: 1 })).resolves.toEqual([{ record: { id: 1, day: "2026-01-02" }, other: null }])
     expect(pool.idleCount).toBe(1)
+
     const settings = await database.transaction(
       async (transaction) => {
         await transaction.execute(sql`select set_config('application_name', 'research-scoped-transaction', true)`)
+
         return await transaction.transaction(
           async (nested) =>
             (
@@ -93,6 +105,7 @@ describePostgres("read-only research database", () => {
       },
       { isolationLevel: "repeatable read" }
     )
+
     expect(settings).toEqual([
       {
         name: "research-scoped-transaction",

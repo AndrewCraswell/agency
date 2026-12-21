@@ -20,6 +20,7 @@ import { RecordGroup } from "./RecordGroup"
 import { ResearchActivity } from "./ResearchActivity"
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn<typeof import("@sentry/nextjs").captureException>() }))
+
 vi.mock("./citationPresentation", { spy: true })
 
 afterEach(() => {
@@ -40,6 +41,7 @@ const first: EvidenceSnapshot = {
   locator: "Section 2",
   content: { state: "available", quote: "The exact supporting passage." }
 }
+
 const second: EvidenceSnapshot = {
   id: "second",
   title: "Second provision",
@@ -47,6 +49,7 @@ const second: EvidenceSnapshot = {
   sourceUrl: "https://publisher.example/second",
   content: { state: "not-collected" }
 }
+
 const unused: EvidenceSnapshot = { ...second, id: "unused", title: "Unused retrieval" }
 
 function message(text: string, id = "answer"): UIMessage {
@@ -54,6 +57,7 @@ function message(text: string, id = "answer"): UIMessage {
 }
 
 const resultId = "11111111-1111-4111-8111-111111111111"
+
 const selectedRecord: EntityCard = {
   id: "selected-bill",
   kind: "bill",
@@ -74,6 +78,7 @@ function presentationPart(record: EntityCard = selectedRecord, blockId = "select
     },
     records: [record]
   } satisfies PresentationBlock
+
   return { type: "data-presentation", id: blockId, data } satisfies UIMessage["parts"][number]
 }
 
@@ -90,6 +95,7 @@ function resultPart(warnings: string[] = [], toolCallId = "search-results") {
     hasPrevious: false,
     warnings
   }
+
   return {
     type: "dynamic-tool",
     toolCallId,
@@ -138,11 +144,14 @@ it("shows distinct bill identities in citation rows and opens the exact version 
   )
   const user = userEvent.setup()
   const disclosure = screen.getByRole("button", { name: "Sources 4" })
+
   if (disclosure.getAttribute("aria-expanded") !== "true") {
     await user.click(disclosure)
   }
+
   const sources = within(screen.getByRole("region", { name: "Sources" }))
   expect(sources.getAllByRole("button", { name: /^Read source/ })).toHaveLength(4)
+
   for (const [index, source] of billVersionCitationFixtures.entries()) {
     const trigger = sources.getByRole("button", { name: `Read source ${index + 1}: ${source.title}` })
     expect(trigger.textContent).toContain(source.versionLabel)
@@ -218,11 +227,14 @@ describe("response presentation snapshots", () => {
   ])("renders $tool facts after their labels and explanations change", ({ tool, data, values }) => {
     const projected = projectEntityResult(tool, data)?.items[0]
     invariant(projected)
+
     const record: EntityCard = {
       ...projected,
       fields: projected.fields.map((field, index) => ({ ...field, label: `Renamed fact ${index}`, detail: undefined }))
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
+
     for (const value of values) {
       expect(screen.getByText(value)).toBeDefined()
     }
@@ -243,6 +255,7 @@ describe("response presentation snapshots", () => {
         organizationSummary: { membershipCompleteness: completeness, isActive: true },
         fields: count === undefined ? [] : [{ id: "members", label: "Roster size", value: count, detail }]
       }
+
       render(<CompactRecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
       expect(screen.getByText(expected)).toBeDefined()
       const link = screen.getByRole("link", { name: record.title })
@@ -258,6 +271,7 @@ describe("response presentation snapshots", () => {
       kind: "document",
       fields: [{ id: "sections", label: "Renamed section count", value: "7" }]
     }
+
     render(<CompactRecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
     expect(screen.getByText("7 sections")).toBeDefined()
   })
@@ -266,6 +280,7 @@ describe("response presentation snapshots", () => {
     "activates the exact answer-owned source for malformed receipt $marker",
     async (fixture) => {
       const onEvidence = vi.fn<(selection: CitationSelection) => void>()
+
       const { container } = render(
         <ConversationResponse
           message={message(`Claim ${fixture.marker}. Unknown [9](#citation-e999].`, fixture.answerId)}
@@ -276,6 +291,7 @@ describe("response presentation snapshots", () => {
         />,
         { wrapper: InlineProviders }
       )
+
       expect(container.textContent).not.toContain("#citation-")
       const source = screen.getByRole("button", { name: `Read source 1: ${fixture.evidence.title}` })
       source.focus()
@@ -294,6 +310,7 @@ describe("response presentation snapshots", () => {
 
   it("keeps malformed markers literal inside code and escaped Markdown", () => {
     const text = "`[7](#citation-e549]`\n\n```md\n[7](#citation-e549]\n```\n\n\\[7](#citation-e549]"
+
     const { container } = render(
       <ConversationResponse
         message={message(text)}
@@ -304,6 +321,7 @@ describe("response presentation snapshots", () => {
       />,
       { wrapper: InlineProviders }
     )
+
     expect(container.textContent).toContain("[7](#citation-e549]")
     expect(screen.queryByRole("button", { name: /Citation .* unavailable/ })).toBeNull()
     expect(screen.queryByRole("button", { name: /Sources/ })).toBeNull()
@@ -342,6 +360,7 @@ describe("response presentation snapshots", () => {
       fields: [{ id: "inOfficeSince", label: "In office since", value: "1997" }],
       personSummary: { term: { startYear: 2025, endYear: 2027, isActive: true } }
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
     expect(screen.getByText("1997")).toBeDefined()
     expect(screen.getByText("2025 to 2027")).toBeDefined()
@@ -363,6 +382,7 @@ describe("response presentation snapshots", () => {
           { label: "Other", value: 2 }
         ]
       }
+
       const onOpen = vi.fn<(id: string) => void>()
       render(
         <RecordGroup
@@ -419,6 +439,7 @@ describe("response presentation snapshots", () => {
         }
       ]
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} isGrouped={isGrouped} />)
     expect(screen.getByText("HR 152")).toBeDefined()
     expect(screen.queryByText("Making supplemental appropriations for the fiscal year.")).toBeNull()
@@ -432,6 +453,7 @@ describe("response presentation snapshots", () => {
       title: "Published member",
       fields: [{ id: "committeeRoles", label: "Committee roles", value: "4", detail: "Recorded active roles" }]
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} isGrouped={isGrouped} />)
     expect(screen.getByText("Committee roles")).toBeDefined()
     expect(screen.getByText("4")).toBeDefined()
@@ -450,6 +472,7 @@ describe("response presentation snapshots", () => {
         { id: "locationDetail", label: "Location detail", value: "Capitol" }
       ]
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} isGrouped={isGrouped} />)
     expect(screen.getByText("Agenda items")).toBeDefined()
     expect(screen.getByText("Documents")).toBeDefined()
@@ -471,6 +494,7 @@ describe("response presentation snapshots", () => {
       title: "HAMDT 2",
       fields: [{ id: "latestAction", label: "Latest action", value: "2013-01-03", detail }]
     }
+
     render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
     expect(screen.getByText(expected)).toBeDefined()
     expect(screen.getByText("Jan 3, 2013")).toBeDefined()
@@ -493,6 +517,7 @@ describe("response presentation snapshots", () => {
       ...selectedRecord,
       billSummary: { status: "Vetoed", latestAction: { date: "2024-09-29", description } }
     }
+
     const snapshot = structuredClone(record)
     const view = render(<RecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
     expect(screen.getByText(expected)).toBeDefined()
@@ -518,6 +543,7 @@ describe("response presentation snapshots", () => {
         latestAction: { date: "2024-05-16", description: "Held under submission" }
       }
     }
+
     render(<CompactRecordCard record={record} resultId={resultId} onOpenVote={() => undefined} />)
     const link = screen.getByRole("link", { name: record.title })
     expect(link.getAttribute("href")).toBe(record.sourceUrl)
@@ -544,6 +570,7 @@ describe("response presentation snapshots", () => {
 
   it("shows compact vote counts without double-counting Other or treating unrecorded votes as abstentions", async () => {
     const onOpen = vi.fn<(id: string) => void>()
+
     const record: EntityCard = {
       ...selectedRecord,
       kind: "vote",
@@ -556,6 +583,7 @@ describe("response presentation snapshots", () => {
         { label: "Not recorded", value: 2 }
       ]
     }
+
     render(<CompactRecordCard record={record} resultId={resultId} onOpenVote={onOpen} />)
     expect(screen.getByText("231 yes")).toBeDefined()
     expect(screen.getByText("187 no")).toBeDefined()
@@ -600,6 +628,7 @@ describe("response presentation snapshots", () => {
       vi.stubGlobal("alert", alert)
       const record: EntityCard = { ...selectedRecord, kind }
       render(<InlineProviders>{inlineResponse([presentationPart(record)])}</InlineProviders>)
+
       for (const label of labels) {
         const button = screen.getByRole("button", { name: label })
         const isFollow = label === "Follow record"
@@ -611,6 +640,7 @@ describe("response presentation snapshots", () => {
         expect(button.getAttribute("aria-pressed")).toBe(isFollow ? "false" : null)
         expect(button.textContent).toBe(isFollow ? "Follow" : label)
       }
+
       expect(alert).toHaveBeenCalledTimes(labels.length)
     }
   )
@@ -634,20 +664,25 @@ describe("response presentation snapshots", () => {
       expect(action.getAttribute("data-slot")).toBe("button")
       expect(action.getAttribute("data-variant")).toBe("ghost")
       expect(action.getAttribute("data-size")).toBe("xs")
+
       if (kind === "vote" || kind === "meeting") {
         await userEvent.setup().click(action)
       }
+
       expect(open.mock.calls).toEqual(role === "button" ? [[record.id]] : [])
       let href = record.sourceUrl
       let rel: string | null = "noopener noreferrer"
+
       if (["person", "organization", "material"].includes(kind)) {
         href = `/records/${kind}/${record.id}?result=${resultId}`
         rel = null
       }
+
       if (role === "button") {
         href = null
         rel = null
       }
+
       expect(action.getAttribute("href")).toBe(href)
       expect(action.getAttribute("rel")).toBe(rel)
     }
@@ -664,6 +699,7 @@ describe("response presentation snapshots", () => {
       id: "stopped",
       data: { state: "pending", blockId: "stopped" }
     }
+
     render(<InlineProviders>{inlineResponse([pending])}</InlineProviders>)
     expect(screen.getByRole("region", { name: "Content incomplete" })).toBeDefined()
     expect(screen.getByRole("alert").textContent).toContain("The response ended before this content was ready.")
@@ -699,12 +735,14 @@ describe("response presentation snapshots", () => {
     (subtitle) => {
       const record: EntityCard = { ...selectedRecord, kind: "vote", title: "Recorded vote", subtitle }
       render(<InlineProviders>{inlineResponse([presentationPart(record)])}</InlineProviders>)
+
       const expected = new Intl.DateTimeFormat(undefined, {
         month: "short",
         day: "numeric",
         year: "numeric",
         timeZone: "UTC"
       }).format(new Date("2017-01-05T19:30:00Z"))
+
       const date = screen.getByText(expected)
       expect(date.tagName).toBe("TIME")
       expect(date.getAttribute("datetime")).toBe(subtitle)
@@ -721,6 +759,7 @@ describe("response presentation snapshots", () => {
   it("reuses unchanged answer parsing while still applying new message snapshots", () => {
     const current = message("Existing answer text.")
     const onEvidence = vi.fn<(selection: CitationSelection) => void>()
+
     function view(answer: UIMessage, isRunning: boolean) {
       return (
         <InlineProviders>
@@ -728,6 +767,7 @@ describe("response presentation snapshots", () => {
         </InlineProviders>
       )
     }
+
     const rendered = render(view(current, true))
     const initialCalls = vi.mocked(createCitationPresentation).mock.calls.length
     rendered.rerender(view(current, false))
@@ -751,6 +791,7 @@ describe("ResearchActivity details", () => {
       resultPart([], "search"),
       { type: "reasoning", id: "blank", text: " \n ", state: "done" }
     ])
+
     expect(items.map((item) => item.type)).toEqual(["reasoning", "reasoning", "tool"])
     expect(items[0]).toMatchObject({ text: "**Checking records**\n\nCheck the dates." })
     expect(researchActivityItems([{ type: "reasoning", text: "Thinking summary", state: "done" }])).toHaveLength(1)
@@ -921,7 +962,9 @@ describe("ResearchActivity details", () => {
         toolName: "get_person",
         input: { id: "person:congress:a000014" }
       } as const
+
       let part: Extract<UIMessage["parts"][number], { type: "dynamic-tool" }>
+
       if (state === "output-error") {
         part = { ...base, state, errorText: "Unable to read person." }
       } else if (state === "output-denied") {
@@ -929,6 +972,7 @@ describe("ResearchActivity details", () => {
       } else {
         part = { ...base, state }
       }
+
       render(
         <ResearchActivity
           part={part}
@@ -952,10 +996,12 @@ describe("ResearchActivity details", () => {
           ]}
         />
       )
+
       if (state === "output-error" || state === "output-denied") {
         const status = state === "output-denied" ? "Denied" : "Failed"
         await userEvent.click(screen.getByRole("button", { name: `Read person: ${status}` }))
       }
+
       expect(screen.getByText("Abercrombie, Neil")).toBeDefined()
       expect(screen.queryByText(base.input.id)).toBeNull()
       expect(screen.queryByText("Unrelated person")).toBeNull()
@@ -1041,6 +1087,7 @@ describe("ResearchActivity details", () => {
         }}
       />
     )
+
     expect(screen.getByText(expected)).toBeDefined()
     rerender(
       <ResearchActivity
@@ -1348,8 +1395,10 @@ describe("ResearchActivity details", () => {
       toolName: "compare_bill_versions",
       input: { billId: bill.id, documentIds: [`${bill.id}:document:first`, `${bill.id}:document:second`] }
     } as const
+
     const input = { billId: bill.id, documentIds: [...base.input.documentIds] }
     let part: Extract<UIMessage["parts"][number], { type: "dynamic-tool" }>
+
     if (state === "output-available") {
       part = { ...base, input, state, output: { data: { billId: bill.id, changes: [] } } }
     } else if (state === "output-error") {
@@ -1357,10 +1406,13 @@ describe("ResearchActivity details", () => {
     } else {
       part = { ...base, input, state }
     }
+
     render(<ResearchActivity isRunning={isRunning} part={part} />)
+
     if (state === "output-error") {
       await userEvent.click(screen.getByRole("button", { name: "Compare bill versions: Failed" }))
     }
+
     expect(screen.getByText("AB 2652, CA, 2023-2024")).toBeDefined()
     expect(screen.getByText("Version 1 (label unavailable) vs. Version 2 (label unavailable)")).toBeDefined()
     expect(screen.queryByText(/bill:ca:|document:/)).toBeNull()
@@ -1602,19 +1654,23 @@ describe("ConversationResponse citations", () => {
     )
     const badge = screen.getAllByRole("button", { name: "Read source 1: First provision" })[0]
     invariant(badge)
+
     if (interaction === "hover") {
       await user.hover(badge)
     } else {
       await user.tab()
     }
+
     expect(document.activeElement === badge).toBe(interaction === "focus")
     const tooltip = expectedUrl ? await screen.findByRole("tooltip") : screen.queryByRole("tooltip")
     expect(tooltip?.textContent ?? null).toBe(expectedUrl)
+
     if (interaction === "focus") {
       await user.keyboard("{Enter}")
     } else {
       await user.click(badge)
     }
+
     const selection = onEvidence.mock.calls.at(-1)?.[0]
     expect(selection).toEqual({ answerId: "answer", number: 1, evidence })
     const panel = render(<EvidencePanel selection={selection} onClose={onClose} returnFocus={returnFocus} />)
@@ -1685,6 +1741,7 @@ describe("ConversationResponse citations", () => {
 
   it("resolves a pending citation only when matching evidence arrives", () => {
     const onEvidence = vi.fn<(selection: CitationSelection) => void>()
+
     const response = (evidence: EvidenceSnapshot[], isRunning: boolean) => (
       <ConversationResponse
         message={message("[8](#citation-e1)")}
@@ -1694,6 +1751,7 @@ describe("ConversationResponse citations", () => {
         onEvidence={onEvidence}
       />
     )
+
     const view = render(response([], true), { wrapper: ChatProviders })
     expect(screen.getByRole("button", { name: "Citation 1 pending" }).textContent).toBe("1")
     expect(screen.getByRole("button", { name: "Sources 1" })).toBeDefined()
@@ -1706,6 +1764,7 @@ describe("ConversationResponse citations", () => {
   it("retains earlier numbers when streaming resolves an earlier reference and resets for another answer", () => {
     const onEvidence = vi.fn<(selection: CitationSelection) => void>()
     const evidence = [first, second]
+
     const view = render(
       <ConversationResponse
         message={message("[later] [99](#citation-second)")}
@@ -1716,6 +1775,7 @@ describe("ConversationResponse citations", () => {
       />,
       { wrapper: ChatProviders }
     )
+
     view.rerender(
       <ConversationResponse
         message={message("[later] [99](#citation-second) [88](#citation-second)\n\n[later]: #citation-first")}
@@ -1835,6 +1895,7 @@ describe("ConversationResponse inline composition", () => {
   it("renders a selected bill page as compact rows between prose", () => {
     const contentId = "33333333-3333-4333-8333-333333333333"
     const page = resultPart().output.resultSet
+
     const data: PresentationBlock = {
       state: "ready",
       blockId: "bill-list",
@@ -1842,6 +1903,7 @@ describe("ConversationResponse inline composition", () => {
       content: { id: contentId, kind: "result-list", page },
       spec: { root: "bills", elements: { bills: { type: "ResultList", props: { contentId }, children: [] } } }
     }
+
     render(
       inlineResponse([
         { type: "text", text: "Before list." },
@@ -1860,6 +1922,7 @@ describe("ConversationResponse inline composition", () => {
 
   function mentionedResult(record: EntityCard = selectedRecord) {
     const part = resultPart()
+
     return { ...part, output: { resultSet: { ...part.output.resultSet, kind: record.kind, items: [record] } } }
   }
 
@@ -1903,10 +1966,12 @@ describe("ConversationResponse inline composition", () => {
 
   it("leaves stale, unknown, unsafe, failed and pending references inactive", () => {
     const current = mentionedResult()
+
     const content: UIMessage["parts"][number] = {
       type: "text",
       text: `${mention()} [Unknown](#record-unknown) [Unsafe](javascript:alert(1))`
     }
+
     const view = render(inlineResponse([content], true), { wrapper: InlineProviders })
     expect(screen.queryByRole("link", { name: "This record" })).toBeNull()
     expect(screen.getByRole("article", { name: "Rostra response" }).textContent).toContain("This record")
@@ -1935,9 +2000,11 @@ describe("ConversationResponse inline composition", () => {
   it("does not substitute another record or expose unsafe publisher URLs", () => {
     const current = mentionedResult()
     const content: UIMessage["parts"][number] = { type: "text", text: mention() }
+
     const view = render(inlineResponse([mentionedResult({ ...selectedRecord, id: "other" }), content]), {
       wrapper: InlineProviders
     })
+
     expect(screen.queryByRole("link", { name: "This record" })).toBeNull()
     view.rerender(
       inlineResponse([
@@ -1978,10 +2045,12 @@ describe("ConversationResponse inline composition", () => {
     "opens only the activated repeated %s mention and restores focus",
     async (kind) => {
       const record = { ...selectedRecord, kind, id: `selected-${kind}`, title: `Selected ${kind}` }
+
       const data =
         kind === "vote"
           ? { record, hasCompleteTally: false, positions: [] }
           : { record, agenda: [], participants: [], documents: [] }
+
       const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(data))
       const user = userEvent.setup()
       render(
@@ -1999,9 +2068,11 @@ describe("ConversationResponse inline composition", () => {
       await within(dialog).findByRole("heading", { name: record.title })
       expect(screen.getAllByRole("dialog")).toHaveLength(1)
       expect(fetchDetails).toHaveBeenCalled()
+
       for (const [, options] of fetchDetails.mock.calls) {
         expect(JSON.parse(String(options?.body))).toMatchObject({ resultId, recordId: record.id })
       }
+
       await user.keyboard("{Escape}")
       await waitFor(() => expect(document.activeElement).toBe(trigger))
       expect(screen.queryByRole("region", { name: "Sources" })).toBeNull()
@@ -2032,10 +2103,12 @@ describe("ConversationResponse inline composition", () => {
 
   it("does not render internal retrieval warnings", () => {
     const firstResult = resultPart(["Publisher coverage is incomplete.", "Related records were truncated."])
+
     const secondResult = resultPart(
       [" Publisher coverage is incomplete. ", "A source was unavailable."],
       "more-results"
     )
+
     render(
       inlineResponse([
         firstResult,
@@ -2097,6 +2170,7 @@ describe("ConversationResponse inline composition", () => {
       id: "selected-record",
       data: { state: "pending", blockId: "selected-record" }
     }
+
     const view = render(inlineResponse([pending], true), { wrapper: InlineProviders })
     expect(screen.getByRole("status", { name: "Loading content..." }).tagName).toBe("OUTPUT")
     view.rerender(inlineResponse([pending, presentationPart()], true))
@@ -2129,11 +2203,13 @@ describe("ConversationResponse inline composition", () => {
     const vote: EntityCard = { ...selectedRecord, id: "selected-vote", kind: "vote", title: "Selected vote" }
     const details: VoteDetails = { record: vote, hasCompleteTally: false, positions: [] }
     const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(details))
+
     const parts: UIMessage["parts"] = [
       { type: "text", text: "Before the vote." },
       presentationPart(vote),
       { type: "text", text: "After the vote." }
     ]
+
     const user = userEvent.setup()
     const view = render(inlineResponse(parts, true), { wrapper: InlineProviders })
     const trigger = screen.getByRole("button", { name: "Selected vote" })
@@ -2162,6 +2238,7 @@ describe("ConversationResponse inline composition", () => {
       kind: "meeting",
       title: "Selected meeting"
     }
+
     const details: MeetingDetails = { record: meeting, agenda: [], participants: [], documents: [] }
     const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(details))
     const user = userEvent.setup()
@@ -2178,9 +2255,11 @@ describe("ConversationResponse inline composition", () => {
     const dialog = await screen.findByRole("dialog", { name: "Meeting" })
     await within(dialog).findByRole("heading", { name: "Selected meeting" })
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
+
     for (const [, options] of fetchDetails.mock.calls) {
       expect(options?.body).toEqual(expect.stringContaining('"recordId":"selected-meeting"'))
     }
+
     await user.keyboard("{Escape}")
     await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
@@ -2194,12 +2273,14 @@ describe("ConversationResponse inline composition", () => {
         kind: "meeting",
         title: "Selected meeting"
       }
+
       const other: EntityCard = { ...meeting, id: "another-meeting", title: "Another meeting" }
       const details: MeetingDetails = { record: meeting, agenda: [], participants: [], documents: [] }
       const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(details))
       const reference = { resultId, recordId: meeting.id }
       const references = [reference, { resultId, recordId: other.id }]
       const isGroup = component === "RecordGroup" || component === "CompactRecordGroup"
+
       const data: PresentationBlock = {
         state: "ready",
         blockId: "meeting-card",
@@ -2213,13 +2294,16 @@ describe("ConversationResponse inline composition", () => {
           }
         }
       }
+
       const page: EntityPage = {
         ...resultPart().output.resultSet,
         kind: "meeting",
         items: [meeting, other],
         hasNext: false
       }
+
       const contentId = "33333333-3333-4333-8333-333333333333"
+
       const list: PresentationBlock = {
         state: "ready",
         blockId: "meeting-list",
@@ -2227,19 +2311,23 @@ describe("ConversationResponse inline composition", () => {
         content: { id: contentId, kind: "result-list", page },
         spec: { root: "list", elements: { list: { type: "ResultList", props: { contentId }, children: [] } } }
       }
+
       const parts: UIMessage["parts"] = [
         mentionedResult(meeting),
         { type: "text", text: mention(meeting, "Meeting mention") },
         { type: "data-presentation", id: data.blockId, data },
         { type: "data-presentation", id: list.blockId, data: list }
       ]
+
       const view = render(inlineResponse(parts), { wrapper: InlineProviders })
       const user = userEvent.setup()
+
       const triggers = [
         screen.getByRole("button", { name: "Selected meeting" }),
         within(screen.getByRole("region", { name: "Meetings" })).getByRole("button", { name: /Selected meeting/ }),
         screen.getByRole("button", { name: "Meeting mention" })
       ]
+
       for (const trigger of triggers) {
         trigger.focus()
         await user.keyboard("{Enter}")
@@ -2269,10 +2357,12 @@ describe("ConversationResponse inline composition", () => {
       kind: "meeting",
       title: "Selected meeting"
     }
+
     const other: EntityCard = { ...meeting, id: "another-meeting", title: "Another meeting" }
     const last: EntityCard = { ...meeting, id: "last-meeting", title: "Last meeting" }
     const details: MeetingDetails = { record: meeting, agenda: [], participants: [], documents: [] }
     const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(details))
+
     function group(records: EntityCard[]) {
       const data: PresentationBlock = {
         state: "ready",
@@ -2289,8 +2379,10 @@ describe("ConversationResponse inline composition", () => {
           }
         }
       }
+
       return inlineResponse([{ type: "data-presentation", id: data.blockId, data }])
     }
+
     const view = render(group([meeting, other, last]), { wrapper: InlineProviders })
     const user = userEvent.setup()
     const trigger = screen.getByRole("button", { name: meeting.title })
@@ -2315,6 +2407,7 @@ describe("ConversationResponse inline composition", () => {
         kind: "meeting",
         title: "Selected meeting"
       }
+
       const details: MeetingDetails = { record: meeting, agenda: [], participants: [], documents: [] }
       const pending = Promise.withResolvers<Response>()
       const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(() => pending.promise)
@@ -2324,11 +2417,13 @@ describe("ConversationResponse inline composition", () => {
       await screen.findByText("Loading meeting details...")
       const signal = fetchDetails.mock.calls.at(-1)?.[1]?.signal
       expect(signal?.aborted).toBe(false)
+
       if (action === "close") {
         await user.keyboard("{Escape}")
       } else {
         view.unmount()
       }
+
       await waitFor(() => expect(signal?.aborted).toBe(true))
       pending.resolve(Response.json(details))
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -2358,6 +2453,7 @@ describe("ConversationResponse inline composition", () => {
   })
 
   const ready = presentationPart()
+
   const invalidParts: { name: string; part: UIMessage["parts"][number] }[] = [
     { name: "missing transport ID", part: { type: "data-presentation", data: ready.data } },
     { name: "mismatched transport ID", part: { ...ready, id: "another-block" } },

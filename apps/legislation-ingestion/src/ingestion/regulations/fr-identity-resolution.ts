@@ -4,6 +4,7 @@ import { z } from "zod"
 import { normalizeFrDocumentNumber } from "./fr-metadata-contract.js"
 
 const kind = z.enum(["Rule", "Proposed Rule", "Notice"])
+
 const identityEvidence = z
   .strictObject({
     documentNumber: z.string().min(1),
@@ -15,6 +16,7 @@ const identityEvidence = z
     title: z.string().min(1)
   })
   .refine((row) => row.endPage >= row.startPage, "invalid_page_interval")
+
 const textEvidence = z.strictObject({
   evidence: identityEvidence,
   artifactHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -25,15 +27,19 @@ const textEvidence = z.strictObject({
 export function planFrIdentityResolution(input: { texts: unknown[]; metadata: unknown[] }) {
   const texts = z.array(textEvidence).min(1).max(10000).parse(input.texts)
   const metadata = z.array(identityEvidence).max(10000).parse(input.metadata)
+
   const alias = (row: z.infer<typeof identityEvidence>) =>
     `${row.date}:${normalizeFrDocumentNumber(row.documentNumber)}`
+
   const citation = (row: z.infer<typeof identityEvidence>) => `${row.date}:${row.volume}:${row.startPage}:${row.kind}`
   const locators = texts.map((row) => `${row.artifactHash}:${row.sourceLocator}`)
   invariant(new Set(locators).size === texts.length, "duplicate_fr_source_observation")
   const groups = new Map<string, number[]>()
   texts.forEach((row, index) => groups.set(alias(row.evidence), [...(groups.get(alias(row.evidence)) ?? []), index]))
+
   const resolutions = texts.map((row) => {
     const sameCitation = texts.filter((other) => citation(other.evidence) === citation(row.evidence))
+
     const candidates = metadata.filter(
       (other) =>
         alias(other) === alias(row.evidence) &&
@@ -42,8 +48,10 @@ export function planFrIdentityResolution(input: { texts: unknown[]; metadata: un
         other.title.trim().replaceAll(/\s+/g, " ").toLowerCase() ===
           row.evidence.title.trim().replaceAll(/\s+/g, " ").toLowerCase()
     )
+
     const isNumberAmbiguous = (groups.get(alias(row.evidence))?.length ?? 0) > 1
     let status = "matched"
+
     if (sameCitation.length > 1) {
       status = "ambiguous_citation"
     } else if (candidates.length > 1) {
@@ -51,6 +59,7 @@ export function planFrIdentityResolution(input: { texts: unknown[]; metadata: un
     } else if (candidates.length === 0) {
       status = "unmatched_metadata"
     }
+
     return {
       ...row,
       sourceObservationKey: digest(JSON.stringify([row.artifactHash, row.sourceLocator])),
@@ -62,6 +71,7 @@ export function planFrIdentityResolution(input: { texts: unknown[]; metadata: un
       publicationReady: false
     }
   })
+
   return {
     resolutions,
     ambiguousAliases: [...groups.entries()]

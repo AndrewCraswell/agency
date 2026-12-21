@@ -29,6 +29,7 @@ export const panel = style({
     "(prefers-reduced-motion: reduce)": { animation: "none !important" }
   }
 })
+
 export const header = style({ display: "flex", flexDirection: "row", alignItems: "center", gap: 16, padding: 0 })
 export const footer = style({ padding: 0, marginTop: "auto" })
 export const heading = style({ flex: 1, fontSize: 20, fontWeight: 600, lineHeight: 1.3 })
@@ -37,6 +38,7 @@ export const motion = style({ fontSize: 18, fontWeight: 600, lineHeight: 1.3 })
 export const date = style({ fontSize: 14, lineHeight: 1.5, color: "var(--muted-foreground)" })
 export const tallies = style({ display: "flex", flexDirection: "column", gap: 8 })
 export const label = style({ fontSize: 12, color: "var(--muted-foreground)" })
+
 export const tally = style({
   display: "grid",
   gridTemplateColumns: "102px minmax(0, 1fr) minmax(48px, max-content)",
@@ -46,6 +48,7 @@ export const tally = style({
   fontSize: 14,
   selectors: { '&[data-has-proportion="false"]': { gridTemplateColumns: "102px minmax(48px, max-content)" } }
 })
+
 export const count = style({
   gridColumn: 3,
   textAlign: "right",
@@ -59,6 +62,7 @@ export const count = style({
     '&[data-option="no"]': { color: "var(--state-danger)" }
   }
 })
+
 export const meter = style({
   width: "100%",
   height: 16,
@@ -67,11 +71,16 @@ export const meter = style({
   borderRadius: 0,
   background: "var(--secondary)"
 })
+
 globalStyle(`${meter} [data-slot="progress-indicator"]`, { background: "var(--subtle)" })
+
 globalStyle(`${meter}[data-option="yes"] [data-slot="progress-indicator"]`, { background: "var(--state-success)" })
+
 globalStyle(`${meter}[data-option="no"] [data-slot="progress-indicator"]`, { background: "var(--state-danger)" })
+
 export const positionHeading = style({ fontSize: 16, fontWeight: 600 })
 export const positions = style({ width: "100%", borderCollapse: "collapse", fontSize: 14 })
+
 export const positionName = style({
   height: 44,
   padding: "10px 12px",
@@ -81,6 +90,7 @@ export const positionName = style({
   borderBottom: "1px solid var(--border)",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: -2 }
 })
+
 export const positionOption = style({
   width: 100,
   whiteSpace: "normal",
@@ -88,6 +98,7 @@ export const positionOption = style({
   textAlign: "right",
   borderBottom: "1px solid var(--border)"
 })
+
 export const coverage = style({
   display: "flex",
   justifyContent: "space-between",
@@ -95,6 +106,7 @@ export const coverage = style({
   fontSize: 12,
   color: "var(--muted-foreground)"
 })
+
 export const source = style({
   display: "inline-flex",
   alignItems: "center",

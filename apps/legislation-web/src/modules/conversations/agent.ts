@@ -5,6 +5,7 @@ import { createChatModel, type ChatModelOptions } from "../../services/openroute
 export const researchAgentSettings = {
   maxRetries: 2
 } as const
+
 export const researchModelId = "openai/gpt-6-luna"
 export const researchReasoningEffort = "high"
 
@@ -22,6 +23,7 @@ export function createResearchModel(
 ): LanguageModel {
   const reasoning: ChatModelOptions["reasoning"] =
     config.reasoning === undefined ? { effort: researchReasoningEffort, exclude: false } : config.reasoning
+
   return createChatModel(apiKey, modelId, { ...config, reasoning })
 }
 

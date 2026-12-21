@@ -14,10 +14,13 @@ export const resultPersistence: ResultPersistence = {
         service,
         createLogger({ service: "result-recovery", level: "warn" })
       ).find((item) => item.name === tool)
+
       if (!definition) {
         throw new Error("Stored result tool is unavailable")
       }
+
       const result = await definition.execute(input)
+
       return z.object({ structuredContent: z.object({ data: z.unknown() }) }).parse(result).structuredContent.data
     }, signal)
   }

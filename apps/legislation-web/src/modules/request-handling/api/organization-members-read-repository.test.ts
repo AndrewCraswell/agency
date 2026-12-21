@@ -15,14 +15,17 @@ describe("OrganizationMembersRepository", () => {
   it("retains historical coverage warnings on empty pages but not current-only requests", async () => {
     const warning = "GovInfo roster for session:us:117 is incomplete."
     let assessed = 0
+
     const repository = new OrganizationMembersRepository({
       organizationExists: async () => true,
       listOrganizationMemberships: async () => ({ items: [], truncated: false }),
       coverageWarnings: async (_organizationId, isCurrent) => {
         assessed += 1
+
         return isCurrent ? [] : [warning]
       }
     })
+
     expect(await repository.listOrganizationMembers({ ...input, isCurrent: false })).toMatchObject({
       warnings: [warning]
     })
@@ -31,19 +34,23 @@ describe("OrganizationMembersRepository", () => {
   })
   it("does not hide incomplete roster warnings on current-only pages", async () => {
     const warning = "Committee membership coverage is incomplete."
+
     const repository = new OrganizationMembersRepository({
       organizationExists: async () => true,
       listOrganizationMemberships: async () => ({ items: [], truncated: false }),
       coverageWarnings: async () => [warning]
     })
+
     expect(await repository.listOrganizationMembers(input)).toMatchObject({ warnings: [warning] })
   })
   it("returns not_found for an absent parent before listing memberships", async () => {
     let listed = false
+
     const repository = new OrganizationMembersRepository({
       coverageWarnings: async () => [],
       listOrganizationMemberships: async () => {
         listed = true
+
         return { items: [], truncated: false }
       },
       organizationExists: async () => false
@@ -58,10 +65,12 @@ describe("OrganizationMembersRepository", () => {
   it("forwards the complete parent-bound filter scope after confirming the parent", async () => {
     let received: unknown
     const page = { items: [], nextCursor: "member-cursor", truncated: true }
+
     const repository = new OrganizationMembersRepository({
       coverageWarnings: async () => [],
       listOrganizationMemberships: async (value) => {
         received = value
+
         return page
       },
       organizationExists: async (organizationId) => organizationId === input.organizationId

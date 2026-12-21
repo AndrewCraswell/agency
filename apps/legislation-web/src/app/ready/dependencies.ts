@@ -13,6 +13,7 @@ export type ReadinessDependencies = Readonly<{
 
 export function getReadinessDependencies(): ReadinessDependencies {
   const readiness = getNextLegislationReadiness()
+
   return {
     isReady: async () => await readiness.check(),
     logger: consoleLogger,

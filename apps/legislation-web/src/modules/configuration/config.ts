@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 const optionalSecret = z.string().trim().min(1).optional()
+
 const configSchema = z
   .object({
     auth: z.discriminatedUnion("mode", [
@@ -31,6 +32,7 @@ const configSchema = z
       apiKey: optionalSecret,
       baseUrl: z.url({ protocol: /^https$/ }).refine((value) => {
         const url = new URL(value)
+
         return !url.username && !url.password && !url.search && !url.hash
       }, "Geocodio base URL must not contain credentials, a query, or a fragment")
     }),
@@ -80,6 +82,7 @@ const configSchema = z
         path: ["passageSearch", "database", "url"]
       })
     }
+
     if (config.environment === "production" && config.security.idempotencyEncryptionKey === undefined) {
       context.addIssue({
         code: "custom",
@@ -87,6 +90,7 @@ const configSchema = z
         path: ["security", "idempotencyEncryptionKey"]
       })
     }
+
     if (config.environment === "production" && config.security.webhookSecretEncryptionKey === undefined) {
       context.addIssue({
         code: "custom",
@@ -94,6 +98,7 @@ const configSchema = z
         path: ["security", "webhookSecretEncryptionKey"]
       })
     }
+
     if (
       config.security.idempotencyEncryptionKey !== undefined &&
       !isAes256Key(config.security.idempotencyEncryptionKey)
@@ -104,6 +109,7 @@ const configSchema = z
         path: ["security", "idempotencyEncryptionKey"]
       })
     }
+
     if (
       config.security.webhookSecretEncryptionKey !== undefined &&
       !isAes256Key(config.security.webhookSecretEncryptionKey)
@@ -118,6 +124,7 @@ const configSchema = z
 
 function postgresDatabaseIdentity(value: string): string {
   const url = new URL(value)
+
   return `${url.hostname.toLowerCase()}:${url.port || "5432"}${url.pathname}`
 }
 
@@ -150,8 +157,10 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
           }
         }
       : { mode: environment.AUTH_MODE ?? "disabled" }
+
   const passageSearchEnabled = environment.PASSAGE_SEARCH_API_ENABLED ?? "false"
   let passageSearch: unknown
+
   if (passageSearchEnabled === "true") {
     passageSearch = {
       database: {
@@ -169,6 +178,7 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
   } else {
     passageSearch = { enabled: passageSearchEnabled }
   }
+
   const result = configSchema.safeParse({
     auth,
     database: {
@@ -215,22 +225,27 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
   if (!result.success) {
     throw new ConfigurationError(result.error)
   }
+
   return result.data
 }
 
 export function decodeIdempotencyEncryptionKey(value: string): Buffer {
   const isBase64 = /^[A-Za-z0-9+/]{43}=?$/.test(value)
   const isBase64Url = /^[A-Za-z0-9_-]{43}=?$/.test(value)
+
   if (!isBase64 && !isBase64Url) {
     throw new Error("Idempotency encryption key is not valid base64 or base64url.")
   }
+
   try {
     const decoded = Buffer.from(value, isBase64Url ? "base64url" : "base64")
     const supplied = value.endsWith("=") ? value.slice(0, -1) : value
     const canonical = isBase64Url ? decoded.toString("base64url") : decoded.toString("base64").slice(0, -1)
+
     if (decoded.byteLength !== 32 || canonical !== supplied) {
       throw new Error("Idempotency encryption key must contain exactly 32 bytes.")
     }
+
     return decoded
   } catch {
     throw new Error("Idempotency encryption key is not valid base64 or base64url.")
@@ -240,6 +255,7 @@ export function decodeIdempotencyEncryptionKey(value: string): Buffer {
 function isAes256Key(value: string): boolean {
   try {
     decodeIdempotencyEncryptionKey(value)
+
     return true
   } catch {
     return false

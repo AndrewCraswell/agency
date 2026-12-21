@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ register: vi.fn(), end: vi.fn() }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -8,6 +9,7 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("../../ingestion/regulations/discovery-registration.js", () => ({
   registerLegalDiscoveryManifest: mocks.register
 }))

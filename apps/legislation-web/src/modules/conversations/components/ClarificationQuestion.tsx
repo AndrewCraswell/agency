@@ -34,6 +34,7 @@ export function ClarificationQuestion({
   if (acceptedResponse) {
     return <ClarificationSummary request={request} response={acceptedResponse} hasAuthorHeader={hasAuthorHeader} />
   }
+
   if (request.state !== "pending") {
     return (
       <section className="space-y-2" aria-label="Clarification">
@@ -42,6 +43,7 @@ export function ClarificationQuestion({
       </section>
     )
   }
+
   return <ClarificationForm key={`${request.id}:${request.revision}`} request={request} onAnswer={onAnswer} />
 }
 
@@ -50,14 +52,17 @@ function ClarificationForm({ request, onAnswer }: ClarificationQuestionProps) {
   const submission = useRef(false)
   const [isSending, setIsSending] = useState(false)
   const [acceptedResponse, setAcceptedResponse] = useState<ClarificationResponse>()
+
   const form = useForm<ClarificationResponse>({
     resolver: zodResolver(clarificationResponseSchemaFor(request)),
     defaultValues: { requestId: request.id, revision: request.revision, status: "answered", selectedIds: [], text: "" }
   })
+
   const error =
     form.formState.errors.root?.message ??
     form.getFieldState("selectedIds", form.formState).error?.message ??
     form.getFieldState("text", form.formState).error?.message
+
   const hasTextInput = request.input.kind === "text" || request.input.allowFreeText
   const selectedIds = useWatch({ control: form.control, name: "selectedIds" })
 
@@ -65,14 +70,19 @@ function ClarificationForm({ request, onAnswer }: ClarificationQuestionProps) {
     if (submission.current) {
       return
     }
+
     const parsed = clarificationResponseSchemaFor(request).safeParse(response)
+
     if (!parsed.success) {
       form.setError("root", { message: parsed.error.issues[0]?.message ?? "Check your answer." })
+
       return
     }
+
     submission.current = true
     setIsSending(true)
     form.clearErrors()
+
     try {
       await onAnswer(parsed.data)
       setAcceptedResponse(parsed.data)
@@ -121,12 +131,15 @@ function ClarificationForm({ request, onAnswer }: ClarificationQuestionProps) {
             name="selectedIds"
             render={({ field }) => {
               const input = request.input
+
               if (input.kind === "text") {
                 return <></>
               }
+
               const options = input.options.map((option, index) => {
                 const optionId = `${fieldId}-option-${index}`
                 const isSelected = field.value.includes(option.id)
+
                 return (
                   <label
                     key={option.id}
@@ -175,6 +188,7 @@ function ClarificationForm({ request, onAnswer }: ClarificationQuestionProps) {
                   </label>
                 )
               })
+
               if (input.kind === "single") {
                 return (
                   <RadioGroup
@@ -189,6 +203,7 @@ function ClarificationForm({ request, onAnswer }: ClarificationQuestionProps) {
                   </RadioGroup>
                 )
               }
+
               return <div className="grid gap-2">{options}</div>
             }}
           />
@@ -275,10 +290,12 @@ function ClarificationSummary({ request, response, hasAuthorHeader = false }: Cl
   useEffect(() => {
     heading.current?.focus()
   }, [])
+
   const selectedOptions =
     request.input.kind !== "text" && response.status === "answered"
       ? request.input.options.filter((option) => response.selectedIds.includes(option.id))
       : []
+
   return (
     <section aria-label="Clarification" className={cn(styles.receipt, hasAuthorHeader && styles.receiptWithinMessage)}>
       {!hasAuthorHeader && <ClarificationReceiptStatus response={response} />}

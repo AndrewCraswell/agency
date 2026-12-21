@@ -12,6 +12,7 @@ import * as compactStyles from "../components/CompactRecordCard.css"
 import * as styles from "./ReviewGallery.css"
 
 type RecordArgs = { kind: EntityKind; recordIds?: readonly string[] }
+
 const meta = {
   title: "Conversation/ComposedRecord",
   parameters: { layout: "padded" },
@@ -28,7 +29,9 @@ const meta = {
     const captures = capturedCards.filter(
       ({ record }) => record.kind === kind && (!recordIds || recordIds.includes(record.id))
     )
+
     invariant(captures.length, `Missing ${kind} captures`)
+
     return (
       <div className={styles.grid}>
         {captures.map(({ record, resultId, toolName }) => (
@@ -59,6 +62,7 @@ const meta = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
+
     for (const { record } of capturedCards.filter(
       ({ record }) => record.kind === args.kind && (!args.recordIds || args.recordIds.includes(record.id))
     )) {
@@ -66,7 +70,9 @@ const meta = {
     }
   }
 } satisfies Meta<RecordArgs>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const Bill: Story = { args: { kind: "bill" } }
@@ -105,8 +111,10 @@ function groupedRecords(kinds: EntityKind[], compact: boolean) {
   const items = kinds.map((kind) => {
     const item = capturedCards.find((capture) => capture.record.kind === kind)
     invariant(item, `Missing ${kind} capture`)
+
     return item
   })
+
   const data = presentationBlockSchema.parse({
     state: "ready",
     blockId: "grouped-records",
@@ -122,6 +130,7 @@ function groupedRecords(kinds: EntityKind[], compact: boolean) {
       }
     }
   })
+
   return <ComposedRecord isRunning={false} part={{ type: "data-presentation", id: data.blockId, data }} />
 }
 
@@ -149,13 +158,16 @@ export const BillProgress: Story = {
   render: () => {
     const capture = toolCaptures.find((capture) => capture.toolName === "get_bill")
     invariant(capture)
+
     const content = projectPresentationContents(
       capture.toolName,
       capture.output.data,
       [],
       capture.output.resultSet
     ).find((content) => content.kind === "bill-progress")
+
     invariant(content, "Refresh bill progress capture")
+
     const data = presentationBlockSchema.parse({
       state: "ready",
       blockId: "bill-progress",
@@ -166,6 +178,7 @@ export const BillProgress: Story = {
         elements: { progress: { type: "BillProgressCard", props: { contentId: content.id }, children: [] } }
       }
     })
+
     return <ComposedRecord isRunning={false} part={{ type: "data-presentation", id: data.blockId, data }} />
   },
   play: async ({ canvasElement }) => {
@@ -249,6 +262,7 @@ export const InvalidReference: Story = {
   render: () => {
     const capture = capturedCards.find(({ record }) => record.kind === "bill")
     invariant(capture, "Missing bill capture")
+
     return (
       <ComposedRecord
         isRunning={false}

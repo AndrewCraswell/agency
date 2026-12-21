@@ -22,20 +22,26 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 if (!values.apply) {
   process.stdout.write(JSON.stringify({ mode: "preview", atomicSourceIssuePublication: true }))
 } else {
   const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
   const url = new URL(connectionString)
+
   if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.pathname !== "/regulations_test") {
     throw new Error("local_disposable_database_required")
   }
+
   const required = (value: unknown) => z.string().min(1).parse(value)
+
   const generation = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(values.generation)
+
   const output = required(values.output)
+
   const data = await loadReviewedFrSourceIssue({
     metadata: required(values.metadata),
     date: required(values.date),
@@ -45,9 +51,12 @@ if (!values.apply) {
     issuePdf: required(values["issue-pdf"]),
     regions: required(values.regions)
   })
+
   const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10000 })
+
   try {
     const lease = await claimRegulatoryLease(pool, generation)
+
     try {
       const report = await publishReviewedFrSourceIssue(pool, lease, data)
       await writeFile(output, JSON.stringify(report, null, 2), { flag: "wx" })

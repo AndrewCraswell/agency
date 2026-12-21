@@ -15,6 +15,7 @@ const scopeProjectionBase = {
   rights_profile_id: z.string().min(1),
   agency_ids: z.array(z.string().min(1)).max(100)
 }
+
 export const legalSearchEditionScopeProjectionSchema = z.strictObject({
   ...scopeProjectionBase,
   scope_kind: z.literal("edition"),
@@ -24,6 +25,7 @@ export const legalSearchEditionScopeProjectionSchema = z.strictObject({
   issue_date: z.iso.date().nullable(),
   currency_date: z.iso.date().nullable()
 })
+
 export const legalSearchPublicationScopeProjectionSchema = z.strictObject({
   ...scopeProjectionBase,
   scope_kind: z.literal("publication"),
@@ -35,12 +37,14 @@ export const legalSearchPublicationScopeProjectionSchema = z.strictObject({
   agencies: z.array(legalAgencyReferenceSchema).max(100),
   agency_evidence_hash: hash
 })
+
 export const legalSearchScopeProjectionSchema = z.discriminatedUnion("scope_kind", [
   legalSearchEditionScopeProjectionSchema,
   legalSearchPublicationScopeProjectionSchema
 ])
 
 const span = z.strictObject({ blockId: z.string(), start: z.int().nonnegative(), end: z.int().nonnegative() })
+
 const passage = z.strictObject({
   id: hash,
   versionId: z.uuid(),
@@ -57,6 +61,7 @@ const passage = z.strictObject({
     .strictObject({ start: z.int().nonnegative(), end: z.int().nonnegative(), longColumn: z.int().nonnegative() })
     .nullable()
 })
+
 export const legalTransferRowSchema = z.object({
   id: hash,
   ordinal: z.int().nonnegative(),
@@ -64,6 +69,7 @@ export const legalTransferRowSchema = z.object({
   input_text: z.string(),
   data: passage
 })
+
 export const legalTransferGenerationSchema = z.object({
   id: hash,
   provision_version_id: z.uuid().nullable(),

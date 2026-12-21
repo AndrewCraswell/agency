@@ -48,9 +48,11 @@ export async function executeGovInfoCommitteeSynchronization(
   if (!Number.isSafeInteger(input.congress) || input.congress < 1) {
     throw new Error("GovInfo committee Congress must be a positive integer")
   }
+
   const stream = `govinfo:committee-directory:${input.congress}`
   const client = dependencies.client ?? createClient(input.config, dependencies.providerAdmission)
   const loadCatalog = dependencies.loadCatalog ?? loadFederalPersonCatalog
+
   const jobInput = {
     checkpointStream: stream,
     correlationId: input.correlationId,
@@ -59,6 +61,7 @@ export async function executeGovInfoCommitteeSynchronization(
     scopeKey: `committees:${input.congress}`,
     source: "govinfo"
   }
+
   return runIngestionJob(
     input.database,
     input.workflowExecutionId === undefined
@@ -71,26 +74,34 @@ export async function executeGovInfoCommitteeSynchronization(
       await upsertFederalCongressSession(input.database, session)
       const discovered = await client.discover(input.congress)
       counts.discovered = discovered.length
+
       if (discovered.length === 0) {
         throw new Error(`GovInfo returned no Congressional Directory packages for Congress ${input.congress}`)
       }
+
       const checkpoint = input.restart === true ? undefined : await readCheckpoint(input.database, stream)
+
       const packages = discovered.filter(
         (directoryPackage) => checkpoint === undefined || directoryPackage.issuedAt >= checkpoint.issuedAt
       )
+
       let observation = checkpoint?.observation
       let applied = checkpoint?.issuedAt
       let packageId = checkpoint?.packageId
       const catalog = await loadCatalog(input.database)
+
       const validated = await mapConcurrent(packages, 2, async (directoryPackage) => {
         const records = await client.getRecords(directoryPackage)
         counts.read += 1
         let normalized = normalizeGovInfoCommitteeDirectory(records, directoryPackage, catalog, runAt)
+
         if (normalized.unmatched.length > 0 && client.getMemberAliases !== undefined) {
           const unmatched = new Set(normalized.unmatched.map((member) => `${member.chamber}:${member.name}`))
+
           const candidates = records
             .flatMap((record) => record.members)
             .filter((member) => unmatched.has(`${member.chamber}:${member.name}`))
+
           const aliases = await client.getMemberAliases(directoryPackage, candidates)
           normalized = normalizeGovInfoCommitteeDirectory(
             records,
@@ -102,21 +113,26 @@ export async function executeGovInfoCommitteeSynchronization(
             runAt
           )
         }
+
         if (normalized.unmatched.length > 0) {
           const examples = normalized.unmatched
             .slice(0, 5)
             .map((failure) => `${failure.name} (${failure.organization})`)
             .join("; ")
+
           throw new Error(
             `GovInfo package ${directoryPackage.packageId} has ${normalized.unmatched.length} unmatched committee members: ${examples}`
           )
         }
+
         return { directoryPackage, normalized }
       })
+
       // Reject source/identity failures in later editions before publishing any roster.
       // Individual snapshot/checkpoint commits still make database failures resumable.
       for (const { directoryPackage, normalized } of validated) {
         const fingerprint = committeeRosterFingerprint(normalized.snapshot.memberships)
+
         if (
           observation === undefined &&
           checkpoint !== undefined &&
@@ -141,11 +157,13 @@ export async function executeGovInfoCommitteeSynchronization(
                 )
               )
             )
+
           if (committeeRosterFingerprint(existing) !== fingerprint) {
             throw new Error(
               "GovInfo roster differs from the published checkpoint without a saved observation; review is required"
             )
           }
+
           observation = {
             detectedAt: directoryPackage.issuedAt.toISOString(),
             fingerprint,
@@ -154,6 +172,7 @@ export async function executeGovInfoCommitteeSynchronization(
             packageId: directoryPackage.packageId
           }
         }
+
         const detectedAt = directoryDetectionDate({
           fingerprint,
           issuedAt: directoryPackage.issuedAt,
@@ -163,14 +182,18 @@ export async function executeGovInfoCommitteeSynchronization(
           sessionEnd: session.endDate,
           ...(observation === undefined ? {} : { previous: observation })
         })
+
         if (detectedAt === undefined) {
           packageId = directoryPackage.packageId
+
           if (observation !== undefined && directoryPackage.lastModified > new Date(observation.lastModified)) {
             observation.lastModified = directoryPackage.lastModified.toISOString()
           }
+
           counts.skipped += 1
           continue
         }
+
         observation = {
           coverage: {
             status: normalized.quarantined.length === 0 ? "complete" : "incomplete",
@@ -182,6 +205,7 @@ export async function executeGovInfoCommitteeSynchronization(
           lastModified: directoryPackage.lastModified.toISOString(),
           packageId: directoryPackage.packageId
         }
+
         for (const membership of normalized.snapshot.memberships) {
           if (membership.endedReason === "historical_at_first_observation") {
             membership.isActive = false
@@ -190,19 +214,23 @@ export async function executeGovInfoCommitteeSynchronization(
             membership.lastObservedDate = null
             continue
           }
+
           membership.detectedStartDate = detectedAt.toISOString().slice(0, 10)
           membership.lastObservedDate = membership.detectedStartDate
+
           if (session.hasEnded) {
             membership.isActive = false
             membership.endedReason = "congress_ended"
             membership.detectedEndDate = null
           }
         }
+
         if (session.hasEnded) {
           for (const organization of normalized.snapshot.organizations) {
             organization.isActive = false
           }
         }
+
         await replaceEntitySnapshot(input.database, jurisdictionId("us"), normalized.snapshot, {
           checkpoint: {
             source: "govinfo",
@@ -225,10 +253,13 @@ export async function executeGovInfoCommitteeSynchronization(
         applied = directoryPackage.issuedAt
         packageId = directoryPackage.packageId
       }
+
       if (session.hasEnded) {
         await endCongressMemberships(input.database, session.id)
       }
+
       counts.skipped += discovered.length - packages.length
+
       return {
         checkpoint: {
           congress: input.congress,
@@ -279,6 +310,7 @@ function federalCongressSession(congress: number, now: Date): FederalCongressSes
   const startDate = `${startYear}-01-03`
   const endDate = `${startYear + 2}-01-03`
   const today = now.toISOString().slice(0, 10)
+
   return {
     endDate,
     hasEnded: today >= endDate,
@@ -292,9 +324,11 @@ function federalCongressSession(congress: number, now: Date): FederalCongressSes
 
 function ordinal(value: number): string {
   const remainder100 = value % 100
+
   if (remainder100 >= 11 && remainder100 <= 13) {
     return `${value}th`
   }
+
   switch (value % 10) {
     case 1:
       return `${value}st`
@@ -351,6 +385,7 @@ async function endCongressMemberships(database: LegislationDatabase, sessionId: 
 
 async function loadFederalPersonCatalog(database: LegislationDatabase): Promise<GovInfoPersonCatalog> {
   const federalJurisdictionId = jurisdictionId("us")
+
   const [personRows, termRows, aliasRows] = await Promise.all([
     database
       .select({ familyName: people.familyName, givenName: people.givenName, id: people.id, name: people.name })
@@ -372,6 +407,7 @@ async function loadFederalPersonCatalog(database: LegislationDatabase): Promise<
       .innerJoin(people, eq(personAliases.personId, people.id))
       .where(eq(people.jurisdictionId, federalJurisdictionId))
   ])
+
   return { aliases: aliasRows, people: personRows, terms: termRows }
 }
 
@@ -379,14 +415,19 @@ async function readCheckpoint(database: LegislationDatabase, stream: string) {
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "govinfo"), eq(syncCheckpoints.stream, stream))
   })
+
   const value = checkpoint?.cursor.issuedAt
+
   if (typeof value !== "string") {
     return undefined
   }
+
   const issuedAt = new Date(value)
+
   if (Number.isNaN(issuedAt.getTime())) {
     throw new Error("GovInfo committee checkpoint has an invalid issue date")
   }
+
   return {
     issuedAt,
     packageId: typeof checkpoint?.cursor.packageId === "string" ? checkpoint.cursor.packageId : undefined,
@@ -396,9 +437,11 @@ async function readCheckpoint(database: LegislationDatabase, stream: string) {
 
 function createClient(config: LegislationConfig, admission?: ProviderRequestAdmission): CommitteeDirectoryClient {
   const apiKey = config.ingestion.govInfoApiKey
+
   if (apiKey === undefined) {
     throw new Error("GOVINFO_API_KEY is required for GovInfo committee synchronization")
   }
+
   const http = new RetryingHttpClient({
     afterAttemptComplete: admission === undefined ? undefined : (telemetry) => admission.afterAttempt(telemetry),
     beforeAttempt: admission === undefined ? undefined : () => admission.beforeAttempt(),
@@ -406,6 +449,7 @@ function createClient(config: LegislationConfig, admission?: ProviderRequestAdmi
     minimumIntervalMs: admission === undefined ? 100 : 0,
     requestTimeoutMs: config.ingestion.requestTimeoutMs
   })
+
   return new GovInfoCommitteeDirectoryClient({
     apiKey,
     apiUrl: new URL(config.ingestion.govInfoApiUrl),

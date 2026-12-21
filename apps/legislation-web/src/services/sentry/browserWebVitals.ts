@@ -9,11 +9,13 @@ const vital = z.object({
   value: z.number().finite().nonnegative(),
   navigationType: z.enum(["navigate", "reload", "prerender", "back-forward", "back-forward-cache", "restore"])
 })
+
 const metricNames = {
   LCP: "rostra.web_vital.lcp",
   INP: "rostra.web_vital.inp",
   CLS: "rostra.web_vital.cls"
 } as const
+
 type Device = "mobile" | "tablet" | "desktop" | "unknown"
 
 export function createBrowserWebVitals(
@@ -34,6 +36,7 @@ export function createBrowserWebVitals(
 
   function diagnostic(reason: "invalid_vital" | "send_failure") {
     diagnosticCount++
+
     if (diagnosticCount <= 10) {
       try {
         options.onDiagnostic(reason)
@@ -46,16 +49,21 @@ export function createBrowserWebVitals(
   function flush() {
     isScheduled = false
     const current = page
+
     if (!current || !options.isEnabled()) {
       pending.clear()
+
       return
     }
+
     const batch = [...pending.values()]
     pending.clear()
+
     for (const measurement of batch) {
       if (finalized.has(measurement.name)) {
         continue
       }
+
       const record = prepareTelemetryMetric(
         {
           name: metricNames[measurement.name],
@@ -68,6 +76,7 @@ export function createBrowserWebVitals(
         },
         current.context
       )
+
       try {
         options.enqueue(record)
         finalized.add(measurement.name)
@@ -89,23 +98,33 @@ export function createBrowserWebVitals(
       if (!page || !options.isEnabled()) {
         return
       }
+
       const name = z.object({ name: z.string() }).safeParse(input)
+
       if (name.success && !Object.hasOwn(metricNames, name.data.name)) {
         return
       }
+
       const parsed = vital.safeParse(input)
+
       if (!parsed.success) {
         diagnostic("invalid_vital")
+
         return
       }
+
       if (page.isBackForwardRestore && parsed.data.navigationType !== "back-forward-cache") {
         diagnostic("invalid_vital")
+
         return
       }
+
       if (finalized.has(parsed.data.name)) {
         return
       }
+
       pending.set(parsed.data.name, parsed.data)
+
       if (!isScheduled) {
         isScheduled = true
         const scheduledGeneration = generation

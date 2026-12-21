@@ -64,6 +64,7 @@ export function buildTableSourceReview(diagnosticInput: unknown, canonicalInput:
     blocks: canonical.blocks,
     inputContract: canonical.inputContract
   })
+
   invariant(
     provisionContent({
       contract: regulatoryParserContract,
@@ -79,6 +80,7 @@ export function buildTableSourceReview(diagnosticInput: unknown, canonicalInput:
   const $ = load(table.xml, { xml: true })
   const tableRoots = $("GPOTABLE,TABLE")
   invariant(tableRoots.length > 0, "table_review_table_root_missing")
+
   const rows = tableRoots
     .find("ROW,TR")
     .toArray()
@@ -96,6 +98,7 @@ export function buildTableSourceReview(diagnosticInput: unknown, canonicalInput:
           text: $(cell).text()
         }))
     }))
+
   const identity = {
     contract: tableSourceReviewContract,
     diagnostic,
@@ -128,5 +131,6 @@ export function buildTableSourceReview(diagnosticInput: unknown, canonicalInput:
       rows
     }
   }
+
   return { ...identity, reviewHash: digest(JSON.stringify(identity)) }
 }

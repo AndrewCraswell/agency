@@ -7,7 +7,9 @@ import { freezeLegalPassageManifests } from "./passage-manifest.js"
 import { legalPassageShapeContract } from "./passage-shapes.js"
 
 const roots: string[] = []
+
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true }))))
+
 const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 
 async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
@@ -16,6 +18,7 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
   const qualification = join(root, "qualification")
   const output = join(root, "manifests")
   const key = "a".repeat(64)
+
   const edition = {
     id: randomUUID(),
     source_id: "ecfr",
@@ -24,8 +27,10 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
     native_key: "2026-09-17",
     currency_date: "2026-09-17"
   }
+
   const model = "openai/text-embedding-3-small"
   const tokenizerId = "tiktoken:pinned"
+
   const prepared = {
     model,
     tokenizerId,
@@ -44,6 +49,7 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
           continuations: 0
         })
   }
+
   const records = `${JSON.stringify({
     ordinal: 0,
     versionId: randomUUID(),
@@ -52,6 +58,7 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
     sourceLocator: "/ECFR[1]",
     preparation: [prepared]
   })}\n`
+
   await mkdir(join(qualification, key), { recursive: true })
   const recordsPath = join(qualification, key, "records.ndjson")
   await writeFile(recordsPath, records)
@@ -77,23 +84,27 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
       complete: true
     })
   )
+
   return { inventoryPath, output, implementationHash, model, edition, recordsPath }
 }
 
 it("freezes a replay-stable per-edition input manifest", async () => {
   const value = await fixture()
+
   const first = await freezeLegalPassageManifests({
     inventoryPath: value.inventoryPath,
     outputDirectory: value.output,
     implementationHash: value.implementationHash,
     model: value.model
   })
+
   const replay = await freezeLegalPassageManifests({
     inventoryPath: value.inventoryPath,
     outputDirectory: value.output,
     implementationHash: value.implementationHash,
     model: value.model
   })
+
   expect(replay).toEqual(first)
   expect(first.totals).toEqual({ partitions: 1, versions: 1, passages: 2 })
   const manifest = JSON.parse(await readFile(join(value.output, first.partitions[0]!.manifest), "utf8"))

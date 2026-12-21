@@ -12,6 +12,7 @@ export const legalVersionRequestSchema = z
       context.addIssue({ code: "custom", message: "Choose editionId or sourceObservationId" })
     }
   })
+
 export type LegalVersionRequest = z.input<typeof legalVersionRequestSchema>
 
 export const legalPublicationVersionIdentitySchema = z.strictObject({
@@ -22,6 +23,7 @@ export const legalPublicationVersionIdentitySchema = z.strictObject({
   heading: z.string().min(1).max(16_384),
   publicationKind: z.enum(["proposed_rule", "final_rule", "notice", "other"])
 })
+
 export const legalPublicationVersionContextSchema = z.strictObject({
   sourceObservationId: z.uuid(),
   documentId: z.uuid(),
@@ -35,6 +37,7 @@ export const legalPublicationVersionContextSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
   textUrl: z.string().startsWith("/api/legal/versions/")
 })
+
 export const legalVersionDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("provision"),
@@ -47,17 +50,21 @@ export const legalVersionDetailSchema = z.discriminatedUnion("kind", [
     selectedContext: legalPublicationVersionContextSchema.nullable()
   })
 ])
+
 export const legalVersionResponseSchema = resourceSchema.extend({ data: legalVersionDetailSchema })
 
 export function validateLegalVersionResponse(value: unknown, versionId: string, request: LegalVersionRequest) {
   const id = z.uuid().parse(versionId)
   const input = legalVersionRequestSchema.parse(request)
   const response = legalVersionResponseSchema.parse(value)
+
   if (response.data.version.id !== id) {
     throw new Error("legal_version_response_mismatch")
   }
+
   if (response.data.kind === "provision") {
     const context = response.data.selectedContext
+
     if (
       input.sourceObservationId !== undefined ||
       (input.editionId === undefined && context !== null) ||
@@ -70,6 +77,7 @@ export function validateLegalVersionResponse(value: unknown, versionId: string, 
     }
   } else {
     const context = response.data.selectedContext
+
     if (
       input.editionId !== undefined ||
       (input.sourceObservationId === undefined && context !== null) ||
@@ -79,5 +87,6 @@ export function validateLegalVersionResponse(value: unknown, versionId: string, 
       throw new Error("legal_version_response_mismatch")
     }
   }
+
   return response
 }

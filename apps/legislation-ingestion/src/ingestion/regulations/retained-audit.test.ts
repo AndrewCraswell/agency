@@ -11,10 +11,12 @@ import { auditRetainedRegulatoryInputs } from "./retained-audit.js"
 
 const directories: string[] = []
 const fetch = vi.fn<typeof globalThis.fetch>()
+
 beforeEach(() => {
   fetch.mockRejectedValue(new Error("Network forbidden during retained audit"))
   vi.stubGlobal("fetch", fetch)
 })
+
 afterEach(async () => {
   vi.unstubAllGlobals()
   fetch.mockClear()
@@ -24,6 +26,7 @@ afterEach(async () => {
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "rostra-retained-audit-"))
   directories.push(root)
+
   const manifest = await planRegulatoryBackfill(
     { cutoff: "2026-09-14", ecfrTitles: [1], federalRegister: null, annualCfr: null },
     async (sourceId, url) => {
@@ -38,6 +41,7 @@ async function fixture() {
         })),
         meta: { date: "2026-09-14", import_in_progress: false }
       })
+
       return {
         sourceId,
         url,
@@ -49,18 +53,22 @@ async function fixture() {
       }
     }
   )
+
   const unit = manifest.units[0]
   invariant(unit, "Expected title unit")
   const rawDirectory = join(root, "raw")
   const normalizedDirectory = join(root, "normalized")
+
   const xml =
     '<ECFR><DIV1 N="1" TYPE="TITLE"><HEAD>Title 1</HEAD><DIV8 N="1.1" TYPE="SECTION"><HEAD>Section 1.1</HEAD><P>Retain the complete evidence.</P></DIV8></DIV1></ECFR>'
+
   const artifactHash = digest(xml)
   const artifactPath = join(rawDirectory, "blobs", `${artifactHash}.xml`)
   const receiptPath = join(rawDirectory, "units", `${unit.key}.json`)
   await mkdir(join(rawDirectory, "blobs"), { recursive: true })
   await mkdir(join(rawDirectory, "units"), { recursive: true })
   await writeFile(artifactPath, xml)
+
   const receipt = {
     unit,
     sha256: artifactHash,
@@ -72,13 +80,16 @@ async function fixture() {
     stage: "acquired",
     parseValidated: false
   }
+
   await writeFile(receiptPath, JSON.stringify(receipt))
+
   const parsed = await parseRegulatoryArtifact({
     unit,
     artifactHash,
     path: artifactPath,
     outputRoot: normalizedDirectory
   })
+
   return {
     root,
     manifest,
@@ -128,19 +139,23 @@ describe("retained regulatory reuse audit", { timeout: 30_000 }, () => {
   it("distinguishes an absent input from an absent parse and rejects a damaged existing parse", async () => {
     const data = await fixture()
     const absent = join(data.root, "absent")
+
     const missingRaw = await auditRetainedRegulatoryInputs({
       ...data.input,
       locations: [{ rawDirectory: absent, normalizedDirectory: data.normalizedDirectory }]
     })
+
     expect(missingRaw.units[0]).toMatchObject({
       rawStatus: "missing",
       normalizedStatus: "not_checked",
       action: "acquire"
     })
+
     const missingParse = await auditRetainedRegulatoryInputs({
       ...data.input,
       locations: [{ rawDirectory: data.rawDirectory, normalizedDirectory: absent }]
     })
+
     expect(missingParse.units[0]).toMatchObject({ rawStatus: "verified", normalizedStatus: "missing", action: "parse" })
     const shard = data.parsed.summary.shards[0]
     invariant(shard, "Expected shard")
@@ -190,10 +205,12 @@ describe("retained regulatory reuse audit", { timeout: 30_000 }, () => {
       join(other, "units", basename(data.receiptPath)),
       JSON.stringify({ ...data.receipt, sha256: hash, bytes: Buffer.byteLength(xml) })
     )
+
     const report = await auditRetainedRegulatoryInputs({
       ...data.input,
       locations: [...data.input.locations, { rawDirectory: other, normalizedDirectory: data.normalizedDirectory }]
     })
+
     expect(report.units[0]).toMatchObject({
       rawStatus: "invalid",
       rawConflict: true,
@@ -222,10 +239,12 @@ describe("retained regulatory reuse audit", { timeout: 30_000 }, () => {
         shards: [{ ...shard, bytes: Buffer.byteLength(body), sha256: digest(body) }]
       })
     )
+
     const report = await auditRetainedRegulatoryInputs({
       ...data.input,
       locations: [...data.input.locations, { rawDirectory: data.rawDirectory, normalizedDirectory: other }]
     })
+
     expect(report.units[0]).toMatchObject({
       rawStatus: "verified",
       normalizedStatus: "invalid",
@@ -240,11 +259,13 @@ describe("retained regulatory reuse audit", { timeout: 30_000 }, () => {
     const other = join(data.root, "damaged-raw")
     await cp(data.rawDirectory, other, { recursive: true })
     await writeFile(join(other, "units", basename(data.receiptPath)), "invalid json")
+
     const report = await auditRetainedRegulatoryInputs({
       ...data.input,
       parserCodeHash: digest("new parser"),
       locations: [{ rawDirectory: other, normalizedDirectory: data.normalizedDirectory }, ...data.input.locations]
     })
+
     expect(report.units[0]).toMatchObject({ rawStatus: "verified", normalizedStatus: "missing", action: "parse" })
     expect(report.verifiedOlderNormalizedUnits).toBe(1)
     expect(report.units[0]?.retainedGenerations).toEqual([

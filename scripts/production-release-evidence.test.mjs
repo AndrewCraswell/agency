@@ -28,6 +28,7 @@ test("validates a bounded production release selection", () => {
 
 test("requires one staging run to cover every selected service", async () => {
   const configuration = productionReleaseConfig(environment)
+
   const responses = [
     {
       workflow_runs: [
@@ -59,11 +60,15 @@ test("requires one staging run to cover every selected service", async () => {
       ]
     }
   ]
+
   const requests = []
+
   const result = await findStagingAcceptance(configuration, async (input) => {
     requests.push(String(input))
+
     return Response.json(responses.shift())
   })
+
   assert.equal(result.runId, 2)
   assert.equal(requests.length, 3)
   assert.match(requests[0], new RegExp(`head_sha=${"a".repeat(40)}`))

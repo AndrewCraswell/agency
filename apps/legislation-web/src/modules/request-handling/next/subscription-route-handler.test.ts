@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
 const encryptionKey = Buffer.alloc(32, 7).toString("base64")
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => {
   const handler = () =>
     vi.fn<HttpApiHandler>(async () => {
       observedIdentities.push(getRequestContext()?.identity)
+
       return true
     })
 
@@ -28,6 +30,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -40,11 +43,14 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/subscription-routes.js", () => ({
   createSubscriptionMutationApiHandler: mocks.mutationHandler,
   createSubscriptionReadApiHandler: mocks.readHandler
 }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() => application(encryptionKey))
 }))
@@ -69,13 +75,17 @@ describe("subscription route composition", () => {
     expect(mocks.mutationHandler).toHaveBeenCalledWith(expect.any(Object), expect.any(Object), options)
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected subscription routes to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(2)
 
     const routes = [
@@ -87,6 +97,7 @@ describe("subscription route composition", () => {
       ["GET", "/api/subscriptions/subscription%3Aone/events"],
       ["GET", "/api/subscriptions/subscription%3Aone/deliveries"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -100,6 +111,7 @@ describe("subscription route composition", () => {
       ["GET", "/api/subscriptions/subscription%3Aone/"],
       ["GET", "/api/webhooks"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       const handled = await runHandler(handler, method, url)
@@ -118,9 +130,11 @@ describe("subscription route composition", () => {
 
   it("injects an explicit test identity without installing a production identity", async () => {
     const identity = { organizationId: "organization:test", userId: "user:test" }
+
     const injected = createSubscriptionHttpApiHandler(application(encryptionKey), {
       resolveRequestIdentity: () => identity
     })
+
     const production = createSubscriptionHttpApiHandler(application(encryptionKey))
 
     await runWithRequestContext({ correlationId: "injected" }, async () => {
@@ -187,6 +201,7 @@ function application(idempotencyEncryptionKey: string | undefined) {
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
   const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
+
   return results.filter(Boolean).length
 }
 

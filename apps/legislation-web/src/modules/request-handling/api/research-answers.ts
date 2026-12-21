@@ -24,7 +24,9 @@ import { searchExecution, type SearchExecution } from "./search-execution"
 import { normalizeSearchTemporalRange, validateSearchTemporalRange } from "./search-temporal-range"
 
 type SearchMode = "hybrid" | "lexical" | "semantic"
+
 type ResearchRecordType = "amendment" | "bill" | "passage" | "supporting-material"
+
 const MAXIMUM_RESEARCH_RESPONSE_BYTES = 256 * 1024
 
 export type ResearchScope = Readonly<{
@@ -149,6 +151,7 @@ export function createCanonicalResearchEvidenceRetriever(
       const warnings: string[] = []
       let candidateCount = 0
       const candidateLimit = Math.min(input.retrieval.maxEvidence, 25)
+
       for (const recordType of input.retrieval.recordTypes) {
         switch (recordType) {
           case "bill": {
@@ -156,12 +159,14 @@ export function createCanonicalResearchEvidenceRetriever(
               warnings.push("Bills were excluded because the requested scope has unsupported bill constraints.")
               break
             }
+
             const page = await search.searchBills({
               ...searchScope(input.scope),
               limit: candidateLimit,
               mode: input.retrieval.mode,
               query: input.question
             })
+
             candidateCount += page.items.length
             const projected = projectBillSearchHits(page.items, input.retrieval.mode, apiBaseUrl)
             evidenceByProduct.push(
@@ -172,11 +177,13 @@ export function createCanonicalResearchEvidenceRetriever(
             recordSearchModels(page.search, models, rerankedProducts, "bill", input.retrieval.mode)
             break
           }
+
           case "passage": {
             if (!supportsScope(input.scope, ["billIds", "from", "jurisdictionIds", "sessionIds", "to"])) {
               warnings.push("Passages were excluded because the requested scope has unsupported passage constraints.")
               break
             }
+
             const page = await search.searchBillText({
               ...searchScope(input.scope),
               billIds: input.scope.billIds === undefined ? undefined : [...input.scope.billIds],
@@ -184,6 +191,7 @@ export function createCanonicalResearchEvidenceRetriever(
               mode: input.retrieval.mode,
               query: input.question
             })
+
             candidateCount += page.items.length
             evidenceByProduct.push(
               page.items.filter((item) => billMatchesScope(item.bill, input.scope)).map(citationFromPassage)
@@ -191,6 +199,7 @@ export function createCanonicalResearchEvidenceRetriever(
             recordSearchModels(page.search, models, rerankedProducts, "passage", input.retrieval.mode)
             break
           }
+
           case "supporting-material": {
             if (
               !supportsScope(input.scope, [
@@ -208,6 +217,7 @@ export function createCanonicalResearchEvidenceRetriever(
               )
               break
             }
+
             const page = await search.searchSupportingMaterialHits({
               ...searchScope(input.scope),
               billIds: input.scope.billIds === undefined ? undefined : [...input.scope.billIds],
@@ -217,6 +227,7 @@ export function createCanonicalResearchEvidenceRetriever(
               organizationIds: input.scope.organizationIds === undefined ? undefined : [...input.scope.organizationIds],
               query: input.question
             })
+
             candidateCount += page.items.length
             evidenceByProduct.push(
               projectSupportingMaterialSearchHits(page.items, input.retrieval.mode, apiBaseUrl).map(
@@ -226,6 +237,7 @@ export function createCanonicalResearchEvidenceRetriever(
             recordSearchModels(page.search, models, rerankedProducts, "supporting-material", input.retrieval.mode)
             break
           }
+
           case "amendment": {
             if (
               !supportsScope(input.scope, ["billIds", "jurisdictionIds", "personIds"]) ||
@@ -236,6 +248,7 @@ export function createCanonicalResearchEvidenceRetriever(
               warnings.push("Amendments were excluded because the requested scope is not canonical-search compatible.")
               break
             }
+
             const page = await search.searchAmendments({
               billId: input.scope.billIds?.[0],
               jurisdictionId: input.scope.jurisdictionIds?.[0],
@@ -244,6 +257,7 @@ export function createCanonicalResearchEvidenceRetriever(
               query: input.question,
               sponsorPersonId: input.scope.personIds?.[0]
             })
+
             candidateCount += page.items.length
             evidenceByProduct.push(page.items.map((item) => citationFromAmendment(item, apiBaseUrl)))
             recordSearchModels(page.search, models, rerankedProducts, "amendment", input.retrieval.mode)
@@ -251,6 +265,7 @@ export function createCanonicalResearchEvidenceRetriever(
           }
         }
       }
+
       return {
         candidateCount,
         citations: fuseResearchEvidence(evidenceByProduct, input.retrieval.maxEvidence),
@@ -269,11 +284,13 @@ export function createOpenRouterResearchAnswerGenerator(
   if (configuredModel === undefined) {
     return undefined
   }
+
   return {
     async generate(input) {
       const evidence = input.citations
         .map((citation) => `[${citation.id}] ${citation.title}\n${citation.snippet}\n${citation.sourceUrl}`)
         .join("\n\n")
+
       const result = await client.completeChat({
         messages: [
           {
@@ -290,7 +307,9 @@ export function createOpenRouterResearchAnswerGenerator(
         responseFormat: { type: "json_object" },
         temperature: 0
       })
+
       const parsed = generatedContentSchema.parse(JSON.parse(result.content))
+
       return {
         answer: parsed.answer,
         claims: parsed.claims,
@@ -301,6 +320,7 @@ export function createOpenRouterResearchAnswerGenerator(
 }
 
 const identifierSchema = z.string().trim().min(1).max(256)
+
 const identifierArraySchema = z
   .array(identifierSchema)
   .min(1)
@@ -310,7 +330,9 @@ const identifierArraySchema = z
       context.addIssue({ code: "custom", message: "ID arrays must contain unique values" })
     }
   })
+
 const temporalBoundSchema = z.union([z.string().date(), z.string().datetime({ offset: true })])
+
 const scopeSchema = z
   .object({
     billIds: identifierArraySchema.optional(),
@@ -323,6 +345,7 @@ const scopeSchema = z
     to: temporalBoundSchema.optional()
   })
   .strict()
+
 const requestSchema = z
   .object({
     answerFormat: z.enum(["concise", "detailed", "timeline"]).optional(),
@@ -345,6 +368,7 @@ const requestSchema = z
     scope: scopeSchema
   })
   .strict()
+
 const generatedContentSchema = z.object({
   answer: z.string().trim().min(1).max(100_000),
   claims: z
@@ -373,21 +397,26 @@ export function createResearchAnswerService(
 ): ResearchAnswerApi {
   const now = options.now ?? (() => new Date())
   const newId = options.newId ?? randomUUID
+
   return {
     async answer(input) {
       let retrieved: Awaited<ReturnType<ResearchEvidenceRetriever["retrieve"]>>
+
       try {
         retrieved = await retriever.retrieve(input)
       } catch (error) {
         if (error instanceof LegislationError) {
           throw error
         }
+
         throw new LegislationError("dependency_unavailable", "Research evidence retrieval is unavailable", {
           cause: error
         })
       }
+
       validateRetrievedEvidence(retrieved, input)
       const citations = [...retrieved.citations].slice(0, input.retrieval.maxEvidence)
+
       const retrieval: ResearchRetrieval = {
         candidateCount: retrieved.candidateCount,
         evidenceCount: citations.length,
@@ -398,7 +427,9 @@ export function createResearchAnswerService(
         rerankedProducts: [...retrieved.rerankedProducts],
         rrfK: RESEARCH_RRF_K
       }
+
       const warnings = [...(retrieved.warnings ?? [])]
+
       if (citations.length === 0) {
         return {
           answer: "Insufficient evidence was found within the requested scope to answer this question.",
@@ -417,10 +448,13 @@ export function createResearchAnswerService(
           warnings: [...warnings, "No evidence matched the requested scope."]
         }
       }
+
       if (generator === undefined) {
         throw new LegislationError("dependency_unavailable", "Research answer generation is not configured")
       }
+
       let generated: Awaited<ReturnType<ResearchAnswerGenerator["generate"]>>
+
       try {
         generated = await generator.generate({
           answerFormat: input.answerFormat,
@@ -431,11 +465,14 @@ export function createResearchAnswerService(
         if (error instanceof LegislationError) {
           throw error
         }
+
         throw new LegislationError("dependency_unavailable", "Research answer generation is unavailable", {
           cause: error
         })
       }
+
       validateGeneratedAnswer(generated, citations)
+
       return {
         answer: generated.answer.trim(),
         citations,
@@ -464,13 +501,16 @@ export function createResearchAnswerApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/research/answers") {
       return false
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const body = requestSchema.parse(await readJsonBody(request))
       validateScope(body.scope, options.hasGlobalResearchPermission?.(getRequestContext()?.identity) === true)
+
       const answer = await service.answer({
         answerFormat: body.answerFormat ?? "concise",
         question: body.question,
@@ -481,13 +521,16 @@ export function createResearchAnswerApiHandler(
         },
         scope: body.scope
       })
+
       const payload = apiResource(request, answer)
+
       if (Buffer.byteLength(JSON.stringify(payload), "utf8") > MAXIMUM_RESEARCH_RESPONSE_BYTES) {
         throw new LegislationError(
           "payload_too_large",
           "Research response exceeds the allowed size; narrow the scope or evidence limit"
         )
       }
+
       sendApiJson(response, 200, payload)
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -500,6 +543,7 @@ export function createResearchAnswerApiHandler(
         sendApiError(request, response, error)
       }
     }
+
     return true
   }
 }
@@ -508,6 +552,7 @@ function validateScope(scope: ResearchScope, hasGlobalPermission: boolean): void
   if (!hasGlobalPermission && Object.values(scope).every((value) => value === undefined)) {
     throw new LegislationError("unprocessable", "Research scope requires at least one explicit constraint")
   }
+
   validateSearchTemporalRange(scope.from, scope.to, ["scope.from", "scope.to"])
 }
 
@@ -519,6 +564,7 @@ function supportsScope(scope: ResearchScope, supported: readonly (keyof Research
 
 function searchScope(scope: ResearchScope) {
   const updatedRange = normalizeSearchTemporalRange(scope.from, scope.to, ["scope.from", "scope.to"])
+
   return {
     jurisdictionIds: scope.jurisdictionIds === undefined ? undefined : [...scope.jurisdictionIds],
     sessionIds: scope.sessionIds === undefined ? undefined : [...scope.sessionIds],
@@ -530,11 +576,13 @@ function billMatchesScope(value: unknown, scope: ResearchScope): boolean {
   if (typeof value !== "object" || value === null) {
     return false
   }
+
   const record = value as Record<string, unknown>
   const id = typeof record.id === "string" ? record.id : undefined
   const jurisdictionId = typeof record.jurisdictionId === "string" ? record.jurisdictionId : undefined
   const sessionId = typeof record.sessionId === "string" ? record.sessionId : undefined
   const updatedAt = record.updatedAt instanceof Date ? record.updatedAt.toISOString() : record.updatedAt
+
   return (
     (scope.billIds === undefined || (id !== undefined && scope.billIds.includes(id))) &&
     (scope.jurisdictionIds === undefined ||
@@ -548,14 +596,18 @@ function matchesTimeRange(value: unknown, from: string | undefined, to: string |
   if (from === undefined && to === undefined) {
     return true
   }
+
   if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
     return false
   }
+
   const time = Date.parse(value)
+
   const { updatedFrom, updatedTo, updatedToExclusive } = normalizeSearchTemporalRange(from, to, [
     "scope.from",
     "scope.to"
   ])
+
   return (
     (updatedFrom === undefined || time >= updatedFrom.getTime()) &&
     (updatedTo === undefined || time <= updatedTo.getTime()) &&
@@ -565,6 +617,7 @@ function matchesTimeRange(value: unknown, from: string | undefined, to: string |
 
 function citationFromBillHit(hit: ReturnType<typeof projectBillSearchHits>[number]): ResearchCitation {
   const source = hit.sources[0]
+
   return {
     billId: hit.record.id,
     documentId: null,
@@ -587,7 +640,9 @@ function citationFromPassage(
     documentSectionReadFromPersistence(item.document, item.section),
     "http://unused"
   )
+
   const source = section.sources[0]
+
   return {
     billId: item.bill?.id ?? null,
     documentId: item.document.id,
@@ -607,6 +662,7 @@ function citationFromMaterialHit(
   hit: ReturnType<typeof projectSupportingMaterialSearchHits>[number]
 ): ResearchCitation {
   const source = hit.sources[0]
+
   return {
     billId: hit.record.material.billIds[0] ?? null,
     documentId: null,
@@ -626,24 +682,31 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
   if (typeof value !== "object" || value === null) {
     throw new LegislationError("unprocessable", "Canonical amendment search returned an invalid record")
   }
+
   if (!isResearchSourceDocument(value)) {
     throw new LegislationError("unprocessable", "Canonical amendment search omitted source provenance")
   }
+
   const record = value
   const id = requiredResearchString(record, "id")
   const sourceUrl = requiredResearchString(record, "sourceUrl")
+
   const title =
     typeof record.title === "string" && record.title.trim().length > 0
       ? record.title
       : requiredResearchString(record, "printedIdentifier")
+
   let snippet = title
+
   if (typeof record.description === "string" && record.description.trim().length > 0) {
     snippet = record.description
   } else if (typeof record.purpose === "string" && record.purpose.trim().length > 0) {
     snippet = record.purpose
   }
+
   const sources = sourceProjectionContext(record, apiBaseUrl).sources
   const source = sources[0]
+
   return {
     billId: typeof record.billId === "string" ? record.billId : null,
     documentId: typeof record.documentId === "string" ? record.documentId : null,
@@ -661,9 +724,11 @@ function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCita
 
 function requiredResearchString(record: Readonly<Record<string, unknown>>, name: string): string {
   const value = record[name]
+
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `Canonical amendment search omitted ${name}`)
   }
+
   return value
 }
 
@@ -671,6 +736,7 @@ function researchTimestamp(value: Date | string | null): string | null {
   if (value === null) {
     return null
   }
+
   return value instanceof Date ? value.toISOString() : value
 }
 
@@ -678,7 +744,9 @@ function isResearchSourceDocument(value: unknown): value is SourceDocument & Rec
   if (typeof value !== "object" || value === null) {
     return false
   }
+
   const record = value as Record<string, unknown>
+
   return (
     typeof record.id === "string" &&
     typeof record.sourceUrl === "string" &&
@@ -701,6 +769,7 @@ function recordSearchModels(
 ): void {
   const validated = searchExecution(execution, mode, product)
   destination.push(...validated.models)
+
   if (validated.isReranked && (product === "bill" || product === "passage")) {
     rerankedProducts.push(product)
   }
@@ -710,23 +779,30 @@ function generationModelUsage(model: string): ModelUsage {
   if (model.startsWith("openai/")) {
     return { dimensions: null, model, provider: "openai", purpose: "generation" }
   }
+
   if (model.startsWith("voyageai/")) {
     return { dimensions: null, model, provider: "voyageai", purpose: "generation" }
   }
+
   if (model.startsWith("cohere/")) {
     return { dimensions: null, model, provider: "cohere", purpose: "generation" }
   }
+
   throw new LegislationError("dependency_unavailable", "The configured model cannot be represented by the research API")
 }
 
 function uniqueModels(models: readonly ModelUsage[]): ModelUsage[] {
   const seen = new Set<string>()
+
   return models.filter((model) => {
     const key = `${model.provider}\u0000${model.model}\u0000${model.purpose}`
+
     if (seen.has(key)) {
       return false
     }
+
     seen.add(key)
+
     return true
   })
 }
@@ -743,12 +819,15 @@ export function fuseResearchEvidence(
   maxEvidence: number
 ): ResearchCitation[] {
   const fused = new Map<string, { citation: ResearchCitation; score: number }>()
+
   for (const productEvidence of evidenceByProduct) {
     const productIds = new Set<string>()
+
     for (const [index, citation] of productEvidence.entries()) {
       if (productIds.has(citation.id)) {
         continue
       }
+
       productIds.add(citation.id)
       const existing = fused.get(citation.id)
       fused.set(citation.id, {
@@ -757,6 +836,7 @@ export function fuseResearchEvidence(
       })
     }
   }
+
   return [...fused.values()]
     .sort((left, right) => right.score - left.score || left.citation.id.localeCompare(right.citation.id))
     .slice(0, maxEvidence)
@@ -774,17 +854,21 @@ function validateRetrievedEvidence(
   ) {
     throw new LegislationError("unprocessable", "Research retrieval returned an invalid candidate count")
   }
+
   if (retrieved.citations.length > input.retrieval.maxEvidence) {
     throw new LegislationError("unprocessable", "Research retrieval exceeded the requested evidence limit")
   }
+
   if (new Set(retrieved.rerankedProducts).size !== retrieved.rerankedProducts.length) {
     throw new LegislationError("unprocessable", "Research retrieval repeated a reranked product")
   }
+
   for (const product of retrieved.rerankedProducts) {
     if (!input.retrieval.recordTypes.includes(product)) {
       throw new LegislationError("unprocessable", "Research retrieval reported reranking for an unrequested product")
     }
   }
+
   for (const citation of retrieved.citations) {
     if (
       !input.retrieval.recordTypes.includes(citation.recordType) ||
@@ -801,6 +885,7 @@ function validateRetrievedEvidence(
       throw new LegislationError("unprocessable", "Research retrieval returned invalid evidence provenance")
     }
   }
+
   for (const model of retrieved.models) {
     if (
       model.model.trim().length === 0 ||
@@ -817,11 +902,13 @@ function isResearchSourceReference(value: unknown): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
+
   const provider = Reflect.get(value, "provider")
   const sourceUrl = Reflect.get(value, "sourceUrl")
   const sourceUpdatedAt = Reflect.get(value, "sourceUpdatedAt")
   const retrievedAt = Reflect.get(value, "retrievedAt")
   const isOfficial = Reflect.get(value, "isOfficial")
+
   return (
     typeof provider === "string" &&
     provider.trim().length > 0 &&
@@ -840,7 +927,9 @@ function validateGeneratedAnswer(
   if (generated.answer.trim().length === 0 || generated.answer.length > 100_000 || generated.claims.length === 0) {
     throw new LegislationError("unprocessable", "Research generation returned an invalid answer")
   }
+
   const knownCitationIds = new Set(citations.map((citation) => citation.id))
+
   for (const claim of generated.claims) {
     if (
       claim.text.trim().length === 0 ||
@@ -855,7 +944,9 @@ function validateGeneratedAnswer(
       )
     }
   }
+
   const model = generated.model
+
   if (
     model.model.trim().length === 0 ||
     (model.provider !== "cohere" && model.provider !== "openai" && model.provider !== "voyageai") ||

@@ -11,12 +11,14 @@ import { processFrRendition } from "../../ingestion/regulations/fr-rendition-pro
 import { continueRegulatoryDiscoveryStage } from "./regulatory-discovery-continuation.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const regulatoryFrRenditionPayloadSchema = z.strictObject({
   manifestId: hashSchema,
   scopeKey: hashSchema,
   unitKey: hashSchema,
   documentNumber: z.string().regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/)
 })
+
 export const regulatoryFrFinalizationPayloadSchema = z.strictObject({ manifestId: hashSchema, unitKey: hashSchema })
 
 export const regulatoryFrRendition = task({
@@ -37,6 +39,7 @@ export const regulatoryFrPublicationFinalize = task({
 
 function databaseUrl() {
   const value = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(value.protocol) ||
     value.pathname === "/" ||
@@ -44,6 +47,7 @@ function databaseUrl() {
   ) {
     throw new Error("Federal Register publication requires a canonical PostgreSQL database")
   }
+
   return value
 }
 
@@ -58,18 +62,25 @@ function pool() {
 function federalArtifactStore() {
   const config = loadConfig()
   const storageAccount = z.string().trim().min(1).parse(config.azure.storageAccount)
+
   return new AzureBlobArtifactStore(storageAccount, config.azure.federalSourceContainer)
 }
 
 export async function continueRegulatoryFrRendition(value: unknown) {
   const payload = regulatoryFrRenditionPayloadSchema.parse(value)
   const result = await runRegulatoryFrRendition(payload)
-  if (!result.publicationReady) return { ...result, finalizationRunId: null }
+
+  if (!result.publicationReady) {
+    return { ...result, finalizationRunId: null }
+  }
+
   const finalizationPayload = { manifestId: payload.manifestId, unitKey: payload.unitKey }
   const key = digest(JSON.stringify(["regulatory-fr-publication-finalize-2026-09-18", finalizationPayload]))
+
   const run = await tasks.trigger("regulatory-fr-publication-finalize", finalizationPayload, {
     idempotencyKey: await idempotencyKeys.create(`regulatory-fr-publication-finalize:${key}`, { scope: "global" })
   })
+
   return { ...result, finalizationRunId: z.object({ id: z.string().min(1).max(256) }).parse(run).id }
 }
 
@@ -77,6 +88,7 @@ export async function runRegulatoryFrRendition(value: unknown) {
   const payload = regulatoryFrRenditionPayloadSchema.parse(value)
   const pdfRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_PDF_DIRECTORY)
   const database = pool()
+
   try {
     return await processFrRendition(database, { ...payload, pdfRoot }, { pdfStore: federalArtifactStore() })
   } finally {
@@ -87,6 +99,7 @@ export async function runRegulatoryFrRendition(value: unknown) {
 export async function continueRegulatoryFrPublicationFinalization(value: unknown) {
   const result = await runRegulatoryFrPublicationFinalization(value)
   const next = await continueRegulatoryDiscoveryStage("publication", result.payload, result.controllerScope)
+
   return { ...result, continuationRunId: next.id }
 }
 
@@ -95,8 +108,10 @@ export async function runRegulatoryFrPublicationFinalization(value: unknown) {
   const scratchRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_PDF_DIRECTORY)
   const artifactStore = federalArtifactStore()
   const database = pool()
+
   try {
     let result
+
     try {
       result = await finalizeFrIssuePublication(database, payload, {
         metadataStore: artifactStore,
@@ -107,7 +122,9 @@ export async function runRegulatoryFrPublicationFinalization(value: unknown) {
       await recordFrFinalizationFailure(database, payload, error)
       throw error
     }
+
     const controllerScope = await completeLegalDiscoveryDispatch(database, "publication", payload)
+
     return { ...result, payload, controllerScope }
   } finally {
     await database.end()

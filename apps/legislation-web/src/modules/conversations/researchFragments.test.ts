@@ -4,6 +4,7 @@ import { createResearchFragments, readCompleteResearchResult } from "./researchF
 
 function pages(text = JSON.stringify({ id: "record:1", title: "Policy 🏛️", metadata: "Exact attribution" })) {
   const split = text.indexOf(",") + 1
+
   const partialResult = {
     sourceTool: "get_person",
     snapshot: createHash("sha256").update(text).digest("base64url"),
@@ -11,6 +12,7 @@ function pages(text = JSON.stringify({ id: "record:1", title: "Policy 🏛️", 
     offsetUnit: "utf16",
     totalCharacters: text.length
   }
+
   return [
     {
       partial: true,
@@ -44,6 +46,7 @@ it("retains exact content and explicit pending state, and preview reads never ad
 
 it("rejects changed identities, gaps, conflicting overlaps and corrupted terminal content", () => {
   const [first, last] = pages()
+
   for (const modified of [
     { ...last!, partialResult: { ...last!.partialResult, sourceTool: "get_bill" } },
     { ...last!, partialResult: { ...last!.partialResult, snapshot: "different" } },

@@ -86,9 +86,11 @@ it("runs only the registered query in a read-only transaction and returns a sani
         ]
       }
     }
+
     if (text.trimStart().startsWith("with")) {
       return { rows: [{ id: "material:fixture", snippet: "private fixture output" }] }
     }
+
     return { rows: [] }
   })
 
@@ -152,10 +154,12 @@ it("runs only the registered query in a read-only transaction and returns a sani
 
 it("rolls back when the registered query times out", async () => {
   const timeout = Object.assign(new Error("statement timeout"), { code: "57014" })
+
   const query = vi.fn<QueryPlanDiagnosticClient["query"]>(async (text) => {
     if (text.startsWith("explain")) {
       throw timeout
     }
+
     return { rows: [] }
   })
 

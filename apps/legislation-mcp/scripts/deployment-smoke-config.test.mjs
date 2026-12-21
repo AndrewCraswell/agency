@@ -8,6 +8,7 @@ import {
 } from "./deployment-smoke-config.mjs"
 
 const commit = "a".repeat(40)
+
 const base = {
   LEGISLATION_MCP_SMOKE_BASE_URL: "https://legislation-mcp-staging.up.railway.app",
   LEGISLATION_SMOKE_BILL_ID: "bill:us:119:hr:1",
@@ -36,14 +37,17 @@ test("requires dedicated WorkOS machine credentials", () => {
 test("obtains a bounded short-lived machine token from the discovered authorization server", async () => {
   const configuration = deploymentSmokeConfig(base)
   let request
+
   const token = await requestMachineAccessToken(configuration, "https://auth.example.test", async (input, init) => {
     request = { input, init }
+
     return Response.json({
       access_token: "machine.access-token",
       expires_in: 300,
       token_type: "Bearer"
     })
   })
+
   assert.equal(token, "machine.access-token")
   assert.equal(String(request.input), "https://auth.example.test/oauth2/token")
   assert.equal(request.init.method, "POST")
@@ -100,6 +104,7 @@ test("builds bounded canary headers for canonical staging", () => {
     LEGISLATION_MCP_SERVICE_ID: "service",
     RAILWAY_DEPLOYMENT_ID: "deployment"
   })
+
   assert.deepEqual(sentryCanaryHeaders(configuration), {
     "x-legislation-sentry-canary": "legislation-staging-123-1",
     "x-legislation-sentry-redaction-check": sentryCanaryRedactionValue

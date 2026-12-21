@@ -12,6 +12,7 @@ export async function persistProcessedSupportingMaterial(
   input: { bytes: Uint8Array; contentType: string; materialId: string }
 ): Promise<"processed" | "unchanged"> {
   const extraction = await extractDocument(input.materialId, input.bytes, input.contentType)
+
   const existing = await database
     .select({
       contentHash: supportingMaterials.contentHash,
@@ -23,15 +24,18 @@ export async function persistProcessedSupportingMaterial(
     .from(supportingMaterials)
     .where(eq(supportingMaterials.id, input.materialId))
     .limit(1)
+
   const record = existing[0]
   const source = record ? new URL(record.sourceUrl) : undefined
   let documentDate: string | undefined
+
   if (
     record?.classification === "committee-report" &&
     ["www.congress.gov", "congress.gov"].includes(source?.hostname ?? "")
   ) {
     documentDate = congressReportPublicationDate(extraction.text)
   }
+
   if (record?.contentHash === extraction.contentHash && record.processingStatus === "processed") {
     await database
       .update(supportingMaterials)
@@ -39,6 +43,7 @@ export async function persistProcessedSupportingMaterial(
       .where(
         and(eq(supportingMaterials.id, input.materialId), eq(supportingMaterials.contentHash, extraction.contentHash))
       )
+
     return "unchanged"
   }
 
@@ -48,6 +53,7 @@ export async function persistProcessedSupportingMaterial(
     extraction,
     materialId: input.materialId
   })
+
   return "processed"
 }
 
@@ -64,10 +70,12 @@ export async function persistOcrSupportingMaterial(
   }
 ): Promise<void> {
   const extractedText = await extractDocument(input.materialId, new TextEncoder().encode(input.text), "text/plain")
+
   const pageRanges =
     input.pages === undefined
       ? new Map()
       : mapOcrPagesToDocumentSections(input.text, extractedText.text, extractedText.sections, input.pages)
+
   await persistSupportingMaterialExtraction(database, {
     blobPath: input.blobPath,
     contentType: input.contentType,
@@ -112,6 +120,7 @@ async function persistSupportingMaterialExtraction(
     await transaction
       .delete(supportingMaterialSections)
       .where(eq(supportingMaterialSections.materialId, input.materialId))
+
     if (input.extraction.sections.length > 0) {
       await transaction.insert(supportingMaterialSections).values(
         input.extraction.sections.map((section) => ({

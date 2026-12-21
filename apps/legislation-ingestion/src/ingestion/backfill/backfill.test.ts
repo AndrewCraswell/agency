@@ -54,6 +54,7 @@ describe("Trigger backfill services", () => {
   it("retains an existing archive stream when importing one archive", async () => {
     const jobInputs: Parameters<typeof runIngestionJob>[1][] = []
     const imported: string[] = []
+
     const dependencies: OpenStatesBackfillDependencies = {
       archiveClient: {
         async getBytes() {
@@ -62,6 +63,7 @@ describe("Trigger backfill services", () => {
       },
       importOpenStatesRecords: async (_database, _context, _records, options) => {
         imported.push(options.stream)
+
         return importedResult()
       },
       runIngestionJob: jobRunner(jobInputs),
@@ -91,10 +93,12 @@ describe("Trigger backfill services", () => {
     const jobInputs: Parameters<typeof runIngestionJob>[1][] = []
     const discovered: Array<Readonly<{ billTypes: readonly string[]; congresses: readonly number[] }>> = []
     const imported: Array<Readonly<{ packages: number; stream: string }>> = []
+
     const dependencies: GovInfoBackfillDependencies = {
       govInfoClient: {
         async discover(congresses, billTypes) {
           discovered.push({ billTypes, congresses })
+
           return [
             {
               billType: "hr",
@@ -110,6 +114,7 @@ describe("Trigger backfill services", () => {
       },
       importGovInfoPackages: async (_database, _client, packages, options) => {
         imported.push({ packages: packages.length, stream: options.stream })
+
         return { checkpoint: { complete: true, index: packages.length }, counts: createJobCounts(), failures: [] }
       },
       runIngestionJob: jobRunner(jobInputs),
@@ -195,6 +200,7 @@ describe("Trigger backfill services", () => {
           govInfoClient: {
             async discover() {
               discoveries += 1
+
               return []
             },
             async getBillStatus() {
@@ -213,6 +219,7 @@ describe("Trigger backfill services", () => {
 
 function manifestStore(manifest: unknown): ArtifactStore {
   const bytes = new TextEncoder().encode(JSON.stringify(manifest))
+
   return {
     async exists() {
       return true
@@ -250,6 +257,7 @@ function jobRunner(
   return async (_database, input, operation): Promise<JobResult> => {
     inputs.push(input)
     const result = await operation("run-1")
+
     return {
       ...result,
       correlationId: input.correlationId,

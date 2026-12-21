@@ -20,6 +20,7 @@ export async function snapshotSources(root: string, files: readonly string[], de
         if (!deleted.has(file) || !isMissing(error)) {
           throw error
         }
+
         return { file, hash: null }
       }
     })
@@ -33,6 +34,7 @@ export async function withEvaluationLock<Result>(
   await mkdir(lockDirectory, { recursive: true })
   const file = path.join(lockDirectory, "active.lock")
   let handle
+
   try {
     handle = await open(file, "wx")
   } catch {
@@ -40,9 +42,11 @@ export async function withEvaluationLock<Result>(
       `Evaluation lock exists or is inaccessible: ${file}. Verify its owner is stopped before removing a stale lock.`
     )
   }
+
   try {
     await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }))
     await handle.sync()
+
     return await operation()
   } finally {
     await handle.close()
@@ -55,12 +59,14 @@ export async function writeArtifact(file: string, value: unknown) {
   const temporary = `${file}.${crypto.randomUUID()}.tmp`
   await mkdir(path.dirname(file), { recursive: true })
   const handle = await open(temporary, "wx")
+
   try {
     await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`)
     await handle.sync()
   } finally {
     await handle.close()
   }
+
   await rename(temporary, file)
 }
 
@@ -76,22 +82,28 @@ export function createStageJournal(directory: string) {
       if (!/^[a-z0-9_-]+$/.test(name)) {
         throw new Error("Invalid stage name")
       }
+
       const key = digest(identity)
       const file = path.join(directory, `${name}.checkpoint.json`)
+
       try {
         const saved = z.object({ key: z.string(), value: schema }).parse(JSON.parse(await readFile(file, "utf8")))
+
         if (saved.key !== key) {
           throw new CheckpointMismatch(`Checkpoint inputs changed for ${name}; start a new run.`)
         }
+
         return saved.value
       } catch (error) {
         if (!isMissing(error)) {
           throw error
         }
       }
+
       if (protectDispatch) {
         await mkdir(directory, { recursive: true })
         let marker
+
         try {
           marker = await open(path.join(directory, `${name}.dispatch.json`), "wx")
         } catch {
@@ -99,6 +111,7 @@ export function createStageJournal(directory: string) {
             `Uncheckpointed candidate dispatch exists for ${name}; reconcile it before rerunning.`
           )
         }
+
         try {
           await marker.writeFile(JSON.stringify({ key, startedAt: new Date().toISOString() }))
           await marker.sync()
@@ -106,8 +119,10 @@ export function createStageJournal(directory: string) {
           await marker.close()
         }
       }
+
       const value = schema.parse(await operation())
       await writeArtifact(file, { key, value })
+
       return value
     }
   }
@@ -115,13 +130,17 @@ export function createStageJournal(directory: string) {
 
 export function durableCallCounter(file: string) {
   let used = 0
+
   try {
     const lines = readFileSync(file, "utf8").trim().split("\n").filter(Boolean)
+
     for (const line of lines) {
       const entry = z.object({ call: z.number().int().positive() }).parse(JSON.parse(line))
+
       if (entry.call !== used + 1) {
         throw new Error("Corrupt evaluation call ledger")
       }
+
       used = entry.call
     }
   } catch (error) {
@@ -129,6 +148,7 @@ export function durableCallCounter(file: string) {
       throw error
     }
   }
+
   return {
     get used() {
       return used

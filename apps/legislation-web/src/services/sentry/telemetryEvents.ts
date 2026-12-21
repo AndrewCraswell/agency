@@ -383,6 +383,7 @@ export const telemetryEvents = {
 } as const
 
 export type TelemetryEventName = keyof typeof telemetryEvents
+
 export type TelemetryEventInput = {
   [Name in TelemetryEventName]: Readonly<{
     event_name: Name

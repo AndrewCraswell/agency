@@ -15,6 +15,7 @@ import {
 import { legalPassageContract } from "./passages.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const editionSchema = z.object({
   id: z.uuid(),
   source_id: z.string(),
@@ -27,6 +28,7 @@ const editionSchema = z.object({
   is_active: z.literal(true),
   members: z.int().positive()
 })
+
 const memberSchema = z.object({
   ordinal: z.int().nonnegative(),
   version_id: z.uuid(),
@@ -36,6 +38,7 @@ const memberSchema = z.object({
   context: z.string(),
   source_hash: hashSchema
 })
+
 const generationSchema = z.object({
   id: hashSchema,
   provision_version_id: z.uuid(),
@@ -57,6 +60,7 @@ function artifactPath(root: string, path: string) {
     relative(root, result) !== "" && !relative(root, result).startsWith(".."),
     "legal_passage_admission_path_escape"
   )
+
   return result
 }
 
@@ -108,6 +112,7 @@ async function readGenerations(client: pg.PoolClient, ids: string[]) {
       )
     ).rows
   )
+
   return new Map(rows.map((row) => [row.id, row]))
 }
 
@@ -119,11 +124,13 @@ export async function auditLegalPassageManifestAdmission(
   const catalogPath = resolve(input.catalogPath)
   const root = dirname(catalogPath)
   const expectedCatalogHash = hashSchema.parse(input.catalogHash)
+
   const batchSize = z
     .int()
     .min(1)
     .max(2000)
     .parse(input.batchSize ?? 1000)
+
   const catalogContents = await readFile(catalogPath, "utf8")
   invariant(digest(catalogContents) === expectedCatalogHash, "legal_passage_admission_catalog_hash")
   const catalog = legalPassageCatalogSchema.parse(JSON.parse(catalogContents))
@@ -133,6 +140,7 @@ export async function auditLegalPassageManifestAdmission(
     "legal_passage_admission_duplicate_owner"
   )
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -141,6 +149,7 @@ export async function auditLegalPassageManifestAdmission(
     let totalVersions = 0
     let totalPassages = 0
     let materialized = 0
+
     for (const partition of catalog.partitions) {
       const manifestContents = await readFile(artifactPath(root, partition.manifest), "utf8")
       invariant(digest(manifestContents) === partition.manifestHash, "legal_passage_admission_manifest_hash")
@@ -169,12 +178,17 @@ export async function auditLegalPassageManifestAdmission(
       let passages = 0
       let partitionMaterialized = 0
       let batch: z.infer<typeof legalPassageManifestEntrySchema>[] = []
+
       const reconcile = async () => {
-        if (batch.length === 0) return
+        if (batch.length === 0) {
+          return
+        }
+
         const members = await readMembers(client, partition.ownerId, batch[0]!.ordinal, batch.at(-1)!.ordinal)
         invariant(members.length === batch.length, "legal_passage_admission_membership_missing")
         const storageIds = batch.map((entry) => digest(JSON.stringify(["provision", entry.generationId])))
         const generations = await readGenerations(client, storageIds)
+
         for (const [index, entry] of batch.entries()) {
           const member = members[index]
           invariant(
@@ -187,7 +201,11 @@ export async function auditLegalPassageManifestAdmission(
             "legal_passage_admission_membership_changed"
           )
           const generation = generations.get(storageIds[index]!)
-          if (generation === undefined) continue
+
+          if (generation === undefined) {
+            continue
+          }
+
           invariant(
             generation.provision_version_id === entry.versionId &&
               generation.contract === legalPassageContract &&
@@ -202,8 +220,10 @@ export async function auditLegalPassageManifestAdmission(
           )
           partitionMaterialized++
         }
+
         batch = []
       }
+
       for await (const line of createInterface({ input: createReadStream(entriesPath), crlfDelay: Infinity })) {
         entriesHash.update(`${line}\n`)
         const entry = legalPassageManifestEntrySchema.parse(JSON.parse(line))
@@ -211,8 +231,12 @@ export async function auditLegalPassageManifestAdmission(
         expectedOrdinal++
         passages += entry.passageCount
         batch.push(entry)
-        if (batch.length === batchSize) await reconcile()
+
+        if (batch.length === batchSize) {
+          await reconcile()
+        }
       }
+
       await reconcile()
       invariant(entriesHash.digest("hex") === manifest.entries.sha256, "legal_passage_admission_entries_content")
       invariant(expectedOrdinal === manifest.entries.versions, "legal_passage_admission_entry_count")
@@ -228,9 +252,11 @@ export async function auditLegalPassageManifestAdmission(
         pending: expectedOrdinal - partitionMaterialized
       })
     }
+
     invariant(totalVersions === catalog.totals.versions, "legal_passage_admission_catalog_versions")
     invariant(totalPassages === catalog.totals.passages, "legal_passage_admission_catalog_passages")
     await client.query("COMMIT")
+
     return {
       catalogHash: expectedCatalogHash,
       model: catalog.model,

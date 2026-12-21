@@ -15,6 +15,7 @@ export const legalCodesRequestSchema = z.strictObject({
     .optional(),
   limit: z.int().min(1).max(100).default(20)
 })
+
 export type LegalCodesRequest = z.input<typeof legalCodesRequestSchema>
 
 export const legalCodeSchema = z.strictObject({
@@ -30,7 +31,9 @@ export const legalCodeSchema = z.strictObject({
     .min(1)
     .max(1000)
 })
+
 export const legalCodesResponseSchema = pageSchema.extend({ data: z.array(legalCodeSchema).max(100) })
+
 export const legalCodeDetailSchema = legalCodeSchema.extend({
   editions: z.strictObject({
     publishedComponents: z.int().positive(),
@@ -45,11 +48,13 @@ export const legalCodeDetailSchema = legalCodeSchema.extend({
       .nullable()
   })
 })
+
 export const legalCodeResponseSchema = resourceSchema.extend({ data: legalCodeDetailSchema })
 
 export function validateLegalCodeResponse(value: unknown, codeId: string) {
   const id = z.uuid().parse(codeId)
   const response = legalCodeResponseSchema.parse(value)
+
   if (
     response.data.id !== id ||
     response.data.canonicalUrl !== `/api/legal/codes/${id}` ||
@@ -57,12 +62,14 @@ export function validateLegalCodeResponse(value: unknown, codeId: string) {
   ) {
     throw new Error("legal_code_response_mismatch")
   }
+
   return response
 }
 
 export function validateLegalCodesResponse(value: unknown, request: LegalCodesRequest) {
   const input = legalCodesRequestSchema.parse(request)
   const response = legalCodesResponseSchema.parse(value)
+
   if (
     response.meta.limit !== input.limit ||
     response.data.length > input.limit ||
@@ -78,5 +85,6 @@ export function validateLegalCodesResponse(value: unknown, request: LegalCodesRe
   ) {
     throw new Error("legal_codes_response_mismatch")
   }
+
   return response
 }

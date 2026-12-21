@@ -18,6 +18,7 @@ export const voteDetailsSchema = z.object({
   hasCompleteTally: z.boolean(),
   positions: z.array(z.object({ id: z.string(), name: z.string().optional(), option: z.string() })).max(1000)
 })
+
 export type VoteDetails = z.infer<typeof voteDetailsSchema>
 
 export const meetingDetailsSchema = z.object({
@@ -37,6 +38,7 @@ export const meetingDetailsSchema = z.object({
   participants: z.array(z.object({ id: z.string(), name: z.string(), role: z.string().optional() })).max(1000),
   documents: z.array(z.object({ id: z.string(), title: z.string(), sourceUrl: sourceUrlSchema.nullable() })).max(1000)
 })
+
 export type MeetingDetails = z.infer<typeof meetingDetailsSchema>
 
 export const profileDetailsSchema = z.object({
@@ -60,16 +62,20 @@ export const profileDetailsSchema = z.object({
   sections: z.array(z.object({ id: z.string(), heading: z.string().optional(), text: z.string() })).max(100),
   nextCursor: z.string().optional()
 })
+
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>
 
 export function projectProfileDetails(kind: "person" | "organization" | "material", data: unknown): ProfileDetails {
   const toolNames = { person: "get_person", organization: "get_organization", material: "get_supporting_material" }
   const record = projectEntityResult(toolNames[kind], data)?.items[0]
+
   if (!record) {
     throw new Error("Record detail is unreadable")
   }
+
   const container = z.record(z.string(), z.unknown()).parse(data)
   const source = z.record(z.string(), z.unknown()).parse(container[kind])
+
   const terms =
     kind === "person"
       ? z
@@ -86,6 +92,7 @@ export function projectProfileDetails(kind: "person" | "organization" | "materia
           .max(1000)
           .parse(container.terms)
       : []
+
   const sections =
     kind === "material"
       ? z
@@ -93,6 +100,7 @@ export function projectProfileDetails(kind: "person" | "organization" | "materia
           .max(100)
           .parse(container.sections)
       : []
+
   return profileDetailsSchema.parse({
     record,
     party: kind === "person" && typeof source.party === "string" ? source.party : undefined,
@@ -150,10 +158,13 @@ export function projectMeetingDetails(data: unknown): MeetingDetails {
       documents: z.array(z.object({ id: z.string(), title: z.string(), sourceUrl: z.string() })).max(1000)
     })
     .parse(data)
+
   const record = projectEntityResult("get_event", data)?.items[0]
+
   if (!record) {
     throw new Error("Meeting detail is unreadable")
   }
+
   return meetingDetailsSchema.parse({
     record,
     isPartial: input.truncated === true,
@@ -173,6 +184,7 @@ export function projectMeetingDetails(data: unknown): MeetingDetails {
     })),
     documents: input.documents.map((document) => {
       const source = sourceUrlSchema.safeParse(document.sourceUrl)
+
       return { id: document.id, title: document.title, sourceUrl: source.success ? source.data : null }
     })
   })
@@ -194,13 +206,17 @@ const voteInputSchema = z.object({
 export function projectVoteDetails(data: unknown): VoteDetails {
   const input = voteInputSchema.parse(data)
   const record = projectEntityResult("get_vote", data)?.items[0]
+
   if (!record) {
     throw new Error("Vote detail is unreadable")
   }
+
   let heldAt = input.vote.heldAt ?? undefined
+
   if (heldAt instanceof Date) {
     heldAt = heldAt.toISOString()
   }
+
   return voteDetailsSchema.parse({
     record,
     isPartial: input.positionsTruncated === true,

@@ -19,9 +19,11 @@ it.each(["openai/text-embedding-3-small", "voyageai/voyage-4"] as const)(
     const input = { ...base, model, tokenizer: await embeddingTokenizer(model) }
     const result = inspectLegalPassagePreparation(input)
     expect(result.status).toBe("prepared")
+
     if (result.status !== "prepared") {
       throw new Error("expected_prepared")
     }
+
     expect(result.passages).toBeGreaterThan(0)
     expect(result.tokens).toBeGreaterThan(0)
     expect(result.maximumTokens).toBeLessThanOrEqual(1200)
@@ -41,6 +43,7 @@ it.each(["openai/text-embedding-3-small", "voyageai/voyage-4"] as const)(
 it("separates an intact small table from a large unresolved source reference", () => {
   function table(label: string) {
     const text = `${label}\tDo.`
+
     return {
       ...base,
       body: text,
@@ -49,6 +52,7 @@ it("separates an intact small table from a large unresolved source reference", (
       ]
     }
   }
+
   expect(inspectLegalPassagePreparation(table("Short"))).toMatchObject({ status: "prepared", passages: 1 })
   expect(inspectLegalPassagePreparation(table("Long label ".repeat(200).trim()))).toMatchObject({
     status: "blocked",
@@ -115,6 +119,7 @@ it("recounts prepared inputs independently and stops on a changing tokenizer", (
         count: (text) => {
           const n = (seen.get(text) ?? 0) + 1
           seen.set(text, n)
+
           return text.length + n
         }
       }

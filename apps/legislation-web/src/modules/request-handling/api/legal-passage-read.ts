@@ -15,6 +15,7 @@ import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const cursorSchema = z.strictObject({ scope: hash, afterOrdinal: z.int().nonnegative(), afterId: hash })
+
 const metadataSchema = z.object({
   owner_id: z.uuid(),
   source_id: z.string(),
@@ -26,6 +27,7 @@ const metadataSchema = z.object({
   currency_date: z.iso.date().nullable(),
   publication_date: z.iso.date().nullable()
 })
+
 const generationSchema = z.object({ generation_id: hash })
 
 function dependencyUnavailable() {
@@ -67,19 +69,24 @@ export function createLegalPassageReader(
             WHERE v.id=$1 AND o.id=$2 FOR SHARE OF v,o,b`,
             [versionId, input.sourceObservationId]
           )
+
     if (rows.rows.length === 0) {
       throw new LegislationError("not_found", "Selected legal version context was not found")
     }
+
     invariant(rows.rows.length === 1, "legal_passage_ambiguous_selection")
     const metadata = metadataSchema.parse(rows.rows[0])
+
     if (
       metadata.jurisdiction_id !== "jurisdiction:us" ||
       !["ecfr", "govinfo-cfr", "govinfo-fr"].includes(metadata.source_id)
     ) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     await requireRights(client, metadata.rights_profile_id, "apiMcp")
     await requireRights(client, metadata.rights_profile_id, "displayText")
+
     const rights = hash.parse(
       (
         await client.query(
@@ -88,16 +95,20 @@ export function createLegalPassageReader(
         )
       ).rows[0]?.policy_hash
     )
+
     if (searchPool === undefined) {
       throw dependencyUnavailable()
     }
+
     const scopeKind = input.editionId !== undefined ? "edition" : "publication"
     const scopeId = input.editionId ?? input.sourceObservationId!
     const target = await searchPool.connect()
+
     try {
       await target.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await target.query("SET LOCAL lock_timeout='5s'")
       await target.query("SET LOCAL statement_timeout='15s'")
+
       const receipts = z.array(z.object({ preparation_id: hash, generation_count: z.int().positive() })).parse(
         (
           await target.query(
@@ -107,10 +118,13 @@ export function createLegalPassageReader(
           )
         ).rows
       )
+
       if (receipts.length !== 1) {
         throw dependencyUnavailable()
       }
+
       const receipt = receipts[0]!
+
       if (
         (
           await target.query(
@@ -121,6 +135,7 @@ export function createLegalPassageReader(
       ) {
         throw dependencyUnavailable()
       }
+
       const generations =
         input.editionId !== undefined
           ? await client.query(
@@ -141,9 +156,11 @@ export function createLegalPassageReader(
               ORDER BY i.generation_id LIMIT 1001 FOR SHARE OF p,i,o`,
               [receipt.preparation_id, input.sourceObservationId, versionId]
             )
+
       if (generations.rows.length > 1000) {
         throw dependencyUnavailable()
       }
+
       const generationIds = [
         ...new Set(
           z
@@ -152,10 +169,13 @@ export function createLegalPassageReader(
             .map((row) => row.generation_id)
         )
       ]
+
       if (generationIds.length !== 1) {
         throw dependencyUnavailable()
       }
+
       const generationId = generationIds[0]!
+
       if (
         (
           await target.query(
@@ -167,9 +187,11 @@ export function createLegalPassageReader(
       ) {
         throw dependencyUnavailable()
       }
+
       await requireLegalCopyReceiptRevisions(client, target, [
         { kind: scopeKind, id: scopeId, preparationId: receipt.preparation_id, count: receipt.generation_count }
       ])
+
       const generation = z
         .object({
           provision_version_id: z.uuid().nullable(),
@@ -185,6 +207,7 @@ export function createLegalPassageReader(
             )
           ).rows[0]
         )
+
       const storedCount = z
         .int()
         .nonnegative()
@@ -196,6 +219,7 @@ export function createLegalPassageReader(
             )
           ).rows[0]?.count
         )
+
       if (
         generation.provision_version_id !== (input.editionId === undefined ? null : versionId) ||
         generation.document_version_id !== (input.sourceObservationId === undefined ? null : versionId) ||
@@ -203,6 +227,7 @@ export function createLegalPassageReader(
       ) {
         throw dependencyUnavailable()
       }
+
       const selectedContext =
         input.editionId !== undefined
           ? {
@@ -232,7 +257,9 @@ export function createLegalPassageReader(
               publishedOn: z.iso.date().parse(metadata.publication_date),
               legalStatus: "unknown" as const
             }
+
       await target.query("COMMIT")
+
       return { generationId, rights, selectedContext }
     } catch (error) {
       await target.query("ROLLBACK")
@@ -244,12 +271,15 @@ export function createLegalPassageReader(
 
   function authorize() {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     return identity
   }
 
@@ -260,10 +290,12 @@ export function createLegalPassageReader(
   ) {
     invariant(row.data.versionId === selectedContext.versionId, "legal_passage_version_mismatch")
     const anchor = row.data.readerSpans[0]?.blockId
+
     const selector =
       selectedContext.kind === "provision"
         ? `editionId=${selectedContext.editionId}`
         : `sourceObservationId=${selectedContext.sourceObservationId}`
+
     return legalPassageSchema.parse({
       id: row.id,
       generationId,
@@ -284,19 +316,23 @@ export function createLegalPassageReader(
 
   async function transaction<T>(action: (client: pg.PoolClient) => Promise<T>) {
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='15s'")
       const result = await action(client)
       await client.query("COMMIT")
+
       return result
     } catch (error) {
       await client.query("ROLLBACK")
       const message = error instanceof Error ? error.message : ""
+
       if (message.startsWith("rights_denied:") || message === "Invariant failed: rights_profile_unavailable") {
         throw new LegislationError("forbidden", "Access denied", { cause: error })
       }
+
       throw error
     } finally {
       client.release()
@@ -309,6 +345,7 @@ export function createLegalPassageReader(
       const versionId = z.uuid().parse(value)
       const input = legalPassagesRequestSchema.parse(unparsed)
       let cursor: z.infer<typeof cursorSchema> | undefined
+
       if (input.cursor !== undefined) {
         try {
           cursor = cursorSchema.parse(JSON.parse(Buffer.from(input.cursor, "base64url").toString("utf8")))
@@ -316,8 +353,10 @@ export function createLegalPassageReader(
           throw new LegislationError("invalid_request", "Invalid passage continuation")
         }
       }
+
       return transaction(async (client) => {
         const selection = await readSelection(client, versionId, input)
+
         const scope = digest(
           JSON.stringify([
             "legal-passages-2026-09-17",
@@ -331,9 +370,11 @@ export function createLegalPassageReader(
             input.limit
           ])
         )
+
         if (cursor !== undefined && cursor.scope !== scope) {
           throw new LegislationError("conflict", "Passage continuation no longer matches the selected source")
         }
+
         const rows = z.array(legalTransferRowSchema).parse(
           (
             await client.query(
@@ -344,13 +385,16 @@ export function createLegalPassageReader(
             )
           ).rows
         )
+
         const truncated = rows.length > input.limit
         const page = rows.slice(0, input.limit)
         const last = page.at(-1)
+
         const nextCursor =
           truncated && last
             ? Buffer.from(JSON.stringify({ scope, afterOrdinal: last.ordinal, afterId: last.id })).toString("base64url")
             : undefined
+
         return {
           items: page.map((row) => project(row, selection.generationId, selection.selectedContext)),
           truncated,
@@ -363,6 +407,7 @@ export function createLegalPassageReader(
       authorize()
       const passageId = hash.parse(value)
       const input = legalPassageRequestSchema.parse(unparsed)
+
       return transaction(async (client) => {
         const identityRow = (
           await client.query(
@@ -372,11 +417,14 @@ export function createLegalPassageReader(
             [passageId]
           )
         ).rows[0]
+
         if (identityRow === undefined) {
           throw new LegislationError("not_found", "Legal passage was not found")
         }
+
         const identity = z.object({ version_id: z.uuid() }).parse(identityRow)
         const selection = await readSelection(client, identity.version_id, input)
+
         const rows = z.array(legalTransferRowSchema).parse(
           (
             await client.query(
@@ -386,9 +434,11 @@ export function createLegalPassageReader(
             )
           ).rows
         )
+
         if (rows.length !== 1) {
           throw new LegislationError("not_found", "Legal passage was not found")
         }
+
         return project(rows[0]!, selection.generationId, selection.selectedContext)
       })
     }

@@ -19,9 +19,11 @@ import * as styles from "./InlinePresentation.css"
 
 function SourceLink({ url, children }: Readonly<{ url: string; children: string }>) {
   const destination = humanReadableUrl(url)
+
   if (!destination) {
     return null
   }
+
   return (
     <Button asChild variant="ghost" size="sm">
       <a href={destination} target="_blank" rel="noopener noreferrer">
@@ -36,10 +38,13 @@ function dateLabel(value: string | null | undefined) {
   if (!value) {
     return "Date not recorded"
   }
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) {
     return value
   }
+
   return new Intl.DateTimeFormat(undefined, {
     year: "numeric",
     month: "short",
@@ -67,20 +72,25 @@ function QuoteContent({
   const isLong = fullText !== undefined && fullText.length > 600
   const isPartial = evidence.content.state === "available" && evidence.content.truncated === true
   let expandLabel = "Show full passage"
+
   if (isPartial) {
     expandLabel = "Show retrieved excerpt"
   }
+
   if (expanded) {
     expandLabel = "Show less"
   }
+
   const url = evidenceSourceUrl(evidence)
   const isCard = variant === "CitationCard"
   let unavailable = "No passage was retrieved for this source."
+
   if (evidence.content.state === "failed") {
     unavailable = "The passage could not be loaded."
   } else if (evidence.content.state === "unavailable") {
     unavailable = "The source passage is unavailable."
   }
+
   const marker =
     citation && onEvidence ? (
       <Tooltip>
@@ -99,6 +109,7 @@ function QuoteContent({
     ) : (
       <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
     )
+
   const actions = (
     <>
       {url ? <SourceLink url={url}>Read in full</SourceLink> : <span className={styles.note}>Source unavailable</span>}
@@ -118,6 +129,7 @@ function QuoteContent({
       <output className="sr-only">{clipboard.copied ? "Citation copied" : ""}</output>
     </>
   )
+
   const excerpt = (
     <>
       {fullText ? (
@@ -147,6 +159,7 @@ function QuoteContent({
       )}
     </>
   )
+
   if (variant === "CompactPassageCard") {
     const body = (
       <>
@@ -166,6 +179,7 @@ function QuoteContent({
         )}
       </>
     )
+
     const describedBy =
       [
         evidence.publisher || evidence.versionLabel ? `${descriptionId}-metadata` : undefined,
@@ -173,6 +187,7 @@ function QuoteContent({
       ]
         .filter(Boolean)
         .join(" ") || undefined
+
     if (citation && onEvidence) {
       return (
         <button
@@ -186,12 +201,14 @@ function QuoteContent({
         </button>
       )
     }
+
     return (
       <section className={compactStyles.card} aria-label={`Passage: ${evidence.title}`} aria-describedby={describedBy}>
         {body}
       </section>
     )
   }
+
   if (!isCard) {
     return (
       <section className={styles.passage} aria-label={`Passage: ${evidence.title}`}>
@@ -206,6 +223,7 @@ function QuoteContent({
       </section>
     )
   }
+
   return (
     <section className={styles.card} aria-label={`Citation: ${evidence.title}`}>
       <div className={styles.heading}>
@@ -244,7 +262,9 @@ function TimelineContent({
   const events = (isProgress ? content.events.filter((event) => event.type === "action") : content.events).map(
     (event) => ({ ...event, sourceUrl: humanReadableUrl(event.sourceUrl) })
   )
+
   const title = isProgress ? "Recorded bill progress" : "Recorded bill activity"
+
   return (
     <section className={styles.view} aria-label={title}>
       <h4 className={styles.title}>{title}</h4>
@@ -304,6 +324,7 @@ function RollCallContent({ content }: Readonly<{ content: Extract<PresentationCo
   const trigger = useRef<HTMLButtonElement>(null)
   const { record, positions } = content.details
   const visiblePositions = positions.slice(0, 6)
+
   return (
     <section className={styles.view} aria-label={`Roll call: ${record.title}`}>
       <h4 className={styles.title}>{record.title}</h4>
@@ -378,19 +399,25 @@ export function InlinePresentation({
   if (content.kind === "bill-progress") {
     return <BillProgressCard content={content} />
   }
+
   if (content.kind === "evidence") {
     return <QuoteContent content={content} variant={variant} citation={citation} onEvidence={onEvidence} />
   }
+
   if (content.kind === "timeline") {
     return <TimelineContent content={content} isProgress={variant === "ProgressPath"} />
   }
+
   if (content.kind === "result-list") {
     return <EntityResults initialPage={{ ...content.page, presentation: "list" }} answerId={answerId} />
   }
+
   if (content.kind === "roll-call") {
     return <RollCallContent content={content} />
   }
+
   const title = content.state === "not-found" ? "Record not found" : "Passage not collected"
+
   return (
     <section className={styles.card} aria-label={title}>
       <div className={styles.heading}>

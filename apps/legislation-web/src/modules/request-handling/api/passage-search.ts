@@ -26,6 +26,7 @@ export interface PassageSearchApi {
 }
 
 const identifier = z.string().trim().min(1).max(256)
+
 const identifierArray = z
   .array(identifier)
   .min(1)
@@ -36,6 +37,7 @@ const identifierArray = z
     }
   })
   .optional()
+
 const valueArray = z
   .array(z.string().trim().min(1).max(256))
   .min(1)
@@ -46,6 +48,7 @@ const valueArray = z
     }
   })
   .optional()
+
 const temporalBound = z.union([z.string().date(), z.string().datetime({ offset: true })])
 
 const requestSchema = z
@@ -78,22 +81,29 @@ function lexicalHighlightRanges(text: string, query: string) {
   const terms = [...new Set(query.match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? [])]
     .map((term) => term.toLocaleLowerCase())
     .slice(0, 16)
+
   const ranges: Array<{ end: number; kind: "exact"; start: number }> = []
   const haystack = text.toLocaleLowerCase()
+
   for (const term of terms) {
     let start = 0
+
     while (ranges.length < 32) {
       const found = haystack.indexOf(term, start)
+
       if (found < 0) {
         break
       }
+
       ranges.push({ end: found + term.length, kind: "exact", start: found })
       start = found + term.length
     }
+
     if (ranges.length === 32) {
       break
     }
   }
+
   return ranges.sort((left, right) => left.start - right.start || left.end - right.end)
 }
 
@@ -101,18 +111,23 @@ function highlightRanges(text: string, query: string, mode: SearchMode) {
   if (mode === "semantic") {
     return text.length === 0 ? [] : [{ end: text.length, kind: "semantic" as const, start: 0 }]
   }
+
   const lexical = lexicalHighlightRanges(text, query)
+
   if (mode === "lexical" || lexical.length > 0) {
     return lexical
   }
+
   return text.length === 0 ? [] : [{ end: text.length, kind: "semantic" as const, start: 0 }]
 }
 
 function limitFor(mode: SearchMode, requested: number | undefined): number {
   const limit = requested ?? 20
+
   if (mode !== "lexical" && limit > 25) {
     throw new LegislationError("invalid_request", "limit must be between 1 and 25 for semantic or hybrid search")
   }
+
   return limit
 }
 
@@ -134,12 +149,15 @@ export function projectPassageSearchHit(
   ) {
     throw new LegislationError("unprocessable", "Passage search score or rank is invalid")
   }
+
   const section = projectDocumentSectionRead(
     documentSectionReadFromPersistence(candidate.document, candidate.section),
     apiBaseUrl
   )
+
   const document = projectDocumentSummaryRead(documentReadFromPersistence(candidate.document), apiBaseUrl)
   const bill = projectBillSummaryRead({ ...candidate.bill, latestActionAt: candidate.latestActionAt }, apiBaseUrl)
+
   return {
     match: {
       explanation: explain
@@ -180,18 +198,23 @@ export function createPassageSearchApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/search/passages") {
       return false
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const body = requestSchema.parse(await readJsonBody(request))
+
       if (body.pageFrom !== undefined && body.pageTo !== undefined && body.pageFrom > body.pageTo) {
         throw new LegislationError("invalid_request", "pageFrom must not be greater than pageTo")
       }
+
       const mode = body.mode ?? "lexical"
       const updatedRange = normalizeSearchTemporalRange(body.from, body.to, ["from", "to"])
       const limit = limitFor(mode, body.limit)
+
       const input = {
         billIds: body.billIds,
         cursor: body.cursor ?? undefined,
@@ -209,12 +232,15 @@ export function createPassageSearchApiHandler(
         versionCodes: body.versionCodes,
         ...updatedRange
       }
+
       let offset: number
+
       try {
         offset = decodePassageSearchCursor(input.cursor, input)
       } catch {
         throw new LegislationError("invalid_request", "cursor must be a valid passage search cursor")
       }
+
       const page = await service.searchBillText(input)
       const execution = searchExecution(page.search, mode, "passage")
       sendApiJson(
@@ -250,6 +276,7 @@ export function createPassageSearchApiHandler(
         sendApiError(request, response, error)
       }
     }
+
     return true
   }
 }

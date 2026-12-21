@@ -11,12 +11,14 @@ export async function runStateContentBills<T>(
     if (errors.length > 0) {
       return
     }
+
     try {
       await operation(value)
     } catch (error) {
       errors.push(error)
     }
   })
+
   if (errors.length > 0) {
     throw new AggregateError(errors, "State content batch failed; active siblings drained before release")
   }

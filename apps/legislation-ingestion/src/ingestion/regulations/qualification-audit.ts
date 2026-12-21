@@ -13,6 +13,7 @@ import {
 } from "./provision-source-review.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const modelCountersSchema = z.strictObject({
   prepared: z.int().nonnegative(),
   blocked: z.int().nonnegative(),
@@ -23,6 +24,7 @@ const modelCountersSchema = z.strictObject({
   continuations: z.int().nonnegative(),
   reasons: z.record(z.string(), z.int().positive())
 })
+
 const countersSchema = z.strictObject({
   records: z.int().positive(),
   empty: z.int().nonnegative(),
@@ -40,6 +42,7 @@ const countersSchema = z.strictObject({
   preparation: z.record(z.string(), modelCountersSchema),
   reasons: z.record(z.string(), z.int().positive())
 })
+
 const editionSchema = z.object({
   id: z.uuid(),
   source_id: z.enum(["ecfr", "govinfo-cfr"]),
@@ -48,7 +51,9 @@ const editionSchema = z.object({
   native_key: z.string().min(1),
   currency_date: z.string().nullable()
 })
+
 const preparationSchema = z.array(z.strictObject({ model: z.string().min(1), tokenizerId: z.string().min(1) })).min(1)
+
 const summarySchema = z.strictObject({
   contract: z.literal(legalPassageShapeContract),
   implementationHash: hashSchema,
@@ -59,7 +64,9 @@ const summarySchema = z.strictObject({
   dataHash: hashSchema,
   counters: countersSchema
 })
+
 const resultSchema = summarySchema.extend({ key: hashSchema, reused: z.boolean() })
+
 const inventorySchema = z.strictObject({
   contract: z.literal(legalPassageShapeContract),
   implementationHash: hashSchema,
@@ -68,6 +75,7 @@ const inventorySchema = z.strictObject({
   results: z.array(resultSchema).min(1),
   complete: z.literal(true)
 })
+
 const requestSchema = z.strictObject({
   expectedEditions: z.int().positive(),
   implementationHash: hashSchema,
@@ -97,16 +105,23 @@ const qualificationRecordSchema = z.object({
 async function hashLines(path: string) {
   const hash = createHash("sha256")
   let lines = 0
+
   for await (const chunk of createReadStream(path)) {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     hash.update(bytes)
-    for (const byte of bytes) lines += Number(byte === 10)
+
+    for (const byte of bytes) {
+      lines += Number(byte === 10)
+    }
   }
+
   return { hash: hash.digest("hex"), lines }
 }
 
 function addReasons(target: Record<string, number>, reasons: Record<string, number>) {
-  for (const [reason, count] of Object.entries(reasons)) target[reason] = (target[reason] ?? 0) + count
+  for (const [reason, count] of Object.entries(reasons)) {
+    target[reason] = (target[reason] ?? 0) + count
+  }
 }
 
 /** Verifies a terminal offline qualification artifact and every retained per-edition byte stream. */
@@ -125,17 +140,21 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     "qualification_duplicate_result"
   )
   const directory = dirname(inventoryPath)
+
   const reviews = new Map<string, z.infer<typeof legalProvisionSourceReviewRequestSchema>>(
     request.sourceReviews.map((review) => {
       invariant(
         review.disposition === "quarantined_source_gap" && review.derivedPassagesAllowed === false,
         "qualification_source_review_not_quarantined"
       )
+
       return [`${review.editionId}:${review.versionId}:${review.tableIndex}`, review] as const
     })
   )
+
   invariant(reviews.size === request.sourceReviews.length, "qualification_duplicate_source_review")
   const matchedReviews = new Set<string>()
+
   const totals = {
     editions: 0,
     records: 0,
@@ -152,6 +171,7 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     reasons: {} as Record<string, number>,
     preparation: {} as Record<string, z.infer<typeof modelCountersSchema>>
   }
+
   for (const [index, result] of inventory.results.entries()) {
     const selected = inventory.selected[index]
     invariant(selected && isDeepStrictEqual(result.edition, selected), "qualification_result_order_mismatch")
@@ -167,18 +187,28 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     invariant(data.hash === report.dataHash, "qualification_data_hash_mismatch")
     invariant(data.lines === report.counters.records, "qualification_record_count_mismatch")
     let inspectedLines = 0
+
     for await (const line of createInterface({ input: createReadStream(recordsPath), crlfDelay: Infinity })) {
       const record = qualificationRecordSchema.parse(JSON.parse(line))
       totals.sourceBlocks += record.inspection.sourceBlocks
       totals.readerBlocks += record.inspection.readerBlocks
       totals.readerReconstructedRecords++
+
       for (const [tableIndex, table] of record.inspection.tableBlocks.entries()) {
         totals.classifiedTableBlocks++
         totals.tableCells += table.cells
-        if (table.layoutFailure === null) continue
+
+        if (table.layoutFailure === null) {
+          continue
+        }
+
         const key = `${result.edition.id}:${record.versionId}:${tableIndex}`
         const review = reviews.get(key)
-        if (!review) continue
+
+        if (!review) {
+          continue
+        }
+
         invariant(record.contentHash === review.expected.contentHash, "qualification_source_review_content_changed")
         invariant(table.blockHash === review.expected.blockHash, "qualification_source_review_table_changed")
         invariant(
@@ -188,8 +218,10 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
         invariant(!matchedReviews.has(key), "qualification_duplicate_source_review_match")
         matchedReviews.add(key)
       }
+
       inspectedLines++
     }
+
     invariant(inspectedLines === data.lines, "qualification_record_line_count_mismatch")
     totals.editions++
     totals.records += report.counters.records
@@ -199,6 +231,7 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     totals.tableBlocks += report.counters.tableBlocks
     totals.blockedTableBlocks += report.counters.blockedTableBlocks
     addReasons(totals.reasons, report.counters.reasons)
+
     for (const [model, counters] of Object.entries(report.counters.preparation)) {
       const aggregate = (totals.preparation[model] ??= {
         prepared: 0,
@@ -210,6 +243,7 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
         continuations: 0,
         reasons: {}
       })
+
       aggregate.prepared += counters.prepared
       aggregate.blocked += counters.blocked
       aggregate.passages += counters.passages
@@ -220,20 +254,25 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
       addReasons(aggregate.reasons, counters.reasons)
     }
   }
+
   invariant(
     isDeepStrictEqual(Object.keys(totals.preparation).sort(), inventory.preparation.map(({ model }) => model).sort()),
     "qualification_model_inventory_mismatch"
   )
+
   const tokenizerQualified =
     totals.invalid === 0 &&
     totals.oversized === 0 &&
     Object.values(totals.preparation).every((value) => value.blocked === 0)
+
   invariant(matchedReviews.size === reviews.size, "qualification_source_review_unmatched")
   const quarantinedSourceGapBlocks = matchedReviews.size
   const unresolvedTableBlocks = totals.blockedTableBlocks - quarantinedSourceGapBlocks
   invariant(unresolvedTableBlocks >= 0, "qualification_source_review_count_invalid")
+
   const sourceReconstructionQualified =
     totals.readerReconstructedRecords === totals.records && totals.classifiedTableBlocks === totals.tableBlocks
+
   return {
     contract: inventory.contract,
     implementationHash: inventory.implementationHash,

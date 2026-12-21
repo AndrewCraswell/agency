@@ -9,7 +9,9 @@ import { HomepageLanding } from "../modules/homepage/components/HomepageLanding"
 import * as composerStyles from "../modules/conversations/components/ChatComposer.css"
 
 const navigation = vi.hoisted(() => ({ push: vi.fn<(url: string) => void>() }))
+
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }))
+
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn<typeof import("@sentry/nextjs").captureException>() }))
 
 const suggestions: ResearchSuggestion[] = [
@@ -38,9 +40,11 @@ afterEach(() => {
 it("shows six skeleton bubbles while pending, then fills the glowing composer without sending", async () => {
   const pending = Promise.withResolvers<ResearchSuggestion[]>()
   const user = userEvent.setup()
+
   const view = await act(async () =>
     render(<HomepageLanding isAvailable suggestions={pending.promise} />, { wrapper: ChatProviders })
   )
+
   const loading = screen.getByRole("status", { name: "Loading research questions" })
   expect(loading.getAttribute("aria-busy")).toBe("true")
   expect(loading.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6)
@@ -78,16 +82,20 @@ it.each([false, true])("scrolls to the answer and moves focus with reduced motio
 it("marks only FEC documents and funding as planned circles", () => {
   render(<HomepageLanding />, { wrapper: ChatProviders })
   const table = screen.getByRole("region", { name: "Source coverage" })
+
   const headers = within(table)
     .getAllByRole("columnheader")
     .map((header) => header.textContent)
+
   const row = within(table).getByRole("row", { name: /FEC.gov/ })
   const cells = within(row).getAllByRole("cell")
+
   for (const category of ["Documents", "Funding"]) {
     const cell = cells[headers.indexOf(category)]
     expect(cell?.textContent).toBe("Planned")
     expect(cell?.querySelector("svg.lucide-circle")).not.toBeNull()
   }
+
   expect(row.querySelectorAll("svg.lucide-circle")).toHaveLength(2)
   expect(row.querySelectorAll("svg.lucide-check")).toHaveLength(0)
 })
@@ -106,6 +114,7 @@ it("starts the real mention popover at Oca and selects without sending", async (
       tallies: []
     }
   }
+
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ references: [person] }))
   vi.stubGlobal("fetch", fetcher)
   const user = userEvent.setup()

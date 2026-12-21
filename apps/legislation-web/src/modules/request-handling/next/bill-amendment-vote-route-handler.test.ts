@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
+
 type ObserveDatabaseQuery = (_input: unknown, operation: () => Promise<unknown>) => Promise<unknown>
+
 type TimelineRead = () => Promise<{ items: never[]; truncated: false }>
 
 const mocks = vi.hoisted(() => {
@@ -27,6 +30,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -44,26 +48,41 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/core-read.js", () => ({ createCoreReadApiHandler: mocks.coreHandler }))
+
 vi.mock("../api/amendment-read-repository.js", () => ({ createAmendmentReadRepository: mocks.amendmentRepository }))
+
 vi.mock("../api/amendment-read-routes.js", () => ({ createAmendmentReadApiHandler: mocks.amendmentHandler }))
+
 vi.mock("../api/bill-detail-read-repository.js", () => ({
   createBillDetailReadRepository: mocks.billDetailRepository
 }))
+
 vi.mock("../api/bill-detail-read-routes.js", () => ({ createBillDetailReadApiHandler: mocks.billDetailHandler }))
+
 vi.mock("../api/bill-related-read-routes.js", () => ({ createBillRelatedReadApiHandler: mocks.billRelatedHandler }))
+
 vi.mock("../api/bill-text-read-routes.js", () => ({ createBillTextReadApiHandler: mocks.billTextHandler }))
+
 vi.mock("../api/bill-timeline-read-routes.js", () => ({
   createBillTimelineReadApiHandler: mocks.billTimelineHandler
 }))
+
 vi.mock("../../legislation/persistence/queries/bill-timeline-read.js", () => ({
   listBillTimeline: mocks.timelineRead
 }))
+
 vi.mock("../api/change-feed-routes.js", () => ({ createChangeFeedApiHandler: mocks.changeFeedHandler }))
+
 vi.mock("../api/document-read-routes.js", () => ({ createDocumentReadApiHandler: mocks.documentHandler }))
+
 vi.mock("../api/vote-read-repository.js", () => ({ createVoteReadRepository: mocks.voteRepository }))
+
 vi.mock("../api/vote-read-routes.js", () => ({ createVoteReadApiHandler: mocks.voteHandler }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
@@ -86,10 +105,12 @@ describe("bill, amendment, and vote route handler", () => {
   it("composes only the nine handler families needed by the eighteen routes", async () => {
     mocks.execute.mockImplementation(async (request, handler) => {
       const url = new URL(request.url)
+
       const handled = await Reflect.apply(handler, undefined, [
         { method: request.method, url: `${url.pathname}${url.search}` },
         {}
       ])
+
       return new Response(JSON.stringify({ handled }))
     })
 
@@ -119,13 +140,17 @@ describe("bill, amendment, and vote route handler", () => {
     expect(mocks.timelineRead).toHaveBeenCalledWith({}, { billId: "bill:us:119:hr:1", limit: 5 })
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected the handler to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(9)
 
     const routes = [
@@ -148,6 +173,7 @@ describe("bill, amendment, and vote route handler", () => {
       ["GET", "/api/votes/vote-1"],
       ["GET", "/api/votes/vote-1/positions"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -170,6 +196,7 @@ describe("bill, amendment, and vote route handler", () => {
       ["GET", "/api/amendments/%62atch"],
       ["DELETE", "/api/bills/bill-1"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       const response = await handleBillAmendmentVoteRequest(new Request(`https://api.example.test${url}`, { method }))
@@ -181,6 +208,7 @@ describe("bill, amendment, and vote route handler", () => {
       ["GET", "/api/bills/%ZZ"],
       ["GET", "/api/votes/%ZZ"]
     ] as const
+
     for (const [method, url] of malformedEncodedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -208,5 +236,6 @@ async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: 
   const results = await Promise.all(
     handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
   )
+
   return results.filter(Boolean).length
 }

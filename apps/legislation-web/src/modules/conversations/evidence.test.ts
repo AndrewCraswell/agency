@@ -25,8 +25,10 @@ describe("conversation evidence", () => {
   it("bounds display titles without losing exact source identity or mutating attribution", () => {
     const first = { id: "bill:us:119:hr:1", title: "Exact title ".repeat(20000) + "A", text: "Retained provision." }
     const second = { ...first, title: first.title.slice(0, -1) + "B" }
+
     const project = (value: unknown) =>
       projectResearchEvidence(value, (identity) => createHash("sha256").update(identity).digest("hex"))[0]!
+
     const evidence = project(first)
     expect(evidence.title).toHaveLength(1000)
     expect(evidence.title.endsWith("…")).toBe(true)
@@ -103,6 +105,7 @@ describe("conversation evidence", () => {
       sourceUrl: "https://example.org/source.xml",
       readableUrl: "https://example.org/exact-version.pdf"
     })
+
     expect(evidenceSourceUrl(evidence)).toBe(evidence.readableUrl)
     expect(formatEvidenceCitation(evidence)).toContain("https://example.org/source.xml")
     expect(
@@ -139,6 +142,7 @@ describe("conversation evidence", () => {
       sourceUrl: null,
       content: { state: "unavailable" }
     })
+
     expect(formatEvidenceCitation(evidence)).toBe("Unavailable source")
   })
 
@@ -162,6 +166,7 @@ describe("conversation evidence", () => {
       claims: [{ id: "claim-1", text: "An interpretation", citationIds: ["source-1"] }],
       citations: [citation]
     }
+
     expect(citedAnswerSchema.safeParse(answer).success).toBe(true)
     expect(citedAnswerSchema.safeParse({ ...answer, citations: [] }).success).toBe(false)
     expect(citedAnswerSchema.safeParse({ ...answer, citations: [citation, citation] }).success).toBe(false)
@@ -196,6 +201,7 @@ const document = {
   text: null,
   snippet: null
 }
+
 const section = {
   id: "section:one",
   documentId: document.id,
@@ -204,6 +210,7 @@ const section = {
   text: "The exact retained passage.\nSecond paragraph.",
   snippet: null
 }
+
 const bill = {
   id: document.billId,
   identifier: "HR 1",
@@ -259,6 +266,7 @@ describe("research evidence identity", () => {
         ]
       }))
     }).filter((item) => item.content.state === "available")
+
     expect(result.map((item) => item.title)).toEqual([
       "HR 1 (119th Congress): Synthetic Legislative Data Access Act",
       "HR 1 (119th Congress): Synthetic Legislative Data Access Act",
@@ -285,6 +293,7 @@ describe("research evidence identity", () => {
       identifier: "AB 1",
       sessionId: "session:ca:20232024"
     }
+
     const version = project({ ...document, billId: stateBill.id, bill: stateBill })[0]!
     expect(version.title).toBe("AB 1 (2023-2024): Synthetic Legislative Data Access Act")
     const analysis = project({ ...document, bill, classification: "analysis", title: "Committee analysis" })[0]!
@@ -305,11 +314,13 @@ describe("research evidence identity", () => {
       expect(source.billIdentity).toBeUndefined()
       expect(source.title).toBe(document.title)
     }
+
     const source = project({
       bill,
       document: { ...document, billId: "bill:us:119:s:2" },
       sections: [section]
     }).find((item) => item.content.state === "available")!
+
     expect(source.billIdentity).toBeUndefined()
     expect(source.title).toBe(document.title)
   })
@@ -337,7 +348,9 @@ describe("research evidence identity", () => {
       actionAt: null,
       sourceUrl: "https://leginfo.legislature.ca.gov/faces/billHistoryClient.xhtml?bill_id=202320240AB2652"
     }
+
     const detail = project({ actions: [action], latestAction: action })
+
     const timeline = project({
       billId: action.billId,
       events: [
@@ -350,6 +363,7 @@ describe("research evidence identity", () => {
         }
       ]
     })
+
     expect(detail).toHaveLength(1)
     expect(detail[0]).toMatchObject({
       recordId: action.id,
@@ -374,10 +388,12 @@ describe("research evidence identity", () => {
       actionDate: "2025-01-03",
       sourceUrl: null
     }
+
     const result = project({
       document: { ...document, text: "Document body is not an action quotation." },
       actions: [action]
     })
+
     expect(result.find((source) => source.title === action.description)).toMatchObject({
       sourceUrl: null,
       locator: "2025-01-03",
@@ -446,9 +462,11 @@ describe("research evidence identity", () => {
 
   it("keeps passages, unlabeled sections, source locators, and record types distinct", () => {
     const original = { ...section, ...document, id: section.id, text: section.text }
+
     for (const change of [{ id: "section:two" }, { passageId: "passage:two" }]) {
       expect(project([original, { ...original, ...change }])).toHaveLength(2)
     }
+
     expect(
       project({
         document,
@@ -504,6 +522,7 @@ describe("research evidence identity", () => {
       nextTextOffset: 10000,
       totalCharacters: 30000
     })[0]
+
     const second = project({
       ...document,
       text: "Repeated text",
@@ -511,6 +530,7 @@ describe("research evidence identity", () => {
       nextTextOffset: 20000,
       totalCharacters: 30000
     })[0]
+
     expect(first?.id).not.toBe(second?.id)
     expect(first?.content).toEqual({
       state: "available",
@@ -529,10 +549,12 @@ describe("research evidence identity", () => {
 
   it("retains nullable document records and never inherits full document text for an empty section", () => {
     expect(project(document)[0]?.content).toEqual({ state: "not-collected" })
+
     const result = project({
       document: { ...document, text: "Full document body" },
       sections: [{ ...section, text: null }]
     })
+
     expect(result[1]?.content).toEqual({ state: "not-collected" })
     expect(project({ ...document, text: "x".repeat(20001) })[0]?.id).not.toBe(
       project({ ...document, text: "y".repeat(20001) })[0]?.id
@@ -565,6 +587,7 @@ describe("research evidence identity", () => {
       sections: [section],
       metadata: { heading: "Unrelated metadata", text: "Not a source" }
     })
+
     expect(result[1]).toMatchObject({ title: section.heading, sourceUrl: null })
     expect(result[1]?.versionLabel).toBeUndefined()
     expect(result).toHaveLength(2)
@@ -577,15 +600,18 @@ describe("research evidence identity", () => {
   it("retains safe fallback state and lets the resolver see all bounded sources without changing identity", () => {
     const readable = { ...document, id: "readable", sourceUrl: "https://www.govinfo.gov/text.pdf" }
     const contexts: EvidenceSourceContext[] = []
+
     const result = projectResearchEvidence(
       { documents: [document, readable] },
       createEvidenceId,
       (evidence, source, sources) => {
         contexts.push(source)
         expect(sources).toHaveLength(2)
+
         return { ...evidence, readableUrl: readable.sourceUrl }
       }
     )
+
     expect(contexts[0]).toMatchObject(document)
     expect(result[0]).toMatchObject({
       id: project(document)[0]?.id,
@@ -599,10 +625,13 @@ describe("research evidence identity", () => {
 
   it("keeps scanning source metadata beyond the evidence limit and skips embeddings and rendition traversal", () => {
     const documents = Array.from({ length: 45 }, (_value, index) => ({ ...document, id: `document:${index}` }))
+
     const result = projectResearchEvidence({ documents }, createEvidenceId, (evidence, _source, sources) => {
       expect(sources).toHaveLength(45)
+
       return evidence
     })
+
     expect(result).toHaveLength(40)
     expect(
       project({ ...document, embedding: [document], renditions: [{ ...document, id: "rendition" }] })

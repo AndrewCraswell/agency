@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { nextStateContentWork } from "./state-content-backlog.js"
 
 const empty = { due: "0", processing: "0", blocked: "0", retry_at: null, checked_at: "2026-09-19T02:00:00Z" }
+
 describe("state content backlog decisions", () => {
   it("drains only when no eligible, in-flight or blocked work remains", () => {
     expect(nextStateContentWork(empty)).toEqual({ kind: "drained" })

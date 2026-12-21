@@ -31,12 +31,15 @@ export async function processScraperBillCycle(
   const startedAt = dependencies.now()
   let state = await dependencies.inspect(database, request.store, request.planPath)
   let completedSteps = 0
+
   while (state.pending.length > 0 && completedSteps < maxBatches) {
     // Reserve a full ownership window. Never release a worker by racing its promise against an outer timeout.
     if (dependencies.now() - startedAt + scraperBillBatchOwnershipSeconds * 1000 > admissionBudgetSeconds * 1000) {
       return { reason: "time_budget" as const, completedSteps, state }
     }
+
     const selected = state.pending.slice(0, Math.min(concurrency, maxBatches - completedSteps))
+
     const outcomes = await Promise.allSettled(
       selected.map(async (batch) => {
         const step = await dependencies.resume(database, {
@@ -44,18 +47,24 @@ export async function processScraperBillCycle(
           batchId: batch.id,
           runId: dependencies.createRunId()
         })
+
         await onProgress?.(step)
+
         return step
       })
     )
+
     // Drain every admitted worker before surfacing failures; never start a replacement wave after any failure.
     const failure = outcomes.find((outcome) => outcome.status === "rejected")
+
     if (failure?.status === "rejected") {
       throw failure.reason
     }
+
     completedSteps += outcomes.length
     state = await dependencies.inspect(database, request.store, request.planPath)
   }
+
   return {
     reason: state.pending.length === 0 ? ("cycle_promoted" as const) : ("batch_limit" as const),
     completedSteps,

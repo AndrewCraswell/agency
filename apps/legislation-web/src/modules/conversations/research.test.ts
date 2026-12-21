@@ -28,17 +28,23 @@ const { lookupMock, applicationQueryService, runtimeRun, analyticsObserve } = vi
     async (_name, _metadata, operation) => operation()
   )
 }))
+
 vi.mock("node:dns/promises", () => ({ lookup: lookupMock }))
+
 vi.mock("../legislation/runtime/runtime", () => ({
   getNextLegislationApplication: () => ({ queryService: applicationQueryService() })
 }))
+
 vi.mock("../search/research-runtime", () => ({ getResearchRuntime: () => ({ run: runtimeRun }) }))
+
 vi.mock("../legislation/analytics-telemetry", () => ({
   createAnalyticsTelemetry: () => ({ observe: analyticsObserve })
 }))
+
 vi.mock("@langfuse/tracing", () => ({
   propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation()
 }))
+
 const webEnvironment: NodeJS.ProcessEnv = {
   NODE_ENV: "development",
   FIRECRAWL_API_KEY: "fixture-secret",
@@ -61,13 +67,17 @@ function webTools(signal = new AbortController().signal, canResearch = () => tru
 
 async function callWebTool(name: string, input: unknown, tools = webTools(), toolCallId: string = crypto.randomUUID()) {
   const definition = (await tools)[name]
+
   if (definition?.type !== "dynamic" || !definition.execute) {
     throw new Error("Missing tool")
   }
+
   const execute = dynamicTool(definition).execute
+
   if (!execute) {
     throw new Error("Missing tool execution")
   }
+
   return execute(input, { toolCallId, messages: [], context: {} })
 }
 
@@ -100,6 +110,7 @@ it("returns web search citations without presenting snippets as collected text",
       }
     })
   )
+
   vi.stubGlobal("fetch", fetchMock)
   const result = await callWebTool("search_web", { query: "public policy" })
   expect(result).toMatchObject({
@@ -152,6 +163,7 @@ it("retries an empty tag selection on the same public page without discarding av
     .mockResolvedValueOnce(
       Response.json({ success: true, data: { markdown: "Official bill text", metadata: { statusCode: 200 } } })
     )
+
   vi.stubGlobal("fetch", fetchMock)
   const result = await callWebTool("read_web_page", { url: "https://example.org/bill", includeTags: ["main"] })
   expect(result).toMatchObject({
@@ -169,6 +181,7 @@ it("does not turn a genuinely empty page into evidence or retry it indefinitely"
   const fetchMock = vi.fn<typeof fetch>(async () =>
     Response.json({ success: true, data: { markdown: "  ", metadata: {} } })
   )
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(
     callWebTool("read_web_page", { url: "https://example.org/bill", includeTags: ["main"] })
@@ -249,6 +262,7 @@ it.each([
         data: { markdown: "Error page, not evidence", metadata: { statusCode, error: "Publisher error" } }
       })
     )
+
     vi.stubGlobal("fetch", fetchMock)
     await expect(
       callWebTool("read_web_page", { url: "https://example.org/bill", includeTags: ["main"] })
@@ -259,10 +273,13 @@ it.each([
 
 it("cancels in-flight web calls and discards late responses", async () => {
   const controller = new AbortController()
+
   const fetchMock = vi.fn<typeof fetch>(async () => {
     controller.abort()
+
     return Response.json({ success: true, data: { web: [] } })
   })
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(callWebTool("search_web", { query: "policy" }, webTools(controller.signal))).rejects.toMatchObject({
     code: "interrupted"
@@ -327,17 +344,21 @@ it("rejects malformed and oversized web responses", async () => {
 
 it("uses separate configured search and read deadlines with the existing defaults", async () => {
   const timeout = vi.spyOn(AbortSignal, "timeout")
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ success: true, data: { web: [] } }))
     .mockResolvedValueOnce(Response.json({ success: true, data: { markdown: "Text", metadata: {} } }))
     .mockResolvedValueOnce(Response.json({ success: true, data: { web: [] } }))
+
   vi.stubGlobal("fetch", fetchMock)
+
   const tools = webTools(undefined, undefined, {
     ...webEnvironment,
     FIRECRAWL_SEARCH_TIMEOUT_MS: "45000",
     FIRECRAWL_READ_TIMEOUT_MS: "90000"
   })
+
   await callWebTool("search_web", { query: "policy" }, tools)
   await callWebTool("read_web_page", { url: "https://example.org" }, tools)
   await callWebTool("search_web", { query: "policy" })
@@ -349,10 +370,12 @@ it("uses separate configured search and read deadlines with the existing default
 
 it.each([408, 429, 500, 502, 503, 504])("recovers a transient web HTTP %s response", async (status) => {
   const timeout = vi.spyOn(AbortSignal, "timeout")
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(new Response("private provider detail", { status }))
     .mockResolvedValueOnce(Response.json({ success: true, data: { web: [] } }))
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(callWebTool("search_web", { query: "policy" })).resolves.toMatchObject({ data: { items: [] } })
   expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -385,10 +408,12 @@ it("recovers a known socket failure but does not retry arbitrary exceptions", as
   const failure = new TypeError("fetch failed", {
     cause: Object.assign(new Error("socket reset"), { code: "ECONNRESET" })
   })
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockRejectedValueOnce(failure)
     .mockResolvedValueOnce(Response.json({ success: true, data: { web: [] } }))
+
   vi.stubGlobal("fetch", fetchMock)
   await callWebTool("search_web", { query: "policy" })
   expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -399,10 +424,13 @@ it("recovers a known socket failure but does not retry arbitrary exceptions", as
 
 it("stops during web retry backoff without making another request", async () => {
   const controller = new AbortController()
+
   const fetchMock = vi.fn<typeof fetch>(async () => {
     setTimeout(() => controller.abort(), 20)
+
     return new Response("busy", { status: 503 })
   })
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(callWebTool("search_web", { query: "policy" }, webTools(controller.signal))).rejects.toMatchObject({
     code: "interrupted"
@@ -414,6 +442,7 @@ it("cancels a stalled response body when the operation deadline expires", async 
   const deadline = new AbortController()
   vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal)
   const cancel = vi.fn<() => void>()
+
   const fetchMock = vi.fn<typeof fetch>(
     async () =>
       new Response(
@@ -425,6 +454,7 @@ it("cancels a stalled response body when the operation deadline expires", async 
         })
       )
   )
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(callWebTool("search_web", { query: "policy" })).rejects.toMatchObject({ code: "timeout" })
   expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -436,6 +466,7 @@ it("applies the read deadline to DNS validation before any provider request", as
   vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal)
   lookupMock.mockImplementationOnce(async () => {
     setTimeout(() => deadline.abort(new DOMException("deadline", "TimeoutError")), 20)
+
     return await new Promise<LookupAddress[]>(() => undefined)
   })
   const fetchMock = vi.fn<typeof fetch>()
@@ -446,6 +477,7 @@ it("applies the read deadline to DNS validation before any provider request", as
 
 it("cancels oversized streamed bodies without parsing partial JSON or retrying", async () => {
   const cancel = vi.fn<() => void>()
+
   const fetchMock = vi.fn<typeof fetch>(
     async () =>
       new Response(
@@ -458,6 +490,7 @@ it("cancels oversized streamed bodies without parsing partial JSON or retrying",
         })
       )
   )
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(
     callWebTool("read_web_page", {
@@ -474,11 +507,14 @@ it.each(["malformed", "oversized", "schema"])("does not retry a %s response", as
     if (kind === "malformed") {
       return new Response("not JSON")
     }
+
     if (kind === "oversized") {
       return new Response("x".repeat(1_000_001))
     }
+
     return Response.json({ success: true, data: {} })
   })
+
   vi.stubGlobal("fetch", fetchMock)
   await expect(callWebTool("search_web", { query: "policy" })).rejects.toMatchObject({
     code: kind === "oversized" ? "result_limit" : "invalid_response"
@@ -490,12 +526,15 @@ it("requests provider-supported selected content and marks its coverage incomple
   const fetchMock = vi.fn<typeof fetch>(async () =>
     Response.json({ success: true, data: { markdown: "Selected text", metadata: {} } })
   )
+
   vi.stubGlobal("fetch", fetchMock)
+
   const result = await callWebTool("read_web_page", {
     url: "https://example.org/large",
     includeTags: ["article"],
     maxPdfPages: 1
   })
+
   expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
     formats: ["markdown"],
     onlyMainContent: true,
@@ -530,9 +569,11 @@ it("allows web research beyond 24 calls while preserving the clarification gate"
     )
   ).rejects.toMatchObject({ code: "interrupted" })
   const tools = webTools()
+
   for (let index = 0; index < 30; index++) {
     await callWebTool("search_web", { query: "policy" }, tools)
   }
+
   expect(fetchMock).toHaveBeenCalledTimes(30)
 })
 
@@ -541,6 +582,7 @@ it("preserves web provenance without treating search snippets as collected page 
     { origin: "web", title: "Public source", sourceUrl: "https://example.org", snippet: "Search excerpt" },
     () => "web-source"
   )
+
   expect(evidence[0]).toMatchObject({ origin: "web", content: { state: "not-collected" } })
 })
 
@@ -555,6 +597,7 @@ it.each([
 
 it("passes copy-ready evidence citations through the actual SDK tool-result boundary", async () => {
   const evidenceId = "11111111-1111-4111-8111-111111111111"
+
   const output = {
     data: { id: "bill:ca:20232024:ab:2652" },
     presentationOptions: [
@@ -577,13 +620,16 @@ it("passes copy-ready evidence citations through the actual SDK tool-result boun
     ],
     resultSet: { id: "f88cf4be-024e-407e-928a-0fd6a20e2e1d" }
   }
+
   const model = new MockLanguageModelV4({
     doStream: async ({ prompt }) => {
       const hasToolResult = prompt.some((message) => message.role === "tool")
+
       return {
         stream: new ReadableStream({
           start(controller) {
             controller.enqueue({ type: "stream-start", warnings: [] })
+
             if (hasToolResult) {
               controller.enqueue({ type: "text-start", id: "answer" })
               controller.enqueue({
@@ -595,6 +641,7 @@ it("passes copy-ready evidence citations through the actual SDK tool-result boun
             } else {
               controller.enqueue({ type: "tool-call", toolCallId: "read-bill", toolName: "get_bill", input: "{}" })
             }
+
             controller.enqueue({
               type: "finish",
               finishReason: { unified: hasToolResult ? "stop" : "tool-calls", raw: "stop" },
@@ -609,6 +656,7 @@ it("passes copy-ready evidence citations through the actual SDK tool-result boun
       }
     }
   })
+
   const result = streamText({
     model,
     messages: [{ role: "user", content: "Read the bill." }],
@@ -621,13 +669,17 @@ it("passes copy-ready evidence citations through the actual SDK tool-result boun
     },
     stopWhen: isStepCount(2)
   })
+
   const toolOutputs: unknown[] = []
+
   for await (const chunk of result.stream) {
     expect(chunk.type).not.toBe("error")
+
     if (chunk.type === "tool-result") {
       toolOutputs.push(chunk.output)
     }
   }
+
   expect(toolOutputs).toEqual([output])
   const prompt = JSON.stringify(model.doStreamCalls[1]?.prompt)
   expect(prompt).toContain(`#citation-${evidenceId}`)
@@ -642,6 +694,7 @@ it("passes copy-ready evidence citations through the actual SDK tool-result boun
 it("keeps opaque citation targets independent of result order and short reference numbers", () => {
   const firstId = "11111111-1111-4111-8111-111111111111"
   const secondId = "22222222-2222-4222-8222-222222222222"
+
   const evidence = [
     {
       id: firstId,
@@ -660,6 +713,7 @@ it("keeps opaque citation targets independent of result order and short referenc
       content: { state: "not-collected" }
     }
   ]
+
   const schema = z.object({ evidence: z.array(z.object({ id: z.string(), citation: z.string() })) })
   const forward = schema.parse(JSON.parse(researchModelOutput({ output: { evidence } }).value))
   const reverse = schema.parse(JSON.parse(researchModelOutput({ output: { evidence: evidence.toReversed() } }).value))
@@ -695,6 +749,7 @@ it("supplies exact record mention links only for validated result snapshots", ()
     hasPrevious: false,
     warnings: []
   }
+
   const output = { evidence: [], resultSet }
   expect(JSON.parse(researchModelOutput({ output }).value).recordLinks).toEqual([
     {
@@ -724,6 +779,7 @@ it("exposes immutable evidence ids to the model without mutating browser snapsho
     sourceUrl: "https://publisher.example/bill",
     content: { state: "not-collected" }
   }
+
   const output = { data: { bill: { id: "bill:us:119:hr:1" } }, evidence: [evidence], resultSet: { id: "result-set" } }
   const model = researchModelOutput({ output })
   expect(model.type).toBe("text")
@@ -744,9 +800,11 @@ it("exposes immutable evidence ids to the model without mutating browser snapsho
   })
   expect(model.value).not.toContain("citationRef")
   expect(output.evidence[0]?.id).toBe("stable-evidence-identity")
+
   const presentation = createCitationPresentation("answer", "Claim [1](#citation-stable-evidence-identity).", [
     { ...evidence, origin: "canonical", content: { state: "not-collected" } }
   ])
+
   expect(presentation.missingReferences).toEqual([])
   expect(presentation.citations[0]?.evidence.id).toBe("stable-evidence-identity")
 })
@@ -774,6 +832,7 @@ it("preserves canonical search limits and cursor inputs", () => {
   const schema = modelInputSchema(
     z.object({ query: z.string(), limit: z.number().int().min(1).max(100).optional(), cursor: z.string().optional() })
   )
+
   expect(schema.parse({ query: "education", limit: null, cursor: null })).toEqual({ query: "education" })
   expect(schema.parse({ query: "education" })).toEqual({ query: "education" })
   expect(schema.safeParse({ limit: 25 }).success).toBe(false)
@@ -790,6 +849,7 @@ it("preserves canonical batch sizes and child limits", () => {
   const schema = modelInputSchema(
     z.object({ ids: z.array(z.string().startsWith("bill:")).max(25), childLimit: z.number().max(25).optional() })
   )
+
   expect(schema.parse({ ids: ["bill:1"], childLimit: null })).toEqual({ ids: ["bill:1"] })
   expect(schema.safeParse({ ids: Array.from({ length: 25 }, () => "bill:1"), childLimit: 25 }).success).toBe(true)
   expect(schema.safeParse({ ids: ["bill:1"], childLimit: 26 }).success).toBe(false)
@@ -803,13 +863,16 @@ it("executes model web calls that omit unused optional fields through SDK valida
       data: { markdown: "Official source text", metadata: { statusCode: 200 } }
     })
   )
+
   vi.stubGlobal("fetch", fetchMock)
+
   const model = new MockLanguageModelV4({
     doStream: async ({ prompt }) => ({
       stream: new ReadableStream({
         start(controller) {
           controller.enqueue({ type: "stream-start", warnings: [] })
           const hasResult = prompt.some((message) => message.role === "tool")
+
           if (hasResult) {
             controller.enqueue({ type: "text-start", id: "answer" })
             controller.enqueue({ type: "text-delta", id: "answer", delta: "The source was read." })
@@ -822,6 +885,7 @@ it("executes model web calls that omit unused optional fields through SDK valida
               input: JSON.stringify({ url: "https://example.org/bill", includeTags: ["main"] })
             })
           }
+
           controller.enqueue({
             type: "finish",
             finishReason: { unified: hasResult ? "stop" : "tool-calls", raw: "stop" },
@@ -835,20 +899,25 @@ it("executes model web calls that omit unused optional fields through SDK valida
       })
     })
   })
+
   const result = streamText({
     model,
     messages: [{ role: "user", content: "Read this public bill page." }],
     tools: await webTools(),
     stopWhen: isStepCount(2)
   })
+
   const outputs: unknown[] = []
+
   for await (const chunk of result.stream) {
     expect(chunk.type).not.toBe("tool-error")
     expect(chunk.type).not.toBe("error")
+
     if (chunk.type === "tool-result") {
       outputs.push(chunk.output)
     }
   }
+
   expect(fetchMock).toHaveBeenCalledOnce()
   expect(outputs).toEqual([
     expect.objectContaining({
@@ -867,6 +936,7 @@ it("retains normalization when model inputs use an object schema pipeline", () =
       .object({ query: z.string(), limit: z.number().optional(), cursor: z.string().optional() })
       .transform((input) => ({ ...input, limit: input.limit ?? 10 }))
   )
+
   expect(schema.parse({ query: "regulations", limit: null, cursor: null })).toEqual({
     query: "regulations",
     limit: 10
@@ -895,11 +965,13 @@ it("rejects unconfigured production research", async () => {
 
 // Public record IDs from campaign case 091; no retained conversation or telemetry payloads.
 const selectionBillId = "bill:us:119:hr:9619"
+
 const selectionDocument = {
   id: `${selectionBillId}:document:51af43854225cf7d760326df`,
   billId: selectionBillId,
   versionCode: "ih"
 }
+
 const alteredDocumentId = `${selectionBillId}:document:51af43854225cf7d760760df`
 const selectionInput = { id: selectionBillId, documentId: selectionDocument.id, versionCode: "ih", limit: 50 }
 
@@ -917,6 +989,7 @@ function selectionTools(
   const unexpected = async () => {
     throw new Error("Unexpected query-service call in selection fixture")
   }
+
   const service: LegislationQueryApi = {
     compareBillVersions: unexpected,
     findRelatedBills: unexpected,
@@ -944,8 +1017,10 @@ function selectionTools(
     searchVotes: unexpected,
     ...overrides
   }
+
   const record = vi.fn<(observation: ResearchObservation) => void>()
   const report = vi.fn<() => void>()
+
   return {
     record,
     report,
@@ -972,6 +1047,7 @@ it("dispatches first-call and undiscovered explicit document IDs unchanged and r
     sections: [],
     nextCursor: null
   }))
+
   const fixture = selectionTools({ getBillText })
   await callWebTool("get_bill_text", selectionInput, fixture.tools)
   await callWebTool("get_bill", { id: selectionBillId }, fixture.tools)
@@ -992,8 +1068,10 @@ it("keeps a mutated document read as a reported failure and offers exact choices
     if (documentId !== selectionDocument.id) {
       throw new LegislationError("not_found", "Document was not found")
     }
+
     return { document: selectionDocument, sections: [], nextCursor: null }
   })
+
   const fixture = selectionTools({ getBillText })
   await callWebTool("get_bill", { id: selectionBillId }, fixture.tools)
   const altered = { ...selectionInput, documentId: alteredDocumentId }
@@ -1034,14 +1112,17 @@ it("preserves exact document selectors across collection, section, comparison an
   const getDocumentSections = vi.fn<NonNullable<LegislationQueryApi["getDocumentSections"]>>(async () => ({
     items: []
   }))
+
   const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
     items: []
   }))
+
   const compareBillVersions = vi.fn<LegislationQueryApi["compareBillVersions"]>(async () => ({ sections: [] }))
   const searchBillText = vi.fn<LegislationQueryApi["searchBillText"]>(async () => ({ items: [] }))
   const fixture = selectionTools({ getDocumentSections, readRecordCollection, compareBillVersions, searchBillText })
   await callWebTool("get_bill", { id: selectionBillId }, fixture.tools)
   const sectionInput = { documentId: selectionDocument.id, limit: 10 }
+
   const collectionInput = {
     collection: "document-sections",
     recordId: selectionDocument.id,
@@ -1049,11 +1130,13 @@ it("preserves exact document selectors across collection, section, comparison an
     textOffset: 10000,
     limit: 1
   }
+
   const comparisonInput = {
     billId: selectionBillId,
     documentIds: [selectionDocument.id, `${selectionBillId}:document:explicit-second-version`],
     limit: 10
   }
+
   await callWebTool("get_document_sections", sectionInput, fixture.tools)
   await callWebTool("read_record_collection", collectionInput, fixture.tools)
   await callWebTool("compare_bill_versions", comparisonInput, fixture.tools)
@@ -1078,6 +1161,7 @@ it("reports an oversized full-document comparison with actionable section-level 
   const compareBillVersions = vi.fn<LegislationQueryApi["compareBillVersions"]>(async () => {
     throw new LegislationError("payload_too_large", "The line comparison exceeds the edit-distance or time limit.")
   })
+
   const fixture = selectionTools({ compareBillVersions })
   await expect(
     callWebTool(
@@ -1101,6 +1185,7 @@ it("passes the exact returned continuation through core and rejects mutation or 
     sections: [],
     nextCursor: cursor ? null : "upstream-offset-50"
   }))
+
   const fixture = selectionTools({ getBillText })
   const first = await callWebTool("get_bill_text", selectionInput, fixture.tools)
   const cursor = z.object({ data: z.object({ nextCursor: z.string() }) }).parse(first).data.nextCursor
@@ -1127,12 +1212,15 @@ it("uses canonical schema defaults when validating continuation filters", async 
     items: [],
     nextCursor: "next-search-page"
   }))
+
   const fixture = selectionTools({ searchBillText })
+
   const searchInput = {
     query: "school procurement",
     sessionIds: ["session:us:119"],
     jurisdictionIds: ["jurisdiction:us"]
   }
+
   const first = await callWebTool("search_bill_text", searchInput, fixture.tools)
   const cursor = z.object({ data: z.object({ nextCursor: z.string() }) }).parse(first).data.nextCursor
   await callWebTool("search_bill_text", { ...searchInput, cursor }, fixture.tools)
@@ -1157,18 +1245,21 @@ it("keeps selection validation beyond 24 calls and permits valid research after 
     sections: [],
     nextCursor: null
   }))
+
   const fixture = selectionTools({ getBillText })
   const input = { ...selectionInput, cursor: "invented" }
   await expect(callWebTool("get_bill_text", input, fixture.tools)).rejects.toMatchObject({
     code: "invalid_cursor",
     recovery: { action: "restart" }
   })
+
   for (let index = 1; index < 30; index++) {
     await expect(callWebTool("get_bill_text", input, fixture.tools)).rejects.toMatchObject({
       code: "invalid_cursor",
       recovery: { action: "answer" }
     })
   }
+
   expect(getBillText).not.toHaveBeenCalled()
   expect(fixture.report).toHaveBeenCalledTimes(30)
   await callWebTool("get_bill_text", selectionInput, fixture.tools)
@@ -1180,33 +1271,42 @@ it("delivers exact recovery to the SDK model and preserves answer synthesis afte
     if (documentId !== selectionDocument.id) {
       throw new LegislationError("not_found", "Document was not found")
     }
+
     return {
       document: selectionDocument,
       sections: [{ id: "section:definitions", documentId, heading: "Definitions", text: "SEC. 2. DEFINITIONS." }],
       nextCursor: "more-sections"
     }
   })
+
   const fixture = selectionTools({ getBillText })
+
   const scriptedCalls = [
     { name: "get_bill", input: { id: selectionBillId, childLimit: null, cursor: null } },
     { name: "get_bill_text", input: { ...selectionInput, documentId: alteredDocumentId, cursor: null } },
     { name: "get_bill_text", input: { ...selectionInput, cursor: null } }
   ]
+
   const answer =
     "Research is incomplete: the read failed, and a definitions heading does not establish whether duties are absent."
+
   let generations = 0
+
   const model = new MockLanguageModelV4({
     doStream: async () => {
       const call = scriptedCalls[generations] ?? {
         name: "get_bill_text",
         input: { ...selectionInput, cursor: "invented" }
       }
+
       generations++
       const isSynthesis = generations > 12
+
       return {
         stream: new ReadableStream({
           start(controller) {
             controller.enqueue({ type: "stream-start", warnings: [] })
+
             if (isSynthesis) {
               controller.enqueue({ type: "text-start", id: "answer" })
               controller.enqueue({ type: "text-delta", id: "answer", delta: answer })
@@ -1219,6 +1319,7 @@ it("delivers exact recovery to the SDK model and preserves answer synthesis afte
                 input: JSON.stringify(call.input)
               })
             }
+
             controller.enqueue({
               type: "finish",
               finishReason: { unified: isSynthesis ? "stop" : "tool-calls", raw: isSynthesis ? "stop" : "tool_calls" },
@@ -1233,6 +1334,7 @@ it("delivers exact recovery to the SDK model and preserves answer synthesis afte
       }
     }
   })
+
   const result = runResearchAgent({
     sessionId: "selection-regression",
     model,
@@ -1241,17 +1343,22 @@ it("delivers exact recovery to the SDK model and preserves answer synthesis afte
     tools: await fixture.tools,
     signal: new AbortController().signal
   })
+
   let text = ""
+
   for await (const chunk of result.stream) {
     expect(chunk.type).not.toBe("error")
+
     if (chunk.type === "text-delta") {
       text += chunk.text
     }
   }
+
   const errorResults = model.doStreamCalls[2]?.prompt
     .filter((message) => message.role === "tool")
     .flatMap((message) => message.content)
     .filter((content) => content.type === "tool-result" && content.output.type === "error-text")
+
   expect(errorResults).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -1294,11 +1401,13 @@ it("pages search results that overflow after enrichment without dropping evidenc
     sourceUrl: `https://www.congress.gov/bill/119th-congress/house-bill/9619/text?section=${index}`,
     text: "Patient cost sharing and rebate pass through. ".repeat(650)
   }))
+
   const searchBillText = vi.fn<LegislationQueryApi["searchBillText"]>(async (input) => ({
     items: items.slice(0, input.limit ?? items.length),
     nextCursor: "unread-page",
     truncated: true
   }))
+
   const onContents = vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
   const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
   const fixture = selectionTools({ searchBillText }, { onContents, onMeasurement })
@@ -1306,10 +1415,12 @@ it("pages search results that overflow after enrichment without dropping evidenc
     Buffer.byteLength(JSON.stringify({ data: { items, nextCursor: "unread-page", truncated: true } }))
   ).toBeLessThan(researchResultByteLimit)
   const output = await callWebTool("search_bill_text", broadTextInput, fixture.tools)
+
   const pageSchema = z.object({
     data: z.object({ items: z.array(z.unknown()), nextCursor: z.string(), truncated: z.boolean() }),
     evidence: z.array(z.object({ content: z.object({ state: z.string() }) }))
   })
+
   const first = pageSchema.parse(output)
   expect(first.data.items.length).toBeGreaterThan(0)
   expect(first.data.items.length).toBeLessThan(items.length)
@@ -1343,6 +1454,7 @@ it("pages search results that overflow after enrichment without dropping evidenc
   const collected = [...first.data.items]
   let cursor = first.data.nextCursor
   let pages = 1
+
   while (collected.length < items.length) {
     const output = await callWebTool("search_bill_text", { ...broadTextInput, cursor }, fixture.tools)
     const next = pageSchema.parse(output)
@@ -1351,6 +1463,7 @@ it("pages search results that overflow after enrichment without dropping evidenc
     cursor = next.data.nextCursor
     expect(++pages).toBeLessThanOrEqual(items.length)
   }
+
   expect(collected).toEqual(items)
   expect(searchBillText).toHaveBeenCalledTimes(pages)
   expect(fixture.report).not.toHaveBeenCalled()
@@ -1365,6 +1478,7 @@ it.each(
   "delivers every $name record from $bytes raw bytes through the model serializer",
   async ({ name, collection, textKey, id, bytes }) => {
     vi.spyOn(resultStore, "persist").mockResolvedValue(undefined)
+
     const records = Array.from({ length: name === "get_bill_timeline" ? 100 : 5 }, (_, index) => ({
       id: `section:${index}`,
       title: `Source passage ${index}`,
@@ -1375,6 +1489,7 @@ it.each(
       sourceUrl: `https://example.gov/report#${index}`,
       [textKey]: textKey === "sourceUrl" ? `https://example.gov/report#${index}` : ""
     }))
+
     const metadata =
       name === "get_bill_timeline"
         ? { billId: id, warnings: [] }
@@ -1383,14 +1498,18 @@ it.each(
             links: [],
             linksTruncated: false
           }
+
     const data = { ...metadata, [collection]: records, truncated: false }
     const padding = Math.floor((bytes - Buffer.byteLength(JSON.stringify({ data }))) / records.length)
+
     for (const record of records) {
       record[textKey] = `${record[textKey]}${"x".repeat(padding)}`
     }
+
     expect(Buffer.byteLength(JSON.stringify({ data }))).toBeGreaterThanOrEqual(bytes - records.length)
     expect(Buffer.byteLength(JSON.stringify({ data }))).toBeLessThanOrEqual(bytes)
     const read = vi.fn<LegislationQueryApi["getBillTimeline"]>(async () => data)
+
     const fixture = selectionTools(
       { getBillTimeline: read, getSupportingMaterial: read },
       {
@@ -1399,9 +1518,11 @@ it.each(
         onContents: vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
       }
     )
+
     const collected: unknown[] = []
     let cursor: string | undefined
     let pages = 0
+
     do {
       const output = await callWebTool(name, { id, limit: records.length, cursor }, fixture.tools)
       const page = z.object({ data: z.record(z.string(), z.json()), evidence: z.array(z.unknown()) }).parse(output)
@@ -1414,6 +1535,7 @@ it.each(
       cursor = z.string().optional().parse(page.data.nextCursor)
       expect(++pages).toBeLessThanOrEqual(records.length)
     } while (cursor)
+
     expect(pages).toBeGreaterThan(1)
     expect(collected).toEqual(records)
     expect(read).toHaveBeenCalledTimes(pages)
@@ -1445,24 +1567,30 @@ it.each(
   async ({ name, root, key, collection, id, bytes }) => {
     vi.spyOn(resultStore, "persist").mockResolvedValue(undefined)
     const identity = { id, name: "Source record", title: "Source record", sourceUrl: "https://example.gov/record" }
+
     const records = Array.from({ length: 5 }, (_, index) => ({
       id: `record:${index}`,
       title: `Relationship ${index}`,
       sourceUrl: `https://example.gov/record#${index}`,
       text: ""
     }))
+
     const data = { [root]: identity, [key]: records, truncated: false }
     const padding = Math.floor((bytes - Buffer.byteLength(JSON.stringify({ data }))) / records.length)
+
     for (const record of records) {
       record.text = "x".repeat(padding)
     }
+
     expect(Buffer.byteLength(JSON.stringify({ data }))).toBeGreaterThanOrEqual(bytes - records.length)
     expect(Buffer.byteLength(JSON.stringify({ data }))).toBeLessThanOrEqual(bytes)
     const read = vi.fn<LegislationQueryApi["getOrganization"]>(async () => data)
+
     const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
       items: records,
       truncated: false
     }))
+
     const fixture = selectionTools(
       { getOrganization: read, getEvent: read, getSupportingMaterial: read, readRecordCollection },
       {
@@ -1471,7 +1599,9 @@ it.each(
         onContents: vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
       }
     )
+
     const output = await callWebTool(name, { id }, fixture.tools)
+
     const preview = z
       .object({
         data: z.record(z.string(), z.json()),
@@ -1479,6 +1609,7 @@ it.each(
         evidence: z.array(z.unknown())
       })
       .parse(output)
+
     expect(preview.data[root]).toEqual(identity)
     expect(preview.data.truncated).toBe(true)
     expect(z.array(z.json()).parse(preview.data[key]).length).toBeLessThan(records.length)
@@ -1491,26 +1622,34 @@ it.each(
     })
     expect(read).toHaveBeenCalledOnce()
     expect(readRecordCollection).not.toHaveBeenCalled()
+
     const handoff = z
       .record(z.string(), z.object({ tool: z.string(), input: z.record(z.string(), z.unknown()) }))
       .parse(preview.data.continuations)[key]
+
     expect(handoff).toEqual({ tool: "read_record_collection", input: { collection, recordId: id } })
+
     if (!handoff) {
       throw new Error("Missing collection handoff")
     }
+
     const collected: unknown[] = []
     let cursor: string | undefined
     let pages = 0
+
     do {
       const output = await callWebTool(handoff.tool, { ...handoff.input, cursor }, fixture.tools)
       expect(Buffer.byteLength(researchModelOutput({ output }).value)).toBeLessThanOrEqual(researchResultByteLimit)
+
       const page = z
         .object({ data: z.object({ items: z.array(z.json()), nextCursor: z.string().optional() }) })
         .parse(output)
+
       collected.push(...page.data.items)
       cursor = page.data.nextCursor
       expect(++pages).toBeLessThanOrEqual(records.length)
     } while (cursor)
+
     expect(collected).toEqual(records)
     expect(readRecordCollection).toHaveBeenCalledTimes(pages)
     expect(fixture.report).not.toHaveBeenCalled()
@@ -1525,6 +1664,7 @@ it.each([
   const read = vi.fn<LegislationQueryApi["getOrganization"]>(async () => ({
     [root]: { id, description: "x".repeat(researchResultByteLimit) }
   }))
+
   const onContents = vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
   const fixture = selectionTools({ getOrganization: read, getEvent: read, getSupportingMaterial: read }, { onContents })
   const result = await readFragmentedTool(name, { id }, fixture.tools)
@@ -1538,6 +1678,7 @@ it.each([178500, 320000])(
   "delivers a bounded person preview and complete collection reads from %i raw bytes",
   async (bytes) => {
     vi.spyOn(resultStore, "persist").mockResolvedValue(undefined)
+
     const person = {
       id: "person:congress:m001111",
       name: "Patty Murray",
@@ -1545,18 +1686,22 @@ it.each([178500, 320000])(
       party: "Democratic",
       isActive: true
     }
+
     const terms = Array.from({ length: 10 }, (_, index) => ({
       id: `term:${index}`,
       officeTitle: "Senator",
       sourceUrl: person.sourceUrl
     }))
+
     const memberships = Array.from({ length: 10 }, (_, index) => ({
       membership: { id: `membership:${index}`, sourceUrl: person.sourceUrl },
       organization: { id: `organization:congress:${index}`, name: `Committee ${index}`, description: "" }
     }))
+
     const sponsoredBills = Array.from({ length: 10 }, (_, index) => ({
       bill: { id: `bill:us:119:s:${index + 1}`, title: `Bill ${index}`, sourceUrl: person.sourceUrl }
     }))
+
     const data = {
       person,
       terms,
@@ -1565,27 +1710,35 @@ it.each([178500, 320000])(
       sponsoredBills: { items: sponsoredBills, truncated: false },
       truncated: false
     }
+
     const padding = Math.floor((bytes - Buffer.byteLength(JSON.stringify({ data }))) / memberships.length)
+
     for (const membership of memberships) {
       membership.organization.description = "x".repeat(padding)
     }
+
     const rawBytes = Buffer.byteLength(JSON.stringify({ data }))
     expect(rawBytes).toBeGreaterThanOrEqual(bytes - memberships.length)
     expect(rawBytes).toBeLessThanOrEqual(bytes)
     const getPerson = vi.fn<LegislationQueryApi["getPerson"]>(async () => data)
+
     const getMemberships = vi.fn<NonNullable<LegislationQueryApi["getMemberships"]>>(async () => ({
       items: memberships,
       truncated: false
     }))
+
     const getSponsoredBills = vi.fn<NonNullable<LegislationQueryApi["getSponsoredBills"]>>(async () => ({
       items: sponsoredBills,
       truncated: false
     }))
+
     const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
       items: terms,
       truncated: false
     }))
+
     const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
+
     const fixture = selectionTools(
       { getPerson, getMemberships, getSponsoredBills, readRecordCollection },
       {
@@ -1595,7 +1748,9 @@ it.each([178500, 320000])(
         onMeasurement
       }
     )
+
     const output = await callWebTool("get_person", { id: person.id }, fixture.tools)
+
     const preview = z
       .object({
         data: z.object({
@@ -1608,6 +1763,7 @@ it.each([178500, 320000])(
         resultHandle: z.string()
       })
       .parse(output)
+
     expect(preview.data.person).toEqual(person)
     expect(preview.data.terms.length).toBeLessThan(terms.length)
     expect(preview.evidence.length).toBeGreaterThan(0)
@@ -1625,27 +1781,35 @@ it.each([178500, 320000])(
     expect(getPerson).toHaveBeenCalledExactlyOnceWith({ id: person.id })
     expect(getMemberships).not.toHaveBeenCalled()
     const expected = { terms, memberships, sponsoredBills }
+
     for (const key of ["terms", "memberships", "sponsoredBills"] as const) {
       const handoff = preview.data.continuations[key]
       expect(handoff).toBeDefined()
+
       if (!handoff) {
         throw new Error("Missing collection handoff")
       }
+
       const collected: unknown[] = []
       let cursor: string | undefined
       let pages = 0
+
       do {
         const output = await callWebTool(handoff.tool, { ...handoff.input, cursor }, fixture.tools)
         expect(Buffer.byteLength(researchModelOutput({ output }).value)).toBeLessThanOrEqual(researchResultByteLimit)
+
         const page = z
           .object({ data: z.object({ items: z.array(z.json()), nextCursor: z.string().optional() }) })
           .parse(output)
+
         collected.push(...page.data.items)
         cursor = page.data.nextCursor
         expect(++pages).toBeLessThan(20)
       } while (cursor)
+
       expect(collected).toEqual(expected[key])
     }
+
     expect(fixture.report).not.toHaveBeenCalled()
   }
 )
@@ -1657,11 +1821,13 @@ async function readFragmentedTool(
 ) {
   let cursor: string | undefined
   let text = ""
+
   for (let count = 0; count < 100; count++) {
     const output = await callWebTool(name, { ...input, cursor }, tools)
     expect(Buffer.byteLength(researchModelOutput({ output }).value, "utf8")).toBeLessThanOrEqual(
       researchResultByteLimit
     )
+
     const page = z
       .object({
         data: researchResultFragmentSchema,
@@ -1671,30 +1837,36 @@ async function readFragmentedTool(
         resultSet: z.unknown().optional()
       })
       .parse(output)
+
     expect(page.data.partialResult.textOffset).toBe(text.length)
     text += page.data.partialResult.text
     const complete = page.data.partialResult.nextTextOffset === null
     expect(page.assembly.status).toBe(complete ? "complete" : "pending")
+
     if (complete) {
       return { data: z.json().parse(JSON.parse(text)), page, count: count + 1 }
     }
+
     expect(page.evidence).toEqual([])
     expect(page.resultSet).toBeUndefined()
     cursor = page.data.nextCursor ?? undefined
     expect(cursor).toBeDefined()
   }
+
   throw new Error("Fragment continuation did not terminate")
 }
 
 it("reconstructs oversized person identity before registering citations or presentation content", async () => {
   const id = "person:congress:d000617"
   const person = { id, name: "Suzan DelBene", biography: "x".repeat(researchResultByteLimit) }
+
   const getPerson = vi.fn<LegislationQueryApi["getPerson"]>(async () => ({
     person,
     terms: [],
     memberships: { items: [] },
     sponsoredBills: { items: [] }
   }))
+
   const onContents = vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
   const fixture = selectionTools({ getPerson }, { onContents })
   const result = await readFragmentedTool("get_person", { id }, fixture.tools)
@@ -1711,6 +1883,7 @@ it.each(["get_vote", "get_votes", "get_bill_votes"])(
   "sizes %s for evidence, presentation and record links while preserving every position",
   async (name) => {
     vi.spyOn(resultStore, "persist").mockResolvedValue(undefined)
+
     const details = Array.from({ length: name === "get_vote" ? 1 : 2 }, (_, voteIndex) => ({
       vote: {
         id: `vote:congress:house-119-1-${190 + voteIndex}`,
@@ -1730,56 +1903,75 @@ it.each(["get_vote", "get_votes", "get_bill_votes"])(
         position: { sourceIdentity: `${voteIndex}-${index}`, option: "yes" }
       }))
     }))
+
     const raw =
       name === "get_vote"
         ? details[0]
         : { items: details.map((detail) => (name === "get_votes" ? { id: detail.vote.id, data: detail } : detail)) }
+
     const positions = details.flatMap((detail) => detail.positions)
+
     const padding = Math.floor(
       (researchResultByteLimit - 500 - Buffer.byteLength(JSON.stringify({ data: raw }))) / positions.length
     )
+
     for (const position of positions) {
       position.person.biography = "x".repeat(padding)
     }
+
     expect(Buffer.byteLength(JSON.stringify({ data: raw }))).toBeLessThan(researchResultByteLimit)
+
     const getVote = vi.fn<LegislationQueryApi["getVote"]>(async ({ id }) => {
       const detail = details.find((detail) => detail.vote.id === id)
+
       if (!detail) {
         throw new Error("Unknown fixture vote")
       }
+
       return detail
     })
+
     const getBillVotes = vi.fn<LegislationQueryApi["getBillVotes"]>(async () => ({ items: details }))
     const onContents = vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
     const onResultSet = vi.fn<NonNullable<Parameters<typeof createResearchTools>[7]>>(() => "r1")
     const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
+
     const fixture = selectionTools(
       { getVote, getBillVotes },
       { sessionKey: crypto.randomUUID(), onContents, onResultSet, onMeasurement }
     )
+
     let input: Record<string, unknown> = { billId: selectionBillId, limit: 2 }
+
     if (name === "get_vote") {
       input = { id: details[0]?.vote.id }
     } else if (name === "get_votes") {
       input = { ids: details.map((detail) => detail.vote.id) }
     }
+
     let cursor: string | undefined
     const collected: unknown[] = []
     let pages = 0
+
     do {
       const output = await callWebTool(name, { ...input, cursor }, fixture.tools)
+
       const result = z
         .object({ data: z.json(), evidence: z.array(z.unknown()), resultHandle: z.string() })
         .parse(output)
+
       const page = z.object({ nextCursor: z.string().optional() }).parse(result.data)
+
       const records =
         name === "get_vote" ? [result.data] : z.object({ items: z.array(z.json()) }).parse(result.data).items
+
       for (const record of records) {
         const data = name === "get_votes" ? z.object({ data: z.json() }).parse(record).data : record
         const detail = z.object({ vote: z.object({ id: z.string() }), positions: z.array(z.json()) }).parse(data)
         expect(details.map((detail) => detail.vote.id)).toContain(detail.vote.id)
         collected.push(...detail.positions)
       }
+
       const model = researchModelOutput({ output }).value
       expect(Buffer.byteLength(model)).toBeLessThanOrEqual(researchResultByteLimit)
       expect(JSON.parse(model)).toMatchObject({
@@ -1797,6 +1989,7 @@ it.each(["get_vote", "get_votes", "get_bill_votes"])(
       cursor = page.nextCursor
       expect(++pages).toBeLessThan(10)
     } while (cursor)
+
     expect(pages).toBeGreaterThan(1)
     expect(collected).toEqual(positions)
     expect(onContents).toHaveBeenCalledTimes(pages)
@@ -1810,6 +2003,7 @@ it.each(["get_vote", "get_votes", "get_bill_votes"])(
 
 it("reconstructs an indivisible vote position that exceeds the enriched budget", async () => {
   vi.spyOn(resultStore, "persist").mockResolvedValue(undefined)
+
   const detail = {
     vote: { id: "vote:congress:house-119-1-190", question: "On passage", motion: "On passage" },
     positions: [
@@ -1819,6 +2013,7 @@ it("reconstructs an indivisible vote position that exceeds the enriched budget",
       }
     ]
   }
+
   detail.positions[0]!.person.biography = "x".repeat(
     researchResultByteLimit - 100 - Buffer.byteLength(JSON.stringify({ data: detail }))
   )
@@ -1837,9 +2032,11 @@ it("reconstructs an indivisible vote position that exceeds the enriched budget",
 
 it("measures finite transport pages and keeps exact oversized titles behind bounded citation labels", async () => {
   const bill = { id: selectionBillId, title: "Recorded bill ".repeat(15000), detail: "Exact metadata" }
+
   const getBill = vi.fn<LegislationQueryApi["getBill"]>(async () => ({
     bill
   }))
+
   const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
   const fixture = selectionTools({ getBill }, { onMeasurement })
   const result = await readFragmentedTool("get_bill", { id: selectionBillId }, fixture.tools)
@@ -1860,32 +2057,40 @@ it("pages reconstructed citation enrichment independently without extra dependen
     sourceUrl: `https://example.org/report-${index}`,
     text: `${index}:` + "Exact passage ".repeat(1100)
   }))
+
   const data = { bill: { id: selectionBillId, title: "Bill" }, attachments }
   const getBill = vi.fn<LegislationQueryApi["getBill"]>(async () => data)
+
   const fixture = selectionTools(
     { getBill },
     { onContents: vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>() }
   )
+
   const result = await readFragmentedTool("get_bill", { id: selectionBillId }, fixture.tools)
   expect(result.data).toEqual(data)
   const evidence = [...result.page.evidence]
   let cursor = result.page.evidencePage?.nextCursor
   expect(cursor).toBeTruthy()
   const calls = getBill.mock.calls.length
+
   while (cursor) {
     const output = await callWebTool("get_bill", { id: selectionBillId, cursor }, fixture.tools)
     expect(Buffer.byteLength(researchModelOutput({ output }).value)).toBeLessThanOrEqual(researchResultByteLimit)
+
     const page = z
       .object({
         evidence: z.array(evidenceSnapshotSchema),
         evidencePage: z.object({ nextCursor: z.string().nullable() })
       })
       .parse(output)
+
     expect(page.evidence.length).toBeGreaterThan(0)
     evidence.push(...page.evidence)
     cursor = page.evidencePage.nextCursor
   }
+
   expect(getBill).toHaveBeenCalledTimes(calls)
+
   for (const attachment of attachments) {
     expect(evidence).toContainEqual(
       expect.objectContaining({
@@ -1896,6 +2101,7 @@ it("pages reconstructed citation enrichment independently without extra dependen
       })
     )
   }
+
   expect(new Set(evidence.map((source) => source.citationRef)).size).toBe(evidence.length)
   expect(fixture.report).not.toHaveBeenCalled()
 })
@@ -1917,6 +2123,7 @@ it("continues oversized analytics from the same receipt snapshot instead of reex
     rows: [{ title: "Exact grouped title ".repeat(10000), total: 1 }],
     receipt: { executedAt: new Date().toISOString(), execution: crypto.randomUUID() }
   }))
+
   const fixture = selectionTools({ analyzeLegislation })
   const input = { dataset: "bills", metrics: [{ name: "total", operation: "countDistinct", field: "id" }] }
   const result = await readFragmentedTool("analyze_legislation", input, fixture.tools)
@@ -1928,6 +2135,7 @@ it("continues oversized analytics from the same receipt snapshot instead of reex
 it("keeps section-window citations distinct, explicitly partial and faithful to the selected document", async () => {
   const text = "🏛".repeat(50000)
   const sourceUrl = "https://example.org/selected-version"
+
   const fixture = selectionTools({
     getBillText: async () => ({
       document: { ...selectionDocument, title: "Selected version", sourceUrl },
@@ -1935,12 +2143,15 @@ it("keeps section-window citations distinct, explicitly partial and faithful to 
       nextCursor: null
     })
   })
+
   let cursor: string | undefined
   let reconstructed = ""
   const references = new Set<string>()
+
   for (let index = 0; index < 10; index++) {
     const output = await callWebTool("get_bill_text", { ...selectionInput, cursor }, fixture.tools)
     expect(Buffer.byteLength(researchModelOutput({ output }).value)).toBeLessThanOrEqual(researchResultByteLimit)
+
     const page = z
       .object({
         data: z.object({
@@ -1951,6 +2162,7 @@ it("keeps section-window citations distinct, explicitly partial and faithful to 
         evidence: z.array(evidenceSnapshotSchema)
       })
       .parse(output)
+
     const section = page.data.sections[0]!
     expect(section.textOffset).toBe(Array.from(reconstructed).length)
     const citation = page.evidence.find((source) => source.content.state === "available")!
@@ -1964,10 +2176,12 @@ it("keeps section-window citations distinct, explicitly partial and faithful to 
     references.add(citation.id)
     reconstructed += section.text
     cursor = page.data.nextCursor ?? undefined
+
     if (!cursor) {
       break
     }
   }
+
   expect(cursor).toBeUndefined()
   expect(reconstructed).toBe(text)
   expect(references.size).toBeGreaterThan(1)
@@ -1980,6 +2194,7 @@ it("measures accepted output in UTF-8 bytes and distinguishes dependency time fr
   vi.setSystemTime(start)
   let clock = 0
   vi.spyOn(performance, "now").mockImplementation(() => clock)
+
   const data = {
     items: [
       {
@@ -1992,12 +2207,16 @@ it("measures accepted output in UTF-8 bytes and distinguishes dependency time fr
     ],
     truncated: false
   }
+
   const searchBillText = vi.fn<LegislationQueryApi["searchBillText"]>(async () => {
     clock += 23
     vi.setSystemTime(new Date(start.getTime() + clock))
+
     return data
   })
+
   const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
+
   const fixture = selectionTools(
     { searchBillText },
     {
@@ -2008,6 +2227,7 @@ it("measures accepted output in UTF-8 bytes and distinguishes dependency time fr
       }
     }
   )
+
   const output = await callWebTool("search_bill_text", broadTextInput, fixture.tools)
   expect(onMeasurement).toHaveBeenCalledExactlyOnceWith({
     runId: expect.any(String),
@@ -2063,6 +2283,7 @@ it("enforces the exact model boundary including added record links and multibyte
     hasPrevious: false,
     warnings: []
   }
+
   const enriched = { evidence: [], resultSet, padding: "" }
   enriched.padding = "x".repeat(researchResultByteLimit - Buffer.byteLength(JSON.stringify(enriched), "utf8"))
   expect(Buffer.byteLength(JSON.stringify(enriched), "utf8")).toBe(researchResultByteLimit)
@@ -2073,14 +2294,17 @@ it("serves the static analytics catalog through shared telemetry without opening
   const catalog = vi.fn<NonNullable<LegislationQueryApi["describeAnalytics"]>>(async (datasets) =>
     describeAnalytics(datasets)
   )
+
   const aggregate = vi.fn<NonNullable<LegislationQueryApi["analyzeLegislation"]>>()
   applicationQueryService.mockReturnValue({ describeAnalytics: catalog, analyzeLegislation: aggregate })
+
   const tools = createResearchTools(
     { NODE_ENV: "development" },
     new AbortController().signal,
     () => true,
     vi.fn<() => void>()
   )
+
   const output = await callWebTool("describe_analytics", {}, tools)
   expect(output).toMatchObject({ data: describeAnalytics(), evidence: [] })
   expect(catalog).toHaveBeenCalledExactlyOnceWith(undefined)
@@ -2097,15 +2321,19 @@ it("keeps catalog examples out of evidence, selections and memory without stripp
       nextCursor: "placeholder-cursor"
     }
   }
+
   const aggregate = {
     rows: [{ total: 4 }],
     receipt: { queryId: "aq_fixture", queryHash: "fixture-hash", nextOffset: null }
   }
+
   const onContents = vi.fn<NonNullable<Parameters<typeof createResearchTools>[9]>>()
+
   const getBillText = vi.fn<LegislationQueryApi["getBillText"]>(async () => ({
     document: selectionDocument,
     sections: []
   }))
+
   const fixture = selectionTools(
     {
       describeAnalytics: async () => catalog,
@@ -2114,6 +2342,7 @@ it("keeps catalog examples out of evidence, selections and memory without stripp
     },
     { onContents }
   )
+
   const output = await callWebTool("describe_analytics", { datasets: ["bills"] }, fixture.tools)
   expect(output).toMatchObject({
     data: { details: catalog.details, examples: { documents: catalog.examples.documents } },
@@ -2146,12 +2375,14 @@ it("retains analytics admission and aggregate execution boundaries", async () =>
     describeAnalytics: catalog,
     analyzeLegislation: vi.fn<NonNullable<LegislationQueryApi["analyzeLegislation"]>>()
   })
+
   const denied = createResearchTools(
     { NODE_ENV: "development" },
     new AbortController().signal,
     () => false,
     vi.fn<() => void>()
   )
+
   await expect(callWebTool("describe_analytics", {}, denied)).rejects.toMatchObject({ code: "interrupted" })
   expect(catalog).not.toHaveBeenCalled()
   runtimeRun.mockRejectedValueOnce(new LegislationError("dependency_unavailable", "Database fixture unavailable"))
@@ -2219,12 +2450,14 @@ it("preserves the exact timeline call and date/null evidence without a hidden re
     { id: "vote:1", type: "vote", date: "2025-07-04T00:15:12.345Z", description: "Timestamp event" },
     { id: "action:2", type: "action", date: null, description: "Undated event" }
   ]
+
   const getBillTimeline = vi.fn<LegislationQueryApi["getBillTimeline"]>(async () => ({
     billId: "bill:us:119:hr:1",
     events,
     truncated: false,
     warnings: []
   }))
+
   const fixture = selectionTools({ getBillTimeline })
   const input = { limit: 100, id: "bill:us:119:hr:1" }
   const output = await callWebTool("get_bill_timeline", input, fixture.tools)
@@ -2248,9 +2481,11 @@ it.each([
       mode: "hybrid",
       query: "AI education claims procurement evidence schools tutoring assessment hearings testimony"
     }
+
     const searchSupportingMaterials = vi.fn<LegislationQueryApi["searchSupportingMaterials"]>(async () => {
       throw error
     })
+
     const onMeasurement = vi.fn<(measurement: ResearchToolMeasurement) => void>()
     const fixture = selectionTools({ searchSupportingMaterials }, { onMeasurement })
     await expect(callWebTool("search_supporting_materials", input, fixture.tools)).rejects.toMatchObject({ code })

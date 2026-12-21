@@ -49,6 +49,7 @@ export function assertOpenStatesOrganizationDependencies(
   const missingIds = [...new Set(candidateIds)].filter(
     (id) => id.startsWith("organization:openstates:") && !existingIds.has(id)
   )
+
   if (missingIds.length > 0) {
     throw new LegislationError(
       "dependency_unavailable",
@@ -141,6 +142,7 @@ function assertAggregateOwnership(aggregate: CanonicalBillAggregate): void {
   if (aggregate.bill.jurisdictionId !== aggregate.jurisdiction.id) {
     throw new Error("bill jurisdiction does not match the aggregate jurisdiction")
   }
+
   if (
     aggregate.bill.sessionId !== aggregate.session.id ||
     aggregate.session.jurisdictionId !== aggregate.jurisdiction.id
@@ -199,6 +201,7 @@ export function prepareBillRelationInsert(relation: typeof billRelations.$inferI
     !Number.isNaN(relation.sourceRetrievedAt.valueOf()) &&
     relation.sourceIsOfficial !== undefined &&
     relation.sourceIsOfficial !== null
+
   return {
     ...relation,
     canonicalFactsComplete:
@@ -212,6 +215,7 @@ export function prepareBillRelationInsert(relation: typeof billRelations.$inferI
 function isHttpsUrl(value: string): boolean {
   try {
     const url = new URL(value)
+
     return url.protocol === "https:" && url.hostname.length > 0
   } catch {
     return false
@@ -231,6 +235,7 @@ async function upsertSponsorObservations(
   if (sponsors.length === 0) {
     return
   }
+
   await database
     .insert(billSponsors)
     .values(
@@ -268,7 +273,9 @@ async function normalizeSponsorObservations(
   if (sponsors.length === 0) {
     return []
   }
+
   const billIds = [...new Set(sponsors.map((sponsor) => sponsor.billId))]
+
   const existingSponsors = await database
     .select({
       billId: billSponsors.billId,
@@ -278,22 +285,28 @@ async function normalizeSponsorObservations(
     })
     .from(billSponsors)
     .where(inArray(billSponsors.billId, billIds))
+
   const relationshipKey = (sponsor: { billId: string; classification: string; id: string; personId?: null | string }) =>
     sponsor.personId === undefined || sponsor.personId === null
       ? `observation\u001f${sponsor.id}`
       : `person\u001f${sponsor.billId}\u001f${sponsor.personId}\u001f${sponsor.classification}`
+
   const existingIdByRelationship = new Map(existingSponsors.map((sponsor) => [relationshipKey(sponsor), sponsor.id]))
   const normalizedByRelationship = new Map<string, typeof billSponsors.$inferInsert>()
+
   for (const sponsor of [...sponsors].sort((left, right) => left.id.localeCompare(right.id))) {
     const key = relationshipKey(sponsor)
+
     if (normalizedByRelationship.has(key)) {
       continue
     }
+
     normalizedByRelationship.set(key, {
       ...sponsor,
       id: existingIdByRelationship.get(key) ?? sponsor.id
     })
   }
+
   return [...normalizedByRelationship.values()]
 }
 
@@ -309,8 +322,10 @@ async function deleteAbsentSponsorObservations(
 ): Promise<void> {
   if (sponsors.length === 0) {
     await database.delete(billSponsors).where(eq(billSponsors.billId, billId))
+
     return
   }
+
   await database.delete(billSponsors).where(
     and(
       eq(billSponsors.billId, billId),
@@ -339,11 +354,13 @@ export async function upsertBillAggregate(
       .from(bills)
       .where(eq(bills.id, aggregate.bill.id))
       .limit(1)
+
     const searchableTextChanged =
       existingBill[0] !== undefined &&
       (existingBill[0].title !== aggregate.bill.title ||
         existingBill[0].summary !== aggregate.bill.summary ||
         JSON.stringify(existingBill[0].subjects) !== JSON.stringify(aggregate.bill.subjects))
+
     const bill = {
       ...aggregate.bill,
       ...(searchableTextChanged
@@ -377,6 +394,7 @@ export async function upsertBillAggregate(
       ),
       ...(aggregate.organizations ?? []).map((organization) => organization.organizationId)
     ]
+
     const existingOrganizations =
       candidateOrganizationIds.length === 0
         ? []
@@ -384,6 +402,7 @@ export async function upsertBillAggregate(
             .select({ id: organizations.id })
             .from(organizations)
             .where(inArray(organizations.id, candidateOrganizationIds))
+
     const validOrganizationIds = new Set(existingOrganizations.map((organization) => organization.id))
     assertOpenStatesOrganizationDependencies(candidateOrganizationIds, validOrganizationIds)
 
@@ -398,6 +417,7 @@ export async function upsertBillAggregate(
 
     if (aggregate.actions !== undefined) {
       await transaction.delete(billActions).where(eq(billActions.billId, aggregate.bill.id))
+
       if (aggregate.actions.length > 0) {
         await transaction.insert(billActions).values(
           aggregate.actions.map((action) => ({
@@ -415,9 +435,11 @@ export async function upsertBillAggregate(
 
     if (aggregate.organizations !== undefined) {
       await transaction.delete(billOrganizations).where(eq(billOrganizations.billId, aggregate.bill.id))
+
       const linkedOrganizations = aggregate.organizations.filter((organization) =>
         validOrganizationIds.has(organization.organizationId)
       )
+
       if (linkedOrganizations.length > 0) {
         await transaction.insert(billOrganizations).values(linkedOrganizations)
       }
@@ -431,6 +453,7 @@ export async function upsertBillAggregate(
 
     if (aggregate.votes !== undefined) {
       await transaction.delete(votes).where(eq(votes.billId, aggregate.bill.id))
+
       for (const vote of aggregate.votes) {
         await transaction.insert(votes).values({
           ...vote.vote,
@@ -441,6 +464,7 @@ export async function upsertBillAggregate(
               ? vote.vote.organizationId
               : undefined
         })
+
         if (vote.positions !== undefined && vote.positions.length > 0) {
           for (let offset = 0; offset < vote.positions.length; offset += votePositionInsertBatchSize) {
             await transaction
@@ -457,13 +481,16 @@ export async function upsertBillAggregate(
           document.document,
           await transaction.query.billDocuments.findMany({ where: eq(billDocuments.billId, document.document.billId) })
         )
+
         const persistedDocument = prepareBillDocument(document.document, existingDocument)
         await transaction
           .insert(billDocuments)
           .values(persistedDocument)
           .onConflictDoUpdate({ set: persistedDocument, target: billDocuments.id })
+
         if (document.sections !== undefined) {
           await transaction.delete(documentSections).where(eq(documentSections.documentId, persistedDocument.id))
+
           if (document.sections.length > 0) {
             await transaction
               .insert(documentSections)
@@ -475,6 +502,7 @@ export async function upsertBillAggregate(
 
     if (aggregate.relations !== undefined) {
       await transaction.delete(billRelations).where(eq(billRelations.billId, aggregate.bill.id))
+
       if (aggregate.relations.length > 0) {
         await transaction.insert(billRelations).values(aggregate.relations.map(prepareBillRelationInsert))
       }
@@ -504,6 +532,7 @@ export async function upsertBillAggregate(
       recordType: "bill",
       sourceUpdatedAt: bill.sourceUpdatedAt ?? undefined
     })
+
     for (const person of aggregate.people ?? []) {
       await observeCanonicalRecord(transaction, {
         fields: {
@@ -520,6 +549,7 @@ export async function upsertBillAggregate(
         sourceUpdatedAt: person.sourceUpdatedAt ?? undefined
       })
     }
+
     for (const vote of aggregate.votes ?? []) {
       await observeCanonicalRecord(transaction, {
         fields: {
@@ -601,9 +631,11 @@ export async function ensureBillAggregateDimensions(
   if (aggregates.length === 0) {
     return
   }
+
   for (const aggregate of aggregates) {
     assertAggregateOwnership(aggregate)
   }
+
   await database.transaction((transaction) => upsertBillAggregateDimensionRows(transaction, aggregates))
 }
 
@@ -612,6 +644,7 @@ async function upsertBillAggregatePeopleRows(
   aggregates: readonly CanonicalBillAggregate[]
 ): Promise<void> {
   const personValues = uniqueById(aggregates.flatMap((aggregate) => aggregate.people ?? []))
+
   if (personValues.length > 0) {
     await database.insert(people).values(personValues).onConflictDoUpdate({
       set: billPersonUpdate(),
@@ -627,12 +660,15 @@ export async function ensureBillAggregatePeople(
   if (aggregates.length === 0) {
     return
   }
+
   for (const aggregate of aggregates) {
     assertAggregateOwnership(aggregate)
   }
+
   const personValues = uniqueById(aggregates.flatMap((aggregate) => aggregate.people ?? [])).sort((left, right) =>
     left.id.localeCompare(right.id)
   )
+
   if (personValues.length > 0) {
     await database.insert(people).values(personValues).onConflictDoNothing()
   }
@@ -653,6 +689,7 @@ export async function upsertBillAggregates(
   } = {}
 ): Promise<Set<string>> {
   let aggregates = inputAggregates
+
   if (
     options.ownership &&
     (!options.receipt ||
@@ -660,30 +697,39 @@ export async function upsertBillAggregates(
   ) {
     throw new Error("Owned bill promotion requires a separate immutable receipt")
   }
+
   if (aggregates.length === 0) {
     if (options.receipt) {
       throw new Error("Cannot receipt an empty bill batch")
     }
+
     return new Set()
   }
+
   for (const aggregate of aggregates) {
     assertAggregateOwnership(aggregate)
   }
+
   const billIds = aggregates.map((aggregate) => aggregate.bill.id)
+
   const existing = await database
     .select({ id: bills.id, subjects: bills.subjects, summary: bills.summary, title: bills.title })
     .from(bills)
     .where(inArray(bills.id, billIds))
+
   const existingById = new Map(existing.map((record) => [record.id, record]))
   const newAggregates = aggregates.filter((aggregate) => !existingById.has(aggregate.bill.id))
   const existingAggregates = aggregates.filter((aggregate) => existingById.has(aggregate.bill.id))
   const searchStableAggregates: CanonicalBillAggregate[] = []
   const searchChangedAggregates: CanonicalBillAggregate[] = []
+
   for (const aggregate of existingAggregates) {
     const previous = existingById.get(aggregate.bill.id)
+
     if (previous === undefined) {
       throw new Error("Existing bill snapshot is missing")
     }
+
     if (billSearchTextMatches(previous, aggregate.bill)) {
       searchStableAggregates.push(aggregate)
     } else {
@@ -695,9 +741,11 @@ export async function upsertBillAggregates(
     if (options.receipt && (await promotionAlreadyCommitted(transaction, options.receipt))) {
       return
     }
+
     if (options.ownership) {
       await assertBillBatchOwnership(transaction, options.ownership)
     }
+
     if (options.dimensionsEnsured !== true) {
       await upsertBillAggregateDimensionRows(transaction, aggregates)
     }
@@ -712,12 +760,14 @@ export async function upsertBillAggregates(
         .values(newAggregates.map((aggregate) => aggregate.bill))
         .onConflictDoUpdate({ set: billSearchUpdate(), target: bills.id })
     }
+
     if (searchStableAggregates.length > 0) {
       await transaction
         .insert(bills)
         .values(searchStableAggregates.map((aggregate) => aggregate.bill))
         .onConflictDoUpdate({ set: billNonSearchUpdate(), target: bills.id })
     }
+
     // Search-text changes invalidate the legacy inline vector and touch its HNSW
     // index. Keep each one below the per-statement deadline instead of making one
     // slow row cancel an otherwise valid durable batch.
@@ -731,10 +781,13 @@ export async function upsertBillAggregates(
     if (options.preserveResolvedLinks) {
       aggregates = await preserveBillResolvedLinks(transaction, aggregates)
     }
+
     const organizationObservations = aggregates.flatMap((aggregate) => aggregate.organizationObservations ?? [])
+
     if (organizationObservations.length > 0) {
       await insertMissingOrganizationObservations(transaction, organizationObservations)
     }
+
     const candidateOrganizationIds = aggregates.flatMap((aggregate) => [
       ...(aggregate.actions ?? []).flatMap((action) =>
         action.organizationId === undefined || action.organizationId === null ? [] : [action.organizationId]
@@ -744,6 +797,7 @@ export async function upsertBillAggregates(
       ),
       ...(aggregate.organizations ?? []).map((organization) => organization.organizationId)
     ])
+
     const existingOrganizations =
       candidateOrganizationIds.length === 0
         ? []
@@ -751,30 +805,38 @@ export async function upsertBillAggregates(
             .select({ id: organizations.id })
             .from(organizations)
             .where(inArray(organizations.id, candidateOrganizationIds))
+
     const validOrganizationIds = new Set(existingOrganizations.map((organization) => organization.id))
     assertOpenStatesOrganizationDependencies(candidateOrganizationIds, validOrganizationIds)
 
     const actionBillIds = aggregates
       .filter((aggregate) => aggregate.actions !== undefined)
       .map((aggregate) => aggregate.bill.id)
+
     const organizationBillIds = aggregates
       .filter((aggregate) => aggregate.organizations !== undefined)
       .map((aggregate) => aggregate.bill.id)
+
     const voteBillIds = aggregates
       .filter((aggregate) => aggregate.votes !== undefined)
       .map((aggregate) => aggregate.bill.id)
+
     const relationBillIds = aggregates
       .filter((aggregate) => aggregate.relations !== undefined)
       .map((aggregate) => aggregate.bill.id)
+
     if (actionBillIds.length > 0) {
       await transaction.delete(billActions).where(inArray(billActions.billId, actionBillIds))
     }
+
     if (organizationBillIds.length > 0) {
       await transaction.delete(billOrganizations).where(inArray(billOrganizations.billId, organizationBillIds))
     }
+
     if (voteBillIds.length > 0) {
       await transaction.delete(votes).where(inArray(votes.billId, voteBillIds))
     }
+
     if (relationBillIds.length > 0) {
       await transaction.delete(billRelations).where(inArray(billRelations.billId, relationBillIds))
     }
@@ -783,7 +845,9 @@ export async function upsertBillAggregates(
       transaction,
       aggregates.flatMap((aggregate) => aggregate.sponsors ?? [])
     )
+
     const normalizedSponsorsByBill = Map.groupBy(normalizedSponsors, (sponsor) => sponsor.billId)
+
     for (const aggregate of aggregates) {
       if (aggregate.sponsors !== undefined) {
         await deleteAbsentSponsorObservations(
@@ -805,10 +869,13 @@ export async function upsertBillAggregates(
             : undefined
       }))
     )
+
     const sponsorValues = normalizedSponsors
+
     const billOrganizationValues = aggregates
       .flatMap((aggregate) => aggregate.organizations ?? [])
       .filter((organization) => validOrganizationIds.has(organization.organizationId))
+
     const voteValues = aggregates.flatMap(
       (aggregate) =>
         aggregate.votes?.map((vote) => ({
@@ -821,22 +888,29 @@ export async function upsertBillAggregates(
               : undefined
         })) ?? []
     )
+
     const positionValues = aggregates.flatMap(
       (aggregate) => aggregate.votes?.flatMap((vote) => vote.positions ?? []) ?? []
     )
+
     const relationValues = aggregates.flatMap((aggregate) => (aggregate.relations ?? []).map(prepareBillRelationInsert))
+
     if (actionValues.length > 0) {
       await transaction.insert(billActions).values(actionValues)
     }
+
     if (sponsorValues.length > 0) {
       await upsertSponsorObservations(transaction, sponsorValues, new Date())
     }
+
     if (billOrganizationValues.length > 0) {
       await transaction.insert(billOrganizations).values(billOrganizationValues)
     }
+
     if (voteValues.length > 0) {
       await transaction.insert(votes).values(voteValues)
     }
+
     if (positionValues.length > 0) {
       for (let offset = 0; offset < positionValues.length; offset += votePositionInsertBatchSize) {
         await transaction
@@ -844,6 +918,7 @@ export async function upsertBillAggregates(
           .values(positionValues.slice(offset, offset + votePositionInsertBatchSize))
       }
     }
+
     if (relationValues.length > 0) {
       await transaction.insert(billRelations).values(relationValues)
     }
@@ -851,6 +926,7 @@ export async function upsertBillAggregates(
     const candidateDocumentValues = aggregates.flatMap((aggregate) =>
       (aggregate.documents ?? []).map((document) => document.document)
     )
+
     const existingDocuments =
       candidateDocumentValues.length === 0
         ? []
@@ -863,17 +939,22 @@ export async function upsertBillAggregates(
             })
             .from(billDocuments)
             .where(inArray(billDocuments.billId, billIds))
+
     const documentValues = candidateDocumentValues.map((document) => {
       const resolved = prepareBillDocument({
         ...document,
         id: findBillDocumentIdentity(document, existingDocuments)?.id ?? document.id
       })
+
       existingDocuments.push(resolved)
+
       return resolved
     })
+
     if (new Set(documentValues.map((document) => document.id)).size !== documentValues.length) {
       throw new Error("Bill batch contains duplicate document targets")
     }
+
     if (documentValues.length > 0) {
       await transaction
         .insert(billDocuments)
@@ -893,6 +974,7 @@ export async function upsertBillAggregates(
           target: billDocuments.id
         })
     }
+
     if (options.receipt) {
       await transaction.insert(syncCheckpoints).values({
         ...options.receipt,
@@ -900,9 +982,11 @@ export async function upsertBillAggregates(
         updatedAt: new Date()
       })
     }
+
     if (options.ownership) {
       await assertBillBatchOwnership(transaction, options.ownership)
     }
   })
+
   return new Set(existing.map((record) => record.id))
 }

@@ -25,9 +25,11 @@ export async function synchronizeSenateVotes(
   options: Readonly<{ limit?: number; restart?: boolean; sourceStore?: SourceStore }> = {}
 ): Promise<SenateVoteSyncResult> {
   const stream = `senate-votes-${congress}-${session}`
+
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "senate"), eq(syncCheckpoints.stream, stream))
   })
+
   const checkpointVoteNumber = options.restart === true ? 1 : nextVoteNumber(checkpoint?.cursor)
   const counts = createJobCounts()
   const failures: SenateVoteSyncResult["failures"] = []
@@ -38,10 +40,12 @@ export async function synchronizeSenateVotes(
   ])
   const orderedReferences = menu.value.toSorted((left, right) => left.voteNumber - right.voteNumber)
   const newReferences = orderedReferences.filter((reference) => reference.voteNumber >= checkpointVoteNumber)
+
   const references =
     newReferences.length === 0 && options.restart !== true
       ? orderedReferences.slice(-REFRESH_VOTE_COUNT)
       : newReferences.slice(0, options.limit)
+
   counts.discovered += references.length
   let next = checkpointVoteNumber
 
@@ -50,18 +54,22 @@ export async function synchronizeSenateVotes(
       const source = await client.getVote(reference)
       await options.sourceStore?.put("senate", stream, source.bytes, { sourceUrl: source.sourceUrl })
       const snapshot = normalizeSenateVote(source.value, reference, directory.value)
+
       const existing = await database
         .select({ id: votes.id })
         .from(votes)
         .where(eq(votes.id, snapshot.vote.id))
         .limit(1)
+
       counts.read += 1
       await upsertFederalVoteSnapshot(database, snapshot)
+
       if (existing[0] === undefined) {
         counts.inserted += 1
       } else {
         counts.updated += 1
       }
+
       if (reference.voteNumber >= next) {
         next = reference.voteNumber + 1
         await saveCheckpoint(database, stream, next)
@@ -73,6 +81,7 @@ export async function synchronizeSenateVotes(
         message: error instanceof Error ? error.message : "Unknown Senate vote failure",
         retryable: error instanceof ProviderHttpError && error.retryable
       })
+
       if (reference.voteNumber >= checkpointVoteNumber) {
         break
       }
@@ -84,6 +93,7 @@ export async function synchronizeSenateVotes(
 
 function nextVoteNumber(cursor: Readonly<Record<string, unknown>> | undefined): number {
   const value = cursor?.nextVoteNumber
+
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 1
 }
 

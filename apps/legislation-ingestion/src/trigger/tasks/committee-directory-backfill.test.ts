@@ -10,6 +10,7 @@ vi.mock("@repo/legislation-core/database/database", async (original) => ({
   ...(await original<typeof import("@repo/legislation-core/database/database")>()),
   createDatabase: vi.fn<typeof createDatabase>()
 }))
+
 vi.mock("../../ingestion/govinfo/committee-directory-sync.js", () => ({
   executeGovInfoCommitteeSynchronization: vi.fn<typeof executeGovInfoCommitteeSynchronization>()
 }))
@@ -17,8 +18,10 @@ vi.mock("../../ingestion/govinfo/committee-directory-sync.js", () => ({
 const originalDatabase = await vi.importActual<typeof import("@repo/legislation-core/database/database")>(
   "@repo/legislation-core/database/database"
 )
+
 const connection = originalDatabase.createDatabase(loadConfig({ NODE_ENV: "test" }).database)
 const end = vi.spyOn(connection.pool, "end").mockResolvedValue()
+
 afterAll(async () => {
   end.mockRestore()
   await connection.pool.end()

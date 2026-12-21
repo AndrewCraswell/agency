@@ -18,6 +18,7 @@ const ownerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("provision"), version: legalProvisionVersionSchema }),
   z.strictObject({ kind: z.literal("publication"), version: legalPublicationVersionIdentitySchema })
 ])
+
 const profileSchema = z.object({ rights_profile_id: z.string().min(1) })
 
 function isRightsFailure(error: unknown) {
@@ -37,12 +38,15 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
 
   async function authorizeAny(client: pg.PoolClient, rows: unknown[]) {
     const profiles = z.array(profileSchema).max(1000).parse(rows)
+
     if (profiles.length === 0) {
       throw new LegislationError("not_found", "Published legal version was not found")
     }
+
     for (const profile of profiles) {
       try {
         await authorize(client, profile.rights_profile_id)
+
         return
       } catch (error) {
         if (!isRightsFailure(error)) {
@@ -50,24 +54,30 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
         }
       }
     }
+
     throw new LegislationError("forbidden", "Access denied")
   }
 
   return async (value: string, selection: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const versionId = z.uuid().parse(value)
     const input = legalVersionRequestSchema.parse(selection)
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='15s'")
+
       const owners = await client.query(
         `SELECT jsonb_build_object('kind','provision','version',jsonb_build_object(
           'id',v.id,'provisionId',v.provision_id,'codeId',v.code_id,'contentHash',v.content_hash,
@@ -80,9 +90,11 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
         FROM legislation.regulatory_document_versions v WHERE v.id=$1`,
         [versionId]
       )
+
       if (owners.rows.length === 0) {
         throw new LegislationError("not_found", "Legal version was not found")
       }
+
       invariant(owners.rows.length === 1, "legal_version_identity_collision")
       const owner = ownerSchema.parse(owners.rows[0]?.data)
 
@@ -95,12 +107,16 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
           ORDER BY e.rights_profile_id LIMIT 1001`,
           [versionId]
         )
+
         invariant(profiles.rows.length <= 1000, "legal_version_rights_catalog_limit")
         await authorizeAny(client, profiles.rows)
+
         if (input.sourceObservationId !== undefined) {
           throw new LegislationError("invalid_request", "Publication observation cannot select a provision version")
         }
+
         let selectedContext: z.infer<typeof legalProvisionContextSchema> | null = null
+
         if (input.editionId !== undefined) {
           const selected = await client.query(
             `SELECT e.rights_profile_id FROM legislation.legal_edition_provisions m
@@ -109,12 +125,15 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
               AND e.source_id IN ('ecfr','govinfo-cfr') AND e.published_at IS NOT NULL`,
             [versionId, input.editionId]
           )
+
           if (selected.rows.length === 0) {
             throw new LegislationError("not_found", "Selected legal version context was not found")
           }
+
           invariant(selected.rows.length === 1, "legal_version_edition_membership_ambiguous")
           const profile = profileSchema.parse(selected.rows[0])
           await authorize(client, profile.rights_profile_id)
+
           const context = await client.query(
             `SELECT jsonb_build_object(
               'edition',jsonb_build_object('id',e.id,'codeId',e.code_id,'sourceId',e.source_id,
@@ -135,9 +154,12 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
             FOR SHARE OF m,e,g`,
             [versionId, input.editionId, profile.rights_profile_id]
           )
+
           selectedContext = legalProvisionContextSchema.parse(context.rows[0]?.data)
         }
+
         await client.query("COMMIT")
+
         return { kind: "provision" as const, version: owner.version, selectedContext }
       }
 
@@ -148,12 +170,16 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
         ORDER BY o.rights_profile_id LIMIT 1001`,
         [versionId]
       )
+
       invariant(profiles.rows.length <= 1000, "legal_version_rights_catalog_limit")
       await authorizeAny(client, profiles.rows)
+
       if (input.editionId !== undefined) {
         throw new LegislationError("invalid_request", "Code edition cannot select a publication version")
       }
+
       let selectedContext: z.infer<typeof legalPublicationVersionContextSchema> | null = null
+
       if (input.sourceObservationId !== undefined) {
         const selected = await client.query(
           `SELECT o.rights_profile_id FROM legislation.regulatory_document_observations o
@@ -161,12 +187,15 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
           WHERE o.version_id=$1 AND o.id=$2 AND o.jurisdiction_id='jurisdiction:us' AND o.source_id='govinfo-fr'`,
           [versionId, input.sourceObservationId]
         )
+
         if (selected.rows.length === 0) {
           throw new LegislationError("not_found", "Selected legal version context was not found")
         }
+
         invariant(selected.rows.length === 1, "legal_version_publication_observation_ambiguous")
         const profile = profileSchema.parse(selected.rows[0])
         await authorize(client, profile.rights_profile_id)
+
         const context = await client.query(
           `SELECT jsonb_build_object(
             'sourceObservationId',o.id,'documentId',o.document_id,'versionId',o.version_id,
@@ -181,15 +210,20 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
           WHERE o.version_id=$1 AND o.id=$2 AND o.rights_profile_id=$3 FOR SHARE OF o,b,g`,
           [versionId, input.sourceObservationId, profile.rights_profile_id]
         )
+
         selectedContext = legalPublicationVersionContextSchema.parse(context.rows[0]?.data)
       }
+
       await client.query("COMMIT")
+
       return { kind: "publication" as const, version: owner.version, selectedContext }
     } catch (error) {
       await client.query("ROLLBACK")
+
       if (isRightsFailure(error)) {
         throw new LegislationError("forbidden", "Access denied", { cause: error })
       }
+
       throw error
     } finally {
       client.release()

@@ -61,24 +61,30 @@ export function planScraperVoteCompletenessRows(
 ): ScraperVoteCompletenessPlan {
   const rejected: Record<string, number> = {}
   const rows: ScraperVoteCompletenessPlan["rows"][number][] = []
+
   for (const rawRow of rawRows) {
     const row = rowSchema.parse(rawRow)
+
     if (!row.has_occurrence || !row.has_source_evidence) {
       increment(rejected, "missing-source-evidence")
       continue
     }
+
     if (!row.supported_options || row.position_count === 0) {
       increment(rejected, "unsupported-or-empty-positions")
       continue
     }
+
     if (row.source_yes_count === null || row.source_no_count === null) {
       increment(rejected, "missing-source-tally")
       continue
     }
+
     if (row.source_yes_count !== row.yes_count || row.source_no_count !== row.no_count) {
       increment(rejected, "source-position-tally-mismatch")
       continue
     }
+
     const total =
       row.yes_count +
       row.no_count +
@@ -89,16 +95,19 @@ export function planScraperVoteCompletenessRows(
       row.proxy_count +
       row.paired_count +
       row.other_count
+
     if (total !== row.position_count) {
       increment(rejected, "position-count-mismatch")
       continue
     }
+
     const result =
       row.result === "passed" || row.result === "pass"
         ? "passed"
         : row.result === "failed" || row.result === "fail"
           ? "failed"
           : "other"
+
     rows.push({
       absentCount: row.absent_count,
       abstainCount: row.abstain_count,
@@ -113,7 +122,9 @@ export function planScraperVoteCompletenessRows(
       yesCount: row.yes_count
     })
   }
+
   rows.sort((left, right) => left.id.localeCompare(right.id))
+
   return {
     jurisdictionId: `jurisdiction:${state}`,
     rejected,
@@ -133,6 +144,7 @@ export async function buildScraperVoteCompletenessPlan(
   const state = stateSchema.parse(rawState)
   const session = sessionSchema.parse(rawSession)
   const sessionId = `session:${state}:${session}`
+
   const result = await database.execute<ScraperVoteCompletenessInput>(sql`
     with scoped_votes as materialized (
       select vote.*
@@ -179,6 +191,7 @@ export async function buildScraperVoteCompletenessPlan(
     left join position_counts position on position.vote_id = vote.id
     order by vote.id
   `)
+
   return planScraperVoteCompletenessRows(result.rows, state, session)
 }
 
@@ -203,6 +216,7 @@ export async function applyScraperVoteCompletenessPlan(
     result: row.result,
     yes_count: row.yesCount
   }))
+
   const result = await database.execute(sql`
     update legislation.votes target
     set absent_count = planned.absent_count,
@@ -223,8 +237,10 @@ export async function applyScraperVoteCompletenessPlan(
     where target.id = planned.id and not target.timeline_complete and target.source_provider = 'openstates'
     returning target.id
   `)
+
   if (result.rows.length !== plan.rows.length) {
     throw new Error("Scraper vote completeness changed while applying the reviewed plan")
   }
+
   return result.rows.length
 }

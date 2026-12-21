@@ -10,6 +10,7 @@ const bindings = [
     filters: [{ field: "positions.option", op: "eq" as const, values: ["absent"] }]
   }
 ]
+
 const absenceQuery = analyticsQuerySchema.parse({
   dataset: "positions",
   metrics: [
@@ -22,12 +23,14 @@ const absenceQuery = analyticsQuerySchema.parse({
     }
   ]
 })
+
 const helpers = [
   {
     grain: "countDistinct:documents.id",
     filters: [{ field: "documents.classification", op: "eq" as const, values: ["amendment"] }]
   }
 ]
+
 const intersectionQuery = analyticsQuerySchema.parse({
   dataset: "bills",
   metrics: [
@@ -76,18 +79,23 @@ describe("analytics semantic metric validation", () => {
     "rejects a misleading helper: %s",
     (variant) => {
       const query = structuredClone(intersectionQuery)
+
       if (variant === "no-having") {
         query.having = []
       }
+
       if (variant === "wrong-threshold") {
         query.having[1]!.value = 2
       }
+
       if (variant === "wrong-classification") {
         query.metrics[1]!.filters[0]!.values = ["version"]
       }
+
       if (variant === "ranked-helper") {
         query.orderBy = [{ field: "documentCount", direction: "desc" }]
       }
+
       expect(analyticsMetricProjection(query, [], helpers).helperMetrics).toEqual([])
     }
   )

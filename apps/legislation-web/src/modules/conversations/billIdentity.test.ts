@@ -45,6 +45,7 @@ const bills = [
       "A bill to establish the Chief Artificial Intelligence Officers Council, Chief Artificial Intelligence Officers, and Artificial Intelligence Governance Boards, and for other purposes."
   }
 ] as const
+
 const owner = { sessionKey: "11111111-1111-4111-8111-111111111111", sessionId: "identity-regression" }
 const runId = "22222222-2222-4222-8222-222222222222"
 const contentId = "33333333-3333-4333-8333-333333333333"
@@ -58,9 +59,11 @@ describe("canonical bill identity across research turns", () => {
     const evidence = projector()({ items: bills.map((bill) => ({ bill })) })
     expect(evidence.map((source) => source.billIdentity)).toEqual(bills)
     expect(evidence.map((source) => source.billId)).toEqual(bills.map((bill) => bill.id))
+
     const output = z
       .object({ evidence: z.array(z.object({ billIdentity: z.unknown() })) })
       .parse(JSON.parse(researchModelOutput({ output: { evidence } }).value))
+
     expect(output.evidence.map((source) => source.billIdentity)).toEqual(bills)
     expect(new Set(evidence.map((source) => source.id)).size).toBe(4)
   })
@@ -81,16 +84,19 @@ describe("canonical bill identity across research turns", () => {
     "retains $identifier identity when full result data is omitted from follow-up model input",
     async (bill) => {
       const saved = new Map<string, unknown>()
+
       const persistence: ResearchSnapshotPersistence = {
         save: async (id, value) => {
           saved.set(id, value)
         },
         read: async (_key, id) => saved.get(id)
       }
+
       const turn = createResearchTurn(owner.sessionKey, owner.sessionId, "Compare these proposals.", () => 0)
       const evidence = projector()(bill)
       turn.record({ tool: "get_bill", input: { id: bill.id }, data: { padding: "x".repeat(96000) }, evidence })
       await turn.save(runId, false, persistence)
+
       const memory = await restoreResearchMemory(
         owner,
         [{ role: "assistant", researchRunId: runId }],
@@ -98,7 +104,9 @@ describe("canonical bill identity across research turns", () => {
         persistence,
         () => 1
       )
+
       invariant(memory.message)
+
       const model = new MockLanguageModelV4({
         doStream: async ({ prompt }) => {
           const input = JSON.stringify(prompt)
@@ -110,6 +118,7 @@ describe("canonical bill identity across research turns", () => {
           expect(input).not.toContain("padding")
           expect(input).toContain("explicitly correct")
           expect(input).toContain("dependent scope, enforcement, amendment, sponsor and hearing")
+
           return {
             stream: new ReadableStream({
               start(controller) {
@@ -128,6 +137,7 @@ describe("canonical bill identity across research turns", () => {
           }
         }
       })
+
       const result = runResearchAgent({
         sessionId: owner.sessionId,
         model,
@@ -143,9 +153,11 @@ describe("canonical bill identity across research turns", () => {
         tools: {},
         signal: new AbortController().signal
       })
+
       for await (const chunk of result.stream) {
         expect(chunk.type).not.toBe("error")
       }
+
       expect(model.doStreamCalls).toHaveLength(1)
       expect(memory.evidence[0]?.billIdentity).toEqual(bill)
     }
@@ -154,10 +166,12 @@ describe("canonical bill identity across research turns", () => {
   it("keeps document IDs, parent bills and versions in presentation choices", () => {
     for (const bill of bills) {
       const documentId = `document:${bill.id}:introduced`
+
       const sources = projector()({
         document: { id: documentId, billId: bill.id, title: "Introduced text", versionCode: "is" },
         sections: [{ id: "section:1", documentId, text: "Fixture operative text." }]
       })
+
       const source = sources.find((item) => item.content.state === "available")
       invariant(source)
       expect(source.billIdentity).toBeUndefined()
@@ -169,6 +183,7 @@ describe("canonical bill identity across research turns", () => {
   it("carries retrieved document-parent identity into model input and presentation choices", () => {
     for (const bill of bills) {
       const documentId = `document:${bill.id}:introduced`
+
       const sources = projector()({
         document: {
           id: documentId,
@@ -180,6 +195,7 @@ describe("canonical bill identity across research turns", () => {
         },
         sections: [{ id: "section:1", documentId, text: "Fixture operative text." }]
       })
+
       const source = sources.find((item) => item.content.state === "available")
       invariant(source)
       expect(source.billIdentity).toEqual(bill)
@@ -194,23 +210,28 @@ describe("canonical bill identity across research turns", () => {
         label: source.title,
         versionLabel: "Introduced in Senate"
       })
+
       const output = z
         .object({ evidence: z.array(z.object({ title: z.string(), billIdentity: z.unknown() })) })
         .parse(JSON.parse(researchModelOutput({ output: { evidence: [source] } }).value))
+
       expect(output.evidence[0]).toMatchObject({ title: source.title, billIdentity: bill })
     }
   })
 
   it("retains new version citation titles across research memory without retaining the raw result", async () => {
     const saved = new Map<string, unknown>()
+
     const persistence: ResearchSnapshotPersistence = {
       save: async (id, value) => {
         saved.set(id, value)
       },
       read: async (_key, id) => saved.get(id)
     }
+
     const bill = bills[0]
     const documentId = `document:${bill.id}:introduced`
+
     const source = projector()({
       document: {
         id: documentId,
@@ -223,6 +244,7 @@ describe("canonical bill identity across research turns", () => {
       },
       sections: [{ id: "section:1", documentId, text: "Fixture operative text." }]
     }).find((item) => item.content.state === "available")
+
     invariant(source)
     const turn = createResearchTurn(owner.sessionKey, owner.sessionId, "Read the bill text.", () => 0)
     turn.record({
@@ -232,6 +254,7 @@ describe("canonical bill identity across research turns", () => {
       evidence: [source]
     })
     await turn.save(runId, false, persistence)
+
     const memory = await restoreResearchMemory(
       owner,
       [{ role: "assistant", researchRunId: runId }],
@@ -239,6 +262,7 @@ describe("canonical bill identity across research turns", () => {
       persistence,
       () => 1
     )
+
     expect(memory.evidence[0]).toMatchObject({
       title: source.title,
       versionLabel: "Introduced in House, 2026-01-13",

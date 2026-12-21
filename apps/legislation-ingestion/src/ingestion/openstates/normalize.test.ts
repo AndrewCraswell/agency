@@ -96,6 +96,7 @@ describe("Open States normalization", () => {
       },
       { jurisdictionCode: "ca", jurisdictionName: "California" }
     )
+
     expect(result.aggregate.bill.introducedAt).toBe(expected)
   })
 
@@ -129,6 +130,7 @@ describe("Open States normalization", () => {
       },
       { jurisdictionCode: "ca", jurisdictionName: "California" }
     )
+
     expect(result.aggregate.bill.status).toBe(expected)
     expect(result.aggregate.actions?.[0]?.classification).toEqual(classifications)
   })
@@ -147,6 +149,7 @@ describe("Open States normalization", () => {
       },
       { jurisdictionCode: "ca", jurisdictionName: "California" }
     )
+
     expect(result.aggregate.bill.status).toBe("Vetoed")
   })
 
@@ -195,6 +198,7 @@ describe("Open States normalization", () => {
         },
         { jurisdictionCode: "nc", jurisdictionName: "North Carolina", retrievedAt: new Date("2025-03-02T00:00:00Z") }
       )
+
       expect(aggregate.votes?.[0]?.vote).toMatchObject({
         yesCount: 1,
         absentCount: absent,
@@ -296,6 +300,7 @@ describe("Open States normalization", () => {
     }
     source.actions = (source.actions as Array<Record<string, unknown>>).map((action) => {
       const { organization_id: _organizationId, ...rest } = action
+
       return {
         ...rest,
         organization: {
@@ -307,6 +312,7 @@ describe("Open States normalization", () => {
     })
     source.votes = (source.votes as Array<Record<string, unknown>>).map((vote) => {
       const { classification: _classification, ...rest } = vote
+
       return {
         ...rest,
         motion_classification: ["passage"],
@@ -319,7 +325,9 @@ describe("Open States normalization", () => {
           if (position.voter_id !== "ocd-person/example") {
             return position
           }
+
           const { voter_id: _voterId, ...positionRest } = position
+
           return { ...positionRest, voter: { id: "ocd-person/example", name: "Representative Example" } }
         })
       }
@@ -328,7 +336,9 @@ describe("Open States normalization", () => {
       if (sponsor.person_id !== "ocd-person/example") {
         return sponsor
       }
+
       const { person_id: _personId, ...rest } = sponsor
+
       return { ...rest, person: { id: "ocd-person/example", name: "Representative Example" } }
     })
 
@@ -490,6 +500,7 @@ describe("Open States normalization", () => {
     ["SENATE CONCURRENT RESOLUTION NO. 2154", "bill:ri:2025-2026:senateconcurrentresolutionno:2154"]
   ])("preserves provider-specific printed identifier %s", (identifier, expectedId) => {
     const source = { ...(fixture as Record<string, unknown>), identifier, legislative_session: "2025-2026" }
+
     const result = normalizeOpenStatesBill(source, {
       jurisdictionCode: expectedId.split(":")[1] ?? "wa",
       jurisdictionName: "Test jurisdiction"
@@ -532,6 +543,7 @@ describe("Open States normalization", () => {
       id: undefined,
       sources: []
     }
+
     const result = normalizeOpenStatesBill(source, {
       jurisdictionCode: "ri",
       jurisdictionName: "Rhode Island"
@@ -544,13 +556,17 @@ describe("Open States normalization", () => {
 
   it("deduplicates provider children that would violate persistence constraints", () => {
     const source = structuredClone(fixture) as Record<string, unknown>
+
     for (const field of ["actions", "documents", "related_bills", "sponsorships", "versions", "votes"] as const) {
       const values = source[field]
+
       if (Array.isArray(values) && values[0] !== undefined) {
         values.push(structuredClone(values[0]))
       }
     }
+
     const relatedBills = source.related_bills
+
     if (Array.isArray(relatedBills)) {
       relatedBills.push({ identifier: "HB 1234", relation_type: "related" })
     }
@@ -573,17 +589,22 @@ describe("Open States normalization", () => {
       jurisdictionCode: "WA",
       jurisdictionName: "Washington"
     }).aggregate
+
     const reordered = structuredClone(fixture) as Record<string, unknown>
+
     for (const field of ["documents", "versions"] as const) {
       const values = reordered[field]
+
       if (Array.isArray(values)) {
         values.reverse()
       }
     }
+
     const normalized = normalizeOpenStatesBill(reordered, {
       jurisdictionCode: "WA",
       jurisdictionName: "Washington"
     }).aggregate
+
     const identities = (aggregate: typeof original) =>
       new Map((aggregate.documents ?? []).map((document) => [document.document.sourceUrl, document.document.id]))
 

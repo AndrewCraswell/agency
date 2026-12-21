@@ -9,6 +9,7 @@ const sentry = vi.hoisted(() => ({
   setAttribute: vi.fn<(...parameters: unknown[]) => void>(),
   setAttributes: vi.fn<(...parameters: unknown[]) => void>()
 }))
+
 vi.mock("@sentry/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sentry/core")>()),
   captureException: sentry.captureException,
@@ -17,6 +18,7 @@ vi.mock("@sentry/core", async (importOriginal) => ({
 
 it("exports correlated analytics stages and scrubbed failure metadata", async () => {
   const spans: { name: string; attributes: Readonly<Record<string, unknown>>; traceId: string }[] = []
+
   const exporter = startNodeTelemetry({
     langfuse: {
       publicKey: "test-public",
@@ -27,13 +29,16 @@ it("exports correlated analytics stages and scrubbed failure metadata", async ()
           for (const span of batch) {
             spans.push({ name: span.name, attributes: span.attributes, traceId: span.spanContext().traceId })
           }
+
           callback({ code: 0 })
         },
         shutdown: async () => undefined
       }
     }
   })
+
   const telemetry = createAnalyticsTelemetry()
+
   const metadata = {
     dataset: "bills",
     queryHash: "query-123",
@@ -42,6 +47,7 @@ it("exports correlated analytics stages and scrubbed failure metadata", async ()
     resultBytes: 320,
     input: { authorization: "Bearer private-token", dataset: "bills" }
   }
+
   try {
     await Promise.all(
       ["analytics-session-a", "analytics-session-b"].map(

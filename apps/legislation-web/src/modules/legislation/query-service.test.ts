@@ -63,6 +63,7 @@ describe("document parent bill identity", () => {
     title: "A bill to establish requirements for automated decision systems.",
     sessionId: "session:us:119"
   }
+
   const document = {
     id: "document:us:119:s:2937:is",
     billId: bill.id,
@@ -74,6 +75,7 @@ describe("document parent bill identity", () => {
     processingStatus: "processed",
     text: "Exact published text"
   }
+
   const section = {
     id: "section:2937:1",
     documentId: document.id,
@@ -81,10 +83,12 @@ describe("document parent bill identity", () => {
     heading: "Requirements",
     text: "Exact published text"
   }
+
   const documentValues: Record<string, unknown> = document
   const sectionValues: Record<string, unknown> = section
   const documentRow = Object.keys(getTableColumns(schema.billDocuments)).map((key) => documentValues[key] ?? null)
   const sectionRow = Object.keys(getTableColumns(schema.documentSections)).map((key) => sectionValues[key] ?? null)
+
   const sectionMetadata = [
     document.billId,
     document.title,
@@ -93,11 +97,13 @@ describe("document parent bill identity", () => {
     document.documentDate,
     document.sourceUrl
   ]
+
   const billRow = Object.values(bill)
 
   function expectBillJoin(statement: string) {
     expect(statement).toContain('inner join "legislation"."bills"')
     expect(statement).toContain('"legislation"."bills"."id" = "legislation"."bill_documents"."bill_id"')
+
     for (const field of ["id", "identifier", "title", "session_id"]) {
       expect(statement).toContain(`"bills"."${field}"`)
     }
@@ -107,6 +113,7 @@ describe("document parent bill identity", () => {
     const metadataRow = Object.keys(getTableColumns(schema.billDocuments))
       .filter((key) => key !== "text")
       .map((key) => documentValues[key] ?? null)
+
     const query = vi
       .spyOn(pool, "query")
       .mockImplementationOnce(async () => ({
@@ -117,6 +124,7 @@ describe("document parent bill identity", () => {
         oid: 0
       }))
       .mockImplementationOnce(async () => ({ rows: [sectionRow], fields: [], command: "SELECT", rowCount: 1, oid: 0 }))
+
     try {
       const result = await new LegislationQueryService(database).getBillText({
         id: bill.id,
@@ -124,6 +132,7 @@ describe("document parent bill identity", () => {
         versionCode: document.versionCode,
         limit: 1
       })
+
       expect(result.document).toMatchObject({
         id: document.id,
         billId: bill.id,
@@ -160,6 +169,7 @@ describe("document parent bill identity", () => {
         rowCount: 1,
         oid: 0
       }))
+
     try {
       const result = await new LegislationQueryService(database).getDocument({ id: document.id, limit: 1 })
       expect(result.document).toMatchObject({ ...document, bill })
@@ -175,9 +185,11 @@ describe("document parent bill identity", () => {
           bill
         })
       ])
+
       for (const call of query.mock.calls) {
         expectBillJoin(z.object({ text: z.string() }).parse(call[0]).text)
       }
+
       expect(query.mock.calls[0]?.[1]).toEqual([document.id, 1])
       expect(query.mock.calls[1]?.[1]).toEqual([document.id, 2])
       expect(query).toHaveBeenCalledTimes(2)
@@ -194,11 +206,13 @@ describe("document parent bill identity", () => {
       rowCount: 1,
       oid: 0
     }))
+
     try {
       const result = await new LegislationQueryService(database).getDocumentSection({
         documentId: document.id,
         sectionId: section.id
       })
+
       expect(result).toMatchObject({ document: { ...document, bill }, section })
       const statement = z.object({ text: z.string() }).parse(query.mock.calls[0]?.[0]).text
       expectBillJoin(statement)
@@ -221,12 +235,14 @@ describe("document parent bill identity", () => {
       rowCount: 2,
       oid: 0
     }))
+
     try {
       const result = await new LegislationQueryService(database).getDocumentSections({
         documentId: document.id,
         limit: 1,
         cursor: Buffer.from(JSON.stringify({ offset: 1 })).toString("base64url")
       })
+
       expect(result.items).toEqual([
         expect.objectContaining({
           ...section,
@@ -257,13 +273,17 @@ describe("mention discovery", () => {
   it("applies timeline pagination to a single ordered action and vote query", async () => {
     const stopped = new Error("Timeline query captured")
     const observed = vi.fn<(input: Parameters<DatabaseQueryObserver>[0]) => void>()
+
     const observe: DatabaseQueryObserver = async (input, operation) => {
       observed(input)
+
       return await operation()
     }
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       await expect(
         new LegislationQueryService(database, undefined, undefined, observe).getBillTimeline({
@@ -292,9 +312,11 @@ describe("mention discovery", () => {
     const query = vi.spyOn(pool, "query").mockImplementation(() => {
       throw new Error("Static catalogs must not query the database")
     })
+
     const connect = vi.spyOn(pool, "connect").mockImplementation(() => {
       throw new Error("Static catalogs must not acquire a connection")
     })
+
     try {
       const service = new LegislationQueryService(database)
       await expect(service.describeAnalytics()).resolves.toEqual(describeAnalytics())
@@ -316,20 +338,24 @@ describe("mention discovery", () => {
       oid: 0,
       fields: []
     })
+
     try {
       const input = analyticsQuerySchema.parse({
         dataset: "bills",
         filters: [{ field: "sessionId", op: "eq", values: ["session:us:119"] }],
         metrics: [{ name: "total", operation: "countDistinct", field: "id" }]
       })
+
       const result = await new LegislationQueryService(database).analyzeLegislation(input)
       expect(result.rows).toEqual([{ total: 4 }])
       expect(result.receipt).toMatchObject({ nextOffset: null, queryHash: expect.any(String) })
       expect(execute).toHaveBeenCalledOnce()
       const statement = execute.mock.calls[0]?.[0]
+
       if (statement === undefined || typeof statement === "string") {
         throw new Error("Missing analytics query")
       }
+
       const query = new PgDialect().sqlToQuery(statement.getSQL())
       expect(query.sql).toContain('count(distinct "root"."id")')
       expect(query.params).toContain("session:us:119")
@@ -340,6 +366,7 @@ describe("mention discovery", () => {
 
   it("scopes committee-name bill fallback to the selected jurisdiction", async () => {
     const stopped = new Error("Fallback query captured")
+
     const query = vi
       .spyOn(pool, "query")
       .mockImplementationOnce(async () => ({ rows: [], fields: [], command: "SELECT", rowCount: 0, oid: 0 }))
@@ -353,6 +380,7 @@ describe("mention discovery", () => {
       .mockImplementationOnce(() => {
         throw stopped
       })
+
     try {
       await expect(
         new LegislationQueryService(database).getCommitteeBillActivity({ id: "organization:education" })
@@ -368,9 +396,11 @@ describe("mention discovery", () => {
 
   it("matches all published name words independently of order and punctuation", async () => {
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       await expect(
         new LegislationQueryService(database).searchPeople({ query: "Alexandria Ocasio-Cortez" })
@@ -384,13 +414,17 @@ describe("mention discovery", () => {
   })
   it.each(["person", "organization"] as const)("keeps %s profile subqueries qualified", async (kind) => {
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       const service = new LegislationQueryService(database)
+
       const operation =
         kind === "person" ? service.getPerson({ id: "person:1" }) : service.getOrganization({ id: "organization:1" })
+
       await expect(operation).rejects.toMatchObject({ cause: stopped })
       const statement = z.object({ text: z.string() }).parse(query.mock.calls[0]?.[0]).text
       expect(statement).toContain('left join "legislation"."jurisdictions"')
@@ -404,9 +438,11 @@ describe("mention discovery", () => {
 
   it("uses parameterized bounded name similarity and restricts organizations to committees", async () => {
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementation(() => {
       throw stopped
     })
+
     try {
       await expect(new LegislationQueryService(database).searchMentionRecords("Oca%sio")).rejects.toMatchObject({
         cause: stopped
@@ -430,15 +466,19 @@ describe("mention discovery", () => {
 describe("bill session metadata", () => {
   it.each(["search", "read"])("uses the approved federal committee source for %s", async (operation) => {
     const stopped = new Error("Captured query")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       const service = new LegislationQueryService(database)
+
       const request =
         operation === "search"
           ? service.searchOrganizations({ query: "Agriculture" })
           : service.getOrganization({ id: "organization:congress:hsag00" })
+
       await expect(request).rejects.toMatchObject({ cause: stopped })
       const statement = z.object({ text: z.string() }).parse(query.mock.calls[0]?.[0]).text
       expect(statement).toContain("'jurisdiction:us'")
@@ -452,9 +492,11 @@ describe("bill session metadata", () => {
 
   it("qualifies document section count correlation to the selected document", async () => {
     const stopped = new Error("Captured query")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       await expect(
         new LegislationQueryService(database).getBillText({ id: "bill:1", documentId: "document:1" })
@@ -472,9 +514,11 @@ describe("bill session metadata", () => {
 
   it("joins the published session name by exact session ID in direct bill reads", async () => {
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       const service = new LegislationQueryService(database)
       await expect(service.getBill({ id: "bill:ca:20232024:ab:2652" })).rejects.toMatchObject({ cause: stopped })
@@ -492,10 +536,13 @@ describe("bill session metadata", () => {
     const configure = vi
       .spyOn(database, "execute")
       .mockResolvedValueOnce({ rows: [], fields: [], command: "SELECT", rowCount: 0, oid: 0 })
+
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       await expect(
         semanticBillSearch(database, {
@@ -532,10 +579,13 @@ describe("bill session metadata", () => {
         }
       ]
     })
+
     const stopped = new Error("Query captured without contacting a database")
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(() => {
       throw stopped
     })
+
     try {
       await expect(lexicalBillSearch(database, { query: "education policy" })).rejects.toMatchObject({ cause: stopped })
       const statement = z.object({ text: z.string() }).parse(query.mock.calls[0]?.[0]).text
@@ -597,6 +647,7 @@ describe("bill summary independence from child pages", () => {
     "returns authoritative summary for %j",
     async ({ childLimit, childCursor, status, provider, hasActions, expectedStatus }) => {
       const billId = "bill:ca:20232024:sb:1047"
+
       const billValues: Record<string, unknown> = {
         id: billId,
         title: "SB 1047",
@@ -605,6 +656,7 @@ describe("bill summary independence from child pages", () => {
         status,
         upstreamIds: { [provider]: "publisher-id" }
       }
+
       const latestAction = {
         id: "action:last",
         billId,
@@ -614,11 +666,14 @@ describe("bill summary independence from child pages", () => {
         actionAt: null,
         sourceUrl: "https://publisher.example/bill"
       }
+
       const statements: { text: string; values: unknown }[] = []
+
       const query = vi.spyOn(pool, "query").mockImplementation((config, values) => {
         const { text } = z.object({ text: z.string() }).parse(config)
         statements.push({ text, values })
         let rows: unknown[][] = []
+
         if (text.includes('from "legislation"."bills"')) {
           rows = [
             [
@@ -638,37 +693,47 @@ describe("bill summary independence from child pages", () => {
               if (key === "id") {
                 return `document:${index}`
               }
+
               if (key === "title") {
                 return "Document"
               }
+
               if (key === "billId") {
                 return billId
               }
+
               return null
             })
           )
         }
+
         return Promise.resolve({ command: "SELECT", rowCount: rows.length, oid: 0, fields: [], rows })
       })
+
       try {
         const result = await new LegislationQueryService(database).getBill({ id: billId, childLimit, childCursor })
         expect(result.truncated).toBe(true)
         expect(result.actions).toEqual([])
         expect(result.latestAction).toEqual(hasActions ? latestAction : null)
         expect(result.bill.status).toBe(expectedStatus)
+
         const latestQuery = statements.find(
           (statement) =>
             statement.text.includes("desc nulls last") &&
             statement.text.includes('from "legislation"."bill_actions"') &&
             !statement.text.includes('"classification" &&')
         )
+
         expect(latestQuery?.text).not.toContain("offset")
         expect(latestQuery?.text).toContain("is not null")
         expect(latestQuery?.values).toEqual([billId, 1])
+
         const statusQueries = statements.filter(
           (statement) => statement.text.includes('"classification" &&') && !statement.text.includes('"description" ~*')
         )
+
         expect(statusQueries).toHaveLength(status === null && provider === "openstates" ? 1 : 0)
+
         for (const statement of statusQueries) {
           expect(statement.text).not.toContain("offset")
           expect(statement.text).toContain('"bill_id" = $1')
@@ -687,6 +752,7 @@ describe("ranked passage search routing", () => {
       search: { isReranked: false, models: [] },
       truncated: false
     }))
+
     const service = new LegislationQueryService(database, undefined, { generation: "generation-a", search })
 
     await expect(service.searchBillText({ mode: "lexical", query: "health" })).resolves.toMatchObject({ items: [] })
@@ -706,7 +772,9 @@ describe("ranked passage search routing", () => {
       search: { isReranked: false, models: [] },
       truncated: false
     }))
+
     const transaction = vi.spyOn(database, "transaction").mockResolvedValueOnce([])
+
     const service = new LegislationQueryService(
       database,
       {
@@ -718,6 +786,7 @@ describe("ranked passage search routing", () => {
       },
       { generation: "generation-a", search }
     )
+
     try {
       await expect(service.searchBillText({ mode: "hybrid", query: "health" })).resolves.toMatchObject({ items: [] })
       expect(search).toHaveBeenCalledWith({
@@ -750,6 +819,7 @@ describe("bill browse query", () => {
       subject: ["taxes", "budget"],
       updatedFrom: new Date("2026-08-20T12:00:00.000Z")
     }
+
     const cursor = encodeBillBrowseCursor(25, input)
 
     expect(decodeBillBrowseCursor(cursor, { ...input, classification: ["bill", "resolution"] })).toBe(25)
@@ -783,6 +853,7 @@ describe("bill browse query", () => {
     "selects the %s page before hydrating latest actions",
     (sort) => {
       const updatedFrom = new Date("2026-08-20T12:00:00.000Z")
+
       const generated = buildBillBrowseQuery(
         database,
         {
@@ -802,6 +873,7 @@ describe("bill browse query", () => {
         25,
         50
       ).toSQL()
+
       const latestActionIndex = generated.sql.indexOf('"legislation"."bill_actions"')
       const pageStartIndex = generated.sql.indexOf('from (select "id" from "legislation"."bills" "browse_bill"')
       const pageLimitIndex = generated.sql.indexOf("limit", pageStartIndex)
@@ -831,6 +903,7 @@ describe("bill browse query", () => {
 
   it("applies the global collection's sponsor, organization, and update filters without changing its stable sort", () => {
     const updatedFrom = new Date("2026-08-20T12:00:00.000Z")
+
     const query = buildBillBrowseQuery(
       database,
       {
@@ -848,6 +921,7 @@ describe("bill browse query", () => {
       25,
       0
     )
+
     const generated = query.toSQL()
 
     expect(generated.sql).toContain('"browse_bill"."identifier" ilike')
@@ -971,6 +1045,7 @@ describe("hybrid passage lexical scoring", () => {
       sessionIds: ["session:119"],
       pageFrom: 2
     }).toSQL()
+
     const pageEnd = query.sql.indexOf("limit")
     const ranking = query.sql.slice(0, pageEnd)
     expect(ranking).toContain('"lexical_passage_page" as')
@@ -999,12 +1074,14 @@ describe("hybrid passage lexical scoring", () => {
 describe("amendment semantic search query", () => {
   it("binds each structured and document vector comparison as one typed pgvector parameter", () => {
     const embedding = Array.from({ length: 1536 }, (_, index) => index / 1536)
+
     const { documentQuery, structuredQuery } = buildSemanticAmendmentCandidateQueries(
       database,
       { limit: 20, mode: "semantic", query: "housing" },
       embedding,
       25
     )
+
     const structured = structuredQuery.toSQL()
     const document = documentQuery.toSQL()
     expect(document.sql).not.toContain('"bill_documents"."text"')
@@ -1033,12 +1110,14 @@ describe("amendment semantic search query", () => {
 
   it("caps the HNSW section candidate window before document joins and ranking", () => {
     const embedding = Array.from({ length: 1536 }, () => 0)
+
     const { documentQuery } = buildSemanticAmendmentCandidateQueries(
       database,
       { limit: 20, mode: "semantic", query: "housing" },
       embedding,
       25
     )
+
     const rendered = documentQuery.toSQL()
 
     expect(rendered.params).toContain(250)
@@ -1117,6 +1196,7 @@ describe("lexical supporting material candidate search", () => {
       billId: "bill:us:119:hr:1",
       sessionIds: ["session:us:119"]
     })
+
     expect(rendered.sql).toContain("scoped_materials as materialized")
     expect(rendered.sql).toContain("from scoped_materials")
     expect(rendered.sql).toContain("cross join lateral")
@@ -1192,9 +1272,11 @@ describe("lexical supporting material candidate search", () => {
       expect(rendered.sql.slice(0, relationshipScope)).not.toContain(
         'left join "legislation"."supporting_material_links"'
       )
+
       const nearestOrder = rendered.sql.indexOf(
         'order by "legislation"."supporting_material_section_embeddings"."embedding" <=>'
       )
+
       const nearestLimit = rendered.sql.indexOf("limit", nearestOrder)
       expect(rendered.sql.slice(nearestOrder, nearestLimit)).not.toContain(
         '"legislation"."supporting_material_sections"."id"'
@@ -1364,6 +1446,7 @@ describe("lexical supporting material candidate search", () => {
       query: "public data",
       sessionIds: ["session:fixture"]
     }
+
     const cursor = encodeSupportingMaterialSearchCursor(25, input)
 
     expect(
@@ -1421,6 +1504,7 @@ describe("supporting material collection cursors", () => {
       processingStatus: "processed" as const,
       sort: "document-desc" as const
     }
+
     const cursor = encodeSupportingMaterialCollectionCursor(20, input)
 
     expect(decodeSupportingMaterialCollectionCursor(cursor, input)).toBe(20)

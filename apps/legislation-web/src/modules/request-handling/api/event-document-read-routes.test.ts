@@ -18,17 +18,21 @@ async function startServer(service: EventDocumentReadApi) {
     apiHandler: createEventDocumentReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
 function eventDocument(meetingId: string, eventDocumentId: string): EventDocumentRead {
   const createdAt = new Date("2026-08-20T15:00:00.000Z")
+
   return {
     classification: "agenda",
     createdAt,
@@ -51,14 +55,18 @@ function service(): EventDocumentReadApi {
 describe("event document read API handler", () => {
   it("projects the exact meeting-scoped event document through a canonical resource envelope", async () => {
     let received: Readonly<{ eventDocumentId: string; meetingId: string }> | undefined
+
     const baseUrl = await startServer({
       getEventDocument: async (input) => {
         received = input
+
         return eventDocument(input.meetingId, input.eventDocumentId)
       }
     })
+
     const path =
       "/api/meetings/meeting%3Aus%3A119%3Acommittee%3A1/documents/event-document%3Aus%3A119%3Acommittee%3A1%3Aagenda"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "event-document-read" } })
 
     expect(response.status).toBe(200)
@@ -88,6 +96,7 @@ describe("event document read API handler", () => {
         throw new LegislationError("not_found", "Event document was not found")
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/meetings/meeting%3Aother/documents/event-document%3Aus%3A119%3Acommittee%3A1%3Aagenda`,
       { headers: { "x-correlation-id": "wrong-meeting" } }
@@ -102,6 +111,7 @@ describe("event document read API handler", () => {
   it("accepts only the exact GET route with bounded IDs and no query parameters", async () => {
     const baseUrl = await startServer(service())
     const path = "/api/meetings/meeting%3A1/documents/event-document%3A1"
+
     const [extraPath, unsupportedQuery, wrongMethod, oversizedId] = await Promise.all([
       fetch(`${baseUrl}${path}/extra`),
       fetch(`${baseUrl}${path}?limit=1`),

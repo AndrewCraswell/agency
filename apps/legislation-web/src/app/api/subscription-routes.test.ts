@@ -78,6 +78,7 @@ describe("subscription Route Handlers", () => {
           headers: { "x-correlation-id": "route-test" },
           method
         })
+
         const response = await routeCase.route[method](request)
 
         expect(response.status).toBe(200)
@@ -103,16 +104,19 @@ describe("subscription Route Handlers", () => {
       `returns the shared not-found response for unsupported ${routeCase.name} %s`,
       async (method) => {
         const correlationId = `unsupported-${routeCase.name}-${method.toLowerCase()}`
+
         const request = new Request(routeCase.url, {
           headers: { "x-correlation-id": correlationId },
           method
         })
+
         const response = await routeCase.route[method](request)
 
         expect(response.status).toBe(404)
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
         expect(response.headers.get("cache-control")).toBe("private, no-store")
         expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
         const expectedBody =
           method === "HEAD"
             ? ""
@@ -124,6 +128,7 @@ describe("subscription Route Handlers", () => {
                   retryable: false
                 }
               })
+
         await expect(response.text()).resolves.toBe(expectedBody)
         expect(handleSubscriptionRequest).not.toHaveBeenCalled()
       }
@@ -150,6 +155,7 @@ describe("subscription Route Handlers", () => {
     }
 
     expect(handleSubscriptionRequest).toHaveBeenCalledTimes(routes.length)
+
     for (const [index, { request }] of routeRequests.entries()) {
       expect(handleSubscriptionRequest.mock.calls[index]?.[0]).toBe(request)
       expect(handleSubscriptionRequest.mock.calls[index]?.[0].url).toBe(request.url)

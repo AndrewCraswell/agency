@@ -12,6 +12,7 @@ export const field = style({
   fontSize: 16,
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const option = style({
   display: "flex",
   alignItems: "flex-start",
@@ -23,9 +24,11 @@ export const option = style({
   background: "var(--card)",
   cursor: "pointer"
 })
+
 export const selectedOption = style({ borderColor: "var(--primary)", background: "var(--accent)" })
 export const actions = style({ display: "flex", flexWrap: "wrap", gap: 8 })
 export const action = style({ minHeight: 44, padding: "0 12px", borderRadius: 6 })
+
 export const receipt = style({
   display: "flex",
   flexDirection: "column",
@@ -33,6 +36,7 @@ export const receipt = style({
   padding: "12px 0",
   borderBottom: "1px solid var(--border)"
 })
+
 export const receiptStatus = style({
   display: "flex",
   alignItems: "center",
@@ -42,4 +46,5 @@ export const receiptStatus = style({
   fontWeight: 400,
   color: "var(--muted-foreground)"
 })
+
 export const receiptWithinMessage = style({ paddingTop: 0 })

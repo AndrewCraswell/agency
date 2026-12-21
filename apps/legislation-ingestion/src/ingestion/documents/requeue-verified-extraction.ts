@@ -12,6 +12,7 @@ export async function requeueVerifiedExtraction(
   replacementArtifact?: Readonly<{ path: string; contentType: string }>
 ) {
   const input = repairEvidence.parse(evidence)
+
   const result = await database.execute(sql`
     update legislation.bill_documents set processing_status='pending', processing_attempts=0,
       processing_error=null, processing_error_category=null, next_attempt_at=null, updated_at=now()
@@ -21,5 +22,6 @@ export async function requeueVerifiedExtraction(
       and processing_status='processed'
     returning id
   `)
+
   return { requeued: result.rows.length === 1 }
 }

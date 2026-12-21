@@ -18,14 +18,17 @@ type EvidencePanelProps = Readonly<{
 
 export function EvidencePanel({ selection: currentSelection, onClose, returnFocus }: EvidencePanelProps) {
   const [lastSelection, setLastSelection] = useState(currentSelection)
+
   if (currentSelection !== undefined && currentSelection !== lastSelection) {
     setLastSelection(currentSelection)
   }
+
   const selection = currentSelection ?? lastSelection
   const evidence = selection?.evidence
   const sourceUrl = evidence && evidenceSourceUrl(evidence)
   const isNarrow = useMediaQuery("(max-width: 63.99rem)", true)
   const clipboard = useClipboard({ timeout: 1800 })
+
   return (
     <Sheet
       open={currentSelection !== undefined}

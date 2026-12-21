@@ -13,6 +13,7 @@ import { pdfReceiptSchema } from "./fr-pdf.js"
 
 const execute = promisify(execFile)
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const textResult = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("extracted"),
@@ -24,7 +25,9 @@ const textResult = z.discriminatedUnion("status", [
   }),
   z.strictObject({ status: z.literal("ocr_required"), reason: z.string().min(1).max(2000) })
 ])
+
 const workerResult = z.strictObject({ inspection: frPdfInspectionSchema, result: textResult })
+
 const artifactSchema = z.strictObject({
   contract: z.literal("fr-pdf-text-2026-09-14"),
   generation: hash,
@@ -44,8 +47,10 @@ export async function extractFrPdfText(path: string, documentNumber: string) {
   const inspection = await inspectFrPdf(path, documentNumber)
   const bytes = await readFile(path)
   invariant(bytes.length === size.size && digest(bytes) === inspection.artifactHash, "fr_pdf_changed_during_extraction")
+
   try {
     const extraction = await extractDocument(`federal-register:${documentNumber}`, bytes, "application/pdf")
+
     return workerResult.parse({
       inspection,
       result: { status: "extracted", text: extraction.text, textHash: digest(extraction.text) }
@@ -54,6 +59,7 @@ export async function extractFrPdfText(path: string, documentNumber: string) {
     if (error instanceof DocumentExtractionError && error.category === "ocr-required") {
       return workerResult.parse({ inspection, result: { status: "ocr_required", reason: error.message } })
     }
+
     throw error
   }
 }
@@ -68,6 +74,7 @@ export async function frPdfTextExtractorHash() {
     import.meta.resolve("pdfjs-dist/package.json"),
     import.meta.resolve("@napi-rs/canvas/package.json")
   ]
+
   return digest(JSON.stringify(await Promise.all(paths.map(async (path) => digest(await readFile(new URL(path)))))))
 }
 
@@ -86,10 +93,13 @@ export async function stageFrPdfText(input: {
   const sourceStat = await stat(source)
   invariant(sourceStat.size === receipt.bytes && sourceStat.size <= MAX_DOCUMENT_BYTES, "fr_pdf_extraction_byte_limit")
   invariant(digest(await readFile(source)) === receipt.sha256, "fr_pdf_extraction_source_hash_mismatch")
+
   const generation = digest(
     JSON.stringify(["fr-pdf-text-2026-09-14", receipt.unit, receipt.sha256, extractorHash, expectedPages])
   )
+
   const target = join(input.output, `${generation}.json`)
+
   function validate(value: unknown) {
     const artifact = artifactSchema.parse(value)
     invariant(
@@ -99,6 +109,7 @@ export async function stageFrPdfText(input: {
         JSON.stringify(artifact.receipt) === JSON.stringify(receipt),
       "fr_pdf_text_generation_mismatch"
     )
+
     if (artifact.evidence.result.status === "extracted") {
       validateFrPdfEvidence({
         inspection: artifact.evidence.inspection,
@@ -120,17 +131,22 @@ export async function stageFrPdfText(input: {
         "fr_pdf_ocr_source_evidence_mismatch"
       )
     }
+
     return artifact
   }
+
   try {
     invariant((await stat(target)).size <= 64 * 1024 * 1024, "fr_pdf_text_artifact_size_limit")
+
     return { artifact: validate(JSON.parse(await readFile(target, "utf8"))), reused: true }
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
       throw error
     }
   }
+
   const worker = fileURLToPath(new URL("./workers/extract-fr-pdf-text.ts", import.meta.url))
+
   const result = await execute(
     process.execPath,
     ["--max-old-space-size=512", "--import", "tsx", worker, source, receipt.unit.documentNumber],
@@ -145,6 +161,7 @@ export async function stageFrPdfText(input: {
       )
     }
   )
+
   const artifact = validate({
     contract: "fr-pdf-text-2026-09-14",
     generation,
@@ -156,16 +173,20 @@ export async function stageFrPdfText(input: {
     publicationReady: false,
     textReconciliation: "pending"
   })
+
   await mkdir(input.output, { recursive: true })
   const temporary = join(input.output, `${randomUUID()}.tmp`)
+
   try {
     await writeFile(temporary, JSON.stringify(artifact), { flag: "wx", flush: true })
+
     try {
       await link(temporary, target)
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
         throw error
       }
+
       invariant(
         JSON.stringify(validate(JSON.parse(await readFile(target, "utf8")))) === JSON.stringify(artifact),
         "fr_pdf_text_immutable_conflict"
@@ -174,5 +195,6 @@ export async function stageFrPdfText(input: {
   } finally {
     await rm(temporary, { force: true })
   }
+
   return { artifact, reused: false }
 }

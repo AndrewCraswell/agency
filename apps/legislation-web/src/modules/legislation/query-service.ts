@@ -125,17 +125,20 @@ const SECTION_LIMIT = 50
 const MATERIAL_LINK_PREVIEW_LIMIT = 25
 const DETAIL_PREVIEW_LIMIT = 1000
 const { text: _documentText, ...documentMetadataColumns } = getTableColumns(billDocuments)
+
 const documentBillColumns = {
   id: bills.id,
   identifier: bills.identifier,
   title: bills.title,
   sessionId: bills.sessionId
 }
+
 const DETAIL_RESPONSE_TARGET_BYTES = 750_000
 const DOCUMENT_AMENDMENT_ID_PREFIX = "amendment:document:"
 const LEXICAL_SUPPORTING_MATERIAL_CANDIDATE_LIMIT = 250
 const LEXICAL_SUPPORTING_MATERIAL_SEARCH_TIMEOUT_MS = 5_000
 const LEXICAL_AMENDMENT_SECTION_CANDIDATE_LIMIT = 5_000
+
 const amendmentSearchDocumentColumns = {
   id: billDocuments.id,
   billId: billDocuments.billId,
@@ -156,7 +159,9 @@ function isTransientSupportingMaterialSearchFailure(error: unknown): boolean {
   if (error instanceof LegislationError) {
     return error.category === "dependency_unavailable" && error.details?.retryable === true
   }
+
   const code = postgresErrorCode(error)
+
   return (
     code === "57014" ||
     code === "53300" ||
@@ -174,24 +179,29 @@ export function resolveSupportingMaterialHybridBranches<Semantic, Lexical>(
   if (semanticResult.status === "rejected" && !isTransientSupportingMaterialSearchFailure(semanticResult.reason)) {
     throw semanticResult.reason
   }
+
   if (lexicalResult.status === "rejected" && !isTransientSupportingMaterialSearchFailure(lexicalResult.reason)) {
     throw lexicalResult.reason
   }
+
   if (semanticResult.status === "rejected" && lexicalResult.status === "rejected") {
     throw semanticResult.reason
   }
+
   if (semanticResult.status === "rejected") {
     return {
       lexical: lexicalResult.status === "fulfilled" ? lexicalResult.value : undefined,
       warnings: ["Semantic retrieval timed out. Results use lexical matching only."]
     }
   }
+
   if (lexicalResult.status === "rejected") {
     return {
       semantic: semanticResult.value,
       warnings: ["Lexical retrieval timed out. Results use semantic matching only."]
     }
   }
+
   return { lexical: lexicalResult.value, semantic: semanticResult.value, warnings: [] }
 }
 
@@ -212,6 +222,7 @@ async function lexicalAmendmentCandidates(
       ? Promise.resolve([])
       : buildDocumentAmendmentLexicalQuery(database, input, limit, candidateIds?.document)
   ])
+
   return [
     structuredRows.map(({ amendment, identifierMatches, metadataMatches, rank, snippet }) => ({
       amendment,
@@ -255,16 +266,20 @@ export function buildDocumentAmendmentLexicalQuery(
   const sectionMatches = sql<boolean>`${amendmentSectionSearch.sectionVector} @@ ${query}`
   const sectionRank = sql<number>`ts_rank_cd(${amendmentSectionSearch.sectionVector}, ${query})`
   const titleRank = sql<number>`ts_rank_cd(${documentTitleVector}, ${query})`
+
   const billFilters = and(
     input.jurisdictionIds === undefined ? undefined : inArray(bills.jurisdictionId, input.jurisdictionIds),
     input.sessionIds === undefined ? undefined : inArray(bills.sessionId, input.sessionIds)
   )
+
   const filters = and(
     documentSearchFilters({ ...input, jurisdictionIds: undefined, sessionIds: undefined }),
     billFilters
   )
+
   const projectionFilter =
     candidateDocumentIds === undefined ? undefined : inArray(amendmentSectionSearch.documentId, candidateDocumentIds)
+
   const matchingSections = database
     .select({
       documentId: sql<string>`${amendmentSectionSearch.documentId}`.as("document_id"),
@@ -280,6 +295,7 @@ export function buildDocumentAmendmentLexicalQuery(
     .where(and(projectionFilter, sectionMatches))
     .orderBy(desc(sectionRank), asc(amendmentSectionSearch.sectionId))
     .limit(LEXICAL_AMENDMENT_SECTION_CANDIDATE_LIMIT)
+
   const titleOnlySections = database
     .select({
       documentId: sql<string>`${amendmentSectionSearch.documentId}`.as("document_id"),
@@ -293,9 +309,11 @@ export function buildDocumentAmendmentLexicalQuery(
     .groupBy(amendmentSectionSearch.documentId, amendmentSectionSearch.titleVector)
     .orderBy(desc(titleRank), asc(amendmentSectionSearch.documentId))
     .limit(LEXICAL_AMENDMENT_SECTION_CANDIDATE_LIMIT)
+
   const documentCandidates = database
     .$with("amendment_document_lexical_candidates")
     .as(unionAll(matchingSections, titleOnlySections))
+
   const rankedCandidates = database.$with("amendment_document_lexical_ranked").as(
     database
       .select({
@@ -311,12 +329,14 @@ export function buildDocumentAmendmentLexicalQuery(
       })
       .from(documentCandidates)
   )
+
   const rankedDocumentId = sql<string>`"amendment_document_lexical_ranked"."document_id"`
   const rankedIdentifierMatches = sql<boolean>`"amendment_document_lexical_ranked"."identifier_matches"`
   const rankedRank = sql<number>`"amendment_document_lexical_ranked"."rank"`
   const rankedRowNumber = sql<number>`"amendment_document_lexical_ranked"."row_number"`
   const rankedSectionId = sql<string>`"amendment_document_lexical_ranked"."section_id"`
   const rankedTextMatches = sql<boolean>`"amendment_document_lexical_ranked"."text_matches"`
+
   const page = database.$with("amendment_document_lexical_page").as(
     database
       .select({
@@ -333,7 +353,9 @@ export function buildDocumentAmendmentLexicalQuery(
       .orderBy(desc(rankedRank), asc(rankedDocumentId))
       .limit(limit)
   )
+
   const snippet = sql<string>`left(ts_headline('english', ${documentSections.text}, ${query}, 'MaxWords=35, MinWords=10, MaxFragments=1'), 1000)`
+
   return database
     .with(documentCandidates, rankedCandidates, page)
     .select({
@@ -361,6 +383,7 @@ export function buildStructuredAmendmentLexicalQuery(
   const vector = sql`setweight(to_tsvector('english', coalesce(${amendments.printedIdentifier}, '')), 'A') || setweight(to_tsvector('english', coalesce(${amendments.purpose}, '')), 'B') || setweight(to_tsvector('english', coalesce(${amendments.description}, '')), 'C')`
   const identifierVector = sql`to_tsvector('english', coalesce(${amendments.printedIdentifier}, ''))`
   const metadataVector = sql`to_tsvector('english', concat_ws(' ', ${amendments.purpose}, ${amendments.description}))`
+
   return database
     .select({
       amendment: amendments,
@@ -393,6 +416,7 @@ export function buildSemanticAmendmentCandidateQueries(
   const structuredEmbedding = embeddingLiteral(embedding, structuredRoute.dimensions)
   const documentEmbedding = embeddingLiteral(embedding, documentRoute.dimensions)
   const candidateWindow = Math.min(Math.max(limit * 10, 100), 250)
+
   const sectionCandidates = database.$with("amendment_section_semantic_candidates").as(
     database
       .select({
@@ -414,6 +438,7 @@ export function buildSemanticAmendmentCandidateQueries(
       .orderBy(sql`${documentSectionEmbeddings.embedding} <=> ${documentEmbedding}`)
       .limit(candidateWindow)
   )
+
   const documentCandidates = database.$with("amendment_document_semantic_candidates").as(
     database
       .select({
@@ -427,6 +452,7 @@ export function buildSemanticAmendmentCandidateQueries(
       })
       .from(sectionCandidates)
   )
+
   const structuredQuery = database
     .select({
       amendment: amendments,
@@ -444,6 +470,7 @@ export function buildSemanticAmendmentCandidateQueries(
     )
     .orderBy(sql`${amendmentEmbeddings.embedding} <=> ${structuredEmbedding}`, asc(amendments.id))
     .limit(limit)
+
   const documentQuery = database
     .with(sectionCandidates, documentCandidates)
     .select({
@@ -458,6 +485,7 @@ export function buildSemanticAmendmentCandidateQueries(
     .where(eq(documentCandidates.rowNumber, 1))
     .orderBy(asc(documentCandidates.distance), asc(documentCandidates.documentId))
     .limit(limit)
+
   return { documentQuery, structuredQuery }
 }
 
@@ -468,12 +496,14 @@ async function semanticAmendmentCandidates(
   limit: number
 ): Promise<Array<AmendmentSearchCandidate[]>> {
   const { documentQuery, structuredQuery } = buildSemanticAmendmentCandidateQueries(database, input, embedding, limit)
+
   const [structuredRows, documentRows] = await Promise.all([
     input.recordTypes?.includes("document") ? Promise.resolve([]) : structuredQuery,
     input.recordTypes?.includes("structured") || input.sponsorPersonIds !== undefined || input.statuses !== undefined
       ? Promise.resolve([])
       : documentQuery
   ])
+
   return [
     structuredRows.map(({ amendment, score }) => ({
       amendment,
@@ -504,17 +534,21 @@ function structuredMatchedFields(identifierMatches: boolean, metadataMatches: bo
     ...(identifierMatches ? (["identifier"] as const) : []),
     ...(metadataMatches ? (["metadata"] as const) : [])
   ]
+
   if (fields.length === 0) {
     throw new LegislationError("unprocessable", "Structured lexical amendment search has no matched field")
   }
+
   return fields
 }
 
 function documentMatchedFields(identifierMatches: boolean, textMatches: boolean) {
   const fields = [...(identifierMatches ? (["identifier"] as const) : []), ...(textMatches ? (["text"] as const) : [])]
+
   if (fields.length === 0) {
     throw new LegislationError("unprocessable", "Document lexical amendment search has no matched field")
   }
+
   return fields
 }
 
@@ -522,6 +556,7 @@ function finiteSearchScore(value: number): number {
   if (!Number.isFinite(value) || value < 0) {
     throw new LegislationError("unprocessable", "Lexical amendment search returned an invalid rank")
   }
+
   return value
 }
 
@@ -529,6 +564,7 @@ function semanticSimilarity(value: number): number {
   if (!Number.isFinite(value)) {
     throw new LegislationError("unprocessable", "Semantic amendment search returned an invalid similarity")
   }
+
   return Math.max(0, Math.min(1, value))
 }
 
@@ -539,6 +575,7 @@ export function amendmentSearchPageState(
   candidateCapReached: boolean
 ): Readonly<{ nextOffset?: number; truncated: boolean }> {
   const hasKnownRemaining = candidateCount > offset + limit
+
   return {
     nextOffset: hasKnownRemaining ? offset + limit : undefined,
     truncated: hasKnownRemaining || candidateCapReached
@@ -815,7 +852,9 @@ export interface SupportingMaterialSearchInput {
 }
 
 const { text: _supportingMaterialText, ...supportingMaterialSummaryColumns } = getTableColumns(supportingMaterials)
+
 type SupportingMaterialSummary = Omit<typeof supportingMaterials.$inferSelect, "text">
+
 type SupportingMaterialLexicalEvidence = {
   lexicalScore: number
   matchedFields: readonly ("sectionText" | "title")[]
@@ -876,6 +915,7 @@ function supportingMaterialFilterValues(
   if (values !== undefined) {
     return values
   }
+
   return value === undefined ? undefined : [value]
 }
 
@@ -888,9 +928,11 @@ function supportingMaterialFilter(
   if (values !== undefined) {
     return multiple(values)
   }
+
   if (value !== undefined) {
     return single(value)
   }
+
   return undefined
 }
 
@@ -929,6 +971,7 @@ export function buildSupportingMaterialCollectionQuery(
 ) {
   const linkScope = supportingMaterialCollectionLinkScope(input)
   const scope = supportingMaterialCollectionScope(input)
+
   if (linkScope === undefined) {
     return database
       .select({ material: supportingMaterialSummaryColumns })
@@ -938,6 +981,7 @@ export function buildSupportingMaterialCollectionQuery(
       .limit(limit + 1)
       .offset(offset)
   }
+
   return database
     .selectDistinct({ material: supportingMaterialSummaryColumns })
     .from(supportingMaterials)
@@ -1035,6 +1079,7 @@ export function lexicalSupportingMaterialPageState(
   const pageLength = Math.min(rowCount, limit)
   const truncated = rowCount > limit || candidateWindowCapped
   const nextOffset = offset + pageLength
+
   return {
     nextCursor:
       rowCount > limit && pageLength > 0 && nextOffset < LEXICAL_SUPPORTING_MATERIAL_CANDIDATE_LIMIT
@@ -1048,6 +1093,7 @@ export function encodeSupportingMaterialSearchCursor(offset: number, input: Supp
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= LEXICAL_SUPPORTING_MATERIAL_CANDIDATE_LIMIT) {
     throw new RangeError("Supporting material search cursor offset is outside the bounded candidate window")
   }
+
   return Buffer.from(
     JSON.stringify({ binding: supportingMaterialSearchCursorBinding(input), offset, version: 1 }),
     "utf8"
@@ -1061,8 +1107,10 @@ export function decodeSupportingMaterialSearchCursor(
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof value !== "object" ||
       value === null ||
@@ -1078,6 +1126,7 @@ export function decodeSupportingMaterialSearchCursor(
     ) {
       throw new Error("invalid supporting material search cursor")
     }
+
     return value.offset
   } catch {
     throw new LegislationError("invalid_request", "Invalid supporting material search cursor")
@@ -1094,6 +1143,7 @@ export function encodeSupportingMaterialCollectionCursor(offset: number, input: 
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new RangeError("Supporting material collection cursor offset must be a nonnegative safe integer")
   }
+
   return Buffer.from(
     JSON.stringify({ binding: supportingMaterialSearchCursorBinding(input), offset, version: 1 }),
     "utf8"
@@ -1107,8 +1157,10 @@ export function decodeSupportingMaterialCollectionCursor(
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof value !== "object" ||
       value === null ||
@@ -1123,6 +1175,7 @@ export function decodeSupportingMaterialCollectionCursor(
     ) {
       throw new Error("invalid supporting material collection cursor")
     }
+
     return value.offset
   } catch {
     throw new LegislationError("invalid_request", "Invalid supporting material collection cursor")
@@ -1148,6 +1201,7 @@ function supportingMaterialSearchCursorBinding(input: SupportingMaterialSearchIn
     updatedTo: input.updatedTo?.toISOString(),
     updatedToExclusive: input.updatedToExclusive?.toISOString()
   }
+
   return createHash("sha256").update(JSON.stringify(value), "utf8").digest("base64url")
 }
 
@@ -1156,6 +1210,7 @@ function supportingMaterialCursorValues(
   value: string | undefined
 ): readonly string[] | undefined {
   const combined = supportingMaterialFilterValues(values, value)
+
   return combined === undefined ? undefined : [...new Set(combined)].sort()
 }
 
@@ -1164,6 +1219,7 @@ function supportingMaterialLexicalLinkFilter(input: SupportingMaterialSearchInpu
   const amendmentIds = supportingMaterialFilterValues(input.amendmentIds, input.amendmentId)
   const eventIds = supportingMaterialFilterValues(input.eventIds, input.eventId)
   const organizationIds = supportingMaterialFilterValues(input.organizationIds, input.organizationId)
+
   if (
     billIds === undefined &&
     amendmentIds === undefined &&
@@ -1173,6 +1229,7 @@ function supportingMaterialLexicalLinkFilter(input: SupportingMaterialSearchInpu
   ) {
     return undefined
   }
+
   const linkPredicates =
     and(
       billIds === undefined ? undefined : inArray(supportingMaterialLinks.billId, billIds),
@@ -1180,6 +1237,7 @@ function supportingMaterialLexicalLinkFilter(input: SupportingMaterialSearchInpu
       eventIds === undefined ? undefined : inArray(supportingMaterialLinks.eventId, eventIds),
       organizationIds === undefined ? undefined : inArray(supportingMaterialLinks.organizationId, organizationIds)
     ) ?? sql`true`
+
   if (input.sessionIds === undefined) {
     return sql`exists (
       select 1
@@ -1188,6 +1246,7 @@ function supportingMaterialLexicalLinkFilter(input: SupportingMaterialSearchInpu
         and ${linkPredicates}
     )`
   }
+
   return sql`exists (
     select 1
     from ${supportingMaterialLinks}
@@ -1264,17 +1323,21 @@ export function buildLexicalSupportingMaterialCandidateQuery(
   const scope = supportingMaterialLexicalScope(input)
   const titleScope = scope ?? sql`true`
   const hasBillScope = (supportingMaterialFilterValues(input.billIds, input.billId)?.length ?? 0) > 0
+
   const scopedMaterials = hasBillScope
     ? sql`scoped_materials as materialized (select ${supportingMaterials.id} as id from ${supportingMaterials} where ${titleScope}),`
     : sql``
+
   const sectionMaterialJoin =
     scope === undefined
       ? sql``
       : sql`inner join ${supportingMaterials} on ${supportingMaterials.id} = ${supportingMaterialSections.materialId}`
+
   const sectionScope = scope ?? sql`true`
   const candidateLimit = lexicalSupportingMaterialCandidateLimit(limit, offset)
   const sourceCandidateLimit = LEXICAL_SUPPORTING_MATERIAL_CANDIDATE_LIMIT
   const sourceCandidateProbeLimit = sourceCandidateLimit + 1
+
   const sectionProbe = hasBillScope
     ? sql`select matched.material_id, matched.section_id
         from scoped_materials
@@ -1292,6 +1355,7 @@ export function buildLexicalSupportingMaterialCandidateQuery(
         where ${sectionMatches} and ${sectionScope}
         order by ${supportingMaterialSections.id} asc
         limit ${sourceCandidateProbeLimit}`
+
   return sql`
     with ${scopedMaterials} title_candidate_probe as (
       select
@@ -1506,6 +1570,7 @@ export function buildBillBrowseQuery(
   if (input.sort !== undefined && input.sort !== "latest-action-desc") {
     return buildPageFirstBillBrowseQuery(database, input, input.sort, limit, offset)
   }
+
   return buildLatestActionBillBrowseQuery(database, input, limit, offset)
 }
 
@@ -1517,6 +1582,7 @@ function buildLatestActionBillBrowseQuery(
 ) {
   const browseBill = alias(bills, "browse_bill")
   const billActionPredicate = eq(billActions.billId, browseBill.id)
+
   const latestActions = database
     .select({
       latestActionAt: sql<Date | null>`max(${billActionTimestamp()})`
@@ -1548,6 +1614,7 @@ function buildPageFirstBillBrowseQuery(
   offset: number
 ) {
   const browseBill = alias(bills, "browse_bill")
+
   const billPage = database
     .select({ id: browseBill.id })
     .from(browseBill)
@@ -1556,6 +1623,7 @@ function buildPageFirstBillBrowseQuery(
     .limit(limit + 1)
     .offset(offset)
     .as("bill_page")
+
   const latestActions = database
     .select({
       latestActionAt: sql<Date | null>`max(${billActionTimestamp()})`
@@ -1581,6 +1649,7 @@ export function encodeBillBrowseCursor(offset: number, input: BillBrowseInput): 
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new RangeError("Bill browse cursor offset must be a nonnegative safe integer")
   }
+
   return Buffer.from(JSON.stringify({ binding: billBrowseCursorBinding(input), offset, version: 1 }), "utf8").toString(
     "base64url"
   )
@@ -1590,8 +1659,10 @@ export function decodeBillBrowseCursor(cursor: string | undefined, input: BillBr
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof value !== "object" ||
       value === null ||
@@ -1606,6 +1677,7 @@ export function decodeBillBrowseCursor(cursor: string | undefined, input: BillBr
     ) {
       throw new Error("invalid bill browse cursor")
     }
+
     return value.offset
   } catch {
     throw new LegislationError("invalid_request", "Invalid bill browse pagination cursor")
@@ -1627,6 +1699,7 @@ function billBrowseCursorBinding(input: BillBrowseInput): string {
     subject: sortedCursorValues(input.subject),
     updatedFrom: input.updatedFrom?.toISOString()
   }
+
   return createHash("sha256").update(JSON.stringify(value), "utf8").digest("base64url")
 }
 
@@ -1651,6 +1724,7 @@ export function billSearchExecution(embeddingModel: string, rerankModel: string,
   if (!Number.isSafeInteger(rerankedCandidateCount) || rerankedCandidateCount < 0) {
     throw new Error("Reranked candidate count must be a nonnegative safe integer")
   }
+
   return rerankedCandidateCount === 0
     ? { isReranked: false, models: [{ model: embeddingModel, purpose: "embedding" as const }] }
     : {
@@ -1675,6 +1749,7 @@ function passageSearchPage<T extends { rerankScore: number | null; score: number
 ) {
   const window = candidates.slice(offset, offset + limit)
   const hasMore = candidates.length > offset + limit
+
   return {
     items: window.map((candidate) => ({ ...candidate, score: candidate.rerankScore ?? candidate.score })),
     nextCursor: hasMore ? encodePassageSearchCursor(offset + limit, input) : undefined,
@@ -1690,8 +1765,10 @@ function decodeOffset(cursor: string | undefined): number {
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof parsed !== "object" ||
       parsed === null ||
@@ -1702,6 +1779,7 @@ function decodeOffset(cursor: string | undefined): number {
     ) {
       throw new Error("invalid")
     }
+
     return parsed.offset
   } catch {
     throw new LegislationError("invalid_request", "Invalid pagination cursor")
@@ -1716,8 +1794,10 @@ function decodeChangeCursor(cursor: string | undefined): { id?: string; observed
   if (cursor === undefined) {
     return {}
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof parsed !== "object" ||
       parsed === null ||
@@ -1728,10 +1808,13 @@ function decodeChangeCursor(cursor: string | undefined): { id?: string; observed
     ) {
       throw new Error("invalid")
     }
+
     const observedAt = new Date(parsed.observedAt)
+
     if (Number.isNaN(observedAt.getTime())) {
       throw new Error("invalid")
     }
+
     return { id: parsed.id, observedAt }
   } catch {
     throw new LegislationError("invalid_request", "Invalid change pagination cursor")
@@ -1780,6 +1863,7 @@ export class LegislationQueryService {
   async searchChanges(input: ChangeSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const cursor = decodeChangeCursor(input.cursor)
+
     const rows = await findChangeEvents(this.#database, {
       before: cursor.observedAt,
       beforeId: cursor.id,
@@ -1793,9 +1877,11 @@ export class LegislationQueryService {
       observedFrom: input.observedFrom,
       observedTo: input.observedTo
     })
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit)
     const last = items.at(-1)
+
     return {
       items,
       nextCursor: truncated && last !== undefined ? encodeChangeCursor(last) : undefined,
@@ -1806,6 +1892,7 @@ export class LegislationQueryService {
   async listJurisdictions(input: JurisdictionSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select()
       .from(jurisdictions)
@@ -1818,7 +1905,9 @@ export class LegislationQueryService {
       .orderBy(asc(jurisdictions.name), asc(jurisdictions.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -1829,15 +1918,18 @@ export class LegislationQueryService {
 
   async getJurisdiction(id: string) {
     const rows = await this.#database.select().from(jurisdictions).where(eq(jurisdictions.id, id)).limit(1)
+
     if (rows[0] === undefined) {
       throw new LegislationError("not_found", `Jurisdiction ${id} was not found`)
     }
+
     return rows[0]
   }
 
   async listSessions(input: SessionSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select()
       .from(legislativeSessions)
@@ -1852,7 +1944,9 @@ export class LegislationQueryService {
       .orderBy(asc(legislativeSessions.startDate), asc(legislativeSessions.name), asc(legislativeSessions.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -1863,9 +1957,11 @@ export class LegislationQueryService {
 
   async getSession(id: string) {
     const rows = await this.#database.select().from(legislativeSessions).where(eq(legislativeSessions.id, id)).limit(1)
+
     if (rows[0] === undefined) {
       throw new LegislationError("not_found", `Session ${id} was not found`)
     }
+
     return rows[0]
   }
 
@@ -1874,6 +1970,7 @@ export class LegislationQueryService {
     const offset = decodeBillBrowseCursor(input.cursor, input)
     const rows = await buildBillBrowseQuery(this.#database, input, limit, offset)
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit).map(({ bill, latestActionAt }) => ({ ...bill, latestActionAt })),
       nextCursor: truncated ? encodeBillBrowseCursor(offset + limit, input) : undefined,
@@ -1889,20 +1986,24 @@ export class LegislationQueryService {
       .innerJoin(bills, eq(bills.id, billDocuments.billId))
       .where(eq(billDocuments.id, lookup.id))
       .limit(1)
+
     if (document[0] === undefined) {
       throw new LegislationError("not_found", `Document ${lookup.id} was not found`)
     }
+
     const sections = await this.getDocumentSections({
       cursor: lookup.cursor,
       documentId: lookup.id,
       limit: lookup.limit
     })
+
     return { document: document[0], sections }
   }
 
   async getDocumentSections(input: DocumentSectionLookup) {
     const limit = Math.min(Math.max(input.limit ?? SECTION_LIMIT, 1), SECTION_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select({
         ...getTableColumns(documentSections),
@@ -1921,7 +2022,9 @@ export class LegislationQueryService {
       .orderBy(asc(documentSections.ordinal))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -1938,9 +2041,11 @@ export class LegislationQueryService {
       .innerJoin(bills, eq(bills.id, billDocuments.billId))
       .where(and(eq(documentSections.documentId, input.documentId), eq(documentSections.id, input.sectionId)))
       .limit(1)
+
     if (rows[0] === undefined) {
       throw new LegislationError("not_found", `Document section ${input.sectionId} was not found`)
     }
+
     return { document: { ...rows[0].document, bill: rows[0].bill }, section: rows[0].section }
   }
 
@@ -1955,9 +2060,11 @@ export class LegislationQueryService {
       .leftJoin(jurisdictions, eq(jurisdictions.id, people.jurisdictionId))
       .where(eq(people.id, lookup.id))
       .limit(1)
+
     if (person[0] === undefined) {
       throw new LegislationError("not_found", `Person ${lookup.id} was not found`)
     }
+
     const [terms, memberships, sponsoredBills] = await Promise.all([
       this.#database
         .select()
@@ -1968,6 +2075,7 @@ export class LegislationQueryService {
       this.getMemberships({ limit: lookup.limit, personId: lookup.id }),
       this.getSponsoredBills({ ...lookup, id: lookup.id })
     ])
+
     return {
       memberships,
       person: person[0],
@@ -1987,8 +2095,10 @@ export class LegislationQueryService {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
     const nameWords = input.query?.match(/[\p{L}\p{N}]+/gu) ?? []
+
     const nameMatch =
       nameWords.length > 0 ? and(...nameWords.map((word) => sql`${people.name} ilike ${`%${word}%`}`)) : sql`false`
+
     const rows = await this.#database
       .selectDistinct({ person: people })
       .from(people)
@@ -2008,8 +2118,10 @@ export class LegislationQueryService {
       .orderBy(asc(people.name), asc(people.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit).map((row) => row.person)
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2022,6 +2134,7 @@ export class LegislationQueryService {
     const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`
     const personScore = sql<number>`word_similarity(${query}, ${people.name})`
     const committeeScore = sql<number>`word_similarity(${query}, ${organizations.name})`
+
     const [personMatches, committeeMatches] = await Promise.all([
       this.#database
         .select({ ...getTableColumns(people), jurisdictionName: jurisdictions.name })
@@ -2044,6 +2157,7 @@ export class LegislationQueryService {
         .orderBy(desc(committeeScore), asc(organizations.name), asc(organizations.id))
         .limit(5)
     ])
+
     return { people: { items: personMatches }, committees: { items: committeeMatches } }
   }
 
@@ -2061,9 +2175,11 @@ export class LegislationQueryService {
       .leftJoin(jurisdictions, eq(jurisdictions.id, organizations.jurisdictionId))
       .where(and(eq(organizations.id, lookup.id), canonicalCommitteeSource()))
       .limit(1)
+
     if (organization[0] === undefined) {
       throw new LegislationError("not_found", `Organization ${lookup.id} was not found`)
     }
+
     const [children, memberships, billActivity, meetings] = await Promise.all([
       this.#database
         .select()
@@ -2075,6 +2191,7 @@ export class LegislationQueryService {
       this.getCommitteeBillActivity(lookup),
       this.searchEvents({ organizationId: lookup.id, from: new Date(), status: ["scheduled"], limit: 1 })
     ])
+
     return {
       billActivity,
       children: children.slice(0, DETAIL_PREVIEW_LIMIT),
@@ -2088,6 +2205,7 @@ export class LegislationQueryService {
   async searchOrganizations(input: OrganizationSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select()
       .from(organizations)
@@ -2108,8 +2226,10 @@ export class LegislationQueryService {
       .orderBy(asc(organizations.name), asc(organizations.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit)
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2122,11 +2242,14 @@ export class LegislationQueryService {
     if (input.from && input.to && input.from > input.to) {
       throw new LegislationError("invalid_request", "Membership date range is reversed")
     }
+
     if (input.organizationId === undefined && input.personId === undefined) {
       throw new LegislationError("invalid_request", "Select a person or organization for membership lookup")
     }
+
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select({ membership: organizationMemberships, organization: organizations, person: people })
       .from(organizationMemberships)
@@ -2150,7 +2273,9 @@ export class LegislationQueryService {
       .orderBy(asc(organizations.name), asc(people.name), asc(organizationMemberships.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2161,6 +2286,7 @@ export class LegislationQueryService {
   async getSponsoredBills(lookup: EntityLookup) {
     const limit = Math.min(Math.max(lookup.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(lookup.cursor)
+
     const rows = await this.#database
       .select({ bill: bills, sponsorship: billSponsors })
       .from(billSponsors)
@@ -2169,7 +2295,9 @@ export class LegislationQueryService {
       .orderBy(asc(bills.introducedAt), asc(bills.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2180,6 +2308,7 @@ export class LegislationQueryService {
   async getCommitteeBillActivity(lookup: EntityLookup) {
     const limit = Math.min(Math.max(lookup.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(lookup.cursor)
+
     const linkedRows = await this.#database
       .select({ bill: bills })
       .from(billOrganizations)
@@ -2188,6 +2317,7 @@ export class LegislationQueryService {
       .orderBy(asc(bills.introducedAt), asc(bills.id))
       .limit(limit + 1)
       .offset(offset)
+
     const organization =
       linkedRows.length > 0
         ? undefined
@@ -2196,6 +2326,7 @@ export class LegislationQueryService {
             .from(organizations)
             .where(eq(organizations.id, lookup.id))
             .limit(1)
+
     const fallbackRows =
       organization?.[0] === undefined
         ? []
@@ -2211,8 +2342,10 @@ export class LegislationQueryService {
             .orderBy(asc(bills.introducedAt), asc(bills.id))
             .limit(limit + 1)
             .offset(offset)
+
     const rows = linkedRows.length > 0 ? linkedRows : fallbackRows
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit).map((row) => row.bill),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2224,6 +2357,7 @@ export class LegislationQueryService {
   async searchEvents(input: EventSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select({ event: legislativeEvents })
       .from(legislativeEvents)
@@ -2246,8 +2380,10 @@ export class LegislationQueryService {
       .orderBy(...eventSearchOrder(input.sort))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit).map((row) => row.event)
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2262,9 +2398,11 @@ export class LegislationQueryService {
       .from(legislativeEvents)
       .where(eq(legislativeEvents.id, lookup.id))
       .limit(1)
+
     if (event[0] === undefined) {
       throw new LegislationError("not_found", `Event ${lookup.id} was not found`)
     }
+
     const [agendaItems, documents, participants, relatedBills, outcomes] = await Promise.all([
       this.#database
         .select()
@@ -2300,9 +2438,11 @@ export class LegislationQueryService {
         .orderBy(asc(eventOutcomeLinks.createdAt), asc(eventOutcomeLinks.id))
         .limit(DETAIL_PREVIEW_LIMIT + 1)
     ])
+
     const truncated = [agendaItems, documents, outcomes, participants, relatedBills].some(
       (items) => items.length > DETAIL_PREVIEW_LIMIT
     )
+
     return {
       agendaItems: agendaItems.slice(0, DETAIL_PREVIEW_LIMIT),
       documents: documents.slice(0, DETAIL_PREVIEW_LIMIT),
@@ -2322,6 +2462,7 @@ export class LegislationQueryService {
   async getBillSchedule(input: EventSearchInput & { billId: string }) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select({ event: legislativeEvents })
       .from(eventBills)
@@ -2336,7 +2477,9 @@ export class LegislationQueryService {
       .orderBy(asc(legislativeEvents.startAt), asc(legislativeEvents.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
+
     return {
       items: rows.slice(0, limit).map((row) => row.event),
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2347,6 +2490,7 @@ export class LegislationQueryService {
   async getCalendar(input: EventSearchInput) {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
+
     const rows = await this.#database
       .select()
       .from(calendarEntries)
@@ -2361,8 +2505,10 @@ export class LegislationQueryService {
       .orderBy(asc(calendarEntries.startAt), asc(calendarEntries.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit)
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2376,6 +2522,7 @@ export class LegislationQueryService {
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
     const sortTimestamp = voteSortTimestamp()
+
     const rows = await this.#database
       .selectDistinct({ vote: votes, sortTimestamp })
       .from(votes)
@@ -2393,8 +2540,10 @@ export class LegislationQueryService {
       .orderBy(asc(sortTimestamp), asc(votes.id))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = rows.length > limit
     const items = rows.slice(0, limit).map((row) => row.vote)
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2413,9 +2562,11 @@ export class LegislationQueryService {
       .leftJoin(organizations, eq(organizations.id, votes.organizationId))
       .where(eq(votes.id, lookup.id))
       .limit(1)
+
     if (vote[0] === undefined) {
       throw new LegislationError("not_found", `Vote ${lookup.id} was not found`)
     }
+
     const positions = await this.#database
       .select({ person: { id: people.id, name: people.name }, position: votePositions })
       .from(votePositions)
@@ -2423,6 +2574,7 @@ export class LegislationQueryService {
       .where(eq(votePositions.voteId, lookup.id))
       .orderBy(asc(votePositions.option), asc(votePositions.sourceIdentity))
       .limit(DETAIL_PREVIEW_LIMIT + 1)
+
     return {
       positions: positions.slice(0, DETAIL_PREVIEW_LIMIT),
       vote: vote[0],
@@ -2434,23 +2586,30 @@ export class LegislationQueryService {
 
   async getBillVotes(input: Readonly<{ billId: string; cursor?: string; limit?: number }>) {
     const offset = decodeOffset(input.cursor)
+
     const page = await this.searchVotes({
       billId: input.billId,
       cursor: input.cursor,
       limit: Math.min(input.limit ?? 25, 25)
     })
+
     const items = []
     let responseBytes = 0
+
     for (const vote of page.items) {
       const detail = await this.getVote({ id: vote.id })
       const itemBytes = Buffer.byteLength(JSON.stringify(detail), "utf8")
+
       if (items.length > 0 && responseBytes + itemBytes > DETAIL_RESPONSE_TARGET_BYTES) {
         break
       }
+
       items.push(detail)
       responseBytes += itemBytes
     }
+
     const truncated = page.truncated || items.length < page.items.length
+
     return {
       ...page,
       items,
@@ -2461,11 +2620,13 @@ export class LegislationQueryService {
 
   async searchAmendments(input: AmendmentSearchInput): Promise<AmendmentSearchResult> {
     const mode = input.mode ?? "lexical"
+
     if (input.query !== undefined && mode !== "lexical") {
       const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
       const offset = decodeOffset(input.cursor)
       const candidateLimit = embeddingQueryRouteFor("search_amendments").candidateLimit
       const queryEmbedding = await this.#embedQueryWithModel("search_amendments", input.query)
+
       const [structuredRows, documentRows] = await Promise.all([
         semanticStructuredAmendmentSearch(this.#database, {
           billId: input.billId,
@@ -2483,21 +2644,26 @@ export class LegislationQueryService {
             })
           : Promise.resolve([])
       ])
+
       const structured = structuredRows.map(({ amendment, distance }) => ({
         ...amendment,
         distance,
         id: amendment.id,
         recordType: "structured" as const
       }))
+
       const documents = [
         ...new Map(
           documentRows.map(({ distance, document, jurisdictionId }) => {
             const amendment = projectDocumentBackedAmendment(document, jurisdictionId)
+
             return [amendment.id, { ...amendment, distance }] as const
           })
         ).values()
       ]
+
       const semantic = reciprocalRankFusionWithScores<AmendmentSearchItem>(structured, documents, candidateLimit)
+
       const ranked =
         mode === "semantic"
           ? semantic
@@ -2513,8 +2679,10 @@ export class LegislationQueryService {
               semantic,
               candidateLimit
             )
+
       const page = paginateSearchRows(ranked, limit, offset, ranked.length === candidateLimit)
       const includesDocumentBackedAmendment = page.items.some((item) => item.recordType === "document")
+
       return {
         ...page,
         search: { isReranked: false, models: [{ model: queryEmbedding.model, purpose: "embedding" }] },
@@ -2528,9 +2696,11 @@ export class LegislationQueryService {
         ]
       }
     }
+
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(input.cursor)
     const candidateLimit = offset + limit + 1
+
     const [structuredRows, documentRows] = await Promise.all([
       this.#database
         .select()
@@ -2564,13 +2734,16 @@ export class LegislationQueryService {
             .limit(candidateLimit)
         : Promise.resolve([])
     ])
+
     const merged = [
       ...structuredRows.map((amendment) => ({ ...amendment, recordType: "structured" as const })),
       ...documentRows.map(({ document, jurisdictionId }) => projectDocumentBackedAmendment(document, jurisdictionId))
     ].sort((left, right) => amendmentSortKey(left).localeCompare(amendmentSortKey(right)))
+
     const items = merged.slice(offset, offset + limit)
     const truncated = merged.length > offset + limit
     const includesDocumentBackedAmendment = items.some((item) => item.recordType === "document")
+
     return {
       items,
       nextCursor: truncated ? encodeOffset(offset + limit) : undefined,
@@ -2595,13 +2768,17 @@ export class LegislationQueryService {
   async searchAmendmentHits(input: ApiAmendmentSearchInput): Promise<AmendmentSearchPage<AmendmentSearchCandidate>> {
     const offset = decodeAmendmentSearchCursor(input.cursor, input)
     const candidateLimit = input.mode === "lexical" ? offset + input.limit + 1 : 25
+
     const queryEmbedding =
       input.mode === "lexical" ? undefined : await this.#embedQueryWithModel("search_amendments", input.query)
+
     const semantic =
       queryEmbedding === undefined
         ? []
         : await semanticAmendmentCandidates(this.#database, input, queryEmbedding.embedding, candidateLimit)
+
     const semanticCandidates = semantic.flat()
+
     const lexical =
       input.mode === "semantic"
         ? []
@@ -2620,13 +2797,16 @@ export class LegislationQueryService {
                 }
               : undefined
           )
+
     const candidates = fuseAmendmentSearchCandidates(
       [...lexical, ...semantic],
       input.mode === "lexical" ? candidateLimit : 25
     )
+
     const items = candidates.slice(offset, offset + input.limit)
     const candidateCapReached = input.mode !== "lexical" && [...lexical, ...semantic].some((list) => list.length >= 25)
     const pageState = amendmentSearchPageState(candidates.length, offset, input.limit, candidateCapReached)
+
     return {
       items,
       nextCursor:
@@ -2642,6 +2822,7 @@ export class LegislationQueryService {
 
   async getAmendment(lookup: EntityLookup) {
     const documentId = documentIdFromAmendmentId(lookup.id)
+
     if (documentId !== undefined) {
       const rows = await this.#database
         .select({ document: billDocuments, jurisdictionId: bills.jurisdictionId })
@@ -2649,10 +2830,13 @@ export class LegislationQueryService {
         .innerJoin(bills, eq(billDocuments.billId, bills.id))
         .where(and(eq(billDocuments.id, documentId), eq(billDocuments.classification, "amendment")))
         .limit(1)
+
       const row = rows[0]
+
       if (row === undefined) {
         throw new LegislationError("not_found", `Amendment ${lookup.id} was not found`)
       }
+
       return {
         actions: [],
         amendment: projectDocumentBackedAmendment(row.document, row.jurisdictionId),
@@ -2661,6 +2845,7 @@ export class LegislationQueryService {
         votes: []
       }
     }
+
     const amendment = await this.#database
       .select({
         ...getTableColumns(amendments),
@@ -2673,9 +2858,11 @@ export class LegislationQueryService {
       .leftJoin(bills, eq(bills.id, amendments.billId))
       .where(eq(amendments.id, lookup.id))
       .limit(1)
+
     if (amendment[0] === undefined) {
       throw new LegislationError("not_found", `Amendment ${lookup.id} was not found`)
     }
+
     const [actions, materials, amendmentVotes] = await Promise.all([
       this.#database
         .select()
@@ -2697,6 +2884,7 @@ export class LegislationQueryService {
         .orderBy(asc(votes.heldAt))
         .limit(DETAIL_PREVIEW_LIMIT + 1)
     ])
+
     return {
       actions: actions.slice(0, DETAIL_PREVIEW_LIMIT),
       amendment: { ...amendment[0], recordType: "structured" as const },
@@ -2708,18 +2896,22 @@ export class LegislationQueryService {
 
   async searchSupportingMaterials(input: SupportingMaterialSearchInput): Promise<SupportingMaterialSearchResult> {
     const mode = input.mode ?? "lexical"
+
     if (input.query !== undefined && mode === "lexical") {
       return await this.#observeQuery("supporting_material.search.lexical", "canonical", async () =>
         this.#searchLexicalSupportingMaterials(input)
       )
     }
+
     if (input.query !== undefined && mode !== "lexical") {
       const query = input.query
       const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
       const offset = decodeSupportingMaterialSearchCursor(input.cursor, input)
       const candidateLimit = embeddingQueryRouteFor("search_supporting_materials").candidateLimit
+
       const semanticSearch = async () => {
         const queryEmbedding = await this.#embedQueryWithModel("search_supporting_materials", query)
+
         const rows = await this.#observeQuery("supporting_material.search.semantic", "canonical", async () =>
           semanticSupportingMaterialSearch(this.#database, {
             amendmentIds: supportingMaterialFilterValues(input.amendmentIds, input.amendmentId),
@@ -2739,8 +2931,10 @@ export class LegislationQueryService {
             updatedToExclusive: input.updatedToExclusive
           })
         )
+
         return { model: queryEmbedding.model, rows }
       }
+
       const lexicalSearch = async () =>
         (
           await this.searchSupportingMaterials({
@@ -2758,15 +2952,19 @@ export class LegislationQueryService {
             ...item
           }) => ({ ...item, id: item.id })
         )
+
       const [semanticResult, lexicalResult] =
         mode === "hybrid"
           ? await Promise.allSettled([semanticSearch(), lexicalSearch()])
           : [await semanticSearch().then((value) => ({ status: "fulfilled" as const, value })), undefined]
+
       const branches =
         lexicalResult === undefined
           ? { semantic: semanticResult.status === "fulfilled" ? semanticResult.value : undefined, warnings: [] }
           : resolveSupportingMaterialHybridBranches(semanticResult, lexicalResult)
+
       const semanticRows = branches.semantic?.rows ?? []
+
       const semantic: SupportingMaterialRanked[] = [
         ...new Map(
           semanticRows.map(
@@ -2775,14 +2973,18 @@ export class LegislationQueryService {
           )
         ).values()
       ]
+
       const ranked: SupportingMaterialRanked[] =
         mode === "semantic"
           ? semantic
           : reciprocalRankFusionWithScores(branches.lexical ?? [], semantic, candidateLimit)
+
       const semanticById = new Map(semantic.map((item) => [item.id, item]))
+
       const page = paginateCappedSearchRows(
         ranked.map((item) => {
           const semanticItem = semanticById.get(item.id)
+
           return semanticItem === undefined
             ? item
             : {
@@ -2795,7 +2997,9 @@ export class LegislationQueryService {
         offset,
         ranked.length === candidateLimit
       )
+
       const items = await this.#withSupportingMaterialLinkIds(page.items)
+
       return {
         ...page,
         items,
@@ -2813,11 +3017,13 @@ export class LegislationQueryService {
         warnings: [...branches.warnings, ...coverageWarnings(items.length, "supporting materials")]
       }
     }
+
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeSupportingMaterialCollectionCursor(input.cursor, input)
     const rows = await buildSupportingMaterialCollectionQuery(this.#database, input, limit, offset)
     const truncated = rows.length > limit
     const items = await this.#withSupportingMaterialLinkIds(rows.slice(0, limit).map((row) => row.material))
+
     return {
       items,
       nextCursor: truncated ? encodeSupportingMaterialCollectionCursor(offset + limit, input) : undefined,
@@ -2830,20 +3036,25 @@ export class LegislationQueryService {
     input: SupportingMaterialSearchInput
   ): Promise<SupportingMaterialSearchResult> {
     const query = input.query
+
     if (query === undefined) {
       throw new LegislationError("invalid_request", "Supporting material lexical search requires query")
     }
+
     const limit = Math.min(Math.max(input.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeSupportingMaterialSearchCursor(input.cursor, input)
     let rows: LexicalSupportingMaterialCandidate[]
+
     try {
       rows = await this.#database.transaction(async (transaction) => {
         await transaction.execute(
           sql`select set_config('statement_timeout', ${String(LEXICAL_SUPPORTING_MATERIAL_SEARCH_TIMEOUT_MS)}, true)`
         )
+
         const candidateRows = await transaction.execute<LexicalSupportingMaterialCandidate>(
           buildLexicalSupportingMaterialCandidateQuery(input, query, limit, offset)
         )
+
         return candidateRows.rows
       })
     } catch (error) {
@@ -2853,11 +3064,14 @@ export class LegislationQueryService {
           details: { reason: "timeout", retryable: true }
         })
       }
+
       throw error
     }
+
     const pageCandidates = rows.slice(0, limit)
     const candidateIds = pageCandidates.map((row) => row.id)
     const candidateSectionIds = pageCandidates.map((row) => row.sectionId)
+
     const summariesAndSections =
       candidateIds.length === 0
         ? []
@@ -2872,18 +3086,23 @@ export class LegislationQueryService {
               )
             )
             .where(inArray(supportingMaterials.id, candidateIds))
+
     const summariesAndSectionsByMaterialId = new Map(
       summariesAndSections.map(({ material, section }) => [material.id, { material, section }])
     )
+
     const rankedMaterials = pageCandidates.flatMap((row) => {
       const value = summariesAndSectionsByMaterialId.get(row.id)
+
       if (value === undefined) {
         return []
       }
+
       const matchedFields = [
         ...(row.titleScore === null ? [] : (["title"] as const)),
         ...(row.sectionScore === null ? [] : (["sectionText"] as const))
       ]
+
       return [
         {
           ...value.material,
@@ -2902,13 +3121,16 @@ export class LegislationQueryService {
         }
       ]
     })
+
     const pageState = lexicalSupportingMaterialPageState(
       offset,
       limit,
       rows.length,
       rows[0]?.candidateWindowCapped === true
     )
+
     const items = await this.#withSupportingMaterialLinkIds(rankedMaterials)
+
     return {
       items,
       nextCursor:
@@ -2930,13 +3152,16 @@ export class LegislationQueryService {
     if (input.query === undefined) {
       throw new LegislationError("invalid_request", "Supporting material search requires query")
     }
+
     const mode = input.mode ?? "lexical"
     const page = await this.searchSupportingMaterials(input)
+
     const semanticSectionIds = [
       ...new Set(
         page.items.flatMap((material) => (material.semanticSectionId === undefined ? [] : [material.semanticSectionId]))
       )
     ]
+
     const semanticSections =
       semanticSectionIds.length === 0
         ? []
@@ -2944,8 +3169,10 @@ export class LegislationQueryService {
             .select()
             .from(supportingMaterialSections)
             .where(inArray(supportingMaterialSections.id, semanticSectionIds))
+
     const semanticSectionsById = new Map(semanticSections.map((section) => [section.id, section]))
     const items = page.items.map((material) => this.#supportingMaterialSearchHit(material, mode, semanticSectionsById))
+
     return {
       ...page,
       items,
@@ -2960,12 +3187,14 @@ export class LegislationQueryService {
   ): SupportingMaterialSearchHitRead {
     if (mode === "lexical") {
       const lexical = material.lexicalEvidence
+
       if (lexical === undefined) {
         throw new LegislationError(
           "unprocessable",
           "Supporting material lexical search did not preserve match evidence"
         )
       }
+
       return {
         ...material,
         lexicalScore: lexical.lexicalScore,
@@ -2977,15 +3206,19 @@ export class LegislationQueryService {
         snippet: lexical.snippet
       }
     }
+
     const semanticScore = material.distance === undefined ? null : 1 - material.distance
+
     if ((mode === "semantic" || mode === "hybrid") && semanticScore !== null && !Number.isFinite(semanticScore)) {
       throw new LegislationError("unprocessable", "Supporting material semantic score is not finite")
     }
+
     if (mode === "semantic" && semanticScore === null) {
       throw new LegislationError("unprocessable", "Supporting material semantic search did not preserve a vector score")
     }
 
     const lexicalEvidence = material.lexicalEvidence
+
     const lexical =
       lexicalEvidence === undefined
         ? { matchedFields: [] as const, score: null, section: undefined, sectionId: undefined, snippet: null }
@@ -2996,25 +3229,34 @@ export class LegislationQueryService {
             sectionId: lexicalEvidence.section.id,
             snippet: lexicalEvidence.snippet
           }
+
     const preferredSectionId = material.semanticSectionId ?? lexical.sectionId
+
     let section =
       lexical.section !== undefined && preferredSectionId === lexical.section.id ? lexical.section : undefined
+
     if (section === undefined && preferredSectionId !== undefined) {
       section = semanticSectionsById.get(preferredSectionId)
     }
+
     if (section === undefined || section.materialId !== material.id) {
       throw new LegislationError("unprocessable", "Supporting material search result has no persisted matching section")
     }
+
     const matchedFields = [
       ...new Set([...lexical.matchedFields, ...(semanticScore === null ? [] : (["semantic"] as const))])
     ]
+
     if (matchedFields.length === 0) {
       throw new LegislationError("unprocessable", "Supporting material search did not preserve a match explanation")
     }
+
     const score = supportingMaterialSearchScore(mode, lexical.score, semanticScore, material.score)
+
     if (score === null || score === undefined || !Number.isFinite(score)) {
       throw new LegislationError("unprocessable", "Supporting material search did not preserve a ranking score")
     }
+
     return {
       ...material,
       lexicalScore: lexical.score,
@@ -3033,11 +3275,14 @@ export class LegislationQueryService {
       .from(supportingMaterials)
       .where(eq(supportingMaterials.id, lookup.id))
       .limit(1)
+
     if (material[0] === undefined) {
       throw new LegislationError("not_found", `Supporting material ${lookup.id} was not found`)
     }
+
     const limit = Math.min(Math.max(lookup.limit ?? SECTION_LIMIT, 1), SECTION_LIMIT)
     const offset = decodeOffset(lookup.cursor)
+
     const [linkRows, sections, aggregate] = await Promise.all([
       readSupportingMaterialLinks(this.#database, lookup.id, MATERIAL_LINK_PREVIEW_LIMIT + 1),
       this.#database
@@ -3055,10 +3300,12 @@ export class LegislationQueryService {
         .from(supportingMaterialSections)
         .where(eq(supportingMaterialSections.materialId, lookup.id))
     ])
+
     const sectionsTruncated = sections.length > limit
     const linksTruncated = linkRows.length > MATERIAL_LINK_PREVIEW_LIMIT
     const links = linkRows.slice(0, MATERIAL_LINK_PREVIEW_LIMIT)
     const materialRead = this.#supportingMaterialRead(material[0], links)
+
     return {
       links,
       linksTruncated,
@@ -3082,6 +3329,7 @@ export class LegislationQueryService {
     if (materials.length === 0) {
       return []
     }
+
     const links = await this.#database
       .select()
       .from(supportingMaterialLinks)
@@ -3098,15 +3346,19 @@ export class LegislationQueryService {
         asc(supportingMaterialLinks.eventId),
         asc(supportingMaterialLinks.organizationId)
       )
+
     const byMaterial = new Map<string, (typeof links)[number][]>()
+
     for (const link of links) {
       const current = byMaterial.get(link.materialId)
+
       if (current === undefined) {
         byMaterial.set(link.materialId, [link])
       } else {
         current.push(link)
       }
     }
+
     return materials.map((material) => this.#supportingMaterialRead(material, byMaterial.get(material.id) ?? []))
   }
 
@@ -3135,28 +3387,35 @@ export class LegislationQueryService {
         )
       )
       .limit(1)
+
     if (rows[0] === undefined) {
       throw new LegislationError("not_found", `Supporting material section ${input.sectionId} was not found`)
     }
+
     return rows[0]
   }
 
   async searchBills(input: SearchInput & { mode?: "hybrid" | "lexical" | "semantic" }): Promise<BillSearchResultPage> {
     const mode = input.mode ?? "hybrid"
+
     if (mode === "lexical") {
       const lexical = await this.#observeQuery("bill.search.lexical", "canonical", async () =>
         lexicalBillSearch(this.#database, input)
       )
+
       return { ...lexical, search: { isReranked: false, models: [] } }
     }
+
     const queryEmbedding = await this.#embedQueryWithModel("search_bills", input.query)
     const cursorInput = { ...input, mode }
     const { limit, offset } = validateSearchInput(cursorInput, true)
     const candidateLimit = embeddingQueryRouteFor("search_bills").candidateLimit
     const rerankModel = embeddingQueryRouteFor("search_bills").rerank?.model
+
     if (rerankModel === undefined) {
       throw new LegislationError("dependency_unavailable", "Bill search reranking is not configured")
     }
+
     if (mode === "semantic") {
       const semantic = await this.#observeQuery("bill.search.semantic", "canonical", async () =>
         semanticBillSearch(this.#database, {
@@ -3166,6 +3425,7 @@ export class LegislationQueryService {
           limit: candidateLimit
         })
       )
+
       const reranked = await this.#rerank(
         "search_bills",
         input.query,
@@ -3173,12 +3433,14 @@ export class LegislationQueryService {
         (item) => item.id,
         (item) => [item.title, item.summary].filter((value): value is string => value !== null).join("\n")
       )
+
       const page = paginateCappedSearchRows(
         reranked.map((item) => ({ ...item, score: item.rerankScore })),
         limit,
         offset,
         semantic.truncated
       )
+
       return {
         ...page,
         nextCursor:
@@ -3189,6 +3451,7 @@ export class LegislationQueryService {
         ]
       }
     }
+
     const [lexical, semantic] = await Promise.all([
       this.#observeQuery("bill.search.lexical", "canonical", async () =>
         lexicalBillSearch(this.#database, { ...input, cursor: undefined, limit: candidateLimit })
@@ -3202,13 +3465,16 @@ export class LegislationQueryService {
         })
       )
     ])
+
     const lexicalItems: FusedBillResult[] = lexical.items
     const semanticItems: FusedBillResult[] = semantic.items
     const lexicalById = new Map(lexicalItems.map((item) => [item.id, item]))
     const semanticById = new Map(semanticItems.map((item) => [item.id, item]))
+
     const candidates = reciprocalRankFusionWithScores(lexicalItems, semanticItems, candidateLimit).map((candidate) => {
       const lexicalCandidate = lexicalById.get(candidate.id)
       const semanticCandidate = semanticById.get(candidate.id)
+
       return {
         ...candidate,
         lexicalScore: lexicalCandidate?.lexicalScore ?? null,
@@ -3219,6 +3485,7 @@ export class LegislationQueryService {
         snippet: lexicalCandidate?.snippet ?? semanticCandidate?.snippet ?? null
       }
     })
+
     const reranked = await this.#rerank(
       "search_bills",
       input.query,
@@ -3226,12 +3493,14 @@ export class LegislationQueryService {
       (item) => item.id,
       (item) => [item.title, item.summary].filter((value): value is string => value !== null).join("\n")
     )
+
     const page = paginateCappedSearchRows(
       reranked.map((item) => ({ ...item, score: item.rerankScore })),
       limit,
       offset,
       lexical.truncated || semantic.truncated
     )
+
     return {
       ...page,
       nextCursor:
@@ -3243,6 +3512,7 @@ export class LegislationQueryService {
   async getBill(lookup: BillLookup) {
     const childLimit = Math.min(Math.max(lookup.childLimit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const childOffset = decodeOffset(lookup.childCursor)
+
     const bill = await this.#database
       .select({
         ...getTableColumns(bills),
@@ -3260,9 +3530,11 @@ export class LegislationQueryService {
       .leftJoin(legislativeSessions, eq(bills.sessionId, legislativeSessions.id))
       .where(eq(bills.id, lookup.id))
       .limit(1)
+
     if (bill[0] === undefined) {
       throw new LegislationError("not_found", `Bill ${lookup.id} was not found`)
     }
+
     const [
       latestActions,
       statusActions,
@@ -3384,15 +3656,18 @@ export class LegislationQueryService {
         .where(eq(billActions.billId, lookup.id))
         .orderBy(...billActionOrder(bill[0].upstreamIds, "asc"))
     ])
+
     const billAmendments = [
       ...structuredBillAmendments.map((amendment) => ({ ...amendment, recordType: "structured" as const })),
       ...documentBillAmendments.map((document) => projectDocumentBackedAmendment(document, bill[0].jurisdictionId))
     ]
       .sort((left, right) => amendmentSortKey(left).localeCompare(amendmentSortKey(right)))
       .slice(childOffset, childOffset + childLimit + 1)
+
     const truncated = [actions, sponsors, billVotes, documents, relations, linkedOrganizations, billAmendments].some(
       (collection) => collection.length > childLimit
     )
+
     return {
       actions: actions.slice(0, childLimit),
       amendments: billAmendments.slice(0, childLimit),
@@ -3416,6 +3691,7 @@ export class LegislationQueryService {
   async getBillTimeline(lookup: EntityLookup) {
     const limit = Math.min(Math.max(lookup.limit ?? CHILD_LIMIT, 1), CHILD_LIMIT)
     const offset = decodeOffset(lookup.cursor)
+
     const actions = this.#database
       .select({
         date: sql<
@@ -3431,6 +3707,7 @@ export class LegislationQueryService {
       })
       .from(billActions)
       .where(eq(billActions.billId, lookup.id))
+
     const rollCalls = this.#database
       .select({
         date: sql<
@@ -3446,13 +3723,16 @@ export class LegislationQueryService {
       })
       .from(votes)
       .where(eq(votes.billId, lookup.id))
+
     const events = await this.#observeQuery("bill.timeline", "canonical", async () =>
       unionAll(actions, rollCalls)
         .orderBy(sql`date asc nulls last`, sql`id asc`)
         .limit(limit + 1)
         .offset(offset)
     )
+
     const truncated = events.length > limit
+
     return {
       billId: lookup.id,
       events: events.slice(0, limit),
@@ -3466,8 +3746,10 @@ export class LegislationQueryService {
     input: PassageSearchInput & { mode?: "hybrid" | "lexical" | "semantic" }
   ): Promise<PassageSearchResultPage> {
     const mode = input.mode ?? "lexical"
+
     if (mode === "lexical") {
       const rankedPassageSearch = this.#rankedPassageSearch
+
       if (rankedPassageSearch !== undefined) {
         return await this.#observeQuery("passage.search.lexical", "passage_search", async () =>
           rankedPassageSearch.search({
@@ -3476,18 +3758,23 @@ export class LegislationQueryService {
           })
         )
       }
+
       const lexical = await this.#observeQuery("passage.search.lexical", "canonical", async () =>
         lexicalPassageSearch(this.#database, input)
       )
+
       return { ...lexical, search: { isReranked: false, models: [] } }
     }
+
     const queryEmbedding = await this.#embedQueryWithModel("search_bill_text", input.query)
     const { limit, offset } = validatePassageSearchInput(input)
     const candidateLimit = embeddingQueryRouteFor("search_bill_text").candidateLimit
     const rerankModel = embeddingQueryRouteFor("search_bill_text").rerank?.model
+
     if (rerankModel === undefined) {
       throw new LegislationError("dependency_unavailable", "Passage search reranking is not configured")
     }
+
     if (mode === "semantic") {
       const semantic = await this.#observeQuery("passage.search.semantic", "canonical", async () =>
         semanticPassageSearch(this.#database, {
@@ -3497,6 +3784,7 @@ export class LegislationQueryService {
           limit: candidateLimit
         })
       )
+
       const reranked = await this.#rerank(
         "search_bill_text",
         input.query,
@@ -3504,11 +3792,13 @@ export class LegislationQueryService {
         (item) => item.section.id,
         (item) => item.rerankText
       )
+
       return {
         ...passageSearchPage(reranked, limit, offset, input, semantic.truncated),
         search: passageSearchExecution(queryEmbedding.model, rerankModel, semantic.items.length)
       }
     }
+
     const semantic = await this.#observeQuery("passage.search.semantic", "canonical", async () =>
       semanticPassageSearch(this.#database, {
         ...input,
@@ -3517,7 +3807,9 @@ export class LegislationQueryService {
         limit: candidateLimit
       })
     )
+
     const rankedPassageSearch = this.#rankedPassageSearch
+
     const lexical =
       rankedPassageSearch === undefined
         ? await this.#observeQuery("passage.search.lexical", "canonical", async () =>
@@ -3531,18 +3823,22 @@ export class LegislationQueryService {
               rankingGeneration: rankedPassageSearch.generation
             })
           )
+
     const lexicalById = new Map(lexical.items.map((item) => [item.section.id, item]))
     const semanticById = new Map(semantic.items.map((item) => [item.section.id, item]))
     const lexicalCandidates = lexical.items.map((item) => ({ ...item, id: item.section.id }))
     const semanticCandidates = semantic.items.map((item) => ({ ...item, id: item.section.id }))
+
     const candidates = reciprocalRankFusionWithScores(lexicalCandidates, semanticCandidates, candidateLimit).map(
       ({ id: _id, ...item }) => {
         const lexicalCandidate = lexicalById.get(item.section.id)
         const semanticCandidate = semanticById.get(item.section.id)
         const primary = lexicalCandidate ?? semanticCandidate
+
         if (primary === undefined) {
           throw new LegislationError("internal", "Passage fusion lost its canonical candidate")
         }
+
         return {
           ...primary,
           lexicalScore: lexicalCandidate?.lexicalScore ?? null,
@@ -3555,6 +3851,7 @@ export class LegislationQueryService {
         }
       }
     )
+
     const reranked = await this.#rerank(
       "search_bill_text",
       input.query,
@@ -3562,6 +3859,7 @@ export class LegislationQueryService {
       (item) => item.section.id,
       (item) => item.rerankText
     )
+
     return {
       ...passageSearchPage(reranked, limit, offset, input, lexical.truncated || semantic.truncated),
       search: passageSearchExecution(queryEmbedding.model, rerankModel, candidates.length)
@@ -3573,6 +3871,7 @@ export class LegislationQueryService {
   ) {
     const offset = decodeOffset(input.cursor)
     const limit = Math.min(Math.max(input.limit ?? SECTION_LIMIT, 1), SECTION_LIMIT)
+
     const documents = await this.#database
       .select({
         ...documentMetadataColumns,
@@ -3591,18 +3890,22 @@ export class LegislationQueryService {
       )
       .orderBy(asc(billDocuments.documentDate), asc(billDocuments.id))
       .limit(2)
+
     if (documents[0] === undefined) {
       throw new LegislationError("not_found", "No matching bill text document was found")
     }
+
     if (documents.length > 1) {
       throw new LegislationError("invalid_request", "Multiple texts match. Select one exact document ID.")
     }
+
     if (documents[0].processingStatus !== "processed") {
       throw new LegislationError(
         documents[0].processingStatus === "failed" ? "dependency_unavailable" : "conflict",
         `Document text is ${documents[0].processingStatus}`
       )
     }
+
     const sections = await this.#database
       .select()
       .from(documentSections)
@@ -3610,7 +3913,9 @@ export class LegislationQueryService {
       .orderBy(asc(documentSections.ordinal))
       .limit(limit + 1)
       .offset(offset)
+
     const truncated = sections.length > limit
+
     return {
       billId: input.id,
       document: documents[0],
@@ -3628,15 +3933,19 @@ export class LegislationQueryService {
       limit: input.limit,
       cursor: input.cursor
     })
+
     return createDocumentComparisonPage(await readDocumentDiff(this.#database, request), request)
   }
 
   async findRelatedBills(input: EntityLookup & { classification?: string; mode?: "lexical" | "semantic" }) {
     const classification = BILL_RELATION_CLASSIFICATIONS.find((value) => value === input.classification)
+
     if (input.classification !== undefined && classification === undefined) {
       throw new LegislationError("invalid_request", "Unknown bill relationship classification")
     }
+
     await assertBillRelatedParentExists(this.#database, input.id)
+
     const page = await listBillRelatedBills(this.#database, {
       billId: input.id,
       classifications: classification ? [classification] : undefined,
@@ -3644,6 +3953,7 @@ export class LegislationQueryService {
       limit: input.limit,
       mode: input.mode === "semantic" ? "similar" : "explicit"
     })
+
     return {
       ...page,
       items: page.items.map((item) => ({
@@ -3662,22 +3972,28 @@ export class LegislationQueryService {
     if (this.#retrievalClient === undefined) {
       throw new LegislationError("dependency_unavailable", "Semantic search is not configured")
     }
+
     const route = embeddingQueryRouteFor(tool)
     let response: Awaited<ReturnType<RetrievalModelClient["embed"]>>
+
     try {
       response = await this.#retrievalClient.embed(route.queryEmbeddingProduct, [query])
     } catch (error) {
       if (error instanceof LegislationError) {
         throw error
       }
+
       throw new LegislationError("dependency_unavailable", "Semantic search is temporarily unavailable", {
         cause: error
       })
     }
+
     const embedding = response.embeddings[0]
+
     if (embedding === undefined) {
       throw new LegislationError("dependency_unavailable", "Embedding provider returned no query vector")
     }
+
     return { embedding, model: response.model }
   }
 
@@ -3691,10 +4007,13 @@ export class LegislationQueryService {
     if (items.length === 0) {
       return []
     }
+
     if (this.#retrievalClient === undefined) {
       throw new LegislationError("dependency_unavailable", "Reranking is not configured")
     }
+
     let reranked: Awaited<ReturnType<RetrievalModelClient["rerank"]>>
+
     try {
       reranked = await this.#retrievalClient.rerank(
         tool,
@@ -3705,11 +4024,15 @@ export class LegislationQueryService {
       if (error instanceof LegislationError) {
         throw error
       }
+
       throw new LegislationError("dependency_unavailable", "Reranking is temporarily unavailable", { cause: error })
     }
+
     const byId = new Map(items.map((item) => [identify(item), item]))
+
     return reranked.flatMap((candidate) => {
       const item = byId.get(candidate.id)
+
       return item === undefined ? [] : [{ ...item, rerankScore: candidate.relevanceScore }]
     })
   }

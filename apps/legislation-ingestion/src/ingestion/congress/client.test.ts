@@ -6,11 +6,13 @@ import { compareCongressReferences } from "./sync.js"
 describe("CongressClient", () => {
   it("paginates changed bills without exposing its API key", async () => {
     const progress: Array<{ next: boolean; offset: number; records: number }> = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
       expect(url.searchParams.get("fromDateTime")).toBe("2025-01-01T00:00:00Z")
       expect(url.searchParams.get("toDateTime")).toBe("2025-02-01T00:00:00Z")
       const offset = url.searchParams.get("offset")
+
       return Response.json({
         bills:
           offset === "0"
@@ -19,6 +21,7 @@ describe("CongressClient", () => {
         pagination: offset === "0" ? { next: "present" } : {}
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -28,6 +31,7 @@ describe("CongressClient", () => {
     })
 
     const bills = []
+
     for await (const bill of client.listUpdated(new Date("2025-01-01"), new Date("2025-02-01"))) {
       bills.push(bill.number)
     }
@@ -54,8 +58,10 @@ describe("CongressClient", () => {
       const url = new URL(String(input))
       expect(url.pathname).toBe("/v3/member/G000607")
       expect(url.searchParams.get("api_key")).toBe("secret-key")
+
       return Response.json({ member: { bioguideId: "G000607", currentMember: true } })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -68,15 +74,18 @@ describe("CongressClient", () => {
 
   it("includes prior members on every paginated Congress member request", async () => {
     const requests: URL[] = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
       requests.push(url)
       const offset = url.searchParams.get("offset")
+
       return Response.json({
         members: [{ bioguideId: offset === "0" ? "A000001" : "B000002" }],
         pagination: offset === "0" ? { next: "present" } : {}
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -84,6 +93,7 @@ describe("CongressClient", () => {
     })
 
     const pages = []
+
     for await (const page of client.members(119)) {
       pages.push(page)
     }
@@ -99,14 +109,18 @@ describe("CongressClient", () => {
 
   it("paginates every bill child collection", async () => {
     const offsets: string[] = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
       const offset = url.searchParams.get("offset") ?? "0"
+
       if (url.pathname.endsWith("/bill/119/hr/9")) {
         return Response.json({ bill: { congress: 119, number: "9", title: "Test", type: "HR" } })
       }
+
       offsets.push(`${url.pathname}:${offset}`)
       let key = url.pathname.split("/").at(-1) ?? "records"
+
       if (url.pathname.endsWith("/cosponsors")) {
         key = "members"
       } else if (url.pathname.endsWith("/relatedbills")) {
@@ -114,11 +128,13 @@ describe("CongressClient", () => {
       } else if (url.pathname.endsWith("/text")) {
         key = "textVersions"
       }
+
       return Response.json({
         [key]: offset === "0" ? [{ value: `${key}-first` }] : [{ value: `${key}-second` }],
         pagination: offset === "0" ? { next: "present" } : {}
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -144,9 +160,11 @@ describe("CongressClient", () => {
 
   it("skips empty amendment subcollections advertised by the detail record", async () => {
     const paths: string[] = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
       paths.push(url.pathname)
+
       return Response.json({
         amendment: {
           actions: { count: 0 },
@@ -157,6 +175,7 @@ describe("CongressClient", () => {
         }
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -177,15 +196,18 @@ describe("CongressClient", () => {
 
   it("loads committee report detail and every published text format", async () => {
     const paths: string[] = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
       paths.push(url.pathname)
+
       if (url.pathname.endsWith("/text")) {
         return Response.json({
           pagination: { count: 1 },
           text: [{ formats: [{ type: "PDF", url: "https://congress.gov/report.pdf" }] }]
         })
       }
+
       return Response.json({
         committeeReports: [
           {
@@ -199,6 +221,7 @@ describe("CongressClient", () => {
         ]
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -222,13 +245,17 @@ describe("CongressClient", () => {
 
   it("loads every House vote member page and verifies the advertised count", async () => {
     const offsets: string[] = []
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
+
       if (!url.pathname.endsWith("/members")) {
         return Response.json({ houseRollCallVote: { startDate: "2025-01-01", voteQuestion: "On Passage" } })
       }
+
       const offset = url.searchParams.get("offset") ?? "0"
       offsets.push(offset)
+
       return Response.json({
         houseRollCallVoteMemberVotes: {
           results:
@@ -240,6 +267,7 @@ describe("CongressClient", () => {
         pagination: offset === "0" ? { count: 2, next: "present" } : { count: 2 }
       })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -263,6 +291,7 @@ describe("CongressClient", () => {
   it("rejects an incomplete House vote member collection", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
+
       return url.pathname.endsWith("/members")
         ? Response.json({
             houseRollCallVoteMemberVotes: { results: [{ bioguideID: "A000001" }] },
@@ -270,6 +299,7 @@ describe("CongressClient", () => {
           })
         : Response.json({ houseRollCallVote: {} })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),
@@ -291,6 +321,7 @@ describe("CongressClient", () => {
   it("accepts House vote member pages returned as a bare array", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input))
+
       return url.pathname.endsWith("/members")
         ? Response.json({
             houseRollCallVoteMemberVotes: [{ bioguideID: "A000001", lastName: "First", voteCast: "Yea" }],
@@ -298,6 +329,7 @@ describe("CongressClient", () => {
           })
         : Response.json({ houseRollCallVote: { startDate: "2025-01-01", voteQuestion: "On Passage" } })
     })
+
     const client = new CongressClient({
       apiKey: "secret-key",
       baseUrl: new URL("https://api.congress.gov/v3/"),

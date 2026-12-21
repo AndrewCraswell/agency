@@ -10,6 +10,7 @@ import { createLegalPublicationsApiHandler } from "./legal-publications-routes"
 const documentId = "00000000-0000-4000-8000-000000000001"
 const versionId = "00000000-0000-4000-8000-000000000002"
 const observationId = "00000000-0000-4000-8000-000000000003"
+
 const detail = legalPublicationDetailSchema.parse({
   id: documentId,
   versionId,
@@ -40,6 +41,7 @@ const detail = legalPublicationDetailSchema.parse({
   contentHash: "a".repeat(64),
   attribution: "Federal Register"
 })
+
 const {
   sourceLocator: _sourceLocator,
   sourceUrl: _sourceUrl,
@@ -47,6 +49,7 @@ const {
   attribution: _attribution,
   ...summary
 } = detail
+
 const reader = {
   listPublications: vi.fn<
     (input: unknown) => Promise<{ items: (typeof summary)[]; truncated: false; warnings: string[] }>
@@ -56,8 +59,10 @@ const reader = {
     (documentId: string, input: unknown) => Promise<{ items: (typeof detail)[]; truncated: false; warnings: string[] }>
   >(async () => ({ items: [detail], truncated: false, warnings: [] }))
 }
+
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "rostra-api",
@@ -68,10 +73,12 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_JWKS_URL: `${issuer}/jwks`
 })
+
 const authenticate = createWorkosAuthenticator(
   { m2m: { issuer, audience: "rostra-api", jwksUrl: `${issuer}/jwks` } },
   { m2m: async () => pair.publicKey }
 )
+
 async function token() {
   return new SignJWT({ org_id: "org" })
     .setProtectedHeader({ alg: "RS256" })
@@ -82,6 +89,7 @@ async function token() {
     .setExpirationTime("5m")
     .sign(pair.privateKey)
 }
+
 const execute = (request: Request) =>
   executeAuthenticatedApiRequest(request, createLegalPublicationsApiHandler(reader), {
     getApplication: () => ({ config }),
@@ -94,6 +102,7 @@ it("serves publication list, detail and versions through the typed client", asyn
     bearerToken: await token(),
     fetch: async (url, init) => execute(new Request(url, init))
   })
+
   expect(
     (
       await api.listRegulatoryDocuments({
@@ -112,6 +121,7 @@ it("serves publication list, detail and versions through the typed client", asyn
 
 it("rejects duplicate, inconsistent and unknown publication filters", async () => {
   reader.listPublications.mockClear()
+
   for (const query of [
     "limit=1&limit=2",
     "sourceAgencyId=fr-agency-406",
@@ -129,5 +139,6 @@ it("rejects duplicate, inconsistent and unknown publication filters", async () =
       ).status
     ).toBe(400)
   }
+
   expect(reader.listPublications).not.toHaveBeenCalled()
 })

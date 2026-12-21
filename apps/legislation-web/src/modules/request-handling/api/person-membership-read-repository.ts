@@ -11,6 +11,7 @@ import {
 import { personCommitteeCoverageWarnings } from "./committee-coverage-warnings"
 
 export type PersonMembershipsListInput = PersonMembershipListInput
+
 export type PersonMembershipsPage = Omit<PersonMembershipPage, "items"> & {
   items: OrganizationMembershipRead[]
   warnings?: readonly string[]
@@ -42,11 +43,15 @@ export class PersonMembershipsRepository implements PersonMembershipsReadReposit
     if (!(await this.#store.personExists(input.personId))) {
       throw new LegislationError("not_found", `Person ${input.personId} was not found`)
     }
+
     const page = await this.#store.listPersonMemberships(input)
+
     if (input.isCurrent === true) {
       return page
     }
+
     const warnings = await this.#store.coverageWarnings(input.personId)
+
     return warnings.length === 0 ? page : { ...page, warnings: [...(page.warnings ?? []), ...warnings] }
   }
 }
@@ -57,17 +62,20 @@ export function createPersonMembershipsRepository(database: LegislationDatabase)
       if (!personId.startsWith("person:congress:")) {
         return []
       }
+
       const checkpoints = await database
         .select({ stream: syncCheckpoints.stream, cursor: syncCheckpoints.cursor })
         .from(syncCheckpoints)
         .where(
           and(eq(syncCheckpoints.source, "govinfo"), like(syncCheckpoints.stream, "govinfo:committee-directory:%"))
         )
+
       return personCommitteeCoverageWarnings(checkpoints, personId)
     },
     listPersonMemberships: async (input) => await listPersonMemberships(database, input),
     personExists: async (personId) => {
       const rows = await database.select({ id: people.id }).from(people).where(eq(people.id, personId)).limit(1)
+
       return rows[0] !== undefined
     }
   })

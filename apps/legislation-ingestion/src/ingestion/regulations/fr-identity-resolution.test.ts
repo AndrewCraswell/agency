@@ -11,6 +11,7 @@ const rule = {
   kind: "Rule",
   title: "Revision of Class D Airspace; Hobbs, NM"
 }
+
 const notice = {
   ...rule,
   startPage: 2639,
@@ -18,17 +19,20 @@ const notice = {
   kind: "Notice",
   title: "Notice of Filing of Plat of an Island; Minnesota"
 }
+
 const source = (evidence: typeof rule, sourceLocator: string) => ({
   evidence,
   sourceLocator,
   artifactHash: digest("fixture issue")
 })
+
 describe("FR identity collision resolution plans", () => {
   it("preserves both same-number publications and matches metadata only to its own citation", () => {
     const report = planFrIdentityResolution({
       texts: [source(rule, "/FEDREG/RULE[1]"), source(notice, "/FEDREG/NOTICE[1]")],
       metadata: [notice]
     })
+
     expect(report.matched).toBe(1)
     expect(report.unresolved).toBe(1)
     expect(report.resolutions.map((row) => row.status)).toEqual(["unmatched_metadata", "matched"])

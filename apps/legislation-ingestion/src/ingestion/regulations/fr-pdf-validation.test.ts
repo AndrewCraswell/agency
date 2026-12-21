@@ -13,18 +13,22 @@ import {
 } from "./fr-pdf-validation.js"
 
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 async function saved(bytes: Uint8Array) {
   const directory = await mkdtemp(join(tmpdir(), "fr-pdf-inspection-"))
   directories.push(directory)
   const path = join(directory, "source.pdf")
   await writeFile(path, bytes)
+
   return path
 }
+
 describe("FR PDF parser validation gate", () => {
   it("recognizes an official document number followed directly by the filing date", () => {
     expect(containsFrDocumentNumber("[FR Doc. 2020–02441 2–6–20; 8:45 am]", "2020-02441")).toBe(true)

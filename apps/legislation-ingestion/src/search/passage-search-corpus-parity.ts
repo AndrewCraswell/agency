@@ -82,9 +82,11 @@ export function comparePassageCorpusBuckets(
   const sourceByBucket = new Map(sourceBuckets.map((bucket) => [bucket.bucket, bucket]))
   const targetByBucket = new Map(targetBuckets.map((bucket) => [bucket.bucket, bucket]))
   const bucketIds = [...new Set([...sourceByBucket.keys(), ...targetByBucket.keys()])].sort((a, b) => a - b)
+
   const mismatchedBuckets = bucketIds.filter((bucketId) => {
     const source = sourceByBucket.get(bucketId)
     const target = targetByBucket.get(bucketId)
+
     return (
       source === undefined ||
       target === undefined ||
@@ -93,6 +95,7 @@ export function comparePassageCorpusBuckets(
       source.checksum !== target.checksum
     )
   })
+
   return {
     jurisdictionId,
     jurisdictionName,
@@ -117,6 +120,7 @@ export async function inspectPassageCorpusParity(
   if (source === target || !Number.isSafeInteger(bucketCount) || bucketCount < 16 || bucketCount > 4096) {
     throw new Error("Invalid passage corpus parity request")
   }
+
   const jurisdiction = z
     .object({ id: z.string().min(1), name: z.string().min(1) })
     .parse(
@@ -127,15 +131,19 @@ export async function inspectPassageCorpusParity(
         )
       ).rows[0]
     )
+
   await source.query("begin isolation level repeatable read read only")
   await target.query("begin isolation level repeatable read read only")
+
   try {
     await source.query("set local statement_timeout='5min'")
     await target.query("set local statement_timeout='5min'")
+
     const [sourceResult, targetResult] = await Promise.all([
       source.query(sourceBucketsSql, [jurisdiction.id, bucketCount]),
       target.query(targetBucketsSql, [jurisdiction.id, bucketCount])
     ])
+
     return comparePassageCorpusBuckets(jurisdiction.id, jurisdiction.name, sourceResult.rows, targetResult.rows)
   } finally {
     await Promise.allSettled([source.query("rollback"), target.query("rollback")])

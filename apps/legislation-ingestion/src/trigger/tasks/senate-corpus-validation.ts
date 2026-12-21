@@ -30,6 +30,7 @@ export function validateSenateCoverage(
 ) {
   const expectedSessions = (endCongress - startCongress + 1) * 2
   const totalVotes = rows.reduce((total, row) => total + row.votes, 0)
+
   const incompleteSessions = rows.filter(
     (row) =>
       row.firstSequence !== 1 ||
@@ -38,11 +39,13 @@ export function validateSenateCoverage(
       row.votesWithPositions !== row.votes ||
       row.votesWithSourceUrl !== row.votes
   )
+
   if (rows.length !== expectedSessions || totalVotes !== expectedVotes || incompleteSessions.length > 0) {
     throw new Error(
       `Senate coverage validation failed: ${totalVotes}/${expectedVotes} votes, ${rows.length}/${expectedSessions} sessions, ${incompleteSessions.length} incomplete sessions`
     )
   }
+
   return { sessions: rows.length, totalPositions: rows.reduce((total, row) => total + row.positions, 0), totalVotes }
 }
 
@@ -53,12 +56,14 @@ export const senateCorpusValidation = task({
   queue: { name: "senate-validation", concurrencyLimit: 1 },
   run: async (raw: unknown) => {
     const payload = payloadSchema.parse(raw)
+
     if (payload.endCongress < payload.startCongress) {
       throw new Error("endCongress must be greater than or equal to startCongress")
     }
 
     const config = loadConfig()
     const { database, pool } = createDatabase(config.database)
+
     try {
       const result = await database.execute<SenateCoverageRow>(sql`
         select
@@ -79,6 +84,7 @@ export const senateCorpusValidation = task({
         group by congress, session
         order by congress, session
       `)
+
       return {
         ...validateSenateCoverage(result.rows, payload.expectedVotes, payload.startCongress, payload.endCongress),
         rows: result.rows,

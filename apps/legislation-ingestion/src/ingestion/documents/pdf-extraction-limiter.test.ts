@@ -7,9 +7,11 @@ describe("createPdfExtractionLimiter", () => {
     let activePdfs = 0
     let maximumActivePdfs = 0
     let releaseFirstPdf: (() => void) | undefined
+
     const firstPdfGate = new Promise<void>((resolve) => {
       releaseFirstPdf = resolve
     })
+
     let nonPdfRan = false
 
     const firstPdf = limiter.run("application/pdf", async () => {
@@ -18,11 +20,13 @@ describe("createPdfExtractionLimiter", () => {
       await firstPdfGate
       activePdfs -= 1
     })
+
     const secondPdf = limiter.run("application/pdf; charset=binary", async () => {
       activePdfs += 1
       maximumActivePdfs = Math.max(maximumActivePdfs, activePdfs)
       activePdfs -= 1
     })
+
     await limiter.run("text/html", async () => {
       nonPdfRan = true
     })
@@ -41,10 +45,12 @@ describe("createPdfExtractionLimiter", () => {
   it("releases the shared slot after a failed extraction", async () => {
     const limiter = createPdfExtractionLimiter()
     const gate = Promise.withResolvers<void>()
+
     const failed = limiter.run("application/pdf", async () => {
       await gate.promise
       throw new Error("decoder failed")
     })
+
     const observed = failed.catch((error: unknown) => error)
     const next = limiter.run("application/pdf", async () => "next batch")
     gate.resolve()

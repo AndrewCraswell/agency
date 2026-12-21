@@ -20,6 +20,7 @@ export const legalCoverageRequestSchema = z.strictObject({
   cursor: cursorSchema,
   limit: z.int().min(1).max(100).default(20)
 })
+
 export type LegalCoverageRequest = z.input<typeof legalCoverageRequestSchema>
 
 const stageSchema = legalCapabilitySchema.extend({
@@ -79,6 +80,7 @@ export const legalCoverageResponseSchema = pageSchema.extend({
 export function validateLegalCoverageResponse(value: unknown, request: LegalCoverageRequest) {
   const input = legalCoverageRequestSchema.parse(request)
   const response = legalCoverageResponseSchema.parse(value)
+
   if (
     response.meta.limit !== input.limit ||
     response.data.length > input.limit ||
@@ -102,5 +104,6 @@ export function validateLegalCoverageResponse(value: unknown, request: LegalCove
   ) {
     throw new Error("legal_coverage_response_mismatch")
   }
+
   return response
 }

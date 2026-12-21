@@ -14,12 +14,14 @@ describe("state content hosted boundaries", () => {
     expect(() => requireStateContentActivation("wa", undefined)).toThrow("not approved")
     expect(() => requireStateContentActivation("wa", "nc,ak")).toThrow("not approved")
     expect(stateContentSchedulePlan("wa:2025-2026", "wa").payload).toMatchObject({ state: "wa", session: "2025-2026" })
+
     const predecessor = {
       taskIdentifier: "openstates-content-controller",
       status: "COMPLETED",
       isCompleted: true,
       payload: { state: "wa" }
     }
+
     expect(stateContentPredecessorReady(predecessor, "wa", "2025-2026")).toBe(true)
     expect(() => stateContentPredecessorReady(predecessor, "wa", "34")).toThrow("scope mismatch")
   })
@@ -30,6 +32,7 @@ describe("state content hosted boundaries", () => {
       isCompleted: false,
       payload: { state: "nc", session: "2003E3" }
     }
+
     expect(stateContentPredecessorReady(prior, "nc", "2003e3")).toBe(false)
     expect(stateContentPredecessorReady({ ...prior, status: "COMPLETED", isCompleted: true }, "nc", "2003e3")).toBe(
       true
@@ -48,6 +51,7 @@ describe("state content hosted boundaries", () => {
       sourceSha256: "a".repeat(64),
       previousTextHash: "b".repeat(32)
     }
+
     expect(() => requireStateRepairScope("nc", "2017E1", [repair])).not.toThrow()
     expect(() => requireStateRepairScope("ak", "34", [repair])).toThrow("outside")
     expect(() => requireStateRepairScope("nc", undefined, [repair])).toThrow("exact session")
@@ -62,9 +66,11 @@ describe("state content hosted boundaries", () => {
       payload: { state: "nc", session: "2017E1", maxContinuations: 1 }
     })
     expect(stateContentSchedulePlan("ak:34", "ak").payload.session).toBe("34")
+
     for (const invalid of [undefined, "nc", "ca:2025", "ak:34:extra", "nc:../2025"]) {
       expect(() => stateContentSchedulePlan(invalid, "nc,ak")).toThrow(/Invalid/)
     }
+
     expect(() => stateContentSchedulePlan("ak:34", "nc")).toThrow("not approved")
   })
   it("throws recorded failures at the worker boundary and retains successful batch evidence", () => {
@@ -73,10 +79,13 @@ describe("state content hosted boundaries", () => {
       checkpoint: { scanRoundComplete: false, ingestionComplete: false, nextWork: { kind: "continue" } },
       counts: { updated: 2 }
     }
+
     expect(requireSuccessfulStateContentResult(result)).toBe(result)
+
     for (const status of ["failed", "partial", "running"]) {
       expect(() => requireSuccessfulStateContentResult({ ...result, status })).toThrow(/Invalid/)
     }
+
     expect(() =>
       requireSuccessfulStateContentResult({ ...result, checkpoint: { ...result.checkpoint, ingestionComplete: true } })
     ).toThrow(/Invalid/)
@@ -99,6 +108,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: true, ingestionComplete: false, nextWork: { kind: "continue" } }
       }
     })
+
     expect(await runStateContentContinuations(2, run)).toEqual({
       reason: "continuation_budget",
       continuations: 2,
@@ -120,6 +130,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: true, ingestionComplete: false, nextWork }
       }
     })
+
     expect(await runStateContentContinuations(100, run)).toMatchObject({
       reason: nextWork.kind,
       continuations: 1,
@@ -130,6 +141,7 @@ describe("state content hosted boundaries", () => {
   })
   it("yields at a time budget instead of starting another potentially long child", async () => {
     const clock = vi.fn().mockReturnValueOnce(0).mockReturnValue(600_000)
+
     const run = vi.fn().mockResolvedValue({
       ok: true,
       output: {
@@ -137,6 +149,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: false, ingestionComplete: false, nextWork: { kind: "continue" } }
       }
     })
+
     expect(await runStateContentContinuations(100, run, clock)).toMatchObject({
       reason: "time_budget",
       continuations: 1,

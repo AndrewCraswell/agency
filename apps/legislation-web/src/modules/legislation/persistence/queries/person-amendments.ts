@@ -81,6 +81,7 @@ export async function listPersonAmendments(
   const rows = await buildPersonAmendmentsListQuery(database, input)
   const items = rows.slice(0, limit)
   const last = items.at(-1)?.amendment
+
   return {
     items,
     nextCursor:
@@ -98,9 +99,11 @@ export async function listPersonAmendments(
 export function projectPersonAmendmentRead(value: PersonAmendmentRead, apiBaseUrl: string): AmendmentSummary {
   const amendment = value.amendment
   const billId = amendment.billId
+
   if (billId === null) {
     throw new LegislationError("unprocessable", "Person amendment is no longer attached to a bill")
   }
+
   return projectAmendment(amendment, billId, apiBaseUrl)
 }
 
@@ -128,9 +131,11 @@ function projectAmendment(
 
 function afterCursor(cursor: PersonAmendmentsCursor): SQL {
   const date = amendments.submittedDate
+
   if (cursor.submittedDate === null) {
     return and(isNull(date), gt(amendments.id, cursor.id)) ?? sql`false`
   }
+
   return (
     or(
       isNull(date),
@@ -161,8 +166,10 @@ function decodeCursor(
   if (value === undefined) {
     return undefined
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (
       !isRecord(parsed) ||
       parsed.version !== 1 ||
@@ -173,6 +180,7 @@ function decodeCursor(
     ) {
       throw new Error("invalid")
     }
+
     return {
       id: parsed.id,
       scope,
@@ -188,6 +196,7 @@ function dateBound(expression: typeof amendments.submittedDate, value: string, d
   if (isIsoDate(value)) {
     return direction === "from" ? sql`${expression} >= ${value}::date` : sql`${expression} <= ${value}::date`
   }
+
   return direction === "from" ? sql`${expression} >= ${value}::timestamp` : sql`${expression} <= ${value}::timestamp`
 }
 
@@ -195,15 +204,19 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
   if (from !== undefined && !validDateBound(from)) {
     throw new LegislationError("invalid_request", "from must be an ISO date or RFC3339 timestamp")
   }
+
   if (to !== undefined && !validDateBound(to)) {
     throw new LegislationError("invalid_request", "to must be an ISO date or RFC3339 timestamp")
   }
+
   if (from !== undefined && to !== undefined) {
     if (isIsoDate(from) !== isIsoDate(to)) {
       throw new LegislationError("invalid_request", "from and to must use the same format")
     }
+
     const fromTimestamp = Date.parse(from)
     const toTimestamp = Date.parse(to) + (isIsoDate(to) ? 86_400_000 : 0)
+
     if (isIsoDate(to) ? fromTimestamp >= toTimestamp : fromTimestamp > toTimestamp) {
       throw new LegislationError("invalid_request", "from must be less than or equal to to")
     }
@@ -216,17 +229,21 @@ function validDateBound(value: string): boolean {
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredPersonId(value: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", "personId must be between 1 and 256 characters")
   }
+
   return normalized
 }
 

@@ -19,17 +19,22 @@ type ToolFailure = Readonly<{
 export function createToolFailureReporter(runId: string) {
   const reported = new Set<string>()
   const ids = createOpaqueTelemetryIds(createCorrelationDiagnostics())
+
   return ({ toolCallId, toolName, error, durationMs, resultBytes, measurement, telemetryId, stage }: ToolFailure) => {
     if (reported.has(toolCallId)) {
       return
     }
+
     let failure = error instanceof ResearchFailure ? error : new ResearchFailure("internal", crypto.randomUUID())
+
     if (InvalidToolInputError.isInstance(error) || NoSuchToolError.isInstance(error) || error instanceof z.ZodError) {
       failure = new ResearchFailure("invalid_request", failure.reference)
     }
+
     if (failure.code === "interrupted") {
       return
     }
+
     reported.add(toolCallId)
     captureException(failure, {
       tags: {

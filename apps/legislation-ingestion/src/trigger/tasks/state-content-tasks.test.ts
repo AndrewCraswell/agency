@@ -13,6 +13,7 @@ vi.mock("@trigger.dev/sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@trigger.dev/sdk")>()),
   task: (definition: { id: string; run: Parameters<typeof sdk.handlers.set>[1] }) => {
     sdk.handlers.set(definition.id, definition.run)
+
     return { triggerAndWait: sdk.child }
   },
   schedules: { task: vi.fn() },
@@ -36,7 +37,11 @@ describe("state content deployed continuation", () => {
       output: { status: "succeeded", checkpoint: { scanRoundComplete, ingestionComplete: false, nextWork } }
     })
     const controller = sdk.handlers.get("openstates-content-controller")
-    if (!controller) throw new Error("Controller was not registered")
+
+    if (!controller) {
+      throw new Error("Controller was not registered")
+    }
+
     return controller(
       { state: "nc", session: "1991", maxContinuations: 1 },
       { ctx: { run: { id: "run_parent" }, deployment: { version: "20260919.4" } } }

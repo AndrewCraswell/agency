@@ -30,19 +30,26 @@ try {
 
 async function reconcile(options: { activate?: boolean; apply?: boolean; environment: string }) {
   const accessToken = process.env.TRIGGER_DEV_API_KEY?.trim() || process.env.TRIGGER_SECRET_KEY?.trim()
-  if (accessToken === undefined) throw new Error("TRIGGER_SECRET_KEY or TRIGGER_DEV_API_KEY is required")
+
+  if (accessToken === undefined) {
+    throw new Error("TRIGGER_SECRET_KEY or TRIGGER_DEV_API_KEY is required")
+  }
+
   configure({ accessToken })
 
   const environment = parseSynchronizationEnvironment(options.environment)
   const enabledJurisdictions = parseScheduledScraperJurisdictions(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
+
   if (options.activate === true && enabledJurisdictions.length === 0) {
     throw new Error("--activate requires OPENSTATES_SCRAPER_ENABLED_STATES")
   }
+
   const manifest = createScraperScheduleManifest({
     active: options.activate === true,
     enabledJurisdictions,
     environment
   })
+
   const prefix = `${environment}:openstates-scraper:`
   const remote = (await listRemoteSchedules()).filter((entry) => entry.deduplicationKey?.startsWith(prefix) === true)
   const plan = planSynchronizationScheduleReconciliation(manifest, remote)
@@ -51,6 +58,7 @@ async function reconcile(options: { activate?: boolean; apply?: boolean; environ
     process.stdout.write(
       `${JSON.stringify({ actions: plan.actions, active: manifest.filter((entry) => entry.active).length, desired: manifest.length, mode: "plan", unchanged: plan.unchanged }, null, 2)}\n`
     )
+
     return
   }
 
@@ -60,15 +68,19 @@ async function reconcile(options: { activate?: boolean; apply?: boolean; environ
     deactivate: (id) => schedules.deactivate(id),
     update: (id, input) => schedules.update(id, input)
   })
+
   const verificationRemote = (await listRemoteSchedules()).filter(
     (entry) => entry.deduplicationKey?.startsWith(prefix) === true
   )
+
   const verification = planSynchronizationScheduleReconciliation(manifest, verificationRemote)
+
   if (verification.actions.length > 0 || verification.unchanged !== manifest.length) {
     throw new Error(
       `Scraper schedule reconciliation did not converge: ${verification.actions.length} actions remain and ${verification.unchanged}/${manifest.length} schedules match`
     )
   }
+
   process.stdout.write(
     `${JSON.stringify({ applied, desired: manifest.length, mode: "apply", unchangedBeforeApply: plan.unchanged, verified: verification.unchanged }, null, 2)}\n`
   )
@@ -76,6 +88,7 @@ async function reconcile(options: { activate?: boolean; apply?: boolean; environ
 
 async function listRemoteSchedules(): Promise<RemoteSynchronizationSchedule[]> {
   const remoteSchedules: RemoteSynchronizationSchedule[] = []
+
   for await (const remote of schedules.list({ perPage: 100 })) {
     remoteSchedules.push({
       active: remote.active,
@@ -87,6 +100,7 @@ async function listRemoteSchedules(): Promise<RemoteSynchronizationSchedule[]> {
       timezone: remote.timezone
     })
   }
+
   return remoteSchedules
 }
 
@@ -94,6 +108,8 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error
+    }
   }
 }

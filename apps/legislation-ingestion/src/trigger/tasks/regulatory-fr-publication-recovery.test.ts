@@ -6,11 +6,13 @@ const mocks = vi.hoisted(() => ({
   plan: vi.fn(),
   trigger: vi.fn()
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   idempotencyKeys: { create: mocks.createKey },
   task: <T>(value: T) => value,
   tasks: { trigger: mocks.trigger }
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -18,6 +20,7 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("../../ingestion/regulations/fr-publication-recovery.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/fr-publication-recovery.js")>()),
   planFrPublicationRecoveryPage: mocks.plan
@@ -51,6 +54,7 @@ beforeEach(() => {
     afterDocumentNumber: "2026-12345"
   })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("resubmits eligible work and continues a full bounded page without registering a schedule", async () => {

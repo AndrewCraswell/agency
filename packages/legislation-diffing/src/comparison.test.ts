@@ -28,6 +28,7 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
   let rightOffset = 0
   let reconstructedLeft = ""
   let reconstructedRight = ""
+
   for (const [index, hunk] of result.hunks.entries()) {
     expect(hunk.ordinal).toBe(index)
     let hunkLeft = ""
@@ -35,6 +36,7 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
     const leftStart = leftOffset
     const rightStart = rightOffset
     expect(hunk.operations.length).toBeGreaterThan(0)
+
     for (const operation of hunk.operations) {
       expect(operation.text.length).toBeGreaterThan(0)
       const hasLeft = operation.classification !== "insert"
@@ -49,15 +51,18 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
       expect(hasRight ? right.slice(rightOffset, rightOffset + operation.text.length) : null).toBe(
         hasRight ? operation.text : null
       )
+
       if (hasLeft) {
         hunkLeft += operation.text
         leftOffset += operation.text.length
       }
+
       if (hasRight) {
         hunkRight += operation.text
         rightOffset += operation.text.length
       }
     }
+
     expect(hunk.leftText).toBe(hunkLeft || null)
     expect(hunk.rightText).toBe(hunkRight || null)
     expect(hunk.leftStart).toBe(hunkLeft ? leftStart : null)
@@ -67,10 +72,12 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
     reconstructedLeft += hunkLeft
     reconstructedRight += hunkRight
   }
+
   expect(reconstructedLeft).toBe(left)
   expect(reconstructedRight).toBe(right)
   expect(leftOffset).toBe(left.length)
   expect(rightOffset).toBe(right.length)
+
   for (const classification of ["added", "changed", "removed", "unchanged"] as const) {
     expect(result.counts[classification]).toBe(
       result.hunks.filter((hunk) => hunk.classification === classification).length
@@ -80,11 +87,13 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
 
 function expectDiffError(run: () => unknown, code: DocumentDiffErrorCode) {
   let failure: unknown
+
   try {
     run()
   } catch (error) {
     failure = error
   }
+
   expect(failure).toBeInstanceOf(DocumentDiffError)
   expect(failure).toMatchObject({ name: "DocumentDiffError", code })
 }
@@ -322,11 +331,13 @@ describe("compareDocuments", () => {
 describe("comparison resource bounds", () => {
   it.each(["left", "right"] as const)("rejects oversized %s documents before tokenization", (side) => {
     expect.hasAssertions()
+
     const options = {
       left: document("x"),
       right: document("x"),
       limits: { maxDocumentCharacters: 1 }
     }
+
     options[side] = document("xx")
 
     expectDiffError(() => compareDocuments(options), "resource_limit")
@@ -411,6 +422,7 @@ describe("comparison resource bounds", () => {
   it("does not tokenize unchanged or entirely one-sided regions into words", () => {
     expect.hasAssertions()
     const text = "one two\n\nthree four"
+
     for (const left of ["", text]) {
       const result = compareDocuments({
         left: document(left),
@@ -418,6 +430,7 @@ describe("comparison resource bounds", () => {
         granularity: "word",
         limits: { maxTokens: 0 }
       })
+
       expectExactInputs(result, left, text)
     }
   })
@@ -439,6 +452,7 @@ describe("comparison resource bounds", () => {
     expect.hasAssertions()
     let elapsed = 0
     const clock = vi.spyOn(Date, "now").mockImplementation(() => elapsed++)
+
     try {
       expectDiffError(
         () =>
@@ -483,6 +497,7 @@ describe("comparison resource bounds", () => {
 
   it("allows an empty comparison with zero character, token and edit budgets", () => {
     expect.hasAssertions()
+
     const result = compareDocuments({
       left: document(""),
       right: document(""),
@@ -493,27 +508,32 @@ describe("comparison resource bounds", () => {
         maxEditDistance: 0
       }
     })
+
     expectExactInputs(result, "", "")
   })
 
   it("allows identical blocks at zero edit distance", () => {
     expect.hasAssertions()
     const text = "same\n\nsame"
+
     const result = compareDocuments({
       left: document(text),
       right: document(text),
       limits: { maxEditDistance: 0 }
     })
+
     expectExactInputs(result, text, text)
   })
 
   it("needs no edit search when one input is empty", () => {
     expect.hasAssertions()
+
     const result = compareDocuments({
       left: document(""),
       right: document("a\n\nb"),
       limits: { maxEditDistance: 0 }
     })
+
     expectExactInputs(result, "", "a\n\nb")
   })
 
@@ -554,6 +574,7 @@ describe("comparison input validation", () => {
     "rejects invalid and unsupported %s limits",
     (key) => {
       expect.hasAssertions()
+
       for (const value of [-1, 0.5, Infinity, NaN, "10", DEFAULT_COMPARISON_LIMITS[key] + 1]) {
         expectDiffError(
           () => Reflect.apply(compareDocuments, undefined, [{ ...valid, limits: { [key]: value } }]),

@@ -10,26 +10,33 @@ import { ScraperWorkerStopUnconfirmedError } from "./scraper-worker-error.js"
 
 async function fixture() {
   const objects = new Map<string, Uint8Array>()
+
   const store = {
     exists: async (path: string) => objects.has(path),
     put: async (path: string, bytes: Uint8Array) => {
       if (objects.has(path)) {
         return false
       }
+
       objects.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = objects.get(path)
+
       if (!bytes) {
         throw new Error("Missing artifact")
       }
+
       return bytes
     }
   }
+
   const xml = (id: string) => `<rss><channel><item><bill>${id}</bill></item></channel></rss>`
   const { plan, path } = await archiveNcBillPlan(store, { H: xml("H1"), S: xml("S1") }, "docker-test")
   const issuedAt = new Date()
+
   const dispatch = await archiveScraperBillDispatch(store, {
     planPath: path,
     batchId: plan.batches[0]!.id,
@@ -37,10 +44,13 @@ async function fixture() {
     issuedAt,
     expiresAt: new Date(issuedAt.getTime() + 1800 * 1000)
   })
+
   const command = vi.fn<(args: string[], timeout: number) => Promise<string>>(async (args) =>
     args[0] === "info" ? "same-runtime" : ""
   )
+
   const options = { store, imageId: `sha256:${"a".repeat(64)}`, network: "none" as const }
+
   const request = {
     dispatchPath: dispatch.path,
     runId: "docker-test-attempt",
@@ -48,6 +58,7 @@ async function fixture() {
     maxDurationSeconds: 1500,
     runtimeId: "same-runtime"
   }
+
   return { options, command, request }
 }
 

@@ -33,10 +33,13 @@ function textStream(deltas: string[], ending: UIMessageChunk[] = [{ type: "finis
     execute({ writer }) {
       writer.write({ type: "start", messageId: "answer" })
       writer.write({ type: "text-start", id: "original" })
+
       for (const delta of deltas) {
         writer.write({ type: "text-delta", id: "original", delta })
       }
+
       writer.write({ type: "text-end", id: "original" })
+
       for (const chunk of ending) {
         writer.write(chunk)
       }
@@ -50,6 +53,7 @@ function chunkStream(chunks: UIMessageChunk[]) {
       for (const chunk of chunks) {
         controller.enqueue(chunk)
       }
+
       controller.close()
     }
   })
@@ -58,12 +62,15 @@ function chunkStream(chunks: UIMessageChunk[]) {
 async function collect<Chunk>(stream: ReadableStream<Chunk>) {
   const chunks: Chunk[] = []
   const reader = stream.getReader()
+
   try {
     while (true) {
       const next = await reader.read()
+
       if (next.done) {
         return chunks
       }
+
       chunks.push(next.value)
     }
   } finally {
@@ -76,8 +83,10 @@ function blocks(chunks: UIMessageChunk[]) {
     if (chunk.type !== "data-presentation") {
       return []
     }
+
     const block = presentationBlockSchema.parse(chunk.data)
     expect(chunk.id).toBe(block.blockId)
+
     return [block]
   })
 }
@@ -94,10 +103,13 @@ async function compose(content: string, resolveRecord = resolver) {
   const onInvalid = vi.fn<(reason: string) => void>()
   const onBlock = vi.fn<(block: PresentationBlock) => void>()
   const resolve = vi.fn<typeof resolveRecord>(resolveRecord)
+
   const chunks = await collect(
     createCompositionStream(textStream([content]), { resolveRecord: resolve, onInvalid, onBlock })
   )
+
   expect(chunks.some((chunk) => chunk.type === "data-spec" || chunk.type === "data-composition-context")).toBe(false)
+
   return { chunks, onInvalid, onBlock, resolve }
 }
 
@@ -108,10 +120,12 @@ describe("createCompositionStream", () => {
         canonicalReference: (reference) => ({ ...reference, resultId }),
         resolveRecord: (reference) => {
           expect(reference.resultId).toBe(resultId)
+
           return record(reference.recordId)
         }
       })
     )
+
     const ready = blocks(chunks).find((block) => block.state === "ready")
     expect(ready?.state).toBe("ready")
     expect(JSON.stringify(ready)).toContain(resultId)
@@ -134,9 +148,11 @@ describe("createCompositionStream", () => {
           children: []
         }
       }
+
       const result = await compose(fence([rootPatch(), patch]), (reference) =>
         record(reference.recordId, reference.recordId === "vote-2" ? "vote" : "bill")
       )
+
       expect(blocks(result.chunks).at(-1)).toMatchObject({
         state: "ready",
         records: [{ id: "bill-1" }, { id: "vote-2", kind: "vote" }]
@@ -145,12 +161,15 @@ describe("createCompositionStream", () => {
         [{ resultId, recordId: "bill-1" }],
         [{ resultId: otherResultId, recordId: "vote-2" }]
       ])
+
       const failed = await compose(fence([rootPatch(), patch]), (reference) => {
         if (reference.recordId === "vote-2") {
           throw new Error("Private owner")
         }
+
         return record(reference.recordId)
       })
+
       expect(blocks(failed.chunks).at(-1)).toMatchObject({ state: "error", reason: "records" })
       expect(JSON.stringify(failed.chunks)).not.toContain("Private owner")
     }
@@ -167,6 +186,7 @@ describe("createCompositionStream", () => {
 
   it("resolves selected passage content without trusting model-authored quote text", async () => {
     const contentId = "33333333-3333-4333-8333-333333333333"
+
     const source = {
       id: contentId,
       kind: "evidence" as const,
@@ -178,25 +198,31 @@ describe("createCompositionStream", () => {
         content: { state: "available" as const, quote: "Exact source text." }
       }
     }
+
     const patch = {
       op: "add",
       path: "/elements/first",
       value: { type: "PassageQuote", props: { contentId }, children: [] }
     }
+
     const resolveContent = vi.fn<() => typeof source>(() => source)
+
     const chunks = await collect(
       createCompositionStream(textStream([`Before\n${fence([rootPatch(), patch])}After`]), {
         resolveRecord: resolver,
         resolveContent
       })
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(blocks(chunks)[1]).toMatchObject({ records: [], content: source })
     expect(resolveContent).toHaveBeenCalledWith({ contentId })
     expect(text(chunks)).toBe("Before\nAfter")
+
     const invalid = await compose(
       fence([rootPatch(), { ...patch, value: { ...patch.value, props: { contentId, quote: "Invented" } } }])
     )
+
     expect(blocks(invalid.chunks).at(-1)?.state).toBe("error")
   })
 
@@ -204,6 +230,7 @@ describe("createCompositionStream", () => {
     const input = new TransformStream<UIMessageChunk, UIMessageChunk>()
     const writer = input.writable.getWriter()
     const received: UIMessageChunk[] = []
+
     const finished = createCompositionStream(input.readable, { resolveRecord: resolver }).pipeTo(
       new WritableStream<UIMessageChunk>({
         write(chunk) {
@@ -211,6 +238,7 @@ describe("createCompositionStream", () => {
         }
       })
     )
+
     try {
       await writer.write({ type: "start", messageId: "answer" })
       await writer.write({ type: "text-start", id: "original" })
@@ -243,12 +271,14 @@ describe("createCompositionStream", () => {
         { op: "add", path: "/elements/first", value: { type: "BillComparison", props: {}, children: [] } }
       ])
     )
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(result.resolve).not.toHaveBeenCalled()
   })
 
   it("streams a selected compact bill page between prose using its trusted content ID", async () => {
     const contentId = "33333333-3333-4333-8333-333333333333"
+
     const page = {
       id: resultId,
       kind: "bill" as const,
@@ -261,19 +291,24 @@ describe("createCompositionStream", () => {
       hasPrevious: false,
       warnings: []
     }
+
     const source = { id: contentId, kind: "result-list" as const, page }
+
     const patch = {
       op: "add",
       path: "/elements/first",
       value: { type: "ResultList", props: { contentId }, children: [] }
     }
+
     const resolveContent = vi.fn<() => typeof source>(() => source)
+
     const chunks = await collect(
       createCompositionStream(textStream([...`Before\n${fence([rootPatch(), patch])}After`]), {
         resolveRecord: resolver,
         resolveContent
       })
     )
+
     expect(blocks(chunks).at(-1)).toMatchObject({ state: "ready", records: [], content: source })
     expect(resolveContent).toHaveBeenCalledWith({ contentId })
     expect(text(chunks)).toBe("Before\nAfter")
@@ -308,14 +343,18 @@ describe("createCompositionStream", () => {
   it("updates one stable block in the real AI SDK message and preserves prose order", async () => {
     const content = `Before\n${fence([rootPatch(), elementPatch()])}After`
     const onBlock = vi.fn<(block: PresentationBlock) => void>()
+
     const messages = readUIMessageStream({
       stream: createCompositionStream(textStream([content]), { resolveRecord: resolver, onBlock }),
       terminateOnError: true
     })
+
     let finalMessage: UIMessage | undefined
+
     for await (const message of messages) {
       finalMessage = message
     }
+
     expect(finalMessage?.parts.map((part) => part.type)).toEqual([
       "text",
       "data-presentation",
@@ -364,6 +403,7 @@ describe("createCompositionStream", () => {
         elementPatch("second", "bill-2")
       ])}After`
     )
+
     expect(blocks(result.chunks).map((block) => [block.blockId, block.state])).toEqual([
       ["presentation-first", "pending"],
       ["presentation-first", "ready"],
@@ -377,6 +417,7 @@ describe("createCompositionStream", () => {
     const result = await compose(
       fence([rootPatch(), elementPatch(), rootPatch("second"), elementPatch("second", "bill-2")])
     )
+
     expect(blocks(result.chunks).filter((block) => block.state === "ready")).toHaveLength(2)
   })
 
@@ -395,6 +436,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(text(chunks)).toBe("After")
   })
@@ -407,6 +449,7 @@ describe("createCompositionStream", () => {
         elementPatch("first", "bill-3")
       ])}Done`
     )
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(blocks(result.chunks)[1]).toMatchObject({ records: [record("bill-1")] })
     expect(result.resolve).toHaveBeenCalledTimes(1)
@@ -417,6 +460,7 @@ describe("createCompositionStream", () => {
     const result = await compose(
       fence([rootPatch(), elementPatch(), rootPatch("second"), elementPatch("second", "bill-1", otherResultId)])
     )
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "ready", "pending", "error"])
     expect(result.onInvalid).toHaveBeenCalledWith("Duplicate presentation record.")
   })
@@ -426,6 +470,7 @@ describe("createCompositionStream", () => {
       fence([rootPatch(), elementPatch(), rootPatch("second"), elementPatch("second", "bill-1", otherResultId)]),
       (reference) => record(reference.recordId, reference.resultId === resultId ? "bill" : "person")
     )
+
     expect(blocks(result.chunks).filter((block) => block.state === "ready")).toHaveLength(2)
   })
 
@@ -433,6 +478,7 @@ describe("createCompositionStream", () => {
     const result = await compose(
       fence(["first", "second", "third", "fourth"].flatMap((root) => [rootPatch(root), elementPatch(root, root)]))
     )
+
     expect(blocks(result.chunks).filter((block) => block.state === "pending")).toHaveLength(3)
     expect(blocks(result.chunks).filter((block) => block.state === "ready")).toHaveLength(3)
     expect(result.resolve).toHaveBeenCalledTimes(3)
@@ -452,6 +498,7 @@ describe("createCompositionStream", () => {
     const result = await compose(
       fence([rootPatch(), { ...elementPatch(), value: { type: "RecordCard", props, children: [] } }])
     )
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(result.resolve).not.toHaveBeenCalled()
   })
@@ -513,6 +560,7 @@ describe("createCompositionStream", () => {
     const result = await compose(
       fence([rootPatch(), ...Array.from({ length: 3 }, () => elementPatch("first", "\u4e2d".repeat(512)))])
     )
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(result.resolve).not.toHaveBeenCalled()
   })
@@ -521,6 +569,7 @@ describe("createCompositionStream", () => {
     const result = await compose(fence([rootPatch(), elementPatch()]), () => {
       throw new Error("Private owner and expiry details")
     })
+
     expect(blocks(result.chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(JSON.stringify(result.chunks)).not.toContain("Private owner")
     expect(result.resolve).toHaveBeenCalledWith({ resultId, recordId: "bill-1" })
@@ -538,12 +587,14 @@ describe("createCompositionStream", () => {
   ])("settles an open block on $type without trusting a complete but unsealed card", async (ending) => {
     const resolveRecord = vi.fn<typeof resolver>(resolver)
     const onComplete = vi.fn<NonNullable<Parameters<typeof createCompositionStream>[1]["onComplete"]>>()
+
     const chunks = await collect(
       createCompositionStream(textStream([fence([rootPatch(), elementPatch()])], [ending]), {
         resolveRecord,
         onComplete
       })
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(resolveRecord).not.toHaveBeenCalled()
     expect(chunks).toContainEqual(ending)
@@ -558,6 +609,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(chunks.at(-1)).toEqual({ type: "abort" })
   })
@@ -584,12 +636,14 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(chunks.at(-1)).toEqual({ type: "finish", finishReason: "stop" })
   })
 
   it("retains text metadata, tools, sources, message metadata and finish", async () => {
     const providerMetadata = { provider: { trace: "source-text" } }
+
     const events: UIMessageChunk[] = [
       { type: "tool-input-available", toolCallId: "call", toolName: "get_bill", input: { id: "bill-1" } },
       { type: "tool-output-available", toolCallId: "call", output: { resultId } },
@@ -597,6 +651,7 @@ describe("createCompositionStream", () => {
       { type: "message-metadata", messageMetadata: { trace: "answer" } },
       { type: "finish", finishReason: "stop", messageMetadata: { complete: true } }
     ]
+
     const chunks = await collect(
       createCompositionStream(
         chunkStream([
@@ -613,11 +668,14 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(chunks.filter((chunk) => events.includes(chunk))).toEqual(events)
     expect(text(chunks)).toBe("Before\nAfter")
+
     const textChunks = chunks.filter(
       (chunk) => chunk.type === "text-start" || chunk.type === "text-delta" || chunk.type === "text-end"
     )
+
     for (const chunk of textChunks) {
       expect(chunk.providerMetadata).toEqual(providerMetadata)
     }
@@ -634,10 +692,13 @@ describe("createCompositionStream", () => {
       { type: "tool-output-error", toolCallId: "failed-search", errorText: "Search failed" },
       { type: "finish", finishReason: "stop" }
     ]
+
     const onComplete = vi.fn<NonNullable<Parameters<typeof createCompositionStream>[1]["onComplete"]>>()
+
     const chunks = await collect(
       createCompositionStream(textStream([], ending), { resolveRecord: resolver, onComplete })
     )
+
     expect(text(chunks)).toBe("Research ended before an answer was completed. Narrow the question and try again.")
     expect(chunks.at(-1)).toEqual({ type: "finish", finishReason: "stop" })
     expect(onComplete).toHaveBeenCalledWith({
@@ -684,6 +745,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(text(chunks)).toBe("")
     expect(chunks.at(-1)).toEqual({ type: "finish", finishReason: "stop" })
     expect(chunks).toContainEqual(
@@ -714,12 +776,14 @@ describe("createCompositionStream", () => {
     "retains $expected outcome and raw finish reason",
     async ({ ending, content, expected, finishReason }) => {
       const onComplete = vi.fn<NonNullable<Parameters<typeof createCompositionStream>[1]["onComplete"]>>()
+
       const chunks = await collect(
         createCompositionStream(textStream([content], ending), {
           resolveRecord: resolver,
           onComplete
         })
       )
+
       expect(chunks.filter((chunk) => chunk.type === "data-response-outcome")).toEqual([
         expect.objectContaining({ data: expect.objectContaining({ status: expected, finishReason }) })
       ])
@@ -735,6 +799,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(chunks).toContainEqual(
       expect.objectContaining({
         type: "data-response-outcome",
@@ -787,6 +852,7 @@ describe("createCompositionStream", () => {
           { resolveRecord: resolver }
         )
       )
+
       expect(chunks).toContainEqual(
         expect.objectContaining({
           type: "data-response-outcome",
@@ -806,9 +872,11 @@ describe("createCompositionStream", () => {
     undefined
   ])("reports empty completion without guessing the cause from $type", async (ending) => {
     const onInvalid = vi.fn<(reason: string) => void>()
+
     const chunks = await collect(
       createCompositionStream(textStream(["   "], ending ? [ending] : []), { resolveRecord: resolver, onInvalid })
     )
+
     expect(text(chunks)).toContain("Research ended before an answer was completed.")
     expect(onInvalid).toHaveBeenCalledExactlyOnceWith("Research ended without an answer.")
     expect(chunks.filter((chunk) => chunk.type === "finish")).toEqual(ending ? [ending] : [])
@@ -841,11 +909,13 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(text(chunks)).toContain("Research ended before an answer was completed.")
   })
 
   it("flushes buffered prose before non-text events", async () => {
     const event: UIMessageChunk = { type: "tool-input-start", toolCallId: "call", toolName: "get_bill" }
+
     const chunks = await collect(
       createCompositionStream(
         chunkStream([
@@ -858,6 +928,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     expect(text(chunks.slice(0, chunks.indexOf(event)))).toBe("`buffered prose`")
     expect(text(chunks)).toBe("`buffered prose`After")
   })
@@ -879,6 +950,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver }
       )
     )
+
     const starts = chunks.flatMap((chunk) => (chunk.type === "text-start" ? [chunk.id] : []))
     expect(new Set(starts).size).toBe(starts.length)
     expect(starts).toContain("composition-text-2")
@@ -894,15 +966,18 @@ describe("createCompositionStream", () => {
 
   it("detaches completed blocks from resolver objects and callback mutations", async () => {
     const resolved = record("bill-1")
+
     const onInvalid = vi.fn<(reason: string) => void>(() => {
       throw new Error("Observer failed")
     })
+
     const chunks = await collect(
       createCompositionStream(textStream([fence([rootPatch(), elementPatch()])]), {
         resolveRecord: () => resolved,
         onInvalid,
         onBlock(block) {
           block.blockId = "changed"
+
           if (block.state === "ready" && block.records[0]) {
             block.records[0].title = "Changed by observer"
             resolved.title = "Changed resolver object"
@@ -911,6 +986,7 @@ describe("createCompositionStream", () => {
         }
       })
     )
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(blocks(chunks)[1]).toMatchObject({ blockId: "presentation-first", records: [record("bill-1")] })
     expect(onInvalid).toHaveBeenCalledWith("Presentation block callback failed.")
@@ -919,6 +995,7 @@ describe("createCompositionStream", () => {
   it("rejects generated presentation and spec data while preserving unrelated data parts", async () => {
     const other: UIMessageChunk = { type: "data-research", data: { status: "ready" } }
     const onInvalid = vi.fn<(reason: string) => void>()
+
     const chunks = await collect(
       createCompositionStream(
         chunkStream([
@@ -931,6 +1008,7 @@ describe("createCompositionStream", () => {
         { resolveRecord: resolver, onInvalid }
       )
     )
+
     expect(chunks[0]).toEqual(other)
     expect(text(chunks)).toBe("Research ended before an answer was completed. Narrow the question and try again.")
     expect(onInvalid).toHaveBeenCalledTimes(5)
@@ -956,6 +1034,7 @@ describe("createCompositionStream", () => {
     const cancel = vi.fn<(reason: unknown) => void>()
     const onBlock = vi.fn<(block: PresentationBlock) => void>()
     const onComplete = vi.fn<NonNullable<Parameters<typeof createCompositionStream>[1]["onComplete"]>>()
+
     const input = new ReadableStream<UIMessageChunk>({
       start(controller) {
         controller.enqueue({ type: "text-start", id: "original" })
@@ -963,13 +1042,17 @@ describe("createCompositionStream", () => {
       },
       cancel
     })
+
     const reader = createCompositionStream(input, { resolveRecord: resolver, onBlock, onComplete }).getReader()
+
     while (true) {
       const next = await reader.read()
+
       if (next.done || next.value.type === "data-presentation") {
         break
       }
     }
+
     await reader.cancel("Stopped")
     expect(onBlock.mock.calls.map(([block]) => block.state)).toEqual(["pending", "error"])
     expect(cancel).toHaveBeenCalledWith("Stopped")
@@ -979,6 +1062,7 @@ describe("createCompositionStream", () => {
 
   it("settles a pending block when the upstream stream throws", async () => {
     let failSource: (() => void) | undefined
+
     const input = new ReadableStream<UIMessageChunk>({
       start(controller) {
         controller.enqueue({ type: "text-start", id: "original" })
@@ -986,19 +1070,25 @@ describe("createCompositionStream", () => {
         failSource = () => controller.error(new Error("Private transport details"))
       }
     })
+
     const chunks: UIMessageChunk[] = []
     const reader = createCompositionStream(input, { resolveRecord: resolver }).getReader()
+
     while (true) {
       const next = await reader.read()
+
       if (next.done) {
         break
       }
+
       chunks.push(next.value)
+
       if (next.value.type === "data-presentation") {
         failSource?.()
         failSource = undefined
       }
     }
+
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "error"])
     expect(chunks).toContainEqual({ type: "error", errorText: "The response stream ended unexpectedly." })
     expect(JSON.stringify(chunks)).not.toContain("Private transport")

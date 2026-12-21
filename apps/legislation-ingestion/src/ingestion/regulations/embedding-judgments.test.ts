@@ -5,6 +5,7 @@ const manifest = {
   records: ["a", "b", "c"].map((id) => ({ id, versionId: `${id}-version`, input: `source ${id}` })),
   queries: [{ id: "q", input: "question", relevantIds: ["c"] }]
 }
+
 const systems = [
   { model: "first", queries: [{ queryId: "q", ranked: [{ id: "a" }, { id: "b" }] }] },
   { model: "second", queries: [{ queryId: "q", ranked: [{ id: "b" }] }] }
@@ -19,6 +20,7 @@ describe("regulatory relevance review pool", () => {
       },
       systems
     )
+
     expect(result.queries[0]?.candidates.map((row) => row.id).sort()).toEqual(["a", "b"])
     expect(result.queries[0]?.candidates.every((row) => row.reviews.length === 0 && row.adjudication === null)).toBe(
       true
@@ -39,6 +41,7 @@ describe("regulatory relevance review pool", () => {
   })
   it("rejects incomplete systems and unknown or duplicate candidate identities", () => {
     expect(() => buildRegulatoryJudgmentPool(manifest, [{ model: "x", queries: [] }])).toThrow("coverage_mismatch")
+
     for (const ranked of [[{ id: "unknown" }], [{ id: "a" }, { id: "a" }]]) {
       expect(() =>
         buildRegulatoryJudgmentPool(manifest, [{ model: "x", queries: [{ queryId: "q", ranked }] }])

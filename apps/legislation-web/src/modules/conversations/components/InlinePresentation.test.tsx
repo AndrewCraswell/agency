@@ -15,10 +15,12 @@ import { ConversationResponse } from "./ConversationResponse"
 import { CompactRecordCard, RecordCard, recordHref } from "./EntityResults"
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn<typeof import("@sentry/nextjs").captureException>() }))
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
+
 const source: EvidenceSnapshot = {
   id: "exact-source",
   citationRef: "e1",
@@ -31,10 +33,12 @@ const source: EvidenceSnapshot = {
   locator: "Section 2",
   content: { state: "available", quote: "Exact words.\n".repeat(140) }
 }
+
 const content: PresentationContent = { id: "33333333-3333-4333-8333-333333333333", kind: "evidence", evidence: source }
 
 it.each(["full", "compact"])("opens human bill pages from %s GovInfo cards", (variant) => {
   const Card = variant === "full" ? RecordCard : CompactRecordCard
+
   const record = {
     id: "bill:us:116:hr:5826",
     kind: "bill" as const,
@@ -43,13 +47,16 @@ it.each(["full", "compact"])("opens human bill pages from %s GovInfo cards", (va
     tallies: [],
     sourceUrl: "https://www.govinfo.gov/bulkdata/BILLSTATUS/116/hr/BILLSTATUS-116hr5826.xml"
   }
+
   render(<Card record={record} resultId="result" onOpenVote={() => undefined} />)
   const links = screen.getAllByRole("link")
   expect(links.length).toBeGreaterThan(0)
+
   for (const link of links) {
     expect(link.getAttribute("href")).toBe("https://www.congress.gov/bill/116th-congress/house-bill/5826")
     expect(link.getAttribute("target")).toBe("_blank")
   }
+
   expect(record.sourceUrl).toContain(".xml")
 })
 
@@ -151,6 +158,7 @@ it.each([
     tallies: [],
     sourceUrl: `https://api.congress.gov/v3/bill/${apiPath}?format=json`
   }
+
   expect(recordHref(record, "result")).toBe(`https://www.congress.gov/bill/${publicPath}`)
   expect(record.sourceUrl).toBe(`https://api.congress.gov/v3/bill/${apiPath}?format=json`)
 })
@@ -184,8 +192,10 @@ function part(value: PresentationContent, component: ContentComponent): UIMessag
     content: value,
     spec: { root: "view", elements: { view: { type: component, props: { contentId: value.id }, children: [] } } }
   })
+
   return { type: "data-presentation", id: data.blockId, data }
 }
+
 function show(value: PresentationContent, component: ContentComponent) {
   const onEvidence = vi.fn<(selection: CitationSelection) => void>()
   render(
@@ -205,6 +215,7 @@ function show(value: PresentationContent, component: ContentComponent) {
       </StickToBottom>
     </ChatProviders>
   )
+
   return onEvidence
 }
 
@@ -423,6 +434,7 @@ it("paginates selected result lists through the existing session-owned endpoint"
     fields: [],
     tallies: []
   }
+
   const page = {
     id: "11111111-1111-4111-8111-111111111111",
     kind: "bill" as const,
@@ -435,6 +447,7 @@ it("paginates selected result lists through the existing session-owned endpoint"
     hasPrevious: false,
     warnings: []
   }
+
   const next = {
     ...page,
     page: 1,
@@ -444,6 +457,7 @@ it("paginates selected result lists through the existing session-owned endpoint"
     hasPrevious: true,
     hasNext: false
   }
+
   const fetchPage = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(next))
   show({ id: content.id, kind: "result-list", page }, "ResultList")
   await userEvent.setup().click(screen.getByRole("button", { name: "Next" }))
@@ -455,6 +469,7 @@ it("paginates selected result lists through the existing session-owned endpoint"
 
 it("shows a bounded roll call and keeps the inspector open through snapshot rerenders", async () => {
   const record = { id: "vote-one", kind: "vote" as const, title: "Test vote", sourceUrl: null, fields: [], tallies: [] }
+
   const details = {
     record,
     hasCompleteTally: false,
@@ -464,6 +479,7 @@ it("shows a bounded roll call and keeps the inspector open through snapshot rere
       option: "yes"
     }))
   }
+
   const source: PresentationContent = {
     id: content.id,
     kind: "roll-call",
@@ -472,7 +488,9 @@ it("shows a bounded roll call and keeps the inspector open through snapshot rere
     offset: 0,
     hasMore: true
   }
+
   const fetchDetails = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(details))
+
   function view(value: PresentationContent) {
     return (
       <ChatProviders>
@@ -482,6 +500,7 @@ it("shows a bounded roll call and keeps the inspector open through snapshot rere
       </ChatProviders>
     )
   }
+
   const rendered = render(view(source))
   expect(within(screen.getByRole("table", { name: "Member votes" })).getAllByRole("cell")).toHaveLength(6)
   expect(screen.getByText(/Showing 6 of 8 retrieved positions/)).toBeDefined()

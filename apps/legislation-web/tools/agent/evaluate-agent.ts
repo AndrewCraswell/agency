@@ -50,11 +50,13 @@ async function save(file: string, value: unknown) {
 }
 
 const runContract = "checkpointed-evaluation"
+
 const promptSnapshotSchema = z.object({
   name: z.string(),
   version: z.number().int().positive(),
   prompt: z.string().min(1)
 })
+
 const frozenManifestSchema = z.object({
   runId: z.string(),
   startedAt: z.iso.datetime(),
@@ -70,6 +72,7 @@ const frozenManifestSchema = z.object({
   synced: z.object({ ids: z.record(z.string(), z.string()), timestamp: z.string() }),
   evaluatorPrompts: z.object({ judge: promptSnapshotSchema, critic: promptSnapshotSchema }).optional()
 })
+
 const candidateCheckpointSchema = z.object({ result: caseResultSchema, traceId: z.string(), observationId: z.string() })
 
 function print(value: unknown) {
@@ -77,6 +80,7 @@ function print(value: unknown) {
 }
 
 const scoreSchema = z.object({ name: z.string(), value: z.number().nullable(), detail: z.string() })
+
 const uploadSchema = z.object({
   runName: z.string(),
   datasetName: z.string(),
@@ -93,6 +97,7 @@ async function main() {
   if ([values.execute, values.sync, values.upload, values.report, values.resume].filter(Boolean).length > 1) {
     throw new Error("Choose only one of --execute, --sync, --upload, --report or --resume.")
   }
+
   if (
     values.resume &&
     (values.dataset ||
@@ -103,6 +108,7 @@ async function main() {
   ) {
     throw new Error("Resume uses its frozen manifest; do not supply dataset, case, judge or config overrides.")
   }
+
   if (values.report) {
     const manifest = z
       .object({
@@ -110,8 +116,10 @@ async function main() {
         caseHashes: z.array(z.object({ id: z.string(), hash: z.string() }))
       })
       .parse(JSON.parse(await readFile(path.join(values.report, "manifest.json"), "utf8")))
+
     const files = (await readdir(values.report)).filter((name) => name.endsWith(".result.json"))
     const rows = []
+
     for (const file of files) {
       const result = z
         .object({
@@ -123,6 +131,7 @@ async function main() {
           humanOutcome: z.string()
         })
         .parse(JSON.parse(await readFile(path.join(values.report, file), "utf8")))
+
       rows.push({
         candidate: result.candidateId,
         case: result.caseId,
@@ -132,7 +141,9 @@ async function main() {
         humanOutcome: result.humanOutcome
       })
     }
+
     const missing = []
+
     for (const candidate of manifest.config.candidates) {
       for (const item of manifest.caseHashes) {
         for (let repeat = 0; repeat < manifest.config.repeats; repeat++) {
@@ -142,6 +153,7 @@ async function main() {
         }
       }
     }
+
     print(
       JSON.stringify(
         {
@@ -156,12 +168,15 @@ async function main() {
         2
       )
     )
+
     return
   }
+
   if (values.upload) {
     const langfuse = createEvalLangfuse(process.env)
     await langfuse.verifyProject()
     const tracing = langfuse.startTracing()
+
     try {
       for (const name of (await readdir(values.upload)).filter((entry) => entry.endsWith(".upload.json"))) {
         await langfuse.publishResult(
@@ -171,41 +186,55 @@ async function main() {
     } finally {
       await tracing.shutdown()
     }
+
     print("Stored experiment links and scores uploaded without repeating inference.")
+
     return
   }
+
   const frozen = values.resume
     ? frozenManifestSchema.parse(JSON.parse(await readFile(path.join(values.resume, "manifest.json"), "utf8")))
     : undefined
+
   let dataset = smokeDataset
+
   if (values.dataset && values["langfuse-dataset"]) {
     throw new Error("Choose a local dataset or a Langfuse dataset, not both.")
   }
+
   let hosted: Awaited<ReturnType<ReturnType<typeof createEvalLangfuse>["loadDataset"]>> | undefined
+
   if (values["langfuse-dataset"]) {
     const client = createEvalLangfuse(process.env)
     await client.verifyProject()
     hosted = await client.loadDataset(values["langfuse-dataset"])
     dataset = hosted.dataset
   }
+
   if (values.resume) {
     dataset = datasetSchema.parse(JSON.parse(await readFile(path.join(values.resume, "dataset.json"), "utf8")))
   } else if (values.dataset) {
     dataset = datasetSchema.parse(JSON.parse(await readFile(values.dataset, "utf8")))
   }
+
   assertSafeArtifact(dataset)
   const selectedIds = values.case?.split(",")
   const cases = dataset.cases.filter((item) => selectedIds === undefined || selectedIds.includes(item.id))
+
   if (!cases.length) {
     throw new Error("No matching evaluation cases.")
   }
+
   const config = frozen?.config ?? experimentSchema.parse(JSON.parse(await readFile(values.config, "utf8")))
+
   if (values.judge) {
     config.evaluate = true
   }
+
   if (!config.allowDrafts && cases.some((item) => item.review !== "reviewed")) {
     throw new Error("Draft cases require allowDrafts; they never support release approval.")
   }
+
   if (!values.execute && !values.sync && !values.resume) {
     print(
       JSON.stringify(
@@ -224,11 +253,14 @@ async function main() {
         2
       )
     )
+
     return
   }
+
   const langfuse = createEvalLangfuse(process.env)
   await langfuse.verifyProject()
   const synced = frozen?.synced ?? hosted?.synced ?? (await langfuse.syncDataset(dataset.name, cases))
+
   if (values.sync) {
     await langfuse.publishEvaluatorPrompts({
       "legislative-research-judge": judgeInstructions,
@@ -242,18 +274,24 @@ async function main() {
         inferenceCalls: 0
       })
     )
+
     return
   }
+
   if (!process.env.OPENROUTER_API_KEY) {
     throw new Error("OPENROUTER_API_KEY is required.")
   }
+
   const controller = new AbortController()
   process.once("SIGINT", () => controller.abort())
   let evaluatorPrompts = frozen?.evaluatorPrompts
+
   if (!frozen && config.evaluate) {
     evaluatorPrompts = await langfuse.getEvaluatorPrompts()
   }
+
   const prompts = new Map<number, Awaited<ReturnType<typeof getResearchPrompt>>>()
+
   if (values.resume) {
     const saved = z
       .array(
@@ -264,26 +302,31 @@ async function main() {
         })
       )
       .parse(JSON.parse(await readFile(path.join(values.resume, "prompts.json"), "utf8")))
+
     for (const prompt of saved) {
       prompts.set(prompt.version, prompt)
     }
   }
+
   for (const candidate of config.candidates) {
     if (!prompts.has(candidate.promptVersion)) {
       if (frozen) {
         throw new Error("Frozen prompt snapshot missing; resume aborted.")
       }
+
       prompts.set(
         candidate.promptVersion,
         await getResearchPrompt(process.env, controller.signal, candidate.promptVersion)
       )
     }
   }
+
   const runId = frozen?.runId ?? crypto.randomUUID()
   const directory = values.resume ?? path.join(values.output, runId)
   await mkdir(directory, { recursive: true })
   const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim()
+
   const trackedDiff = execFileSync(
     "git",
     ["-C", root, "diff", "HEAD", "--", "apps/legislation-web", "packages/legislation-core"],
@@ -292,11 +335,13 @@ async function main() {
       maxBuffer: 50 * 1024 * 1024
     }
   )
+
   const sourcePaths = [
     "apps/legislation-web/src",
     "apps/legislation-web/tools/agent/evaluate-agent.ts",
     "packages/legislation-core/src"
   ]
+
   const sourceFiles = execFileSync(
     "git",
     ["-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "--", ...sourcePaths],
@@ -305,13 +350,16 @@ async function main() {
     .trim()
     .split("\n")
     .filter(Boolean)
+
   const deletedSources = new Set(
     execFileSync("git", ["-C", root, "ls-files", "--deleted", "--", ...sourcePaths], { encoding: "utf8" })
       .trim()
       .split("\n")
       .filter(Boolean)
   )
+
   const sources = await snapshotSources(root, sourceFiles, deletedSources)
+
   const manifest = {
     runId,
     runContract,
@@ -336,6 +384,7 @@ async function main() {
     evaluatorPrompts,
     releaseApproved: false
   }
+
   if (frozen) {
     if (
       digest(frozen.sources) !== digest(sources) ||
@@ -350,12 +399,14 @@ async function main() {
     await save(path.join(directory, "dataset.json"), { ...dataset, cases })
     await save(path.join(directory, "prompts.json"), [...prompts.values()])
   }
+
   const ledger = durableCallCounter(path.join(directory, "calls.jsonl"))
   const budget = createCallBudget(config.maximumModelCalls, config.maximumInputCharacters, ledger)
   const journal = createStageJournal(path.join(directory, "stages"))
   const tracing = langfuse.startTracing()
   let completed = 0
   let pendingUploads = 0
+
   try {
     for (let repeat = 0; repeat < config.repeats; repeat++) {
       for (const item of cases) {
@@ -364,19 +415,25 @@ async function main() {
             digest({ runId, repeat, caseId: item.id, candidate: right.id })
           )
         )
+
         for (const candidate of candidates) {
           if (controller.signal.aborted || budget.blocked) {
             break
           }
+
           const prompt = prompts.get(candidate.promptVersion)
+
           if (!prompt) {
             throw new Error("Pinned prompt missing.")
           }
+
           const unitId = `${candidate.id}-${item.id}-${repeat}`
+
           const instructions = composeResearchInstructions(
             prompt.prompt,
             researchDateContext(new Date(manifest.startedAt))
           )
+
           const observed = await journal.stage(
             `${unitId}-candidate`,
             {
@@ -415,6 +472,7 @@ async function main() {
               ),
             true
           )
+
           const record = {
             ...observed.result,
             candidateId: candidate.id,
@@ -422,9 +480,11 @@ async function main() {
             traceId: observed.traceId,
             observationId: observed.observationId
           }
+
           await writeArtifact(path.join(directory, `${unitId}.result.json`), record)
           const scores: EvalScore[] = record.status === "ungradable" ? [] : [...record.scores]
           let evaluationTraceId: string | undefined
+
           if (evaluatorPrompts) {
             const evaluated = await observeEval(
               { caseId: item.id, sourceTraceId: observed.traceId },
@@ -441,15 +501,18 @@ async function main() {
                   signal: controller.signal
                 })
             )
+
             const evaluation = evaluated.result
             evaluationTraceId = evaluated.traceId
             await writeArtifact(path.join(directory, `${unitId}.evaluation.json`), evaluation)
+
             if (evaluation.status === "scored" && evaluation.judge.applicability === "gradable") {
               scores.push({
                 name: "judge-critical-failure",
                 value: evaluation.judge.criticalFailure === null ? null : Number(evaluation.judge.criticalFailure),
                 detail: evaluation.judge.rationale
               })
+
               for (const name of ["correctness", "grounding", "completeness", "usefulness"] as const) {
                 scores.push({
                   name: `judge-${name}`,
@@ -459,10 +522,13 @@ async function main() {
               }
             }
           }
+
           const datasetItemId = synced.ids[item.id]
+
           if (!datasetItemId) {
             throw new Error("Dataset item not synced.")
           }
+
           const upload = {
             runName: `${runId}-${candidate.id}-repeat-${repeat}`,
             datasetName: dataset.name,
@@ -481,7 +547,9 @@ async function main() {
             },
             scores
           }
+
           await writeArtifact(path.join(directory, `${unitId}.upload.json`), upload)
+
           try {
             await journal.stage(
               `${unitId}-upload`,
@@ -497,6 +565,7 @@ async function main() {
               z.boolean(),
               async () => {
                 await langfuse.publishResult(upload)
+
                 return true
               }
             )
@@ -504,9 +573,11 @@ async function main() {
             if (error instanceof CheckpointMismatch) {
               throw error
             }
+
             pendingUploads++
             process.stderr.write(`Upload pending for ${unitId}; saved locally for --upload.\n`)
           }
+
           completed++
         }
       }
@@ -523,6 +594,7 @@ async function main() {
     })
     await tracing.shutdown()
   }
+
   print({ directory, completed, modelCalls: budget.used, releaseApproved: false })
 }
 

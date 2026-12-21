@@ -14,24 +14,33 @@ import { parseCapture, ScenarioSession } from "./scenario-session"
 export function createScenarioCoordinator(session: ScenarioSession, model: LanguageModel, origin: string) {
   let busy = false
   const cancellation = new AbortController()
+
   const server = createServer(async (request, response) => {
     response.setHeader("content-type", "application/json")
     response.setHeader("cache-control", "no-store")
+
     if (request.headers.origin !== origin) {
       response.writeHead(403).end("{}")
+
       return
     }
+
     response.setHeader("access-control-allow-origin", origin)
     response.setHeader("access-control-allow-methods", "GET, POST, OPTIONS")
     response.setHeader("access-control-allow-headers", "content-type")
+
     if (request.method === "OPTIONS") {
       response.writeHead(204).end()
+
       return
     }
+
     if (request.method === "GET" && request.url === "/state") {
       response.end(JSON.stringify(session.summary))
+
       return
     }
+
     if (request.method === "GET" && request.url === "/browser") {
       response.end(
         JSON.stringify({
@@ -40,29 +49,39 @@ export function createScenarioCoordinator(session: ScenarioSession, model: Langu
             "Execute this shared function with the integrated tool's page and an inspect, submit, or export operation. Do not replace it with a separate runner."
         })
       )
+
       return
     }
+
     if (request.method !== "POST") {
       response.writeHead(404).end("{}")
+
       return
     }
+
     if (busy) {
       response
         .writeHead(409)
         .end(
           '{"error":"An operation is already running. Read /state before retrying; do not repeat browser submissions."}'
         )
+
       return
     }
+
     busy = true
+
     try {
       const chunks: Buffer[] = []
+
       for await (const chunk of request) {
         chunks.push(Buffer.from(chunk))
       }
+
       const raw = Buffer.concat(chunks).toString("utf8")
       const body: unknown = raw ? JSON.parse(raw) : {}
       let result: unknown
+
       if (request.url === "/next") {
         result = await session.next(model, cancellation.signal)
       } else if (request.url === "/prepare") {
@@ -82,8 +101,10 @@ export function createScenarioCoordinator(session: ScenarioSession, model: Langu
         result = { saved: true }
       } else {
         response.writeHead(404).end("{}")
+
         return
       }
+
       response.end(JSON.stringify(redactCredentials(result)))
     } catch (error) {
       response.writeHead(503).end(
@@ -98,6 +119,7 @@ export function createScenarioCoordinator(session: ScenarioSession, model: Langu
       busy = false
     }
   })
+
   return { server, cancel: () => cancellation.abort(new Error("Coordinator stopped; state retained for resume.")) }
 }
 
@@ -111,24 +133,32 @@ async function main() {
       port: { type: "string", default: "3050" }
     }
   })
+
   if (!values.directory || !values.model || !process.env.OPENROUTER_API_KEY) {
     throw new Error(
       "Provide --directory and --model with planner credentials; --scenario is required only for a new attempt."
     )
   }
+
   const origin = applicationUrl(values.origin)
+
   if (origin.origin !== values.origin) {
     throw new Error("Specify the exact authorized application origin, without a path.")
   }
+
   const directory = resolve(values.directory)
   const local = relative(process.cwd(), directory)
+
   if (local.startsWith("..") || isAbsolute(local)) {
     throw new Error("Evidence directory must be inside the workspace.")
   }
+
   const port = z.coerce.number().int().min(1).max(65535).parse(values.port)
+
   const scenario = values.scenario
     ? scenarioSchema.parse(JSON.parse(await readFile(resolve(values.scenario), "utf8")))
     : undefined
+
   const session = await ScenarioSession.open(directory, scenario)
   await session.authorizeOrigin(origin.origin)
   const model = createChatModel(process.env.OPENROUTER_API_KEY, values.model, { reasoning: { effort: "low" } })

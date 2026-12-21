@@ -17,11 +17,14 @@ const generatedCorrelationIds = new WeakMap<Request, string>()
 
 export function correlationId(request: Request): string {
   const callerValue = request.headers.get("x-correlation-id")?.trim()
+
   if (callerValue !== undefined && callerValue.length > 0) {
     return callerValue
   }
+
   const generated = generatedCorrelationIds.get(request) ?? randomUUID()
   generatedCorrelationIds.set(request, generated)
+
   return generated
 }
 
@@ -44,14 +47,17 @@ export function apiPage<T>(
 ): JsonRecord {
   const url = requestUrl(request)
   const nextCursor = page.nextCursor ?? null
+
   const next =
     nextCursor === null
       ? null
       : (() => {
           const nextUrl = new URL(url)
           nextUrl.searchParams.set("cursor", nextCursor)
+
           return `${nextUrl.pathname}${nextUrl.search}`
         })()
+
   return {
     data: page.items,
     links: { next, self: `${url.pathname}${url.search}` },
@@ -73,9 +79,11 @@ export function apiSearchPage<T>(
 ): JsonRecord {
   const response = apiPage(request, page, limit)
   const meta = response.meta
+
   if (!isRecord(meta)) {
     throw new Error("Page metadata is missing")
   }
+
   return { ...response, meta: { ...meta, ...search } }
 }
 
@@ -86,6 +94,7 @@ export function apiBatch<T>(
   warnings: readonly string[] = []
 ): JsonRecord {
   const url = requestUrl(request)
+
   return {
     data,
     links: { self: `${url.pathname}${url.search}` },
@@ -107,8 +116,10 @@ export function jsonResponse(
   if (request.method === "GET" && status === 200) {
     const etag = headers.get("etag") ?? weakEtag(body)
     headers.set("etag", etag)
+
     if (ifNoneMatchMatches(request.headers.get("if-none-match"), etag)) {
       headers.delete("content-type")
+
       return new Response(null, { headers, status: 304 })
     }
   }
@@ -120,10 +131,13 @@ export function apiErrorResponse(request: Request, error: unknown, options: Json
   const publicError = toPublicApiError(error)
   const category = publicError instanceof LegislationError ? publicError.category : "internal"
   const headers = copyHeaders(options.headers)
+
   if (category === "dependency_unavailable" && !headers.has("retry-after")) {
     headers.set("retry-after", "30")
   }
+
   const correlation = options.correlationId ?? correlationId(request)
+
   const body = {
     error: {
       category,
@@ -135,9 +149,11 @@ export function apiErrorResponse(request: Request, error: unknown, options: Json
       retryable: category === "dependency_unavailable"
     }
   }
+
   if (statusForError(category) >= 500 && !request.signal.aborted) {
     captureException(error, { tags: { operation: "http_api", category } })
   }
+
   return jsonResponse(request, statusForError(category), body, { correlationId: correlation, headers })
 }
 
@@ -145,6 +161,7 @@ export async function readJsonBody(request: Request, maximumBytes = 1_048_576): 
   if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1) {
     throw new RangeError("maximumBytes must be a positive safe integer")
   }
+
   const reader = request.body?.getReader()
   const chunks: Uint8Array[] = []
   let bytes = 0
@@ -153,17 +170,22 @@ export async function readJsonBody(request: Request, maximumBytes = 1_048_576): 
     if (reader !== undefined) {
       while (true) {
         const { done, value } = await readBodyChunk(reader, request.signal)
+
         if (done) {
           break
         }
+
         if (value === undefined) {
           throw new Error("Request body stream ended without a chunk")
         }
+
         bytes += value.byteLength
+
         if (bytes > maximumBytes) {
           await reader.cancel().catch(() => undefined)
           throw new LegislationError("payload_too_large", "Request body exceeds the allowed size")
         }
+
         chunks.push(value)
       }
     }
@@ -173,14 +195,17 @@ export async function readJsonBody(request: Request, maximumBytes = 1_048_576): 
 
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(joinChunks(chunks, bytes)))
+
     if (!isRecord(value)) {
       throw new LegislationError("invalid_request", "Request body must be a JSON object")
     }
+
     return value
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw new LegislationError("invalid_request", "Request body must be valid JSON")
   }
 }
@@ -192,12 +217,14 @@ function readBodyChunk(
   if (signal.aborted) {
     return Promise.reject(abortReason(signal))
   }
+
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       signal.removeEventListener("abort", onAbort)
       void reader.cancel(signal.reason).catch(() => undefined)
       reject(abortReason(signal))
     }
+
     signal.addEventListener("abort", onAbort, { once: true })
     void reader.read().then(
       (result) => {
@@ -219,31 +246,40 @@ function abortReason(signal: AbortSignal): unknown {
 function joinChunks(chunks: readonly Uint8Array[], length: number): Uint8Array {
   const result = new Uint8Array(length)
   let offset = 0
+
   for (const chunk of chunks) {
     result.set(chunk, offset)
     offset += chunk.byteLength
   }
+
   return result
 }
 
 function copyHeaders(input: ApiHeaders | undefined): Headers {
   const headers = new Headers()
+
   if (input === undefined) {
     return headers
   }
+
   if (input instanceof Headers) {
     input.forEach((value, name) => headers.set(name, value))
+
     return headers
   }
+
   if (Array.isArray(input)) {
     for (const [name, value] of input) {
       headers.set(name, value)
     }
+
     return headers
   }
+
   for (const [name, value] of Object.entries(input)) {
     headers.set(name, value)
   }
+
   return headers
 }
 
@@ -279,6 +315,7 @@ function statusForError(category: LegislationError["category"] | "internal"): nu
 function weakEtag(body: unknown): string {
   const representation = JSON.stringify(body, (key, value: unknown) => (key === "correlationId" ? undefined : value))
   const digest = createHash("sha256").update(representation).digest("base64url")
+
   return `W/"${digest}"`
 }
 
@@ -286,7 +323,9 @@ function ifNoneMatchMatches(header: string | null, etag: string): boolean {
   if (header === null) {
     return false
   }
+
   const normalizedEtag = normalizeEtag(etag)
+
   return header
     .split(",")
     .some((candidate) => candidate.trim() === "*" || normalizeEtag(candidate.trim()) === normalizedEtag)

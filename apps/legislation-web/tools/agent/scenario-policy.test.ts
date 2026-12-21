@@ -16,7 +16,9 @@ const authored = {
   adaptive: { persona: "A reporter", constraints: [] },
   steps: [{ id: "identify", prompt: "Which education proposals matter here?" }]
 }
+
 const visible = { transcript: "Evidence unavailable", clarification: null, hasFailure: true }
+
 const next = adaptiveDecisionSchema.parse({
   action: "follow-up",
   text: authored.steps[0]!.prompt,
@@ -31,6 +33,7 @@ describe("goal-driven policy", () => {
       id: "a".repeat(300),
       jurisdictions: Array.from({ length: 60 }, (_, index) => `Explicit region ${index}`)
     })
+
     expect(scenario.id).toHaveLength(300)
     expect(scenario.adaptive?.constraints).toEqual([])
     expect(approvedJurisdictions(scenario)).toHaveLength(60)
@@ -73,6 +76,7 @@ describe("goal-driven policy", () => {
         multiple: false
       }
     }
+
     const answer = { ...next, action: "clarify" as const, text: "", optionLabels: ["Canada"] }
     expect(validateAdaptiveDecision(pending, answer)).toEqual(answer)
     expect(() => validateAdaptiveDecision(pending, { ...answer, optionLabels: ["Japan"] })).toThrow("controls")
@@ -87,11 +91,13 @@ describe("goal-driven policy", () => {
   })
   it("validates the real CLI offline without inference", () => {
     const script = fileURLToPath(new URL("./run-scenarios.ts", import.meta.url))
+
     const result = spawnSync(
       process.execPath,
       ["--import", "tsx", script, "--scenario", "-", "--base-url", "https://staging.example.org/research"],
       { input: JSON.stringify(authored), encoding: "utf8" }
     )
+
     expect(result.status).toBe(0)
     expect(result.stderr).toBe("")
     expect(JSON.parse(result.stdout)).toMatchObject({ mode: "plan", approvedJurisdictions: authored.jurisdictions })

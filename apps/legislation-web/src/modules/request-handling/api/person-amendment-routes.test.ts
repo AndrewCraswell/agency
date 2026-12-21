@@ -18,12 +18,15 @@ async function startServer(service: PersonAmendmentsApi) {
     apiHandler: createPersonAmendmentApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -59,15 +62,19 @@ function amendment(overrides: Partial<PersonAmendmentRead["amendment"]> = {}): P
 describe("person amendment API handler", () => {
   it("returns canonical sponsor-linked amendment summaries and preserves filters", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonAmendments: async (input) => {
         received = input
+
         return { items: [amendment()], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/people/person%3Aus%3Aexample/amendments?sessionId=session%3Aus%3A119&status=pending&from=2026-01-01&to=2026-12-31&limit=1"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "person-amendment" } })
 
     expect(response.status).toBe(200)
@@ -97,15 +104,18 @@ describe("person amendment API handler", () => {
 
   it("returns parent 404 before querying amendments", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertPersonExists: async () => {
         throw new LegislationError("not_found", "Person was not found")
       },
       listPersonAmendments: async (): Promise<PersonAmendmentsPage> => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/people/person%3Amissing/amendments`, {
       headers: { "x-correlation-id": "missing-person" }
     })
@@ -119,10 +129,12 @@ describe("person amendment API handler", () => {
 
   it("uses the shared pagination default", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonAmendments: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -138,6 +150,7 @@ describe("person amendment API handler", () => {
       assertPersonExists: async () => undefined,
       listPersonAmendments: async () => ({ items: [], truncated: false })
     })
+
     const [extra, method, unknown, duplicate, invalidDate, inverted, mixedFormats, limit, encodedAlias] =
       await Promise.all([
         fetch(`${baseUrl}/api/people/person%3A1/amendments/extra`),
@@ -166,10 +179,12 @@ describe("person amendment API handler", () => {
 
   it("fails closed when the persisted amendment is detached from its bill", async () => {
     const detached = amendment({ billId: null })
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonAmendments: async () => ({ items: [detached], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/people/person%3A1/amendments`)
 
     expect(response.status).toBe(422)

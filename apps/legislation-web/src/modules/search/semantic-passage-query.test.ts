@@ -22,6 +22,7 @@ describe("semantic passage query", () => {
         sessionIds: ["session:wa:2025-2026"],
         limit: 2
       }).toSQL()
+
       expect(query.sql).toContain('"scoped_passage_embeddings" as')
       expect(query.sql).toContain('"ranked_scoped_passages" as')
       expect(query.sql).not.toContain('"nearest_passage_embeddings"')
@@ -37,11 +38,13 @@ describe("semantic passage query", () => {
   )
   it("bounds the HNSW scan before applying deterministic hydration ordering", () => {
     const embedding = Array.from({ length: 1536 }, () => 0)
+
     const query = buildSemanticPassageSearchQuery(database, {
       embedding,
       jurisdictionIds: ["jurisdiction:ak"],
       limit: 25
     }).toSQL()
+
     const nearestEnd = query.sql.indexOf(') select 1 - ("nearest_passage_embeddings"."distance")')
     const nearest = query.sql.slice(0, nearestEnd === -1 ? undefined : nearestEnd)
 
@@ -59,6 +62,7 @@ describe("semantic passage query", () => {
 
   it("pushes a matching canonical session into the graph instead of requesting 20000 candidates", () => {
     const embedding = Array.from({ length: 1536 }, () => 0)
+
     const query = buildSemanticPassageSearchQuery(database, {
       embedding,
       jurisdictionIds: ["jurisdiction:nc"],
@@ -80,6 +84,7 @@ describe("semantic passage query", () => {
         sessionIds: [session],
         limit: 2
       }).toSQL()
+
       expect(query.params).toContain(20_000)
       expect(query.params).toContain("bill:wa:%")
     }
@@ -87,6 +92,7 @@ describe("semantic passage query", () => {
 
   it("uses the global candidate window when more than one jurisdiction is requested", () => {
     const embedding = Array.from({ length: 1536 }, () => 0)
+
     const query = buildSemanticPassageSearchQuery(database, {
       embedding,
       jurisdictionIds: ["jurisdiction:ak", "jurisdiction:nc"],

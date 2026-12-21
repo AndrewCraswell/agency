@@ -7,6 +7,7 @@ import type { ResourceBatchReadRepository, ResourceBatchRequestItem } from "./re
 import { createResourceBatchReadApiHandler } from "./resource-batch-read-routes"
 
 const servers = new Set<ReturnType<typeof createLegislationServer>>()
+
 const logger = createLogger({
   level: "error",
   service: "legislation-resource-batch-read-api-test",
@@ -43,12 +44,15 @@ async function start(repository: ResourceBatchReadRepository): Promise<string> {
     apiHandler: createResourceBatchReadApiHandler(repository),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -62,13 +66,16 @@ function repository(overrides: Partial<ResourceBatchReadRepository> = {}): Resou
 describe("resource batch read API handler", () => {
   it("deduplicates repeated resources in first-occurrence order and isolates item errors", async () => {
     const received: ResourceBatchRequestItem[] = []
+
     const baseUrl = await start(
       repository({
         getResource: async (input) => {
           received.push(input)
+
           if (input.type === "person") {
             throw new LegislationError("not_found", "Person was not found")
           }
+
           return jurisdiction
         }
       })
@@ -112,6 +119,7 @@ describe("resource batch read API handler", () => {
           if (input.id === "jurisdiction:broken") {
             throw new Error("database details must not leak")
           }
+
           return jurisdiction
         }
       })
@@ -163,6 +171,7 @@ describe("resource batch read API handler", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
     }
@@ -174,10 +183,12 @@ describe("resource batch read API handler", () => {
 
   it("normalizes bounded IDs before dispatch and rejects oversized IDs", async () => {
     const received: ResourceBatchRequestItem[] = []
+
     const baseUrl = await start(
       repository({
         getResource: async (input) => {
           received.push(input)
+
           return jurisdiction
         }
       })
@@ -188,6 +199,7 @@ describe("resource batch read API handler", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const oversized = await fetch(`${baseUrl}/api/resources/batch`, {
       body: JSON.stringify({ items: [{ id: "x".repeat(257), type: "jurisdiction" }] }),
       headers: { "content-type": "application/json" },

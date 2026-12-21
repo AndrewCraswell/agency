@@ -13,9 +13,11 @@ const logger = createLogger({ level: "error", service: "organization-members-rea
 
 it("exposes historical coverage warnings even when the membership page is empty", async () => {
   const warning = "GovInfo committee roster for session:us:117 is incomplete."
+
   const base = await startServer({
     listOrganizationMembers: async () => ({ items: [], truncated: false, warnings: [warning] })
   })
+
   const response = await fetch(`${base}/api/organizations/organization:govinfo:upper:committee:appropriations/members`)
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ data: [], meta: { warnings: [warning] } })
@@ -31,12 +33,15 @@ async function startServer(service: OrganizationMembersReadApi) {
     apiHandler: createOrganizationMembersReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -97,14 +102,18 @@ function membership(id = "membership:us:house:1"): OrganizationMembershipRead {
 describe("organization members read API handler", () => {
   it("returns a parent-bound canonical membership page with every documented filter", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listOrganizationMembers: async (input) => {
         received = input
+
         return { items: [membership()], nextCursor: "member-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/organizations/organization%3Aus%3Ahouse/members?cursor=bound-cursor&from=2025-01-01&isCurrent=true&limit=2&role=member&to=2026-12-31"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "organization-members-page" } })
 
     expect(response.status).toBe(200)
@@ -155,6 +164,7 @@ describe("organization members read API handler", () => {
         throw new LegislationError("not_found", "Organization organization:us:senate was not found")
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3Aus%3Asenate/members`, {
       headers: { "x-correlation-id": "organization-members-absent" }
     })
@@ -167,9 +177,11 @@ describe("organization members read API handler", () => {
 
   it("uses the shared pagination default", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listOrganizationMembers: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -187,7 +199,9 @@ describe("organization members read API handler", () => {
         truncated: false
       })
     })
+
     const path = "/api/organizations/organization%3Aus%3Ahouse/members"
+
     const [incomplete, unsupported, repeated, invalidBoolean, overLimit, mixedFormats, wrongMethod, oversizedId] =
       await Promise.all([
         fetch(`${baseUrl}${path}`),

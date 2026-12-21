@@ -7,6 +7,7 @@ import { requireLegalPreparationRights } from "./passage-preparation.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 export const legalPassagePipelineCompletionSchema = z.strictObject({ preparationId: hashSchema })
+
 const sourceSchema = z.object({
   edition_id: z.uuid().nullable(),
   observation_id: z.uuid().nullable(),
@@ -19,6 +20,7 @@ const sourceSchema = z.object({
   prepared_items: z.int().nonnegative(),
   blocked_items: z.int().nonnegative()
 })
+
 const targetSchema = z.object({
   memberships: z.int().nonnegative(),
   validation_items: z.int().nonnegative(),
@@ -41,6 +43,7 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const source = await sourcePool.connect()
   const target = await targetPool.connect()
+
   try {
     invariant(
       !isLegalSearchDatabaseName((await source.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -56,6 +59,7 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
     await source.query("SET LOCAL statement_timeout='30s'")
     await target.query("SET LOCAL lock_timeout='5s'")
     await target.query("SET LOCAL statement_timeout='30s'")
+
     const canonicalResult = await source.query(
       `SELECT preparation.edition_id,preparation.observation_id,preparation.state,
            preparation.inventory_hash,preparation.expected_count,
@@ -71,18 +75,22 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
            GROUP BY preparation.id`,
       [input.preparationId]
     )
+
     invariant(canonicalResult.rowCount === 1, "legal_preparation_not_found")
     const canonical = sourceSchema.parse(canonicalResult.rows[0])
     invariant((canonical.edition_id === null) !== (canonical.observation_id === null), "legal_copy_scope_mismatch")
+
     const scope =
       canonical.edition_id === null
         ? { kind: "publication" as const, id: z.uuid().parse(canonical.observation_id) }
         : { kind: "edition" as const, id: canonical.edition_id }
+
     // Match finalization's target-before-source lock order so a live acknowledgement cannot deadlock inspection.
     await target.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       `legal-scope:${scope.kind}:${scope.id}`
     ])
     await requireLegalPreparationRights(source, scope)
+
     const outbox = z
       .object({ state: z.enum(["pending", "acknowledged"]), delayed: z.boolean() })
       .nullable()
@@ -98,6 +106,7 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
           )
         ).rows[0] ?? null
       )
+
     const copied = targetSchema.parse(
       (
         await target.query(
@@ -116,6 +125,7 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
         )
       ).rows[0]
     )
+
     const receiptMatches =
       copied.receipt_preparation_id === input.preparationId &&
       copied.receipt_inventory_hash === canonical.inventory_hash &&
@@ -123,7 +133,9 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
       copied.memberships === canonical.expected_count &&
       copied.validation_items === canonical.expected_count &&
       copied.receipt_revisions === canonical.expected_count
+
     let revisionBound = false
+
     if (canonical.state === "prepared" && receiptMatches) {
       try {
         await requireLegalCopyReceiptRevisions(source, target, [
@@ -131,12 +143,16 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
         ])
         revisionBound = true
       } catch (error) {
-        if (!isRevisionMismatch(error)) throw error
+        if (!isRevisionMismatch(error)) {
+          throw error
+        }
       }
     }
+
     const accounted =
       canonical.items === canonical.expected_count &&
       canonical.prepared_items + canonical.blocked_items === canonical.expected_count
+
     const ready =
       accounted &&
       canonical.state === "prepared" &&
@@ -147,8 +163,10 @@ export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool,
       outbox?.state === "acknowledged" &&
       receiptMatches &&
       revisionBound
+
     await target.query("COMMIT")
     await source.query("COMMIT")
+
     return {
       preparationId: input.preparationId,
       scope,

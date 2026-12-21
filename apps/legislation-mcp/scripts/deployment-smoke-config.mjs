@@ -6,12 +6,17 @@ export const sentryCanaryRedactionValue = "Bearer staging-canary-must-be-redacte
 
 function required(environment, name) {
   const value = environment[name]?.trim()
-  if (!value) throw new Error(`${name} is required`)
+
+  if (!value) {
+    throw new Error(`${name} is required`)
+  }
+
   return value
 }
 
 export function deploymentSmokeConfig(environment) {
   const base = URL.parse(environment.LEGISLATION_MCP_SMOKE_BASE_URL ?? "")
+
   if (
     !base ||
     base.protocol !== "https:" ||
@@ -23,27 +28,34 @@ export function deploymentSmokeConfig(environment) {
   ) {
     throw new Error("LEGISLATION_MCP_SMOKE_BASE_URL must be a credential-free HTTPS origin")
   }
+
   const expectedCommitSha = (
     environment.LEGISLATION_DEPLOYMENT_COMMIT_SHA?.trim() ||
     environment.GITHUB_SHA?.trim() ||
     ""
   ).toLowerCase()
+
   if (!fullCommitSha.test(expectedCommitSha)) {
     throw new Error("LEGISLATION_DEPLOYMENT_COMMIT_SHA or GITHUB_SHA must be a full Git commit SHA")
   }
+
   const fullStateAcceptance = environment.LEGISLATION_MCP_SMOKE_FULL === "true"
   const jurisdictionId = environment.LEGISLATION_SMOKE_JURISDICTION_ID?.trim()
   const sessionId = environment.LEGISLATION_SMOKE_SESSION_ID?.trim()
+
   if (fullStateAcceptance && (!jurisdictionId || !sessionId)) {
     throw new Error(
       "LEGISLATION_SMOKE_JURISDICTION_ID and LEGISLATION_SMOKE_SESSION_ID are required for full acceptance"
     )
   }
+
   const sentryCanary = environment.LEGISLATION_SENTRY_CANARY === "true"
+
   if (sentryCanary) {
     if (base.origin !== stagingMcpOrigin || environment.LEGISLATION_SENTRY_ENVIRONMENT !== "staging") {
       throw new Error("The controlled Sentry canary is restricted to the canonical staging MCP environment")
     }
+
     for (const name of [
       "RAILWAY_PROJECT_ID",
       "RAILWAY_ENVIRONMENT_ID",
@@ -52,10 +64,12 @@ export function deploymentSmokeConfig(environment) {
     ]) {
       required(environment, name)
     }
+
     if (!/^legislation-staging-[0-9]+-[0-9]+$/u.test(environment.LEGISLATION_SENTRY_CANARY_MARKER ?? "")) {
       throw new Error("LEGISLATION_SENTRY_CANARY_MARKER is required for the controlled canary")
     }
   }
+
   return {
     base,
     machineClient: {
@@ -82,6 +96,7 @@ export function deploymentSmokeConfig(environment) {
 
 export async function requestMachineAccessToken(configuration, issuer, fetch_ = fetch) {
   const issuerUrl = URL.parse(issuer)
+
   if (
     !issuerUrl ||
     issuerUrl.protocol !== "https:" ||
@@ -92,6 +107,7 @@ export async function requestMachineAccessToken(configuration, issuer, fetch_ = 
   ) {
     throw new Error("MCP authorization server must be a credential-free HTTPS URL")
   }
+
   const response = await fetch_(new URL("/oauth2/token", issuerUrl), {
     body: new URLSearchParams({
       client_id: configuration.machineClient.id,
@@ -104,23 +120,31 @@ export async function requestMachineAccessToken(configuration, issuer, fetch_ = 
     redirect: "error",
     signal: AbortSignal.timeout(10_000)
   })
+
   if (!response.ok) {
     throw new Error("WorkOS machine access token request failed")
   }
+
   const declaredLength = Number(response.headers.get("content-length"))
+
   if (Number.isFinite(declaredLength) && declaredLength > maximumTokenResponseBytes) {
     throw new Error("WorkOS machine access token response is too large")
   }
+
   const text = await response.text()
+
   if (Buffer.byteLength(text) > maximumTokenResponseBytes) {
     throw new Error("WorkOS machine access token response is too large")
   }
+
   let value
+
   try {
     value = JSON.parse(text)
   } catch {
     throw new Error("WorkOS machine access token response is invalid")
   }
+
   if (
     typeof value !== "object" ||
     value === null ||
@@ -136,6 +160,7 @@ export async function requestMachineAccessToken(configuration, issuer, fetch_ = 
   ) {
     throw new Error("WorkOS machine access token response is invalid")
   }
+
   return value.access_token
 }
 
@@ -143,6 +168,7 @@ export function sentryCanaryHeaders(configuration) {
   if (!configuration.sentryCanary || !configuration.railway) {
     throw new Error("Sentry canary context is not configured")
   }
+
   return {
     "x-legislation-sentry-canary": configuration.sentryCanaryMarker,
     "x-legislation-sentry-redaction-check": sentryCanaryRedactionValue

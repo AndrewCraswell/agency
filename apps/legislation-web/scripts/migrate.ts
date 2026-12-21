@@ -23,10 +23,12 @@ async function releaseMigrations(): Promise<void> {
       "Invalid migration configuration. Set DATABASE_URL to a PostgreSQL URL in legislation-web/.env or the release environment, and use positive database timeout values.\n"
     )
     process.exitCode = 1
+
     return
   }
 
   const { database, pool } = createDatabase(config.data)
+
   try {
     await waitForDatabase(pool)
     await migrateDatabase(database)

@@ -18,6 +18,7 @@ import { readLegalPublicationSearchResultPage } from "./legal-search-results"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const publicationKind = z.enum(["proposed_rule", "final_rule", "notice", "other"])
+
 const requestSchema = z.strictObject({
   query: z.string().trim().min(1).max(500),
   publicationKinds: z.array(publicationKind).min(1).max(4).optional(),
@@ -32,6 +33,7 @@ const requestSchema = z.strictObject({
     .optional(),
   requestBinding: hash.optional()
 })
+
 const publicationSchema = z.object({
   observation_id: z.uuid(),
   document_id: z.uuid(),
@@ -52,12 +54,14 @@ const publicationSchema = z.object({
   updated_at: z.iso.datetime(),
   version_hash: hash
 })
+
 const registrationSchema = z.object({
   observation_id: z.uuid(),
   preparation_id: hash,
   inventory_hash: hash,
   expected_count: z.literal(1)
 })
+
 const receiptSchema = z.object({
   scope_id: z.uuid(),
   preparation_id: hash,
@@ -65,6 +69,7 @@ const receiptSchema = z.object({
   generation_count: z.literal(1),
   passage_count: z.int().positive()
 })
+
 const manifestSchema = z.object({
   publication_date: z.iso.date(),
   scopes: z.int().positive(),
@@ -72,7 +77,9 @@ const manifestSchema = z.object({
   rights_profile_ids: z.array(z.string().min(1)).min(1),
   valid: z.boolean()
 })
+
 const integritySchema = z.object({ scopes: z.int().nonnegative(), invalid_scopes: z.int().nonnegative() })
+
 const candidateSchema = legalTransferRowSchema.extend({
   scope_id: z.uuid(),
   generation_id: hash,
@@ -81,6 +88,7 @@ const candidateSchema = legalTransferRowSchema.extend({
   projection_hash: hash,
   score: z.number().nonnegative()
 })
+
 const unavailable = () =>
   new LegislationError("dependency_unavailable", "Selected publications do not have a verified lexical search copy")
 
@@ -90,23 +98,30 @@ export function createLegalPublicationSearch(
   allowedOrganizationIds: readonly string[]
 ) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
+
   return async (value: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const input = requestSchema.parse(value)
     invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
+
     const filters = [
       input.publicationKinds ?? null,
       input.publishedFrom ?? null,
       input.publishedTo ?? null,
       input.agencyIds ?? null
     ]
+
     const source = await sourcePool.connect()
+
     try {
       invariant(
         !isLegalSearchDatabaseName((await source.query("select current_database() as name")).rows[0]?.name),
@@ -115,6 +130,7 @@ export function createLegalPublicationSearch(
       await source.query("begin isolation level repeatable read")
       await source.query("set local lock_timeout='5s'")
       await source.query("set local statement_timeout='15s'")
+
       const canonicalManifest = z.array(manifestSchema).parse(
         (
           await source.query(
@@ -151,11 +167,14 @@ export function createLegalPublicationSearch(
           )
         ).rows
       )
+
       if (canonicalManifest.length === 0) {
         throw new LegislationError("not_found", "Published documents were not found")
       }
+
       const profileIds = [...new Set(canonicalManifest.flatMap((row) => row.rights_profile_ids))].sort()
       const rights: Record<string, string> = {}
+
       for (const profile of profileIds) {
         await requireRights(source, profile, "apiMcp")
         await requireRights(source, profile, "displayText")
@@ -169,7 +188,9 @@ export function createLegalPublicationSearch(
           ).rows[0]?.policy_hash
         )
       }
+
       const target = await targetPool.connect()
+
       try {
         invariant(
           isLegalSearchDatabaseName((await target.query("select current_database() as name")).rows[0]?.name),
@@ -178,6 +199,7 @@ export function createLegalPublicationSearch(
         await target.query("begin isolation level repeatable read")
         await target.query("set local lock_timeout='5s'")
         await target.query("set local statement_timeout='15s'")
+
         const projectedManifest = z.array(manifestSchema).parse(
           (
             await target.query(
@@ -208,9 +230,11 @@ export function createLegalPublicationSearch(
             )
           ).rows
         )
+
         if (!isDeepStrictEqual(canonicalManifest, projectedManifest)) {
           throw unavailable()
         }
+
         const integrity = integritySchema.parse(
           (
             await target.query(
@@ -253,13 +277,17 @@ export function createLegalPublicationSearch(
             )
           ).rows[0]
         )
+
         const expectedScopes = canonicalManifest.reduce((sum, row) => sum + row.scopes, 0)
+
         if (integrity.scopes !== expectedScopes || integrity.invalid_scopes !== 0) {
           throw unavailable()
         }
+
         const revisionHash = createHash("sha256")
         let verifiedScopes = 0
         let receiptCursor: string | null = null
+
         while (true) {
           const receiptPage = z.array(receiptSchema).parse(
             (
@@ -283,9 +311,11 @@ export function createLegalPublicationSearch(
               )
             ).rows
           )
+
           if (receiptPage.length === 0) {
             break
           }
+
           const registrations = z.array(registrationSchema).parse(
             (
               await source.query(
@@ -299,6 +329,7 @@ export function createLegalPublicationSearch(
               )
             ).rows
           )
+
           if (
             registrations.length !== receiptPage.length ||
             receiptPage.some(
@@ -314,6 +345,7 @@ export function createLegalPublicationSearch(
           ) {
             throw unavailable()
           }
+
           const revisions = await requireLegalCopyReceiptRevisions(
             source,
             target,
@@ -324,20 +356,26 @@ export function createLegalPublicationSearch(
               count: row.generation_count
             }))
           )
+
           revisionHash.update(JSON.stringify([receiptPage, revisions]))
           verifiedScopes += receiptPage.length
           receiptCursor = receiptPage.at(-1)?.scope_id ?? null
+
           if (receiptPage.length < 100) {
             break
           }
         }
+
         if (verifiedScopes !== expectedScopes) {
           throw unavailable()
         }
+
         const partitionRevisionHash = revisionHash.digest("hex")
+
         const generation = digest(
           JSON.stringify([canonicalManifest, projectedManifest, integrity, partitionRevisionHash, rights])
         )
+
         const requestHash = digest(
           JSON.stringify([
             "legal-publication-lexical-2026-09-17",
@@ -348,6 +386,7 @@ export function createLegalPublicationSearch(
             input.requestBinding ?? null
           ])
         )
+
         const page = await readLegalPublicationSearchResultPage(target, {
           requestHash,
           generation,
@@ -359,6 +398,7 @@ export function createLegalPublicationSearch(
           limit: input.limit,
           ...(input.cursor === undefined ? {} : { cursor: input.cursor })
         })
+
         const selected = z.array(candidateSchema).parse(
           (
             await target.query(
@@ -378,16 +418,20 @@ export function createLegalPublicationSearch(
             )
           ).rows
         )
+
         if (selected.length !== page.candidates.length) {
           throw unavailable()
         }
+
         for (const candidate of selected) {
           invariant(
             digest(JSON.stringify(candidate.projection)) === candidate.projection_hash,
             "legal_search_projection_mismatch"
           )
         }
+
         const scopeIds = [...new Set(selected.map((row) => row.scope_id))].sort()
+
         const publications =
           scopeIds.length === 0
             ? []
@@ -421,9 +465,11 @@ export function createLegalPublicationSearch(
                   )
                 ).rows
               )
+
         if (publications.length !== scopeIds.length) {
           throw unavailable()
         }
+
         const originals =
           selected.length === 0
             ? []
@@ -452,6 +498,7 @@ export function createLegalPublicationSearch(
                     )
                   ).rows
                 )
+
         const hits = selected.map((candidate) => {
           const original = originals.find((row) => row.id === candidate.id && row.observation_id === candidate.scope_id)
           const publication = publications.find((row) => row.observation_id === candidate.scope_id)
@@ -471,6 +518,7 @@ export function createLegalPublicationSearch(
               candidate.id === digest(JSON.stringify([candidate.generation_id, candidate.ordinal])),
             "legal_search_candidate_mismatch"
           )
+
           return {
             ...publication,
             agencies: candidate.projection.agencies,
@@ -479,8 +527,10 @@ export function createLegalPublicationSearch(
             score: candidate.score
           }
         })
+
         await target.query("commit")
         await source.query("commit")
+
         return {
           hits,
           generation,
@@ -495,15 +545,18 @@ export function createLegalPublicationSearch(
       }
     } catch (error) {
       await source.query("rollback")
+
       if (error instanceof Error && error.message === "Invariant failed: legal_search_scope_revision_changed") {
         throw unavailable()
       }
+
       if (
         error instanceof Error &&
         (error.message.startsWith("rights_denied:") || error.message === "Invariant failed: rights_profile_unavailable")
       ) {
         throw new LegislationError("forbidden", "Access denied", { cause: error })
       }
+
       throw error
     } finally {
       source.release()

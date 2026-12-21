@@ -37,6 +37,7 @@ describe("standalone scraper person resolution", () => {
       candidate("gray", "Gray", "lower", { names: ["Andrew Gray", "A. J. Gray"] }),
       candidate("other", "Gray", "lower", { names: ["Alex Gray"] })
     ]
+
     expect(
       resolveScraperPersonReference(
         { chamber: "lower", name: "A. J. Gray", sessionStartDate: "2025-01-01", sessionEndDate: "2026-12-31" },
@@ -83,6 +84,7 @@ describe("standalone scraper person resolution", () => {
       candidate("jarrod", "Lowery", "lower", { names: ["Jarrod Lowery"] }),
       candidate("john", "Lowery", "lower", { names: ["John Lowery"] })
     ]
+
     expect(
       resolveScraperPersonReference({ chamber: "lower", name: "JohnLowery", observedDate: "2026-05-01" }, candidates)
     ).toMatchObject({ personId: "john", status: "resolved" })
@@ -103,12 +105,14 @@ describe("standalone scraper person resolution", () => {
       familyNameAliases: ["Burke"],
       names: ["Robyn Frier", "Robyn Burke"]
     })
+
     const transferred = candidate("transferred", "Rauscher", "lower", {
       terms: [
         { chamber: "lower", startDate: "2017-01-01", endDate: "2023-01-01" },
         { chamber: "upper", startDate: "2025-11-29", endDate: null }
       ]
     })
+
     expect(
       resolveScraperPersonReference(
         {
@@ -156,6 +160,7 @@ describe("standalone scraper person resolution", () => {
 
   it("resolves a uniquely named cross-chamber sponsor only within a source-backed tenure", () => {
     const upperSponsor = candidate("upper-dunbar", "Dunbar", "upper")
+
     const context = {
       allowUniqueCrossChamberFallback: true,
       chamber: "lower" as const,
@@ -164,6 +169,7 @@ describe("standalone scraper person resolution", () => {
       sessionStartDate: "2025-01-01",
       sessionEndDate: "2026-12-31"
     }
+
     expect(resolveScraperPersonReference(context, [upperSponsor])).toMatchObject({
       personId: "upper-dunbar",
       status: "resolved"
@@ -183,6 +189,7 @@ describe("standalone scraper person resolution", () => {
       name: "Fields",
       observedDate: "2026-05-01"
     }
+
     expect(
       resolveScraperPersonReference(context, [
         candidate("upper-fields-one", "Fields", "upper"),
@@ -206,6 +213,7 @@ describe("standalone scraper person resolution", () => {
       sessionEndDate: "2026-12-31",
       sessionStartDate: "2025-01-01"
     }
+
     expect(
       resolveScraperPersonReference(context, [
         candidate("william-fields", "Fields", "lower", {

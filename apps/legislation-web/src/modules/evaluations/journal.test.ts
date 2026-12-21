@@ -7,11 +7,14 @@ import { digest } from "./contracts"
 import { createStageJournal, durableCallCounter, snapshotSources, withEvaluationLock } from "./journal"
 
 const directories: string[] = []
+
 async function temporary() {
   const directory = await mkdtemp(path.join(os.tmpdir(), "legislation-eval-"))
   directories.push(directory)
+
   return directory
 }
+
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })))
 })

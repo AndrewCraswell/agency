@@ -116,6 +116,7 @@ describe("validateOcrPageRangeRepairConcurrencyGuard", () => {
   it("refuses a same-source normal OCR rewrite before any page update can run", async () => {
     const original = snapshot()
     const ranges = await createOcrPageRangeRepairPlan(original, sourceBytes, ocrResult())
+
     const rewritten = {
       ...original,
       ocrCompletedAt: new Date("2026-09-03T10:05:00.000Z"),

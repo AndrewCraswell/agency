@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { ConfigurationError, decodeIdempotencyEncryptionKey, loadConfig } from "./config"
 
 const encryptionKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
 const workosEnvironment = {
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "client_environment",
@@ -59,6 +60,7 @@ describe("loadConfig", () => {
       baseUrl: "https://api.geocod.io/v2/"
     })
     expect(loadConfig({ GEOCODIO_API_KEY: " " }).geocodio.apiKey).toBeUndefined()
+
     for (const baseUrl of [
       "http://api.geocod.io/v2",
       "https://user:password@api.geocod.io/v2",
@@ -107,9 +109,11 @@ describe("loadConfig", () => {
   it("treats explicitly blank optional provider credentials as disabled", () => {
     const config = loadConfig({ OPENROUTER_API_KEY: "" })
     expect(config.model.apiKey).toBeUndefined()
+
     const configured = loadConfig({
       OPENROUTER_API_KEY: " synthetic-key "
     })
+
     expect(configured.model.apiKey).toBe("synthetic-key")
   })
 
@@ -296,11 +300,13 @@ describe("loadConfig", () => {
         ConfigurationError
       )
       let caught: unknown
+
       try {
         loadConfig({ LEGISLATION_REQUEST_BODY_BYTES: limit, OPENROUTER_API_KEY: secret })
       } catch (error) {
         caught = error
       }
+
       expect(String(caught)).not.toContain(secret)
     }
   )
@@ -362,6 +368,7 @@ describe("loadConfig", () => {
       DERIVED_BACKFILL_DATABASE_MAX_CONNECTIONS: "99",
       AZURE_STORAGE_ACCOUNT: ""
     })
+
     expect(config).not.toHaveProperty("ingestion")
     expect(config).not.toHaveProperty("ocr")
     expect(config).not.toHaveProperty("backfill")

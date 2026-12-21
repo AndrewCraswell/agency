@@ -27,22 +27,28 @@ const meta = {
     )
   ]
 } satisfies Meta
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 const source: PresentationContent = {
   id: "33333333-3333-4333-8333-333333333333",
   kind: "evidence",
   evidence: { ...drawerEvidence, citationRef: "e1" }
 }
+
 function display(content: PresentationContent, component: ContentComponent) {
   return <InlineExample content={content} component={component} />
 }
+
 function InlineExample({
   content,
   component
 }: Readonly<{ content: PresentationContent; component: ContentComponent }>) {
   const [citation, setCitation] = useState<CitationSelection>()
   const trigger = useRef<HTMLElement | null>(null)
+
   const block = presentationBlockSchema.parse({
     state: "ready",
     blockId: "selected-content",
@@ -53,6 +59,7 @@ function InlineExample({
       elements: { content: { type: component, props: { contentId: content.id }, children: [] } }
     }
   })
+
   return (
     <>
       <ConversationResponse
@@ -76,15 +83,20 @@ function InlineExample({
     </>
   )
 }
+
 function captured(toolName: string, kind: PresentationContent["kind"]) {
   const capture = toolCaptures.find((capture) => capture.toolName === toolName)
   invariant(capture, `Missing ${toolName} capture`)
+
   const content = projectPresentationContents(toolName, capture.output.data, [], capture.output.resultSet).find(
     (content) => content.kind === kind
   )
+
   invariant(content, `Missing ${kind} projection`)
+
   return content
 }
+
 export const CitationCard: Story = {
   render: () => display(source, "CitationCard"),
   play: async ({ canvasElement }) => {
@@ -94,7 +106,9 @@ export const CitationCard: Story = {
     await expect(canvas.getByRole("button", { name: "Sources 1" })).toBeVisible()
   }
 }
+
 export const PassageQuote: Story = { render: () => display(source, "PassageQuote") }
+
 export const CompactPassage: Story = {
   render: () => display(source, "CompactPassageCard"),
   play: async ({ canvasElement, userEvent }) => {
@@ -111,6 +125,7 @@ export const CompactPassage: Story = {
     canvasElement.dataset.compactPassageChecked = "true"
   }
 }
+
 export const TruncatedPassage: Story = {
   render: () => display(source, "PassageQuote"),
   play: async ({ canvasElement, userEvent }) => {
@@ -123,6 +138,7 @@ export const TruncatedPassage: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Show less" }))
   }
 }
+
 export const MarkdownTablePassage: Story = {
   render: () => display({ ...source, evidence: markdownEvidenceFixture }, "PassageQuote"),
   play: async ({ canvasElement, userEvent }) => {
@@ -138,6 +154,7 @@ export const MarkdownTablePassage: Story = {
     await expect(canvas.getByText("Only part of the retrieved passage is shown.")).toBeVisible()
   }
 }
+
 export const QualifiedStudyPassage: Story = {
   render: () => display({ ...source, evidence: qualifiedEvidenceFixture }, "PassageQuote"),
   play: async ({ canvasElement, userEvent }) => {
@@ -153,6 +170,7 @@ export const QualifiedStudyPassage: Story = {
     )
   }
 }
+
 export const PassageUnavailable: Story = {
   render: () =>
     display(
@@ -163,13 +181,16 @@ export const PassageUnavailable: Story = {
       "CitationCard"
     )
 }
+
 export const PassageNotCollected: Story = {
   render: () =>
     display({ ...source, evidence: { ...source.evidence, content: { state: "not-collected" } } }, "PassageQuote")
 }
+
 export const PassageFailed: Story = {
   render: () => display({ ...source, evidence: { ...source.evidence, content: { state: "failed" } } }, "CitationCard")
 }
+
 export const Loading: Story = {
   render: () => (
     <ComposedRecord
@@ -178,6 +199,7 @@ export const Loading: Story = {
     />
   )
 }
+
 export const ResultList: Story = { render: () => display(captured("search_bills", "result-list"), "ResultList") }
 export const ProgressPath: Story = { render: () => display(captured("get_bill_timeline", "timeline"), "ProgressPath") }
 
@@ -192,6 +214,7 @@ function billProgressExample(mode: "enacted" | "committee" | "gap") {
     status: mode === "committee" ? "Referred to committee" : "Became Public Law No: 114-190.",
     sourceUrl: "https://www.congress.gov/bill/114th-congress/house-bill/636"
   }
+
   const descriptions = [
     ["2015-02-02", "Introduced in House"],
     ["2015-02-02", "Referred to the Committee on Ways and Means"],
@@ -199,6 +222,7 @@ function billProgressExample(mode: "enacted" | "committee" | "gap") {
     ["2016-04-19", "Passed Senate with an amendment by Yea-Nay Vote."],
     ["2016-07-15", "Became Public Law No: 114-190."]
   ]
+
   const data = {
     bill,
     progressTruncated: false,
@@ -206,6 +230,7 @@ function billProgressExample(mode: "enacted" | "committee" | "gap") {
       if ((mode === "committee" && ordinal > 1) || (mode === "gap" && ordinal === 2)) {
         return []
       }
+
       return [
         {
           id: `action-${ordinal}`,
@@ -219,8 +244,10 @@ function billProgressExample(mode: "enacted" | "committee" | "gap") {
       ]
     })
   }
+
   const projection = projectEntityResult("get_bill", data)
   invariant(projection)
+
   const page: EntityPage = {
     ...projection,
     id: "11111111-1111-4111-8111-111111111111",
@@ -230,8 +257,10 @@ function billProgressExample(mode: "enacted" | "committee" | "gap") {
     hasNext: false,
     hasPrevious: false
   }
+
   const progress = projectBillProgress(data, page)
   invariant(progress)
+
   return progress
 }
 
@@ -245,6 +274,7 @@ export const EnactedBillProgress: Story = {
     await expect(canvasElement.querySelector('time[datetime="2016-07-15"]')).toBeVisible()
     const tracks = canvasElement.querySelectorAll(`.${billProgressStyles.track}`)
     const primary = getComputedStyle(canvasElement.querySelector(`.${billProgressStyles.dot}`)!).backgroundColor
+
     for (const track of [...tracks].slice(0, -1)) {
       await expect(getComputedStyle(track, "::before").backgroundColor).toBe(primary)
       await expect(parseFloat(getComputedStyle(track, "::before").width)).toBeCloseTo(
@@ -254,6 +284,7 @@ export const EnactedBillProgress: Story = {
     }
   }
 }
+
 export const CommitteeBillProgress: Story = {
   render: () => display(billProgressExample("committee"), "BillProgressCard"),
   play: async ({ canvasElement }) => {
@@ -267,21 +298,26 @@ export const CommitteeBillProgress: Story = {
     await expect(canvasElement.querySelector('[aria-current="step"]')).toHaveTextContent("Committee")
   }
 }
+
 export const GappedBillProgress: Story = {
   render: () => display(billProgressExample("gap"), "BillProgressCard"),
   play: async ({ canvasElement }) => {
     const tracks = [...canvasElement.querySelectorAll(`.${billProgressStyles.track}`)]
     const primary = getComputedStyle(canvasElement.querySelector(`.${billProgressStyles.dot}`)!).backgroundColor
+
     for (const index of [1, 2]) {
       invariant(tracks[index])
       await expect(getComputedStyle(tracks[index], "::before").backgroundColor).not.toBe(primary)
     }
   }
 }
+
 export const RecordTimeline: Story = {
   render: () => display(captured("get_bill_timeline", "timeline"), "RecordTimeline")
 }
+
 export const RollCall: Story = { render: () => display(captured("get_vote", "roll-call"), "RollCall") }
+
 export const NotFound: Story = {
   render: () =>
     display(
@@ -296,6 +332,7 @@ export const NotFound: Story = {
       "RecordStatus"
     )
 }
+
 export const NotCollected: Story = {
   render: () =>
     display(

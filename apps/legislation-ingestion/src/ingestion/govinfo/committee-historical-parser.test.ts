@@ -5,13 +5,17 @@ import { parseGovInfoHistoricalCommitteeGranule } from "./committee-historical-p
 
 const title = "STANDING COMMITTEES OF THE SENATE"
 const fixture = `${title}\n\n                   Agriculture\n\n              328A Office Building, phone 224-2035\n\n                 Richard G. Lugar, of Indiana, Chairman\n\nRick Santorum, of Pennsylvania.      Tom Harkin, of Iowa.\nMary L. Landrieu, of Louisiana.      Patrick J. Leahy, of Vermont.\n\n                              SUBCOMMITTEES\n\n                     Forestry and Conservation\n\n                         Mr. Santorum, Chairman\n\nMs. Landrieu                           Mr. Leahy\n\n                                  STAFF\n\n        Director.--Somebody Else.\n`
+
 describe("historical GovInfo printed rosters", () => {
   it("repairs the reviewed Social Security Becerna row only against unique Becerra evidence", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nWays and Means\n\nXavier Becerra, of California.\n\nSUBCOMMITTEES\n\nSocial Security\n\nMr. Becerna\n`
+
     const parse = (text = source, packageId = "CDIR-1997-06-04") =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text }, { packageId })
+
     expect(parse()[1]?.members).toEqual([{ name: "Xavier Becerra", state: "CA", chamber: "lower" }])
+
     for (const changed of [
       source.replace("Xavier Becerra, of California.", "Alex Becerna, of Alaska."),
       source.replace("California", "Alaska"),
@@ -20,6 +24,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(changed)).toThrow("re-review required")
     }
+
     expect(() => parse(source.replace("Social Security", "Health"))).toThrow("Ambiguous")
     expect(() => parse(source.replace("Ways and Means", "Budget"))).toThrow("Ambiguous")
     expect(() => parse(source, "CDIR-1999-06-15")).toThrow("Ambiguous")
@@ -27,11 +32,13 @@ describe("historical GovInfo printed rosters", () => {
   it("resolves the two Health Johnson cells only through reviewed same-token cross-panel assignments", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nWays and Means\n\nNancy L. Johnson, of Connecticut.\nSam Johnson, of Texas.\nJim Bunning, of Kentucky.\n\nSUBCOMMITTEES\n\nHealth\n\nMs. Johnson    Mr. Johnson\n\nOversight\nMs. Johnson, Chairwoman\n\nSocial Security\nMr. Bunning, Chairman\n\nMr. Johnson    1 vacancy\n\nSTAFF\n`
+
     const assignments = {
       chamber: "lower" as const,
       title: "ASSIGNMENTS OF REPRESENTATIVES TO COMMITTEES",
       text: "Johnson, N. of Connecticut (R)    Ways and Means -- Oversight; Health.\nJohnson, S., of Texas (R)    Ways and Means -- Health; Social Security."
     }
+
     const parse = (text = source, assignmentText = assignments.text, packageId = "CDIR-1997-06-04") =>
       parseGovInfoHistoricalCommitteeGranule(
         { chamber: "lower", title: houseTitle, text },
@@ -40,10 +47,12 @@ describe("historical GovInfo printed rosters", () => {
           resolveAbbreviatedMember: createGovInfoAssignmentResolver([{ ...assignments, text: assignmentText }])
         }
       )
+
     const records = parse()
     expect(records[1]?.members.map((member) => member.name)).toEqual(["Nancy L. Johnson", "Sam Johnson"])
     expect(records[2]?.members[0]).toMatchObject({ name: "Nancy L. Johnson", role: "chair" })
     expect(records[3]?.members.map((member) => member.name)).toEqual(["Jim Bunning", "Sam Johnson"])
+
     for (const changed of [
       source.replace("Ms. Johnson    Mr. Johnson", "Ms. Johnson"),
       source.replace("Ms. Johnson, Chairwoman", "Mr. Johnson, Chairman"),
@@ -53,6 +62,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(changed)).toThrow("re-review required")
     }
+
     expect(() => parse(source, assignments.text.replace("Oversight; Health", "Health"))).toThrow("re-review required")
     expect(() =>
       parse(source, assignments.text.replace("Health; Social Security", "Health; Oversight; Social Security"))
@@ -83,9 +93,12 @@ describe("historical GovInfo printed rosters", () => {
   it("repairs the reviewed Randovich panel row only against unique Radanovich parent evidence", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nResources\n\nGeorge P. Radanovich, of California.\n\nSUBCOMMITTEES\n\nForests and Forest Health\n\nMr. Randovich\n`
+
     const parse = (text: string, packageId = "CDIR-1997-06-04") =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text }, { packageId })
+
     expect(parse(source)[1]?.members).toEqual([{ chamber: "lower", name: "George P. Radanovich", state: "CA" }])
+
     for (const text of [
       source.replace("California", "Alaska"),
       source.replace("Forests and Forest Health", "Other Panel"),
@@ -94,6 +107,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(text)).toThrow("Ambiguous GovInfo abbreviated member")
     }
+
     expect(() => parse(source, "CDIR-1999-06-15")).toThrow("Ambiguous GovInfo abbreviated member")
     const literal = source.replace("\n\nSUBCOMMITTEES", "\nAlex Randovich, of Alaska.\n\nSUBCOMMITTEES")
     expect(() => parse(literal)).toThrow("re-review required")
@@ -101,11 +115,14 @@ describe("historical GovInfo printed rosters", () => {
   it("bounds the reviewed Delahunt state repair to corroborated 106th editions", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nInternational Relations\n\nJohn M. McHugh, of New York.    William D. Delahunt, of Massachusette.\n\nSTAFF\n\nJudiciary\n\nWilliam Delahunt, of Massachusetts.\n`
+
     const parse = (text: string, packageId = "CDIR-1999-06-15") =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text }, { packageId })
+
     for (const id of ["CDIR-1999-06-15", "CDIR-2000-02-01", "CDIR-2000-10-01"]) {
       expect(parse(source, id)[0]?.members[1]).toEqual({ chamber: "lower", name: "William D. Delahunt", state: "MA" })
     }
+
     for (const changed of [
       source.replace("William Delahunt, of Massachusetts.", ""),
       source.replace("William Delahunt, of Massachusetts.", "William Delahunt, of Alaska."),
@@ -113,6 +130,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(changed)).toThrow("Unparsed GovInfo historical roster entry")
     }
+
     expect(() => parse(source, "CDIR-1997-06-04")).toThrow("Unparsed GovInfo historical roster entry")
   })
   it.each(["National Parks and Public Lands", "Water and Power"])(
@@ -120,8 +138,10 @@ describe("historical GovInfo printed rosters", () => {
     (panel) => {
       const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
       const source = `${houseTitle}\n\nResources\n\nLinda Smith, of Washington.\nAdam Smith, of Washington.\nRobert F. Smith, of Oregon.\n\nSUBCOMMITTEES\n\n${panel}\n\nMs. Smith\nMr. R. Smith\n${panel === "Water and Power" ? "Mr. A. Smith\n" : ""}`
+
       const assignment =
         "Smith, L. of Washington (R)    Resources -- National Parks and Public Lands; Water and Power.\nSmith of Oregon (R)    Resources -- National Parks and Public Lands; Water and Power."
+
       const parse = (text: string, evidence = assignment, packageId = "CDIR-1997-06-04") =>
         parseGovInfoHistoricalCommitteeGranule(
           { chamber: "lower", title: houseTitle, text },
@@ -132,7 +152,9 @@ describe("historical GovInfo printed rosters", () => {
             ])
           }
         )
+
       expect(parse(source)[1]?.members[0]).toEqual({ chamber: "lower", name: "Linda Smith", state: "WA" })
+
       for (const changed of [
         source.replace("Mr. R. Smith\n", ""),
         source.replace("Linda Smith, of Washington.", "Linda Smith, of Alaska."),
@@ -140,6 +162,7 @@ describe("historical GovInfo printed rosters", () => {
       ]) {
         expect(() => parse(changed)).toThrow("Ambiguous GovInfo abbreviated member")
       }
+
       expect(() => parse(source, "")).toThrow("Ambiguous GovInfo abbreviated member")
       expect(() => parse(source, assignment, "CDIR-1999-06-15")).toThrow("Ambiguous GovInfo abbreviated member")
     }
@@ -147,6 +170,7 @@ describe("historical GovInfo printed rosters", () => {
   it("requires the separate A. Smith row for the reviewed Water and Power elimination", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nResources\n\nLinda Smith, of Washington.\nAdam Smith, of Washington.\nRobert F. Smith, of Oregon.\n\nSUBCOMMITTEES\n\nWater and Power\n\nMs. Smith\nMr. R. Smith\n`
+
     const resolveAbbreviatedMember = createGovInfoAssignmentResolver([
       {
         chamber: "lower",
@@ -154,6 +178,7 @@ describe("historical GovInfo printed rosters", () => {
         text: "Smith, L. of Washington (R)    Resources -- Water and Power.\nSmith of Oregon (R)    Resources -- Water and Power."
       }
     ])
+
     expect(() =>
       parseGovInfoHistoricalCommitteeGranule(
         { chamber: "lower", title: houseTitle, text: source },
@@ -163,29 +188,36 @@ describe("historical GovInfo printed rosters", () => {
   })
   it("preserves Davis's exact corroborated leave note without changing his member role", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
+
     const note =
       "In addition, the Republican Conference assigned Representative Thomas M. Davis III, Virginia, to the Committee on Commerce, and placed him on sabbatical leave for the 106th Congress."
+
     const source = `${houseTitle}\n\nCommerce\n\nThomas M. Davis III, of Virginia.*\nRobert L. Ehrlich, Jr., of Maryland.\n\n  *${note.replace("on Commerce", "on\nCommerce")}\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule(
         { chamber: "lower", title: houseTitle, text },
         { packageId: "CDIR-1999-06-15" }
       )
+
     expect(parse(source)[0]?.members).toEqual([
       { chamber: "lower", name: "Thomas M. Davis III", state: "VA", note },
       { chamber: "lower", name: "Robert L. Ehrlich, Jr.", state: "MD" }
     ])
+
     for (const packageId of ["CDIR-2000-02-01", "CDIR-2000-10-01"]) {
       expect(
         parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text: source }, { packageId })[0]
           ?.members[0]?.note
       ).toBe(note)
     }
+
     for (const options of [{}, { packageId: "CDIR-1997-06-04" }]) {
       expect(() =>
         parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text: source }, options)
       ).toThrow("Unrecognized GovInfo membership role")
     }
+
     for (const text of [
       source.replace("106th Congress", "105th Congress"),
       source.replace("Republican Conference assigned", "Republican Conference did not assign"),
@@ -199,20 +231,24 @@ describe("historical GovInfo printed rosters", () => {
   it("repairs the exact Merchant Marine panel typo only against its unique explicit parent member", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nNational Security\n\nNeil Abercrombie, of Hawaii.\nDuncan Hunter, of California.\n\nSUBCOMMITTEES\n\nSpecial Oversight Panel on the Merchant Marine\n\nMr. Hunter    Mr. Abercombie\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule(
         { chamber: "lower", title: houseTitle, text },
         { packageId: "CDIR-1997-06-04" }
       )
+
     expect(parse(source)[1]?.members).toEqual([
       { chamber: "lower", name: "Duncan Hunter", state: "CA" },
       { chamber: "lower", name: "Neil Abercrombie", state: "HI" }
     ])
+
     for (const options of [{}, { packageId: "CDIR-1999-06-15" }]) {
       expect(() =>
         parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text: source }, options)
       ).toThrow("Ambiguous GovInfo abbreviated member")
     }
+
     for (const text of [
       source.replace("of Hawaii", "of Alaska"),
       source.replace("National Security", "Resources"),
@@ -221,17 +257,21 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(text)).toThrow("Ambiguous GovInfo abbreviated member")
     }
+
     const literal = source.replace(
       "Duncan Hunter, of California.",
       "Duncan Hunter, of California.\nAlex Abercombie, of Alaska."
     )
+
     expect(() => parse(literal)).toThrow("re-review required")
   })
   it("repairs the exact National Security McIntrye parent cell only with unique same-granule full-name evidence", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nAgriculture\n\nJo Ann Emerson, of Missouri.    Mike McIntyre, of North Carolina.\n\nSTAFF\n\nNational Security\n\nLindsey Graham, of South Carolina.    Mike McIntrye, of North Carolina.\nSonny Bono, of California.    Ciro D. Rodriguez, of Texas.\n\nSUBCOMMITTEES\n\nMilitary Procurement\n\nMr. Bono    Mr. McIntyre\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text })
+
     const records = parse(source)
     expect(records[1]?.members).toEqual([
       { chamber: "lower", name: "Lindsey Graham", state: "SC" },
@@ -244,6 +284,7 @@ describe("historical GovInfo printed rosters", () => {
       { chamber: "lower", name: "Sonny Bono", state: "CA" },
       { chamber: "lower", name: "Mike McIntyre", state: "NC" }
     ])
+
     for (const changed of [
       source.replace("    Mike McIntyre, of North Carolina.", ""),
       source.replace("Mike McIntyre, of North Carolina.", "John Mike McIntyre, of North Carolina."),
@@ -255,6 +296,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(changed)).toThrow("Ambiguous GovInfo abbreviated member Mr. McIntyre")
     }
+
     expect(() => parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title: houseTitle, text: source })).toThrow(
       "Ambiguous GovInfo abbreviated member Mr. McIntyre"
     )
@@ -262,8 +304,10 @@ describe("historical GovInfo printed rosters", () => {
   it("keeps all five 105th International Relations subcommittees separate across touching headings and vacancies", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nInternational Relations\n\nEdward A. Royce, of California.\nTom Campbell, of California.\nJohn McHugh, of New York.\nRobert Menendez, of New Jersey.\nDoug Bereuter, of Nebraska.\nChristopher H. Smith, of New Jersey.\nIleana Ros-Lehtinen, of Florida.\nElton Gallegly, of California.\nKevin Brady, of Texas.\nDana Rohrabacher, of California.\nTom Lantos, of California.\n\nSUBCOMMITTEES\n\n                              Africa\n                         Mr. Royce, Chairman\n\n           Mr. Campbell    vacancy\n           Mr. McHugh    Mr. Menendez\n                         Asia and the Pacific\n                        Mr. Bereuter, Chairman\n\n           Mr. Royce\n                International Operations and Human Rights\n                         Mr. Smith, Chairman\n\n           Ms. Ros-Lehtinen    Mr. Lantos\n\n                         Western Hemisphere\n                        Mr. Gallegly, Chairman\n\n           Mr. Brady\n                 International Economic Policy and Trade\n                     Ms. Ros-Lehtinen, Chairwoman\n\n           Mr. Bereuter    1 vacancy\n           Mr. Rohrabacher\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text })
+
     const result = parse(source)
     expect(result.slice(1).map((record) => [record.name, record.parentName, record.members.length])).toEqual([
       ["Africa", "International Relations", 4],
@@ -288,8 +332,10 @@ describe("historical GovInfo printed rosters", () => {
   it("resolves printed T. Davis and D. Davis only against unique initial-qualified parent surnames", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nGovernment Reform and Oversight\n\nThomas M. Davis, III, of Virginia.\nDanny K. Davis, of Illinois.\nTaylor McDavis, of Ohio.\n\nSUBCOMMITTEES\n\nDistrict of Columbia\n\nMr. T. Davis, Chairman\n\nGovernment Management, Information and Technology\n\nMr. T. Davis\nMr. D. Davis\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text })
+
     const records = parse(source)
     expect(records[1]?.members).toEqual([
       { chamber: "lower", name: "Thomas M. Davis, III", state: "VA", role: "chair" }
@@ -298,6 +344,7 @@ describe("historical GovInfo printed rosters", () => {
       { chamber: "lower", name: "Thomas M. Davis, III", state: "VA" },
       { chamber: "lower", name: "Danny K. Davis", state: "IL" }
     ])
+
     for (const changed of [
       source.replace("Thomas M. Davis, III, of Virginia.\n", ""),
       source.replace("Mr. T. Davis, Chairman", "Mr. X. Davis, Chairman"),
@@ -307,6 +354,7 @@ describe("historical GovInfo printed rosters", () => {
     ]) {
       expect(() => parse(changed)).toThrow("Ambiguous GovInfo abbreviated member")
     }
+
     // An external assignment resolver cannot override the explicit initial or
     // choose between two equally qualified parent members.
     for (const changed of [
@@ -325,8 +373,10 @@ describe("historical GovInfo printed rosters", () => {
   it("requires unique same-granule state evidence for the incomplete Sanders Government Reform row", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
     const source = `${houseTitle}\n\nBanking and Financial Services\n\nDonald A. Manzullo, of Illinois.    Bernard Sanders, of Vermont.\n\nSTAFF\n\nGovernment Reform and Oversight\n\nBob Barr, of Georgia.    Bernard Sanders\nRob Portman, of Ohio.\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text })
+
     const result = parse(source)
     expect(result[1]).toMatchObject({ name: "Government Reform and Oversight", classification: "committee" })
     expect(result[1]?.members).toEqual([
@@ -334,6 +384,7 @@ describe("historical GovInfo printed rosters", () => {
       { chamber: "lower", name: "Rob Portman", state: "OH" },
       { chamber: "lower", name: "Bernard Sanders", state: "VT" }
     ])
+
     for (const changed of [
       source.replace("    Bernard Sanders, of Vermont.", ""),
       source.replace("Bernard Sanders, of Vermont.", "Bernard Sanders, of New York."),
@@ -365,11 +416,15 @@ describe("historical GovInfo printed rosters", () => {
   })
   it("accepts Pallone's Commerce snapshot only with its exact 105th election footnote", () => {
     const houseTitle = "STANDING COMMITTEES OF THE HOUSE"
+
     const note =
       "1 Representative Frank Pallone, Jr. (D–NJ) was elected to the Committee on Commerce for the 105th Congress on\nFebruary 13, 1997, pursuant to H. Res. 58, which passed the House on February 13, 1997. Previously, Mr. Pallone\nhad been on sabbatical leave from the Committee since the beginning of the 105th Congress."
+
     const source = `${houseTitle}\n\nCommerce\n\nCliff Stearns, of Florida.    Frank Pallone, Jr., of New Jersey.1\n\n${note}\n\nSUBCOMMITTEES\n\nHealth and Environment\n\nMr. Pallone\n`
+
     const parse = (text: string) =>
       parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title: houseTitle, text })
+
     const records = parse(source)
     expect(records.map((record) => record.name)).toEqual(["Commerce", "Health and Environment"])
     expect(records[0]?.members).toEqual([
@@ -377,6 +432,7 @@ describe("historical GovInfo printed rosters", () => {
       { chamber: "lower", name: "Frank Pallone, Jr.", state: "NJ" }
     ])
     expect(records[1]?.members).toEqual([{ chamber: "lower", name: "Frank Pallone, Jr.", state: "NJ" }])
+
     for (const changed of [
       source.replace(note, ""),
       source.replace("was elected", "was not elected"),
@@ -535,6 +591,7 @@ describe("historical GovInfo printed rosters", () => {
     const source = fixture
       .replace("Richard G. Lugar, of Indiana, Chairman", `Richard G. Lugar, of ${typo}, Chairman`)
       .replace("Mary L. Landrieu, of Louisiana.", `Richard G. Lugar, of ${state}.`)
+
     const parentOnly = source.split("                              SUBCOMMITTEES")[0] ?? ""
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: parentOnly })
     expect(result[0]?.members[0]).toMatchObject({ name: "Richard G. Lugar", state: code, role: "chair" })
@@ -583,6 +640,7 @@ describe("historical GovInfo printed rosters", () => {
     const source =
       fixture +
       "\n         National Republican Congressional Committee\n\nTom Emmer, of Minnesota, Chair\n\nVice Chair of:\nFinance.--Richard Hudson, of North Carolina.\n"
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result).toHaveLength(2)
     expect(result.flatMap((record) => record.members).some((member) => member.name.includes("Emmer"))).toBe(false)
@@ -595,6 +653,7 @@ describe("historical GovInfo printed rosters", () => {
           "Gregorio Kilili Camacho Sablan, of Northern    Tom Harkin, of Iowa.\n        Mariana Islands."
         )
         .split("                              SUBCOMMITTEES")[0] ?? ""
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title, text: source })
     expect(result[0]?.members).toContainEqual({ chamber: "lower", name: "Gregorio Kilili Camacho Sablan", state: "MP" })
     expect(result[0]?.members).toHaveLength(5)
@@ -603,6 +662,7 @@ describe("historical GovInfo printed rosters", () => {
     const source = fixture
       .replace("                              SUBCOMMITTEES\n\n", "")
       .replace("Forestry and Conservation\n\n", "Forestry and Conservation\n")
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result[1]).toMatchObject({
       classification: "subcommittee",
@@ -615,6 +675,7 @@ describe("historical GovInfo printed rosters", () => {
       "                              SUBCOMMITTEES",
       "                         Ex Officio\n\n                 Alex Person, of Oregon.\n\n                              SUBCOMMITTEES"
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result).toHaveLength(2)
     expect(result[0]?.members).toContainEqual({
@@ -632,6 +693,7 @@ describe("historical GovInfo printed rosters", () => {
         "Richard G. Lugar, of Indiana, Chairman\n                         (No Vice Chairman)"
       )
       .replace("Mary L. Landrieu, of Louisiana.", ".\nMary L. Landrieu, of Louisiana.")
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result[0]?.members).toHaveLength(5)
     expect(result[0]?.members[0]?.role).toBe("chair")
@@ -641,6 +703,7 @@ describe("historical GovInfo printed rosters", () => {
       "Richard G. Lugar, of Indiana, Chairman",
       "Eleanor Holmes Norton, of the District of Columbia, Chair"
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title, text: source })
     expect(result[0]?.members[0]).toEqual({
       chamber: "lower",
@@ -654,6 +717,7 @@ describe("historical GovInfo printed rosters", () => {
       "Richard G. Lugar, of Indiana, Chairman",
       "Peter J. Visclosky,´    of Indiana, Chairman"
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title, text: source })
     expect(result[0]?.members[0]).toEqual({ chamber: "lower", name: "Peter J. Visclosky", state: "IN", role: "chair" })
   })
@@ -662,6 +726,7 @@ describe("historical GovInfo printed rosters", () => {
       "Richard G. Lugar, of Indiana, Chairman",
       "Christopher Shays, of Connecticut\n                   (Speaker’s Designee / Vice Chairman)."
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title, text: source })
     expect(result[0]?.members[0]).toEqual({
       chamber: "lower",
@@ -680,6 +745,7 @@ describe("historical GovInfo printed rosters", () => {
       "Mary L. Landrieu, of Louisiana.",
       "(No Subcommittees)\nMary L. Landrieu, of Louisiana."
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     const baseline = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: fixture })
     expect(result).toHaveLength(baseline.length)
@@ -692,6 +758,7 @@ describe("historical GovInfo printed rosters", () => {
       "Rick Santorum, of Pennsylvania.",
       "                      ´\nRick Santorum, of Pennsylvania."
     )
+
     expect(parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })).toEqual(
       parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: fixture })
     )
@@ -703,6 +770,7 @@ describe("historical GovInfo printed rosters", () => {
         "\n\n                                  STAFF",
         `\n                    ${name}\n                  Mr. Santorum, Chairman\n\nMs. Landrieu\n\n                                  STAFF`
       )
+
       const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
       expect(result).toHaveLength(3)
       expect(result[1]?.members).toHaveLength(3)
@@ -745,6 +813,7 @@ describe("historical GovInfo printed rosters", () => {
       "Forestry and Conservation",
       "Transportation, Housing and Urban Development,\n\n                  and Related Agencies"
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result[1]?.name).toBe("Transportation, Housing and Urban Development, and Related Agencies")
   })
@@ -768,6 +837,7 @@ describe("historical GovInfo printed rosters", () => {
       "Forestry and Conservation\n\n                         Mr. Santorum, Chairman",
       "Investigations, Oversight and Regulations\n               Vacant, Chair"
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result[1]?.name).toBe("Investigations, Oversight and Regulations")
     expect(result[1]?.members).toHaveLength(2)
@@ -777,6 +847,7 @@ describe("historical GovInfo printed rosters", () => {
       "Mary L. Landrieu, of Louisiana.      Patrick J. Leahy, of Vermont.",
       "Mary L. Landrieu, of Louisiana.      ´\n                                      Patrick J. Leahy, of Vermont."
     )
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "upper", title, text: source })
     expect(result[0]?.members).toHaveLength(5)
     expect(result[0]?.members).toContainEqual({ chamber: "upper", name: "Patrick J. Leahy", state: "VT" })
@@ -794,6 +865,7 @@ describe("historical GovInfo printed rosters", () => {
     const source =
       fixture +
       "\n     Select Committee on the Events Surrounding the 2012\n                 Terrorist Attack in Benghazi\n\n 1036 Longworth House Office Building\n phone 226-7100\n\nTrey Gowdy, of South Carolina, Chair\nElijah E. Cummings, of Maryland, Ranking Member\n"
+
     const result = parseGovInfoHistoricalCommitteeGranule({ chamber: "lower", title, text: source })
     expect(result.at(-1)).toMatchObject({
       name: "Select Committee on the Events Surrounding the 2012 Terrorist Attack in Benghazi",

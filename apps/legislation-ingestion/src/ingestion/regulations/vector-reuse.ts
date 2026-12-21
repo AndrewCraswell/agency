@@ -6,6 +6,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const requestSchema = z.strictObject({
   generationId: hash,
   shardCount: z.literal(16),
@@ -13,11 +14,14 @@ const requestSchema = z.strictObject({
   afterPassageId: hash.nullable().default(null),
   limit: z.int().min(1).max(256).default(256)
 })
+
 const modelSchema = z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"])
+
 const tables = {
   "openai/text-embedding-3-small": "legislation.legal_openai_small_embeddings",
   "voyageai/voyage-4": "legislation.legal_voyage_4_embeddings"
 } as const
+
 const candidateSchema = z.object({
   passage_id: hash,
   input_hash: hash,
@@ -35,6 +39,7 @@ async function reusableCandidates(
   generation: { dimensions: number; input_contract: string; model: keyof typeof tables; passage_generation_id: string }
 ) {
   const table = tables[generation.model]
+
   return z.array(candidateSchema).parse(
     (
       await client.query(
@@ -93,6 +98,7 @@ async function reusableCandidates(
 export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
   const request = requestSchema.parse(input)
   const client = await pool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -101,6 +107,7 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
     await client.query("BEGIN")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='60s'")
+
     const generation = (
       await client.query<{
         dimensions: number
@@ -114,6 +121,7 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
         [request.generationId]
       )
     ).rows[0]
+
     invariant(generation, "legal_embedding_generation_missing")
     const model = modelSchema.parse(generation.model)
     const route = regulatoryEmbeddingRouteForModel(model)
@@ -124,6 +132,7 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
       "legal_embedding_generation_not_runnable"
     )
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [generation.passage_generation_id])
+
     const targetMembership = await client.query(
       `SELECT 1 FROM legislation.legal_search_memberships m
       WHERE m.generation_id=$1 AND NOT EXISTS (
@@ -132,26 +141,36 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
       ) LIMIT 1`,
       [generation.passage_generation_id]
     )
+
     invariant(targetMembership.rowCount === 1, "legal_embedding_search_membership_unavailable")
     let candidates = await reusableCandidates(client, request, { ...generation, model })
     const lockedSources = new Set<string>()
+
     while (true) {
       const unlockedSources = [...new Set(candidates.map((row) => row.source_passage_generation_id))]
         .filter((id) => !lockedSources.has(id))
         .sort()
-      if (unlockedSources.length === 0) break
+
+      if (unlockedSources.length === 0) {
+        break
+      }
+
       for (const sourceGeneration of unlockedSources) {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [sourceGeneration])
         lockedSources.add(sourceGeneration)
       }
+
       // A source can disappear before its lock is acquired, revealing the next exact source. Lock until stable.
       candidates = await reusableCandidates(client, request, { ...generation, model })
     }
+
     for (const candidate of candidates) {
       invariant(candidate.conflicting_hashes === 1, "legal_embedding_reuse_conflict")
       invariant(digest(candidate.input_text) === candidate.input_hash, "legal_embedding_input_hash_mismatch")
     }
+
     const table = tables[model]
+
     const payload = candidates.map((candidate) => ({
       passage_id: candidate.passage_id,
       input_hash: candidate.input_hash,
@@ -159,6 +178,7 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
       source_passage_id: candidate.source_passage_id,
       vector_hash: candidate.vector_hash
     }))
+
     const inserted =
       payload.length === 0
         ? { rowCount: 0 }
@@ -174,8 +194,10 @@ export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
             ON CONFLICT DO NOTHING RETURNING passage_id`,
             [request.generationId, generation.passage_generation_id, model, route.dimensions, JSON.stringify(payload)]
           )
+
     invariant(inserted.rowCount === payload.length, "legal_embedding_reuse_write_conflict")
     await client.query("COMMIT")
+
     return { reused: payload.length, saturated: payload.length === request.limit }
   } catch (error) {
     await client.query("ROLLBACK")

@@ -55,11 +55,14 @@ function createService(): LegislationQueryApi {
 async function createClient(service = createService(), name = "legislation-test") {
   const handler = createLegislationMcpHandler(service, logger)
   handlers.add(handler)
+
   const transport = new StreamableHTTPClientTransport(new URL("http://test.local/mcp"), {
     fetch: (input, init) => handler.fetch(new Request(input, init))
   })
+
   const client = new Client({ name, version: "1.0.0" }, { versionNegotiation: { mode: "auto" } })
   await client.connect(transport)
+
   return { client, service, transport }
 }
 
@@ -72,10 +75,12 @@ describe("legislation MCP tools", () => {
     const search = definitions.find((definition) => definition.name === "search_bills")
     expect(search).toBeDefined()
     const result = await search?.execute({ query: "education", limit: 25 })
+
     const pageSchema = z.object({
       items: z.array(z.object({ id: z.string(), text: z.string() })),
       nextCursor: z.string().optional()
     })
+
     const structured = z.object({ structuredContent: z.object({ data: z.json() }) }).parse(result)
     const first = pageSchema.parse(structured.structuredContent.data)
     expect(first.items.length).toBeGreaterThan(5)
@@ -83,20 +88,24 @@ describe("legislation MCP tools", () => {
     const collected = [...first.items]
     let cursor = first.nextCursor
     const { client, transport } = await createClient(service)
+
     try {
       const publicResult = await client.callTool({ name: "search_bills", arguments: { query: "education", limit: 25 } })
       expect(publicResult.structuredContent).toEqual(structured.structuredContent)
+
       while (cursor) {
         const next = await client.callTool({
           name: "search_bills",
           arguments: { query: "education", limit: 25, cursor }
         })
+
         expect(next.isError).not.toBe(true)
         const { data: page } = z.object({ data: pageSchema }).parse(next.structuredContent)
         collected.push(...page.items)
         cursor = page.nextCursor
         expect(collected.length).toBeLessThanOrEqual(25)
       }
+
       expect(collected).toEqual(items)
     } finally {
       await transport.close()
@@ -106,6 +115,7 @@ describe("legislation MCP tools", () => {
   it("keeps date inputs wire-safe through repeated protocol validation", async () => {
     const { client, service, transport } = await createClient()
     const timestamp = "2025-01-01T00:00:00Z"
+
     try {
       for (const request of [
         { name: "search_events", arguments: { from: timestamp, to: timestamp } },
@@ -115,6 +125,7 @@ describe("legislation MCP tools", () => {
       ]) {
         expect((await client.callTool(request)).isError).not.toBe(true)
       }
+
       expect(service.searchEvents).toHaveBeenCalledWith(
         expect.objectContaining({ from: new Date(timestamp), to: new Date(timestamp) })
       )
@@ -132,6 +143,7 @@ describe("legislation MCP tools", () => {
     const source = { text: "x".repeat(size) }
     vi.mocked(service.getBill).mockResolvedValue(source)
     const { client, transport } = await createClient(service)
+
     try {
       const result = await readFragmentedResult(client, "get_bill", { id: "bill:us:119:hr:1234" })
       expect(result).toEqual(source)
@@ -181,6 +193,7 @@ describe("legislation MCP tools", () => {
     for (const advertisedTool of result.tools) {
       expect(arraySchemasMissingItems(advertisedTool.inputSchema)).toEqual([])
     }
+
     await transport.close()
   })
 
@@ -194,9 +207,11 @@ describe("legislation MCP tools", () => {
     expect(tools.get("get_bill_timeline")).not.toEqual(expect.arrayContaining(["childCursor", "childLimit"]))
     expect(tools.get("find_related_bills")).not.toContain("includeSemantic")
     expect(tools.get("get_supporting_material")).toEqual(expect.arrayContaining(["cursor", "limit"]))
+
     for (const name of ["get_amendment", "get_event", "get_organization", "get_person", "get_vote"]) {
       expect(tools.get(name)).not.toEqual(expect.arrayContaining(["cursor", "limit"]))
     }
+
     await transport.close()
   })
 
@@ -226,6 +241,7 @@ describe("legislation MCP tools", () => {
         })
       }
     }
+
     const { client, transport } = await createClient(service)
 
     const result = await client.callTool({ arguments: { id: "bill:us:119:hr:1234" }, name: "get_bill" })
@@ -233,9 +249,11 @@ describe("legislation MCP tools", () => {
     expect(result.isError).toBe(true)
     const firstContent = result.content[0]
     expect(firstContent?.type).toBe("text")
+
     if (firstContent?.type !== "text") {
       throw new Error("Expected an MCP text error response")
     }
+
     expect(JSON.parse(firstContent.text)).toEqual({
       error: "dependency_unavailable",
       message: "The API is temporarily unavailable",
@@ -253,7 +271,9 @@ describe("legislation MCP tools", () => {
       arguments: { childLimit: 5, ids: billIds },
       name: "get_bills"
     })
+
     const amendmentsResult = await client.callTool({ arguments: { ids: amendmentIds }, name: "get_amendments" })
+
     const billAmendmentsResult = await client.callTool({
       arguments: { billIds, limit: 5 },
       name: "search_amendments_for_bills"
@@ -281,15 +301,18 @@ describe("legislation MCP tools", () => {
   it("keeps a missing batch item from discarding successful items", async () => {
     const missingId = "bill:us:119:hr:404"
     const foundId = "bill:us:119:hr:1234"
+
     const service: LegislationQueryApi = {
       ...createService(),
       getBill: vi.fn<LegislationQueryApi["getBill"]>(async ({ id }) => {
         if (id === missingId) {
           throw new LegislationError("not_found", `Bill ${id} was not found`)
         }
+
         return { id, title: "A test bill" }
       })
     }
+
     const { client, transport } = await createClient(service)
 
     const result = await client.callTool({ arguments: { ids: [foundId, missingId] }, name: "get_bills" })
@@ -323,6 +346,7 @@ describe("legislation MCP tools", () => {
   it("supports the complete discover, inspect, timeline, text, compare, and related-bill flow", async () => {
     const { client, service, transport } = await createClient()
     const billId = "bill:us:119:hr:1234"
+
     const calls = [
       { arguments: { mode: "lexical", query: "legislative data" }, name: "search_bills" },
       { arguments: { id: billId }, name: "get_bill" },
@@ -341,6 +365,7 @@ describe("legislation MCP tools", () => {
       const result = await client.callTool(call)
       expect(result.isError).not.toBe(true)
     }
+
     expect(service.searchBills).toHaveBeenCalledOnce()
     expect(service.getBill).toHaveBeenCalledTimes(2)
     expect(service.getBillTimeline).toHaveBeenCalledOnce()
@@ -379,10 +404,12 @@ describe("legislation MCP tools", () => {
       { arguments: { id: "material:govinfo:crpt-1" }, name: "get_supporting_material" },
       { arguments: { jurisdictionId: "jurisdiction:us" }, name: "search_changes" }
     ] as const
+
     const clients = await Promise.all([
       createClient(createService(), "legislation-compatibility-a"),
       createClient(createService(), "legislation-compatibility-b")
     ])
+
     try {
       for (const { client } of clients) {
         for (const call of calls) {
@@ -401,11 +428,14 @@ function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
   if (Array.isArray(value)) {
     return value.flatMap((item, index) => arraySchemasMissingItems(item, `${path}[${index}]`))
   }
+
   if (typeof value !== "object" || value === null) {
     return []
   }
+
   const schema = value as Record<string, unknown>
   const missing = schema.type === "array" && !("items" in schema) ? [path] : []
+
   return [
     ...missing,
     ...Object.entries(schema).flatMap(([key, item]) => arraySchemasMissingItems(item, `${path}.${key}`))
@@ -416,6 +446,8 @@ function inputPropertyNames(schema: unknown): string[] {
   if (typeof schema !== "object" || schema === null) {
     return []
   }
+
   const properties = Reflect.get(schema, "properties")
+
   return typeof properties === "object" && properties !== null ? Object.keys(properties) : []
 }

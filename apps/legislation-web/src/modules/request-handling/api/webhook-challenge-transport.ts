@@ -37,14 +37,17 @@ export function createPinnedWebhookVerificationTransport(
     verify: async (input) => {
       const destination = await input.destination.revalidate()
       const address = destination.addresses[0]
+
       if (address === undefined) {
         return false
       }
+
       const challenge = randomBytes(32).toString("base64url")
       const expiresAt = new Date(Date.now() + timeoutMs).toISOString()
       const body = JSON.stringify({ challenge, expiresAt, type: "webhook-verification", webhookId: input.webhookId })
       const timestamp = new Date().toISOString()
       const signature = signWebhookPayload(timestamp, body, input.keyId, input.secret)
+
       const response = await connect({
         address,
         body,
@@ -58,11 +61,14 @@ export function createPinnedWebhookVerificationTransport(
         path: `${destination.url.pathname}${destination.url.search}`,
         port: destinationPort(destination.url)
       })
+
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return false
       }
+
       try {
         const parsed: unknown = JSON.parse(response.body)
+
         return isExactChallengeResponse(parsed, challenge)
       } catch {
         return false
@@ -102,6 +108,7 @@ async function connectPinnedHttps(
       servername: input.hostname,
       timeout: timeoutMs
     })
+
     request.once("timeout", () => request.destroy(new Error("Webhook verification timed out.")))
     request.once("error", reject)
     request.once("response", (response) => {
@@ -109,10 +116,13 @@ async function connectPinnedHttps(
       let size = 0
       response.on("data", (chunk: Buffer) => {
         size += chunk.byteLength
+
         if (size > 16 * 1024) {
           response.destroy(new Error("Webhook verification response is too large."))
+
           return
         }
+
         chunks.push(chunk)
       })
       response.once("error", reject)
@@ -130,5 +140,6 @@ function destinationPort(url: URL): number {
 
 function hostHeader(hostname: string, port: number): string {
   const authority = hostname.includes(":") && !hostname.startsWith("[") ? `[${hostname}]` : hostname
+
   return port === 443 ? authority : `${authority}:${port}`
 }

@@ -31,17 +31,21 @@ export function ConversationScrollButton({
   const { isAtBottom, scrollToBottom, contentRef } = useStickToBottomContext()
   const isReducedMotion = useReducedMotion()
   const [seenMessageIds, setSeenMessageIds] = useState(messageIds)
+
   if (
     isAtBottom &&
     (messageIds.length !== seenMessageIds.length || messageIds.some((id, index) => id !== seenMessageIds[index]))
   ) {
     setSeenMessageIds(messageIds)
   }
+
   const seen = new Set(seenMessageIds)
   const newMessageCount = messageIds.filter((id) => !seen.has(id)).length
+
   if (isAtBottom) {
     return null
   }
+
   return (
     <button
       type="button"

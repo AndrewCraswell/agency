@@ -18,9 +18,11 @@ it("prepares identical lossless county-table inputs with both real tokenizers", 
       )
     })
     .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-continuation-tables.json", import.meta.url), "utf8")))
+
   const fixture = retained.fixtures.find((row) => row.nativeId === "cfr:40:section:81.324")
   invariant(fixture, "common_county_fixture_required")
   expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
+
   const input = {
     versionId: fixture.versionId,
     body: fixture.block.text,
@@ -28,6 +30,7 @@ it("prepares identical lossless county-table inputs with both real tokenizers", 
     context: "Federal code",
     blocks: [{ ordinal: 0, kind: "table", tag: "DIV", ...fixture.block }]
   }
+
   const result = await prepareCommonRegulatoryPassages(input)
   expect(result.passages.map((p) => p.text).join("")).toBe(input.body)
   expect(result.records).toEqual(result.passages.map((p) => ({ id: p.id, versionId: p.versionId, input: p.inputText })))

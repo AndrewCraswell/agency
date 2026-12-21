@@ -7,6 +7,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const mode = z.enum(["lexical", "semantic", "hybrid"])
 const corpus = z.enum(["regulation", "regulatory_publication", "statute"])
 const publicationKind = z.enum(["proposed_rule", "final_rule", "notice", "other"])
+
 const ids = z
   .array(id)
   .min(1)
@@ -43,21 +44,25 @@ export const legalSearchRequestSchema = z
   })
   .superRefine((value, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message })
+
     if (value.asOf !== undefined && value.editionIds !== undefined) {
       issue("asOf", "Choose asOf or editionIds")
     }
+
     if (
       (value.asOf !== undefined || value.editionIds !== undefined || value.codeIds !== undefined) &&
       value.corpora.includes("regulatory_publication")
     ) {
       issue("corpora", "Code and historical selection require code-only corpora")
     }
+
     if (
       (value.publicationKinds !== undefined || value.publishedFrom !== undefined || value.publishedTo !== undefined) &&
       (value.corpora.length !== 1 || value.corpora[0] !== "regulatory_publication")
     ) {
       issue("corpora", "Publication filters require publication-only corpora")
     }
+
     if (
       value.publishedFrom !== undefined &&
       value.publishedTo !== undefined &&
@@ -65,6 +70,7 @@ export const legalSearchRequestSchema = z
     ) {
       issue("publishedTo", "Publication date range is reversed")
     }
+
     if (value.mode !== "lexical" && value.limit !== undefined && value.limit > 25) {
       issue("limit", "Semantic and hybrid limits cannot exceed 25")
     }
@@ -72,6 +78,7 @@ export const legalSearchRequestSchema = z
   .transform((value) => ({ ...value, limit: value.limit ?? (value.mode === "lexical" ? 20 : 10) }))
 
 const reference = z.strictObject({ id, name: z.string().min(1) })
+
 const source = z.strictObject({
   provider: id,
   sourceUrl: z.url(),
@@ -82,6 +89,7 @@ const source = z.strictObject({
   supplier: z.string().min(1),
   attribution: z.string().min(1).nullable()
 })
+
 const hitFields = {
   id,
   canonicalUrl: z.url(),
@@ -100,6 +108,7 @@ const hitFields = {
   versionHash: hash,
   coverageWarnings: z.array(z.string())
 }
+
 const hit = z
   .discriminatedUnion("kind", [
     z.strictObject({
@@ -159,42 +168,55 @@ export const legalSearchPageSchema = searchPageSchema
     const { meta, data } = value
     const effective = meta.legal.effectiveMode
     const issue = (message: string) => ctx.addIssue({ code: "custom", message })
+
     if (data.length > meta.limit || meta.limit > (effective === "lexical" && meta.mode === "lexical" ? 100 : 25)) {
       issue("Response exceeds the requested mode's limit")
     }
+
     if ((meta.nextCursor === null) !== (value.links.next === null)) {
       issue("Next cursor and link must agree")
     }
+
     if (meta.legal.degraded !== (meta.mode !== effective)) {
       issue("Degradation must reflect a mode change")
     }
+
     if (meta.legal.degraded && (meta.mode === "lexical" || effective !== "lexical")) {
       issue("Only explicit lexical fallback is supported")
     }
+
     if ((effective === "lexical") !== (meta.legal.embeddingGeneration === null)) {
       issue("Embedding generation must match effective mode")
     }
+
     if (data.some((item) => item.matchMode !== effective)) {
       issue("Hit match mode must match effective mode")
     }
+
     if (meta.models.some((model) => model.purpose === "generation")) {
       issue("Search does not generate answers")
     }
+
     if (meta.isReranked !== meta.models.some((model) => model.purpose === "reranking")) {
       issue("Reranking metadata must agree")
     }
+
     if ((effective !== "lexical") !== meta.models.some((model) => model.purpose === "embedding")) {
       issue("Embedding model metadata must match effective mode")
     }
+
     if (new Set(data.map((item) => item.passageId)).size !== data.length) {
       issue("Duplicate search passages")
     }
+
     if (new Set(data.map((item) => JSON.stringify([item.kind, item.id, item.versionId]))).size !== data.length) {
       issue("Duplicate exact search versions")
     }
+
     if (meta.truncated !== (meta.nextCursor !== null || meta.legal.candidateSetTruncated)) {
       issue("Truncation must reflect continuation or a capped candidate window")
     }
+
     if (meta.nextCursor !== null && data.length !== meta.limit) {
       issue("Continuation requires a full result page")
     }
@@ -207,6 +229,7 @@ export function validateLegalSearchResponse(value: unknown, request: LegalSearch
   const input = legalSearchRequestSchema.parse(request)
   const page = legalSearchPageSchema.parse(value)
   const agencyIds = input.agencyIds
+
   if (
     page.meta.limit !== input.limit ||
     page.meta.mode !== input.mode ||
@@ -220,6 +243,7 @@ export function validateLegalSearchResponse(value: unknown, request: LegalSearch
       ) {
         return true
       }
+
       if (row.kind === "provision") {
         return (
           (input.codeIds !== undefined && !input.codeIds.includes(row.code.id)) ||
@@ -229,6 +253,7 @@ export function validateLegalSearchResponse(value: unknown, request: LegalSearch
               row.selectedContext.basis !== "publisher_point_in_time"))
         )
       }
+
       return (
         (input.publicationKinds !== undefined && !input.publicationKinds.includes(row.publicationKind)) ||
         (input.publishedFrom !== undefined && row.publishedOn < input.publishedFrom) ||
@@ -238,5 +263,6 @@ export function validateLegalSearchResponse(value: unknown, request: LegalSearch
   ) {
     throw new Error("legal_search_response_mismatch")
   }
+
   return page
 }

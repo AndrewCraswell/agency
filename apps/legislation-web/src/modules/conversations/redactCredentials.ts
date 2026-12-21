@@ -13,21 +13,27 @@ function redactUrlParameters(parameters: string) {
 function urlEnd(candidate: string) {
   let parentheses = 0
   let brackets = 0
+
   for (let index = 0; index < candidate.length; index++) {
     const character = candidate[index]
+
     if (character === "(") {
       parentheses++
     }
+
     if (character === "[") {
       brackets++
     }
+
     if (character === ")" && --parentheses < 0) {
       return index
     }
+
     if (character === "]" && --brackets < 0) {
       return index
     }
   }
+
   return candidate.length
 }
 
@@ -35,6 +41,7 @@ function redactUrl(original: string) {
   if (!URL.canParse(original)) {
     return "[INVALID URL]"
   }
+
   // Filter raw parameters rather than serializing a URL, which rewrites public evidence links.
   return original
     .replace(/^(https?:\/\/)[^/?#]*@/i, "$1")
@@ -45,10 +52,13 @@ function redactUrl(original: string) {
       const prefix = hasFragmentQuery ? parameters.slice(0, queryIndex) : ""
       const query = hasFragmentQuery ? parameters.slice(queryIndex + 1) : parameters
       const redacted = redactUrlParameters(query)
+
       if (redacted === query) {
         return match
       }
+
       const remaining = prefix + (hasFragmentQuery && redacted ? "?" : "") + redacted
+
       return remaining ? delimiter + remaining : ""
     })
 }
@@ -57,6 +67,7 @@ function redactUrls(text: string) {
   const urls = /https?:\/\/[^\s<>"']+/gi
   let result = ""
   let offset = 0
+
   for (let match = urls.exec(text); match; match = urls.exec(text)) {
     const candidate = match[0]
     const original = candidate.slice(0, urlEnd(candidate)).replace(/[.,;!?]+$/, "")
@@ -65,6 +76,7 @@ function redactUrls(text: string) {
     offset = match.index + original.length
     urls.lastIndex = offset
   }
+
   return result + text.slice(offset)
 }
 
@@ -81,16 +93,20 @@ export function redactCredentials(value: unknown): unknown {
         }
       })
   }
+
   if (Array.isArray(value)) {
     return value.map(redactCredentials)
   }
+
   if (value !== null && typeof value === "object") {
     if (value instanceof Error) {
       return { name: value.name, message: redactCredentials(value.message) }
     }
+
     if (value instanceof Date) {
       return value.toISOString()
     }
+
     return Object.fromEntries(
       Object.entries(value)
         .filter(
@@ -102,5 +118,6 @@ export function redactCredentials(value: unknown): unknown {
         .map(([key, item]) => [key, redactCredentials(item)])
     )
   }
+
   return value
 }

@@ -15,6 +15,7 @@ it("maps Washington official chamber codes without guessing committee names", ()
   expect(washingtonCommitteeIdentifiers([{ url: currentHouse }], "lower")).toEqual({
     "waCommittee:house:CS": currentHouse
   })
+
   for (const invalid of [
     url + "?other=1",
     url + "#fragment",
@@ -28,9 +29,11 @@ it("maps Washington official chamber codes without guessing committee names", ()
 it("maps explicit Washington joint committee URL codes only to legislative committees", () => {
   const url = "https://leg.wa.gov/about-the-legislature/committees/joint/vma"
   expect(washingtonCommitteeIdentifiers([{ url }], "legislature")).toEqual({ "waCommittee:joint:VMA": url })
+
   for (const chamber of ["upper", "lower", null]) {
     expect(washingtonCommitteeIdentifiers([{ url }], chamber)).toEqual({})
   }
+
   for (const invalid of [url + "?code=OTHER", url + "#fragment", url.replace("leg.wa.gov", "example.org")]) {
     expect(washingtonCommitteeIdentifiers([{ url: invalid }], "legislature")).toEqual({})
   }
@@ -44,6 +47,7 @@ it.each([
   expect(washingtonCommitteeIdentifiers([{ url }], "legislature")).toEqual({ [`waCommittee:joint:${code}`]: url })
   expect(washingtonCommitteeIdentifiers([{ url }], "upper")).toEqual({})
   expect(washingtonCommitteeIdentifiers([{ url }], "lower")).toEqual({})
+
   for (const invalid of [url + "?other=1", url + "#fragment", url.replace("leg.wa.gov", "example.org")]) {
     expect(washingtonCommitteeIdentifiers([{ url: invalid }], "legislature")).toEqual({})
   }
@@ -63,6 +67,7 @@ it("retains both session identities independently from homepage selection", () =
     "akCommittee:34:SL&C": "https://www.akleg.gov/basis/Committee/Details/34?code=SL%26C"
   })
 })
+
 it("rejects wrong chamber, host, credentials and malformed unescaped identifiers", () => {
   for (const url of [
     "https://www.akleg.gov/basis/Committee/Details/34?code=HL%26C",

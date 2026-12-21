@@ -47,6 +47,7 @@ function knownSum(values: (number | null)[]) {
   if (values.length === 0 || values.some((value) => value === null)) {
     return null
   }
+
   return values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
 }
 
@@ -74,6 +75,7 @@ export function createCallBudget(
 ) {
   let used = ledger?.used ?? 0
   let blocked = false
+
   return {
     get used() {
       return used
@@ -89,6 +91,7 @@ export function createCallBudget(
         blocked = true
         throw new Error("Evaluation call or input budget exhausted.")
       }
+
       ledger?.claim()
       used++
     }
@@ -106,6 +109,7 @@ export async function executeCase(options: {
   assertSafeArtifact({ item: options.item, instructions: options.instructions })
   const item = caseSchema.parse(options.item)
   const fixture = createFixtureService(item)
+
   const catalog = createLegislationResearchTools(
     fixture.service,
     createLogger({ service: "eval", level: "error" })
@@ -114,6 +118,7 @@ export async function executeCase(options: {
     description: definition.description,
     schema: z.toJSONSchema(definition.inputSchema, { io: "input" })
   }))
+
   const toolSchemaHash = digest(catalog)
   const store = createClarificationStore()
   const sessionKey = options.sessionId ?? crypto.randomUUID()
@@ -123,6 +128,7 @@ export async function executeCase(options: {
   const followUpFailures: { turn: number; detail: string }[] = []
   let status: "completed" | "agent-failure" | "ungradable" = "completed"
   const providerFailures: ReturnType<typeof providerFailure>[] = []
+
   for (let turn = 0; turn <= item.followUps.length; turn++) {
     const completedTurn = await propagateAttributes({ sessionId: sessionKey }, () =>
       startActiveObservation(
@@ -141,6 +147,7 @@ export async function executeCase(options: {
           let firstTextMs: number | null = null
           const responses: RecordedTurn["responses"] = []
           const started = performance.now()
+
           const previousCitationReferences = messages
             .filter((message) => message.role === "assistant")
             .flatMap((message) => {
@@ -151,8 +158,10 @@ export async function executeCase(options: {
                       .filter((part) => part.type === "text")
                       .map((part) => part.text)
                       .join("\n")
+
               return createCitationPresentation("history", text, []).missingReferences
             })
+
           const tools = await createResearchTools(
             { NODE_ENV: "development" },
             signal,
@@ -164,6 +173,7 @@ export async function executeCase(options: {
             undefined,
             previousCitationReferences
           )
+
           tools.ask_clarification = createClarificationTool(
             sessionKey,
             signal,
@@ -172,6 +182,7 @@ export async function executeCase(options: {
             },
             store
           )
+
           try {
             const result = runResearchAgent({
               sessionId: sessionKey,
@@ -184,9 +195,11 @@ export async function executeCase(options: {
                 options.budget.claim({ instructions: options.instructions, catalog, messages: stepMessages })
                 step++
                 responses.push({ step, generationId: null, providerMetadata: null, costUsd: null, ...usageCounters() })
+
                 return undefined
               }
             })
+
             for await (const chunk of result.stream) {
               if (chunk.type === "text-delta") {
                 firstTextMs ??= Math.round(performance.now() - started)
@@ -194,6 +207,7 @@ export async function executeCase(options: {
               } else if (chunk.type === "tool-call" || chunk.type === "tool-result" || chunk.type === "tool-error") {
                 let type: EvalEvent["type"] = "error"
                 let value: unknown = { message: null, code: null, reference: null }
+
                 if (chunk.type === "tool-call") {
                   type = "call"
                   value = chunk.input
@@ -207,11 +221,13 @@ export async function executeCase(options: {
                     reference: chunk.error.reference
                   }
                 }
+
                 events.push({ turn, step, type, tool: chunk.toolName, callId: chunk.toolCallId, value })
               } else if (chunk.type === "finish-step") {
                 const cost = z
                   .object({ usage: z.object({ cost: z.number().nonnegative() }) })
                   .safeParse(chunk.providerMetadata?.openrouter)
+
                 responses[step - 1] = {
                   step,
                   id: chunk.response.id,
@@ -228,27 +244,33 @@ export async function executeCase(options: {
               } else if (chunk.type === "error" || chunk.type === "abort") {
                 if (chunk.type === "error") {
                   const failure = providerFailure(chunk.error)
+
                   if (failure.infrastructure) {
                     providerFailures.push(failure)
                     options.budget.stop()
                   }
                 }
+
                 termination = "error"
                 status = "agent-failure"
               }
             }
           } catch (error) {
             const failure = providerFailure(error)
+
             if (failure.infrastructure) {
               providerFailures.push(failure)
               options.budget.stop()
             }
+
             termination = "error"
             status = "agent-failure"
           }
+
           if (pending) {
             termination = "clarification"
           }
+
           const outcome: RecordedTurn = {
             text,
             termination,
@@ -259,42 +281,54 @@ export async function executeCase(options: {
             ...totalUsage(responses),
             responses
           }
+
           const output = { ...outcome, events: events.filter((event) => event.turn === turn), turnCriteria }
           assertSafeArtifact(output)
           observation.update({ output, level: termination === "error" ? "ERROR" : "DEFAULT" })
+
           return outcome
         },
         { asType: "agent" }
       )
     )
+
     turns.push(completedTurn)
     const { text, termination } = completedTurn
+
     if (fixture.missing.length) {
       status = "ungradable"
       break
     }
+
     if (options.signal.aborted || options.budget.blocked) {
       status = "ungradable"
       break
     }
+
     if (termination !== "stop" && termination !== "clarification") {
       status = "agent-failure"
       break
     }
+
     const followUp = item.followUps[turn]
+
     if (followUp === undefined) {
       break
     }
+
     try {
       const clarification = events
         .filter((event) => event.turn === turn && event.type === "result" && event.tool === "ask_clarification")
         .map((event) => z.object({ clarification: clarificationRequestSchema }).parse(event.value).clarification)
         .at(-1)
+
       messages.push({ role: "assistant", content: text || clarification?.input.question || "" })
+
       if (typeof followUp !== "string" || (clarification && followUp === "[skip]")) {
         if (!clarification) {
           throw new Error("A structured clarification response requires a pending question.")
         }
+
         const response = typeof followUp === "string" ? { status: "skipped" as const } : followUp
         store.answer(sessionKey, { ...response, requestId: clarification.id, revision: clarification.revision })
         messages.push({ role: "user", content: store.resume(sessionKey, clarification.id) })
@@ -308,7 +342,9 @@ export async function executeCase(options: {
       break
     }
   }
+
   const scores = checkRun(item, turns, events)
+
   const record = {
     caseId: item.id,
     family: item.family,
@@ -324,7 +360,9 @@ export async function executeCase(options: {
     costUsd: knownSum(turns.flatMap((turn) => turn.responses.map((response) => response.costUsd))),
     humanOutcome: "pending"
   }
+
   assertSafeArtifact(record)
+
   return record
 }
 

@@ -4,6 +4,7 @@ import type { createRepresentativeLookup } from "./representativeLookup"
 import { createRepresentativeRequestHandler } from "./representativeRequest"
 
 vi.mock("@sentry/core", () => ({ captureException: vi.fn<typeof import("@sentry/core").captureException>() }))
+
 afterEach(() => vi.clearAllMocks())
 
 function request(body: unknown = { latitude: 38.889, longitude: -77.009 }, origin = "http://localhost:3000") {
@@ -13,7 +14,9 @@ function request(body: unknown = { latitude: 38.889, longitude: -77.009 }, origi
     body: JSON.stringify(body)
   })
 }
+
 const result = { status: "no_match", jurisdictions: [], representatives: [], warnings: ["No match."] } as const
+
 function setup() {
   const lookup = vi.fn<ReturnType<typeof createRepresentativeLookup>>().mockResolvedValue({
     ...result,
@@ -21,7 +24,9 @@ function setup() {
     representatives: [],
     warnings: [...result.warnings]
   })
+
   const getLookup = vi.fn<() => ReturnType<typeof createRepresentativeLookup>>(() => lookup)
+
   return {
     lookup,
     getLookup,
@@ -98,13 +103,16 @@ describe("representative endpoint", () => {
   it("bounds paid development calls and releases the in-flight slot after failures", async () => {
     let time = 100_000
     const { lookup } = setup()
+
     const handle = createRepresentativeRequestHandler({
       getLookup: () => lookup,
       now: () => time
     })
+
     for (let index = 0; index < 30; index += 1) {
       expect((await handle(request())).status).toBe(200)
     }
+
     expect((await handle(request())).status).toBe(503)
     expect(lookup).toHaveBeenCalledTimes(30)
     time += 60_001

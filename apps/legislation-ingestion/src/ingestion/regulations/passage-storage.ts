@@ -9,7 +9,9 @@ import type pg from "pg"
 import invariant from "tiny-invariant"
 import { z } from "zod"
 import { buildLegalPassages } from "./passages.js"
+
 type Scope = z.infer<typeof legalPassageScopeSchema>
+
 const snapshotSchema = z.object({
   body: z.string(),
   heading: z.string(),
@@ -23,12 +25,14 @@ const snapshotSchema = z.object({
 
 async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => Promise<T>) {
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='60s'")
     const result = await action(client)
     await client.query("COMMIT")
+
     return result
   } catch (error) {
     await client.query("ROLLBACK")
@@ -40,6 +44,7 @@ async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => 
 
 export async function readLegalPassageSource(client: pg.PoolClient, scope: Scope) {
   const metadata = await readLegalPassageScope(client, scope)
+
   const text =
     scope.kind === "provision"
       ? await client.query(
@@ -50,6 +55,7 @@ export async function readLegalPassageSource(client: pg.PoolClient, scope: Scope
           "SELECT body,heading,blocks,input_contract,legislation.legal_passage_source_hash(body,heading,blocks,input_contract) AS source_hash FROM legislation.regulatory_document_versions WHERE id=$1 FOR SHARE",
           [scope.versionId]
         )
+
   return snapshotSchema.parse({ ...metadata, ...text.rows[0] })
 }
 
@@ -62,24 +68,29 @@ export async function materializeLegalPassages(
   const context = z.string().max(16000).parse(input.context).trim()
   const snapshot = await transaction(pool, (client) => readLegalPassageSource(client, scope))
   const tokenizer = await embeddingTokenizer(input.model)
+
   const sourceBlocks = storedLegalSourceBlocks({
     body: snapshot.body,
     blocks: snapshot.blocks,
     inputContract: snapshot.input_contract
   })
+
   const projection = buildLegalTextProjection({
     versionId: scope.versionId,
     body: snapshot.body,
     blocks: sourceBlocks
   })
+
   const prepared = buildLegalPassages({ projection, sourceBlocks, tokenizer, context })
   const id = digest(JSON.stringify([scope.kind, prepared.generation]))
   const manifestHash = digest(JSON.stringify(prepared.passages))
+
   return transaction(pool, async (client) => {
     const current = await readLegalPassageSource(client, scope)
     invariant(isDeepStrictEqual(current, snapshot), "legal_passage_source_changed")
     // One immutable generation is either wholly inserted or replay-verified under this transaction lock.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [id])
+
     const inserted = await client.query(
       `INSERT INTO legislation.legal_passage_generations
       (id,provision_version_id,document_version_id,contract,body_hash,tokenizer_id,context,manifest_hash,passage_count,eligibility)
@@ -97,20 +108,24 @@ export async function materializeLegalPassages(
         prepared.eligibility
       ]
     )
+
     if (inserted.rowCount === 0) {
       const existing = await client.query(
         "SELECT manifest_hash,passage_count FROM legislation.legal_passage_generations WHERE id=$1",
         [id]
       )
+
       invariant(
         existing.rows[0]?.manifest_hash === manifestHash &&
           existing.rows[0]?.passage_count === prepared.passages.length,
         "legal_passage_generation_conflict"
       )
+
       const rows = await client.query(
         "SELECT data FROM legislation.legal_passages WHERE generation_id=$1 ORDER BY ordinal",
         [id]
       )
+
       invariant(
         isDeepStrictEqual(
           rows.rows.map((row) => row.data),
@@ -120,6 +135,7 @@ export async function materializeLegalPassages(
       )
     } else {
       let start = 0
+
       while (start < prepared.passages.length) {
         const rows = prepared.passages.slice(start, start + storageBatchRecords).map((data) => ({
           id: digest(JSON.stringify([id, data.ordinal])),
@@ -128,11 +144,14 @@ export async function materializeLegalPassages(
           input_text: data.inputText,
           data
         }))
+
         let payload = JSON.stringify(rows)
+
         while (Buffer.byteLength(payload) > storageBatchBytes && rows.length > 1) {
           rows.splice(Math.ceil(rows.length / 2))
           payload = JSON.stringify(rows)
         }
+
         invariant(Buffer.byteLength(payload) <= storageBatchBytes, "legal_passage_storage_row_limit")
         await client.query(
           `INSERT INTO legislation.legal_passages(id,generation_id,ordinal,body,input_text,data)
@@ -143,12 +162,14 @@ export async function materializeLegalPassages(
         start += rows.length
       }
     }
+
     await client.query(
       `INSERT INTO legislation.legal_passage_source_provenance(generation_id,source_hash) VALUES($1,$2)
       ON CONFLICT(generation_id) DO UPDATE SET source_hash=EXCLUDED.source_hash
       WHERE legislation.legal_passage_source_provenance.source_hash IS DISTINCT FROM EXCLUDED.source_hash`,
       [id, current.source_hash]
     )
+
     return {
       generationId: id,
       passages: prepared.passages.length,
@@ -164,18 +185,23 @@ export async function searchLegalPassages(
   input: { scope: Scope; generationId: string; query: string; limit?: number }
 ) {
   const scope = legalPassageScopeSchema.parse(input.scope)
+
   const generationId = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.generationId)
+
   const query = z.string().trim().min(1).max(500).parse(input.query)
+
   const limit = z
     .int()
     .min(1)
     .max(50)
     .parse(input.limit ?? 10)
+
   return transaction(pool, async (client) => {
     await readLegalPassageSource(client, scope)
+
     const generation = await client.query(
       `SELECT id FROM legislation.legal_passage_generations WHERE id=$1
       AND provision_version_id IS NOT DISTINCT FROM $2::uuid AND document_version_id IS NOT DISTINCT FROM $3::uuid`,
@@ -185,13 +211,16 @@ export async function searchLegalPassages(
         scope.kind === "publication" ? scope.versionId : null
       ]
     )
+
     invariant(generation.rows.length === 1, "legal_passage_generation_scope_mismatch")
+
     const result = await client.query(
       `SELECT p.id,p.ordinal,p.body,p.data,ts_rank_cd(p.search_vector,q.query) AS score
       FROM legislation.legal_passages p CROSS JOIN websearch_to_tsquery('english',$2) AS q(query)
       WHERE p.generation_id=$1 AND p.search_vector @@ q.query ORDER BY score DESC,p.ordinal LIMIT $3`,
       [generationId, query, limit]
     )
+
     return result.rows.map((row) =>
       z
         .object({

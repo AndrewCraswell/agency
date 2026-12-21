@@ -29,9 +29,11 @@ function MeetingContent({ selection }: Readonly<{ selection: Selection }>) {
   const shouldFocus = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
+
     async function read() {
       try {
         const result = await load(selection.resultId, selection.recordId, controller.signal)
+
         if (!controller.signal.aborted) {
           setDetails(result)
         }
@@ -41,7 +43,9 @@ function MeetingContent({ selection }: Readonly<{ selection: Selection }>) {
         }
       }
     }
+
     void read()
+
     return () => controller.abort()
   }, [selection.resultId, selection.recordId, attempt])
   useEffect(() => {
@@ -55,6 +59,7 @@ function MeetingContent({ selection }: Readonly<{ selection: Selection }>) {
       shouldFocus.current = false
     }
   }, [page])
+
   if (failure) {
     return (
       <div ref={notice} role="alert" tabIndex={-1} className={styles.body}>
@@ -81,6 +86,7 @@ function MeetingContent({ selection }: Readonly<{ selection: Selection }>) {
       </div>
     )
   }
+
   if (!details) {
     return (
       <output className={styles.body}>
@@ -89,9 +95,11 @@ function MeetingContent({ selection }: Readonly<{ selection: Selection }>) {
       </output>
     )
   }
+
   const summary = details.record.meetingSummary
   const when = summary ? formatMeetingWhen(summary) : undefined
   const items = details.agenda.slice(page * 20, (page + 1) * 20)
+
   return (
     <>
       <div className={styles.body}>

@@ -11,7 +11,9 @@ export const preparationDispatchSchema = z.strictObject({
   limit: z.int().min(1).max(25).default(10),
   retryBlocked: z.boolean().default(false)
 })
+
 type Dispatch = z.output<typeof preparationDispatchSchema>
+
 type Submit = (
   payload: Omit<Dispatch, "waveId">,
   options: { idempotencyKey: string; idempotencyKeyTTL: "7d" }
@@ -24,6 +26,7 @@ export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "quer
   const id = digest(JSON.stringify([waveId, input.scope.kind, input.scope.id, input.model]))
   const { id: preparationId } = await legalPassagePreparationIdentity(input.scope, input.model)
   const payloadHash = digest(JSON.stringify(payload))
+
   const registered = await pool.query(
     `INSERT INTO legislation.legal_preparation_dispatches
     (id,wave_id,scope_kind,scope_id,model,preparation_id,payload_hash,payload)
@@ -32,9 +35,11 @@ export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "quer
       AND legislation.legal_preparation_dispatches.preparation_id=EXCLUDED.preparation_id RETURNING id`,
     [id, waveId, input.scope.kind, input.scope.id, input.model, preparationId, payloadHash, JSON.stringify(payload)]
   )
+
   if (registered.rows.length !== 1) {
     throw new Error("legal_dispatch_payload_changed")
   }
+
   return { id, preparationId, payload, payloadHash }
 }
 
@@ -42,6 +47,7 @@ export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "quer
 export async function submitLegalPreparation(pool: pg.Pool, unparsed: unknown, submit: Submit) {
   const { id, payload, payloadHash } = await registerLegalPreparationDispatch(pool, unparsed)
   const token = randomUUID()
+
   const claimed = await pool.query(
     `UPDATE legislation.legal_preparation_dispatches SET lease_token=$3,
     lease_expires_at=clock_timestamp()+interval '2 minutes',
@@ -52,6 +58,7 @@ export async function submitLegalPreparation(pool: pg.Pool, unparsed: unknown, s
     RETURNING id,attempt`,
     [id, payloadHash, token]
   )
+
   if (claimed.rows.length === 0) {
     const row = z
       .object({
@@ -71,31 +78,40 @@ export async function submitLegalPreparation(pool: pg.Pool, unparsed: unknown, s
           )
         ).rows[0]
       )
+
     if (row.payload_hash !== payloadHash) {
       throw new Error("legal_dispatch_payload_changed")
     }
+
     if (row.state === "submitted" && row.run_id !== null) {
       return { dispatchId: id, runId: row.run_id, attempt: row.attempt, reused: true }
     }
+
     if (row.expired) {
       throw new Error("legal_dispatch_requires_reconciliation")
     }
+
     throw new Error("legal_dispatch_busy")
   }
+
   const attempt = z.int().nonnegative().parse(claimed.rows[0].attempt)
+
   try {
     const result = z
       .object({ id: z.string().min(1).max(256) })
       .parse(await submit(payload, { idempotencyKey: `legal-preparation:${id}:${attempt}`, idempotencyKeyTTL: "7d" }))
+
     const saved = await pool.query(
       `UPDATE legislation.legal_preparation_dispatches SET state='submitted',run_id=$3,
       lease_token=NULL,lease_expires_at=NULL,last_error=NULL WHERE id=$1 AND lease_token=$2
       AND lease_expires_at>clock_timestamp() RETURNING id`,
       [id, token, result.id]
     )
+
     if (saved.rows.length !== 1) {
       throw new Error("legal_dispatch_lease_lost")
     }
+
     return { dispatchId: id, runId: result.id, attempt, reused: false }
   } catch (error) {
     // Acceptance may have happened remotely. Never mint a replacement key based on an observation failure.

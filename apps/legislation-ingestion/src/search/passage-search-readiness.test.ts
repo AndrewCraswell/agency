@@ -10,12 +10,14 @@ const sourceState = {
   failed: "0",
   oldest_pending_at: null
 }
+
 const targetState = {
   observed_at: "2026-09-12 20:00:01+00",
   database_name: "legislation_passage_search",
   index_valid: true,
   index_ready: true
 }
+
 function connection(row: unknown) {
   return {
     query: vi.fn<ReplicationConnection["query"]>(async (query) => ({
@@ -32,6 +34,7 @@ describe("passage synchronization readiness", () => {
     expect(result.synchronizationCaughtUpAtObservation).toBe(true)
     expect(result.cutoverApproved).toBe(false)
     expect(result.remainingAcceptance).toContain("corpus_parity")
+
     for (const client of [source, target]) {
       expect(client.query.mock.calls[0]).toEqual(["begin read only"])
       expect(client.query.mock.calls.at(-1)).toEqual(["rollback"])
@@ -44,6 +47,7 @@ describe("passage synchronization readiness", () => {
       connection({ ...sourceState, backfill_complete: false, after_document_id: null }),
       connection(targetState)
     )
+
     expect(result.blockers).toEqual(["backfill_incomplete"])
     expect(result.synchronizationCaughtUpAtObservation).toBe(false)
   })
@@ -63,6 +67,7 @@ describe("passage synchronization readiness", () => {
       connection(sourceState),
       connection({ ...targetState, ...state })
     )
+
     expect(result.blockers).toEqual(["ranked_index_unavailable"])
   })
 
@@ -84,6 +89,7 @@ describe("passage synchronization readiness", () => {
       if (query.startsWith("select statement_timestamp()")) {
         throw new Error("timeout")
       }
+
       return { rows: [] }
     })
     await expect(inspectPassageSearchReadiness(connection(sourceState), target)).rejects.toThrow("timeout")

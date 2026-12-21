@@ -6,10 +6,13 @@ import { projectFrSourceReferences } from "./fr-source-references.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const record = fixture.results[0]
+
 if (!record) {
   throw new Error("Source fixture is empty")
 }
+
 describe("Federal Register source references", () => {
   it("retains every source value from the official fixture without inventing organizations or actions", () => {
     for (const item of fixture.results) {
@@ -35,11 +38,13 @@ describe("Federal Register source references", () => {
   })
   it("does not merge same-name agencies without publisher IDs across documents", () => {
     const first = projectFrSourceReferences({ ...record, agencies: [{ raw_name: "Agency" }] })
+
     const second = projectFrSourceReferences({
       ...record,
       document_number: "2024-10000",
       agencies: [{ raw_name: "Agency" }]
     })
+
     expect(first.agencies[0]?.reference?.sourceAgencyId).not.toBe(second.agencies[0]?.reference?.sourceAgencyId)
     expect(first.agencies[0]?.identityBasis).toBe("document_occurrence")
   })
@@ -50,6 +55,7 @@ describe("Federal Register source references", () => {
       docket_ids: ["  "],
       regulation_id_numbers: [""]
     })
+
     expect(projected.agencies[0]).toMatchObject({
       reference: null,
       reason: "missing_source_agency_name",
@@ -67,12 +73,14 @@ describe("Federal Register source references", () => {
       docket_ids: ["  Docket-1  "],
       regulation_id_numbers: ["1234-AB01"]
     })
+
     const second = projectFrSourceReferences({
       ...record,
       document_number: "2024-10000",
       docket_ids: ["Docket-1"],
       regulation_id_numbers: ["1234-AB01"]
     })
+
     expect(first.dockets[0]?.sourceReferenceId).not.toBe(second.dockets[0]?.sourceReferenceId)
     expect(first.rins[0]?.sourceReferenceId).toBe(second.rins[0]?.sourceReferenceId)
     expect(first.dockets[0]).toMatchObject({ value: "Docket-1", rawValue: "  Docket-1  ", actionId: null })

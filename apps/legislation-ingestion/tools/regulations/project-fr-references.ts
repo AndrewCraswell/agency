@@ -12,11 +12,14 @@ import {
 const { values } = parseArgs({ options: { metadata: { type: "string" }, output: { type: "string" } } })
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
+
 const records = metadata.records
   .filter((record) => isSupportedFrMetadataType(record.type))
   .map(projectFrSourceReferences)
+
 const agencies = records.flatMap((record) => record.agencies)
 const identifiers = records.flatMap((record) => [...record.rins, ...record.dockets])
+
 const counts = {
   publications: records.length,
   agencyOccurrences: agencies.length,
@@ -31,6 +34,7 @@ const counts = {
   docketOccurrences: records.reduce((count, record) => count + record.dockets.length, 0),
   emptyIdentifiers: identifiers.filter((identifier) => identifier.sourceReferenceId === null).length
 }
+
 await writeFile(
   path(values.output),
   JSON.stringify(
@@ -47,4 +51,5 @@ await writeFile(
   ),
   { flag: "wx" }
 )
+
 process.stdout.write(JSON.stringify(counts))

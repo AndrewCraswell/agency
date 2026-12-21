@@ -21,10 +21,12 @@ export function normalizeFrHtmlPublication(input: {
   pdfInspection: unknown
 }) {
   const metadata = frMetadataRecordSchema.parse(input.metadataRecord)
+
   const manifestId = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.metadataManifestId)
+
   const number = normalizeFrDocumentNumber(metadata.document_number)
   invariant(metadata.pdf_url, "fr_publication_pdf_missing")
   const pdfUrl = frPdfLocation(metadata.pdf_url, number, metadata.publication_date)
@@ -47,12 +49,14 @@ export function normalizeFrHtmlPublication(input: {
     input.pdfBytes.byteLength === pdfReceipt.bytes && digest(input.pdfBytes) === pdfReceipt.sha256,
     "fr_publication_pdf_hash_mismatch"
   )
+
   const pdfInspection = validateFrPdfEvidence({
     inspection: input.pdfInspection,
     expectedHash: pdfReceipt.sha256,
     expectedBytes: pdfReceipt.bytes,
     expectedPages: metadata.end_page - metadata.start_page + 1
   })
+
   const publicationKind = {
     Rule: "final_rule",
     "Proposed Rule": "proposed_rule",
@@ -60,6 +64,7 @@ export function normalizeFrHtmlPublication(input: {
     "Presidential Document": null,
     "Uncategorized Document": null
   }[metadata.type]
+
   invariant(publicationKind !== null, "fr_publication_kind_outside_scope")
   const versionKey = digest(JSON.stringify([contract, "html_preformatted", parsed.textHash]))
   // Empty structural blocks intentionally use the existing reader's lossless plain-text fallback.
@@ -70,9 +75,11 @@ export function normalizeFrHtmlPublication(input: {
   )
   const htmlHash = digest(input.htmlBytes)
   const metadataHash = digest(JSON.stringify(metadata))
+
   const observationKey = digest(
     JSON.stringify([contract, "federal-register", number, manifestId, metadataHash, htmlHash, pdfReceipt.sha256])
   )
+
   return {
     contract,
     identityNamespace: "federal-register",

@@ -21,12 +21,15 @@ async function startServer(service: MeetingParticipantListApi) {
     apiHandler: createMeetingParticipantListApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -81,6 +84,7 @@ describe("meeting participant list API handler", () => {
   it("passes the documented filters to a parent-bound page and projects canonical nested resources", async () => {
     const calls: string[] = []
     let received: unknown
+
     const baseUrl = await startServer({
       assertMeetingExists: async (meetingId) => {
         calls.push(`parent:${meetingId}`)
@@ -88,11 +92,14 @@ describe("meeting participant list API handler", () => {
       listMeetingParticipants: async (input) => {
         calls.push("list")
         received = input
+
         return { items: [read(input.meetingId)], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/meetings/meeting%3Aus%3A119%3A1/participants?cursor=first&limit=7&organizationId=organization%3Aus%3Asenate%3Arules&personId=person%3Aus%3Apat-witness&role=witness"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "meeting-participants" } })
 
     expect(response.status).toBe(200)
@@ -129,15 +136,18 @@ describe("meeting participant list API handler", () => {
 
   it("returns the parent lookup 404 without running the list query", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertMeetingExists: async () => {
         throw new LegislationError("not_found", "Meeting was not found")
       },
       listMeetingParticipants: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/meetings/meeting%3Amissing/participants`)
 
     expect(response.status).toBe(404)
@@ -146,10 +156,12 @@ describe("meeting participant list API handler", () => {
 
   it("uses the shared default limit for independent participant pages", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertMeetingExists: async () => undefined,
       listMeetingParticipants: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -173,13 +185,17 @@ describe("meeting participant list API handler", () => {
       assertMeetingExists: async () => undefined,
       listMeetingParticipants: async () => {
         const participant = read()
+
         if (participant.person === null) {
           throw new Error("Expected person fixture")
         }
+
         participant.person.provenanceComplete = false
+
         return { items: [participant], truncated: false }
       }
     })
+
     const [incomplete, unknown, duplicate, trailingSlash, wrongMethod] = await Promise.all([
       fetch(`${baseUrl}/api/meetings/meeting%3Aus%3A119%3A1/participants`),
       fetch(`${baseUrl}/api/meetings/meeting%3Aus%3A119%3A1/participants?unlisted=1`),

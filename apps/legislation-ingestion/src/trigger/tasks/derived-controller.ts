@@ -35,6 +35,7 @@ export function reconcileDerivedShardBatch(
 ): DerivedShardBatchProgress {
   const expected = new Set(activeShardIndexes)
   validateActiveShardIndexes(shardCount, expected)
+
   if (runs.length !== expected.size) {
     throw new Error(`Derived shard batch returned ${runs.length} runs for ${expected.size} active shards`)
   }
@@ -42,30 +43,40 @@ export function reconcileDerivedShardBatch(
   const incomplete = new Set(expected)
   const reported = new Set<number>()
   let nextAttemptAt: Date | undefined
+
   for (const run of runs) {
     if (!run.ok) {
       throw new Error(`Derived shard ${run.id} did not succeed`)
     }
+
     const output = parseDerivedShardOutput(run.id, run.output)
+
     if (output.shard.shardCount !== shardCount) {
       throw new Error(`Derived shard ${run.id} reported an unexpected shard count`)
     }
+
     if (!expected.has(output.shard.shardIndex)) {
       throw new Error(`Derived shard ${run.id} reported an inactive shard index`)
     }
+
     if (reported.has(output.shard.shardIndex)) {
       throw new Error(`Derived shard ${run.id} duplicated shard ${output.shard.shardIndex}`)
     }
+
     reported.add(output.shard.shardIndex)
+
     if (output.complete) {
       incomplete.delete(output.shard.shardIndex)
       continue
     }
+
     nextAttemptAt = earliestDate(nextAttemptAt, output.nextAttemptAt)
   }
+
   if (reported.size !== expected.size) {
     throw new Error("Derived shard batch did not report every active shard")
   }
+
   return { activeShardIndexes: [...incomplete].sort((left, right) => left - right), nextAttemptAt }
 }
 
@@ -83,6 +94,7 @@ export async function runDerivedShardLoop({
   waitUntil
 }: DerivedShardLoopOptions): Promise<void> {
   validateActiveShardIndexes(shardCount, new Set([shardIndex]))
+
   if (!Number.isSafeInteger(maxContinuations) || maxContinuations < 1) {
     throw new Error("Derived shard loop requires at least one continuation")
   }
@@ -90,13 +102,16 @@ export async function runDerivedShardLoop({
   for (let continuation = 0; continuation < maxContinuations; continuation += 1) {
     const run = await runContinuation(continuation)
     const progress = reconcileDerivedShardBatch(shardCount, [shardIndex], [run])
+
     if (progress.activeShardIndexes.length === 0) {
       return
     }
+
     if (progress.nextAttemptAt !== undefined && progress.nextAttemptAt > now()) {
       await waitUntil(progress.nextAttemptAt)
     }
   }
+
   throw new Error(`Derived shard ${shardIndex} backfill exceeded ${maxContinuations} bounded continuations`)
 }
 
@@ -104,9 +119,11 @@ function validateActiveShardIndexes(shardCount: number, activeShardIndexes: Read
   if (!Number.isSafeInteger(shardCount) || shardCount < 1) {
     throw new Error("Derived shard count must be a positive integer")
   }
+
   if (activeShardIndexes.size === 0) {
     throw new Error("Derived shard batch requires at least one active shard")
   }
+
   for (const shardIndex of activeShardIndexes) {
     if (!Number.isSafeInteger(shardIndex) || shardIndex < 0 || shardIndex >= shardCount) {
       throw new Error("Derived shard index is outside the configured shard count")
@@ -121,9 +138,11 @@ function parseDerivedShardOutput(
   if (!isRecord(output) || !isRecord(output.shard) || !isRecord(output.checkpoint)) {
     throw new Error(`Derived shard ${runId} returned an invalid output`)
   }
+
   const { shard } = output
   const shardCount = shard.shardCount
   const shardIndex = shard.shardIndex
+
   if (
     typeof shardCount !== "number" ||
     typeof shardIndex !== "number" ||
@@ -132,7 +151,9 @@ function parseDerivedShardOutput(
   ) {
     throw new Error(`Derived shard ${runId} returned an invalid shard identity`)
   }
+
   const nextAttemptAt = parseNextAttemptAt(output.checkpoint.nextAttemptAt)
+
   return {
     complete: output.checkpoint.complete === true,
     ...(nextAttemptAt === undefined ? {} : { nextAttemptAt }),
@@ -144,7 +165,9 @@ function parseNextAttemptAt(value: unknown): Date | undefined {
   if (typeof value !== "string") {
     return undefined
   }
+
   const date = new Date(value)
+
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
@@ -152,6 +175,7 @@ function earliestDate(left: Date | undefined, right: Date | undefined): Date | u
   if (left === undefined || (right !== undefined && right < left)) {
     return right
   }
+
   return left
 }
 

@@ -9,15 +9,19 @@ export function rankingMetrics(ids: string[], judgments: RelevanceJudgment[]) {
   const relevantIds = new Set(relevance.keys())
   const relevantAt = (limit: number) => ids.slice(0, limit).filter((id) => relevantIds.has(id)).length
   const firstRank = ids.findIndex((id) => relevantIds.has(id)) + 1
+
   const dcgAt10 = ids.slice(0, 10).reduce((sum, id, index) => {
     const grade = relevance.get(id) ?? 0
+
     return sum + (2 ** grade - 1) / Math.log2(index + 2)
   }, 0)
+
   const idealDcgAt10 = judgments
     .map((judgment) => judgment.relevance)
     .sort((left, right) => right - left)
     .slice(0, 10)
     .reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0)
+
   return {
     capacityAdjustedRecallAt5: relevantAt(5) / Math.min(5, judgments.length),
     capacityAdjustedRecallAt10: relevantAt(10) / Math.min(10, judgments.length),

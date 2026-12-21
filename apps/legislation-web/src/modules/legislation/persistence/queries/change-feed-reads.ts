@@ -54,9 +54,11 @@ export function buildChangeEventQuery(database: LegislationDatabase, changeId: s
 
 export async function getChangeEvent(database: LegislationDatabase, changeId: string): Promise<ChangeEventRead> {
   const [event] = await buildChangeEventQuery(database, changeId)
+
   if (event === undefined) {
     throw new LegislationError("not_found", "Change was not found")
   }
+
   return { event }
 }
 
@@ -83,6 +85,7 @@ export function buildChangeFeedQuery(database: LegislationDatabase, input: Chang
   const limit = parseLimit(input.limit)
   const scope = cursorScope(input)
   const cursor = decodeCursor(input.cursor, scope)
+
   const conditions = [
     cursor === undefined ? undefined : afterCursor(cursor),
     isNotNull(changeEvents.sourceIsOfficial),
@@ -117,6 +120,7 @@ export async function listChangeFeed(
   const rows = await buildChangeFeedQuery(database, input)
   const items = rows.slice(0, limit).map((event) => ({ event }))
   const last = rows[limit - 1]
+
   return {
     items,
     nextCursor:
@@ -133,6 +137,7 @@ export async function listChangeFeed(
 
 export function projectChangeEventRead(value: ChangeEventRead, apiBaseUrl: string): ChangeEvent {
   const event = value.event
+
   if (
     event.sourceUrl === null ||
     event.sourceProvider === null ||
@@ -141,6 +146,7 @@ export function projectChangeEventRead(value: ChangeEventRead, apiBaseUrl: strin
   ) {
     throw incomplete(`Change ${event.id} has no captured canonical source provenance`)
   }
+
   return projectChangeEvent(
     {
       after: event.after ?? null,
@@ -183,6 +189,7 @@ function changeClassification(value: string): CanonicalChangeType {
   ) {
     return value
   }
+
   throw incomplete("Change classification is not canonical")
 }
 
@@ -217,8 +224,10 @@ function decodeCursor(value: string | undefined, scope: ChangeFeedCursorScope): 
   if (value === undefined) {
     return undefined
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (
       !isRecord(parsed) ||
       parsed.version !== 1 ||
@@ -229,6 +238,7 @@ function decodeCursor(value: string | undefined, scope: ChangeFeedCursorScope): 
     ) {
       throw new Error("invalid")
     }
+
     return { id: parsed.id, observedAt: parsed.observedAt, scope, version: 1 }
   } catch {
     throw new LegislationError("invalid_request", "Invalid change pagination cursor")
@@ -237,9 +247,11 @@ function decodeCursor(value: string | undefined, scope: ChangeFeedCursorScope): 
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 

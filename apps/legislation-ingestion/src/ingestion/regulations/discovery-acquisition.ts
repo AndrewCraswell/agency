@@ -15,6 +15,7 @@ import { parseRegulatoryImportManifest, sameRegulatoryImportUnit } from "./regul
 import type { RegulatorySourceClient } from "./source-client.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const inputSchema = z.strictObject({
   manifestId: hashSchema,
   unitKey: hashSchema,
@@ -42,19 +43,23 @@ export async function acquireLegalDiscoveryArtifact(
 ) {
   const input = inputSchema.parse(value)
   invariant(isAbsolute(input.artifactDirectory), "legal_discovery_artifact_directory_not_absolute")
+
   const manifestRow = await pool.query("SELECT body FROM legislation.legal_import_manifests WHERE id=$1", [
     input.manifestId
   ])
+
   invariant(manifestRow.rowCount === 1, "legal_discovery_manifest_missing")
   const manifest = parseRegulatoryImportManifest(manifestRow.rows[0]?.body)
   const unit = manifest.units.find((candidate) => candidate.key === input.unitKey)
   invariant(unit, "legal_discovery_manifest_unit_missing")
+
   const beforeResult = await pool.query(
     `SELECT source_id,scope_key,manifest_id,payload_hash,unit,state,artifact_hash,artifact_bytes::text,
      storage_locator,acquisition_receipt FROM legislation.legal_discovery_units
      WHERE manifest_id=$1 AND unit_key=$2`,
     [manifest.id, unit.key]
   )
+
   invariant(beforeResult.rowCount === 1, "legal_discovery_unit_missing")
   const before = registeredUnitSchema.parse(beforeResult.rows[0])
   invariant(
@@ -68,6 +73,7 @@ export async function acquireLegalDiscoveryArtifact(
   const { reused, ...receiptValue } = acquired
   const receipt = regulatoryArtifactReceiptSchema.parse(receiptValue)
   const localPath = join(input.artifactDirectory, "blobs", `${receipt.sha256}.xml`)
+
   const storageLocator =
     options.sourceStore === undefined
       ? localPath
@@ -80,23 +86,29 @@ export async function acquireLegalDiscoveryArtifact(
             localPath
           })
         ).locator
+
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const selected = await client.query(
       `SELECT manifest_id,payload_hash,unit,state,artifact_hash,artifact_bytes::text,storage_locator,acquisition_receipt
        FROM legislation.legal_discovery_units
        WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3 FOR UPDATE`,
       [before.source_id, before.scope_key, unit.key]
     )
+
     invariant(selected.rowCount === 1, "legal_discovery_unit_missing")
+
     const row = registeredUnitSchema.parse({
       ...selected.rows[0],
       source_id: before.source_id,
       scope_key: before.scope_key
     })
+
     invariant(
       row.manifest_id === manifest.id &&
         sameRegulatoryImportUnit(row.unit, unit) &&
@@ -108,16 +120,19 @@ export async function acquireLegalDiscoveryArtifact(
        ON CONFLICT(hash) DO NOTHING`,
       [receipt.sha256, receipt.bytes, storageLocator, receipt.acquiredAt]
     )
+
     const artifact = await client.query(
       "SELECT bytes::text,storage_locator FROM legislation.legal_artifacts WHERE hash=$1 FOR SHARE",
       [receipt.sha256]
     )
+
     invariant(
       artifact.rowCount === 1 &&
         artifact.rows[0]?.bytes === String(receipt.bytes) &&
         artifact.rows[0]?.storage_locator === storageLocator,
       "legal_discovery_artifact_conflict"
     )
+
     if (row.state === "acquired") {
       invariant(
         row.artifact_hash === receipt.sha256 &&
@@ -142,9 +157,12 @@ export async function acquireLegalDiscoveryArtifact(
           receipt.acquiredAt
         ]
       )
+
       invariant(updated.rowCount === 1, "legal_discovery_acquisition_lost")
     }
+
     await client.query("COMMIT")
+
     return { manifestId: manifest.id, unitKey: unit.key, artifactHash: receipt.sha256, bytes: receipt.bytes, reused }
   } catch (error) {
     await client.query("ROLLBACK")

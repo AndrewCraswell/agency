@@ -37,6 +37,7 @@ beforeAll(async () => {
 async function token(overrides: Readonly<Record<string, unknown>> = {}) {
   const tokenIssuer = typeof overrides.iss === "string" ? overrides.iss : issuer
   const tokenAudience = typeof overrides.aud === "string" ? overrides.aud : mcpAudience
+
   return new SignJWT({ org_id: "org_test" })
     .setProtectedHeader({ alg: "RS256", kid: "test" })
     .setIssuedAt()
@@ -51,13 +52,17 @@ async function sessionToken(overrides: Readonly<Record<string, unknown>> = {}) {
   const tokenIssuer = typeof overrides.iss === "string" ? overrides.iss : sessionIssuer
   const clientId = typeof overrides.client_id === "string" ? overrides.client_id : sessionClientId
   const sessionId = typeof overrides.sid === "string" ? overrides.sid : "session_test"
+
   const lifetimeSeconds =
     typeof overrides.lifetimeSeconds === "number" ? overrides.lifetimeSeconds : sessionLifetimeSeconds
+
   const issuedAt = Math.floor(Date.now() / 1000)
   const claims: Record<string, unknown> = { client_id: clientId, sid: sessionId }
+
   if (overrides.aud !== undefined) {
     claims.aud = overrides.aud
   }
+
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "RS256", kid: "test" })
     .setIssuedAt(issuedAt)

@@ -22,12 +22,15 @@ async function startServer(service: MeetingAgendaReadApi) {
     apiHandler: createMeetingAgendaReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -67,13 +70,16 @@ function service(): MeetingAgendaReadApi {
 describe("meeting agenda read API handler", () => {
   it("returns a parent-bound canonical Page<AgendaItem> with documented pagination", async () => {
     let received: MeetingAgendaListInput | undefined
+
     const baseUrl = await startServer({
       ...service(),
       listMeetingAgenda: async (input) => {
         received = input
+
         return { items: [agenda(input.meetingId)], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path = "/api/meetings/event%3Aus%3A119%3Ahearing%3A1/agenda?cursor=first&limit=1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "meeting-agenda" } })
 
@@ -99,10 +105,12 @@ describe("meeting agenda read API handler", () => {
 
   it("uses the shared default limit for independent agenda pages", async () => {
     let received: MeetingAgendaListInput | undefined
+
     const baseUrl = await startServer({
       ...service(),
       listMeetingAgenda: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -116,13 +124,16 @@ describe("meeting agenda read API handler", () => {
 
   it("returns a canonical agenda resource and correlates a wrong-parent 404", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       getMeetingAgendaItemRead: async (input) => {
         received = input
+
         return agenda(input.meetingId, input.agendaItemId)
       }
     })
+
     const path = "/api/meetings/event%3Aus%3A119%3Ahearing%3A1/agenda/agenda%3Aus%3A119%3Ahearing%3A1%3A0"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "agenda-item" } })
 
@@ -140,10 +151,12 @@ describe("meeting agenda read API handler", () => {
         throw new LegislationError("not_found", "Agenda item was not found")
       }
     })
+
     const missing = await fetch(
       `${missingBaseUrl}/api/meetings/event%3Aother/agenda/agenda%3Aus%3A119%3Ahearing%3A1%3A0`,
       { headers: { "x-correlation-id": "wrong-meeting" } }
     )
+
     expect(missing.status).toBe(404)
     await expect(missing.json()).resolves.toMatchObject({
       error: { category: "not_found", correlationId: "wrong-meeting", retryable: false }
@@ -152,6 +165,7 @@ describe("meeting agenda read API handler", () => {
 
   it("rejects an unavailable parent before querying the collection", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       ...service(),
       assertMeetingExists: async () => {
@@ -159,9 +173,11 @@ describe("meeting agenda read API handler", () => {
       },
       listMeetingAgenda: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/meetings/event%3Amissing/agenda`)
 
     expect(response.status).toBe(404)
@@ -171,6 +187,7 @@ describe("meeting agenda read API handler", () => {
   it("accepts only exact GET routes and the documented bounded query contract", async () => {
     const baseUrl = await startServer(service())
     const path = "/api/meetings/event%3A1/agenda"
+
     const [unknown, duplicate, badLimit, itemQuery, trailingSlash, wrongMethod, oversized] = await Promise.all([
       fetch(`${baseUrl}${path}?unlisted=true`),
       fetch(`${baseUrl}${path}?cursor=first&cursor=second`),

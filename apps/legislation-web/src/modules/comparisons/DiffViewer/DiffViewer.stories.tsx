@@ -27,7 +27,9 @@ const meta = {
     </ComparisonExampleFrame>
   )
 } satisfies Meta<DiffViewerProps & { exampleDescription: string }>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const StateWordingChanges: Story = {

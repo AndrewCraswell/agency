@@ -15,6 +15,7 @@ function fixture() {
       .join("\n") + "JOINT COMMITTEES"
   )
 }
+
 describe("compact GovInfo committee text", () => {
   it("extracts complete single-line annotated rosters", () => {
     const result = parseGovInfoCompactCommitteeDirectory(fixture())

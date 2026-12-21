@@ -49,12 +49,14 @@ afterEach(async () => {
 function queryService(): CoreReadQueryApi & CivicSearchApi & AmendmentSearchApi & PassageSearchApi {
   const page = () => ({ items: [], truncated: false })
   const searchPage = () => ({ items: [], search: { isReranked: false as const, models: [] }, truncated: false })
+
   const amendmentSearchPage = () => ({
     items: [],
     search: { isReranked: false as const, models: [] },
     truncated: false,
     warnings: []
   })
+
   return {
     browseBills: async () => page(),
     getJurisdiction: async () => ({}),
@@ -74,6 +76,7 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
 
   function visible(id: string, requestedOwner: Readonly<{ organizationId: string | null; userId: string }>) {
     const webhook = webhooks.get(id)
+
     return webhook !== undefined &&
       webhook.owner.organizationId === requestedOwner.organizationId &&
       webhook.owner.userId === requestedOwner.userId
@@ -83,15 +86,18 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
 
   function requireVisible(id: string, requestedOwner: Readonly<{ organizationId: string | null; userId: string }>) {
     const webhook = visible(id, requestedOwner)
+
     if (webhook === undefined) {
       throw new Error(`Missing durable webhook ${id}`)
     }
+
     return webhook
   }
 
   const noSubscription = async () => {
     throw new Error("Subscription persistence is not part of this composed webhook fixture")
   }
+
   const noEvent = async () => {
     throw new Error("Subscription event persistence is not part of this composed webhook fixture")
   }
@@ -99,15 +105,19 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
   return {
     activateWebhook: async ({ id, owner: requestedOwner, revision, when }) => {
       const current = requireVisible(id, requestedOwner)
+
       if (current.revision !== revision) {
         throw new Error("stale durable webhook revision")
       }
+
       const activated: Webhook = { ...current, revision: randomUUID(), status: "active", updatedAt: when }
       webhooks.set(id, activated)
+
       return activated
     },
     activeSigningSecret: async ({ id, owner: requestedOwner }) => {
       const current = visible(id, requestedOwner)
+
       return current === undefined ? undefined : secrets.get(id)
     },
     appendDelivery: noEvent,
@@ -115,9 +125,11 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
     cancelSubscription: noSubscription,
     cancelWebhook: async ({ id, owner: requestedOwner, revision, when }) => {
       const current = requireVisible(id, requestedOwner)
+
       if (current.revision !== revision) {
         throw new Error("stale durable webhook revision")
       }
+
       const cancelled: Webhook = {
         ...current,
         cancelledAt: when,
@@ -125,13 +137,16 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
         status: "cancelled",
         updatedAt: when
       }
+
       webhooks.set(id, cancelled)
+
       return cancelled
     },
     createSubscription: noSubscription,
     createWebhook: async ({ keyId, secretCiphertext, webhook }) => {
       webhooks.set(webhook.id, { ...webhook, activeKeyIds: [keyId] })
       secrets.set(webhook.id, secretCiphertext)
+
       return webhooks.get(webhook.id)!
     },
     findExactSubscription: async () => undefined,
@@ -155,9 +170,11 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
       when
     }) => {
       const current = requireVisible(id, requestedOwner)
+
       if (current.revision !== revision) {
         throw new Error("stale durable webhook revision")
       }
+
       const rotated: Webhook = {
         ...current,
         activeKeyIds: overlapEndsAt === null ? [keyId] : [...current.activeKeyIds, keyId],
@@ -166,16 +183,20 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
         secretLastFour,
         updatedAt: when
       }
+
       webhooks.set(id, rotated)
       secrets.set(id, secretCiphertext)
+
       return rotated
     },
     updateSubscription: noSubscription,
     updateWebhook: async ({ id, owner: requestedOwner, patch, revision, when }) => {
       const current = requireVisible(id, requestedOwner)
+
       if (current.revision !== revision) {
         throw new Error("stale durable webhook revision")
       }
+
       const updated: Webhook = {
         ...current,
         ...patch,
@@ -183,7 +204,9 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
         status: patch.url === undefined ? (patch.status ?? current.status) : "pending-verification",
         updatedAt: when
       }
+
       webhooks.set(id, updated)
+
       return updated
     }
   }
@@ -191,40 +214,50 @@ function createDurableWebhookRepository(): DurableWebhookRepository {
 
 function createDurableMutationExecutor(repository: SubscriptionTransaction): PreflightSubscriptionMutationExecutor {
   const records = new Map<string, Readonly<{ requestHash: string; response: IdempotentResponse<unknown> }>>()
+
   const keyFor = (request: IdempotencyRequest) =>
     [request.principalScope, request.method, request.canonicalPath, request.key].join("\u0000")
 
   function replay(request: IdempotencyRequest) {
     const record = records.get(keyFor(request))
+
     if (record === undefined) {
       return undefined
     }
+
     if (record.requestHash !== request.requestHash) {
       throw new SubscriptionRepositoryError("idempotency_conflict", "different body for idempotency key", {
         reason: "idempotency_key_reused"
       })
     }
+
     return { replayed: true, response: record.response as IdempotentResponse<never> }
   }
 
   return {
     execute: async (request, operation) => {
       const existing = replay(request)
+
       if (existing !== undefined) {
         return existing
       }
+
       const response = await operation(repository)
       records.set(keyFor(request), { requestHash: request.requestHash, response })
+
       return { replayed: false, response }
     },
     executeWithPreflight: async (request, preflight, operation) => {
       const existing = replay(request)
+
       if (existing !== undefined) {
         return existing
       }
+
       const prepared = await preflight()
       const response = await operation(repository, prepared)
       records.set(keyFor(request), { requestHash: request.requestHash, response })
+
       return { replayed: false, response }
     }
   }
@@ -232,6 +265,7 @@ function createDurableMutationExecutor(repository: SubscriptionTransaction): Pre
 
 async function startApp(): Promise<string> {
   const repository = createDurableWebhookRepository()
+
   const handler = createLegislationApiHandler(queryService(), {
     apiBaseUrl: "https://api.example.test",
     subscriptionRepository: repository,
@@ -242,27 +276,33 @@ async function startApp(): Promise<string> {
       async (ciphertext) => ciphertext.slice("encrypted:".length)
     )
   })
+
   const server = createServer(async (request, response) => {
     await runWithRequestContext({ correlationId: "composed-webhook-test", identity: owner }, async () => {
       prepareApiResponse(response, request)
       const handled = await handler(request, response)
+
       if (!handled) {
         response.writeHead(404).end()
       }
     })
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
 async function request(baseUrl: string, path: string, init: RequestInit = {}): Promise<JsonResponse> {
   const response = await fetch(`${baseUrl}${path}`, init)
   const text = await response.text()
+
   return { body: text.length === 0 ? undefined : JSON.parse(text), headers: response.headers, status: response.status }
 }
 
@@ -270,23 +310,30 @@ function resourceBody(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("Expected an API resource envelope")
   }
+
   const data = (value as Record<string, unknown>).data
+
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     throw new Error("Expected API resource data")
   }
+
   return data as Record<string, unknown>
 }
 
 function webhookFrom(value: unknown): Readonly<{ id: string; revision: string }> {
   const data = resourceBody(value)
   const webhook = data.webhook ?? data
+
   if (typeof webhook !== "object" || webhook === null || Array.isArray(webhook)) {
     throw new Error("Expected a webhook resource")
   }
+
   const record = webhook as Record<string, unknown>
+
   if (typeof record.id !== "string" || typeof record.revision !== "string") {
     throw new Error("Expected webhook identity and revision")
   }
+
   return { id: record.id, revision: record.revision }
 }
 
@@ -294,9 +341,11 @@ function expectNoSecret(value: unknown): void {
   const serialized = JSON.stringify(value)
   expect(serialized).not.toContain("secretCiphertext")
   expect(serialized).not.toContain("encrypted:")
+
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("Expected an API envelope")
   }
+
   const data = (value as Record<string, unknown>).data
   const dataRecord = typeof data === "object" && data !== null && !Array.isArray(data) ? data : {}
   expect(dataRecord).not.toHaveProperty("secret")
@@ -322,11 +371,13 @@ describe("composed webhook routes", () => {
     })
 
     const createHeaders = { "content-type": "application/json", "idempotency-key": "webhook-create-key" }
+
     const created = await request(baseUrl, "/api/webhooks", {
       body: createBody,
       headers: createHeaders,
       method: "POST"
     })
+
     expect(created.status).toBe(201)
     expect(created.headers.get("etag")).toBeTruthy()
     const createdData = resourceBody(created.body)
@@ -343,6 +394,7 @@ describe("composed webhook routes", () => {
       headers: createHeaders,
       method: "POST"
     })
+
     expect(replay.status).toBe(201)
     expect(replay.body).toEqual(created.body)
 
@@ -362,16 +414,19 @@ describe("composed webhook routes", () => {
       headers: { "content-type": "application/json", "idempotency-key": "unicode-create-key" },
       method: "POST"
     })
+
     expect(unicodeCreate.status).toBe(201)
     const unicodeWebhook = webhookFrom(unicodeCreate.body)
     const unicodeDetail = await request(baseUrl, `/api/webhooks/${encodeURIComponent(unicodeWebhook.id)}`)
     expect(unicodeDetail.status).toBe(200)
     expect(resourceBody(unicodeDetail.body).name).toBe("😀".repeat(120))
+
     const unicodeTooLong = await request(baseUrl, "/api/webhooks", {
       body: JSON.stringify({ eventTypes: [], name: "😀".repeat(121), url: "https://8.8.8.8/too-long" }),
       headers: { "content-type": "application/json", "idempotency-key": "unicode-too-long-key" },
       method: "POST"
     })
+
     expect(unicodeTooLong.status).toBe(400)
 
     for (const [id, key] of [
@@ -383,6 +438,7 @@ describe("composed webhook routes", () => {
         headers: { "content-type": "application/merge-patch+json", "idempotency-key": key },
         method: "PATCH"
       })
+
       expect(opaqueId.status).toBe(412)
     }
 
@@ -394,14 +450,17 @@ describe("composed webhook routes", () => {
 
   it("covers every composed mutation route with durable replay, preconditions, and secret-safe envelopes", async () => {
     const baseUrl = await startApp()
+
     const create = await request(baseUrl, "/api/webhooks", {
       body: createBody,
       headers: { "content-type": "application/json", "idempotency-key": "mutation-create-key" },
       method: "POST"
     })
+
     const firstWebhook = webhookFrom(create.body)
     const path = `/api/webhooks/${encodeURIComponent(firstWebhook.id)}`
     const patchBody = JSON.stringify({ name: "Updated pipeline" })
+
     const patchHeaders = {
       "content-type": "application/merge-patch+json",
       "idempotency-key": "mutation-patch-key"
@@ -416,6 +475,7 @@ describe("composed webhook routes", () => {
       headers: { ...patchHeaders, "if-match": "stale-revision" },
       method: "PATCH"
     })
+
     expect(staleIfMatch.status).toBe(412)
 
     const overlongPatch = await request(baseUrl, path, {
@@ -423,6 +483,7 @@ describe("composed webhook routes", () => {
       headers: { ...patchHeaders, "if-match": firstWebhook.revision, "idempotency-key": "overlong-patch-key" },
       method: "PATCH"
     })
+
     expect(overlongPatch.status).toBe(400)
 
     const patched = await request(baseUrl, path, {
@@ -430,24 +491,29 @@ describe("composed webhook routes", () => {
       headers: { ...patchHeaders, "if-match": firstWebhook.revision },
       method: "PATCH"
     })
+
     expect(patched.status).toBe(200)
     expectNoSecret(patched.body)
     const patchedWebhook = webhookFrom(patched.body)
+
     const patchReplay = await request(baseUrl, path, {
       body: patchBody,
       headers: { ...patchHeaders, "if-match": firstWebhook.revision },
       method: "PATCH"
     })
+
     expect(patchReplay.status).toBe(200)
     expect(patchReplay.body).toEqual(patched.body)
 
     const rotatePath = `${path}/rotate-secret`
     const rotateHeaders = { "content-type": "application/json", "idempotency-key": "mutation-rotate-key" }
+
     const rotateMissingIfMatch = await request(baseUrl, rotatePath, {
       body: "{}",
       headers: rotateHeaders,
       method: "POST"
     })
+
     expect(rotateMissingIfMatch.status).toBe(412)
 
     const rotated = await request(baseUrl, rotatePath, {
@@ -455,35 +521,42 @@ describe("composed webhook routes", () => {
       headers: { ...rotateHeaders, "if-match": patchedWebhook.revision },
       method: "POST"
     })
+
     expect(rotated.status).toBe(200)
     const rotatedData = resourceBody(rotated.body)
     expect(rotatedData).toHaveProperty("keyId")
     expect(rotatedData).toHaveProperty("secret")
     expect(rotatedData).not.toHaveProperty("secretCiphertext")
     const rotatedWebhook = webhookFrom(rotated.body)
+
     const rotateReplay = await request(baseUrl, rotatePath, {
       body: JSON.stringify({ overlapSeconds: 0 }),
       headers: { ...rotateHeaders, "if-match": patchedWebhook.revision },
       method: "POST"
     })
+
     expect(rotateReplay.status).toBe(200)
     expect(rotateReplay.body).toEqual(rotated.body)
 
     const verifyPath = `${path}/verify`
     const verifyHeaders = { "content-type": "application/json", "idempotency-key": "mutation-verify-key" }
+
     const verify = await request(baseUrl, verifyPath, {
       body: "{}",
       headers: { ...verifyHeaders, "if-match": rotatedWebhook.revision },
       method: "POST"
     })
+
     expect(verify.status).toBe(200)
     expectNoSecret(verify.body)
     expect(webhookFrom(verify.body)).toMatchObject({ id: firstWebhook.id })
+
     const verifyReplay = await request(baseUrl, verifyPath, {
       body: "{}",
       headers: { ...verifyHeaders, "if-match": rotatedWebhook.revision },
       method: "POST"
     })
+
     expect(verifyReplay.status).toBe(200)
     expect(verifyReplay.body).toEqual(verify.body)
 
@@ -496,10 +569,12 @@ describe("composed webhook routes", () => {
     const deletedData = resourceBody(deleted.body)
     expect(deletedData).toMatchObject({ id: firstWebhook.id })
     expect(typeof deletedData.finalRevision).toBe("string")
+
     const deleteReplay = await request(baseUrl, deletePath, {
       headers: { ...deleteHeaders, "if-match": "later-revision" },
       method: "DELETE"
     })
+
     expect(deleteReplay.status).toBe(200)
     expect(deleteReplay.body).toEqual(deleted.body)
 

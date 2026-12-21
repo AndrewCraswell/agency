@@ -16,7 +16,9 @@ const pending = {
   ocrCompletedAt: null,
   ocrPageCount: null
 }
+
 const hash = "a".repeat(64)
+
 const keep = {
   ...pending,
   id: "old",
@@ -24,6 +26,7 @@ const keep = {
   processingStatus: "processed",
   contentHash: hash
 }
+
 it("plans within bill and collection boundaries", () => {
   const result = planUntouchedDocumentAliases([
     pending,
@@ -31,11 +34,13 @@ it("plans within bill and collection boundaries", () => {
     { ...pending, id: "other", billId: "other" },
     { ...pending, id: "amendment", classification: "amendment" }
   ])
+
   expect(result.candidates).toEqual([
     { billId: keep.billId, keepId: "old", removeId: "new", sourceUrl: keep.sourceUrl }
   ])
   expect(result.held).toEqual([])
 })
+
 it("holds processed copies, attempted copies and ambiguous groups", () => {
   for (const rows of [
     [keep, { ...pending, processingStatus: "processed" }],
@@ -48,6 +53,7 @@ it("holds processed copies, attempted copies and ambiguous groups", () => {
     expect(result.held).toHaveLength(1)
   }
 })
+
 it("does not alias unsupported URLs or identical source URLs", () => {
   expect(
     planUntouchedDocumentAliases([
@@ -57,9 +63,11 @@ it("does not alias unsupported URLs or identical source URLs", () => {
   ).toEqual([])
   expect(planUntouchedDocumentAliases([{ ...keep, sourceUrl: pending.sourceUrl }, pending]).held).toHaveLength(1)
 })
+
 it("accepts only freshly verified untouched transport aliases", () => {
   expect(() => assertUntouchedDocumentAlias(keep, pending, hash)).not.toThrow()
 })
+
 it.each([
   { id: "old" },
   { billId: "other" },
@@ -79,6 +87,7 @@ it.each([
 ])("rejects unsafe removal: %j", (change) => {
   expect(() => assertUntouchedDocumentAlias(keep, { ...pending, ...change }, hash)).toThrow()
 })
+
 it("rejects changed bytes or unprocessed targets", () => {
   expect(() => assertUntouchedDocumentAlias(keep, pending, "b".repeat(64))).toThrow()
   expect(() => assertUntouchedDocumentAlias({ ...keep, processingStatus: "pending" }, pending, hash)).toThrow()

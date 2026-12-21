@@ -29,6 +29,7 @@ import {
 const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector"
 })
+
 const xid8 = customType<{ data: string }>({ dataType: () => "xid8" })
 
 /** Source-declared only; missing keys remain unknown rather than copied from a participant or venue label. */
@@ -60,6 +61,7 @@ export const organizationMembershipEndReason = legislationSchema.enum(
   "organization_membership_end_reason",
   organizationMembershipEndReasons
 )
+
 export type { OrganizationMembershipEndReason }
 
 export const jurisdictions = legislationSchema.table(
@@ -2856,6 +2858,7 @@ export const legalPassagePreparations = legislationSchema.table(
     check("legal_passage_preparations_lease_check", sql`(${t.leaseToken} is null)=(${t.leaseExpiresAt} is null)`)
   ]
 )
+
 export const legalPassagePreparationItems = legislationSchema.table(
   "legal_passage_preparation_items",
   {

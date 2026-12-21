@@ -76,10 +76,12 @@ export async function repairOcrDocumentPageRanges(
 
   for (const documentId of documentIds) {
     const snapshot = await loadRepairSnapshot(database, documentId)
+
     if (hasCompletePageRanges(snapshot.sections, snapshot.ocrPageCount)) {
       alreadyComplete += 1
       continue
     }
+
     if (!hasEmptyPageRanges(snapshot.sections)) {
       throw new OcrPageRangeRepairError(documentId, "existing section page ranges are partially populated")
     }
@@ -90,11 +92,13 @@ export async function repairOcrDocumentPageRanges(
     const ranges = await createOcrPageRangeRepairPlan(snapshot, sourceBytes, ocrResult)
 
     const outcome = await applyPageRangesIfUnchanged(database, snapshot, ranges)
+
     if (outcome === "already-complete") {
       alreadyComplete += 1
     } else {
       repaired += 1
     }
+
     pages += snapshot.ocrPageCount
   }
 
@@ -107,12 +111,15 @@ export async function createOcrPageRangeRepairPlan(
   ocrResult: OcrResult
 ): Promise<ReadonlyMap<string, DocumentSectionPageRange>> {
   const sourceHash = createHash("sha256").update(sourceBytes).digest("hex")
+
   if (sourceHash !== snapshot.contentHash) {
     throw new OcrPageRangeRepairError(snapshot.id, "retained artifact SHA-256 does not match content_hash")
   }
+
   if (ocrResult.pageCount === undefined || ocrResult.pageCount !== snapshot.ocrPageCount) {
     throw new OcrPageRangeRepairError(snapshot.id, "provider page count does not match stored OCR page count")
   }
+
   if (ocrResult.pages === undefined || ocrResult.pages.length !== ocrResult.pageCount) {
     throw new OcrPageRangeRepairError(
       snapshot.id,
@@ -123,15 +130,19 @@ export async function createOcrPageRangeRepairPlan(
   }
 
   const extraction = await extractDocument(snapshot.id, new TextEncoder().encode(ocrResult.text), "text/plain")
+
   if (extraction.text !== snapshot.text) {
     throw new OcrPageRangeRepairError(snapshot.id, "normalized OCR text changed")
   }
+
   assertSectionsUnchanged(snapshot.id, snapshot.sections, extraction.sections)
 
   const ranges = mapOcrPagesToDocumentSections(ocrResult.text, extraction.text, extraction.sections, ocrResult.pages)
+
   if (ranges.size !== snapshot.sections.length) {
     throw new OcrPageRangeRepairError(snapshot.id, "not every persisted section received an exact page range")
   }
+
   return ranges
 }
 
@@ -139,13 +150,17 @@ function validateExplicitDocumentIds(documentIds: readonly string[]): string[] {
   if (documentIds.length === 0 || documentIds.length > MAXIMUM_EXPLICIT_REPAIR_DOCUMENTS) {
     throw new RangeError(`OCR page-range repair requires 1 through ${MAXIMUM_EXPLICIT_REPAIR_DOCUMENTS} document IDs`)
   }
+
   const normalized = documentIds.map((id) => id.trim())
+
   if (normalized.some((id) => id.length === 0 || id.length > 500)) {
     throw new RangeError("OCR page-range repair document IDs must contain 1 through 500 characters")
   }
+
   if (new Set(normalized).size !== normalized.length) {
     throw new RangeError("OCR page-range repair document IDs must be unique")
   }
+
   return normalized
 }
 
@@ -170,15 +185,19 @@ async function loadRepairSnapshot(
     .from(billDocuments)
     .where(eq(billDocuments.id, documentId))
     .limit(1)
+
   if (document === undefined) {
     throw new OcrPageRangeRepairError(documentId, "document does not exist")
   }
+
   assertRepairableDocument(documentId, document)
 
   const sections = await selectRepairSections(database, documentId)
+
   if (sections.length === 0) {
     throw new OcrPageRangeRepairError(documentId, "document has no persisted sections")
   }
+
   return { ...document, sections }
 }
 
@@ -209,6 +228,7 @@ function assertRepairableDocument(
   if (document.processingStatus !== "processed" || document.ocrStatus !== "processed") {
     throw new OcrPageRangeRepairError(documentId, "document is not in processed OCR state")
   }
+
   if (
     document.blobPath === null ||
     document.contentHash === null ||
@@ -259,8 +279,10 @@ function assertSectionsUnchanged(
   if (persisted.length !== extracted.length) {
     throw new OcrPageRangeRepairError(documentId, "deterministic section count changed")
   }
+
   for (const [index, section] of persisted.entries()) {
     const candidate = extracted[index]
+
     if (
       candidate === undefined ||
       section.id !== candidate.id ||
@@ -301,6 +323,7 @@ async function applyPageRangesIfUnchanged(
       .where(eq(billDocuments.id, snapshot.id))
       .limit(1)
       .for("update")
+
     if (currentDocument === undefined) {
       throw new OcrPageRangeRepairError(snapshot.id, "document changed while OCR was running")
     }
@@ -323,16 +346,20 @@ async function applyPageRangesIfUnchanged(
       .where(eq(documentSections.documentId, snapshot.id))
       .orderBy(asc(documentSections.ordinal), asc(documentSections.id))
       .for("update")
+
     const guardedState = validateOcrPageRangeRepairConcurrencyGuard(snapshot, currentDocument, currentSections, ranges)
+
     if (guardedState === "already-complete") {
       return guardedState
     }
 
     for (const section of currentSections) {
       const range = ranges.get(section.id)
+
       if (range === undefined) {
         throw new OcrPageRangeRepairError(snapshot.id, `section ${section.id} has no planned page range`)
       }
+
       const updated = await transaction
         .update(documentSections)
         .set({ pageEnd: range.pageEnd, pageStart: range.pageStart })
@@ -348,10 +375,12 @@ async function applyPageRangesIfUnchanged(
           )
         )
         .returning({ id: documentSections.id })
+
       if (updated.length !== 1) {
         throw new OcrPageRangeRepairError(snapshot.id, `section ${section.id} failed its concurrency guard`)
       }
     }
+
     return "repaired"
   })
 }
@@ -377,12 +406,15 @@ export function validateOcrPageRangeRepairConcurrencyGuard(
   if (!sameDocumentSnapshot(snapshot, currentDocument)) {
     throw new OcrPageRangeRepairError(snapshot.id, "document changed while OCR was running")
   }
+
   if (sameSectionSnapshots(snapshot.sections, currentSections)) {
     return "ready"
   }
+
   if (hasPlannedPageRanges(currentSections, ranges)) {
     return "already-complete"
   }
+
   throw new OcrPageRangeRepairError(snapshot.id, "sections changed while OCR was running")
 }
 
@@ -425,6 +457,7 @@ function sameSectionSnapshots(
     expected.length === actual.length &&
     expected.every((section, index) => {
       const candidate = actual[index]
+
       return (
         candidate !== undefined &&
         section.id === candidate.id &&
@@ -482,6 +515,7 @@ function hasPlannedPageRanges(
     sections.length === ranges.size &&
     sections.every((section) => {
       const range = ranges.get(section.id)
+
       return range !== undefined && section.pageStart === range.pageStart && section.pageEnd === range.pageEnd
     })
   )

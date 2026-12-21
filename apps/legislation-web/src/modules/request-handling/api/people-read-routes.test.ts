@@ -17,12 +17,15 @@ async function startServer(service: PeopleReadApi) {
     apiHandler: createPeopleReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -81,6 +84,7 @@ describe("people read API handler", () => {
         truncated: false
       })
     })
+
     const response = await fetch(`${baseUrl}/api/people`)
 
     expect(response.status).toBe(200)
@@ -105,14 +109,18 @@ describe("people read API handler", () => {
 
   it("returns the documented canonical page and forwards all filters", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listPeople: async (input) => {
         received = input
+
         return { items: [person()], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/people?q=Alex&jurisdictionId=jurisdiction%3Aus&organizationId=organization%3Aus%3Ahouse%3Arules&party=Independent&isActive=true&sort=updated-desc&limit=1"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "people-page" } })
 
     expect(response.status).toBe(200)
@@ -146,18 +154,22 @@ describe("people read API handler", () => {
 
   it("accepts only the exact GET route and its bounded documented query values", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listPeople: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
+
     const acceptedQuery = "a".repeat(500)
     const accepted = await fetch(`${baseUrl}/api/people?q=${acceptedQuery}`)
     expect(accepted.status).toBe(200)
     expect(received).toMatchObject({ limit: 20, q: acceptedQuery })
 
     const oversizedQuery = "a".repeat(501)
+
     const [extraPath, wrongMethod, unsupported, duplicate, invalidBoolean, invalidSort, oversized, limit] =
       await Promise.all([
         fetch(`${baseUrl}/api/people/extra`),

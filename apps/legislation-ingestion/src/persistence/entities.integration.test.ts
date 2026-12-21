@@ -13,9 +13,11 @@ import { replaceEntitySnapshot } from "./entities.js"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
 const describePostgres = databaseUrl === undefined ? describe.skip : describe
+
 const migrationsFolder = fileURLToPath(
   new URL("./migrations/", import.meta.resolve("@repo/legislation-core/database/migrate"))
 )
+
 const jurisdictionId = "jurisdiction:entity-refresh"
 const personId = "person:openstates:entity-refresh"
 const organizationId = "organization:openstates:entity-refresh"
@@ -30,6 +32,7 @@ if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation
 describePostgres.sequential("replaceEntitySnapshot", () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
+
   const membershipsForTenure = async (organizationId: string) =>
     await database
       .select()
@@ -62,6 +65,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
   it("preserves held organizations and memberships during partial observations and rolls back ended-history conflicts", async () => {
     const initial = snapshot({ complete: true, role: "member" })
     await replaceEntitySnapshot(database, jurisdictionId, initial)
+
     const observation = {
       ...initial,
       people: [],
@@ -72,11 +76,13 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
       })),
       memberships: []
     }
+
     const options = {
       organizationObservationOnly: true,
       replacePeople: false,
       organizationSourceProvider: "openstates"
     }
+
     await replaceEntitySnapshot(database, jurisdictionId, { ...observation, organizations: [] }, options)
     expect(
       (await database.select().from(schema.organizations).where(eq(schema.organizations.id, organizationId)))[0]
@@ -130,6 +136,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
       personAliases: [],
       personAliasPersonIds: []
     }
+
     const apply = (date: string, revision = "source-revision") =>
       replaceEntitySnapshot(database, jurisdictionId, empty, {
         replacePeople: false,
@@ -142,16 +149,19 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
           cursor: { retrievedAt: date, revision, complete: false }
         }
       })
+
     await apply("2026-09-15T00:00:00Z")
     await Promise.all([apply("2026-09-15T00:00:00Z"), apply("2026-09-15T00:00:00Z")])
     await expect(apply("2026-09-14T00:00:00Z")).rejects.toThrow("older than the checkpoint")
     await expect(apply("2026-09-15T00:00:00Z", "conflicting-revision")).rejects.toThrow("conflicts at the same")
     await expect(apply("not-a-date")).rejects.toThrow(/Invalid/)
     await apply("2026-09-16T00:00:00Z", "new-revision")
+
     const row = await database
       .select()
       .from(schema.syncCheckpoints)
       .where(eq(schema.syncCheckpoints.stream, "ordering-test"))
+
     expect(row[0]?.cursor).toEqual({ retrievedAt: "2026-09-16T00:00:00Z", revision: "new-revision", complete: false })
   })
 
@@ -201,6 +211,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         name: state.toUpperCase(),
         subdivisionCode: state.toUpperCase()
       })
+
       const current = ["lower", "upper"].flatMap((type) =>
         Array.from(
           { length: type === "lower" ? profile.districts.lower.length : profile.districts.upper.length },
@@ -220,6 +231,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
           })
         )
       )
+
       current.push({
         path: `data/${state}/committees/import.yml`,
         content: JSON.stringify({
@@ -231,6 +243,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
           members: []
         })
       })
+
       const retired = [
         {
           path: `data/${state}/retired/import.yml`,
@@ -248,33 +261,41 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
           })
         }
       ]
+
       const observedAt = new Date("2026-09-14T00:00:00Z")
       expect((await importPeopleRepository(database, state, current, retired, observedAt)).status).toBe("imported")
+
       const readTerms = () =>
         database
           .select()
           .from(schema.legislativeTerms)
           .where(eq(schema.legislativeTerms.jurisdictionId, `jurisdiction:${state}`))
           .orderBy(schema.legislativeTerms.id)
+
       const readCheckpoint = () =>
         database.query.syncCheckpoints.findFirst({
           where: eq(schema.syncCheckpoints.stream, `${state}-people-history`)
         })
+
       const first = await readTerms()
       expect(first).toHaveLength(expectedCount)
+
       for (const term of [first[0]!, first.at(-1)!]) {
         expect(term.jurisdictionId).toBe(`jurisdiction:${state}`)
         expect(["Senator", "Representative"]).toContain(term.officeTitle)
       }
+
       expect(first.filter((term) => term.startDate === null)).toHaveLength(expectedCount)
       expect(first.filter((term) => term.endDate === "2010-01-01" && term.isActive === false)).toHaveLength(1)
       expect((await readCheckpoint())?.cursor).toMatchObject({ complete: true, retrievedAt: observedAt.toISOString() })
       await importPeopleRepository(database, state, current, retired, observedAt)
       expect((await readTerms()).map((term) => term.id)).toEqual(first.map((term) => term.id))
       const stored = await readTerms()
+
       const quarantinedPerson = await database.query.people.findFirst({
         where: eq(schema.people.sourceId, `ocd-person/import-${state}-lower-0`)
       })
+
       const retainedHistoryId = `${quarantinedPerson?.id}:term:retained-history`
       await database.insert(schema.legislativeTerms).values({
         chamber: "lower",
@@ -287,6 +308,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         sourceProvider: "openstates",
         startDate: "2019-01-01"
       })
+
       const malformed = {
         ...current[0]!,
         content: current[0]!.content.replace(
@@ -294,6 +316,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
           '"roles":[{"type":"upper","jurisdiction":"bad","end_date":"not-a-date"},'
         )
       }
+
       expect(
         (
           await importPeopleRepository(
@@ -327,6 +350,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
   it("imports a complete directory exceeding one statement's bind parameter budget", async () => {
     const input = snapshot({ complete: true, role: "member" })
     const member = input.memberships[0]!
+
     const largeSnapshot = {
       ...input,
       memberships: Array.from({ length: 4_000 }, (_, index) => ({
@@ -335,6 +359,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         sourceId: `large:${index}`
       }))
     }
+
     await replaceEntitySnapshot(database, jurisdictionId, largeSnapshot)
     const rows = await membershipsForTenure(organizationId)
     expect(rows.filter((row) => row.sourceId?.startsWith("large:") && row.isActive)).toHaveLength(4_000)
@@ -372,6 +397,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     const inspection = await repairOpenStatesMembershipObservations(database, {
       jurisdictionId: repairJurisdictionId
     })
+
     expect(inspection).toMatchObject({ repaired: 0, status: "inspected" })
     expect(inspection.candidates).toEqual([
       expect.objectContaining({ detectedStartDate: "2026-09-17", lastObservedDate: "2026-09-17" })
@@ -387,6 +413,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
   it("imports a historical term range exceeding one statement's bind parameter budget", async () => {
     const input = snapshot({ complete: true, role: "member" })
     const term = input.terms[0]!
+
     const largeSnapshot = {
       ...input,
       terms: Array.from({ length: 4_001 }, (_, index) => ({
@@ -401,15 +428,18 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         startDate: "2023-01-03"
       }))
     }
+
     // Prove this fixture exercises the PostgreSQL limit, not only a batch boundary.
     expect(database.insert(schema.legislativeTerms).values(largeSnapshot.terms).toSQL().params.length).toBeGreaterThan(
       65_535
     )
     await replaceEntitySnapshot(database, jurisdictionId, largeSnapshot)
+
     const rows = await database
       .select()
       .from(schema.legislativeTerms)
       .where(eq(schema.legislativeTerms.personId, personId))
+
     expect(rows.filter((row) => row.sourceId?.startsWith("large-term:") && row.isActive)).toHaveLength(4_001)
   }, 120_000)
 
@@ -419,6 +449,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
 
     const [person] = await database.select().from(schema.people).where(eq(schema.people.id, personId))
     const [term] = await database.select().from(schema.legislativeTerms).where(eq(schema.legislativeTerms.id, termId))
+
     const [membership] = await database
       .select()
       .from(schema.organizationMemberships)
@@ -455,10 +486,12 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
 
   it("preserves current organizations and memberships while checkpointing a historical snapshot", async () => {
     await replaceEntitySnapshot(database, jurisdictionId, snapshot({ complete: true, role: "chair" }))
+
     const [before] = await database
       .select()
       .from(schema.organizations)
       .where(eq(schema.organizations.id, organizationId))
+
     const sessionId = "session:entity-refresh:historical"
     await database.insert(schema.legislativeSessions).values({
       id: sessionId,
@@ -496,19 +529,25 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         checkpoint: { source: "govinfo", stream: "historical-test", cursor: { fingerprint: "saved" } }
       }
     )
+
     const [after] = await database
       .select()
       .from(schema.organizations)
       .where(eq(schema.organizations.id, organizationId))
+
     expect(after).toEqual(before)
+
     const [current] = await database
       .select()
       .from(schema.organizationMemberships)
       .where(eq(schema.organizationMemberships.id, membershipId))
+
     expect(current?.isActive).toBe(true)
+
     const checkpoint = await database.query.syncCheckpoints.findFirst({
       where: eq(schema.syncCheckpoints.stream, "historical-test")
     })
+
     expect(checkpoint?.cursor).toEqual({ fingerprint: "saved" })
   })
 
@@ -541,14 +580,17 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         preserveUnobservedOrganizations: true
       }
     )
+
     const [unobserved] = await database
       .select()
       .from(schema.organizations)
       .where(eq(schema.organizations.id, unobservedOrganizationId))
+
     const [observed] = await database
       .select()
       .from(schema.organizations)
       .where(eq(schema.organizations.id, organizationId))
+
     expect(unobserved?.isActive).toBe(true)
     expect(observed?.membershipRelationsComplete).toBe(true)
     expect(
@@ -594,6 +636,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
       value: "state-id",
       sourceProvider: "openstates"
     })
+
     const input = {
       ...base,
       personAliasPersonIds: [id],
@@ -611,13 +654,16 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
         }
       ]
     }
+
     await replaceEntitySnapshot(database, jurisdictionId, input)
     await replaceEntitySnapshot(database, jurisdictionId, input)
     const aliases = await database.select().from(schema.personAliases).where(eq(schema.personAliases.personId, id))
+
     const identifiers = await database
       .select()
       .from(schema.personExternalIdentifiers)
       .where(eq(schema.personExternalIdentifiers.personId, id))
+
     expect(aliases.map((alias) => alias.sourceIdentity).sort()).toEqual(["congress:alias", "openstates:alias"])
     expect(identifiers.map((identifier) => identifier.sourceIdentity).sort()).toEqual(["congress:id", "openstates:id"])
   })
@@ -727,10 +773,12 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
       termPersonIds: [congressPersonId],
       termSourceProvider: "congress"
     })
+
     const replayedTerms = await database
       .select()
       .from(schema.legislativeTerms)
       .where(eq(schema.legislativeTerms.personId, congressPersonId))
+
     expect(replayedTerms.map((term) => term.id).sort()).toEqual([currentTermId, nonCongressTermId].sort())
   })
 
@@ -739,6 +787,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
     const first = await membershipsForTenure(fixture.organizationId)
     const original = first[0]
+
     if (original === undefined) {
       throw new Error("Initial tenure membership was not persisted")
     }
@@ -764,9 +813,11 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     const fixture = tenureFixture("departure")
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
     const original = (await membershipsForTenure(fixture.organizationId))[0]
+
     if (original === undefined) {
       throw new Error("Initial tenure membership was not persisted")
     }
+
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, []))
 
     expect(await membershipsForTenure(fixture.organizationId)).toEqual([
@@ -802,6 +853,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     const fixture = tenureFixture("incomplete")
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
     const original = (await membershipsForTenure(fixture.organizationId))[0]
+
     if (original === undefined) {
       throw new Error("Initial tenure membership was not persisted")
     }
@@ -821,9 +873,11 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     const fixture = tenureFixture("rejoin")
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
     const original = (await membershipsForTenure(fixture.organizationId))[0]
+
     if (original === undefined) {
       throw new Error("Initial tenure membership was not persisted")
     }
+
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, []))
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
 
@@ -884,9 +938,11 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
       membershipSessionId: sessionId
     })
     const original = (await membershipsForTenure(fixture.organizationId))[0]
+
     if (original === undefined) {
       throw new Error("Initial Congress tenure was not persisted")
     }
+
     await database
       .update(schema.organizationMemberships)
       .set({ endedReason: "congress_ended", isActive: false })
@@ -913,6 +969,7 @@ describePostgres.sequential("replaceEntitySnapshot", () => {
     const fixture = tenureFixture("duplicate")
     await replaceEntitySnapshot(database, jurisdictionId, tenureSnapshot(fixture, [fixture.sourceMembershipId]))
     const original = (await membershipsForTenure(fixture.organizationId))[0]
+
     if (original === undefined) {
       throw new Error("Initial tenure membership was not persisted")
     }
@@ -941,6 +998,7 @@ interface TenureFixture {
 function tenureFixture(scope: string): TenureFixture {
   const organizationId = `organization:openstates:tenure-${scope}`
   const personId = `person:openstates:tenure-${scope}`
+
   return {
     organizationId,
     personId,
@@ -961,6 +1019,7 @@ function tenureSnapshot(
     sourceRetrievedAt: retrievedAt,
     sourceUrl: `https://legislature.example.test/${fixture.organizationId}`
   }
+
   return {
     memberships: membershipIds.map((id) => ({
       ...provenance,
@@ -1004,6 +1063,7 @@ function tenureSnapshot(
 
 function organizationOnlyTenureSnapshot(fixture: TenureFixture, membershipIds: readonly string[]) {
   const snapshot = tenureSnapshot(fixture, membershipIds)
+
   return {
     ...snapshot,
     people: [],
@@ -1013,6 +1073,7 @@ function organizationOnlyTenureSnapshot(fixture: TenureFixture, membershipIds: r
 
 function sessionTenureSnapshot(fixture: TenureFixture, sessionId: string, detectedAt?: string) {
   const snapshot = tenureSnapshot(fixture, detectedAt === undefined ? [] : [fixture.sourceMembershipId])
+
   return {
     ...snapshot,
     memberships: snapshot.memberships.map((membership) => ({
@@ -1036,6 +1097,7 @@ async function insertSession(database: LegislationDatabase, id: string, identifi
 function congressDetailSnapshot(personId: string, imageName: string) {
   const bioguideId = personId.slice("person:congress:".length)
   const sourceUrl = `https://api.congress.gov/member/${bioguideId}`
+
   const provenance = {
     provenanceComplete: true,
     sourceIsOfficial: true,
@@ -1043,6 +1105,7 @@ function congressDetailSnapshot(personId: string, imageName: string) {
     sourceRetrievedAt: retrievedAt,
     sourceUrl
   }
+
   return {
     memberships: [],
     organizations: [],
@@ -1085,6 +1148,7 @@ function congressDetailSnapshot(personId: string, imageName: string) {
 function congressTermSnapshot(personId: string, termId: string, sourceId: string) {
   const bioguideId = personId.slice("person:congress:".length)
   const sourceUrl = `https://api.congress.gov/member/${bioguideId}`
+
   const provenance = {
     provenanceComplete: true,
     sourceIsOfficial: true,
@@ -1092,6 +1156,7 @@ function congressTermSnapshot(personId: string, termId: string, sourceId: string
     sourceRetrievedAt: retrievedAt,
     sourceUrl
   }
+
   return {
     memberships: [],
     organizations: [],

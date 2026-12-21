@@ -17,13 +17,16 @@ export function createPdfExtractionLimiter(maximumConcurrency = 1): {
   async function acquire(): Promise<void> {
     if (active < maximumConcurrency) {
       active += 1
+
       return
     }
+
     await new Promise<void>((resolve) => waiters.push(resolve))
   }
 
   function release(): void {
     const next = waiters.shift()
+
     if (next === undefined) {
       active -= 1
     } else {
@@ -37,7 +40,9 @@ export function createPdfExtractionLimiter(maximumConcurrency = 1): {
       if (contentType.split(";", 1)[0]?.trim().toLowerCase() !== "application/pdf") {
         return await operation()
       }
+
       await acquire()
+
       try {
         return await operation()
       } finally {

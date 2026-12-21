@@ -23,6 +23,7 @@ export async function runCommitteeDirectoryBackfill(payload: unknown, runId: str
   const { congress } = committeeDirectoryBackfillPayload.parse(payload)
   const config = loadConfig()
   const { database, pool } = createDatabase(config.database)
+
   try {
     return requireSuccessfulSynchronizationResult(
       await executeGovInfoCommitteeSynchronization(

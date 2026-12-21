@@ -6,6 +6,7 @@ import { importPeopleRepository, preparePeopleRepositoryImport } from "./people-
 import { northCarolinaPeopleSource } from "./people-repository.js"
 
 const now = new Date("2026-09-14T00:00:00Z")
+
 const current = ["lower", "upper"].flatMap((type) =>
   Array.from({ length: type === "lower" ? 120 : 50 }, (_, i) => ({
     path: `data/nc/legislature/${type}-${i}.yml`,
@@ -22,6 +23,7 @@ const current = ["lower", "upper"].flatMap((type) =>
     })
   }))
 )
+
 current.push({
   path: "data/nc/committees/test.yml",
   content: JSON.stringify({
@@ -33,6 +35,7 @@ current.push({
     members: []
   })
 })
+
 const retired = [
   {
     path: "data/nc/retired/test.yml",
@@ -45,6 +48,7 @@ const retired = [
     })
   }
 ]
+
 describe("people history import", () => {
   it("retains legislative service from people now in other offices without importing those offices", () => {
     const former = [
@@ -65,6 +69,7 @@ describe("people history import", () => {
         })
       }
     ]
+
     const result = preparePeopleRepositoryImport(current, former, now)
     expect(result.counts).toEqual({ people: 171, terms: 171 })
     expect(result.snapshot?.people.find((person) => person.sourceId === "ocd-person/former-legislator")?.isActive).toBe(
@@ -91,6 +96,7 @@ describe("people history import", () => {
         })
       }
     ]
+
     const result = preparePeopleRepositoryImport(current, historical, now)
     expect(result.snapshot?.personExternalIdentifiers).toEqual(
       expect.arrayContaining([expect.objectContaining({ scheme: "openstates", value: "ocd-person/former-source-id" })])
@@ -130,6 +136,7 @@ describe("people history import", () => {
           }
         : file
     )
+
     const result = preparePeopleRepositoryImport(input, retired, now)
     const person = result.snapshot?.people.find((value) => value.sourceId === "ocd-person/lower-0")
     expect(result.status).toBe("partial")

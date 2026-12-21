@@ -34,9 +34,11 @@ export const clarificationInputSchema = z
     if (input.kind === "text") {
       return
     }
+
     if (new Set(input.options.map((option) => option.id)).size !== input.options.length) {
       context.addIssue({ code: "custom", path: ["options"], message: "Each option must have a unique ID." })
     }
+
     if (
       input.kind === "multiple" &&
       (input.minSelections > input.maxSelections || input.maxSelections > input.options.length)
@@ -72,29 +74,37 @@ export const clarificationResponseSchema = z.discriminatedUnion("status", [
 ])
 
 export type ClarificationInput = z.infer<typeof clarificationInputSchema>
+
 export type ClarificationRequest = z.infer<typeof clarificationRequestSchema>
+
 export type ClarificationResponse = z.infer<typeof clarificationResponseSchema>
 
 export function clarificationResponseSchemaFor(request: ClarificationRequest) {
   return clarificationResponseSchema.superRefine((response, context) => {
     if (request.state !== "pending") {
       context.addIssue({ code: "custom", message: "This question is no longer active." })
+
       return
     }
+
     if (response.requestId !== request.id || response.revision !== request.revision) {
       context.addIssue({ code: "custom", message: "This response does not match the active question." })
+
       return
     }
 
     const input = request.input
+
     if (response.status === "skipped") {
       if (!input.allowSkip) {
         context.addIssue({ code: "custom", message: "This question requires an answer." })
       }
+
       return
     }
 
     const hasText = response.text.length > 0
+
     if (input.kind === "text") {
       if (response.selectedIds.length > 0) {
         context.addIssue({
@@ -103,29 +113,38 @@ export function clarificationResponseSchemaFor(request: ClarificationRequest) {
           message: "This question accepts text, not option IDs."
         })
       }
+
       if (!hasText) {
         context.addIssue({ code: "custom", path: ["text"], message: "Enter an answer." })
       }
+
       return
     }
 
     const selectedIds = new Set(response.selectedIds)
+
     if (selectedIds.size !== response.selectedIds.length) {
       context.addIssue({ code: "custom", path: ["selectedIds"], message: "Select each option only once." })
     }
+
     const availableIds = new Set(input.options.map((option) => option.id))
+
     if (response.selectedIds.some((id) => !availableIds.has(id))) {
       context.addIssue({ code: "custom", path: ["selectedIds"], message: "Choose from the available options." })
     }
+
     if (hasText && !input.allowFreeText) {
       context.addIssue({ code: "custom", path: ["text"], message: "This question accepts only the available options." })
     }
+
     if (response.selectedIds.length === 0 && input.allowFreeText && hasText) {
       return
     }
+
     if (input.kind === "single" && response.selectedIds.length !== 1) {
       context.addIssue({ code: "custom", path: ["selectedIds"], message: "Choose one option." })
     }
+
     if (
       input.kind === "multiple" &&
       (response.selectedIds.length < input.minSelections || response.selectedIds.length > input.maxSelections)

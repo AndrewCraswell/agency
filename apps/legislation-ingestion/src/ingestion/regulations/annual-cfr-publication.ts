@@ -24,24 +24,31 @@ export async function publishAnnualCfrEdition(
     .max(200)
     .parse(input.generationIds)
     .sort()
+
   invariant(new Set(ids).size === ids.length, "annual_duplicate_generation")
   const leases: RegulatoryLease[] = []
+
   try {
     for (const id of ids) {
       leases.push(await claimRegulatoryLease(pool, id))
     }
+
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='60s'")
+
       const stored = await client.query<{ body: unknown }>(
         "SELECT body FROM legislation.legal_import_manifests WHERE id=$1",
         [input.manifestId]
       )
+
       const manifest = validateManifest(stored.rows[0]?.body)
       invariant(manifest.id === input.manifestId, "annual_manifest_identity_mismatch")
       const members = []
+
       for (const lease of leases) {
         const rows = await client.query(
           `SELECT g.*,e.id AS edition_id,e.code_id FROM legislation.legal_import_generations g
@@ -49,6 +56,7 @@ export async function publishAnnualCfrEdition(
           WHERE g.id=$1 AND g.lease_token=$2 AND g.fence=$3 AND g.lease_expires_at>clock_timestamp() FOR UPDATE OF g,e`,
           [lease.generationId, lease.token, lease.fence]
         )
+
         const row = z
           .object({
             id: z.string(),
@@ -64,6 +72,7 @@ export async function publishAnnualCfrEdition(
             rights_profile_id: z.string()
           })
           .parse(rows.rows[0])
+
         invariant(
           row.manifest_id === manifest.id &&
             row.artifact_hash === row.summary.inputHash &&
@@ -76,33 +85,41 @@ export async function publishAnnualCfrEdition(
         )
         await requireRights(client, row.rights_profile_id, "displayText")
         await requireRights(client, row.rights_profile_id, "localSearch")
+
         const count = await client.query<{ count: number }>(
           "SELECT count(*)::int AS count FROM legislation.legal_edition_provisions WHERE edition_id=$1",
           [row.edition_id]
         )
+
         invariant(count.rows[0]?.count === row.expected_records, "annual_volume_membership_incomplete")
         members.push(row)
       }
+
       const report = assessAnnualCfrEdition({
         manifest,
         year: input.year,
         title: input.title,
         members: members.map((row) => ({ generationId: row.id, unitKey: row.unit.key, summary: row.summary }))
       })
+
       invariant(report.isComplete && report.revisionDate, "annual_title_incomplete_or_date_conflict")
       const codeId = members[0]?.code_id
       invariant(codeId && members.every((row) => row.code_id === codeId), "annual_mixed_codes")
+
       const duplicates = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM (SELECT provision_id FROM legislation.legal_edition_provisions
         WHERE edition_id=ANY($1::uuid[]) GROUP BY provision_id HAVING count(*)>1) duplicates`,
         [members.map((row) => row.edition_id)]
       )
+
       invariant(duplicates.rows[0]?.count === 0, "annual_duplicate_provision_across_volumes")
+
       const inserted = await client.query(
         `INSERT INTO legislation.legal_annual_editions(id,manifest_id,code_id,package_year,revision_date,expected_volumes,coverage)
         VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING`,
         [report.id, manifest.id, codeId, report.year, report.revisionDate, report.expectedVolumes, report]
       )
+
       for (const volume of report.volumes) {
         const member = members.find((row) => row.id === volume.generationId)
         invariant(member, "annual_member_missing")
@@ -120,15 +137,19 @@ export async function publishAnnualCfrEdition(
           [member.edition_id]
         )
       }
+
       for (const lease of leases) {
         const updated = await client.query(
           `UPDATE legislation.legal_import_generations SET state='published'
           WHERE id=$1 AND lease_token=$2 AND fence=$3 AND lease_expires_at>clock_timestamp()`,
           [lease.generationId, lease.token, lease.fence]
         )
+
         invariant(updated.rowCount === 1, "lease_lost")
       }
+
       await client.query("COMMIT")
+
       return {
         annualEditionId: report.id,
         volumes: report.expectedVolumes,

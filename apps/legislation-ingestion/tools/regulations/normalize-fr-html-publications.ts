@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { z } from "zod"
 import { loadFrHtmlPublications } from "../../src/ingestion/regulations/fr-publication-files.js"
+
 const { values } = parseArgs({
   options: {
     metadata: { type: "string" },
@@ -13,7 +14,9 @@ const { values } = parseArgs({
     output: { type: "string" }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+
 const { metadata, date, publications, bytes, normalizerHash, quarantine, coverage } = await loadFrHtmlPublications({
   metadata: path(values.metadata),
   date: z.iso.date().parse(values.date),
@@ -21,6 +24,7 @@ const { metadata, date, publications, bytes, normalizerHash, quarantine, coverag
   pdf: path(values.pdf),
   validation: path(values.validation)
 })
+
 await writeFile(
   path(values.output),
   JSON.stringify(
@@ -40,6 +44,7 @@ await writeFile(
   ),
   { flag: "wx" }
 )
+
 process.stdout.write(
   JSON.stringify({
     publications: publications.length,

@@ -8,7 +8,9 @@ import { apiErrorResponse } from "../api/next/http"
 import { executeNextHttpApiHandler } from "../api/next/node-handler"
 
 type WorkosConfig = Extract<LegislationConfig["auth"], { mode: "workos" }>
+
 type Authenticator = ReturnType<typeof createWorkosAuthenticator>
+
 type AuthenticationApplication = Readonly<{
   config: Readonly<{ auth: LegislationConfig["auth"] }>
 }>
@@ -41,6 +43,7 @@ async function executeAuthenticatedRequest(
 ): Promise<Response> {
   const application = (dependencies.getApplication ?? getNextLegislationApplication)()
   const execute = dependencies.execute ?? executeNextHttpApiHandler
+
   if (application.config.auth.mode === "disabled") {
     return await execute(request, handler)
   }
@@ -51,12 +54,15 @@ async function executeAuthenticatedRequest(
       application.config.auth,
       dependencies.createAuthenticator
     )(request.headers.get("authorization") ?? undefined)
+
     const requestIdentity = { organizationId: identity.organizationId, userId: identity.userId }
+
     return await execute(request, handler, { requestContext: { identity: requestIdentity } })
   } catch (error) {
     if (!(error instanceof AuthenticationError)) {
       throw error
     }
+
     return authenticationFailure(request)
   }
 }
@@ -67,11 +73,14 @@ function authenticatorFor(
   factory: ((config: WorkosConfig) => Authenticator) | undefined
 ): Authenticator {
   const cached = authenticators.get(application)
+
   if (cached !== undefined) {
     return cached
   }
+
   const authenticator = (factory ?? createApiAuthenticator)(config)
   authenticators.set(application, authenticator)
+
   return authenticator
 }
 
@@ -87,6 +96,7 @@ function authenticationFailure(request: Request): Response {
     "cache-control": "private, no-store",
     "www-authenticate": 'Bearer realm="legislation", error="invalid_token"'
   })
+
   return apiErrorResponse(request, new LegislationError("unauthorized", "Bearer token is absent or invalid"), {
     headers
   })

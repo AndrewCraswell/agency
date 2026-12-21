@@ -9,7 +9,10 @@ export async function retryLockContention<T>(
     try {
       return await operation()
     } catch (error) {
-      if (attempt >= 2 || !(error instanceof Error) || !("code" in error) || error.code !== "55P03") throw error
+      if (attempt >= 2 || !(error instanceof Error) || !("code" in error) || error.code !== "55P03") {
+        throw error
+      }
+
       await wait(1000 * (attempt + 1))
     }
   }

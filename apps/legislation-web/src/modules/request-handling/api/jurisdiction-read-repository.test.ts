@@ -47,9 +47,11 @@ describe("jurisdiction detail repository", () => {
 
   it("returns the persisted row unchanged and distinguishes absence", async () => {
     let received: string | undefined
+
     const repository = new JurisdictionRepository({
       findJurisdiction: async (jurisdictionId) => {
         received = jurisdictionId
+
         return jurisdictionId === "jurisdiction:ca" ? jurisdiction() : undefined
       }
     })

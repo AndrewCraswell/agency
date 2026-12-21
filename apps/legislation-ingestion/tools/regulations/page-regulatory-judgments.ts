@@ -17,18 +17,23 @@ const { values } = parseArgs({
     limit: { type: "string" }
   }
 })
+
 async function load(value: unknown) {
   const path = resolve(z.string().min(1).parse(value))
   invariant((await stat(path)).size <= 32 * 1024 * 1024, "regulatory_review_page_input_limit")
+
   return JSON.parse(await readFile(path, "utf8"))
 }
+
 const packet = await load(values.packet)
 const output = resolve(z.string().min(1).parse(values.output))
+
 if (values.apply === undefined) {
   const page = extractRegulatoryJudgmentReviewPage(packet, {
     afterQueryId: values.after,
     limit: values.limit === undefined ? undefined : z.coerce.number().int().parse(values.limit)
   })
+
   await writeFile(output, `${JSON.stringify(page, null, 2)}\n`, { flag: "wx" })
   process.stdout.write(
     `${JSON.stringify({ queries: page.queries.length, nextAfterQueryId: page.nextAfterQueryId, exhausted: page.exhausted })}\n`

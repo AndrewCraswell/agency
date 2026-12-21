@@ -47,8 +47,10 @@ test("rejects malformed payloads and signatures without logging protected values
       type: "webhook-verification",
       webhookId
     })
+
     const malformed = await send(port, signedChallenge({ body }))
     assert.equal(malformed.statusCode, 400)
+
     const wrongWebhook = await send(
       port,
       signedChallenge({
@@ -60,11 +62,14 @@ test("rejects malformed payloads and signatures without logging protected values
         })
       })
     )
+
     assert.equal(wrongWebhook.statusCode, 400)
+
     const badSignature = await send(
       port,
       signedChallenge({ signature: "v1;kid=webhook-key:test;sig=" + "0".repeat(64) })
     )
+
     assert.equal(badSignature.statusCode, 401)
     const wrongKey = await send(port, signedChallenge({ signature: `v1;kid=other;sig=${"0".repeat(64)}` }))
     assert.equal(wrongKey.statusCode, 401)
@@ -98,11 +103,14 @@ function environment() {
 
 async function withReceiver(run) {
   const logs = []
+
   const receiver = createVerificationReceiver(configuration(environment()), {
     logger: (outcome) => logs.push(outcome),
     now: () => now
   })
+
   await new Promise((resolve) => receiver.listen(0, "127.0.0.1", resolve))
+
   try {
     const address = receiver.address()
     assert.notEqual(address, null)
@@ -129,9 +137,11 @@ function signedChallenge({
           webhookId
         })
       : body
+
   const signed =
     signature ??
     `v1;kid=${keyId};sig=${createHmac("sha256", secret).update(`${timestamp}.${requestBody}`).digest("hex")}`
+
   return {
     extraHeaders,
     headers: {
@@ -162,10 +172,13 @@ async function send(port, input) {
         )
       }
     )
+
     client.once("error", reject)
+
     for (const [name, value] of input.extraHeaders) {
       client.appendHeader(name, value)
     }
+
     client.end(input.body)
   })
 }

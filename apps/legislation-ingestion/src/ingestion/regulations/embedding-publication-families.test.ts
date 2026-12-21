@@ -8,7 +8,9 @@ import { frMetadataPageSchema } from "./fr-metadata-contract.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 ).results[0]
+
 invariant(fixture, "family_fixture_required")
+
 function row(id: number, rins: string[], dockets: string[], agency = 42) {
   return {
     documentId: `doc-${id}`,
@@ -25,6 +27,7 @@ function row(id: number, rins: string[], dockets: string[], agency = 42) {
     }
   }
 }
+
 it("coassigns transitive identifiers deterministically without merging canonical actions", () => {
   const input = [row(1, ["1234-AB01"], []), row(2, ["1234-AB01"], ["Docket A"]), row(3, [], ["Docket A"])]
   const result = groupRegulatoryEvaluationPublications(input)
@@ -37,21 +40,26 @@ it("coassigns transitive identifiers deterministically without merging canonical
     splitAssigned: false
   })
 })
+
 it("does not link same docket strings across different or unidentified agencies", () => {
   const a = row(1, [], ["1"])
   const b = row(2, [], ["1"], 99)
   const c = row(3, [], ["1"])
+
   const result = groupRegulatoryEvaluationPublications([
     a,
     b,
     { ...c, metadata: { ...c.metadata, agencies: [{ raw_name: "Fixture agency" }] } }
   ])
+
   expect(result.families).toHaveLength(3)
   expect(result.families.flatMap((f) => f.warnings)).toContain("docket_without_publisher_agency")
 })
+
 it("links explicit corrections and flags missing targets rather than declaring independence", () => {
   const a = row(1, [], [])
   const b = row(2, [], [])
+
   const result = groupRegulatoryEvaluationPublications([
     a,
     {
@@ -63,6 +71,7 @@ it("links explicit corrections and flags missing targets rather than declaring i
       }
     }
   ])
+
   expect(result.families).toHaveLength(1)
   expect(result.families[0]?.warnings).toContain("related_document_outside_inventory")
   expect(() => groupRegulatoryEvaluationPublications([a, a])).toThrow("duplicate_version")
@@ -70,9 +79,11 @@ it("links explicit corrections and flags missing targets rather than declaring i
 
 it("retains incomplete canonical publisher metadata as unresolved inventory", () => {
   const input = row(1, [], [])
+
   const result = groupRegulatoryEvaluationPublications([
     { ...input, metadata: { document_number: input.metadata.document_number } }
   ])
+
   expect(result.families[0]?.members).toEqual([
     { documentId: "doc-1", versionId: "1", documentNumber: input.metadata.document_number }
   ])
@@ -84,11 +95,13 @@ it("preserves colliding printed numbers and ignores unapproved original candidat
   const first = row(1, [], [])
   const second = row(2, [], [])
   const unrelated = row(3, ["1234-AB01"], [])
+
   const metadata = {
     document_number: "00-113",
     metadata_basis: "reviewed_fields",
     original_candidates: [unrelated.metadata]
   }
+
   const result = groupRegulatoryEvaluationPublications([{ ...first, metadata }, { ...second, metadata }, unrelated])
   expect(result.families).toHaveLength(2)
   const collision = result.families.find((family) => family.members.length === 2)

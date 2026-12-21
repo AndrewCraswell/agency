@@ -34,17 +34,23 @@ export function openStatesBillStatus(actions: readonly StatusAction[]) {
     const matched = Object.entries(lifecycleLabels).find(([classification]) =>
       action.classification?.includes(classification)
     )
+
     if (!matched) {
       continue
     }
+
     const [classification, label] = matched
+
     if (["passage", "failure", "veto-override-passage", "veto-override-failure"].includes(classification)) {
       if (action.chamber === "lower" || action.chamber === "upper") {
         return `${label} in ${action.chamber} chamber`
       }
+
       return `${label} in chamber`
     }
+
     return label
   }
+
   return undefined
 }

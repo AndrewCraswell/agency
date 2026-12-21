@@ -12,14 +12,17 @@ test("serializes staging deployments with refresh and checks persistent maintena
     new URL("../.github/workflows/legislation-staging-deployment.yml", import.meta.url),
     "utf8"
   )
+
   const refresh = await readFile(
     new URL("../.github/workflows/legislation-staging-database-refresh.yml", import.meta.url),
     "utf8"
   )
+
   for (const text of [workflow, refresh]) {
     assert.match(text, /group: legislation-staging-database-mutation/u)
     assert.match(text, /cancel-in-progress: false/u)
   }
+
   const guard = workflow.indexOf("node scripts/staging-maintenance-check.mjs")
   assert.ok(guard >= 0)
   assert.ok(guard < workflow.indexOf("- name: Deploy staging legislation-web"))
@@ -31,11 +34,13 @@ test("allows only an absent or explicitly false maintenance marker", () => {
   for (const variables of [{}, { LEGISLATION_STAGING_REFRESH_MAINTENANCE: "false" }]) {
     assert.doesNotThrow(() => assertStagingDeploymentAvailable({ data: { variables } }))
   }
+
   for (const marker of ["true", "", "FALSE", null, false, 0]) {
     assert.throws(() =>
       assertStagingDeploymentAvailable({ data: { variables: { LEGISLATION_STAGING_REFRESH_MAINTENANCE: marker } } })
     )
   }
+
   for (const payload of [
     null,
     {},

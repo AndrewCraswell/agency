@@ -4,6 +4,7 @@ type DocumentIdentity = { id: string; billId: string; sourceUrl: string; classif
 
 function transportIdentity(sourceUrl: string) {
   const url = URL.parse(sourceUrl)
+
   // Unsupported source metadata remains representable, but is never transport-aliased.
   return url && (url.protocol === "http:" || url.protocol === "https:") ? documentTransportUrl(url).href : sourceUrl
 }
@@ -12,11 +13,20 @@ function transportIdentity(sourceUrl: string) {
 export function findBillDocumentIdentity<T extends DocumentIdentity>(input: DocumentIdentity, existing: readonly T[]) {
   const scoped = existing.filter((document) => document.billId === input.billId)
   const exact = scoped.find((document) => document.id === input.id || document.sourceUrl === input.sourceUrl)
-  if (exact) return exact
+
+  if (exact) {
+    return exact
+  }
+
   const target = transportIdentity(input.sourceUrl)
+
   const aliases = scoped.filter(
     (document) => document.classification === input.classification && transportIdentity(document.sourceUrl) === target
   )
-  if (aliases.length > 1) throw new Error("Document transport identity is ambiguous; reconcile retained aliases first")
+
+  if (aliases.length > 1) {
+    throw new Error("Document transport identity is ambiguous; reconcile retained aliases first")
+  }
+
   return aliases[0]
 }

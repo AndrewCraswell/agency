@@ -7,6 +7,7 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
   return (input, init) => {
     const base = origin()
     let rawUrl: string
+
     if (typeof input === "string") {
       rawUrl = input
     } else if (input instanceof URL) {
@@ -14,11 +15,15 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
     } else {
       rawUrl = input.url
     }
+
     const destination = new URL(rawUrl, base)
+
     let headers = new Headers(
       init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined)
     )
+
     const sameOrigin = destination.origin === new URL(base).origin && !destination.username && !destination.password
+
     if (sameOrigin) {
       const parsed = sanitizeTelemetryHeaders(headers, report)
       headers = parsed.headers
@@ -26,6 +31,7 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
     } else {
       contextHeaders.forEach((name) => headers.delete(name))
     }
+
     return fetcher(input, { ...init, headers, ...(sameOrigin ? { redirect: "error" } : {}) })
   }
 }

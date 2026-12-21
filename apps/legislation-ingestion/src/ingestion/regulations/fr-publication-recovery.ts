@@ -2,12 +2,14 @@ import type pg from "pg"
 import { z } from "zod"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const frPublicationRecoveryInputSchema = z.strictObject({
   scopeKey: hashSchema,
   afterUnitKey: hashSchema.nullable().default(null),
   afterDocumentNumber: z.string().nullable().default(null),
   limit: z.int().min(1).max(25).default(10)
 })
+
 const candidateSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("rendition"),
@@ -30,6 +32,7 @@ const candidateSchema = z.discriminatedUnion("kind", [
 /** Lists a bounded, stable keyset of resumable FR child work without changing canonical state. */
 export async function planFrPublicationRecoveryPage(pool: pg.Pool, value: unknown) {
   const input = frPublicationRecoveryInputSchema.parse(value)
+
   const selected = await pool.query(
     `SELECT * FROM (
        SELECT 'rendition' kind,preparation.manifest_id,rendition.scope_key,rendition.unit_key,
@@ -48,6 +51,7 @@ export async function planFrPublicationRecoveryPage(pool: pg.Pool, value: unknow
      ORDER BY candidate.unit_key,candidate.document_number LIMIT $4`,
     [input.scopeKey, input.afterUnitKey, input.afterDocumentNumber, input.limit]
   )
+
   const items = selected.rows.map((row) =>
     candidateSchema.parse({
       kind: row.kind,
@@ -58,7 +62,9 @@ export async function planFrPublicationRecoveryPage(pool: pg.Pool, value: unknow
       updatedAt: new Date(row.updated_at).toISOString()
     })
   )
+
   const last = items.at(-1)
+
   return {
     items,
     selected: items.length,

@@ -30,6 +30,7 @@ const presentationPartSchema = z
   .refine((part) => part.id === part.data.blockId)
 
 type ReadyRecordProps = Readonly<{ block: Extract<PresentationBlock, { state: "ready" }> }>
+
 type ComposedRecordProps = Readonly<{
   part: unknown
   isRunning: boolean
@@ -47,6 +48,7 @@ function PresentationFailure({
   let message = "This content could not be displayed."
   let status = "Invalid reference"
   let StatusIcon = CircleX
+
   if (reason === "records") {
     title = "Record unavailable"
     message = "A selected record could not be loaded."
@@ -58,6 +60,7 @@ function PresentationFailure({
     status = "Interrupted"
     StatusIcon = TriangleAlert
   }
+
   return (
     <section className={cardStyles.fullCard} aria-label={title}>
       <div className={cardStyles.identity}>
@@ -113,14 +116,18 @@ function ReadyRecord({ block }: ReadyRecordProps) {
   const isGroup = element.type === "RecordGroup" || element.type === "CompactRecordGroup"
   const isCompact = element.type === "CompactRecordCard" || element.type === "CompactRecordGroup"
   const Card = isCompact ? CompactRecordCard : RecordCard
+
   function onOpenRecord(recordId: string) {
     const selectedReference = references.find((reference) => reference.recordId === recordId)
+
     if (!selectedReference) {
       return
     }
+
     stopScroll()
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const selection = selectedReference
+
     if (block.records.find((record) => record.id === recordId)?.kind === "meeting") {
       setMeetingSelection(selection)
     } else {
@@ -145,6 +152,7 @@ function ReadyRecord({ block }: ReadyRecordProps) {
             items={block.records.map((record, index) => {
               const reference = references[index]
               invariant(reference, "Validated record groups require a reference for each record")
+
               return { record, resultId: reference.resultId }
             })}
             onOpenRecord={onOpenRecord}
@@ -171,21 +179,28 @@ export function ComposedRecord({
   answerId = "inline-content"
 }: ComposedRecordProps) {
   const parsed = presentationPartSchema.safeParse(part)
+
   if (!parsed.success) {
     return <PresentationFailure />
   }
+
   const block = parsed.data.data
+
   if (block.state === "error") {
     return <PresentationFailure reason={block.reason} />
   }
+
   if (block.state === "pending") {
     if (!isRunning) {
       return <PresentationFailure reason="interrupted" />
     }
+
     return <RecordLoading />
   }
+
   const element = block.spec.elements[block.spec.root]
   invariant(element, "Validated presentations require a root")
+
   if (
     element.type === "RecordCard" ||
     element.type === "CompactRecordCard" ||
@@ -194,7 +209,9 @@ export function ComposedRecord({
   ) {
     return <ReadyRecord block={block} />
   }
+
   invariant(block.content, "Validated content presentations require resolved content")
+
   return (
     <InlinePresentation
       content={block.content}

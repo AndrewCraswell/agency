@@ -41,6 +41,7 @@ let searchResearchHandler: HttpApiHandler | undefined
 /** Handles search, document-diff, and research-answer routes. */
 export async function handleSearchResearchRequest(request: Request): Promise<Response> {
   searchResearchHandler ??= createSearchResearchHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, searchResearchHandler)
 }
 
@@ -48,14 +49,17 @@ export function createSearchResearchRequestHandler(
   dependencies: SearchResearchRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
 
 export function createSearchResearchHttpApiHandler(application: SearchResearchApplication): HttpApiHandler {
   const apiBaseUrl = requiredPublicApiBaseUrl(application)
+
   const options =
     application.config.passageSearch.enabled === true
       ? { apiBaseUrl, rankedPassageGeneration: application.config.passageSearch.rankingGeneration }
@@ -89,9 +93,11 @@ export function createSearchResearchHttpApiHandler(application: SearchResearchAp
 
 function createResearchAnswerApi(application: SearchResearchApplication, apiBaseUrl: string) {
   const retrievalClient = application.retrievalClient
+
   if (retrievalClient === undefined) {
     return createUnavailableResearchAnswerApi()
   }
+
   return createResearchAnswerService(
     createCanonicalResearchEvidenceRetriever(application.queryService, apiBaseUrl),
     createOpenRouterResearchAnswerGenerator(retrievalClient, application.config.model.researchAnswerModel)
@@ -100,9 +106,11 @@ function createResearchAnswerApi(application: SearchResearchApplication, apiBase
 
 function requiredPublicApiBaseUrl(application: SearchResearchApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -119,6 +127,7 @@ function rejectTrailingSlashApiPaths(handler: HttpApiHandler): HttpApiHandler {
 
 function isCivicSearchRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return (
     request.method === "POST" && (pathname === "/api/search/bills" || pathname === "/api/search/supporting-materials")
   )
@@ -146,11 +155,13 @@ function isResearchAnswerRoute(request: Readonly<{ method?: string; url?: string
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

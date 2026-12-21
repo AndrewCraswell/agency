@@ -47,6 +47,7 @@ let civicEntityHandler: HttpApiHandler | undefined
 /** Handles people and organization entity read routes. */
 export async function handleCivicEntityRequest(request: Request): Promise<Response> {
   civicEntityHandler ??= createCivicEntityHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, civicEntityHandler)
 }
 
@@ -54,8 +55,10 @@ export function createCivicEntityRequestHandler(
   dependencies: CivicEntityRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -151,9 +154,11 @@ export function createCivicEntityHttpApiHandler(application: CivicEntityApplicat
 
 function requiredPublicApiBaseUrl(application: CivicEntityApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -198,6 +203,7 @@ function isPersonMembershipsRoute(request: Readonly<{ method?: string; url?: str
 
 function isCivicScopedRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     ((segments.length === 6 &&
@@ -240,6 +246,7 @@ function matchesSegments(
   expected: readonly ("id" | string)[]
 ): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments.length === expected.length + 1 &&
@@ -259,11 +266,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

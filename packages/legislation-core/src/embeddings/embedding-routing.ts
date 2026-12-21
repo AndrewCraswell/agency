@@ -140,9 +140,11 @@ export type RegulatoryEmbeddingModel =
 /** Internal candidate lookup. Public search requests never select an embedding model. */
 export function regulatoryEmbeddingRouteForModel(model: RegulatoryEmbeddingModel): EmbeddingRoute {
   const product = REGULATORY_EMBEDDING_ROUTE_PRODUCTS.find((candidate) => EMBEDDING_ROUTES[candidate].model === model)
+
   if (!product) {
     throw new Error(`Unsupported regulatory embedding model: ${model}`)
   }
+
   return EMBEDDING_ROUTES[product]
 }
 
@@ -151,9 +153,11 @@ export function configuredRegulatoryEmbeddingRoute(model: string | undefined): E
   if (model === undefined || model.trim().length === 0) {
     return null
   }
+
   if (model !== "openai/text-embedding-3-small" && model !== "voyageai/voyage-4") {
     throw new Error(`Unsupported configured regulatory embedding model: ${model}`)
   }
+
   return regulatoryEmbeddingRouteForModel(model)
 }
 

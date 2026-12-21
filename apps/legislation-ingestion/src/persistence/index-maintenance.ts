@@ -18,12 +18,14 @@ const ACTIVE_INDEX_BUILD_QUERY = `
 
 export async function acquireIndexMaintenanceLock(client: pg.PoolClient): Promise<void> {
   const lockResult = await client.query<{ acquired: boolean }>(ACQUIRE_INDEX_MAINTENANCE_LOCK_QUERY)
+
   if (lockResult.rows[0]?.acquired !== true) {
     throw new Error("Another legislation index-maintenance operation owns the database maintenance lock")
   }
 
   try {
     const progressResult = await client.query<{ active: boolean }>(ACTIVE_INDEX_BUILD_QUERY)
+
     if (progressResult.rows[0]?.active === true) {
       throw new Error("Another PostgreSQL index build is active; index maintenance was not started")
     }

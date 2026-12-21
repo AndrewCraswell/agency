@@ -47,6 +47,7 @@ describe("canonical jurisdiction and session foundation", () => {
       sourceRetrievedAt: new Date("2026-08-24T12:00:00.000Z"),
       sourceUrl: "https://legislature.example.test/about"
     }
+
     expect(isJurisdictionFoundationComplete(complete)).toBe(true)
     expect(isJurisdictionFoundationComplete({ ...complete, isActive: null })).toBe(false)
     expect(isJurisdictionFoundationComplete({ ...complete, provenanceComplete: false })).toBe(false)
@@ -63,6 +64,7 @@ describe("canonical jurisdiction and session foundation", () => {
       sourceRetrievedAt: new Date("2026-08-24T12:00:00.000Z"),
       sourceUrl: "https://legislature.example.test/sessions/2025-2026"
     }
+
     expect(isSessionFoundationComplete(complete)).toBe(true)
     expect(isSessionFoundationComplete({ ...complete, classification: null })).toBe(false)
   })
@@ -77,6 +79,7 @@ describe("canonical jurisdiction and session foundation", () => {
     const raw: unknown = JSON.parse(
       await readFile(new URL("../../data/canonical-foundation/nc.json", import.meta.url), "utf8")
     )
+
     expect(Array.isArray(raw)).toBe(true)
     const records = (raw as unknown[]).map((record) => canonicalFoundationRecordSchema.parse(record))
     expect(records).toHaveLength(9)

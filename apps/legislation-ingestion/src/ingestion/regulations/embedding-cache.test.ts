@@ -8,22 +8,26 @@ import { z } from "zod"
 import { embedCachedRegulatoryInputs } from "./embedding-cache.js"
 
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), "regulatory-vector-cache-"))
   directories.push(directory)
   const route = EMBEDDING_ROUTES["document-section"]
   let calls = 0
+
   const client = new OpenRouterEmbeddingClient({
     apiKey: "fixture",
     route,
     fetch: async (_url, init) => {
       calls++
       const request = z.object({ input: z.array(z.string()) }).parse(JSON.parse(String(init?.body)))
+
       return Response.json({
         model: route.model,
         usage: { total_tokens: request.input.length },
@@ -34,8 +38,10 @@ async function fixture() {
       })
     }
   })
+
   return { directory, route, client, calls: () => calls }
 }
+
 describe("persistent diagnostic embedding reuse", () => {
   it("rejects a client configured for another model before persisting a vector", async () => {
     const setup = await fixture()
@@ -75,11 +81,13 @@ describe("persistent diagnostic embedding reuse", () => {
     expect(name).toBeDefined()
     const path = join(setup.directory, z.string().parse(name))
     const entry = JSON.parse(await readFile(path, "utf8"))
+
     if (field === "numeric-value") {
       entry.vector[0] = 0.125
     } else {
       entry[field] = field === "key" ? "0".repeat(64) : []
     }
+
     await writeFile(path, JSON.stringify(entry))
     await expect(embedCachedRegulatoryInputs(input)).rejects.toThrow(
       field === "key" ? "key_mismatch" : "checksum_mismatch"

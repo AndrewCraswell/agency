@@ -30,6 +30,7 @@ const MAX_LIMIT = 100
 const MAX_DETAIL_ACTIONS = 1_000
 
 export type AmendmentRecordType = "document" | "structured"
+
 export type AmendmentSort = "identifier-asc" | "submitted-desc" | "updated-desc"
 
 export type AmendmentReadInput = Readonly<{
@@ -90,6 +91,7 @@ export async function listAmendmentReads(
   const scope = amendmentReadCursorScope(input)
   const cursor = decodeAmendmentCursor(input.cursor, scope)
   const sort = scope.sort
+
   const [structuredRows, documentRows] = await Promise.all([
     amendmentRecordTypes(input).includes("structured") === false
       ? Promise.resolve([])
@@ -100,13 +102,16 @@ export async function listAmendmentReads(
       ? Promise.resolve([])
       : buildDocumentAmendmentListQuery(database, input, cursor, sort, limit)
   ])
+
   const merged = [
     ...structuredRows.map((row) => projectStructuredAmendment(row, apiBaseUrl)),
     ...documentRows.map((row) => projectDocumentAmendment(row.document, row.jurisdictionId, apiBaseUrl))
   ].toSorted((left, right) => compareAmendmentReadOrder(left, right, sort))
+
   const items = merged.slice(0, limit)
   const truncated = merged.length > limit
   const last = items.at(-1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeAmendmentCursor(amendmentKey(last, sort), scope) : undefined,
@@ -121,6 +126,7 @@ export async function getAmendmentRead(
 ): Promise<AmendmentDetail> {
   const id = requiredId(amendmentId, "amendmentId")
   const documentId = documentIdFromAmendmentId(id)
+
   if (documentId !== undefined) {
     const rows = await database
       .select({ document: billDocuments, jurisdictionId: bills.jurisdictionId })
@@ -128,12 +134,16 @@ export async function getAmendmentRead(
       .innerJoin(bills, eq(bills.id, billDocuments.billId))
       .where(and(eq(billDocuments.id, documentId), eq(billDocuments.classification, "amendment")))
       .limit(1)
+
     const row = rows[0]
+
     if (row === undefined) {
       throw new LegislationError("not_found", `Amendment ${id} was not found`)
     }
+
     const amendmentInput = documentAmendmentInput(row.document, row.jurisdictionId)
     const document = documentSummaryFromDocumentDetail(await getDocumentDetail(database, row.document.id), apiBaseUrl)
+
     return projectAmendmentDetail(
       { actions: [], amendment: amendmentInput, description: null, documents: [document], sponsors: [] },
       sourceProjectionContext(row.document, apiBaseUrl)
@@ -142,21 +152,26 @@ export async function getAmendmentRead(
 
   const rows = await database.select().from(amendments).where(eq(amendments.id, id)).limit(1)
   const amendment = rows[0]
+
   if (amendment === undefined) {
     throw new LegislationError("not_found", `Amendment ${id} was not found`)
   }
+
   const actions = await database
     .select()
     .from(amendmentActions)
     .where(eq(amendmentActions.amendmentId, id))
     .orderBy(asc(amendmentActions.ordinal), asc(amendmentActions.id))
     .limit(MAX_DETAIL_ACTIONS + 1)
+
   if (actions.length > MAX_DETAIL_ACTIONS) {
     throw incomplete("Amendment actions exceed the canonical persistence maximum")
   }
+
   const amendmentInput = structuredAmendmentInput(amendment)
   const summary = projectAmendmentSummary(amendmentInput, sourceProjectionContext(amendment, apiBaseUrl))
   const sponsor = await projectStructuredSponsor(database, amendment, summary, apiBaseUrl)
+
   return projectAmendmentDetail(
     {
       actions: actions.map((action) => projectStructuredAction(action, summary, apiBaseUrl)),
@@ -257,6 +272,7 @@ function structuredAfterCursor(cursor: AmendmentCursor | undefined, sort: Amendm
   if (cursor === undefined || cursor.recordType !== "structured") {
     return cursor === undefined ? undefined : structuredAfterOtherRecord(cursor, sort)
   }
+
   return afterKey(amendments.id, sortColumn(amendments, sort), cursor.sortValue, cursorRowId(cursor), sort)
 }
 
@@ -264,6 +280,7 @@ function documentAfterCursor(cursor: AmendmentCursor | undefined, sort: Amendmen
   if (cursor === undefined || cursor.recordType !== "document") {
     return cursor === undefined ? undefined : documentAfterOtherRecord(cursor, sort)
   }
+
   return afterKey(billDocuments.id, sortColumn(billDocuments, sort), cursor.sortValue, cursorRowId(cursor), sort)
 }
 
@@ -281,12 +298,15 @@ function documentAfterOtherRecord(cursor: AmendmentCursor, sort: AmendmentSort):
 
 function afterOtherRecord(column: SQLWrapper, value: string | null, sort: AmendmentSort, includeEqual: boolean): SQL {
   const afterValue = afterSortValue(column, value, sort)
+
   if (!includeEqual) {
     return afterValue
   }
+
   if (value === null) {
     return isNull(column) as SQL
   }
+
   return or(afterValue, eq(column, value)) as SQL
 }
 
@@ -300,6 +320,7 @@ function afterKey(
   if (value === null && sort === "submitted-desc") {
     return and(isNull(column), gt(id, cursorId)) as SQL
   }
+
   return or(afterSortValue(column, value, sort), and(eq(column, value as string), gt(id, cursorId))) as SQL
 }
 
@@ -308,11 +329,14 @@ function afterSortValue(column: SQLWrapper, value: string | null, sort: Amendmen
     if (value === null) {
       return sql`false`
     }
+
     return or(lt(column, value), isNull(column)) as SQL
   }
+
   if (value === null) {
     throw new LegislationError("invalid_request", "The cursor is not valid for this amendment ordering")
   }
+
   return sort === "updated-desc" ? (lt(column, value) as SQL) : (gt(column, value) as SQL)
 }
 
@@ -333,12 +357,15 @@ export function compareAmendmentReadOrder(
   sort: AmendmentSort
 ): number {
   const keyDifference = compareSortValue(amendmentSortValue(left, sort), amendmentSortValue(right, sort), sort)
+
   if (keyDifference !== 0) {
     return keyDifference
   }
+
   if (left.recordType !== right.recordType) {
     return left.recordType === "structured" ? -1 : 1
   }
+
   return left.id.localeCompare(right.id)
 }
 
@@ -346,18 +373,23 @@ function compareSortValue(left: string | null, right: string | null, sort: Amend
   if (left === right) {
     return 0
   }
+
   if (sort === "submitted-desc") {
     if (left === null) {
       return 1
     }
+
     if (right === null) {
       return -1
     }
+
     return right.localeCompare(left)
   }
+
   if (left === null || right === null) {
     throw incomplete("Amendment sort value is incomplete")
   }
+
   return sort === "updated-desc" ? right.localeCompare(left) : left.localeCompare(right)
 }
 
@@ -369,10 +401,13 @@ function cursorRowId(cursor: AmendmentCursor): string {
   if (cursor.recordType === "structured") {
     return cursor.id
   }
+
   const documentId = documentIdFromAmendmentId(cursor.id)
+
   if (documentId === undefined) {
     throw new LegislationError("invalid_request", "cursor is not valid for these amendment filters")
   }
+
   return documentId
 }
 
@@ -390,6 +425,7 @@ function amendmentSortValue(item: AmendmentSummary, sort: AmendmentSort): string
 export function amendmentReadCursorScope(input: AmendmentReadInput): AmendmentCursorScope {
   const recordTypes = amendmentRecordTypes(input)
   const statuses = amendmentStatuses(input)
+
   return {
     billId: input.billId ?? null,
     jurisdictionId: input.jurisdictionId ?? null,
@@ -423,11 +459,14 @@ function decodeAmendmentCursor(cursor: string | undefined, scope: AmendmentCurso
   if (cursor === undefined) {
     return undefined
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (!isAmendmentCursor(value) || JSON.stringify(value.scope) !== JSON.stringify(scope)) {
       throw new Error("invalid")
     }
+
     return value
   } catch {
     throw new LegislationError("invalid_request", "cursor is not valid for these amendment filters")
@@ -438,7 +477,9 @@ function isAmendmentCursor(value: unknown): value is AmendmentCursor {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
+
   const candidate = value as Record<string, unknown>
+
   return (
     typeof candidate.id === "string" &&
     candidate.id.length > 0 &&
@@ -453,7 +494,9 @@ function isCursorScope(value: unknown): value is AmendmentCursorScope {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
+
   const scope = value as Record<string, unknown>
+
   return (
     nullableString(scope.billId) &&
     nullableString(scope.jurisdictionId) &&
@@ -482,11 +525,13 @@ function nullableAmendmentRecordTypes(value: unknown): value is readonly Amendme
 
 function amendmentRecordTypes(input: AmendmentReadInput): readonly AmendmentRecordType[] {
   const values = input.recordTypes ?? (input.recordType === undefined ? ["structured", "document"] : [input.recordType])
+
   return [...new Set(values)].toSorted()
 }
 
 function amendmentStatuses(input: AmendmentReadInput): readonly string[] {
   const values = input.statuses ?? (input.status === undefined ? [] : [input.status])
+
   return [...new Set(values.map((value) => requiredText(value, "status")))].toSorted()
 }
 
@@ -501,6 +546,7 @@ function structuredAmendmentInput(amendment: typeof amendments.$inferSelect): Am
   if (!isStructuredAmendmentComplete(amendment)) {
     throw incomplete("Structured amendment has no canonical bill parent")
   }
+
   return {
     billId: amendment.billId,
     documentId: null,
@@ -561,6 +607,7 @@ function structuredTitle(amendment: typeof amendments.$inferSelect): string {
       return candidate
     }
   }
+
   throw incomplete("Structured amendment has no canonical title")
 }
 
@@ -573,14 +620,18 @@ async function projectStructuredSponsor(
   if (amendment.sponsorName === null) {
     return undefined
   }
+
   const personRows =
     amendment.sponsorPersonId === null
       ? []
       : await database.select().from(people).where(eq(people.id, amendment.sponsorPersonId)).limit(1)
+
   const person = personRows[0]
+
   if (amendment.sponsorPersonId !== null && person === undefined) {
     throw incomplete("Structured amendment sponsor person is missing")
   }
+
   return {
     classification: "author",
     isPrimary: true,
@@ -602,6 +653,7 @@ function projectAmendmentSponsorPerson(person: typeof people.$inferSelect, apiBa
   ) {
     throw incomplete("Structured amendment sponsor person canonical provenance is incomplete")
   }
+
   return projectPersonSummary(
     {
       familyName: person.familyName,
@@ -634,9 +686,11 @@ function projectStructuredAction(
   apiBaseUrl: string
 ): AmendmentAction {
   const date = action.actionDate ?? action.actionAt?.toISOString().slice(0, 10)
+
   if (date === undefined) {
     throw incomplete("Amendment action has no canonical date")
   }
+
   return {
     amendmentId: amendment.id,
     canonicalUrl: `${amendment.canonicalUrl}#actions/${encodeURIComponent(action.id)}`,
@@ -666,6 +720,7 @@ export function amendmentActionSourceUrl(sourceUrl: string | null): string {
   if (sourceUrl === null || sourceUrl.trim().length === 0) {
     throw incomplete("Amendment action canonical provenance is not persisted")
   }
+
   return sourceUrl
 }
 
@@ -681,6 +736,7 @@ function documentSummaryFromDocumentDetail(
     textCharacterCount: _textCharacterCount,
     ...summary
   } = projectDocumentDetailRead(document, apiBaseUrl)
+
   return summary
 }
 
@@ -690,30 +746,37 @@ function documentBackedAmendmentId(documentId: string): string {
 
 function documentIdFromAmendmentId(id: string): string | undefined {
   const prefix = "amendment:document:"
+
   return id.startsWith(prefix) ? id.slice(prefix.length) || undefined : undefined
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredId(value: string, name: string): string {
   const result = value.trim()
+
   if (result.length < 1 || result.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return result
 }
 
 function requiredText(value: string, name: string): string {
   const result = value.trim()
+
   if (result.length === 0) {
     throw incomplete(`${name} is not persisted`)
   }
+
   return result
 }
 

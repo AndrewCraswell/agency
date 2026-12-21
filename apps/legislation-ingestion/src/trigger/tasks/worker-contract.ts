@@ -19,6 +19,7 @@ export const synchronizationWorkerPayloadSchema = z
   .strict()
 
 export type SynchronizationWorkerPayload = z.output<typeof synchronizationWorkerPayloadSchema>
+
 export type SynchronizationWorkerTaskPayload = z.input<typeof synchronizationWorkerPayloadSchema>
 
 export type SynchronizationWorkerDispatchIntent = Readonly<{
@@ -49,6 +50,7 @@ export function createSynchronizationWorkerDispatchIntent(
   payload: unknown
 ): SynchronizationWorkerDispatchIntent {
   const parsedPayload = synchronizationWorkerPayloadSchema.safeParse(payload)
+
   if (!parsedPayload.success) {
     throw new SynchronizationWorkerPayloadError("Synchronization worker payload is invalid")
   }
@@ -60,7 +62,9 @@ export function createSynchronizationWorkerDispatchIntent(
           parsedPayload.data.identity,
           createSynchronizationScheduleManifest({ currentCongress: currentCongress() })
         )
+
   const expectedTaskIdentifier = synchronizationTaskIdentifierFor(identity)
+
   if (taskIdentifier !== expectedTaskIdentifier) {
     throw new SynchronizationWorkerPayloadError(
       `Synchronization identity ${formatSynchronizationIdentity(identity)} must run on ${expectedTaskIdentifier}`
@@ -84,17 +88,21 @@ export async function executeSynchronizationWorker(
   execute?: SynchronizationWorkerExecutor
 ): Promise<SynchronizationWorkerExecution> {
   const intent = createSynchronizationWorkerDispatchIntent(taskIdentifier, payload)
+
   if (execute === undefined) {
     return { intent, status: "unconfigured" }
   }
+
   return { intent, result: await execute(intent), status: "succeeded" }
 }
 
 function currentCongress(): number {
   const value = Number(process.env.FEDERAL_END_CONGRESS ?? "119")
+
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new SynchronizationWorkerPayloadError("FEDERAL_END_CONGRESS must be a positive integer")
   }
+
   return value
 }
 
@@ -104,17 +112,22 @@ function ingestionOperationFor(
   if (taskIdentifier === "govinfo-bill-status-sync") {
     return "bill-status-sync"
   }
+
   if (taskIdentifier === "openstates-bills-sync") {
     return "incremental-sync"
   }
+
   if (taskIdentifier === "openstates-entities-sync") {
     return "current-entities"
   }
+
   if (taskIdentifier === "openstates-events-sync") {
     return "events-sync"
   }
+
   if (taskIdentifier === "senate-votes-sync") {
     return "votes-sync"
   }
+
   return "bill-status-sync"
 }

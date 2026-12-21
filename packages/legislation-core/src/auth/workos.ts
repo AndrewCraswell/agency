@@ -42,13 +42,17 @@ export function extractBearerToken(authorizationHeader: string | string[] | unde
   if (authorizationHeader === undefined) {
     throw new AuthenticationError("missing")
   }
+
   if (Array.isArray(authorizationHeader)) {
     throw new AuthenticationError("malformed")
   }
+
   const match = /^Bearer ([^\s]+)$/i.exec(authorizationHeader)
+
   if (match?.[1] === undefined) {
     throw new AuthenticationError("malformed")
   }
+
   return match[1]
 }
 
@@ -59,6 +63,7 @@ export function createWorkosAuthenticator(config: WorkosAuthenticatorConfig, key
       cooldownDuration: 30_000,
       timeoutDuration: 5000
     })
+
   const sessionGetKey =
     config.userSession === undefined
       ? undefined
@@ -70,27 +75,35 @@ export function createWorkosAuthenticator(config: WorkosAuthenticatorConfig, key
 
   return async (authorizationHeader: string | string[] | undefined): Promise<WorkosIdentity> => {
     const token = extractBearerToken(authorizationHeader)
+
     try {
       const unverifiedPayload = decodeJwt(token)
+
       const isAuthKitSession =
         config.userSession !== undefined && unverifiedPayload.client_id === config.userSession.clientId
+
       const { payload } = isAuthKitSession
         ? await verifyAuthKitSessionToken(token, config.userSession, sessionGetKey)
         : await verifyM2mToken(token, config.m2m, m2mGetKey)
+
       return identityFromPayload(payload, isAuthKitSession ? "user-session" : "machine")
     } catch (error) {
       if (error instanceof AuthenticationError) {
         throw error
       }
+
       if (error instanceof errors.JWTExpired) {
         throw new AuthenticationError("expired")
       }
+
       if (error instanceof errors.JWTInvalid || error instanceof errors.JWSInvalid) {
         throw new AuthenticationError("malformed")
       }
+
       if (error instanceof errors.JOSEError) {
         throw new AuthenticationError("invalid")
       }
+
       throw new AuthenticationError("temporary")
     }
   }
@@ -115,6 +128,7 @@ async function verifyAuthKitSessionToken(
   if (getKey === undefined) {
     throw new AuthenticationError("invalid")
   }
+
   const result = await jwtVerify(token, getKey, {
     algorithms: ["RS256"],
     clockTolerance: 30,
@@ -122,6 +136,7 @@ async function verifyAuthKitSessionToken(
     maxTokenAge: "30d",
     requiredClaims: ["client_id", "exp", "iat", "sid", "sub"]
   })
+
   if (
     result.payload.aud !== undefined ||
     result.payload.client_id !== config.clientId ||
@@ -133,6 +148,7 @@ async function verifyAuthKitSessionToken(
   ) {
     throw new AuthenticationError("invalid")
   }
+
   return result
 }
 
@@ -141,13 +157,16 @@ function identityFromPayload(
   credentialType: WorkosIdentity["credentialType"]
 ): WorkosIdentity {
   let organizationId: string | undefined
+
   if (typeof payload.org_id === "string") {
     organizationId = payload.org_id
   } else if (typeof payload.organization_id === "string") {
     organizationId = payload.organization_id
   }
+
   if (typeof payload.sub !== "string" || payload.sub.length === 0) {
     throw new AuthenticationError("invalid")
   }
+
   return { credentialType, organizationId, userId: payload.sub }
 }

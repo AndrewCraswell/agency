@@ -19,6 +19,7 @@ describe("provider recovery", () => {
     const failure = providerFailure(
       new StreamProviderError({ message: "Rate limited", statusCode: 429, data: { privateValue: "hidden" } })
     )
+
     expect(failure).toMatchObject({ httpStatus: 429, infrastructure: true, temporary: true, stopRun: true })
     expect(JSON.stringify(failure)).not.toContain("hidden")
   })
@@ -26,10 +27,12 @@ describe("provider recovery", () => {
     const attempts: ProviderAttempt[] = []
     const claim = vi.fn<() => void>()
     const delay = vi.fn<(milliseconds: number, signal: AbortSignal) => Promise<void>>().mockResolvedValue()
+
     const operation = vi
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(rejection(402, "in_flight_budget_exhausted"))
       .mockResolvedValue("scored")
+
     const signal = new AbortController().signal
     await expect(recoverProviderCall({ operation, claim, signal, attempts, delay })).resolves.toBe("scored")
     expect(claim).toHaveBeenCalledTimes(2)
@@ -77,6 +80,7 @@ describe("provider recovery", () => {
       cause: Object.assign(new Error("DNS failed"), { code: "ENOTFOUND" }),
       isRetryable: true
     })
+
     const failure = providerFailure(error)
     expect(failure).toMatchObject({ infrastructure: true, temporary: true, networkCode: "ENOTFOUND" })
     expect(JSON.stringify(failure)).not.toContain("private")

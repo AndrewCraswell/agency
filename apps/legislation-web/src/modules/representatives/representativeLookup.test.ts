@@ -4,6 +4,7 @@ import { representativeLookupRequestSchema } from "./contracts"
 import { createRepresentativeLookup, type RepresentativeDirectoryReader } from "./representativeLookup"
 
 const identifier = { scheme: "bioguide", value: "O000172" } as const
+
 const providerResult: GeocodioLookup = {
   status: "matched",
   jurisdictions: [{ code: "US", districts: [{ id: "ocd-district", name: "District 14", chamber: "congress" }] }],
@@ -21,6 +22,7 @@ const providerResult: GeocodioLookup = {
   ],
   warnings: []
 }
+
 const profile = {
   id: "person:congress:o000172",
   name: "Ocasio-Cortez, Alexandria",
@@ -28,6 +30,7 @@ const profile = {
   imageUrl: "https://www.congress.gov/img/member/o000172_200.jpg",
   officialUrl: "https://ocasio-cortez.house.gov/"
 }
+
 const stored = { identifier, jurisdictionId: "jurisdiction:us", profile }
 const jurisdictions = [{ id: "jurisdiction:us", name: "United States" }]
 
@@ -51,6 +54,7 @@ describe("representative lookup", () => {
         profiles: [stored, stored]
       })
     )
+
     expect((await lookup({ address: "A full address" }, new AbortController().signal)).status).toBe("matched")
   })
 
@@ -62,6 +66,7 @@ describe("representative lookup", () => {
         profiles: [stored, { ...stored, profile: { ...profile, id: "person:other:o000172" } }]
       })
     )
+
     const result = await lookup({ address: "A full address" }, new AbortController().signal)
     expect(result.status).toBe("partial")
     expect(result.representatives[0]).toMatchObject({ matchStatus: "ambiguous", profile: null })
@@ -75,6 +80,7 @@ describe("representative lookup", () => {
         profiles: [{ ...stored, jurisdictionId: "jurisdiction:ny" }]
       })
     )
+
     const result = await lookup({ address: "A full address" }, new AbortController().signal)
     expect(result.status).toBe("partial")
     expect(result.jurisdictions[0]).toMatchObject({ id: null, name: null })
@@ -89,6 +95,7 @@ describe("representative lookup", () => {
       }),
       async () => ({ jurisdictions, profiles: [stored] })
     )
+
     const result = await lookup({ address: "A full address" }, new AbortController().signal)
     expect(result.representatives[0]).toMatchObject({ matchStatus: "missing_identifier", profile: null })
   })
@@ -100,15 +107,18 @@ describe("representative lookup", () => {
         throw new Error("db failed")
       }
     )
+
     await expect(lookup({ address: "A full address" }, new AbortController().signal)).rejects.toThrow("db failed")
   })
 
   it("skips database access when the provider cannot resolve a location", async () => {
     const read = vi.fn<RepresentativeDirectoryReader>()
+
     const lookup = createRepresentativeLookup(
       async () => ({ status: "no_match", jurisdictions: [], representatives: [], warnings: ["No match."] }),
       read
     )
+
     expect((await lookup({ address: "No match" }, new AbortController().signal)).status).toBe("no_match")
     expect(read).not.toHaveBeenCalled()
   })

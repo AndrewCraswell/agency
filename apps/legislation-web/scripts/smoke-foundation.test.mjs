@@ -56,9 +56,11 @@ function notFound(pathname, correlationId) {
 
 async function body(request) {
   const chunks = []
+
   for await (const chunk of request) {
     chunks.push(chunk)
   }
+
   return chunks.length === 0 ? undefined : JSON.parse(Buffer.concat(chunks).toString("utf8"))
 }
 
@@ -70,9 +72,11 @@ function resourceBatchItem(item) {
       status: "error"
     }
   }
+
   if (item.type === "document" && documentBatchItemError !== undefined) {
     return { error: documentBatchItemError(item.id), id: item.id, status: "error" }
   }
+
   return { data: { id: item.id, type: item.type }, id: item.id, status: "ok" }
 }
 
@@ -84,8 +88,10 @@ function batch(pathname, correlationId, requestBody) {
       meta: { correlationId, requested: requestBody.items.length, returned: requestBody.items.length, warnings: [] }
     }
   }
+
   const isBillAmendments = pathname === "/api/bills/amendments/batch"
   const id = isBillAmendments ? requestBody.billIds[0] : requestBody.ids[0]
+
   if (pathname === "/api/bills/batch" && billBatchItemError !== undefined) {
     return {
       data: [{ error: billBatchItemError, id, status: "error" }],
@@ -93,6 +99,7 @@ function batch(pathname, correlationId, requestBody) {
       meta: { correlationId, requested: 1, returned: 1, warnings: [] }
     }
   }
+
   if (pathname === "/api/amendments/batch" && amendmentBatchItemError !== undefined) {
     return {
       data: [{ error: amendmentBatchItemError, id, status: "error" }],
@@ -100,6 +107,7 @@ function batch(pathname, correlationId, requestBody) {
       meta: { correlationId, requested: 1, returned: 1, warnings: [] }
     }
   }
+
   return {
     data: [
       isBillAmendments
@@ -115,13 +123,16 @@ function searchModels(pathname, mode) {
   if (mode === "lexical") {
     return []
   }
+
   const model = pathname === "/api/search/bills" ? "voyageai/voyage-4" : "openai/text-embedding-3-small"
   const provider = pathname === "/api/search/bills" ? "voyageai" : "openai"
   const dimensions = pathname === "/api/search/bills" ? 1024 : 1536
   const models = [{ dimensions, model, provider, purpose: "embedding" }]
+
   if (pathname === "/api/search/bills" || pathname === "/api/search/passages") {
     models.push({ dimensions: null, model: "cohere/rerank-v3.5", provider: "cohere", purpose: "reranking" })
   }
+
   return models
 }
 
@@ -129,9 +140,11 @@ function searchRecordType(product) {
   if (product === "all") {
     return "bill"
   }
+
   if (product === "supporting-materials") {
     return "supporting-material"
   }
+
   return product.endsWith("s") ? product.slice(0, -1) : product
 }
 
@@ -149,6 +162,7 @@ function searchResearchResponse(pathname, correlationId, requestBody) {
   if (pathname.startsWith("/api/search/")) {
     const mode = requestBody.mode
     const product = pathname.split("/").at(-1)
+
     const response = {
       data: [
         {
@@ -173,6 +187,7 @@ function searchResearchResponse(pathname, correlationId, requestBody) {
         warnings: []
       }
     }
+
     if (product === "all") {
       response.meta.groups = requestBody.recordTypes.map((recordType) => ({
         nextCursor: null,
@@ -180,9 +195,12 @@ function searchResearchResponse(pathname, correlationId, requestBody) {
         returned: 1
       }))
     }
+
     searchResearchResponseMutators.get(pathname)?.(response)
+
     return response
   }
+
   if (pathname === "/api/document-diffs") {
     return {
       data: {
@@ -220,6 +238,7 @@ function searchResearchResponse(pathname, correlationId, requestBody) {
       meta: { correlationId, warnings: [] }
     }
   }
+
   return {
     data: {
       answer: "Fixture answer.",
@@ -272,44 +291,63 @@ beforeAll(async () => {
       pathname: url.pathname,
       search: url.search
     })
+
     if (request.method === "GET" && url.pathname === "/health") {
       json(response, correlationId, { status: "ok" })
+
       return
     }
+
     if (request.method === "GET" && url.pathname === "/ready") {
       json(response, correlationId, { status: "ready" })
+
       return
     }
+
     if (request.method === "GET" && url.pathname === "/") {
       response.writeHead(200, { "content-type": "text/html" })
       response.end("<main>fixture</main>")
+
       return
     }
+
     if (url.pathname === "/health" || url.pathname === "/ready") {
       json(response, correlationId, { error: "not_found" }, 404)
+
       return
     }
+
     if (!url.pathname.startsWith("/api/")) {
       response.writeHead(404)
       response.end()
+
       return
     }
+
     if (url.pathname.endsWith("/") || url.pathname === "/api/__deployment-smoke-missing__") {
       json(response, correlationId, notFound(url.pathname, correlationId), 404)
+
       return
     }
+
     if (meetingsCalendarsNotFoundPaths.has(url.pathname)) {
       json(response, correlationId, notFound(url.pathname, correlationId), 404)
+
       return
     }
+
     if (missingFixturePrefix !== undefined && url.pathname.startsWith(missingFixturePrefix)) {
       json(response, correlationId, notFound(url.pathname, correlationId), 404)
+
       return
     }
+
     if (request.method === "GET" && url.pathname === "/api/changes" && changeFeedError !== undefined) {
       apiJson(response, correlationId, changeFeedError(correlationId), 422)
+
       return
     }
+
     if (
       request.method === "GET" &&
       url.pathname.startsWith("/api/bills/") &&
@@ -317,14 +355,20 @@ beforeAll(async () => {
       billDetailError !== undefined
     ) {
       apiJson(response, correlationId, billDetailError(correlationId), 422)
+
       return
     }
+
     const legislativeRecordError = legislativeRecordErrorPaths.get(url.pathname)
+
     if (request.method === "GET" && legislativeRecordError !== undefined) {
       apiJson(response, correlationId, legislativeRecordError(correlationId), 422)
+
       return
     }
+
     const requestSegments = url.pathname.split("/").filter(Boolean)
+
     if (
       request.method === "GET" &&
       requestSegments[1] === "documents" &&
@@ -332,8 +376,10 @@ beforeAll(async () => {
       documentDetailError !== undefined
     ) {
       apiJson(response, correlationId, documentDetailError(correlationId), 422)
+
       return
     }
+
     if (
       request.method === "GET" &&
       requestSegments[1] === "documents" &&
@@ -342,18 +388,26 @@ beforeAll(async () => {
       documentSectionsError !== undefined
     ) {
       apiJson(response, correlationId, documentSectionsError(correlationId), 422)
+
       return
     }
+
     const peopleOrganizationsError = peopleOrganizationsErrorPaths.get(url.pathname)
+
     if (request.method === "GET" && peopleOrganizationsError !== undefined) {
       apiJson(response, correlationId, peopleOrganizationsError(correlationId), 422)
+
       return
     }
+
     const meetingsCalendarsError = meetingsCalendarsErrorPaths.get(url.pathname)
+
     if (request.method === "GET" && meetingsCalendarsError !== undefined) {
       apiJson(response, correlationId, meetingsCalendarsError(correlationId), 422)
+
       return
     }
+
     if (request.method === "GET" && request.headers["if-none-match"] === 'W/"fixture"') {
       response.writeHead(304, {
         "cache-control": "private, no-store",
@@ -361,17 +415,23 @@ beforeAll(async () => {
         "x-correlation-id": correlationId
       })
       response.end()
+
       return
     }
+
     if (url.pathname === malformedPath) {
       apiJson(response, correlationId, { data: [] })
+
       return
     }
+
     if (request.method === "POST") {
       if (searchResearchTimeoutPaths.has(url.pathname)) {
         await new Promise((resolve) => setTimeout(resolve, 2_000))
+
         return
       }
+
       if (searchResearchUnexpectedErrorPaths.has(url.pathname)) {
         json(
           response,
@@ -387,9 +447,12 @@ beforeAll(async () => {
           500,
           { "cache-control": "private, no-store" }
         )
+
         return
       }
+
       const searchResearchError = searchResearchErrorPaths.get(url.pathname)
+
       if (searchResearchError !== undefined) {
         const error = searchResearchError(correlationId)
         const status = error.error.category === "unprocessable" ? 422 : 503
@@ -397,21 +460,28 @@ beforeAll(async () => {
           "cache-control": "private, no-store",
           ...(status === 503 ? { "retry-after": "30" } : {})
         })
+
         return
       }
+
       if (url.pathname === malformedSearchResearchPath) {
         apiJson(response, correlationId, { data: [] })
+
         return
       }
+
       if (
         url.pathname === "/api/document-diffs" ||
         url.pathname === "/api/research/answers" ||
         url.pathname.startsWith("/api/search/")
       ) {
         apiJson(response, correlationId, searchResearchResponse(url.pathname, correlationId, requests.at(-1).body))
+
         return
       }
+
       const responseBody = batch(url.pathname, correlationId, requests.at(-1).body)
+
       if (url.pathname === invalidBatchStatusPath) {
         responseBody.data[0] = {
           error: { category: "not_found", message: "Fixture was not found", retryable: false },
@@ -419,30 +489,39 @@ beforeAll(async () => {
           status: "unexpected"
         }
       }
+
       apiJson(response, correlationId, responseBody)
+
       return
     }
+
     const segments = url.pathname.split("/").filter(Boolean)
     const id = decodeURIComponent(segments.at(-1))
+
     const isJurisdictionSessionsResource =
       (segments[1] === "jurisdictions" && segments.length === 3) ||
       (segments[1] === "sessions" && segments.length === 3)
+
     const isLegislativeRecordsResource = ["bills", "amendments", "votes"].includes(segments[1]) && segments.length === 3
+
     const isDocumentsResourcesResource =
       (["documents", "supporting-materials"].includes(segments[1]) && segments.length === 3) ||
       (["documents", "supporting-materials"].includes(segments[1]) &&
         segments[3] === "sections" &&
         segments.length === 5)
+
     const isPeopleOrganizationsResource =
       (["people", "organizations"].includes(segments[1]) && segments.length === 3) ||
       (segments[1] === "people" && segments[3] === "terms" && segments.length === 5) ||
       (segments[1] === "organizations" && segments[3] === "memberships" && segments.length === 5)
+
     const isMeetingsCalendarsResource =
       (segments[1] === "meetings" && segments.length === 3) ||
       (segments[1] === "meetings" &&
         ["agenda", "documents", "outcomes", "participants"].includes(segments[3]) &&
         segments.length === 5) ||
       (segments[1] === "calendars" && segments.length === 3)
+
     apiJson(
       response,
       correlationId,
@@ -469,6 +548,7 @@ async function runSmoke(environment = {}) {
     cwd: process.cwd(),
     env: { ...process.env, LEGISLATION_WEB_SMOKE_BASE_URL: baseUrl, ...environment }
   })
+
   return JSON.parse(result.stdout)
 }
 
@@ -479,6 +559,7 @@ function requestSignature(request) {
 describe("legislative record deployed smoke profile", () => {
   it("cumulatively checks jurisdiction and session and all 18 legislative record routes with encoded fixture IDs and exact methods", async () => {
     requests.length = 0
+
     const result = await runSmoke({
       LEGISLATION_WEB_SMOKE_AMENDMENT_ID: "amendment:fixture",
       LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture/with space",
@@ -494,15 +575,19 @@ describe("legislative record deployed smoke profile", () => {
       "amendments_trailing_slash",
       "votes_trailing_slash"
     ])
+
     const jurisdictionSessions = requests.filter((request) =>
       /^jurisdiction-sessions-smoke-\d+$/.test(request.correlationId)
     )
+
     const legislativeRecords = requests.filter((request) =>
       /^legislative-records-smoke-\d+$/.test(request.correlationId)
     )
+
     const conditional = requests.filter((request) =>
       /^legislative-records-smoke-conditional-\d+$/.test(request.correlationId)
     )
+
     expect(jurisdictionSessions.map(requestSignature).sort()).toEqual(
       [
         "GET /api/jurisdictions?limit=1",
@@ -582,6 +667,7 @@ describe("legislative record deployed smoke profile", () => {
 
   it("fails rather than skipping a malformed canonical response", async () => {
     malformedPath = "/api/votes"
+
     try {
       await expect(runSmoke({ LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })).rejects.toThrow("Command failed")
     } finally {
@@ -592,13 +678,16 @@ describe("legislative record deployed smoke profile", () => {
   it("redacts fixture IDs from failing diagnostics", async () => {
     const fixtureId = "bill:do-not-emit"
     malformedPath = `/api/bills/${encodeURIComponent(fixtureId)}`
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_BILL_ID: fixtureId, LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).not.toContain(fixtureId)
       expect(error.stderr).not.toContain(encodeURIComponent(fixtureId))
@@ -609,6 +698,7 @@ describe("legislative record deployed smoke profile", () => {
 
   it("rejects batch statuses other than ok or error", async () => {
     invalidBatchStatusPath = "/api/bills/batch"
+
     try {
       await expect(
         runSmoke({ LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture", LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })
@@ -624,6 +714,7 @@ describe("legislative record deployed smoke profile", () => {
       message: "The bill is incomplete in canonical persistence",
       retryable: false
     }
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture",
@@ -646,6 +737,7 @@ describe("legislative record deployed smoke profile", () => {
       message: "The amendment is incomplete in canonical persistence",
       retryable: false
     }
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_AMENDMENT_ID: "amendment:fixture",
@@ -675,6 +767,7 @@ describe("legislative record deployed smoke profile", () => {
     "rejects an amendment batch dependency error with message=$message and retryable=$retryable",
     async ({ message, retryable }) => {
       amendmentBatchItemError = { category: "dependency_unavailable", message, retryable }
+
       try {
         await expect(
           runSmoke({
@@ -697,6 +790,7 @@ describe("legislative record deployed smoke profile", () => {
         retryable: false
       }
     })
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture",
@@ -726,6 +820,7 @@ describe("legislative record deployed smoke profile", () => {
     billDetailError = (correlationId) => ({
       error: { category: "unprocessable", correlationId, message, retryable }
     })
+
     try {
       await expect(
         runSmoke({ LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture", LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })
@@ -755,6 +850,7 @@ describe("legislative record deployed smoke profile", () => {
         retryable: false
       }
     }))
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture",
@@ -791,6 +887,7 @@ describe("legislative record deployed smoke profile", () => {
         retryable: false
       }
     }))
+
     try {
       await expect(
         runSmoke({ LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture", LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })
@@ -810,6 +907,7 @@ describe("legislative record deployed smoke profile", () => {
         retryable: false
       }
     }))
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_AMENDMENT_ID: "amendment:fixture",
@@ -836,6 +934,7 @@ describe("legislative record deployed smoke profile", () => {
         retryable: false
       }
     }))
+
     try {
       await expect(
         runSmoke({
@@ -854,6 +953,7 @@ describe("legislative record deployed smoke profile", () => {
       message: "The bill is incomplete in canonical persistence",
       retryable: true
     }
+
     try {
       await expect(
         runSmoke({ LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture", LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS: "1" })
@@ -867,6 +967,7 @@ describe("legislative record deployed smoke profile", () => {
 describe("document and resource deployed smoke profile", () => {
   it("cumulatively checks jurisdiction, session, and legislative-record routes before nine document and resource routes", async () => {
     requests.length = 0
+
     const result = await runSmoke({
       LEGISLATION_WEB_SMOKE_AMENDMENT_ID: "amendment:fixture",
       LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture",
@@ -893,9 +994,11 @@ describe("document and resource deployed smoke profile", () => {
     const documentsResources = requests.filter((request) =>
       /^documents-resources-smoke-\d+$/.test(request.correlationId)
     )
+
     const conditional = requests.filter((request) =>
       /^documents-resources-smoke-conditional-\d+$/.test(request.correlationId)
     )
+
     expect(documentsResources).toHaveLength(9)
     expect(documentsResources.map(requestSignature).sort()).toEqual(
       [
@@ -941,13 +1044,16 @@ describe("document and resource deployed smoke profile", () => {
   it("redacts document and resource fixture IDs from failing diagnostics", async () => {
     const fixtureId = "document:do-not-emit"
     malformedPath = `/api/documents/${encodeURIComponent(fixtureId)}`
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_DOCUMENT_ID: fixtureId, LEGISLATION_WEB_SMOKE_DOCUMENTS_RESOURCES: "1" })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).not.toContain(fixtureId)
       expect(error.stderr).not.toContain(encodeURIComponent(fixtureId))
@@ -961,6 +1067,7 @@ describe("document and resource deployed smoke profile", () => {
     changeFeedError = (correlationId) => ({
       error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false }
     })
+
     try {
       const result = await runSmoke({ LEGISLATION_WEB_SMOKE_DOCUMENTS_RESOURCES: "1" })
 
@@ -983,13 +1090,16 @@ describe("document and resource deployed smoke profile", () => {
         retryable: false
       }
     })
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_DOCUMENTS_RESOURCES: "1" })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET changes did not return a canonical data-incomplete ErrorResponse")
       expect(error.stderr).not.toContain("change:private-record")
@@ -1013,6 +1123,7 @@ describe("document and resource deployed smoke profile", () => {
       message: batchMessage,
       retryable: true
     })
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_DOCUMENT_ID: "document:fixture",
@@ -1051,8 +1162,10 @@ describe("document and resource deployed smoke profile", () => {
       error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false },
       unexpected: true
     })
+
     try {
       let error
+
       try {
         await runSmoke({
           LEGISLATION_WEB_SMOKE_DOCUMENT_ID: "document:fixture",
@@ -1061,6 +1174,7 @@ describe("document and resource deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET document did not return a canonical data-incomplete ErrorResponse")
       expect(error.stderr).not.toContain("document:private-record")
@@ -1073,8 +1187,10 @@ describe("document and resource deployed smoke profile", () => {
   it("rejects a malformed document batch error category without leaking its message", async () => {
     const privateMessage = "Document document:private-record could not be projected"
     documentBatchItemError = () => ({ category: "unprocessable", message: privateMessage, retryable: false })
+
     try {
       let error
+
       try {
         await runSmoke({
           LEGISLATION_WEB_SMOKE_DOCUMENT_ID: "document:fixture",
@@ -1084,6 +1200,7 @@ describe("document and resource deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("POST resource batch did not return the expected resource Batch error item")
       expect(error.stderr).not.toContain("document:private-record")
@@ -1097,6 +1214,7 @@ describe("document and resource deployed smoke profile", () => {
 describe("people and organization deployed smoke profile", () => {
   it("cumulatively checks jurisdiction, session, legislative-record, and document/resource routes before 14 people and organization routes", async () => {
     requests.length = 0
+
     const result = await runSmoke({
       LEGISLATION_WEB_SMOKE_AMENDMENT_ID: "amendment:fixture",
       LEGISLATION_WEB_SMOKE_BILL_ID: "bill:fixture",
@@ -1125,9 +1243,11 @@ describe("people and organization deployed smoke profile", () => {
     const peopleOrganizations = requests.filter((request) =>
       /^people-organizations-smoke-\d+$/.test(request.correlationId)
     )
+
     const conditional = requests.filter((request) =>
       /^people-organizations-smoke-conditional-\d+$/.test(request.correlationId)
     )
+
     expect(peopleOrganizations).toHaveLength(13)
     expect(peopleOrganizations.map(requestSignature).sort()).toEqual(
       [
@@ -1157,9 +1277,11 @@ describe("people and organization deployed smoke profile", () => {
     const organizationId = "organization:audited-fixture"
     const membershipId = "membership:audited-missing"
     const privateMessage = "Canonical fixture record has incomplete private production facts"
+
     const canonicalDataIncomplete = (correlationId) => ({
       error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false }
     })
+
     peopleOrganizationsErrorPaths.set(`/api/people/${encodeURIComponent(personId)}`, canonicalDataIncomplete)
     peopleOrganizationsErrorPaths.set(
       `/api/people/${encodeURIComponent(personId)}/terms/${encodeURIComponent(termId)}`,
@@ -1171,6 +1293,7 @@ describe("people and organization deployed smoke profile", () => {
       canonicalDataIncomplete
     )
     missingFixturePrefix = `/api/organizations/${encodeURIComponent(organizationId)}/memberships/${encodeURIComponent(membershipId)}`
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_MEMBERSHIP_ID: membershipId,
@@ -1198,9 +1321,11 @@ describe("people and organization deployed smoke profile", () => {
         { name: "organization membership", reason: "fixture_missing" }
       ])
       const primary = requests.filter((request) => /^people-organizations-smoke-\d+$/.test(request.correlationId))
+
       const conditional = requests.filter((request) =>
         /^people-organizations-smoke-conditional-\d+$/.test(request.correlationId)
       )
+
       expect(primary).toHaveLength(13)
       expect(conditional).toHaveLength(8)
       expect(conditional.every((request) => request.ifNoneMatch === 'W/"fixture"')).toBe(true)
@@ -1236,13 +1361,16 @@ describe("people and organization deployed smoke profile", () => {
   it("rejects a canonical 404 for a configured person without exposing its identifier", async () => {
     const fixtureId = "person:private/with space"
     missingFixturePrefix = `/api/people/${encodeURIComponent(fixtureId)}`
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS: "1", LEGISLATION_WEB_SMOKE_PERSON_ID: fixtureId })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET person returned status 404")
       expect(error.stderr).not.toContain(fixtureId)
@@ -1255,8 +1383,10 @@ describe("people and organization deployed smoke profile", () => {
   it("fails malformed people and organization envelopes without exposing the organization identifier", async () => {
     const fixtureId = "organization:do-not-emit"
     malformedPath = `/api/organizations/${encodeURIComponent(fixtureId)}`
+
     try {
       let error
+
       try {
         await runSmoke({
           LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS: "1",
@@ -1265,6 +1395,7 @@ describe("people and organization deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET organization did not return an exact Resource envelope")
       expect(error.stderr).not.toContain(fixtureId)
@@ -1281,13 +1412,16 @@ describe("people and organization deployed smoke profile", () => {
       error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false },
       unexpected: true
     }))
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS: "1", LEGISLATION_WEB_SMOKE_PERSON_ID: personId })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET person did not return a canonical data-incomplete ErrorResponse")
       expect(error.stderr).not.toContain(personId)
@@ -1303,13 +1437,16 @@ describe("people and organization deployed smoke profile", () => {
     peopleOrganizationsErrorPaths.set(`/api/people/${encodeURIComponent(personId)}/bills`, (correlationId) => ({
       error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false }
     }))
+
     try {
       let error
+
       try {
         await runSmoke({ LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS: "1", LEGISLATION_WEB_SMOKE_PERSON_ID: personId })
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET person bills returned status 422")
       expect(error.stderr).not.toContain(personId)
@@ -1323,6 +1460,7 @@ describe("people and organization deployed smoke profile", () => {
 describe("meeting deployed smoke profile", () => {
   it("cumulatively checks earlier profiles and all eight meeting routes", async () => {
     requests.length = 0
+
     try {
       const result = await runSmoke({
         LEGISLATION_WEB_SMOKE_AGENDA_ITEM_ID: "agenda-item:fixture/with space",
@@ -1361,9 +1499,11 @@ describe("meeting deployed smoke profile", () => {
       const meetingsCalendars = requests.filter((request) =>
         /^meetings-calendars-smoke-\d+$/.test(request.correlationId)
       )
+
       const conditional = requests.filter((request) =>
         /^meetings-calendars-smoke-conditional-\d+$/.test(request.correlationId)
       )
+
       expect(meetingsCalendars).toHaveLength(8)
       expect(meetingsCalendars.map(requestSignature).sort()).toEqual(
         [
@@ -1402,8 +1542,10 @@ describe("meeting deployed smoke profile", () => {
     const meetingId = "meeting:do-not-emit"
     const documentId = "event-document:do-not-emit"
     malformedPath = `/api/meetings/${encodeURIComponent(meetingId)}/documents/${encodeURIComponent(documentId)}`
+
     try {
       let error
+
       try {
         await runSmoke({
           LEGISLATION_WEB_SMOKE_EVENT_DOCUMENT_ID: documentId,
@@ -1413,6 +1555,7 @@ describe("meeting deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET meeting document did not return an exact Resource envelope")
       expect(error.stderr).not.toContain(meetingId)
@@ -1433,8 +1576,10 @@ describe("meeting deployed smoke profile", () => {
         error: { category: "unprocessable", correlationId, message: privateMessage, retryable: false }
       })
     )
+
     try {
       let error
+
       try {
         await runSmoke({
           LEGISLATION_WEB_SMOKE_EVENT_DOCUMENT_ID: documentId,
@@ -1444,6 +1589,7 @@ describe("meeting deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("GET meeting document returned status 422")
       expect(error.stderr).not.toContain(meetingId)
@@ -1503,6 +1649,7 @@ describe("search and research deployed smoke profile", () => {
     requests.length = 0
     const token = "private-foundation-smoke-token"
     let result
+
     try {
       result = await runSmoke(searchResearchEnvironment({ LEGISLATION_WEB_SMOKE_TOKEN: token }))
     } finally {
@@ -1575,8 +1722,10 @@ describe("search and research deployed smoke profile", () => {
   it("rejects malformed SearchPage responses without leaking its search query", async () => {
     const query = "private search query must not escape"
     malformedSearchResearchPath = "/api/search/bills"
+
     try {
       let error
+
       try {
         await runSmoke(
           searchResearchEnvironment({
@@ -1586,6 +1735,7 @@ describe("search and research deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("POST bill search did not return an exact SearchPage envelope")
       expect(error.stderr).not.toContain(query)
@@ -1620,13 +1770,16 @@ describe("search and research deployed smoke profile", () => {
   ])("rejects universal search metadata with $name without leaking its query", async ({ mutate, problem }) => {
     const query = "private universal group query must not escape"
     searchResearchResponseMutators.set("/api/search/all", mutate)
+
     try {
       let error
+
       try {
         await runSmoke(searchResearchEnvironment({ LEGISLATION_WEB_SMOKE_SEARCH_ALL_QUERY: query }))
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain(`POST universal search ${problem}`)
       expect(error.stderr).not.toContain(query)
@@ -1640,6 +1793,7 @@ describe("search and research deployed smoke profile", () => {
     searchResearchResponseMutators.set("/api/search/bills", (response) => {
       response.meta.groups = [{ nextCursor: null, recordType: "bill", returned: 1 }]
     })
+
     try {
       await expect(runSmoke(searchResearchEnvironment())).rejects.toThrow("Command failed")
     } finally {
@@ -1675,6 +1829,7 @@ describe("search and research deployed smoke profile", () => {
         retryable: false
       }
     }))
+
     try {
       const result = await runSmoke(
         searchResearchEnvironment({
@@ -1685,6 +1840,7 @@ describe("search and research deployed smoke profile", () => {
           LEGISLATION_WEB_SMOKE_SEARCH_PASSAGES_EXPECTED_OUTCOME: "unprocessable"
         })
       )
+
       expect(result.searchResearch.skipped).toEqual(
         expect.arrayContaining([
           { name: "amendment search", reason: "dependency_unavailable" },
@@ -1703,8 +1859,10 @@ describe("search and research deployed smoke profile", () => {
   it("fails an unexpected 500 from semantic amendment search without exposing its query or provider error", async () => {
     const query = "private semantic amendment query"
     searchResearchUnexpectedErrorPaths.add("/api/search/amendments")
+
     try {
       let error
+
       try {
         await runSmoke(
           searchResearchEnvironment({
@@ -1715,6 +1873,7 @@ describe("search and research deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("POST amendment search returned status 500, expected 503")
       expect(error.stderr).not.toContain(query)
@@ -1736,8 +1895,10 @@ describe("search and research deployed smoke profile", () => {
       }
     }))
     searchResearchUnexpectedErrorPaths.add("/api/search/passages")
+
     try {
       let error
+
       try {
         await runSmoke(
           searchResearchEnvironment({
@@ -1749,6 +1910,7 @@ describe("search and research deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("POST passage search returned status 500, expected 422")
       expect(error.stderr).not.toContain(query)
@@ -1764,8 +1926,10 @@ describe("search and research deployed smoke profile", () => {
   it("fails a timed-out semantic amendment search with a redacted route-specific diagnostic", async () => {
     const query = "private timed semantic query"
     searchResearchTimeoutPaths.add("/api/search/amendments")
+
     try {
       let error
+
       try {
         await runSmoke(
           searchResearchEnvironment({
@@ -1777,6 +1941,7 @@ describe("search and research deployed smoke profile", () => {
       } catch (caught) {
         error = caught
       }
+
       expect(error).toMatchObject({ stderr: expect.any(String) })
       expect(error.stderr).toContain("POST amendment search failed within 1000ms (TimeoutError)")
       expect(error.stderr).not.toContain(query)

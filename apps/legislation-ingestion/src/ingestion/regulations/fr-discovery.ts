@@ -26,15 +26,20 @@ const cursorContract = "govinfo-fr-modification-cursor-2026-09-18" as const
 const windowSchema = z
   .strictObject({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) })
   .superRefine((value, context) => {
-    if (value.start > value.end) context.addIssue({ code: "custom", message: "Invalid Federal Register window" })
+    if (value.start > value.end) {
+      context.addIssue({ code: "custom", message: "Invalid Federal Register window" })
+    }
   })
+
 const activeWindowSchema = windowSchema.extend({ offsetMark: z.string().trim().min(1).max(2_048) })
+
 export const frDiscoveryCursorSchema = z.strictObject({
   contract: z.literal(cursorContract),
   active: activeWindowSchema.nullable(),
   pending: z.array(windowSchema).max(64),
   latestWindowEnd: z.iso.datetime({ offset: true })
 })
+
 export type FrDiscoveryCursor = z.infer<typeof frDiscoveryCursorSchema>
 
 const collectionPackageSchema = z.object({
@@ -42,11 +47,13 @@ const collectionPackageSchema = z.object({
   lastModified: z.iso.datetime({ offset: true }),
   packageLink: z.url()
 })
+
 const collectionPageSchema = z.object({
   count: z.int().nonnegative(),
   nextPage: z.url().nullable(),
   packages: z.array(collectionPackageSchema).max(pageSize)
 })
+
 type CollectionPage = z.infer<typeof collectionPageSchema>
 
 export interface GovInfoFrPage {
@@ -90,15 +97,18 @@ export class GovInfoFrDiscoveryClient implements GovInfoFrDiscoveryPageClient {
     const window = windowSchema.parse({ start: value.start, end: value.end })
     const cursor = z.string().trim().min(1).max(2_048).parse(offsetMark)
     const url = this.#collectionUrl(window, cursor)
+
     const response = await this.#http.get(url, {
       redirect: "error",
       headers: { "X-Api-Key": this.#apiKey, accept: "application/json" }
     })
+
     const contentType = response.headers.get("content-type") ?? ""
     invariant(contentType.toLowerCase().includes("json"), "GovInfo FR discovery did not return JSON")
     const bytes = await readBounded(response, maximumPageBytes)
     const body = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
     const page = collectionPageSchema.parse(JSON.parse(body))
+
     const evidence = inventoryEvidenceSchema.parse({
       sourceId: "govinfo-fr",
       url: url.href,
@@ -108,6 +118,7 @@ export class GovInfoFrDiscoveryClient implements GovInfoFrDiscoveryPageClient {
       contentType,
       body
     })
+
     return { evidence, page, nextOffsetMark: this.#nextOffsetMark(page.nextPage, window) }
   }
 
@@ -116,13 +127,18 @@ export class GovInfoFrDiscoveryClient implements GovInfoFrDiscoveryPageClient {
       `collections/${collection}/${apiTimestamp(window.start)}/${apiTimestamp(window.end)}`,
       this.#baseUrl
     )
+
     url.searchParams.set("offsetMark", offsetMark)
     url.searchParams.set("pageSize", String(pageSize))
+
     return url
   }
 
   #nextOffsetMark(nextPage: string | null, window: z.infer<typeof windowSchema>) {
-    if (nextPage === null) return null
+    if (nextPage === null) {
+      return null
+    }
+
     const next = new URL(nextPage)
     const expected = this.#collectionUrl(window, "*")
     invariant(
@@ -133,6 +149,7 @@ export class GovInfoFrDiscoveryClient implements GovInfoFrDiscoveryPageClient {
     invariant(nextPageSize === null || nextPageSize === String(pageSize), "GovInfo FR discovery changed page size")
     const offsetMark = next.searchParams.get("offsetMark")?.trim()
     invariant(offsetMark, "GovInfo FR discovery next-page URL is missing offsetMark")
+
     return z.string().max(2_048).parse(offsetMark)
   }
 }
@@ -147,6 +164,7 @@ function splitWindow(window: z.infer<typeof windowSchema>) {
   invariant(end - start >= 2_000, "govinfo_fr_saturated_one_second_window")
   const midpoint = new Date(Math.floor((start + end) / 2 / 1000) * 1000).toISOString()
   invariant(midpoint > window.start && midpoint < window.end, "govinfo_fr_window_split_invalid")
+
   return [
     windowSchema.parse({ start: window.start, end: midpoint }),
     windowSchema.parse({ start: midpoint, end: window.end })
@@ -155,6 +173,7 @@ function splitWindow(window: z.infer<typeof windowSchema>) {
 
 function nextActive(pending: readonly z.infer<typeof windowSchema>[]) {
   const [first, ...remaining] = pending
+
   return {
     active: first === undefined ? null : { ...first, offsetMark: "*" },
     pending: remaining
@@ -167,18 +186,25 @@ export function initializeFrDiscoveryCursor(input: {
   through: string
 }): FrDiscoveryCursor {
   const through = z.iso.datetime({ offset: true }).parse(input.through)
+
   if (input.committedCursor === null) {
     const window = windowSchema.parse({ start: input.bootstrapStart, end: through })
+
     return { contract: cursorContract, active: { ...window, offsetMark: "*" }, pending: [], latestWindowEnd: through }
   }
+
   const previous = frDiscoveryCursorSchema.parse(input.committedCursor)
+
   if (previous.active !== null) {
     invariant(previous.latestWindowEnd === through, "govinfo_fr_discovery_window_changed")
+
     return previous
   }
+
   invariant(through >= previous.latestWindowEnd, "govinfo_fr_discovery_clock_moved_backwards")
   const start = new Date(new Date(previous.latestWindowEnd).getTime() - overlapMilliseconds).toISOString()
   const window = windowSchema.parse({ start, end: through })
+
   return { contract: cursorContract, active: { ...window, offsetMark: "*" }, pending: [], latestWindowEnd: through }
 }
 
@@ -194,9 +220,11 @@ export function planFrDiscoveryPage(cursorValue: unknown, pageValue: GovInfoFrPa
     "GovInfo FR discovery evidence is invalid"
   )
   const page = collectionPageSchema.parse(pageValue.page)
+
   if (page.count > saturationLimit) {
     invariant(active.offsetMark === "*", "govinfo_fr_saturation_after_pagination")
     const [left, right] = splitWindow(active)
+
     return {
       cursor: frDiscoveryCursorSchema.parse({
         ...cursor,
@@ -207,7 +235,9 @@ export function planFrDiscoveryPage(cursorValue: unknown, pageValue: GovInfoFrPa
       split: true
     }
   }
+
   const seen = new Set<string>()
+
   const units = page.packages.map((item) => {
     invariant(!seen.has(item.packageId), "govinfo_fr_duplicate_package")
     seen.add(item.packageId)
@@ -217,6 +247,7 @@ export function planFrDiscoveryPage(cursorValue: unknown, pageValue: GovInfoFrPa
       "govinfo_fr_package_outside_window"
     )
     const issueDate = item.packageId.slice("FR-".length)
+
     const values = {
       sourceId: "govinfo-fr" as const,
       nativeId: item.packageId,
@@ -236,15 +267,19 @@ export function planFrDiscoveryPage(cursorValue: unknown, pageValue: GovInfoFrPa
       rightsProfileId: "official-federal-text" as const,
       externalStandardsIncluded: false as const
     }
+
     return legalDiscoveryUnitSchema.parse({ ...values, key: unitIdentity(values) })
   })
+
   let continuation: Pick<FrDiscoveryCursor, "active" | "pending">
+
   if (pageValue.nextOffsetMark !== null) {
     invariant(page.packages.length > 0, "govinfo_fr_empty_continuation_page")
     continuation = { active: { ...active, offsetMark: pageValue.nextOffsetMark }, pending: cursor.pending }
   } else {
     continuation = nextActive(cursor.pending)
   }
+
   return {
     cursor: frDiscoveryCursorSchema.parse({ ...cursor, ...continuation }),
     units,
@@ -264,15 +299,18 @@ export async function discoverFrChanges(
 ) {
   const query = { endpoint: "collections/FR", overlapHours: 24, pageSize, saturationLimit }
   const attempt = await startLegalDiscoveryAttempt(pool, { sourceId: "govinfo-fr", query })
+
   const cursor = initializeFrDiscoveryCursor({
     committedCursor: attempt.committedCursor,
     bootstrapStart: options.bootstrapStart,
     through: options.through
   })
+
   invariant(cursor.active, "govinfo_fr_discovery_cursor_complete")
   const client = options.client ?? new GovInfoFrDiscoveryClient({ apiKey: options.apiKey ?? "" })
   const response = await client.fetchPage(cursor.active, cursor.active.offsetMark)
   const plan = planFrDiscoveryPage(cursor, response)
+
   const result = await commitLegalDiscoveryPage(pool, {
     sourceId: "govinfo-fr",
     query,
@@ -289,6 +327,7 @@ export async function discoverFrChanges(
     },
     units: plan.units
   })
+
   return {
     ...result,
     complete: plan.cursor.active === null,

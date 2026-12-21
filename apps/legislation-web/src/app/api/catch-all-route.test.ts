@@ -4,6 +4,7 @@ import * as apiRoot from "./route"
 
 const methods = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
 const bodyMethods = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"] as const
+
 const handlers = {
   DELETE: route.DELETE,
   GET: route.GET,
@@ -19,6 +20,7 @@ describe("unknown API catch-all route", () => {
     const request = new Request("https://legislation.test/api", {
       headers: { "x-correlation-id": "api-root-test" }
     })
+
     const response = await apiRoot.GET(request)
 
     expect(response.status).toBe(404)
@@ -40,6 +42,7 @@ describe("unknown API catch-all route", () => {
       headers: { "x-correlation-id": "catch-all-test" },
       method
     })
+
     const response = await handlers[method](request)
 
     expect(response.status).toBe(404)
@@ -61,6 +64,7 @@ describe("unknown API catch-all route", () => {
       headers: { "x-correlation-id": "catch-all-head" },
       method: "HEAD"
     })
+
     const response = await handlers.HEAD(request)
 
     expect(response.status).toBe(404)

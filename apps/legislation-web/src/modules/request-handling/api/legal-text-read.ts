@@ -19,26 +19,33 @@ const metadataSchema = z.object({
   currency_date: z.iso.date().nullable(),
   publication_date: z.iso.date().nullable()
 })
+
 const bodySchema = z.object({ body: z.string(), blocks: z.unknown(), input_contract: z.string() })
 
 /** Reads one explicitly selected source. No search receipt, tokenizer, embedding or latest-head dependency. */
 export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
+
   return async (version: string, unparsed: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const versionId = z.uuid().parse(version)
     const input = legalTextRequestSchema.parse(unparsed)
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='15s'")
+
       // Lock the selected immutable membership and source rights before requesting any body or source blocks.
       const rows =
         input.editionId !== undefined
@@ -62,19 +69,24 @@ export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: rea
           WHERE v.id=$1 AND o.id=$2 FOR SHARE OF v,o,b`,
               [versionId, input.sourceObservationId]
             )
+
       if (rows.rows.length === 0) {
         throw new LegislationError("not_found", "Selected legal text was not found")
       }
+
       invariant(rows.rows.length === 1, "legal_text_ambiguous_selection")
       const metadata = metadataSchema.parse(rows.rows[0])
+
       if (
         metadata.jurisdiction_id !== "jurisdiction:us" ||
         !["ecfr", "govinfo-cfr", "govinfo-fr"].includes(metadata.source_id)
       ) {
         throw new LegislationError("forbidden", "Access denied")
       }
+
       await requireRights(client, metadata.rights_profile_id, "apiMcp")
       await requireRights(client, metadata.rights_profile_id, "displayText")
+
       const rights = z
         .object({ policy_hash: z.string().regex(/^[a-f0-9]{64}$/) })
         .parse(
@@ -85,23 +97,29 @@ export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: rea
             )
           ).rows[0]
         )
+
       const table = input.editionId !== undefined ? "legal_provision_versions" : "regulatory_document_versions"
+
       // The bound excludes oversized values in PostgreSQL, before loading them into the serving process.
       const text = await client.query(
         `SELECT body,blocks,input_contract FROM legislation.${table}
         WHERE id=$1 AND octet_length(body)<=67108864 AND octet_length(blocks::text)<=67108864 FOR SHARE`,
         [versionId]
       )
+
       if (text.rows.length !== 1) {
         throw new LegislationError("payload_too_large", "Selected source exceeds the reader size limit")
       }
+
       const stored = bodySchema.parse(text.rows[0])
+
       const projection = buildStoredLegalTextProjection({
         versionId,
         body: stored.body,
         blocks: stored.blocks,
         inputContract: stored.input_contract
       })
+
       const selectedContext =
         input.editionId !== undefined
           ? {
@@ -131,6 +149,7 @@ export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: rea
               publishedOn: z.iso.date().parse(metadata.publication_date),
               legalStatus: "unknown" as const
             }
+
       const window = readLegalTextWindow(projection, {
         ...input,
         scope: {
@@ -140,25 +159,32 @@ export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: rea
           rightsPolicyHash: rights.policy_hash
         }
       })
+
       await client.query("COMMIT")
+
       return { ...window, selectedContext }
     } catch (error) {
       await client.query("ROLLBACK")
       const message = error instanceof Error ? error.message : ""
+
       if (message.startsWith("rights_denied:") || message === "Invariant failed: rights_profile_unavailable") {
         throw new LegislationError("forbidden", "Access denied", { cause: error })
       }
+
       if (message === "Invariant failed: legal_reader_cursor_scope_mismatch") {
         throw new LegislationError("conflict", "Text continuation no longer matches the selected source", {
           cause: error
         })
       }
+
       if (message === "Invariant failed: invalid_legal_reader_cursor" || error instanceof SyntaxError) {
         throw new LegislationError("invalid_request", "Invalid text continuation", { cause: error })
       }
+
       if (message === "Invariant failed: legal_reader_anchor_not_found") {
         throw new LegislationError("not_found", "Text anchor was not found", { cause: error })
       }
+
       throw error
     } finally {
       client.release()

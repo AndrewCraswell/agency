@@ -37,11 +37,13 @@ export class LocalArtifactStore implements FileArtifactStore {
   async exists(path: string): Promise<boolean> {
     try {
       await access(this.#resolve(path), constants.F_OK)
+
       return true
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") {
         return false
       }
+
       throw error
     }
   }
@@ -49,13 +51,16 @@ export class LocalArtifactStore implements FileArtifactStore {
   async put(path: string, bytes: Uint8Array): Promise<boolean> {
     const target = this.#resolve(path)
     await mkdir(resolve(target, ".."), { recursive: true })
+
     try {
       await writeFile(target, bytes, { flag: "wx" })
+
       return true
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
         throw error
       }
+
       return false
     }
   }
@@ -67,20 +72,30 @@ export class LocalArtifactStore implements FileArtifactStore {
       if (isMissingArtifactError(error)) {
         throw new ArtifactNotFoundError(path, { cause: error })
       }
+
       throw error
     }
   }
 
   async putFile(path: string, localPath: string): Promise<boolean> {
     const source = await lstat(localPath)
-    if (!source.isFile() || source.isSymbolicLink()) throw new Error("Artifact source must be a regular file")
+
+    if (!source.isFile() || source.isSymbolicLink()) {
+      throw new Error("Artifact source must be a regular file")
+    }
+
     const target = this.#resolve(path)
     await mkdir(resolve(target, ".."), { recursive: true })
+
     try {
       await copyFile(localPath, target, constants.COPYFILE_EXCL)
+
       return true
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error
+      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
+        throw error
+      }
+
       return false
     }
   }
@@ -88,19 +103,25 @@ export class LocalArtifactStore implements FileArtifactStore {
   async readToFile(path: string, localPath: string): Promise<void> {
     const target = resolve(localPath)
     await mkdir(resolve(target, ".."), { recursive: true })
+
     try {
       await copyFile(this.#resolve(path), target, constants.COPYFILE_EXCL)
     } catch (error) {
-      if (isMissingArtifactError(error)) throw new ArtifactNotFoundError(path, { cause: error })
+      if (isMissingArtifactError(error)) {
+        throw new ArtifactNotFoundError(path, { cause: error })
+      }
+
       throw error
     }
   }
 
   #resolve(path: string): string {
     const target = resolve(this.#root, path)
+
     if (target !== this.#root && !target.startsWith(`${this.#root}${sep}`)) {
       throw new Error("Artifact path escapes the configured store")
     }
+
     return target
   }
 }
@@ -122,8 +143,10 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
         `https://${this.#accountName}.blob.core.windows.net`,
         createLazyAzureCredential()
       )
+
       return service.getContainerClient(this.#containerName)
     })
+
     return (await this.#container).getBlockBlobClient(normalized)
   }
 
@@ -133,13 +156,16 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
 
   async put(path: string, bytes: Uint8Array): Promise<boolean> {
     const blob = await this.#blob(path)
+
     try {
       await blob.uploadData(bytes, { conditions: { ifNoneMatch: "*" } })
+
       return true
     } catch (error) {
       if (!isExistingBlobError(error)) {
         throw error
       }
+
       return false
     }
   }
@@ -147,24 +173,35 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
   async read(path: string): Promise<Uint8Array> {
     try {
       const blob = await this.#blob(path)
+
       return new Uint8Array(await blob.downloadToBuffer())
     } catch (error) {
       if (isMissingArtifactError(error)) {
         throw new ArtifactNotFoundError(path, { cause: error })
       }
+
       throw error
     }
   }
 
   async putFile(path: string, localPath: string): Promise<boolean> {
     const source = await lstat(localPath)
-    if (!source.isFile() || source.isSymbolicLink()) throw new Error("Artifact source must be a regular file")
+
+    if (!source.isFile() || source.isSymbolicLink()) {
+      throw new Error("Artifact source must be a regular file")
+    }
+
     const blob = await this.#blob(path)
+
     try {
       await blob.uploadFile(localPath, { conditions: { ifNoneMatch: "*" } })
+
       return true
     } catch (error) {
-      if (!isExistingBlobError(error)) throw error
+      if (!isExistingBlobError(error)) {
+        throw error
+      }
+
       return false
     }
   }
@@ -173,6 +210,7 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
     const target = resolve(localPath)
     await mkdir(resolve(target, ".."), { recursive: true })
     const temporary = `${target}.${randomUUID()}.partial`
+
     try {
       const blob = await this.#blob(path)
       await blob.downloadToFile(temporary, 0, undefined, {
@@ -180,7 +218,10 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
       })
       await link(temporary, target)
     } catch (error) {
-      if (isMissingArtifactError(error)) throw new ArtifactNotFoundError(path, { cause: error })
+      if (isMissingArtifactError(error)) {
+        throw new ArtifactNotFoundError(path, { cause: error })
+      }
+
       throw error
     } finally {
       await rm(temporary, { force: true })
@@ -207,9 +248,11 @@ export function isMissingArtifactError(error: unknown): boolean {
 
 function normalizeBlobPath(path: string): string {
   const normalized = path.replaceAll("\\", "/").replace(/^\/+/, "")
+
   if (normalized.length === 0 || normalized.split("/").some((segment) => segment === "..")) {
     throw new Error("Invalid blob artifact path")
   }
+
   return normalized
 }
 
@@ -217,7 +260,9 @@ export function artifactPath(source: string, documentId: string, contentHash: st
   const extension = extname(new URL(sourceUrl).pathname)
     .toLowerCase()
     .replaceAll(/[^.a-z0-9]/g, "")
+
   const safeSource = source.toLowerCase().replaceAll(/[^a-z0-9-]/g, "-")
   const safeDocument = documentId.replaceAll(/[^a-zA-Z0-9-]/g, "-")
+
   return `${safeSource}/${safeDocument}/${contentHash}${extension}`
 }

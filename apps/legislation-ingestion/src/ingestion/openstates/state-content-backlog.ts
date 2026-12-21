@@ -20,12 +20,21 @@ const inventory = z.object({
 
 export function nextStateContentWork(value: unknown): z.infer<typeof stateContentNextWork> {
   const row = inventory.parse(value)
-  if (row.due > 0) return { kind: "continue" }
+
+  if (row.due > 0) {
+    return { kind: "continue" }
+  }
+
   if (row.processing > 0 || row.retry_at !== null) {
     const retry = row.processing > 0 ? row.checked_at.getTime() + 60_000 : Infinity
+
     return { kind: "deferred", retryAt: new Date(Math.min(retry, row.retry_at?.getTime() ?? Infinity)).toISOString() }
   }
-  if (row.blocked > 0) return { kind: "blocked", records: row.blocked }
+
+  if (row.blocked > 0) {
+    return { kind: "blocked", records: row.blocked }
+  }
+
   return { kind: "drained" }
 }
 
@@ -48,5 +57,6 @@ export async function inspectStateContentBacklog(input: DerivedBackfillExecution
       min(next_attempt_at) FILTER (WHERE eligible AND next_attempt_at>now()) AS retry_at,
       now() AS checked_at FROM work
   `)
+
   return nextStateContentWork(result.rows[0])
 }

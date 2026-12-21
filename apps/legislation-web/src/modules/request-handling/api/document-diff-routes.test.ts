@@ -60,18 +60,22 @@ function service(overrides: Partial<DocumentDiffApi> = {}): DocumentDiffApi {
 
 async function start(api: DocumentDiffApi): Promise<string> {
   const handler = createDocumentDiffApiHandler(api, { apiBaseUrl: "https://api.example.test" })
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404)
       response.end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected TCP address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -92,6 +96,7 @@ function assertRecord(value: unknown): asserts value is Record<string, unknown> 
 describe("document diff route", () => {
   it("projects canonical documents, exact hunk operations, and hides unchanged hunks by default", async () => {
     const baseUrl = await start(service())
+
     const response = await post(baseUrl, {
       billId: "bill:us:119:hr:1",
       granularity: "word",
@@ -120,6 +125,7 @@ describe("document diff route", () => {
 
   it("rejects malformed, equal, and filter-mismatched requests before reads", async () => {
     let calls = 0
+
     const baseUrl = await start(
       service({
         readDocumentDiff: async () => {
@@ -128,6 +134,7 @@ describe("document diff route", () => {
         }
       })
     )
+
     const [same, unknown, badCursor] = await Promise.all([
       post(baseUrl, { billId: "bill:1", leftDocumentId: "document:1", rightDocumentId: "document:1" }),
       post(baseUrl, { billId: "bill:1", leftDocumentId: "document:1", rightDocumentId: "document:2", extra: true }),
@@ -146,6 +153,7 @@ describe("document diff route", () => {
         }
       })
     )
+
     const response = await post(baseUrl, {
       billId: "bill:1",
       leftDocumentId: "document:1",
@@ -171,12 +179,14 @@ describe("document diff route", () => {
         })
       })
     )
+
     const body = {
       billId: "bill:us:119:hr:1",
       leftDocumentId: "document:left",
       limit: 1,
       rightDocumentId: "document:right"
     }
+
     const first = await post(baseUrl, body)
     const firstPayload = await first.json()
     assertRecord(firstPayload)

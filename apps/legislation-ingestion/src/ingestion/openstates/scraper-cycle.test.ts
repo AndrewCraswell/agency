@@ -4,6 +4,7 @@ import { assessScraperBillCycle } from "./scraper-cycle.js"
 
 const xml = (id: string) => `<rss><channel><item><bill>${id}</bill></item></channel></rss>`
 const plan = planNcBillBatches({ H: xml("H1"), S: xml("S1") }, "resume-test")
+
 const record = (batch = plan.batches[0]!) => ({
   stream: `nc-bills:2025:${plan.inventoryId}:${batch.id}`,
   cursor: {

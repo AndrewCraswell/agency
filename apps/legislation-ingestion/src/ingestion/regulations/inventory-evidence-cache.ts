@@ -25,6 +25,7 @@ function validateEvidence(value: unknown, sourceId: AcquisitionUnit["sourceId"],
     evidence.sha256 === digest(evidence.body) && evidence.bytes === Buffer.byteLength(evidence.body),
     "inventory_evidence_content_mismatch"
   )
+
   return evidence
 }
 
@@ -32,7 +33,10 @@ async function readCached(path: string, sourceId: AcquisitionUnit["sourceId"], u
   try {
     return validateEvidence(JSON.parse(await readFile(path, "utf8")), sourceId, url)
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return null
+    }
+
     throw error
   }
 }
@@ -52,31 +56,42 @@ export async function cacheRegulatoryInventoryEvidence(
   const path = join(evidenceDirectory, `${id}.json`)
   await Promise.all([mkdir(evidenceDirectory, { recursive: true }), mkdir(temporaryDirectory, { recursive: true })])
   const cached = await readCached(path, sourceId, url)
-  if (cached !== null) return { evidence: cached, id, path, reused: true }
+
+  if (cached !== null) {
+    return { evidence: cached, id, path, reused: true }
+  }
+
   const evidence = validateEvidence(await fetchEvidence(), sourceId, url)
   const temporaryPath = join(temporaryDirectory, `${id}-${randomUUID()}.json`)
   const handle = await open(temporaryPath, "wx")
+
   try {
     await handle.writeFile(`${JSON.stringify(evidence, null, 2)}\n`)
     await handle.sync()
   } finally {
     await handle.close()
   }
+
   let created = false
+
   try {
     await link(temporaryPath, path)
     created = true
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
+      throw error
+    }
   } finally {
     await rm(temporaryPath, { force: true })
   }
+
   const retained = await readCached(path, sourceId, url)
   invariant(retained !== null, "inventory_evidence_retention_missing")
   invariant(
     retained.sha256 === evidence.sha256 && retained.retrievedAt === evidence.retrievedAt,
     "inventory_evidence_concurrent_conflict"
   )
+
   return { evidence: retained, id, path, reused: !created }
 }
 
@@ -89,16 +104,23 @@ export function createCachedRegulatoryInventoryReader(options: {
   const maximumRequests = z.int().min(1).max(500).parse(options.maximumRequests)
   let requested = 0
   let reused = 0
+
   return {
     read: async (sourceId: AcquisitionUnit["sourceId"], url: string) => {
       const cached = await cacheRegulatoryInventoryEvidence(options.directory, sourceId, url, async () => {
         if (requested >= maximumRequests) {
           throw new Error(`inventory_request_limit_reached:${sourceId}:${url}`)
         }
+
         requested++
+
         return options.fetchEvidence(sourceId, url)
       })
-      if (cached.reused) reused++
+
+      if (cached.reused) {
+        reused++
+      }
+
       return cached.evidence
     },
     stats: () => ({ maximumRequests, requested, reused })

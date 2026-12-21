@@ -36,10 +36,13 @@ describe("hosted evaluation datasets", () => {
     LANGFUSE_SECRET_KEY: "secret",
     LANGFUSE_BASE_URL: "https://example.test"
   }
+
   const item = smokeDataset.cases[0]
+
   if (!item) {
     throw new Error("Missing smoke case")
   }
+
   const stored = {
     id: "item-1",
     input: { messages: item.messages, followUps: item.followUps },
@@ -83,6 +86,7 @@ describe("hosted evaluation datasets", () => {
       .mockResolvedValueOnce(Response.json({}))
       .mockResolvedValueOnce(Response.json({ data: [], meta: { totalPages: 0 } }))
       .mockResolvedValueOnce(Response.json({}))
+
     vi.stubGlobal("fetch", fetcher)
     await createEvalLangfuse(environment).syncDataset(smokeDataset.name, [
       { ...item, turnCriteria: [{ turn: 0, criteria: ["Greet briefly"] }] }
@@ -95,6 +99,7 @@ describe("hosted evaluation datasets", () => {
     const fixtures = [
       { method: "searchVotes", input: {}, output: { score: Number("0.12345678901234567"), text: "source\n" } }
     ]
+
     const preciseItem = { ...item, fixtures }
     vi.stubGlobal(
       "fetch",
@@ -121,7 +126,9 @@ describe("frozen experiment publication", () => {
     LANGFUSE_SECRET_KEY: "secret",
     LANGFUSE_BASE_URL: "https://example.test"
   }
+
   const item = { id: "item-one", input: { question: "Hello" }, expectedOutput: "Hello", metadata: {} }
+
   const upload = {
     runName: "frozen-run",
     datasetName: "frozen-dataset",
@@ -141,6 +148,7 @@ describe("frozen experiment publication", () => {
     getDataset.mockReset().mockResolvedValue({ items: [item] })
     runExperiment.mockReset().mockImplementation(async (options) => {
       await options.task(item)
+
       return { itemResults: [{ datasetRunId: "experiment", traceId: "publication-trace" }] }
     })
   })

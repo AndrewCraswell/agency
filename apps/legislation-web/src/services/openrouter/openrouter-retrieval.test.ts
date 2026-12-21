@@ -47,6 +47,7 @@ describe("OpenRouter retrieval client", () => {
           }
         )
       )
+
     const client = new OpenRouterRetrievalClient({ apiKey: "secret", fetch: fetchMock })
 
     await expect(client.embed("bill", ["clean water grants"])).resolves.toMatchObject({
@@ -87,6 +88,7 @@ describe("OpenRouter retrieval client", () => {
           { status: 200 }
         )
       )
+
       const client = new OpenRouterRetrievalClient({
         apiKey: "fixture-key",
         baseUrl: new URL("https://gateway.example.test/api/v1"),
@@ -122,6 +124,7 @@ describe("OpenRouter retrieval client", () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => new Response("private provider detail", { status }))
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock, maximumAttempts: 3 })
 
     const result = client.completeChat(completion)
@@ -144,19 +147,23 @@ describe("OpenRouter retrieval client", () => {
   it("passes the configured timeout signal to fetch and propagates cancellation", async () => {
     const controller = new AbortController()
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal)
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
       const signal = options?.signal
       invariant(signal)
+
       return await new Promise<Response>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true })
       })
     })
+
     const client = new OpenRouterRetrievalClient({
       apiKey: "fixture-key",
       fetch: fetchMock,
       generationTimeoutMs: 1500,
       maximumAttempts: 1
     })
+
     const result = client.completeChat(completion)
     const error = new DOMException("Request timed out", "TimeoutError")
     controller.abort(error)
@@ -178,6 +185,7 @@ describe("OpenRouter retrieval client", () => {
 
   it("configures each retrieval dependency deadline independently", { timeout: 30_000 }, async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout")
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -188,6 +196,7 @@ describe("OpenRouter retrieval client", () => {
       )
       .mockResolvedValueOnce(Response.json({ results: [{ index: 0, relevance_score: 0.9 }] }))
       .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "complete" } }] }))
+
     const client = new OpenRouterRetrievalClient({
       apiKey: "fixture-key",
       fetch: fetchMock,
@@ -195,6 +204,7 @@ describe("OpenRouter retrieval client", () => {
       rerankTimeoutMs: 20_000,
       generationTimeoutMs: 25_000
     })
+
     await client.embed("bill", ["source"])
     await client.rerank("search_bills", "policy", [{ id: "one", text: "source" }])
     await client.completeChat(completion)
@@ -203,10 +213,12 @@ describe("OpenRouter retrieval client", () => {
 
   it("retains a 30-second default for both non-embedding retrieval operations", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout")
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ results: [{ index: 0, relevance_score: 0.9 }] }))
       .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "complete" } }] }))
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock })
     await client.rerank("search_bills", "policy", [{ id: "one", text: "source" }])
     await client.completeChat(completion)
@@ -224,6 +236,7 @@ describe("OpenRouter retrieval client", () => {
             : { choices: [{ message: { content: "complete" } }] }
         )
       )
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock })
     await (operation === "rerank"
       ? client.rerank("search_bills", "policy", [{ id: "one", text: "source" }])
@@ -236,13 +249,16 @@ describe("OpenRouter retrieval client", () => {
     const failure = new TypeError("fetch failed", {
       cause: Object.assign(new Error("socket reset"), { code: "ECONNRESET" })
     })
+
     const brokenBody = Response.json({})
     vi.spyOn(brokenBody, "text").mockRejectedValueOnce(failure)
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockRejectedValueOnce(failure)
       .mockResolvedValueOnce(brokenBody)
       .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "complete" } }] }))
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock })
     await expect(client.completeChat(completion)).resolves.toMatchObject({ content: "complete" })
     expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -261,16 +277,19 @@ describe("OpenRouter retrieval client", () => {
   it.each(["rerank", "chat", "embed"] as const)("rejects pre-cancelled %s without a request", async (operation) => {
     const reason = new DOMException("Caller cancelled", "AbortError")
     const fetchMock = vi.fn<typeof fetch>()
+
     const client = new OpenRouterRetrievalClient({
       apiKey: "fixture-key",
       fetch: fetchMock,
       signal: AbortSignal.abort(reason)
     })
+
     const operations = {
       rerank: () => client.rerank("search_bills", "policy", [{ id: "one", text: "source" }]),
       embed: () => client.embed("bill", ["policy"]),
       chat: () => client.completeChat(completion)
     }
+
     await expect(operations[operation]()).rejects.toBe(reason)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -278,13 +297,16 @@ describe("OpenRouter retrieval client", () => {
   it("propagates caller cancellation into an active request", async () => {
     const controller = new AbortController()
     const reason = new DOMException("Caller cancelled", "AbortError")
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
       const signal = options?.signal
       invariant(signal)
+
       return await new Promise<Response>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true })
       })
     })
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock, signal: controller.signal })
     const result = client.completeChat(completion)
     controller.abort(reason)
@@ -294,10 +316,13 @@ describe("OpenRouter retrieval client", () => {
 
   it("stops during retry backoff without another provider request", async () => {
     const controller = new AbortController()
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
       setTimeout(() => controller.abort(), 20)
+
       return new Response("busy", { status: 503 })
     })
+
     const client = new OpenRouterRetrievalClient({ apiKey: "fixture-key", fetch: fetchMock, signal: controller.signal })
     await expect(client.completeChat(completion)).rejects.toMatchObject({ name: "AbortError" })
     expect(fetchMock).toHaveBeenCalledTimes(1)

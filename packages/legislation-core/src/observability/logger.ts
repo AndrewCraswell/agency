@@ -15,20 +15,24 @@ function sanitizeValue(value: unknown, key: string): unknown {
   if (sensitiveKey.test(key)) {
     return "[REDACTED]"
   }
+
   if (typeof value === "string") {
     return value
       .replaceAll(/Bearer\s+[^\s]+/gi, "Bearer [REDACTED]")
       .replaceAll(/(postgres(?:ql)?:\/\/[^:\s/]+:)[^@\s]+@/gi, "$1[REDACTED]@")
       .slice(0, 4000)
   }
+
   if (Array.isArray(value)) {
     return value.slice(0, 100).map((item) => sanitizeValue(item, key))
   }
+
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
       Object.entries(value).map(([childKey, child]) => [childKey, sanitizeValue(child, childKey)])
     )
   }
+
   return value
 }
 
@@ -69,6 +73,7 @@ function errorCauseContext(cause: unknown): LogContext {
       causeName: cause.name
     }
   }
+
   return cause === undefined ? {} : { causeType: typeof cause }
 }
 

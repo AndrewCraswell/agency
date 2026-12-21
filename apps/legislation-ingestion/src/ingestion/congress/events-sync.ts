@@ -26,70 +26,92 @@ export async function synchronizeCongressEvents(
   options: Readonly<{ forceRematerialize?: boolean; limit?: number; restart?: boolean; sourceStore?: SourceStore }> = {}
 ): Promise<CongressEventSyncResult> {
   const stream = `${domain}-${congress}`
+
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "congress"), eq(syncCheckpoints.stream, stream))
   })
+
   const checkpointOffset = checkpoint?.cursor.nextOffset
+
   const startOffset =
     options.restart !== true && typeof checkpointOffset === "number" && checkpointOffset >= 0 ? checkpointOffset : 0
+
   const counts = createJobCounts()
   const failures: CongressEventSyncResult["failures"] = []
   let nextOffset = startOffset
+
   const processItem = async (
     item: Readonly<{ offset: number; reference: Readonly<{ url: string }> }>,
     load: () => Promise<unknown>
   ): Promise<boolean> => {
     counts.discovered += 1
+
     try {
       const source = await load()
       await options.sourceStore?.put("congress", stream, new TextEncoder().encode(JSON.stringify(source)), {
         sourceUrl: item.reference.url
       })
       const normalizationContext = { retrievedAt: new Date() }
+
       if (domain === "hearings") {
         const publication = normalizeCongressHearing(source)
+
         if (publication === undefined) {
           counts.skipped += 1
           nextOffset = item.offset + 1
           await saveCheckpoint(database, stream, nextOffset)
+
           return false
         }
+
         const materialIds = publication.materials.map((item) => item.material.id)
+
         const existing = await database
           .select({ id: supportingMaterials.id, sourceUpdatedAt: supportingMaterials.sourceUpdatedAt })
           .from(supportingMaterials)
           .where(inArray(supportingMaterials.id, materialIds))
           .limit(materialIds.length)
+
         counts.read += 1
+
         const isUnchanged = publication.materials.every(({ material }) => {
           const stored = existing.find((item) => item.id === material.id)
+
           return (
             stored?.sourceUpdatedAt != null &&
             material.sourceUpdatedAt != null &&
             stored.sourceUpdatedAt >= material.sourceUpdatedAt
           )
         })
+
         if (!options.forceRematerialize && isUnchanged) {
           counts.unchanged += 1
         } else {
           await upsertCongressHearingSnapshot(database, publication)
+
           if (existing.length === 0) {
             counts.inserted += 1
           } else {
             counts.updated += 1
           }
         }
+
         nextOffset = item.offset + 1
         await saveCheckpoint(database, stream, nextOffset)
+
         return options.limit !== undefined && counts.read >= options.limit
       }
+
       const snapshot = normalizeCongressCommitteeMeeting(source, normalizationContext)
+
       const existing = await database
         .select({ sourceUpdatedAt: legislativeEvents.sourceUpdatedAt })
         .from(legislativeEvents)
         .where(eq(legislativeEvents.id, snapshot.event.id))
         .limit(1)
+
       counts.read += 1
+
       if (
         options.forceRematerialize !== true &&
         existing[0]?.sourceUpdatedAt !== undefined &&
@@ -101,28 +123,34 @@ export async function synchronizeCongressEvents(
         counts.unchanged += 1
       } else {
         await upsertCongressEventSnapshot(database, snapshot)
+
         if (existing[0] === undefined) {
           counts.inserted += 1
         } else {
           counts.updated += 1
         }
       }
+
       nextOffset = item.offset + 1
       await saveCheckpoint(database, stream, nextOffset)
+
       return options.limit !== undefined && counts.read >= options.limit
     } catch (error) {
       if (isCongressRequestBudgetExhaustedError(error)) {
         throw error
       }
+
       counts.failed += 1
       failures.push({
         identifier: `${congress}-${domain}-${item.offset}`,
         message: error instanceof Error ? error.message : "Unknown Congress.gov event failure",
         retryable: error instanceof ProviderHttpError && error.retryable
       })
+
       return true
     }
   }
+
   if (domain === "meetings") {
     for await (const item of client.committeeMeetings(congress, startOffset)) {
       if (await processItem(item, () => client.getCommitteeMeeting(item.reference))) {
@@ -136,6 +164,7 @@ export async function synchronizeCongressEvents(
       }
     }
   }
+
   return { checkpoint: { nextOffset }, counts, failures }
 }
 

@@ -49,6 +49,7 @@ describe("Alaska event normalization", () => {
       },
       new Date()
     )
+
     expect(result.agendaItems[0]?.billReferences).toEqual([
       { identifier: "HB 35", jurisdictionId: "jurisdiction:ak", sessionId: "session:ak:34" }
     ])
@@ -64,6 +65,7 @@ describe("Alaska event normalization", () => {
       },
       new Date()
     )
+
     expect(result.event.sourceId).toBe("H:L&C:2025-01-22T13:30:00-09:00")
   })
   it("preserves publisher time and agenda without guessing organization identities", () => {
@@ -78,11 +80,14 @@ describe("Alaska event normalization", () => {
   it("keeps identity across title and location corrections but not rescheduling", () => {
     const input = fixture()
     const first = normalizeAlaskaScraperEvent(input, new Date())
+
     const corrected = normalizeAlaskaScraperEvent(
       { ...input, name: "Corrected", location: { name: "New room" } },
       new Date()
     )
+
     expect(corrected.event.id).toBe(first.event.id)
+
     const rescheduled = normalizeAlaskaScraperEvent(
       {
         ...input,
@@ -92,6 +97,7 @@ describe("Alaska event normalization", () => {
       },
       new Date()
     )
+
     expect(rescheduled.event.id).not.toBe(first.event.id)
   })
   it("rejects timestamp disagreement and mismatched official source", () => {

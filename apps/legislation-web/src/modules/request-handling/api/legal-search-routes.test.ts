@@ -6,9 +6,12 @@ import { createLegalSearchApiHandler } from "./legal-search-routes"
 import { executeNextHttpApiHandler } from "./next/node-handler"
 
 const pool = new pg.Pool()
+
 afterEach(() => vi.restoreAllMocks())
+
 const identity = { userId: "user", organizationId: "org" }
 const context = { requestContext: { identity } }
+
 const search = vi.fn<ReturnType<typeof createLegalSearch>>(async () => ({
   items: [],
   truncated: false,
@@ -21,12 +24,14 @@ const search = vi.fn<ReturnType<typeof createLegalSearch>>(async () => ({
     candidateSetTruncated: false
   }
 }))
+
 const request = (body: unknown, path = "/api/search/legal") =>
   new Request(`https://api.example${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body)
   })
+
 it("serves parsed responses through the typed client and uses no shared cache", async () => {
   const api = new LegislationApiClient({
     baseUrl: "https://api.example",
@@ -36,10 +41,13 @@ it("serves parsed responses through the typed client and uses no shared cache", 
         createLegalSearchApiHandler(search, "https://api.example"),
         context
       )
+
       expect(response.headers.get("cache-control")).toBe("private, no-store")
+
       return response
     }
   })
+
   const result = await api.searchLegal({ query: " ethical ", corpora: ["regulation"] })
   expect(result.meta.legal.effectiveMode).toBe("lexical")
   expect(search).toHaveBeenLastCalledWith(
@@ -47,8 +55,10 @@ it("serves parsed responses through the typed client and uses no shared cache", 
     "https://api.example"
   )
 })
+
 it("rejects invalid bodies and URL filters before invoking search", async () => {
   search.mockClear()
+
   for (const value of [
     { query: "x", organizationId: "spoofed" },
     { query: "x", editionIds: ["e"] },
@@ -59,16 +69,20 @@ it("rejects invalid bodies and URL filters before invoking search", async () => 
       createLegalSearchApiHandler(search, "https://api.example"),
       context
     )
+
     expect(result.status).toBe(400)
   }
+
   const result = await executeNextHttpApiHandler(
     request({ query: "x" }, "/api/search/legal?cursor=foo"),
     createLegalSearchApiHandler(search, "https://api.example"),
     context
   )
+
   expect(result.status).toBe(400)
   expect(search).not.toHaveBeenCalled()
 })
+
 it("denies identity and unavailable capabilities before database access", async () => {
   const connect = vi.spyOn(pool, "connect")
   const query = vi.spyOn(pool, "query")
@@ -81,6 +95,7 @@ it("denies identity and unavailable capabilities before database access", async 
       })
     ).status
   ).toBe(403)
+
   for (const [body, status] of [
     [{ query: "x" }, 503],
     [{ query: "x", corpora: ["regulation"], agencyIds: ["agency"] }, 503],
@@ -90,9 +105,11 @@ it("denies identity and unavailable capabilities before database access", async 
   ] as const) {
     expect((await executeNextHttpApiHandler(request(body), handler, context)).status).toBe(status)
   }
+
   expect(connect).not.toHaveBeenCalled()
   expect(query).not.toHaveBeenCalled()
 })
+
 it("refuses a structurally valid response that changes requested limits", async () => {
   const api = new LegislationApiClient({
     baseUrl: "https://api.example",
@@ -122,6 +139,7 @@ it("refuses a structurally valid response that changes requested limits", async 
         { headers: { "x-correlation-id": "test" } }
       )
   })
+
   await expect(api.searchLegal({ query: "x", limit: 20 }, { correlationId: "test" })).rejects.toThrow(
     "Invalid legal search response"
   )

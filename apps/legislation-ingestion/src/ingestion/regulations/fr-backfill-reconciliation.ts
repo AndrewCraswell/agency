@@ -52,6 +52,7 @@ export async function runFrReconciliationBatch<Metadata>(input: {
   const concurrency = z.int().min(1).max(16).parse(input.concurrency)
   const months = [...new Set(input.units.map((unit) => frIssueMonth(unit.issueDate)))].sort()
   const metadata = new Map<string, { value: Metadata } | { error: unknown }>()
+
   for (const month of months) {
     try {
       metadata.set(month, { value: await input.loadMetadata(month) })
@@ -59,23 +60,28 @@ export async function runFrReconciliationBatch<Metadata>(input: {
       metadata.set(month, { error })
     }
   }
+
   const outcomes = await mapConcurrent(input.units, concurrency, async (unit): Promise<FrReconciliationOutcome> => {
     const retained = metadata.get(frIssueMonth(unit.issueDate))
+
     if (retained === undefined || "error" in retained) {
       return failure(unit, "metadata", retained?.error ?? new Error("Missing monthly metadata result"))
     }
+
     try {
       return await input.reconcile(unit, retained.value)
     } catch (error) {
       return failure(unit, "issue", error)
     }
   })
+
   return { months, outcomes }
 }
 
 export function summarizeFrReconciliationBatch(outcomes: readonly FrReconciliationOutcome[]) {
   const reconciled = outcomes.filter((outcome): outcome is FrReconciliationSuccess => outcome.status === "reconciled")
   const failures = outcomes.filter((outcome): outcome is FrReconciliationFailure => outcome.status === "failed")
+
   return {
     expectedIssues: outcomes.length,
     reconciledIssues: reconciled.length,

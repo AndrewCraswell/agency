@@ -10,6 +10,7 @@ export const composerDraftSchema = z.array(
     z.object({ type: z.literal("mention"), reference: stagedReferenceSchema })
   ])
 )
+
 export type ComposerDraft = z.infer<typeof composerDraftSchema>
 
 export function textDraft(text: string): ComposerDraft {
@@ -24,12 +25,14 @@ export function composerDraftText(draft: ComposerDraft) {
 
 export function composerReferences(draft: ComposerDraft, references: readonly StagedReference[] = []) {
   const combined = new Map(references.map((reference) => [`${reference.record.kind}:${reference.recordId}`, reference]))
+
   for (const segment of draft) {
     if (segment.type === "mention") {
       const reference = segment.reference
       combined.set(`${reference.record.kind}:${reference.recordId}`, reference)
     }
   }
+
   return [...combined.values()]
 }
 
@@ -42,15 +45,19 @@ export function messageComposerDraft(message: UIMessage) {
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
+
   const parsed = z.object({ draft: composerDraftSchema }).safeParse(message.metadata)
+
   if (parsed.success && composerDraftText(parsed.data.draft) === text) {
     return parsed.data.draft
   }
+
   return textDraft(text)
 }
 
 export function composerDocument(draft: ComposerDraft): JSONContent {
   const content: JSONContent[] = []
+
   for (const segment of draft) {
     if (segment.type === "mention") {
       content.push({
@@ -62,29 +69,35 @@ export function composerDocument(draft: ComposerDraft): JSONContent {
         if (index > 0) {
           content.push({ type: "hardBreak" })
         }
+
         if (text) {
           content.push({ type: "text", text })
         }
       })
     }
   }
+
   return { type: "doc", content: [{ type: "paragraph", content }] }
 }
 
 export function readComposerDraft(document: Node): ComposerDraft {
   const draft: ComposerDraft = []
+
   function appendText(text: string) {
     const previous = draft.at(-1)
+
     if (previous?.type === "text") {
       previous.text += text
     } else if (text) {
       draft.push({ type: "text", text })
     }
   }
+
   document.forEach((block, _offset, index) => {
     if (index > 0) {
       appendText("\n")
     }
+
     block.descendants((node) => {
       if (node.isText) {
         appendText(node.text ?? "")
@@ -92,10 +105,13 @@ export function readComposerDraft(document: Node): ComposerDraft {
         appendText("\n")
       } else if (node.type.name === "mention") {
         draft.push({ type: "mention", reference: stagedReferenceSchema.parse(node.attrs.reference) })
+
         return false
       }
+
       return undefined
     })
   })
+
   return draft
 }

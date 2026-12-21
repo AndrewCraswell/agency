@@ -2,17 +2,23 @@ import { runWithRequestContext } from "@repo/legislation-core/auth/request-conte
 import pg from "pg"
 import { afterAll, beforeEach, expect, it, vi } from "vitest"
 import { createLegalSearchCanary } from "./legal-search-canary"
+
 const mocks = vi.hoisted(() => ({
   search: vi.fn<typeof import("@repo/legislation-core/legal-text/passage-search").searchCopiedLegalPassages>()
 }))
+
 vi.mock("@repo/legislation-core/legal-text/passage-search", () => ({ searchCopiedLegalPassages: mocks.search }))
+
 const source = new pg.Pool()
 const target = new pg.Pool()
+
 afterAll(async () => {
   await source.end()
   await target.end()
 })
+
 beforeEach(() => vi.resetAllMocks())
+
 const input = {
   scope: {
     kind: "provision",
@@ -23,7 +29,9 @@ const input = {
   preparationId: "b".repeat(64),
   query: "financial"
 }
+
 const identity = { organizationId: "org-approved", userId: "user-approved" }
+
 it("rejects absent identity, unapproved accounts and caller-supplied identity before any database search", async () => {
   const search = createLegalSearchCanary(source, target, [identity.organizationId])
   await expect(search(input)).rejects.toMatchObject({ category: "unauthorized" })
@@ -39,6 +47,7 @@ it("rejects absent identity, unapproved accounts and caller-supplied identity be
   ).rejects.toThrow(/unrecognized/i)
   expect(mocks.search).not.toHaveBeenCalled()
 })
+
 it("captures the configured account allowlist and requires an acknowledged API-rights read", async () => {
   const allowed = [identity.organizationId]
   const search = createLegalSearchCanary(source, target, allowed)
@@ -55,6 +64,7 @@ it("captures the configured account allowlist and requires an acknowledged API-r
     runWithRequestContext({ correlationId: "test", identity }, () => search({ ...input, preparationId: undefined }))
   ).rejects.toThrow(/string/i)
 })
+
 it("returns a generic denial for restricted source policy without masking infrastructure failures", async () => {
   const search = createLegalSearchCanary(source, target, [identity.organizationId])
   mocks.search.mockRejectedValueOnce(new Error("rights_denied:territory"))

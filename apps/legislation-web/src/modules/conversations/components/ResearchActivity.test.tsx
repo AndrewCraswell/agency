@@ -126,6 +126,7 @@ it("keeps recorded-change summaries to the short bill, date range, and limit", (
     observedTo: "2026-09-16T23:59:59Z",
     limit: 5
   }
+
   const { rerender } = render(
     <ResearchActivity
       isRunning
@@ -138,6 +139,7 @@ it("keeps recorded-change summaries to the short bill, date range, and limit", (
       }}
     />
   )
+
   const expected = "HR 152; Between Sep 1, 2026 \u2014 Sep 16, 2026; Up to 5 results"
   expect(screen.getByText(expected)).toBeDefined()
   rerender(
@@ -182,6 +184,7 @@ it.each([
       }}
     />
   )
+
   expect(screen.getByText(expected)).toBeDefined()
   rerender(
     <ResearchActivity
@@ -204,6 +207,7 @@ it.each([
 it("uses a material title when known and otherwise hides its opaque ID", () => {
   const input = { id: "material:congress:opaque" }
   const base = { type: "dynamic-tool", toolCallId: "material", toolName: "get_supporting_material", input } as const
+
   const completed = {
     ...base,
     state: "output-available",
@@ -222,6 +226,7 @@ it("uses a material title when known and otherwise hides its opaque ID", () => {
       }
     }
   } satisfies UIMessage["parts"][number]
+
   const { rerender } = render(<ResearchActivity isRunning part={{ ...base, state: "input-available" }} />)
   expect(screen.getByText("Selected supporting material")).toBeDefined()
   expect(screen.queryByText(input.id)).toBeNull()
@@ -236,6 +241,7 @@ it.each([
   { billId: null, expected: "HAMDT 10" }
 ])("keeps amendment identifiers compact with related bill $billId", ({ billId, expected }) => {
   const input = { id: "amendment:us:113:hamdt:10" }
+
   const output = {
     data: {
       amendment: {
@@ -247,6 +253,7 @@ it.each([
       }
     }
   }
+
   const prior: UIMessage["parts"] = [
     {
       type: "dynamic-tool",
@@ -257,6 +264,7 @@ it.each([
       output
     }
   ]
+
   const { rerender } = render(
     <ResearchActivity
       isRunning
@@ -270,6 +278,7 @@ it.each([
       }}
     />
   )
+
   expect(screen.getByText(expected)).toBeDefined()
   rerender(
     <ResearchActivity
@@ -292,6 +301,7 @@ it("uses the same compact names for batch amendments in request order", () => {
   const first = { id: "amendment:us:113:hamdt:10", printedIdentifier: "HAMDT 10", billId: "bill:us:113:hr:152" }
   const second = { id: "amendment:us:113:hamdt:11", printedIdentifier: "HAMDT 11", billId: null }
   const input = { ids: [second.id, first.id] }
+
   const part = {
     type: "dynamic-tool",
     toolCallId: "batch",
@@ -307,6 +317,7 @@ it("uses the same compact names for batch amendments in request order", () => {
       }
     }
   } satisfies UIMessage["parts"][number]
+
   const { rerender } = render(<ResearchActivity isRunning={false} part={part} />)
   expect(screen.getByText("HAMDT 11; HR 152: HAMDT 10")).toBeDefined()
   rerender(
@@ -340,6 +351,7 @@ it.each([
       }}
     />
   )
+
   expect(screen.getByText(expected)).toBeDefined()
   rerender(
     <ResearchActivity
@@ -386,6 +398,7 @@ it("retains the vote label through interruption and failure, then prefers its re
     toolName: "get_vote",
     input: { id: "vote:congress:house-115-1-10" }
   } as const
+
   const { rerender } = render(<ResearchActivity isRunning={false} part={{ ...base, state: "input-streaming" }} />)
   expect(screen.getByText("House roll call 10, 115th Congress, session 1")).toBeDefined()
   rerender(

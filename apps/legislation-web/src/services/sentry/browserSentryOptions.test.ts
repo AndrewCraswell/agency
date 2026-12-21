@@ -4,11 +4,13 @@ import { createBrowserSentryOptions } from "./browserSentryOptions"
 
 function fixture(dsn = "https://synthetic@o0.ingest.sentry.io/1") {
   const tracing = vi.fn<typeof browserTracingIntegration>(() => ({ name: "BrowserTracing" }))
+
   const options = createBrowserSentryOptions(
     { NODE_ENV: "test", NEXT_PUBLIC_SENTRY_DSN: dsn },
     "http://127.0.0.1:3017",
     tracing
   )
+
   const integrations =
     typeof options.integrations === "function"
       ? options.integrations([
@@ -22,12 +24,14 @@ function fixture(dsn = "https://synthetic@o0.ingest.sentry.io/1") {
           { name: "BrowserSession" }
         ])
       : []
+
   return { options, integrations, tracingOptions: tracing.mock.calls[0]?.[0] }
 }
 
 describe("browser SDK configuration", () => {
   it("uses the exact deployed commit as the browser release", () => {
     const tracing = vi.fn<typeof browserTracingIntegration>(() => ({ name: "BrowserTracing" }))
+
     const options = createBrowserSentryOptions(
       {
         NEXT_PUBLIC_DEPLOYMENT_COMMIT_SHA: "A".repeat(40),
@@ -36,6 +40,7 @@ describe("browser SDK configuration", () => {
       "https://example.test",
       tracing
     )
+
     expect(options.release).toBe("a".repeat(40))
   })
 
@@ -85,23 +90,28 @@ describe("browser SDK configuration", () => {
     })
     const soft = beforeStart?.({ name: "/records/person/private", op: "navigation" })
     expect(soft?.attributes?.["rostra.navigation.kind"]).toBe("soft")
+
     const traversal = beforeStart?.({
       name: "/",
       op: "navigation",
       attributes: { "navigation.type": "browser.popstate" }
     })
+
     expect(traversal?.attributes?.["rostra.navigation.kind"]).toBe("back_forward")
     expect(JSON.stringify(soft)).not.toContain("private")
   })
 
   it("limits fetch spans and trace headers to same-origin absolute and relative URLs", () => {
     const test = fixture()
+
     const permits = (url: string) =>
       test.options.tracePropagationTargets?.some((target) => target instanceof RegExp && target.test(url))
+
     for (const url of ["/chat", "http://127.0.0.1:3017/api/bills"]) {
       expect(permits(url)).toBe(true)
       expect(test.tracingOptions?.shouldCreateSpanForRequest?.(url)).toBe(true)
     }
+
     for (const url of [
       "//evil.test",
       "/\\evil.test",
@@ -130,6 +140,7 @@ describe("browser SDK configuration", () => {
     const environment = { NODE_ENV: "production", NEXT_PUBLIC_SENTRY_DSN: "http://synthetic@127.0.0.1:43990/1" }
     expect(createBrowserSentryOptions(environment, "http://127.0.0.1:3027", tracing).enabled).toBe(true)
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+
     try {
       const options = createBrowserSentryOptions(environment, "http://external.example.test", tracing)
       expect(options.enabled).toBe(true)

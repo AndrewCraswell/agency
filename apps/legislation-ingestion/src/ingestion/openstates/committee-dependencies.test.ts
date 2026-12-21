@@ -31,6 +31,7 @@ describe("committee dependency plan", () => {
       { id: "held", members: ["good", "bad"] },
       { id: "ready", members: ["good"] }
     ])
+
     const result = planCommitteeDependencies(source, ["ocd-person/good"])
     expect(result.eligible).toHaveLength(1)
     expect(result.held[0]?.members).toHaveLength(2)
@@ -47,6 +48,7 @@ describe("committee dependency plan", () => {
       { id: "orphan", members: [], parent: "ocd-organization/missing" },
       { id: "cycle", members: [], parent: "ocd-organization/cycle" }
     ]
+
     const result = planCommitteeDependencies(inventory(rows), ["ocd-person/good"])
     expect(result.eligible).toEqual([])
     expect(result.identityEligible.map((row) => row.committeeId)).toEqual([

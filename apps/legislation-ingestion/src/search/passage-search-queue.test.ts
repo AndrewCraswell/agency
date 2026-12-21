@@ -4,21 +4,27 @@ import { type ReplicationConnection } from "./passage-search-replication.js"
 
 function setup(events: unknown[]) {
   const calls: { side: string; text: string; values?: unknown[] }[] = []
+
   const source: ReplicationConnection = {
     query: vi.fn<ReplicationConnection["query"]>(async (text, values) => {
       calls.push({ side: "source", text, values })
+
       if (text.startsWith("select id::text")) {
         return { rows: events }
       }
+
       return { rows: text.startsWith("with checkpoint") ? [{ enqueued: 250 }] : [] }
     })
   }
+
   const target: ReplicationConnection = {
     query: vi.fn<ReplicationConnection["query"]>(async (text, values) => {
       calls.push({ side: "target", text, values })
+
       return { rows: [] }
     })
   }
+
   return { source, target, calls }
 }
 
@@ -27,6 +33,7 @@ describe("passage search change queue", () => {
     const { source, target, calls } = setup(
       ["3", "7"].map((id) => ({ id, entity_kind: "document", entity_id: "doc", after_document_id: null }))
     )
+
     await expect(drainPassageChanges(source, target)).resolves.toEqual({
       events: 2,
       documents: 1,
@@ -44,13 +51,16 @@ describe("passage search change queue", () => {
     const { source, target, calls } = setup([
       { id: "1", entity_kind: "document", entity_id: "doc", after_document_id: null }
     ])
+
     const original = target.query
     target.query = async (text, values) => {
       if (text.startsWith("delete from")) {
         throw new Error("offline")
       }
+
       return original(text, values)
     }
+
     await expect(drainPassageChanges(source, target)).resolves.toEqual({
       events: 1,
       documents: 0,
@@ -64,6 +74,7 @@ describe("passage search change queue", () => {
     const { source, target, calls } = setup([
       { id: "2", entity_kind: "bill", entity_id: "bill", after_document_id: "old" }
     ])
+
     await expect(drainPassageChanges(source, target)).resolves.toEqual({
       events: 1,
       documents: 0,
@@ -107,13 +118,16 @@ describe("passage search change queue", () => {
         after_document_id: null
       }))
     )
+
     const original = target.query
     target.query = async (text, values) => {
       if (text.startsWith("delete from") && Array.isArray(values?.[0]) && values[0].includes("bad")) {
         throw new Error("oversized")
       }
+
       return original(text, values)
     }
+
     await expect(drainPassageChanges(source, target)).resolves.toEqual({
       events: 2,
       documents: 1,
@@ -132,15 +146,19 @@ describe("passage search change queue", () => {
     const { source, target, calls } = setup(
       ["1", "2"].map((id) => ({ id, entity_kind: "bill", entity_id: id, after_document_id: null }))
     )
+
     let clock = 0
     const original = source.query
     source.query = async (text, values) => {
       const result = await original(text, values)
+
       if (text.startsWith("with event")) {
         clock = 1001
       }
+
       return result
     }
+
     await drainPassageChanges(source, target, { budgetMs: 1000, now: () => clock })
     expect(calls.filter((call) => call.text.startsWith("with event"))).toHaveLength(1)
   })
@@ -152,6 +170,7 @@ describe("passage search change queue", () => {
       entity_id: i === 0 ? "bad" : `good-${i}`,
       after_document_id: null
     }))
+
     const { source, target } = setup(events)
     const original = target.query
     let clock = 0
@@ -160,8 +179,10 @@ describe("passage search change queue", () => {
         clock += 60_000
         throw new Error("statement timeout")
       }
+
       return original(text, values)
     }
+
     await expect(drainPassageChanges(source, target, { now: () => clock })).resolves.toEqual({
       events: 100,
       documents: 99,

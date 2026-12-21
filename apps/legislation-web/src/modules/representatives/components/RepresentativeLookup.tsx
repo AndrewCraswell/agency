@@ -16,7 +16,9 @@ type LookupState =
   | { status: "complete"; result: RepresentativeLookupResult; accuracy: number | null }
 
 type LookupAttempt = { controller: AbortController; timeout: number | undefined }
+
 type Representative = RepresentativeLookupResult["representatives"][number]
+
 type MatchedRepresentative = Representative & { profile: NonNullable<Representative["profile"]> }
 
 const progressMessages = {
@@ -95,11 +97,13 @@ export function RepresentativeLookup() {
     if (attemptRef.current) {
       return
     }
+
     if (!navigator.geolocation) {
       setState({
         status: "error",
         message: "This browser does not support location access. Try a browser with location services enabled."
       })
+
       return
     }
 
@@ -115,6 +119,7 @@ export function RepresentativeLookup() {
       if (!isCurrentAttempt()) {
         return
       }
+
       abortAttempt(attempt)
       attemptRef.current = null
       setState({ status: "error", message })
@@ -124,6 +129,7 @@ export function RepresentativeLookup() {
       if (!isCurrentAttempt()) {
         return
       }
+
       window.clearTimeout(attempt.timeout)
       setState({ status: "loading" })
       attempt.timeout = window.setTimeout(
@@ -142,9 +148,11 @@ export function RepresentativeLookup() {
           cache: "no-store",
           signal: attempt.controller.signal
         })
+
         if (!isCurrentAttempt()) {
           return
         }
+
         if (!response.ok) {
           if (response.status === 503) {
             fail("Representative lookup is unavailable. Try again later.")
@@ -153,16 +161,21 @@ export function RepresentativeLookup() {
           } else {
             fail("Representatives could not be loaded. Try again.")
           }
+
           return
         }
 
         const body: unknown = await response.json()
+
         if (!isCurrentAttempt()) {
           return
         }
+
         const parsed = representativeLookupResponseSchema.safeParse(body)
+
         if (!parsed.success) {
           fail("Rostra received an unexpected response. Try again.")
+
           return
         }
 
@@ -182,6 +195,7 @@ export function RepresentativeLookup() {
     }
 
     attempt.timeout = window.setTimeout(() => fail(locationTimeoutMessage), locationTimeoutMs)
+
     try {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -204,6 +218,7 @@ export function RepresentativeLookup() {
   }
 
   let statusMessage = ""
+
   if (state.status === "complete") {
     statusMessage = resultMessages[state.result.status].title
   } else if (state.status !== "error") {
@@ -277,6 +292,7 @@ function LookupResults({ result, accuracy }: LookupResultsProps) {
   const message = resultMessages[result.status]
   const profiles = result.representatives.filter(hasMatchedProfile)
   const unavailableCount = result.representatives.length - profiles.length
+
   const jurisdictionCodes = new Set([
     ...result.jurisdictions.map((jurisdiction) => jurisdiction.code),
     ...result.representatives.map((representative) => representative.jurisdictionCode)
@@ -318,6 +334,7 @@ function LookupResults({ result, accuracy }: LookupResultsProps) {
         const jurisdiction = result.jurisdictions.find((item) => item.code === code)
         const representatives = profiles.filter((item) => item.jurisdictionCode === code)
         const jurisdictionHeadingId = `${headingId}-${index}`
+
         return (
           <section key={code} aria-labelledby={jurisdictionHeadingId} className="space-y-4">
             <div className="space-y-2">
@@ -411,9 +428,11 @@ type PortraitProps = Readonly<{ src: string; name: string }>
 
 function Portrait({ src, name }: PortraitProps) {
   const [hasError, setHasError] = useState(false)
+
   if (hasError) {
     return null
   }
+
   return (
     <img
       src={src}

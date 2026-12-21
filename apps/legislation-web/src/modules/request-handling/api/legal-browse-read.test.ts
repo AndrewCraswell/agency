@@ -10,6 +10,7 @@ const editionId = "00000000-0000-4000-8000-000000000002"
 const nextEdition = "00000000-0000-4000-8000-000000000003"
 const versionId = "00000000-0000-4000-8000-000000000004"
 const provisionId = "00000000-0000-4000-8000-000000000005"
+
 const edition = {
   id: editionId,
   codeId,
@@ -25,6 +26,7 @@ const edition = {
   publishedAt: "2026-09-15T00:00:00Z",
   scope: "current_code_snapshot"
 }
+
 const member = {
   id: codeId,
   codeId,
@@ -39,6 +41,7 @@ const member = {
   hasChildren: false,
   textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
 }
+
 const provision = {
   id: provisionId,
   codeId,
@@ -66,11 +69,14 @@ const provision = {
   textPreview: "Exact source preview",
   previewTruncated: false
 }
+
 const pools: pg.Pool[] = []
+
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(pools.splice(0).map((pool) => pool.end()))
 })
+
 function fixture() {
   const pool = new pg.Pool()
   pools.push(pool)
@@ -78,8 +84,10 @@ function fixture() {
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
   const browser = createLegalBrowser(pool, ["org"])
+
   const run = <T>(operation: () => T, userId = "user") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId: "org" } }, operation)
+
   const rows = (values: unknown[] = []) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -88,19 +96,24 @@ function fixture() {
       oid: 0,
       fields: []
     }))
+
   function begin() {
     rows()
     rows()
     rows()
   }
+
   function rights(text = true, policy = officialFederalRights) {
     const stored = { policy, policy_hash: digest(JSON.stringify(policy)) }
     rows([stored])
+
     if (text) {
       rows([stored])
     }
+
     rows([stored])
   }
+
   function provisions(items = [member, { ...member, id: nextEdition, ordinal: 1 }]) {
     begin()
     rows([edition])
@@ -108,6 +121,7 @@ function fixture() {
     rows(items)
     rows()
   }
+
   return { browser, run, rows, begin, rights, provisions, query, connect }
 }
 
@@ -128,9 +142,11 @@ it("reads a provision in an authorized exact edition and refuses mismatched sele
   f.rows([{ data: provision }])
   f.rows()
   await expect(f.run(() => f.browser.getProvision(provisionId, { editionId, versionId }))).resolves.toEqual(provision)
+
   const selection = f.query.mock.calls.find(
     (call) => typeof call[0] === "string" && call[0].includes("m.edition_id=COALESCE")
   )
+
   expect(selection?.[1]).toEqual([provisionId, editionId, versionId])
 
   const missing = fixture()
@@ -162,6 +178,7 @@ it("lists immutable provision versions with caller-bound continuation", async ()
     lastObservedAt: "2026-09-16T00:00:00.000000Z",
     editionCount: 2
   }
+
   const priorVersion = {
     ...firstVersion,
     id: "00000000-0000-4000-8000-000000000003",
@@ -169,6 +186,7 @@ it("lists immutable provision versions with caller-bound continuation", async ()
     lastObservedAt: "2025-09-15T00:00:00.000000Z",
     editionCount: 1
   }
+
   const f = fixture()
   f.begin()
   f.rows([{ rights_profile_id: "official" }])
@@ -203,19 +221,24 @@ it("lists exact edition memberships for one provision version", async () => {
     versionId,
     ...provision.selectedContext!
   }
+
   const f = fixture()
   f.begin()
   f.rows([{ rights_profile_id: "official" }])
   f.rights()
   f.rows([{ data: membership }])
   f.rows()
+
   const result = await f.run(() =>
     f.browser.listProvisionEditions(provisionId, { versionId, sourceId: "ecfr", limit: 20 })
   )
+
   expect(result.items).toEqual([membership])
+
   const catalogQuery = f.query.mock.calls.find(
     (call) => typeof call[0] === "string" && call[0].includes("'provisionId',m.provision_id")
   )
+
   expect(catalogQuery?.[1]).toEqual([provisionId, ["official"], versionId, "ecfr"])
 })
 
@@ -232,6 +255,7 @@ it("reads an authorized exact edition with current-head and member context", asy
 
 it("returns annual manifest context and authorizes before reading it", async () => {
   const f = fixture()
+
   const annualVolume = {
     annualEditionId: "b".repeat(64),
     codeId,
@@ -241,6 +265,7 @@ it("returns annual manifest context and authorizes before reading it", async () 
     expectedVolumes: 2,
     coverage: { isComplete: true }
   }
+
   f.begin()
   f.rows([{ rights_profile_id: "official" }])
   f.rights(false)
@@ -256,9 +281,11 @@ it("returns annual manifest context and authorizes before reading it", async () 
   ])
   f.rows()
   expect(await f.run(() => f.browser.getEdition(editionId))).toMatchObject({ annualVolume })
+
   const detailQuery = f.query.mock.calls.find(
     (call) => typeof call[0] === "string" && call[0].includes("publishedMembers")
   )
+
   expect(detailQuery?.[1]).toEqual([editionId, "official"])
 })
 
@@ -282,13 +309,17 @@ it("pins default-head continuation to the original edition and preserves source 
   expect(first.items).toEqual([member])
   expect(first.nextCursor).toBeTruthy()
   f.provisions([{ ...member, id: nextEdition, ordinal: 1 }])
+
   const next = await f.run(() =>
     f.browser.listProvisions(codeId, { limit: 1, traversal: "all", cursor: first.nextCursor })
   )
+
   expect(next.truncated).toBe(false)
+
   const selection = f.query.mock.calls.filter(
     (call) => typeof call[0] === "string" && call[0].includes("legal_code_heads")
   )
+
   expect(selection[0]?.[1]).toEqual([codeId, null])
   expect(selection[1]?.[1]).toEqual([codeId, editionId])
 })
@@ -297,6 +328,7 @@ it("refuses changed caller, explicit selection and page size before querying mem
   const f = fixture()
   f.provisions()
   const first = await f.run(() => f.browser.listProvisions(codeId, { limit: 1 }))
+
   for (const [input, caller] of [
     [{ limit: 2 }, "user"],
     [{ limit: 1, editionId }, "user"],
@@ -310,6 +342,7 @@ it("refuses changed caller, explicit selection and page size before querying mem
       f.run(() => f.browser.listProvisions(codeId, { ...input, cursor: first.nextCursor }), caller)
     ).rejects.toMatchObject({ category: "conflict" })
   }
+
   expect(
     f.query.mock.calls.filter((call) => typeof call[0] === "string" && call[0].includes("v.heading"))
   ).toHaveLength(1)
@@ -354,6 +387,7 @@ it("filters edition dates and sources without claiming annual volumes are curren
   f.begin()
   f.rows([{ rights_profile_id: "official" }])
   f.rights(false)
+
   const annual = {
     ...edition,
     id: nextEdition,
@@ -361,6 +395,7 @@ it("filters edition dates and sources without claiming annual volumes are curren
     scope: "annual_volume",
     issueDate: "2025-01-01"
   }
+
   f.rows([edition, annual])
   f.rows()
   const result = await f.run(() => f.browser.listEditions(codeId, { sourceId: "govinfo-cfr", issuedTo: "2025-12-31" }))

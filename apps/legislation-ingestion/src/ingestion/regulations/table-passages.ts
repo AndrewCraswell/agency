@@ -10,34 +10,43 @@ function sourceText(selection: ReturnType<ReturnType<typeof load>>, stop?: Retur
   const wrap = load("", { xml: true })
   const stops = new Set(stop?.toArray())
   let stopped = false
+
   const visit = (nodes: typeof selection) => {
     for (const node of nodes.toArray()) {
       if (stops.has(node)) {
         stopped = true
       }
+
       if (stopped) {
         return
       }
+
       if (node.type === "text") {
         pieces.push(node.data)
       } else if ("name" in node && "children" in node) {
         if (breaks.has(node.name)) {
           pieces.push("\n")
         }
+
         visit(wrap(node.children))
+
         if (stopped) {
           return
         }
+
         if (["TD", "TH", "ENT"].includes(node.name)) {
           pieces.push("\t")
         }
+
         if (breaks.has(node.name)) {
           pieces.push("\n")
         }
       }
     }
   }
+
   visit(selection)
+
   return pieces
     .join("")
     .split("\n")
@@ -55,6 +64,7 @@ function parseTableSource(input: { text: string; xml: string }) {
   invariant(sourceText($.root().children()) === input.text, "passage_table_source_text_mismatch")
   restoreReviewedZincLayout($)
   invariant(sourceText($.root().children()) === input.text, "passage_table_repaired_text_mismatch")
+
   return $
 }
 
@@ -62,6 +72,7 @@ function parseTableSource(input: { text: string; xml: string }) {
 function restoreReviewedZincLayout($: ReturnType<typeof load>) {
   for (const table of $("TABLE").toArray()) {
     const headers = $(table).children("THEAD").find("TH")
+
     const expected = [
       "Active ingredient",
       "Formulation",
@@ -69,19 +80,25 @@ function restoreReviewedZincLayout($: ReturnType<typeof load>) {
       "Classification 1",
       "Criteria influencing restriction"
     ]
+
     if (
       headers.length !== expected.length ||
       !expected.every((value, index) => sourceText(headers.eq(index)) === value)
     ) {
       continue
     }
+
     const rows = $(table).children("TBODY").children("TR").toArray()
+
     const matches = (index: number, values: string[]) => {
       const node = rows[index]
+
       if (!node) {
         return false
       }
+
       const cells = $(node).children()
+
       return (
         cells.length === 5 &&
         cells
@@ -97,6 +114,7 @@ function restoreReviewedZincLayout($: ReturnType<typeof load>) {
           )
       )
     }
+
     for (let index = 0; index < rows.length; index++) {
       if (
         !matches(index, [
@@ -126,15 +144,18 @@ function restoreReviewedZincLayout($: ReturnType<typeof load>) {
       ) {
         continue
       }
+
       const target = rows[index + 1]
       const empty = rows[index + 2]
       const shifted = rows[index + 3]
       invariant(target && empty && shifted, "passage_table_reviewed_rows_required")
       const destination = $(target).children("TD")
       const source = $(shifted).children("TD")
+
       for (let column = 0; column < 3; column++) {
         destination.eq(column + 2).html(source.eq(column).html() ?? "")
       }
+
       $(empty).remove()
       $(shifted).remove()
     }
@@ -146,8 +167,10 @@ function isEmptySeparatorRow(row: ReturnType<ReturnType<typeof load>>) {
   if (row.text().trim().length !== 0) {
     return false
   }
+
   const attributes = row.attr() ?? {}
   const cells = row.children()
+
   if (row.is("ROW")) {
     // Annual GPO rulings can contain an indented, whitespace-only ENT; FR can have no cells.
     return (
@@ -163,6 +186,7 @@ function isEmptySeparatorRow(row: ReturnType<ReturnType<typeof load>>) {
         )
     )
   }
+
   return (
     row.is("TR") &&
     cells.length > 0 &&
@@ -205,6 +229,7 @@ function rowIndent(row: ReturnType<ReturnType<typeof load>>) {
 /** Require publisher indentation or centered-heading/left-data styling, not blank cells alone. */
 function sourceCategoryLevel(row: ReturnType<ReturnType<typeof load>>) {
   const cells = row.children("TD")
+
   if (
     !(
       row.is("TR") &&
@@ -220,10 +245,13 @@ function sourceCategoryLevel(row: ReturnType<ReturnType<typeof load>>) {
   ) {
     return null
   }
+
   if (rowIndent(row.next("TR")) > rowIndent(row)) {
     return rowIndent(row)
   }
+
   const childCells = row.next("TR").children("TD")
+
   if (
     cells.first().hasClass("center") &&
     childCells.first().hasClass("left") &&
@@ -231,6 +259,7 @@ function sourceCategoryLevel(row: ReturnType<ReturnType<typeof load>>) {
   ) {
     return -1
   }
+
   return null
 }
 
@@ -239,10 +268,12 @@ function sourceConditionRows(rows: ReturnType<ReturnType<typeof load>>) {
   const nodes = rows.toArray()
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
+
   for (let index = 0; index < nodes.length; index++) {
     const parent = nodes[index]
     invariant(parent, "passage_table_row_missing")
     const cells = $(parent).children("TD")
+
     if (
       !$(parent).is("TR") ||
       cells.length < 2 ||
@@ -255,14 +286,19 @@ function sourceConditionRows(rows: ReturnType<ReturnType<typeof load>>) {
     ) {
       continue
     }
+
     const children: typeof nodes = []
+
     for (let offset = 1; offset <= 26; offset++) {
       const child = nodes[index + offset]
+
       if (!child) {
         break
       }
+
       const childCells = $(child).children("TD")
       const text = sourceText(childCells.first())
+
       if (
         !$(child).is("TR") ||
         childCells.length !== cells.length ||
@@ -275,20 +311,25 @@ function sourceConditionRows(rows: ReturnType<ReturnType<typeof load>>) {
       ) {
         break
       }
+
       children.push(child)
+
       if (text.endsWith(".")) {
         if (children.length >= 2) {
           for (const condition of children) {
             parents.set(condition, parent)
           }
         }
+
         break
       }
+
       if (!/; or,?$/.test(text)) {
         break
       }
     }
   }
+
   return parents
 }
 
@@ -298,6 +339,7 @@ function sourceCommodityExceptionRows(rows: ReturnType<ReturnType<typeof load>>)
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("TH")
+
   if (
     headers.length !== 3 ||
     sourceText(headers.eq(0)) !== "STCC No." ||
@@ -306,12 +348,14 @@ function sourceCommodityExceptionRows(rows: ReturnType<ReturnType<typeof load>>)
   ) {
     return parents
   }
+
   for (let index = 0; index < nodes.length; index++) {
     const parent = nodes[index]
     invariant(parent, "passage_table_row_missing")
     const row = $(parent)
     const cells = row.children("TD")
     const parentCode = sourceText(cells.first())
+
     if (
       cells.length !== 3 ||
       !cells.toArray().every((cell) => Number(cell.attribs.colspan ?? cell.attribs.COLSPAN ?? 1) === 1) ||
@@ -321,19 +365,24 @@ function sourceCommodityExceptionRows(rows: ReturnType<ReturnType<typeof load>>)
     ) {
       continue
     }
+
     const children: typeof nodes = []
     let complete = false
+
     for (let next = index + 1; next < nodes.length; next++) {
       const child = nodes[next]
       invariant(child, "passage_table_row_missing")
       const childCells = $(child).children("TD")
+
       if (childCells.length === 3 && sourceText(childCells.first()).length > 0) {
         complete = true
         break
       }
+
       const childCode = sourceText(childCells.eq(2))
         .match(/^\d[\d ]*/)?.[0]
         .replaceAll(" ", "")
+
       if (
         childCells.length !== 3 ||
         !childCode?.startsWith(parentCode.replaceAll(" ", "")) ||
@@ -345,15 +394,18 @@ function sourceCommodityExceptionRows(rows: ReturnType<ReturnType<typeof load>>)
       ) {
         break
       }
+
       children.push(child)
       complete = next === nodes.length - 1
     }
+
     if (complete) {
       for (const child of children) {
         parents.set(child, parent)
       }
     }
   }
+
   return parents
 }
 
@@ -362,9 +414,11 @@ function sourceCountyBoundaryRows(rows: ReturnType<ReturnType<typeof load>>, has
   const nodes = rows.toArray()
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
+
   if (!hasDesignatedAreaHeader) {
     return parents
   }
+
   for (let index = 1; index < nodes.length; index++) {
     const parent = nodes[index - 1]
     const child = nodes[index]
@@ -373,6 +427,7 @@ function sourceCountyBoundaryRows(rows: ReturnType<ReturnType<typeof load>>, has
     const childRow = $(child)
     const parentCells = parentRow.children("TD")
     const childCells = childRow.children("TD")
+
     if (
       parentCells.length >= 3 &&
       childCells.length === parentCells.length &&
@@ -391,12 +446,14 @@ function sourceCountyBoundaryRows(rows: ReturnType<ReturnType<typeof load>>, has
       parents.set(child, parent)
     }
   }
+
   return parents
 }
 
 /** Reviewed frequency tables can omit station class while later explicit dittos retain the printed class. */
 function isSparseStationClass(row: ReturnType<ReturnType<typeof load>>, hasFrequencyHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasFrequencyHeaders &&
     cells.length === 4 &&
@@ -416,6 +473,7 @@ function isSparseStationClass(row: ReturnType<ReturnType<typeof load>>, hasFrequ
 /** The reviewed income table leaves parent-benefit cells blank for these child-only entries. */
 function isChildIncomeRow(row: ReturnType<ReturnType<typeof load>>, hasIncomeHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasIncomeHeaders &&
     cells.length === 6 &&
@@ -437,6 +495,7 @@ function isChildIncomeRow(row: ReturnType<ReturnType<typeof load>>, hasIncomeHea
 /** Unclassified pesticide entries have no restriction criterion; later explicit dittos retain the printed criterion. */
 function isSparsePesticideCriteria(row: ReturnType<ReturnType<typeof load>>, hasPesticideHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasPesticideHeaders &&
     cells.length === 5 &&
@@ -457,6 +516,7 @@ function sparseIngredientColumns(row: ReturnType<ReturnType<typeof load>>, hasIn
   const cells = row.children("TD")
   const name = sourceText(cells.eq(1))
   const columns = name === "Disodium guanylate" ? [5] : name === "Potassium hydroxide" ? [3, 4] : []
+
   return hasIngredientHeaders &&
     cells.length === 5 &&
     columns.length > 0 &&
@@ -476,6 +536,7 @@ function sparseIngredientColumns(row: ReturnType<ReturnType<typeof load>>, hasIn
 /** The reviewed 3.1c entry leaves solubility blank; the next explicit ditto cites the last printed value. */
 function isSparsePolymerSolubility(row: ReturnType<ReturnType<typeof load>>, hasPolymerHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasPolymerHeaders &&
     cells.length === 5 &&
@@ -496,6 +557,7 @@ function isSparsePolymerSolubility(row: ReturnType<ReturnType<typeof load>>, has
 /** Reviewed flavoring tables print sparse limitations; a blank row itself inherits no limitation. */
 function isSparseFlavoringLimitation(row: ReturnType<ReturnType<typeof load>>, hasFlavoringHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasFlavoringHeaders &&
     cells.length === 3 &&
@@ -514,6 +576,7 @@ function isSparseFlavoringLimitation(row: ReturnType<ReturnType<typeof load>>, h
 /** A reserved rule has no approval date; the next explicit ditto still cites the earlier approval entry. */
 function isReservedApprovalRow(row: ReturnType<ReturnType<typeof load>>, hasApprovalHeaders: boolean) {
   const cells = row.children("TD")
+
   return (
     hasApprovalHeaders &&
     cells.length === 4 &&
@@ -534,6 +597,7 @@ function sourceReviewedNameContinuations(rows: ReturnType<ReturnType<typeof load
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("THEAD TH")
+
   if (
     headers.length !== 2 ||
     sourceText(headers.eq(0)) !== "List of substances" ||
@@ -541,12 +605,14 @@ function sourceReviewedNameContinuations(rows: ReturnType<ReturnType<typeof load
   ) {
     return parents
   }
+
   for (let index = 1; index < nodes.length; index++) {
     const parent = nodes[index - 1]
     const child = nodes[index]
     invariant(parent && child, "passage_table_row_missing")
     const before = $(parent).children("TD")
     const after = $(child).children("TD")
+
     if (
       before.length === 2 &&
       after.length === 2 &&
@@ -566,6 +632,7 @@ function sourceReviewedNameContinuations(rows: ReturnType<ReturnType<typeof load
       parents.set(child, parent)
     }
   }
+
   return parents
 }
 
@@ -576,15 +643,19 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const preservedColumns = new Map<(typeof nodes)[number], ReadonlySet<number>>()
   const groupRows = new Set<(typeof nodes)[number]>()
+
   const headers = rows
     .first()
     .parents("TABLE")
     .find("THEAD TH")
     .toArray()
     .map((header) => sourceText($(header)))
+
   const cells = (node: (typeof nodes)[number]) => $(node).children("TD")
+
   const exact = (node: (typeof nodes)[number], values: string[]) => {
     const rowCells = cells(node)
+
     return (
       rowCells.length === values.length &&
       rowCells
@@ -610,6 +681,7 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       const continuation = nodes[index]
       const following = nodes[index + 1]
       invariant(parent && continuation && following, "passage_table_row_missing")
+
       if (
         exact(parent, [
           "Union Oil Co. of California (a) No. 10 boiler",
@@ -634,20 +706,26 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
     headers[3] === "Date adopted"
   ) {
     const childLabels = ["Clay storage bin", "Stone storage bin", "Krupp Ball Mill No. 2", "Krupp Ball Mill No. 3"]
+
     for (let index = 0; index <= nodes.length - childLabels.length - 1; index++) {
       const parent = nodes[index]
       invariant(parent, "passage_table_row_missing")
+
       if (!exact(parent, ["U.S. Steel—Universal Atlas Cement", "Independence", "", ""])) {
         continue
       }
+
       const children = nodes.slice(index + 1, index + 1 + childLabels.length)
+
       if (
         children.length !== childLabels.length ||
         !children.every((child, childIndex) => exact(child, [childLabels[childIndex] ?? "", "", "28-19-50A", "Do."]))
       ) {
         continue
       }
+
       preservedColumns.set(parent, new Set([3, 4]))
+
       for (const child of children) {
         parents.set(child, parent)
         preservedColumns.set(child, new Set([2]))
@@ -668,8 +746,10 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       "Rail Cars",
       "Other Yard Equipment and Facilities"
     ]
+
     for (const node of nodes) {
       const rowCells = cells(node)
+
       if (
         rowCells.length === 5 &&
         labels.includes(sourceText(rowCells.eq(1))) &&
@@ -700,10 +780,12 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       ["Copal, Manila", ""],
       ["Ethyl cellulose", "As set forth in sec. 172.868 of this chapter"]
     ])
+
     for (const node of nodes) {
       const rowCells = cells(node)
       const name = sourceText(rowCells.eq(0))
       const definition = sourceText(rowCells.eq(1))
+
       if (rowCells.length === 3 && sparse.get(name) === definition && exact(node, [name, definition, ""])) {
         preservedColumns.set(node, new Set([3]))
       }
@@ -722,10 +804,12 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       ["Brussels sprouts", "Sprouts of the brussels sprouts plant"],
       ["Cabbage", "Cut pieces of the heads of the cabbage plant"]
     ])
+
     for (const node of nodes) {
       const rowCells = cells(node)
       const name = sourceText(rowCells.eq(0))
       const source = sourceText(rowCells.eq(1))
+
       if (rowCells.length === 3 && sparse.get(name) === source && exact(node, [name, source, ""])) {
         preservedColumns.set(node, new Set([3]))
       }
@@ -734,8 +818,10 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
 
   if (headers.length === 2 && headers[0] === "List of substances" && headers[1] === "Limitations") {
     const sparse = ["Sodium hydrosulfite", "Sodium hypochlorite", "Sodium lauryl sulfate"]
+
     for (const node of nodes) {
       const name = sourceText(cells(node).eq(0))
+
       if (sparse.includes(name) && exact(node, [name, ""])) {
         preservedColumns.set(node, new Set([2]))
       }
@@ -748,6 +834,7 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       const continuation = nodes[index]
       const following = nodes[index + 1]
       invariant(parent && continuation && following, "passage_table_row_missing")
+
       if (
         exact(parent, ["A", "Clear", "SC 100", "SC 500 50% SW", "SC 5", "SC 25."]) &&
         exact(continuation, ["", "", "AC 500", "AC 500 GW", "AC 250", "AC 250."]) &&
@@ -758,6 +845,7 @@ function sourceReviewedSparseContinuations(rows: ReturnType<ReturnType<typeof lo
       }
     }
   }
+
   return { groupRows, parents, preservedColumns }
 }
 
@@ -767,6 +855,7 @@ function sourceExpenseGroups(rows: ReturnType<ReturnType<typeof load>>) {
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("THEAD TH")
+
   if (
     headers.length !== 3 ||
     sourceText(headers.eq(0)) !== "Operating expense group and accounts" ||
@@ -775,12 +864,14 @@ function sourceExpenseGroups(rows: ReturnType<ReturnType<typeof load>>) {
   ) {
     return parents
   }
+
   for (let index = 0; index < nodes.length; index++) {
     const parent = nodes[index]
     invariant(parent, "passage_table_row_missing")
     const parentRow = $(parent)
     const cells = parentRow.children("TD")
     const label = sourceText(cells.first())
+
     if (
       rowIndent(parentRow) > 3 ||
       cells.length !== 3 ||
@@ -795,14 +886,17 @@ function sourceExpenseGroups(rows: ReturnType<ReturnType<typeof load>>) {
     ) {
       continue
     }
+
     const members = [parent]
     let accountFamily: string | undefined
+
     for (let next = index + 1; next < nodes.length; next++) {
       const child = nodes[next]
       invariant(child, "passage_table_row_missing")
       const childRow = $(child)
       const childCells = childRow.children("TD")
       const account = sourceText(childCells.eq(1))
+
       if (
         rowIndent(childRow) !== 2 ||
         childCells.length !== 3 ||
@@ -815,19 +909,24 @@ function sourceExpenseGroups(rows: ReturnType<ReturnType<typeof load>>) {
       ) {
         break
       }
+
       const family = account.slice(-5)
+
       if (accountFamily !== undefined && family !== accountFamily) {
         break
       }
+
       accountFamily = family
       members.push(child)
     }
+
     if (members.length >= 3) {
       for (const member of members) {
         parents.set(member, parent)
       }
     }
   }
+
   return parents
 }
 
@@ -837,6 +936,7 @@ function sourceChemicalGroups(rows: ReturnType<ReturnType<typeof load>>) {
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("THEAD TH")
+
   if (
     headers.length !== 3 ||
     sourceText(headers.eq(0)) !== "Mixture/substance" ||
@@ -845,7 +945,9 @@ function sourceChemicalGroups(rows: ReturnType<ReturnType<typeof load>>) {
   ) {
     return parents
   }
+
   const numerals = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]
+
   const isHeading = (cells: ReturnType<ReturnType<typeof $>["children"]>) =>
     cells.length === 3 &&
     sourceText(cells.first()).endsWith(":") &&
@@ -855,26 +957,33 @@ function sourceChemicalGroups(rows: ReturnType<ReturnType<typeof load>>) {
         (cell, column) =>
           Number($(cell).attr("colspan") ?? 1) === 1 && (column === 0 || sourceText($(cell)).length === 0)
       )
+
   for (let index = 0; index < nodes.length; index++) {
     const parent = nodes[index]
     invariant(parent, "passage_table_row_missing")
     const parentRow = $(parent)
     const cells = parentRow.children("TD")
+
     if (!isHeading(cells) || !/^\([1-9]\d*\) .*following chemical substances.*:$/.test(sourceText(cells.first()))) {
       continue
     }
+
     const members = [parent]
     let complete = false
+
     for (let next = index + 1; next < nodes.length; next++) {
       const child = nodes[next]
       invariant(child, "passage_table_row_missing")
       const childRow = $(child)
       const childCells = childRow.children("TD")
+
       if (isHeading(childCells)) {
         complete = true
         break
       }
+
       const numeral = numerals[members.length - 1]
+
       if (
         !numeral ||
         childCells.length !== 3 ||
@@ -888,15 +997,18 @@ function sourceChemicalGroups(rows: ReturnType<ReturnType<typeof load>>) {
       ) {
         break
       }
+
       members.push(child)
       complete = next === nodes.length - 1
     }
+
     if (complete && members.length >= 3) {
       for (const member of members) {
         parents.set(member, parent)
       }
     }
   }
+
   return parents
 }
 
@@ -906,14 +1018,17 @@ function sourceReservationGroups(rows: ReturnType<ReturnType<typeof load>>) {
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("THEAD TH")
+
   if (headers.length !== 5 || sourceText(headers.eq(0)) !== "State" || sourceText(headers.eq(1)) !== "Reservation") {
     return parents
   }
+
   for (let index = 0; index < nodes.length; index++) {
     const parent = nodes[index]
     invariant(parent, "passage_table_row_missing")
     const cells = $(parent).children("TD")
     const label = sourceText(cells.eq(1))
+
     if (
       cells.length !== 5 ||
       !/^[A-Za-z][A-Za-z ]+:$/.test(label) ||
@@ -927,11 +1042,14 @@ function sourceReservationGroups(rows: ReturnType<ReturnType<typeof load>>) {
     ) {
       continue
     }
+
     const members = [parent]
+
     for (let next = index + 1; next < nodes.length; next++) {
       const child = nodes[next]
       invariant(child, "passage_table_row_missing")
       const childCells = $(child).children("TD")
+
       if (
         childCells.length !== 5 ||
         !isDittoMarker(sourceText(childCells.first())) ||
@@ -943,15 +1061,19 @@ function sourceReservationGroups(rows: ReturnType<ReturnType<typeof load>>) {
       ) {
         break
       }
+
       members.push(child)
+
       if (sourceText(childCells.eq(1)) === `All of above ${label.slice(0, -1)}`) {
         for (const member of members) {
           parents.set(member, parent)
         }
+
         break
       }
     }
   }
+
   return parents
 }
 
@@ -960,6 +1082,7 @@ function sourceClassificationRows(rows: ReturnType<ReturnType<typeof load>>) {
   const $ = load("", { xml: true })
   const parents = new Map<(typeof nodes)[number], (typeof nodes)[number]>()
   const headers = rows.first().parents("TABLE").find("THEAD TR").first().children("TH")
+
   if (
     headers.length !== 3 ||
     sourceText(headers.eq(0)) !== "Designated area" ||
@@ -968,12 +1091,14 @@ function sourceClassificationRows(rows: ReturnType<ReturnType<typeof load>>) {
   ) {
     return parents
   }
+
   for (let index = 1; index < nodes.length; index++) {
     const parent = nodes[index - 1]
     const child = nodes[index]
     invariant(parent && child, "passage_table_row_missing")
     const before = $(parent).children("TD")
     const after = $(child).children("TD")
+
     if (
       before.length === 5 &&
       after.length === 5 &&
@@ -993,6 +1118,7 @@ function sourceClassificationRows(rows: ReturnType<ReturnType<typeof load>>) {
       parents.set(child, parent)
     }
   }
+
   return parents
 }
 
@@ -1000,8 +1126,10 @@ function isPartialCountyScope(row: ReturnType<ReturnType<typeof load>>, hasDesig
   if (!hasDesignatedAreaHeader) {
     return false
   }
+
   const cells = row.children("TD")
   const next = row.next("TR").children("TD")
+
   return (
     cells.length >= 3 &&
     next.length === cells.length &&
@@ -1022,12 +1150,15 @@ export function legalTableLayout(input: { text: string; xml: string }) {
   const tables = $("GPOTABLE, TABLE")
   invariant(tables.length > 0 && tables.find("GPOTABLE, TABLE").length === 0, "passage_table_complex_structure")
   let position = 0
+
   return tables.toArray().flatMap((node) => {
     const selection = $(node)
     const text = sourceText(selection)
+
     if (!text) {
       return []
     }
+
     const prefix = sourceText($.root().children(), selection)
     invariant(input.text.startsWith(prefix), "passage_table_source_text_mismatch")
     const start = input.text.indexOf(text, prefix.length)
@@ -1036,6 +1167,7 @@ export function legalTableLayout(input: { text: string; xml: string }) {
       "passage_table_source_text_mismatch"
     )
     position = start + text.length
+
     return [{ start, end: position, text, xml: $.xml(selection) }]
   })
 }
@@ -1058,6 +1190,7 @@ export function legalTableRows(input: { text: string; xml: string }) {
   const nameContinuations = sourceReviewedNameContinuations(rows)
   const reviewedSparseContinuations = sourceReviewedSparseContinuations(rows)
   const approvalHeaders = tables.find("THEAD TH")
+
   const polymerHeaders = [
     "Olefin polymers",
     "Density",
@@ -1065,13 +1198,17 @@ export function legalTableRows(input: { text: string; xml: string }) {
     "Maximum extractable fraction (expressed as percent by weight of the polymer) in N-hexane at specified temperatures",
     "Maximum soluble fraction (expressed as percent by weight of polymer) in xylene at specified temperatures"
   ]
+
   const hasPolymerHeaders =
     approvalHeaders.length === polymerHeaders.length &&
     polymerHeaders.every((value, index) => sourceText(approvalHeaders.eq(index)) === value)
+
   const ingredientHeaders = ["Class of substance", "Substance", "Purpose", "Products", "Amount"]
+
   const hasIngredientHeaders =
     approvalHeaders.length === ingredientHeaders.length &&
     ingredientHeaders.every((value, index) => sourceText(approvalHeaders.eq(index)) === value)
+
   const pesticideHeaders = [
     "Active ingredient",
     "Formulation",
@@ -1079,9 +1216,11 @@ export function legalTableRows(input: { text: string; xml: string }) {
     "Classification 1",
     "Criteria influencing restriction"
   ]
+
   const hasPesticideHeaders =
     approvalHeaders.length === pesticideHeaders.length &&
     pesticideHeaders.every((value, index) => sourceText(approvalHeaders.eq(index)) === value)
+
   const incomeHeaders = [
     "Income",
     "Dependency (parents)",
@@ -1090,29 +1229,36 @@ export function legalTableRows(input: { text: string; xml: string }) {
     "Pension; section 306 (veterans, surviving spouses and children)",
     "See—"
   ]
+
   const hasIncomeHeaders =
     approvalHeaders.length === incomeHeaders.length &&
     incomeHeaders.every((value, index) => sourceText(approvalHeaders.eq(index)) === value)
+
   const hasFrequencyHeaders =
     approvalHeaders.length === 4 &&
     sourceText(approvalHeaders.eq(0)) === "Frequency or band" &&
     sourceText(approvalHeaders.eq(1)) === "Class of station(s)" &&
     sourceText(approvalHeaders.eq(2)) === "Limitations" &&
     sourceText(approvalHeaders.eq(3)) === "Coordinator"
+
   const hasFlavoringHeaders =
     approvalHeaders.length === 3 &&
     sourceText(approvalHeaders.eq(0)) === "Common name" &&
     sourceText(approvalHeaders.eq(1)) === "Scientific name" &&
     sourceText(approvalHeaders.eq(2)) === "Limitations"
+
   const hasApprovalHeaders =
     approvalHeaders.length === 4 &&
     sourceText(approvalHeaders.eq(0)) === "Puerto Rico regulation" &&
     sourceText(approvalHeaders.eq(1)) === "Commonwealth effective date" &&
     sourceText(approvalHeaders.eq(2)) === "EPA approval date" &&
     sourceText(approvalHeaders.eq(3)) === "Comments"
+
   const headers = tables.find("BOXHD, THEAD")
   const order = $.root().find("*").toArray()
+
   type Context = { start: number; end: number; label: string }
+
   const ranges: { start: number; end: number; context: Context[] }[] = []
   const rangesByNode = new Map<Parameters<typeof conditionParents.get>[0], (typeof ranges)[number]>()
   let groups: { span: Context; level: number }[] = []
@@ -1120,11 +1266,13 @@ export function legalTableRows(input: { text: string; xml: string }) {
   const previousCells = new Map<number, Context>()
   let previousDataWidth = 0
   let position = 0
+
   for (const row of rows.toArray()) {
     const selection = $(row)
     const text = sourceText(selection)
     const isHeader = isTableHeader(selection)
     invariant(!isHeader || ranges.length === 0, "passage_table_interleaved_headers")
+
     if (text.length === 0) {
       invariant(isEmptySeparatorRow(selection), "passage_table_empty_row")
       // A visual divider cannot supply a group or ditto reference for a later row.
@@ -1134,6 +1282,7 @@ export function legalTableRows(input: { text: string; xml: string }) {
       previousDataWidth = 0
       continue
     }
+
     if (!isHeader) {
       for (const cell of selection.find("[rowspan], [ROWSPAN], [MOREROWS], [morerows]").toArray()) {
         const attributes = $(cell).attr() ?? {}
@@ -1147,6 +1296,7 @@ export function legalTableRows(input: { text: string; xml: string }) {
         )
       }
     }
+
     if (!isHeader && ranges.length === 0) {
       invariant(
         headers.toArray().every((header) => order.indexOf(header) < order.indexOf(row)),
@@ -1156,11 +1306,13 @@ export function legalTableRows(input: { text: string; xml: string }) {
       invariant(input.text.startsWith(prefix), "passage_table_header_text_mismatch")
       position = prefix.length
     }
+
     const start = input.text.indexOf(text, position)
     invariant(
       start >= position && (isHeader || input.text.slice(position, start).trim().length === 0),
       "passage_table_row_text_mismatch"
     )
+
     if (isHeader) {
       invariant(ranges.length === 0, "passage_table_interleaved_headers")
     } else {
@@ -1176,14 +1328,18 @@ export function legalTableRows(input: { text: string; xml: string }) {
       const isSparsePesticide = isSparsePesticideCriteria(selection, hasPesticideHeaders)
       const sparseIngredient = sparseIngredientColumns(selection, hasIngredientHeaders)
       const isSparsePolymer = isSparsePolymerSolubility(selection, hasPolymerHeaders)
+
       const isGroup =
         cells.length === 1 && Number(cells.first().attr("colspan") ?? cells.first().attr("COLSPAN") ?? 1) > 1
+
       const categoryLevel = sourceCategoryLevel(selection)
       const context: Context[] = []
       const inheritedCountyScope = countyScope
       countyScope = undefined
+
       if (reservationGroups.get(row) === row || chemicalGroups.get(row) === row || expenseGroups.get(row) === row) {
         context.push(...groups.map((entry) => entry.span))
+
         if (cells.length !== previousDataWidth) {
           previousCells.clear()
           previousDataWidth = 0
@@ -1191,6 +1347,7 @@ export function legalTableRows(input: { text: string; xml: string }) {
       } else if (isPartialCountyScope(selection, hasDesignatedAreaHeader)) {
         context.push(...groups.map((entry) => entry.span))
         countyScope = { start, end: start + text.length, label: "Source partial county scope" }
+
         if (cells.length !== previousDataWidth) {
           previousCells.clear()
           previousDataWidth = 0
@@ -1202,6 +1359,7 @@ export function legalTableRows(input: { text: string; xml: string }) {
           span: { start, end: start + text.length, label: "Source row group" },
           level: isGroup ? -1 : (categoryLevel ?? -1)
         })
+
         // An explicit full-width label supplies no column values. A following ditto can cite the
         // earlier value in the same table, while retaining the new group label as separate context.
         // Partial groups and blank separators remain boundaries; never guess a missing column.
@@ -1216,9 +1374,11 @@ export function legalTableRows(input: { text: string; xml: string }) {
       } else {
         groups = groups.filter((entry) => entry.level < rowIndent(selection))
         context.push(...groups.map((entry) => entry.span))
+
         if (inheritedCountyScope) {
           context.push(inheritedCountyScope)
         }
+
         const parentNode =
           conditionParents.get(row) ??
           exceptionParents.get(row) ??
@@ -1229,7 +1389,9 @@ export function legalTableRows(input: { text: string; xml: string }) {
           expenseGroups.get(row) ??
           nameContinuations.get(row) ??
           reviewedSparseContinuations.parents.get(row)
+
         const parentRange = parentNode === undefined ? undefined : rangesByNode.get(parentNode)
+
         if (parentRange) {
           context.push(...parentRange.context, {
             start: parentRange.start,
@@ -1237,7 +1399,9 @@ export function legalTableRows(input: { text: string; xml: string }) {
             label: "Source continuation parent"
           })
         }
+
         let column = 1
+
         for (const node of cells.toArray()) {
           const cell = $(node)
           const value = sourceText(cell)
@@ -1249,17 +1413,20 @@ export function legalTableRows(input: { text: string; xml: string }) {
             offset >= before.length && text.slice(before.length, offset).trim().length === 0,
             "passage_table_cell_text_mismatch"
           )
+
           if (isDittoMarker(value)) {
             const reference = previousCells.get(column)
             invariant(width === 1 && reference, "passage_table_unresolved_ditto")
             context.push(reference)
           } else {
             const classification = previousCells.get(4)
+
             const preservesPesticideCriteria =
               isSparsePesticide &&
               column === 5 &&
               classification &&
               input.text.slice(classification.start, classification.end) === "Unclassified"
+
             if (
               (((isReservedApproval || isSparseLimitation) && column === 3) ||
                 (isSparseStation && column === 2) ||
@@ -1274,18 +1441,22 @@ export function legalTableRows(input: { text: string; xml: string }) {
               column += width
               continue
             }
+
             const hasParentBlank =
               ((conditionParents.has(row) || countyBoundaryParents.has(row) || nameContinuations.has(row)) &&
                 column > 1) ||
               (exceptionParents.has(row) && column < 3) ||
               (classificationParents.has(row) && column <= 3)
+
             if (parentRange && hasParentBlank && value.length === 0 && width === 1) {
               column += width
               continue
             }
+
             for (let index = column; index < column + width; index++) {
               previousCells.delete(index)
             }
+
             if (value && width === 1) {
               previousCells.set(column, {
                 start:
@@ -1298,31 +1469,39 @@ export function legalTableRows(input: { text: string; xml: string }) {
               })
             }
           }
+
           column += width
         }
+
         for (const index of previousCells.keys()) {
           if (index >= column) {
             previousCells.delete(index)
           }
         }
+
         previousDataWidth = column - 1
       }
+
       ranges.push({ start, end: start + text.length, context })
       const range = ranges.at(-1)
       invariant(range, "passage_table_row_missing")
       rangesByNode.set(row, range)
     }
+
     position = start + text.length
   }
+
   invariant(ranges.length > 0, "passage_table_data_rows_required")
   const first = ranges[0]
   invariant(first, "passage_table_row_missing")
+
   // Include captions/column headings in context, separators in the preceding row, and trailing footnotes in the last row.
   for (let index = 0; index < ranges.length; index++) {
     const row = ranges[index]
     invariant(row, "passage_table_row_missing")
     row.end = ranges[index + 1]?.start ?? input.text.length
   }
+
   return { header: { start: 0, end: first.start }, rows: ranges }
 }
 
@@ -1331,41 +1510,53 @@ export function legalTableRowCells(input: { text: string; xml: string }, rowStar
   const $ = parseTableSource(input)
   const rows = $("ROW, TR").toArray()
   let group: { start: number; end: number } | undefined
+
   for (const node of rows) {
     const row = $(node)
     const text = sourceText(row)
+
     if (text.length === 0) {
       invariant(isEmptySeparatorRow(row), "passage_table_empty_row")
       group = undefined
       continue
     }
+
     if (isTableHeader(row)) {
       continue
     }
+
     const cells = row.children("TD, TH, ENT")
+
     // Only compute a full source prefix for candidate rows or explicit spanning group labels.
     const groupSpan =
       cells.length === 1 && Number(cells.first().attr("colspan") ?? cells.first().attr("COLSPAN") ?? 1) > 1
+
     if (!groupSpan && !input.text.startsWith(text, rowStart)) {
       continue
     }
+
     const prefix = sourceText($.root().children(), row)
     const start = input.text.indexOf(text, prefix.length)
     invariant(
       start >= prefix.length && input.text.slice(prefix.length, start).trim().length === 0,
       "passage_table_row_text_mismatch"
     )
+
     if (start > rowStart) {
       break
     }
+
     if (groupSpan && start < rowStart) {
       group = { start, end: start + text.length }
     }
+
     if (start !== rowStart) {
       continue
     }
+
     invariant(cells.length > 0, "passage_table_cells_required")
     let resolvedRow: ReturnType<typeof legalTableRows>["rows"][number] | undefined
+
     const spans = cells.toArray().map((cell, index) => {
       const selection = $(cell)
       invariant(
@@ -1373,6 +1564,7 @@ export function legalTableRowCells(input: { text: string; xml: string }, rowStar
         "passage_table_continuation_spanning_cells"
       )
       const value = sourceText(selection)
+
       if (isDittoMarker(value)) {
         // Cell offsets alone cannot authorize a reference. Reuse the full table's source
         // validation; passage continuations carry this same row context on every piece.
@@ -1384,15 +1576,19 @@ export function legalTableRowCells(input: { text: string; xml: string }, rowStar
           "passage_table_continuation_ditto_reference"
         )
       }
+
       const before = sourceText(row, selection)
       const offset = value ? text.indexOf(value, before.length) : before.length
       invariant(
         offset >= before.length && text.slice(before.length, offset).trim().length === 0,
         "passage_table_cell_text_mismatch"
       )
+
       return { column: index + 1, start: start + offset, end: start + offset + value.length }
     })
+
     return { cells: spans, group }
   }
+
   throw new Error("passage_table_row_not_found")
 }

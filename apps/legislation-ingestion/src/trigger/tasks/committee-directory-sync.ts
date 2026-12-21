@@ -15,6 +15,7 @@ export const committeeDirectorySync = schedules.task({
   run: async (_payload, { ctx }) => {
     const config = loadConfig()
     const { database, pool } = createDatabase(config.database)
+
     try {
       return requireSuccessfulSynchronizationResult(
         await executeGovInfoCommitteeSynchronization(
@@ -32,6 +33,7 @@ export const committeeDirectorySync = schedules.task({
       if (error instanceof JobAlreadyRunningError) {
         return { status: "overlap_skipped" }
       }
+
       throw error
     } finally {
       await pool.end()

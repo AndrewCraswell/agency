@@ -43,6 +43,7 @@ describe("bill, amendment, and vote batch route handlers", () => {
       headers: { "content-type": "application/json", "x-correlation-id": "batch-route-test" },
       method: "POST"
     })
+
     const response = await route.POST(request)
 
     expect(response.status).toBe(200)

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
 const mocks = vi.hoisted(() => {
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -32,11 +34,15 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/event-document-read-routes.js", () => ({
   createEventDocumentReadApiHandler: mocks.eventDocumentHandler
 }))
+
 vi.mock("../api/meeting-agenda-read-routes.js", () => ({ createMeetingAgendaReadApiHandler: mocks.agendaHandler }))
+
 vi.mock("../api/meeting-document-read-routes.js", () => ({
   createMeetingDocumentReadApiHandler: mocks.documentHandler
 }))
@@ -44,10 +50,13 @@ vi.mock("../api/meeting-document-read-routes.js", () => ({
 vi.mock("../api/meeting-participant-list-routes.js", () => ({
   createMeetingParticipantListApiHandler: mocks.participantListHandler
 }))
+
 vi.mock("../api/meeting-participant-read-routes.js", () => ({
   createMeetingParticipantReadApiHandler: mocks.participantReadHandler
 }))
+
 vi.mock("../api/meeting-read-routes.js", () => ({ createMeetingReadApiHandler: mocks.meetingHandler }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() => ({
     config: { auth: { mode: "disabled" }, ingestion: {}, server: { publicApiBaseUrl: "https://api.example.test" } },
@@ -65,16 +74,19 @@ describe("meeting calendar Next composition", () => {
   it("composes exactly the eight meeting operations with one handler owner each", async () => {
     mocks.execute.mockImplementation(async (request, handler) => {
       const url = new URL(request.url)
+
       const handled = await Reflect.apply(handler, undefined, [
         { method: request.method, url: `${url.pathname}${url.search}` },
         {}
       ])
+
       return new Response(JSON.stringify({ handled }))
     })
 
     await handleMeetingCalendarRequest(new Request("https://api.example.test/api/meetings"))
 
     const options = { apiBaseUrl: "https://api.example.test" }
+
     for (const handler of [
       mocks.agendaHandler,
       mocks.documentHandler,
@@ -87,13 +99,17 @@ describe("meeting calendar Next composition", () => {
     }
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected meeting calendar routes to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(6)
 
     const routes = [
@@ -106,6 +122,7 @@ describe("meeting calendar Next composition", () => {
       ["GET", "/api/meetings/meeting-1/participants"],
       ["GET", "/api/meetings/meeting-1/participants/participant-1"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -124,6 +141,7 @@ describe("meeting calendar Next composition", () => {
       ["GET", "/api/representative-lookups"],
       ["POST", "/api/representative-lookups/"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       const response = await handleMeetingCalendarRequest(new Request(`https://api.example.test${url}`, { method }))
@@ -153,5 +171,6 @@ async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: 
   const results = await Promise.all(
     handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
   )
+
   return results.filter(Boolean).length
 }

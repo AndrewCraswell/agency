@@ -1,10 +1,12 @@
 const baseUrl = process.env.LEGISLATION_WEB_SMOKE_BASE_URL?.trim()
+
 if (baseUrl === undefined || baseUrl === "") {
   throw new Error("LEGISLATION_WEB_SMOKE_BASE_URL is required")
 }
 
 const configuredApiToken = process.env.LEGISLATION_WEB_SMOKE_TOKEN?.trim()
 const apiToken = configuredApiToken === undefined || configuredApiToken === "" ? undefined : configuredApiToken
+
 if (
   apiToken !== undefined &&
   (apiToken.length > 8_192 ||
@@ -15,11 +17,13 @@ if (
 
 const configuredTimeoutMs = process.env.LEGISLATION_WEB_SMOKE_TIMEOUT_MS?.trim()
 const timeoutMs = configuredTimeoutMs === undefined || configuredTimeoutMs === "" ? 10_000 : Number(configuredTimeoutMs)
+
 if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 30_000) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_TIMEOUT_MS must be an integer between 1000 and 30000")
 }
 
 const configuredJurisdictionSessions = process.env.LEGISLATION_WEB_SMOKE_JURISDICTION_SESSIONS?.trim()
+
 if (
   configuredJurisdictionSessions !== undefined &&
   configuredJurisdictionSessions !== "" &&
@@ -27,7 +31,9 @@ if (
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_JURISDICTION_SESSIONS must be 1 when it is set")
 }
+
 const configuredLegislativeRecords = process.env.LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS?.trim()
+
 if (
   configuredLegislativeRecords !== undefined &&
   configuredLegislativeRecords !== "" &&
@@ -35,7 +41,9 @@ if (
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_LEGISLATIVE_RECORDS must be 1 when it is set")
 }
+
 const configuredDocumentsResources = process.env.LEGISLATION_WEB_SMOKE_DOCUMENTS_RESOURCES?.trim()
+
 if (
   configuredDocumentsResources !== undefined &&
   configuredDocumentsResources !== "" &&
@@ -43,7 +51,9 @@ if (
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_DOCUMENTS_RESOURCES must be 1 when it is set")
 }
+
 const configuredPeopleOrganizations = process.env.LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS?.trim()
+
 if (
   configuredPeopleOrganizations !== undefined &&
   configuredPeopleOrganizations !== "" &&
@@ -51,7 +61,9 @@ if (
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_PEOPLE_ORGANIZATIONS must be 1 when it is set")
 }
+
 const configuredMeetingsCalendars = process.env.LEGISLATION_WEB_SMOKE_MEETINGS_CALENDARS?.trim()
+
 if (
   configuredMeetingsCalendars !== undefined &&
   configuredMeetingsCalendars !== "" &&
@@ -59,10 +71,13 @@ if (
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_MEETINGS_CALENDARS must be 1 when it is set")
 }
+
 const configuredSearchResearch = process.env.LEGISLATION_WEB_SMOKE_SEARCH_RESEARCH?.trim()
+
 if (configuredSearchResearch !== undefined && configuredSearchResearch !== "" && configuredSearchResearch !== "1") {
   throw new TypeError("LEGISLATION_WEB_SMOKE_SEARCH_RESEARCH must be 1 when it is set")
 }
+
 const smokeSearchResearch = configuredSearchResearch === "1"
 const smokeMeetingsCalendars = configuredMeetingsCalendars === "1"
 const smokePeopleOrganizations = configuredPeopleOrganizations === "1"
@@ -76,48 +91,61 @@ const smokeJurisdictionSessions = configuredJurisdictionSessions === "1" || smok
 
 function fixtureEnvironmentValue(name) {
   const configured = process.env[name]
+
   if (configured === undefined || configured.trim() === "") {
     return undefined
   }
+
   const value = configured.trim()
+
   if (
     value.length > 256 ||
     [...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   ) {
     throw new TypeError(`${name} must be a non-empty fixture ID of at most 256 safe characters`)
   }
+
   return value
 }
 
 function safeEnvironmentText(name, maximumLength) {
   const configured = process.env[name]
+
   if (configured === undefined || configured.trim() === "") {
     return undefined
   }
+
   const value = configured.trim()
+
   if (
     value.length > maximumLength ||
     [...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   ) {
     throw new TypeError(`${name} must be non-empty safe text of at most ${maximumLength} characters`)
   }
+
   return value
 }
 
 function expectedOutcomeEnvironmentValue(name, outcomes) {
   const value = safeEnvironmentText(name, 64)
+
   if (value !== undefined && !outcomes.includes(value)) {
     throw new TypeError(`${name} must be one of ${outcomes.join(", ")} when it is set`)
   }
+
   return value
 }
 
 const jurisdictionId = fixtureEnvironmentValue("LEGISLATION_WEB_SMOKE_JURISDICTION_ID") ?? "jurisdiction:ak"
 const sessionId = fixtureEnvironmentValue("LEGISLATION_WEB_SMOKE_SESSION_ID") ?? "session:ak:30"
+
 if (!/^jurisdiction:[a-z0-9-]+$/.test(jurisdictionId)) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_JURISDICTION_ID must be a canonical jurisdiction ID")
 }
+
 const jurisdictionCode = jurisdictionId.slice("jurisdiction:".length)
+
 if (
   !sessionId.startsWith(`session:${jurisdictionCode}:`) ||
   sessionId.length === `session:${jurisdictionCode}:`.length
@@ -194,11 +222,13 @@ const searchResearchFixtures = {
 
 function smokeBaseUrl(value) {
   let url
+
   try {
     url = new URL(value)
   } catch {
     throw new TypeError("LEGISLATION_WEB_SMOKE_BASE_URL must be a valid credential-free HTTP(S) origin at its root")
   }
+
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     url.username !== "" ||
@@ -209,6 +239,7 @@ function smokeBaseUrl(value) {
   ) {
     throw new TypeError("LEGISLATION_WEB_SMOKE_BASE_URL must be a credential-free HTTP(S) origin at its root")
   }
+
   return url
 }
 
@@ -221,9 +252,11 @@ async function smokeFetch(url, options = {}) {
   const method = fetchOptions.method ?? "GET"
   const name = diagnosticName ?? requestName(url, method)
   const headers = new Headers(fetchOptions.headers)
+
   if (apiToken !== undefined && url.pathname.startsWith("/api/")) {
     headers.set("authorization", `Bearer ${apiToken}`)
   }
+
   try {
     return await fetch(url, { ...fetchOptions, headers, signal: AbortSignal.timeout(timeoutMs) })
   } catch (error) {
@@ -234,9 +267,11 @@ async function smokeFetch(url, options = {}) {
 
 function requireCorrelationId(response, name, expectedCorrelationId) {
   const correlationId = response.headers.get("x-correlation-id")
+
   if (correlationId === null || correlationId.trim() === "") {
     throw new Error(`${name} did not return an x-correlation-id`)
   }
+
   if (expectedCorrelationId !== undefined && correlationId !== expectedCorrelationId) {
     throw new Error(`${name} did not preserve its x-correlation-id`)
   }
@@ -246,6 +281,7 @@ function requireResponse(response, name, expectedStatus, expectedContentType) {
   if (response.status !== expectedStatus) {
     throw new Error(`${name} returned status ${response.status}, expected ${expectedStatus}`)
   }
+
   if (expectedContentType !== undefined && !response.headers.get("content-type")?.includes(expectedContentType)) {
     throw new Error(`${name} did not return ${expectedContentType}`)
   }
@@ -259,9 +295,11 @@ function requirePrivateNoStore(response, name) {
 
 function requireEtag(response, name) {
   const etag = response.headers.get("etag")
+
   if (etag === null || etag === "") {
     throw new Error(`${name} did not return an etag`)
   }
+
   return etag
 }
 
@@ -329,6 +367,7 @@ function requirePageEnvelope(body, name, expectedCorrelationId) {
   ) {
     throw new Error(`${name} did not return an exact Page envelope`)
   }
+
   if (
     !hasExactKeys(body.meta, ["correlationId", "limit", "nextCursor", "truncated", "warnings"]) ||
     !hasExactKeys(body.links, ["next", "self"]) ||
@@ -342,6 +381,7 @@ function requirePageEnvelope(body, name, expectedCorrelationId) {
   ) {
     throw new Error(`${name} did not return a valid Page envelope`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireNonEmptyString(body.links.self, `${name} links.self`)
 }
@@ -350,6 +390,7 @@ function requireResourceEnvelope(body, name, expectedCorrelationId, expectedId) 
   if (!hasExactKeys(body, ["data", "links", "meta"]) || !isRecord(body.data)) {
     throw new Error(`${name} did not return an exact Resource envelope`)
   }
+
   if (
     !hasExactKeys(body.meta, ["correlationId", "warnings"]) ||
     !hasExactKeys(body.links, ["self"]) ||
@@ -360,6 +401,7 @@ function requireResourceEnvelope(body, name, expectedCorrelationId, expectedId) 
   ) {
     throw new Error(`${name} did not return the expected Resource envelope`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireNonEmptyString(body.links.self, `${name} links.self`)
 }
@@ -385,16 +427,20 @@ function requireBatchEnvelope(
   ) {
     throw new Error(`${name} did not return an exact Batch envelope`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireNonEmptyString(body.links.self, `${name} links.self`)
 
   const item = body.data[0]
+
   if (!isRecord(item)) {
     throw new Error(`${name} did not return a valid Batch item`)
   }
+
   if (item.status === "ok") {
     const id = expectedKind === "bill-amendments" ? item.billId : item.id
     const payload = expectedKind === "bill-amendments" ? item.page : item.data
+
     if (
       !hasExactKeys(
         item,
@@ -404,19 +450,25 @@ function requireBatchEnvelope(
     ) {
       throw new Error(`${name} did not return the expected Batch item`)
     }
+
     if (expectedKind === "bill-amendments") {
       requirePageEnvelope(payload, name, expectedCorrelationId)
     } else if (!isRecord(payload) || payload.id !== expectedId) {
       throw new Error(`${name} did not return the expected Batch resource`)
     }
+
     return "passed"
   }
+
   if (item.status !== "error") {
     throw new Error(`${name} did not return a Batch item with status ok or error`)
   }
+
   const expectedItemKeys =
     expectedKind === "bill-amendments" ? ["billId", "error", "status"] : ["error", "id", "status"]
+
   const itemId = expectedKind === "bill-amendments" ? item.billId : item.id
+
   if (
     !hasExactKeys(item, expectedItemKeys) ||
     itemId !== expectedId ||
@@ -425,6 +477,7 @@ function requireBatchEnvelope(
   ) {
     throw new Error(`${name} did not return a canonical Batch error item`)
   }
+
   if (
     canonicalDataIncompleteMessage !== undefined &&
     item.error.category === "dependency_unavailable" &&
@@ -433,6 +486,7 @@ function requireBatchEnvelope(
   ) {
     return "canonical_data_incomplete"
   }
+
   if (
     item.error.category !== "not_found" ||
     typeof item.error.message !== "string" ||
@@ -441,6 +495,7 @@ function requireBatchEnvelope(
   ) {
     throw new Error(`${name} did not return a canonical missing-fixture Batch item`)
   }
+
   return "fixture_missing"
 }
 
@@ -458,14 +513,17 @@ function requireResourceBatchEnvelope(body, name, expectedCorrelationId, expecte
   ) {
     throw new Error(`${name} did not return an exact resource Batch envelope`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireNonEmptyString(body.links.self, `${name} links.self`)
 
   for (const [index, expectedItem] of expectedItems.entries()) {
     const item = body.data[index]
+
     if (!isRecord(item) || item.id !== expectedItem.id) {
       throw new Error(`${name} did not return the expected resource Batch item`)
     }
+
     if (item.status === "ok" && (expectedItem.status === "ok" || expectedItem.status === "ok_or_error")) {
       if (
         !hasExactKeys(item, ["data", "id", "status"]) ||
@@ -475,8 +533,10 @@ function requireResourceBatchEnvelope(body, name, expectedCorrelationId, expecte
       ) {
         throw new Error(`${name} did not return the expected successful resource Batch item`)
       }
+
       continue
     }
+
     if (
       !hasExactKeys(item, ["error", "id", "status"]) ||
       item.status !== "error" ||
@@ -495,10 +555,12 @@ function requireCanonicalNotFound(body, name, expectedCorrelationId) {
   if (!hasExactKeys(body, ["error"]) || !isRecord(body.error)) {
     throw new Error(`${name} did not return a canonical ErrorResponse`)
   }
+
   const expectedErrorKeys =
     body.error.details === undefined
       ? ["category", "correlationId", "message", "retryable"]
       : ["category", "correlationId", "details", "message", "retryable"]
+
   if (
     !hasExactKeys(body.error, expectedErrorKeys) ||
     body.error.category !== "not_found" ||
@@ -509,6 +571,7 @@ function requireCanonicalNotFound(body, name, expectedCorrelationId) {
   ) {
     throw new Error(`${name} did not return a canonical not_found ErrorResponse`)
   }
+
   if (
     body.error.details !== undefined &&
     (!Array.isArray(body.error.details) ||
@@ -538,6 +601,7 @@ function requireCanonicalDataIncomplete(body, name, expectedCorrelationId) {
 
 function requireExactCanonicalDataIncomplete(body, name, expectedCorrelationId, expectedMessage) {
   requireCanonicalDataIncomplete(body, name, expectedCorrelationId)
+
   if (body.error.message !== expectedMessage) {
     throw new Error(`${name} did not return the expected canonical data-incomplete ErrorResponse`)
   }
@@ -572,22 +636,29 @@ function requireSearchModels(models, name, mode, product) {
   if (!Array.isArray(models) || models.some((model) => !isRecord(model))) {
     throw new Error(`${name} did not return a valid models array`)
   }
+
   if (mode === "lexical") {
     if (models.length !== 0) {
       throw new Error(`${name} reported models for lexical search`)
     }
+
     return
   }
+
   const embedding =
     product === "bills" || product === "supporting-materials"
       ? { dimensions: 1024, model: "voyageai/voyage-4", provider: "voyageai" }
       : { dimensions: 1536, model: "openai/text-embedding-3-small", provider: "openai" }
+
   const expectedReranking = product === "bills" || product === "passages"
+
   if (models.length !== (expectedReranking ? 2 : 1)) {
     throw new Error(`${name} did not report the expected model metadata`)
   }
+
   const [embeddingModel, rerankingModel] = models
   requireModelUsage(embeddingModel, name)
+
   if (
     embeddingModel.provider !== embedding.provider ||
     embeddingModel.model !== embedding.model ||
@@ -596,8 +667,10 @@ function requireSearchModels(models, name, mode, product) {
   ) {
     throw new Error(`${name} did not report the expected embedding model`)
   }
+
   if (expectedReranking) {
     requireModelUsage(rerankingModel, name)
+
     if (
       rerankingModel.provider !== "cohere" ||
       rerankingModel.model !== "cohere/rerank-v3.5" ||
@@ -611,6 +684,7 @@ function requireSearchModels(models, name, mode, product) {
 
 function requireUniversalSearchGroups(groups, name, recordTypes) {
   const expectedRecordTypes = new Set(recordTypes)
+
   if (
     !Array.isArray(groups) ||
     groups.length !== expectedRecordTypes.size ||
@@ -618,7 +692,9 @@ function requireUniversalSearchGroups(groups, name, recordTypes) {
   ) {
     throw new Error(`${name} did not return one search group per requested record type`)
   }
+
   const seenRecordTypes = new Set()
+
   for (const group of groups) {
     if (
       !isRecord(group) ||
@@ -631,6 +707,7 @@ function requireUniversalSearchGroups(groups, name, recordTypes) {
     ) {
       throw new Error(`${name} returned invalid universal search group metadata`)
     }
+
     seenRecordTypes.add(group.recordType)
   }
 }
@@ -647,6 +724,7 @@ function requireSearchPageEnvelope(body, name, expectedCorrelationId, mode, prod
     "truncated",
     "warnings"
   ]
+
   if (
     !hasExactKeys(body, ["data", "links", "meta"]) ||
     !Array.isArray(body.data) ||
@@ -656,6 +734,7 @@ function requireSearchPageEnvelope(body, name, expectedCorrelationId, mode, prod
   ) {
     throw new Error(`${name} did not return an exact SearchPage envelope`)
   }
+
   if (
     body.meta.correlationId !== expectedCorrelationId ||
     body.meta.limit !== 1 ||
@@ -668,15 +747,20 @@ function requireSearchPageEnvelope(body, name, expectedCorrelationId, mode, prod
   ) {
     throw new Error(`${name} did not return valid SearchPage metadata`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireSearchModels(body.meta.models, name, mode, product)
+
   if (product === "all") {
     requireUniversalSearchGroups(body.meta.groups, name, recordTypes)
   }
+
   const expectedReranked = mode !== "lexical" && (product === "bills" || product === "passages")
+
   if (body.meta.isReranked !== expectedReranked) {
     throw new Error(`${name} reported an invalid reranking state`)
   }
+
   for (const hit of body.data) {
     if (
       !hasExactKeys(hit, ["match", "rank", "record", "recordId", "recordType", "score", "sources"]) ||
@@ -691,6 +775,7 @@ function requireSearchPageEnvelope(body, name, expectedCorrelationId, mode, prod
     ) {
       throw new Error(`${name} did not return a valid search hit`)
     }
+
     requireSourceReferences(hit.sources, `${name} hit sources`)
   }
 }
@@ -699,6 +784,7 @@ function requireDocumentDiffEnvelope(body, name, expectedCorrelationId, expected
   if (!hasExactKeys(body, ["data", "links", "meta"]) || !isRecord(body.data)) {
     throw new Error(`${name} did not return an exact Resource envelope`)
   }
+
   if (
     !hasExactKeys(body.links, ["self"]) ||
     !hasExactKeys(body.meta, ["correlationId", "warnings"]) ||
@@ -731,12 +817,15 @@ function requireDocumentDiffEnvelope(body, name, expectedCorrelationId, expected
   ) {
     throw new Error(`${name} did not return a valid document diff Resource`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
+
   for (const count of Object.values(body.data.counts)) {
     if (!Number.isSafeInteger(count) || count < 0) {
       throw new Error(`${name} did not return non-negative document diff counts`)
     }
   }
+
   for (const hunk of body.data.hunks) {
     if (
       !isRecord(hunk) ||
@@ -758,7 +847,9 @@ function requireDocumentDiffEnvelope(body, name, expectedCorrelationId, expected
     ) {
       throw new Error(`${name} did not return valid document diff hunks`)
     }
+
     requireSourceReferences(hunk.sources, `${name} hunk sources`)
+
     for (const operation of hunk.operations) {
       if (
         !isRecord(operation) ||
@@ -785,6 +876,7 @@ function requireResearchAnswerEnvelope(body, name, expectedCorrelationId, expect
   if (!hasExactKeys(body, ["data", "links", "meta"]) || !isRecord(body.data)) {
     throw new Error(`${name} did not return an exact Resource envelope`)
   }
+
   if (
     !hasExactKeys(body.links, ["self"]) ||
     !hasExactKeys(body.meta, ["correlationId", "warnings"]) ||
@@ -812,9 +904,11 @@ function requireResearchAnswerEnvelope(body, name, expectedCorrelationId, expect
   ) {
     throw new Error(`${name} did not return a valid research answer Resource`)
   }
+
   requireStringArray(body.meta.warnings, `${name} meta.warnings`)
   requireStringArray(body.data.warnings, `${name} data.warnings`)
   const citationIds = new Set()
+
   for (const citation of body.data.citations) {
     if (
       !isRecord(citation) ||
@@ -842,9 +936,11 @@ function requireResearchAnswerEnvelope(body, name, expectedCorrelationId, expect
     ) {
       throw new Error(`${name} did not return valid research citations`)
     }
+
     requireSourceReferences(citation.sources, `${name} citation sources`)
     citationIds.add(citation.id)
   }
+
   for (const claim of body.data.claims) {
     if (
       !isRecord(claim) ||
@@ -858,7 +954,9 @@ function requireResearchAnswerEnvelope(body, name, expectedCorrelationId, expect
       throw new Error(`${name} did not return valid cited research claims`)
     }
   }
+
   const retrieval = body.data.retrieval
+
   if (
     !hasExactKeys(retrieval, [
       "candidateCount",
@@ -893,18 +991,22 @@ function requireResearchAnswerEnvelope(body, name, expectedCorrelationId, expect
 async function smokeCanonicalApiNotFound(root, path, correlationId) {
   const url = new URL(path, root)
   const name = requestName(url, "GET")
+
   const response = await smokeFetch(url, {
     headers: { "x-correlation-id": correlationId },
     redirect: "manual"
   })
+
   requireResponse(response, name, 404, "application/json")
   requireCorrelationId(response, name, correlationId)
   let body
+
   try {
     body = await response.json()
   } catch {
     throw new Error(`${name} did not return a JSON ErrorResponse body`)
   }
+
   requireCanonicalNotFound(body, name, correlationId)
 }
 
@@ -913,9 +1015,11 @@ async function smokeConditionalGet(url, name, etag, correlationId) {
     diagnosticName: name,
     headers: { "if-none-match": etag, "x-correlation-id": correlationId }
   })
+
   requireResponse(response, name, 304)
   requirePrivateNoStore(response, name)
   requireCorrelationId(response, name, correlationId)
+
   if (response.headers.get("etag") !== etag) {
     throw new Error(`${name} did not preserve its etag for a conditional request`)
   }
@@ -924,6 +1028,7 @@ async function smokeConditionalGet(url, name, etag, correlationId) {
 async function smokeJurisdictionSessionsRoutes(root) {
   const jurisdictionSegment = encodeURIComponent(jurisdictionId)
   const sessionSegment = encodeURIComponent(sessionId)
+
   const routes = [
     { kind: "page", name: "jurisdictions", path: "/api/jurisdictions?limit=1" },
     {
@@ -984,6 +1089,7 @@ async function smokeJurisdictionSessionsRoutes(root) {
       path: `/api/sessions/${sessionSegment}/meetings?limit=1`
     }
   ]
+
   const passed = []
   const skipped = []
 
@@ -993,11 +1099,13 @@ async function smokeJurisdictionSessionsRoutes(root) {
     const name = requestName(url, "GET")
     const response = await smokeFetch(url, { headers: { "x-correlation-id": correlationId } })
     requireCorrelationId(response, name, correlationId)
+
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`${name} did not return application/json`)
     }
 
     let body
+
     try {
       body = await response.json()
     } catch {
@@ -1009,19 +1117,23 @@ async function smokeJurisdictionSessionsRoutes(root) {
       skipped.push({ name: route.name, reason: "fixture_missing" })
       continue
     }
+
     if (route.fixtureBound && response.status === 422) {
       requireCanonicalDataIncomplete(body, name, correlationId)
       skipped.push({ name: route.name, reason: "canonical_data_incomplete" })
       continue
     }
+
     if (response.status !== 200) {
       throw new Error(`${name} returned status ${response.status}, expected 200 or canonical fixture 404`)
     }
+
     if (route.kind === "page") {
       requirePageEnvelope(body, name, correlationId)
     } else {
       requireResourceEnvelope(body, name, correlationId, route.expectedId)
     }
+
     passed.push(route.name)
   }
 
@@ -1146,20 +1258,24 @@ async function smokeLegislativeRecordsRoutes(root) {
       path: (id) => `/api/votes/${encodeURIComponent(id)}/positions?limit=1`
     }
   ]
+
   const passed = []
   const skipped = []
 
   for (const [index, route] of routes.entries()) {
     const fixtureId = route.fixture === undefined ? undefined : legislativeRecordsFixtures[route.fixture]
+
     if (route.fixture !== undefined && fixtureId === undefined) {
       skipped.push({ name: route.name, reason: `fixture_not_configured:${route.fixture}` })
       continue
     }
+
     const path = typeof route.path === "function" ? route.path(fixtureId) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `legislative-records-smoke-${index + 1}`
     const name = `${method} ${route.name}`
+
     const response = await smokeFetch(url, {
       ...(route.body === undefined ? {} : { body: JSON.stringify(route.body(fixtureId)) }),
       diagnosticName: name,
@@ -1169,29 +1285,37 @@ async function smokeLegislativeRecordsRoutes(root) {
       },
       method
     })
+
     requireCorrelationId(response, name, correlationId)
+
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`${name} did not return application/json`)
     }
+
     let body
+
     try {
       body = await response.json()
     } catch {
       throw new Error(`${name} did not return a JSON body`)
     }
+
     if (response.status === 404 && route.fixture !== undefined) {
       requireCanonicalNotFound(body, name, correlationId)
       skipped.push({ name: route.name, reason: "fixture_missing" })
       continue
     }
+
     if (response.status === 422 && route.canonicalDataIncompleteMessage !== undefined) {
       requireExactCanonicalDataIncomplete(body, name, correlationId, route.canonicalDataIncompleteMessage)
       skipped.push({ name: route.name, reason: "canonical_data_incomplete" })
       continue
     }
+
     if (response.status !== 200) {
       throw new Error(`${name} returned status ${response.status}, expected 200 or canonical fixture 404`)
     }
+
     if (method === "GET") {
       requirePrivateNoStore(response, name)
       const etag = requireEtag(response, name)
@@ -1202,6 +1326,7 @@ async function smokeLegislativeRecordsRoutes(root) {
         `legislative-records-smoke-conditional-${index + 1}`
       )
     }
+
     if (route.kind === "page") {
       requirePageEnvelope(body, name, correlationId)
       passed.push(route.name)
@@ -1217,6 +1342,7 @@ async function smokeLegislativeRecordsRoutes(root) {
         route.kind,
         route.batchCanonicalDataIncompleteMessage
       )
+
       if (batchOutcome === "passed") {
         passed.push(route.name)
       } else if (batchOutcome === "canonical_data_incomplete") {
@@ -1305,20 +1431,24 @@ async function smokeDocumentsResourcesRoutes(root) {
       path: "/api/resources/batch"
     }
   ]
+
   const passed = []
   const skipped = []
 
   for (const [index, route] of routes.entries()) {
     const missingFixture = missingFixtureName(route)
+
     if (missingFixture !== undefined) {
       skipped.push({ name: route.name, reason: `fixture_not_configured:${missingFixture}` })
       continue
     }
+
     const path = typeof route.path === "function" ? route.path(documentsResourcesFixtures) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `documents-resources-smoke-${index + 1}`
     const name = `${method} ${route.name}`
+
     const response = await smokeFetch(url, {
       ...(route.body === undefined ? {} : { body: JSON.stringify(route.body(documentsResourcesFixtures)) }),
       diagnosticName: name,
@@ -1328,29 +1458,37 @@ async function smokeDocumentsResourcesRoutes(root) {
       },
       method
     })
+
     requireCorrelationId(response, name, correlationId)
+
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`${name} did not return application/json`)
     }
+
     let body
+
     try {
       body = await response.json()
     } catch {
       throw new Error(`${name} did not return a JSON body`)
     }
+
     if (["changes", "document", "document sections"].includes(route.name) && response.status === 422) {
       requireCanonicalDataIncomplete(body, name, correlationId)
       skipped.push({ name: route.name, reason: "canonical_data_incomplete" })
       continue
     }
+
     if (response.status === 404 && route.fixtures.length > 0) {
       requireCanonicalNotFound(body, name, correlationId)
       skipped.push({ name: route.name, reason: "fixture_missing" })
       continue
     }
+
     if (response.status !== 200) {
       throw new Error(`${name} returned status ${response.status}, expected 200 or canonical fixture 404`)
     }
+
     if (method === "GET") {
       requirePrivateNoStore(response, name)
       const etag = requireEtag(response, name)
@@ -1361,6 +1499,7 @@ async function smokeDocumentsResourcesRoutes(root) {
         `documents-resources-smoke-conditional-${index + 1}`
       )
     }
+
     if (route.kind === "page") {
       requirePageEnvelope(body, name, correlationId)
     } else if (route.kind === "resource") {
@@ -1383,6 +1522,7 @@ async function smokeDocumentsResourcesRoutes(root) {
         }
       ])
     }
+
     passed.push(route.name)
   }
 
@@ -1421,6 +1561,7 @@ async function smokePeopleOrganizationsRoutes(root) {
     "person",
     "person term"
   ])
+
   const routes = [
     {
       fixtures: [],
@@ -1502,46 +1643,58 @@ async function smokePeopleOrganizationsRoutes(root) {
       path: ({ organizationId }) => `/api/organizations/${encodeURIComponent(organizationId)}/bills?limit=1`
     }
   ]
+
   const passed = []
   const skipped = []
 
   for (const [index, route] of routes.entries()) {
     const missingFixture = missingPeopleOrganizationsFixtureName(route)
+
     if (missingFixture !== undefined) {
       skipped.push({ name: route.name, reason: `fixture_not_configured:${missingFixture}` })
       continue
     }
+
     const path = typeof route.path === "function" ? route.path(peopleOrganizationsFixtures) : route.path
     const url = new URL(path, root)
     const correlationId = `people-organizations-smoke-${index + 1}`
     const name = `GET ${route.name}`
+
     const response = await smokeFetch(url, {
       diagnosticName: name,
       headers: { "x-correlation-id": correlationId }
     })
+
     requireCorrelationId(response, name, correlationId)
+
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`${name} did not return application/json`)
     }
+
     let body
+
     try {
       body = await response.json()
     } catch {
       throw new Error(`${name} did not return a JSON body`)
     }
+
     if (canonicalDataIncompleteRoutes.has(route.name) && response.status === 422) {
       requireCanonicalDataIncomplete(body, name, correlationId)
       skipped.push({ name: route.name, reason: "canonical_data_incomplete" })
       continue
     }
+
     if (route.name === "organization membership" && response.status === 404) {
       requireCanonicalNotFound(body, name, correlationId)
       skipped.push({ name: route.name, reason: "fixture_missing" })
       continue
     }
+
     if (response.status !== 200) {
       throw new Error(`${name} returned status ${response.status}, expected 200 or canonical fixture 404`)
     }
+
     requirePrivateNoStore(response, name)
     const etag = requireEtag(response, name)
     await smokeConditionalGet(
@@ -1550,11 +1703,13 @@ async function smokePeopleOrganizationsRoutes(root) {
       etag,
       `people-organizations-smoke-conditional-${index + 1}`
     )
+
     if (route.kind === "page") {
       requirePageEnvelope(body, name, correlationId)
     } else {
       requireResourceEnvelope(body, name, correlationId, peopleOrganizationsFixtures[route.fixtures.at(-1)])
     }
+
     passed.push(route.name)
   }
 
@@ -1630,20 +1785,24 @@ async function smokeMeetingsCalendarsRoutes(root) {
         `/api/meetings/${encodeURIComponent(participantDetailMeetingId)}/participants/${encodeURIComponent(participantId)}`
     }
   ]
+
   const passed = []
   const skipped = []
 
   for (const [index, route] of routes.entries()) {
     const missingFixture = missingMeetingsCalendarsFixtureName(route)
+
     if (missingFixture !== undefined) {
       skipped.push({ name: route.name, reason: `fixture_not_configured:${missingFixture}` })
       continue
     }
+
     const path = typeof route.path === "function" ? route.path(meetingsCalendarsFixtures) : route.path
     const url = new URL(path, root)
     const method = route.method ?? "GET"
     const correlationId = `meetings-calendars-smoke-${index + 1}`
     const name = `${method} ${route.name}`
+
     const response = await smokeFetch(url, {
       ...(route.body === undefined ? {} : { body: JSON.stringify(route.body()) }),
       diagnosticName: name,
@@ -1653,20 +1812,27 @@ async function smokeMeetingsCalendarsRoutes(root) {
       },
       method
     })
+
     requireCorrelationId(response, name, correlationId)
+
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`${name} did not return application/json`)
     }
+
     let body
+
     try {
       body = await response.json()
     } catch {
       throw new Error(`${name} did not return a JSON body`)
     }
+
     if (response.status !== 200) {
       throw new Error(`${name} returned status ${response.status}, expected 200`)
     }
+
     requirePrivateNoStore(response, name)
+
     if (method === "GET") {
       const etag = requireEtag(response, name)
       await smokeConditionalGet(
@@ -1676,11 +1842,13 @@ async function smokeMeetingsCalendarsRoutes(root) {
         `meetings-calendars-smoke-conditional-${index + 1}`
       )
     }
+
     if (route.kind === "page") {
       requirePageEnvelope(body, name, correlationId)
     } else {
       requireResourceEnvelope(body, name, correlationId, meetingsCalendarsFixtures[route.fixtures.at(-1)])
     }
+
     passed.push(route.name)
   }
 
@@ -1699,9 +1867,11 @@ function missingSearchResearchFixtureName(route) {
 
 function searchResearchExpectedStatus(route) {
   const outcome = searchResearchFixtures[route.expectedOutcome]
+
   if (outcome === "200") {
     return 200
   }
+
   return outcome === "unprocessable" ? 422 : 503
 }
 
@@ -1796,46 +1966,56 @@ async function smokeSearchResearchRoutes(root) {
       path: "/api/research/answers"
     }
   ]
+
   const passed = []
   const skipped = []
 
   for (const [index, route] of routes.entries()) {
     const missingFixture = missingSearchResearchFixtureName(route)
+
     if (missingFixture !== undefined) {
       skipped.push({ name: route.name, reason: `fixture_not_configured:${missingFixture}` })
       continue
     }
+
     const url = new URL(route.path, root)
     const correlationId = `search-research-smoke-${index + 1}`
     const name = `POST ${route.name}`
+
     const response = await smokeFetch(url, {
       body: JSON.stringify(route.body(searchResearchFixtures)),
       diagnosticName: name,
       headers: { "content-type": "application/json", "x-correlation-id": correlationId },
       method: "POST"
     })
+
     requireCorrelationId(response, name, correlationId)
     requireResponse(response, name, searchResearchExpectedStatus(route), "application/json")
     requirePrivateNoStore(response, name)
     let body
+
     try {
       body = await response.json()
     } catch {
       throw new Error(`${name} did not return a JSON body`)
     }
+
     if (searchResearchFixtures[route.expectedOutcome] === "dependency_unavailable") {
       if (response.headers.get("retry-after") !== "30") {
         throw new Error(`${name} did not return retry-after 30`)
       }
+
       requireCanonicalDependencyUnavailable(body, name, correlationId)
       skipped.push({ name: route.name, reason: "dependency_unavailable" })
       continue
     }
+
     if (searchResearchFixtures[route.expectedOutcome] === "unprocessable") {
       requireCanonicalDataIncomplete(body, name, correlationId)
       skipped.push({ name: route.name, reason: "canonical_data_incomplete" })
       continue
     }
+
     if (route.kind === "search") {
       requireSearchPageEnvelope(body, name, correlationId, route.mode, route.product, route.recordTypes)
     } else if (route.kind === "document-diff") {
@@ -1843,6 +2023,7 @@ async function smokeSearchResearchRoutes(root) {
     } else {
       requireResearchAnswerEnvelope(body, name, correlationId, searchResearchFixtures.researchQuestion)
     }
+
     passed.push(route.name)
   }
 
@@ -1866,12 +2047,19 @@ const [health, ready, homepage, unknownRoute, healthPost, readyPost] = await Pro
 ])
 
 requireResponse(health, requestName(healthUrl, "GET"), 200, "application/json")
+
 requireResponse(ready, requestName(readyUrl, "GET"), 200, "application/json")
+
 requireResponse(homepage, requestName(root, "GET"), 200, "text/html")
+
 requireResponse(unknownRoute, requestName(unknownUrl, "GET"), 404)
+
 requireResponse(healthPost, requestName(healthUrl, "POST"), 404, "application/json")
+
 requireResponse(readyPost, requestName(readyUrl, "POST"), 404, "application/json")
+
 requireCorrelationId(health, requestName(healthUrl, "GET"), healthCorrelationId)
+
 requireCorrelationId(ready, requestName(readyUrl, "GET"), readyCorrelationId)
 
 const [healthBody, readyBody, homepageMarkup, healthPostBody, readyPostBody] = await Promise.all([
@@ -1881,15 +2069,18 @@ const [healthBody, readyBody, homepageMarkup, healthPostBody, readyPostBody] = a
   healthPost.json(),
   readyPost.json()
 ])
+
 if (!isExactJsonObject(healthBody, "status", "ok") || readyBody?.status !== "ready") {
   throw new Error("Health and readiness routes did not return their expected JSON status payloads")
 }
+
 if (
   !isExactJsonObject(healthPostBody, "error", "not_found") ||
   !isExactJsonObject(readyPostBody, "error", "not_found")
 ) {
   throw new Error("Unsupported methods did not return the expected JSON not-found payload")
 }
+
 if (!homepageMarkup.includes("<main")) {
   throw new Error("GET / did not render the foundation placeholder page")
 }
@@ -1901,22 +2092,28 @@ const peopleOrganizations = smokePeopleOrganizationsCumulative ? await smokePeop
 const meetingsCalendars = smokeMeetingsCalendarsCumulative ? await smokeMeetingsCalendarsRoutes(root) : undefined
 const searchResearch = smokeSearchResearch ? await smokeSearchResearchRoutes(root) : undefined
 let profile = "foundation"
+
 if (smokeJurisdictionSessions) {
   profile = "foundation+jurisdiction-sessions"
 }
+
 if (smokeLegislativeRecordsCumulative) {
   profile = "foundation+jurisdiction-sessions+legislative-records"
 }
+
 if (smokeDocumentsResources) {
   profile = "foundation+jurisdiction-sessions+legislative-records+documents-resources"
 }
+
 if (smokePeopleOrganizationsCumulative) {
   profile = "foundation+jurisdiction-sessions+legislative-records+documents-resources+people-organizations"
 }
+
 if (smokeMeetingsCalendarsCumulative) {
   profile =
     "foundation+jurisdiction-sessions+legislative-records+documents-resources+people-organizations+meetings-calendars"
 }
+
 if (smokeSearchResearch) {
   profile =
     "foundation+jurisdiction-sessions+legislative-records+documents-resources+people-organizations+meetings-calendars+search-research"

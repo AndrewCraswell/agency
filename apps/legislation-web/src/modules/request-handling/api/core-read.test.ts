@@ -17,9 +17,11 @@ async function startServer(service: CoreReadQueryApi) {
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -112,6 +114,7 @@ function service(): CoreReadQueryApi {
 describe("core read API handler", () => {
   it("leaves BillDetail, batch, and timeline routes unregistered until the query service preserves their contract facts", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1`),
       fetch(`${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1/timeline`),
@@ -123,6 +126,7 @@ describe("core read API handler", () => {
 
   it("leaves jurisdiction and session canonical routes unregistered until persisted contract provenance exists", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions?limit=10`),
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aus`),
@@ -137,21 +141,27 @@ describe("core read API handler", () => {
     let billVoteReads = 0
     let voteReads = 0
     let voteSearches = 0
+
     const voteService = Object.assign(service(), {
       getBillVotes: async () => {
         billVoteReads += 1
+
         return { items: [], truncated: false }
       },
       getVote: async () => {
         voteReads += 1
+
         return {}
       },
       searchVotes: async () => {
         voteSearches += 1
+
         return { items: [], truncated: false }
       }
     })
+
     const baseUrl = await startServer(voteService)
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/votes`),
       fetch(`${baseUrl}/api/votes/vote%3Aus%3A119%3Ahouse%3A1`),
@@ -177,17 +187,21 @@ describe("core read API handler", () => {
   it("keeps incomplete canonical amendment routes unregistered", async () => {
     let amendmentReads = 0
     let amendmentSearches = 0
+
     const amendmentService = {
       ...service(),
       getAmendment: async ({ id }: { id: string }) => {
         amendmentReads += 1
+
         return { amendment: { id } }
       },
       searchAmendments: async () => {
         amendmentSearches += 1
+
         return { items: [], truncated: false }
       }
     }
+
     const baseUrl = await startServer(amendmentService)
 
     const responses = await Promise.all([
@@ -207,6 +221,7 @@ describe("core read API handler", () => {
 
   it("projects jurisdiction and session bill pages with trusted canonical URLs and source provenance", async () => {
     const baseUrl = await startServer(service())
+
     const [jurisdiction, session] = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aus/bills`, { headers: { host: "untrusted.example" } }),
       fetch(`${baseUrl}/api/sessions/session%3Aus%3A119/bills`, { headers: { host: "untrusted.example" } })
@@ -229,13 +244,16 @@ describe("core read API handler", () => {
 
   it("maps every documented global bill filter and returns canonical bill summaries", async () => {
     let received: Parameters<CoreReadQueryApi["browseBills"]>[0] | undefined
+
     const baseUrl = await startServer({
       ...service(),
       browseBills: async (input) => {
         received = input
+
         return { items: [bill()], truncated: false }
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/bills?classification=bill&classification=resolution&cursor=eyJvZmZzZXQiOjB9&identifier=HR&introducedFrom=2026-01-01&introducedTo=2026-01-31&jurisdictionId=jurisdiction%3Aus&limit=7&organizationId=organization%3Aus%3Ahouse%3Arules&sessionId=session%3Aus%3A119&sort=updated-desc&sponsorPersonId=person%3Aus%3A1&status=introduced&status=referred&subject=budget&subject=taxes&updatedFrom=2026-08-20T12%3A00%3A00Z`
     )
@@ -274,6 +292,7 @@ describe("core read API handler", () => {
       ...service(),
       browseBills: async () => ({ items: [bill()], nextCursor: "bound-bill-cursor", truncated: true })
     })
+
     const response = await fetch(`${baseUrl}/api/bills?limit=1`)
 
     expect(response.status).toBe(200)
@@ -296,6 +315,7 @@ describe("core read API handler", () => {
 
   it("rejects malformed global bill filters and undocumented query controls", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills?updatedFrom=2026-08-20`),
       fetch(`${baseUrl}/api/bills?updatedFrom=2026-08-20T12%3A00%3A00Z&updatedFrom=2026-08-21T12%3A00%3A00Z`),
@@ -305,6 +325,7 @@ describe("core read API handler", () => {
     ])
 
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400])
+
     for (const response of responses) {
       await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
     }
@@ -334,6 +355,7 @@ describe("core read API handler", () => {
 
   it("returns canonical parent-scoped section resources without trusting the Host header", async () => {
     const baseUrl = await startServer(service())
+
     const [document, material] = await Promise.all([
       fetch(`${baseUrl}/api/documents/document%3A1/sections/section%3A1`, { headers: { host: "untrusted.example" } }),
       fetch(`${baseUrl}/api/supporting-materials/material%3A1/sections/section%3A1`, {
@@ -358,25 +380,32 @@ describe("core read API handler", () => {
       document?: Readonly<{ documentId: string; sectionId: string }>
       material?: Readonly<{ materialId: string; sectionId: string }>
     } = {}
+
     const base = service()
     const baseDocumentSection = base.getDocumentSection
     const baseSupportingMaterialSection = base.getSupportingMaterialSection
+
     if (baseDocumentSection === undefined || baseSupportingMaterialSection === undefined) {
       throw new Error("Section fixtures must include both singular repository reads")
     }
+
     const baseUrl = await startServer({
       ...base,
       getDocumentSection: async (input) => {
         calls.document = input
+
         return await baseDocumentSection(input)
       },
       getSupportingMaterialSection: async (input) => {
         calls.material = input
+
         return await baseSupportingMaterialSection(input)
       }
     })
+
     const documentPath = "/api/documents/document%3A1%2Ftext/sections/document-section%3A1%2Fpart"
     const materialPath = "/api/supporting-materials/material%3A1%2Freport/sections/material-section%3A1%2Fpart"
+
     const [document, material] = await Promise.all([
       fetch(`${baseUrl}${documentPath}`, { headers: { "x-correlation-id": "document-section-read" } }),
       fetch(`${baseUrl}${materialPath}`, { headers: { "x-correlation-id": "material-section-read" } })
@@ -434,6 +463,7 @@ describe("core read API handler", () => {
 
   it("returns parent-scoped absence and invalid path IDs as correlated contract errors", async () => {
     let sectionReads = 0
+
     const baseUrl = await startServer({
       ...service(),
       getDocumentSection: async () => {
@@ -445,7 +475,9 @@ describe("core read API handler", () => {
         throw new LegislationError("not_found", "Supporting material section was not found")
       }
     })
+
     const tooLongId = "x".repeat(257)
+
     const [missingDocument, missingMaterial, malformedDocument, tooLongMaterial] = await Promise.all([
       fetch(`${baseUrl}/api/documents/document%3A1/sections/section%3Aabsent`, {
         headers: { "x-correlation-id": "document-absence" }
@@ -481,13 +513,16 @@ describe("core read API handler", () => {
 
   it("projects supporting-material collections with strict contract filters and ordering", async () => {
     let received: Parameters<CoreReadQueryApi["searchSupportingMaterials"]>[0] | undefined
+
     const baseUrl = await startServer({
       ...service(),
       searchSupportingMaterials: async (input) => {
         received = input
+
         return { items: [supportingMaterial()], truncated: false }
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/supporting-materials?amendmentId=amendment%3Aus%3A119%3Ahamdt%3A1&billId=bill%3Aus%3A119%3Ahr%3A1&classification=committee-report&documentFrom=2026-02-01&documentTo=2026-02-28&jurisdictionId=jurisdiction%3Aus&meetingId=event%3Aus%3A119%3Acommittee%3A1&organizationId=organization%3Aus%3Ahouse%3Acommittee&processingStatus=processed&sort=title-asc&limit=7`
     )
@@ -545,9 +580,11 @@ describe("core read API handler", () => {
       ...service(),
       getSupportingMaterial: async ({ id }) => ({ material: { ...supportingMaterial(id), sectionCount: -1 } })
     })
+
     const incomplete = await fetch(
       `${incompleteBaseUrl}/api/supporting-materials/material%3Aus%3A119%3Acommittee-report%3A1`
     )
+
     expect(incomplete.status).toBe(422)
     await expect(incomplete.json()).resolves.toMatchObject({ error: { category: "unprocessable", retryable: false } })
 
@@ -558,6 +595,7 @@ describe("core read API handler", () => {
         truncated: false
       })
     })
+
     const duplicateLinks = await fetch(`${duplicateLinkBaseUrl}/api/supporting-materials`)
     expect(duplicateLinks.status).toBe(422)
     await expect(duplicateLinks.json()).resolves.toMatchObject({
@@ -567,6 +605,7 @@ describe("core read API handler", () => {
 
   it("rejects malformed, out-of-range, and undocumented supporting-material query controls", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/supporting-materials?documentFrom=2026-02-02&documentTo=2026-02-01`),
       fetch(`${baseUrl}/api/supporting-materials?documentFrom=2026-02-30`),
@@ -577,6 +616,7 @@ describe("core read API handler", () => {
     ])
 
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400])
+
     for (const response of responses) {
       await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
     }
@@ -647,35 +687,44 @@ describe("core read API handler", () => {
     let documentReads = 0
     let documentSectionPages = 0
     let relatedBillSearches = 0
+
     const relationshipService = {
       ...service(),
       findRelatedBills: async () => {
         relatedBillSearches += 1
+
         return { items: [], truncated: false }
       },
       getBillText: async () => {
         billTextReads += 1
+
         return { sections: [], truncated: false }
       },
       getDocument: async () => {
         documentReads += 1
+
         return { document: {} }
       },
       getDocumentSections: async () => {
         documentSectionPages += 1
+
         return { items: [], truncated: false }
       },
       searchAmendments: async () => {
         amendmentSearches += 1
+
         return { items: [], truncated: false }
       },
       searchChanges: async () => {
         changeSearches += 1
+
         return { items: [], truncated: false }
       }
     }
+
     const baseUrl = await startServer(relationshipService)
     const billId = "bill%3Aus%3A119%3Ahr%3A1"
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills/amendments/batch`, {
         body: JSON.stringify({ billIds: ["bill:us:119:hr:1"], limitPerBill: 1 }),
@@ -711,6 +760,7 @@ describe("core read API handler", () => {
 
   it("rejects route suffixes and unsupported query parameters", async () => {
     const baseUrl = await startServer(service())
+
     const [extraSegment, typo] = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3Aus%3A119%3Ahr%3A1/votes/extra`),
       fetch(`${baseUrl}/api/bills?limti=20`)
@@ -723,10 +773,12 @@ describe("core read API handler", () => {
 
   it("maps jurisdiction and session bill collection filters into scoped service calls", async () => {
     const billInputs: Parameters<CoreReadQueryApi["browseBills"]>[0][] = []
+
     const baseUrl = await startServer({
       ...service(),
       browseBills: async (input) => {
         billInputs.push(input)
+
         return { items: [bill("bill:1")], truncated: false }
       }
     })
@@ -741,6 +793,7 @@ describe("core read API handler", () => {
     ])
 
     expect(responses.map((response) => response.status)).toEqual([200, 200])
+
     for (const response of responses) {
       await expect(response.json()).resolves.toMatchObject({
         data: expect.any(Array),
@@ -748,6 +801,7 @@ describe("core read API handler", () => {
         meta: { truncated: false }
       })
     }
+
     expect(billInputs).toEqual([
       {
         classification: ["bill"],
@@ -778,6 +832,7 @@ describe("core read API handler", () => {
 
   it("rejects invalid scoped collection filters and non-exact routes", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aus/bills?status=introduced&status=introduced`),
       fetch(`${baseUrl}/api/sessions/session%3Aus%3A119/bills?introducedFrom=2026-02-01&introducedTo=2026-01-01`),
@@ -789,6 +844,7 @@ describe("core read API handler", () => {
     ])
 
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 404, 404, 404, 404])
+
     for (const response of responses.slice(0, 3)) {
       await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
     }

@@ -242,6 +242,7 @@ export function projectBillDetailRead(value: unknown, apiBaseUrl: string): BillD
   if (!isBillDetailRead(value)) {
     throw new CanonicalProjectionError("bill detail is incomplete or does not preserve canonical child provenance")
   }
+
   return projectBillDetail(
     {
       abstract: value.abstract,
@@ -269,6 +270,7 @@ export function projectBillTimelineRead(value: unknown): BillTimelineItem {
   if (!isBillTimelineItem(value)) {
     throw new CanonicalProjectionError("bill timeline item is incomplete or has an invalid branch")
   }
+
   return structuredClone(value)
 }
 
@@ -280,6 +282,7 @@ export function toProjectionLegislationError(error: unknown): Error {
       { cause: error }
     )
   }
+
   return error instanceof Error ? error : new Error("The record cannot be returned")
 }
 
@@ -290,6 +293,7 @@ export function toProjectionLegislationError(error: unknown): Error {
  */
 export function sourceProjectionContext(source: SourceDocument, apiBaseUrl: string): ProjectionContext {
   const sourceUrl = requiredString(source, "sourceUrl", "source URL")
+
   const provenance: ProjectionSourceInput = {
     isOfficial: isOfficialSource(sourceUrl),
     provider: providerFor(sourceUrl, source.upstreamIds),
@@ -297,6 +301,7 @@ export function sourceProjectionContext(source: SourceDocument, apiBaseUrl: stri
     sourceUpdatedAt: source.sourceUpdatedAt ?? null,
     sourceUrl
   }
+
   return { apiBaseUrl, sources: [provenance], updatedAt: source.updatedAt }
 }
 
@@ -339,6 +344,7 @@ function isBillDetailRead(value: unknown): value is BillDetailRead {
   if (!isRecord(value) || !isBillSummaryRead(value.bill) || !isNullableString(value.abstract)) {
     return false
   }
+
   if (
     !arrayOf(value.sponsors, isSponsor) ||
     !arrayOf(value.organizations, isOrganizationSummary) ||
@@ -351,6 +357,7 @@ function isBillDetailRead(value: unknown): value is BillDetailRead {
   ) {
     return false
   }
+
   return (
     value.sponsors.length <= 500 &&
     value.organizations.length <= 250 &&
@@ -375,6 +382,7 @@ function isBillTimelineItem(value: unknown): value is BillTimelineItem {
   ) {
     return false
   }
+
   switch (value.type) {
     case "action":
       return isBillAction(value.action) && value.vote === undefined && value.meetingOutcome === undefined
@@ -391,6 +399,7 @@ function isBillSummaryRead(value: unknown): value is BillSummaryRead {
   if (!isRecord(value) || !isSourceDocument(value)) {
     return false
   }
+
   return (
     isStringArray(value.classification) &&
     isNonEmptyString(value.identifier) &&
@@ -588,6 +597,7 @@ function isBillChildPageInfo(value: unknown): value is BillDetailRead["childPage
   if (!isRecord(value)) {
     return false
   }
+
   return (
     isChildPageInfo(value.documents) &&
     isChildPageInfo(value.amendments) &&
@@ -612,6 +622,7 @@ function isVoteCounts(value: unknown): boolean {
   if (!isRecord(value)) {
     return false
   }
+
   return ["yes", "no", "absent", "abstain", "notVoting", "present", "proxy", "paired", "other"].every((key) =>
     isSafeNonnegativeInteger(value[key])
   )
@@ -688,29 +699,36 @@ function arrayOf<T>(value: unknown, guard: (item: unknown) => item is T): value 
 
 function providerFor(sourceUrl: string, upstreamIds: Record<string, string> | undefined): string {
   const host = sourceHost(sourceUrl)
+
   for (const provider of ["congress", "govinfo", "openstates"] as const) {
     if (upstreamIds?.[provider] !== undefined) {
       return provider
     }
   }
+
   if (host === "api.congress.gov" || host.endsWith(".congress.gov")) {
     return "congress"
   }
+
   if (host === "api.govinfo.gov" || host.endsWith(".govinfo.gov")) {
     return "govinfo"
   }
+
   if (host === "v3.openstates.org" || host.endsWith(".openstates.org")) {
     return "openstates"
   }
+
   return host
 }
 
 function isOfficialSource(sourceUrl: string): boolean {
   const host = sourceHost(sourceUrl)
   const url = new URL(sourceUrl)
+
   if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) {
     return false
   }
+
   // Publisher-owned roots, not arbitrary .gov sites or the aggregator that supplied the URL.
   // Keep domain boundaries: leg.wa.gov.example and notleg.wa.gov are not Washington sources.
   return ["congress.gov", "govinfo.gov", "leg.wa.gov"].some((domain) => host === domain || host.endsWith(`.${domain}`))
@@ -719,9 +737,11 @@ function isOfficialSource(sourceUrl: string): boolean {
 function sourceHost(sourceUrl: string): string {
   try {
     const host = new URL(sourceUrl).hostname.toLowerCase()
+
     if (host.length === 0) {
       throw new Error("missing host")
     }
+
     return host
   } catch {
     throw new CanonicalProjectionError("source URL must be an absolute URL with a hostname")
@@ -730,8 +750,10 @@ function sourceHost(sourceUrl: string): string {
 
 function requiredString(value: object, key: string, label: string): string {
   const candidate = Reflect.get(value, key)
+
   if (typeof candidate !== "string" || candidate.trim().length === 0) {
     throw new CanonicalProjectionError(`${label} is required`)
   }
+
   return candidate
 }

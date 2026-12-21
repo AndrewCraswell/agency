@@ -11,8 +11,10 @@ import { scraperBillBatchOwnership, scraperBillPromotionOwnership } from "./scra
 
 const html = (ids: string[]) =>
   `<table>${ids.map((id) => `<tr><td><nobr><a href="/basis/Bill/Detail/34?Root=${id}">${id}</a></nobr></td></tr>`).join("")}</table>`
+
 function storeFixture() {
   const objects = new Map<string, Uint8Array>()
+
   return {
     objects,
     exists: async (path: string) => objects.has(path),
@@ -20,14 +22,18 @@ function storeFixture() {
       if (objects.has(path)) {
         return false
       }
+
       objects.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = objects.get(path)
+
       if (!bytes) {
         throw new Error("Missing fixture")
       }
+
       return bytes
     }
   }
@@ -79,6 +85,7 @@ describe("Alaska frozen batches use shared dispatch and ownership", () => {
     const frozen = await archiveAkBillPlan(store, html(["HB1", "SB1"]), "cycle-1")
     expect(await readScraperBillPlan(store, frozen.path)).toEqual(frozen.plan)
     const now = new Date("2026-09-15T00:00:00Z")
+
     const issued = await archiveScraperBillDispatch(store, {
       planPath: frozen.path,
       batchId: frozen.plan.batches[0]!.id,
@@ -86,6 +93,7 @@ describe("Alaska frozen batches use shared dispatch and ownership", () => {
       issuedAt: now,
       expiresAt: new Date(now.getTime() + 60_000)
     })
+
     expect(await readScraperBillDispatch(store, issued.path, now)).toEqual(issued.dispatch)
     store.objects.set(issued.path.replace("/ak/", "/nc/"), await store.read(issued.path))
     await expect(readScraperBillDispatch(store, issued.path.replace("/ak/", "/nc/"), now)).rejects.toThrow(
@@ -98,6 +106,7 @@ describe("Alaska frozen batches use shared dispatch and ownership", () => {
   it("counts only Alaska promotion receipts matching the frozen cycle", () => {
     const plan = planAkBillBatches(html(["HB1", "SB1"]), "cycle-1")
     const batch = plan.batches[0]!
+
     const receipt = {
       stream: `ak-bills:34:${plan.inventoryId}:${batch.id}`,
       cursor: {
@@ -115,6 +124,7 @@ describe("Alaska frozen batches use shared dispatch and ownership", () => {
         unresolvedPositions: 0
       }
     }
+
     expect(assessScraperBillCycle(plan, [receipt])).toMatchObject({ promotedBills: 1, promotionComplete: false })
     expect(() =>
       assessScraperBillCycle(plan, [{ ...receipt, stream: receipt.stream.replace("ak-bills:34", "nc-bills:2025") }])

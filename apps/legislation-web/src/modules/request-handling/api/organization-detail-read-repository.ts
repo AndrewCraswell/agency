@@ -40,6 +40,7 @@ export function createOrganizationDetailReadRepository(
           organizationId: input.organizationId
         })
       ])
+
       return projectOrganizationDetailRead(detail, memberships, apiBaseUrl, input.childLimit)
     }
   }
@@ -53,6 +54,7 @@ export function projectOrganizationDetailRead(
 ): OrganizationDetail {
   const organization = projectOrganizationRow(detail.organization, apiBaseUrl)
   const source = sourceContext(detail.organization, apiBaseUrl)
+
   return projectOrganizationDetail(
     {
       childPageInfo: {
@@ -91,13 +93,17 @@ function publicContact(row: OrganizationDetailRead["organization"]): Organizatio
   if (!row.sourceIsOfficial) {
     return null
   }
+
   const values = [row.publicContactAddress, row.publicContactPhone, row.publicContactEmail]
+
   if (values.every((value) => value === null)) {
     return null
   }
+
   if (values.some((value) => typeof value === "string" && value.trim().length === 0)) {
     throw new LegislationError("unprocessable", `Organization ${row.id} has an invalid public contact`)
   }
+
   return { address: row.publicContactAddress, email: row.publicContactEmail, phone: row.publicContactPhone }
 }
 
@@ -113,6 +119,7 @@ function sourceContext(row: OrganizationDetailRead["organization"], apiBaseUrl: 
   ) {
     throw new LegislationError("unprocessable", `Organization ${row.id} canonical provenance is incomplete`)
   }
+
   return {
     context: {
       apiBaseUrl,

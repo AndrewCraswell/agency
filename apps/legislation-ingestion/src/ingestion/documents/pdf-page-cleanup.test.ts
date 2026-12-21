@@ -5,18 +5,23 @@ type TestPage = {
   cleanup: () => void
   getTextContent: () => Promise<{ items: { str: string }[] }>
 }
+
 const pdf = vi.hoisted(() => ({ getDocument: vi.fn<() => unknown>() }))
+
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   getDocument: pdf.getDocument,
   OPS: { constructPath: 1, paintImageXObject: 2 }
 }))
+
 beforeEach(() => vi.clearAllMocks())
 
 it("releases each decoded page before reading the next page", async () => {
   const cleanup = vi.fn<() => void>()
   const destroy = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+
   const getPage = vi.fn<(number: number) => Promise<TestPage>>(async (number) => {
     expect(cleanup).toHaveBeenCalledTimes(number - 1)
+
     return {
       cleanup,
       getTextContent: async () => ({
@@ -24,6 +29,7 @@ it("releases each decoded page before reading the next page", async () => {
       })
     }
   })
+
   pdf.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage }), destroy })
   await extractDocument("document:pages", new TextEncoder().encode("%PDF-1.7"), "application/pdf")
   expect(cleanup).toHaveBeenCalledTimes(3)

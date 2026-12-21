@@ -18,6 +18,7 @@ const person: StagedReference = {
     tallies: []
   }
 }
+
 const committee: StagedReference = {
   resultId: person.resultId,
   recordId: "design:local-government",
@@ -30,6 +31,7 @@ const committee: StagedReference = {
     tallies: []
   }
 }
+
 const longCommittee: StagedReference = {
   ...committee,
   recordId: "design:long-committee",
@@ -39,6 +41,7 @@ const longCommittee: StagedReference = {
     title: "Subcommittee on Transportation, Housing and Urban Development, and Related Agencies"
   }
 }
+
 function question(draft: ComposerDraft, references: StagedReference[] = []): UIMessage {
   return {
     id: "sent-question",
@@ -77,7 +80,9 @@ const meta = {
     )
   ]
 } satisfies Meta<typeof SentQuestion>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const Person: Story = {
@@ -95,6 +100,7 @@ export const Person: Story = {
     await expect(canvas.queryByRole("list", { name: "Submitted references" })).not.toBeInTheDocument()
   }
 }
+
 export const Committee: Story = {
   args: {
     message: question([
@@ -109,6 +115,7 @@ export const Committee: Story = {
     )
   }
 }
+
 export const PersonAndCommittee: Story = {
   args: {
     message: question([
@@ -120,6 +127,7 @@ export const PersonAndCommittee: Story = {
     ])
   }
 }
+
 export const RepeatedPerson: Story = {
   args: {
     message: question([
@@ -133,6 +141,7 @@ export const RepeatedPerson: Story = {
     await expect(within(canvasElement).getAllByText(person.record.title)).toHaveLength(2)
   }
 }
+
 export const LongName: Story = {
   args: {
     message: question([
@@ -142,6 +151,7 @@ export const LongName: Story = {
     ])
   }
 }
+
 export const Narrow: Story = {
   args: PersonAndCommittee.args,
   decorators: [
@@ -152,10 +162,12 @@ export const Narrow: Story = {
     )
   ]
 }
+
 export const LongNameNarrow: Story = {
   args: LongName.args,
   decorators: Narrow.decorators
 }
+
 export const PlainTypedName: Story = {
   args: { message: question(textDraft("What did @Rep. Dana Whitfield propose?")) },
   play: async ({ canvasElement }) => {
@@ -163,6 +175,7 @@ export const PlainTypedName: Story = {
     await expect(within(canvasElement).getByRole("article")).toHaveTextContent("@Rep. Dana Whitfield")
   }
 }
+
 export const SeparateReference: Story = {
   args: {
     message: question([...textDraft("Compare proposals from "), { type: "mention", reference: person }], [committee])

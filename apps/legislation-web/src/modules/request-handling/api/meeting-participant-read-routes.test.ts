@@ -21,12 +21,15 @@ async function startServer(service: MeetingParticipantReadApi) {
     apiHandler: createMeetingParticipantReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -71,12 +74,15 @@ function readWithPerson(): MeetingParticipantRead {
 describe("meeting participant read API handler", () => {
   it("projects a canonical Resource envelope from the visible parent-scoped read", async () => {
     let received: Readonly<{ meetingId: string; participantId: string }> | undefined
+
     const baseUrl = await startServer({
       getMeetingParticipant: async (input) => {
         received = input
+
         return read(input.meetingId, input.participantId)
       }
     })
+
     const path = "/api/meetings/event%3Aus%3A119%3Ahearing%3A1/participants/participant%3Aus%3A119%3Ahearing%3A1%3A1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "meeting-participant-read" } })
 
@@ -106,6 +112,7 @@ describe("meeting participant read API handler", () => {
         throw new LegislationError("not_found", "Participant was not found for meeting")
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/meetings/event%3Aother/participants/participant%3Aus%3A119%3Ahearing%3A1%3A1`,
       { headers: { "x-correlation-id": "wrong-meeting" } }
@@ -119,9 +126,11 @@ describe("meeting participant read API handler", () => {
 
   it("projects a linked person as a canonical summary without persistence-only fields", async () => {
     const baseUrl = await startServer({ getMeetingParticipant: async () => readWithPerson() })
+
     const response = await fetch(
       `${baseUrl}/api/meetings/event%3Aus%3A119%3Ahearing%3A1/participants/participant%3Aus%3A119%3Ahearing%3A1%3A1`
     )
+
     const body: unknown = await response.json()
 
     expect(response.status).toBe(200)
@@ -141,6 +150,7 @@ describe("meeting participant read API handler", () => {
 
   it("accepts only the exact GET path and its empty query contract", async () => {
     const baseUrl = await startServer({ getMeetingParticipant: async () => read() })
+
     const [extraPath, unsupportedQuery, wrongMethod] = await Promise.all([
       fetch(`${baseUrl}/api/meetings/event%3A1/participants/participant%3A1/extra`),
       fetch(`${baseUrl}/api/meetings/event%3A1/participants/participant%3A1?limit=1`),

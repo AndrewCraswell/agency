@@ -10,19 +10,29 @@ class Store implements ArtifactStore {
   }
   async put(path: string, bytes: Uint8Array) {
     const existing = this.values.get(path)
-    if (existing) return Buffer.from(existing).equals(bytes)
+
+    if (existing) {
+      return Buffer.from(existing).equals(bytes)
+    }
+
     this.values.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const value = this.values.get(path)
-    if (!value) throw new Error("missing")
+
+    if (!value) {
+      throw new Error("missing")
+    }
+
     return value
   }
 }
 
 const akHtml = `<table><tr><td><nobr><a href="/basis/Bill/Detail/34?Root=HB1">HB1</a></nobr></td></tr><tr><td><nobr><a href="/basis/Bill/Detail/34?Root=SB2">SB2</a></nobr></td></tr></table>`
 const feed = (bill: string) => `<rss><channel><item><bill>${bill}</bill></item></channel></rss>`
+
 const waRow = (id: string, number: number, chamber = "House", type = "B") =>
   "<LegislationInfo><Biennium>2025-26</Biennium><BillId>" +
   id +
@@ -33,6 +43,7 @@ const waRow = (id: string, number: number, chamber = "House", type = "B") =>
   "</OriginalAgency><ShortLegislationType><ShortLegislationType>" +
   type +
   "</ShortLegislationType></ShortLegislationType></LegislationInfo>"
+
 const waFeed = (rows: string[]) =>
   '<ArrayOfLegislationInfo xmlns="http://WSLWebServices.leg.wa.gov/">' + rows.join("") + "</ArrayOfLegislationInfo>"
 
@@ -41,6 +52,7 @@ describe("acquireStateBillPlan", () => {
     const store = new Store()
     const house = Array.from({ length: 12 }, (_, index) => waRow("HB " + (1000 + index), 1000 + index))
     const first = waFeed([...house, waRow("SB 5000", 5000, "Senate")])
+
     const second = waFeed([
       waRow("E2SHB 1000", 1000),
       waRow("2ESSB 5000", 5000, "Senate"),
@@ -48,10 +60,12 @@ describe("acquireStateBillPlan", () => {
       waRow("SGA 9000", 9000, "Senate", "GA"),
       waRow("HI IL26-001", 26001, "House", "I")
     ])
+
     const request = vi.fn<typeof fetch>(
       async (input) =>
         new Response(String(input).endsWith("2025") ? first : second, { headers: { "content-type": "text/xml" } })
     )
+
     const result = await acquireStateBillPlan(store, "wa", { fetch: request, refreshDate: "2026-09-19" })
     expect(result).toMatchObject({ bills: 14, batches: 3, state: "wa", session: "2025-2026" })
     expect(request).toHaveBeenCalledTimes(2)
@@ -77,6 +91,7 @@ describe("acquireStateBillPlan", () => {
 
   it("rejects Washington source mismatches and incomplete or unsafe inventories", () => {
     const valid = waFeed([waRow("HB 1000", 1000), waRow("SB 5000", 5000, "Senate")])
+
     for (const invalid of [
       valid.replace("2025-26", "2023-24"),
       valid.replace("HB 1000", "HB 1001"),
@@ -90,6 +105,7 @@ describe("acquireStateBillPlan", () => {
     ]) {
       expect(() => planWaBillBatches({ "2025": invalid, "2026": valid }, "cycle")).toThrow()
     }
+
     const houseOnly = waFeed([waRow("HB 1000", 1000)])
     expect(() => planWaBillBatches({ "2025": houseOnly, "2026": houseOnly }, "cycle")).toThrow(
       "Missing Washington chamber"
@@ -102,9 +118,11 @@ describe("acquireStateBillPlan", () => {
   })
   it("freezes Alaska publisher discovery before returning a batch plan", async () => {
     const store = new Store()
+
     const request = vi.fn<typeof fetch>(
       async () => new Response(akHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
     )
+
     const result = await acquireStateBillPlan(store, "ak", { fetch: request })
     expect(result).toMatchObject({ batches: 2, bills: 2, session: "34", state: "ak" })
     expect(result.planPath).toMatch(/^openstates\/scraper-plans\/ak\/34\/ak-bills-[a-f0-9]{32}\/plan\.json$/)
@@ -117,12 +135,14 @@ describe("acquireStateBillPlan", () => {
 
   it("freezes both North Carolina chamber feeds as one inventory", async () => {
     const store = new Store()
+
     const request = vi.fn<typeof fetch>(
       async (input) =>
         new Response(String(input).endsWith("/H") ? feed("H1") : feed("S2"), {
           headers: { "content-type": "application/rss+xml" }
         })
     )
+
     const result = await acquireStateBillPlan(store, "nc", { fetch: request })
     expect(result).toMatchObject({ batches: 2, bills: 2, session: "2025", state: "nc" })
     expect(result.planPath).toMatch(/^openstates\/scraper-plans\/nc\/2025\/nc-bills-[a-f0-9]{32}\/plan\.json$/)
@@ -133,9 +153,11 @@ describe("acquireStateBillPlan", () => {
 
   it("creates one stable frozen cycle per UTC refresh date", async () => {
     const store = new Store()
+
     const request = vi.fn<typeof fetch>(
       async () => new Response(akHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
     )
+
     const first = await acquireStateBillPlan(store, "ak", { fetch: request, refreshDate: "2026-09-17" })
     const replay = await acquireStateBillPlan(store, "ak", { fetch: request, refreshDate: "2026-09-17" })
     const nextDay = await acquireStateBillPlan(store, "ak", { fetch: request, refreshDate: "2026-09-18" })

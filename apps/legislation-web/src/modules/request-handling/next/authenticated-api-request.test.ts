@@ -6,8 +6,11 @@ import type { NodeHttpApiHandlerOptions } from "../api/next/node-handler"
 import { executeAuthenticatedApiRequest, type AuthenticatedApiRequestDependencies } from "./authenticated-api-request"
 
 const handler: HttpApiHandler = async () => true
+
 type Executor = (request: Request, handler: HttpApiHandler, options?: NodeHttpApiHandlerOptions) => Promise<Response>
+
 type AuthenticatorFactory = NonNullable<AuthenticatedApiRequestDependencies["createAuthenticator"]>
+
 type Authenticator = ReturnType<AuthenticatorFactory>
 
 describe("authenticated Next API request boundary", () => {
@@ -32,12 +35,16 @@ describe("authenticated Next API request boundary", () => {
       organizationId: "organization:test",
       userId: "user:test"
     } satisfies WorkosIdentity
+
     const requestIdentity = { organizationId: identity.organizationId, userId: identity.userId }
     const authenticate = vi.fn<Authenticator>(async () => identity)
+
     const execute = vi.fn<Executor>(async (_request, apiHandler, options) => {
       expect(options).toEqual({ requestContext: { identity: requestIdentity } })
+
       return new Response(String(await apiHandler({} as never, {} as never)))
     })
+
     const request = new Request("https://api.example.test/api/subscriptions", {
       headers: { authorization: "Bearer signed-token" }
     })
@@ -54,6 +61,7 @@ describe("authenticated Next API request boundary", () => {
 
   it("returns the canonical challenge without executing a protected handler", async () => {
     const execute = vi.fn<Executor>()
+
     const request = new Request("https://api.example.test/api/subscriptions", {
       headers: { "x-correlation-id": "authentication-test" }
     })
@@ -94,10 +102,12 @@ describe("authenticated Next API request boundary", () => {
 
   it("makes verified identity available to the adapted Node handler", async () => {
     const identity = { credentialType: "machine", userId: "user:verified" } satisfies WorkosIdentity
+
     const response = await executeAuthenticatedApiRequest(
       new Request("https://api.example.test/api/bills", { headers: { authorization: "Bearer signed-token" } }),
       async (_request, nodeResponse) => {
         nodeResponse.end(JSON.stringify(getRequestContext()?.identity))
+
         return true
       },
       {

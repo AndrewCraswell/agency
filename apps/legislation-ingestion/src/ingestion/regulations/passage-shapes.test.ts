@@ -19,6 +19,7 @@ it("classifies every retained ruling-table fixture without changing source text 
   const fixtures = z
     .array(z.object({ xml: z.string(), text: z.string() }))
     .parse(JSON.parse(await readFile(new URL("./fixtures/fr-2000-01-18-ruling-tables.json", import.meta.url), "utf8")))
+
   for (const fixture of fixtures) {
     expect(table(fixture.xml, fixture.text, "GPOTABLE")).toMatchObject({
       status: "classified",
@@ -126,6 +127,7 @@ it("distinguishes invalid reader sources from empty structural nodes", () => {
 it("uses the shared HTML source adapter and stable version-bound reader hashes", () => {
   const body = "A publication\nExact text"
   const blocks = buildLegalTextProjection({ versionId: "source", body, blocks: [] }).blocks
+
   const input = {
     versionId: "canonical",
     body,
@@ -133,6 +135,7 @@ it("uses the shared HTML source adapter and stable version-bound reader hashes",
     inputContract: "fr-html-publication-2026-09-14",
     nodeKind: "notice"
   }
+
   const first = inspectLegalPassageShape(input)
   expect(first).toEqual(inspectLegalPassageShape(input))
   expect(first).toMatchObject({ status: "classified", readerReconstructsExactly: true, readerBlocks: 1 })

@@ -11,6 +11,7 @@ import {
 } from "./organization-relationships"
 
 export type OrganizationBillRead = BillSummaryRead
+
 export type OrganizationBillReadPage = OrganizationPage<OrganizationBillRead>
 
 /** Distinguishes an absent organization from a public organization with no matching bills. */
@@ -37,6 +38,7 @@ export async function listOrganizationBillReads(
   input: OrganizationBillListInput
 ): Promise<OrganizationBillReadPage> {
   const page = await listOrganizationBills(database, input)
+
   return { ...page, items: page.items.map(organizationBillReadFromRow) }
 }
 
@@ -46,8 +48,10 @@ export function organizationBillReadFromRow(row: OrganizationBillRow): Organizat
 
 function requiredOrganizationId(value: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", "organizationId must be between 1 and 256 characters")
   }
+
   return normalized
 }

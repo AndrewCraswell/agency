@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { reconcileNorthCarolinaCommittees } from "./committee-reconciliation.js"
+
 const revision = "a".repeat(40)
 const date = "2026-09-14T00:00:00Z"
+
 const person = (id: string, former: string[] = []) => ({
   path: `data/nc/executive/${id}.yml`,
   content: JSON.stringify({
@@ -18,6 +20,7 @@ const person = (id: string, former: string[] = []) => ({
     ]
   })
 })
+
 const committee = (ids: Array<string | null>) => [
   {
     path: "data/nc/committees/test.yml",
@@ -30,6 +33,7 @@ const committee = (ids: Array<string | null>) => [
     })
   }
 ]
+
 describe("deterministic committee reconciliation", () => {
   it("resolves declared former IDs while retaining source evidence", () => {
     const result = reconcileNorthCarolinaCommittees(
@@ -38,6 +42,7 @@ describe("deterministic committee reconciliation", () => {
       revision,
       date
     )
+
     expect(result.status).toBe("resolved")
     expect(result.observations[0]?.members[0]).toMatchObject({
       sourcePersonId: "ocd-person/old",
@@ -52,6 +57,7 @@ describe("deterministic committee reconciliation", () => {
       revision,
       date
     )
+
     expect(result.unresolved.map((member) => member.reason)).toEqual(["missing_person_id", "unknown_person_id"])
   })
   it("never chooses between conflicting primary and former ID claims", () => {
@@ -61,6 +67,7 @@ describe("deterministic committee reconciliation", () => {
       revision,
       date
     )
+
     expect(result.unresolved[0]?.reason).toBe("ambiguous_person_id")
     expect(result.resolvedMemberships).toBe(0)
   })

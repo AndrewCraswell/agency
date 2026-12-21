@@ -23,11 +23,13 @@ import { frPdfLocation, reconcileFrIssue } from "./fr-reconciliation.js"
 import { importNormalizedRegulatoryUnit } from "./import-normalized.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const inputSchema = z.strictObject({
   manifestId: hashSchema,
   unitKey: hashSchema,
   metadataRoot: z.string().min(1)
 })
+
 const discoveryRowSchema = z.object({
   source_id: z.literal("govinfo-fr"),
   scope_key: hashSchema,
@@ -61,23 +63,28 @@ export function planFrPublicationRenditions(input: {
   invariant(input.reconciliation.issueDate === issueDate, "fr_reconciliation_issue_mismatch")
   invariant(input.reconciliation.metadataManifestId === input.metadata.id, "fr_reconciliation_metadata_mismatch")
   invariant(input.reconciliation.metadataComplete, "fr_metadata_incomplete")
+
   const byNumber = new Map(
     input.metadata.records
       .filter((record) => record.publication_date === issueDate)
       .map((record) => [normalizeFrDocumentNumber(record.document_number), record])
   )
+
   const intents = input.reconciliation.matches.map((match) => {
     const metadataRecord = byNumber.get(match.documentNumber)
     invariant(metadataRecord, "fr_rendition_metadata_missing")
     invariant(metadataRecord.pdf_url !== null, "fr_required_rendition_not_listed")
+
     return frPublicationRenditionIntentSchema.parse({
       documentNumber: match.documentNumber,
       sourceUrl: frPdfLocation(metadataRecord.pdf_url, match.documentNumber, issueDate),
       metadataRecord
     })
   })
+
   invariant(intents.length > 0 && intents.length <= 1000, "fr_issue_requires_partitioned_writer")
   invariant(new Set(intents.map((intent) => intent.documentNumber)).size === intents.length, "fr_duplicate_rendition")
+
   return intents.sort((left, right) => left.documentNumber.localeCompare(right.documentNumber))
 }
 
@@ -94,6 +101,7 @@ export async function loadOrCollectFrMetadata(
   if (options.retainedLocator?.startsWith("regulatory-artifact://")) {
     invariant(options.store, "fr_metadata_store_required")
     const localPath = join(directory, `${randomUUID()}.metadata.json`)
+
     try {
       await materializeRegulatoryArtifactFromLocator(options.store, {
         locator: options.retainedLocator,
@@ -103,38 +111,54 @@ export async function loadOrCollectFrMetadata(
       })
       const manifest = await replayFrMetadata(JSON.parse(await readFile(localPath, "utf8")))
       invariant(coversIssueDate(manifest, issueDate), "fr_metadata_scope_mismatch")
+
       return { manifest, manifestPath: options.retainedLocator, reused: true }
     } finally {
       await rm(localPath, { force: true })
     }
   }
+
   if (options.retainedManifestPath !== undefined) {
     try {
       const manifest = await replayFrMetadata(JSON.parse(await readFile(options.retainedManifestPath, "utf8")))
       invariant(coversIssueDate(manifest, issueDate), "fr_metadata_scope_mismatch")
       const retained = await retainMetadata(options.store, options.retainedManifestPath)
+
       return { manifest, manifestPath: retained ?? options.retainedManifestPath, reused: true }
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        throw error
+      }
     }
   }
+
   const manifestPath = join(directory, "manifest.json")
+
   try {
     const manifest = await replayFrMetadata(JSON.parse(await readFile(manifestPath, "utf8")))
     invariant(coversIssueDate(manifest, issueDate), "fr_metadata_scope_mismatch")
     const retained = await retainMetadata(options.store, manifestPath)
+
     return { manifest, manifestPath: retained ?? manifestPath, reused: true }
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+      throw error
+    }
   }
+
   const manifest = await collect(directory, { start: issueDate, end: issueDate, cutoff: issueDate })
   const retained = await retainMetadata(options.store, manifestPath)
+
   return { manifest, manifestPath: retained ?? manifestPath, reused: false }
 }
 
 async function retainMetadata(store: FileArtifactStore | undefined, manifestPath: string) {
-  if (store === undefined) return undefined
+  if (store === undefined) {
+    return undefined
+  }
+
   const file = await inspectRegulatoryArtifactFile(manifestPath)
+
   return (
     await retainRegulatoryArtifact(store, {
       kind: "metadata",
@@ -159,33 +183,40 @@ export async function prepareFrIssuePublication(
 ) {
   const input = inputSchema.parse(value)
   invariant(isAbsolute(input.metadataRoot), "fr_metadata_root_not_absolute")
+
   const manifestResult = await pool.query<{ body: unknown }>(
     "SELECT body FROM legislation.legal_import_manifests WHERE id=$1",
     [input.manifestId]
   )
+
   invariant(manifestResult.rowCount === 1, "legal_discovery_manifest_missing")
   const manifest = validateLegalDiscoveryManifest(manifestResult.rows[0]?.body)
   invariant(manifest.sourceId === "govinfo-fr", "fr_publication_preparation_requires_fr")
   const manifestUnit = manifest.units.find((unit) => unit.key === input.unitKey)
   invariant(manifestUnit?.issueDate, "fr_publication_preparation_unit_missing")
+
   const selected = await pool.query(
     `SELECT source_id,scope_key,manifest_id,state,unit,acquisition_receipt,storage_locator,parser_hash,normalized_locator
      FROM legislation.legal_discovery_units
      WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3`,
     [manifest.sourceId, manifest.scopeKey, input.unitKey]
   )
+
   invariant(selected.rowCount === 1, "legal_discovery_unit_missing")
   const row = discoveryRowSchema.parse(selected.rows[0])
   invariant(
     row.manifest_id === manifest.id && isDeepStrictEqual(row.unit, manifestUnit),
     "fr_preparation_input_changed"
   )
+
   const retainedPreparation = await pool.query<{ metadata_locator: string }>(
     `SELECT metadata_locator FROM legislation.legal_fr_issue_preparations
      WHERE source_id='govinfo-fr' AND scope_key=$1 AND unit_key=$2`,
     [manifest.scopeKey, manifestUnit.key]
   )
+
   const metadataDirectory = join(input.metadataRoot, manifestUnit.key)
+
   const metadata = await loadOrCollectFrMetadata(
     metadataDirectory,
     manifestUnit.issueDate,
@@ -200,6 +231,7 @@ export async function prepareFrIssuePublication(
       )
     }
   )
+
   const durableSource = row.storage_locator.startsWith("regulatory-artifact://")
   const durableNormalized = row.normalized_locator.startsWith("regulatory-artifact://")
   invariant(durableSource === durableNormalized, "fr_discovery_durability_mismatch")
@@ -207,11 +239,14 @@ export async function prepareFrIssuePublication(
     !durableSource || (options.sourceStore !== undefined && options.normalizedStore !== undefined),
     "fr_discovery_artifact_stores_required"
   )
+
   const materializedSource = durableSource
     ? join(input.metadataRoot, `${randomUUID()}.source.xml`)
     : row.storage_locator
+
   let materializedDirectory: string | undefined
   let staged: Awaited<ReturnType<typeof importNormalizedRegulatoryUnit>>
+
   try {
     if (durableSource) {
       await materializeRegulatoryArtifact(options.sourceStore!, {
@@ -227,6 +262,7 @@ export async function prepareFrIssuePublication(
         })
       ).directory
     }
+
     staged = await importNormalizedRegulatoryUnit(pool, {
       manifest,
       receipt: row.acquisition_receipt,
@@ -236,20 +272,31 @@ export async function prepareFrIssuePublication(
       artifactValidationPath: materializedSource
     })
   } finally {
-    if (durableSource) await rm(materializedSource, { force: true })
-    if (materializedDirectory !== undefined) await rm(materializedDirectory, { recursive: true, force: true })
+    if (durableSource) {
+      await rm(materializedSource, { force: true })
+    }
+
+    if (materializedDirectory !== undefined) {
+      await rm(materializedDirectory, { recursive: true, force: true })
+    }
   }
+
   invariant(staged.state === "validated" || staged.state === "published", "fr_staging_not_validated")
+
   const recordsResult = await pool.query<{ payload: unknown }>(
     "SELECT payload FROM legislation.legal_import_records WHERE generation_id=$1 ORDER BY ordinal",
     [staged.generationId]
   )
+
   const records = recordsResult.rows.map((item) => regulatoryRecordSchema.parse(item.payload))
+
   const generation = await pool.query<{ summary: unknown }>(
     "SELECT summary FROM legislation.legal_import_generations WHERE id=$1",
     [staged.generationId]
   )
+
   invariant(generation.rowCount === 1, "fr_generation_missing")
+
   const verifiedReconciliation = reconcileFrIssue({
     unit: manifestUnit,
     summary: generation.rows[0]?.summary,
@@ -257,16 +304,20 @@ export async function prepareFrIssuePublication(
     metadata: metadata.manifest.records,
     metadataManifestId: metadata.manifest.id
   })
+
   const intents = planFrPublicationRenditions({
     issueDate: manifestUnit.issueDate,
     metadata: metadata.manifest,
     reconciliation: verifiedReconciliation
   })
+
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const preparation = await client.query(
       `INSERT INTO legislation.legal_fr_issue_preparations
        (source_id,scope_key,unit_key,manifest_id,issue_date,generation_id,metadata_manifest_id,
@@ -294,7 +345,9 @@ export async function prepareFrIssuePublication(
         intents.length
       ]
     )
+
     invariant(preparation.rowCount === 1, "fr_publication_preparation_conflict")
+
     for (const intent of intents) {
       const inserted = await client.query(
         `INSERT INTO legislation.legal_fr_issue_renditions
@@ -314,9 +367,12 @@ export async function prepareFrIssuePublication(
           JSON.stringify(intent.metadataRecord)
         ]
       )
+
       invariant(inserted.rowCount === 1, "fr_rendition_intent_conflict")
     }
+
     await client.query("COMMIT")
+
     return {
       manifestId: manifest.id,
       scopeKey: manifest.scopeKey,

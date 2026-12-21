@@ -73,6 +73,7 @@ export function readPayloadField<Schema extends z.ZodType>(
   value: unknown
 ): z.output<Schema> | undefined {
   const result = schema.safeParse(value)
+
   return result.success ? result.data : undefined
 }
 
@@ -83,12 +84,15 @@ export function payloadRecord(value: unknown): Record<string, unknown> {
 export function projectPayloadFields(shape: Readonly<Record<string, z.ZodType>>, value: unknown) {
   const record = payloadRecord(value)
   const output: Record<string, TelemetryScalar> = {}
+
   for (const [key, schema] of Object.entries(shape)) {
     const parsed = readPayloadField(schema, record[key])
+
     if (typeof parsed === "string" || typeof parsed === "number" || typeof parsed === "boolean") {
       output[key] = parsed
     }
   }
+
   return output
 }
 
@@ -98,9 +102,11 @@ export function projectSafeModelFields(value: Readonly<Record<string, TelemetryS
       if (key === "model" || key === "gen_ai.request.model" || key === "gen_ai.response.model") {
         return typeof entry === "string" && policy.models?.includes(entry)
       }
+
       if (key === "provider" || key === "gen_ai.system" || key === "gen_ai.provider.name") {
         return typeof entry === "string" && policy.providers?.includes(entry)
       }
+
       return true
     })
   )
@@ -203,10 +209,13 @@ export function safeSpanName(value: unknown, fallback: string) {
   if (typeof value !== "string") {
     return fallback
   }
+
   const tool = value.startsWith("execute_tool ") ? f.tool.safeParse(value.slice("execute_tool ".length)) : undefined
+
   if (tool?.success) {
     return `execute_tool ${tool.data}`
   }
+
   return readPayloadField(diagnosticNames, value) ?? readPayloadField(telemetryRouteSchema, value) ?? fallback
 }
 
@@ -214,27 +223,36 @@ export function safeCodeLocation(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 2048) {
     return undefined
   }
+
   const path = value.replaceAll("\\", "/").split(/[?#]/u)[0] ?? ""
   const asset = /(?:^|\/)(_next\/static\/chunks\/(?:[a-f0-9]{8,64}|[a-z0-9_-]{13})\.(?:js|mjs))$/u.exec(path)?.[1]
+
   if (asset) {
     return `/${asset}`
   }
+
   const serverChunk = /(?:^|\/)(\.next\/server\/chunks\/(?:ssr\/)?(?:_[a-z0-9]{7}\._|[0-9]{1,8})\.js)$/u.exec(path)?.[1]
+
   if (serverChunk) {
     return `app:///${serverChunk}`
   }
+
   const compiled = /(?:^|\/)\.next\/server\/app\/(.+)\/(page|route)\.js$/u.exec(path)
+
   if (compiled?.[1] && compiled[2]) {
     const route = resolveTelemetryRoute(`/${compiled[1]}`)
+
     if (route.route_template !== "/_unmatched" && route.route_template !== "/api/[...path]") {
       return `app:///.next/server/app${route.route_template}/${compiled[2]}.js`
     }
   }
+
   return undefined
 }
 
 export function projectStackFrame(value: unknown): StackFrame {
   const frame = payloadRecord(value)
+
   return {
     filename: safeCodeLocation(frame.filename),
     lineno: readPayloadField(f.count, frame.lineno),

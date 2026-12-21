@@ -22,10 +22,12 @@ const RECORD_TYPES = [
   "organization",
   "meeting"
 ] as const
+
 const LEXICAL_ONLY_TYPES = new Set<UniversalRecordType>(["person", "organization", "meeting"])
 const modes = ["lexical", "semantic", "hybrid"] as const
 
 export type UniversalRecordType = (typeof RECORD_TYPES)[number]
+
 export type UniversalSearchMode = (typeof modes)[number]
 
 export type UniversalSearchCandidate = Readonly<{
@@ -60,23 +62,28 @@ export type UniversalProductSearchInput = Readonly<{
 }>
 
 const identifier = z.string().trim().min(1).max(256)
+
 const identifierArray = z
   .array(identifier)
   .min(1)
   .max(25)
   .superRefine(uniqueValues("ID arrays must contain unique values"))
+
 const textArray = z
   .array(z.string().trim().min(1).max(256))
   .min(1)
   .max(25)
   .superRefine(uniqueValues("Filter arrays must contain unique values"))
+
 const temporalBound = z.union([z.string().date(), z.string().datetime({ offset: true })])
+
 const base = {
   from: temporalBound.nullable().optional(),
   jurisdictionIds: identifierArray.optional(),
   sessionIds: identifierArray.optional(),
   to: temporalBound.nullable().optional()
 }
+
 const billFilters = z
   .object({
     classifications: textArray.optional(),
@@ -87,6 +94,7 @@ const billFilters = z
     subjects: textArray.optional()
   })
   .strict()
+
 const amendmentFilters = z
   .object({
     billIds: identifierArray.optional(),
@@ -102,6 +110,7 @@ const amendmentFilters = z
     submittedTo: z.string().date().optional()
   })
   .strict()
+
 const passageFilters = z
   .object({
     billIds: identifierArray.optional(),
@@ -113,6 +122,7 @@ const passageFilters = z
     versionCodes: textArray.optional()
   })
   .strict()
+
 const materialFilters = z
   .object({
     amendmentIds: identifierArray.optional(),
@@ -124,6 +134,7 @@ const materialFilters = z
     organizationIds: identifierArray.optional()
   })
   .strict()
+
 const personFilters = z
   .object({
     isActive: z.boolean().optional(),
@@ -132,6 +143,7 @@ const personFilters = z
     parties: textArray.optional()
   })
   .strict()
+
 const organizationFilters = z
   .object({
     classifications: textArray.optional(),
@@ -140,6 +152,7 @@ const organizationFilters = z
     parentOrganizationIds: identifierArray.optional()
   })
   .strict()
+
 const meetingFilters = z
   .object({
     classifications: textArray.optional(),
@@ -150,6 +163,7 @@ const meetingFilters = z
     to: temporalBound.optional()
   })
   .strict()
+
 const requestSchema = z
   .object({
     cursor: z.string().trim().min(1).max(4_096).nullable().optional(),
@@ -181,14 +195,17 @@ const requestSchema = z
   .strict()
 
 type Request = z.infer<typeof requestSchema>
+
 type Cursor = Readonly<{ offset: number; scope: string; version: 1 }>
 
 export function createUniversalSearchApiHandler(service: UniversalSearchApi): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/search/all") {
       return false
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const body = requestSchema.parse(await readJsonBody(request))
@@ -197,14 +214,17 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
       const limit = mode === "lexical" ? (body.limit ?? 20) : semanticLimit(body.limit)
       const perTypeLimit = body.perTypeLimit ?? 10
       const recordTypes = body.recordTypes ?? RECORD_TYPES
+
       if (mode === "semantic" && recordTypes.some((type) => LEXICAL_ONLY_TYPES.has(type))) {
         throw new LegislationError(
           "unprocessable",
           "semantic search is not available for people, organizations, or meetings"
         )
       }
+
       const scope = cursorScope(body, mode, recordTypes, limit, perTypeLimit)
       const offset = cursorOffset(body.cursor, scope)
+
       const pages = await Promise.all(
         recordTypes.map(
           async (recordType) =>
@@ -221,12 +241,14 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
             ] as const
         )
       )
+
       const merged = merge(pages, mode, body.explain === true)
       const items = merged.slice(offset, offset + limit).map((item, index) => ({ ...item, rank: offset + index + 1 }))
       // Product adapters expose only one bounded candidate window. Never emit
       // a universal continuation that would re-run that same window and skip
       // records; a capped product is explicitly marked truncated instead.
       const nextCursor = offset + items.length < merged.length ? encodeCursor(offset + items.length, scope) : undefined
+
       const groups = recordTypes.map((recordType) => ({
         // Only the top-level cursor continues the merged request. A group
         // cursor would imply a single-product continuation, which this route
@@ -235,7 +257,9 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
         recordType,
         returned: items.filter((item) => item.recordType === recordType).length
       }))
+
       const models = modelsUsed(pages, mode)
+
       const page = apiSearchPage(
         request,
         { items, nextCursor, truncated: pages.some(([, page]) => page.truncated) },
@@ -246,6 +270,7 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
           models
         }
       )
+
       sendApiJson(response, 200, {
         ...page,
         meta: { ...(page.meta as Record<string, unknown>), groups }
@@ -259,6 +284,7 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
           : error
       )
     }
+
     return true
   }
 }
@@ -273,9 +299,11 @@ function uniqueValues(message: string) {
 
 function semanticLimit(requested: number | undefined): number {
   const limit = requested ?? 20
+
   if (limit > 25) {
     throw new LegislationError("invalid_request", "limit must be between 1 and 25 for semantic or hybrid search")
   }
+
   return limit
 }
 
@@ -295,6 +323,7 @@ function validateDateRanges(body: Request): void {
     "documentTo"
   ])
   validateSearchTemporalRange(filters?.meeting?.from, filters?.meeting?.to, ["meeting.from", "meeting.to"])
+
   if (
     filters?.passage?.pageFrom !== undefined &&
     filters.passage.pageTo !== undefined &&
@@ -334,6 +363,7 @@ function cursorScope(
   perTypeLimit: number
 ): string {
   const { cursor: _cursor, ...withoutCursor } = body
+
   return digest(JSON.stringify({ ...withoutCursor, limit, mode, perTypeLimit, recordTypes }))
 }
 
@@ -341,11 +371,14 @@ function cursorOffset(value: string | null | undefined, scope: string): number {
   if (value === undefined || value === null) {
     return 0
   }
+
   try {
     const cursor: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (!isCursor(cursor) || cursor.scope !== scope) {
       throw new Error("invalid")
     }
+
     return cursor.offset
   } catch {
     throw new LegislationError("invalid_request", "cursor must be a valid universal search cursor")
@@ -382,6 +415,7 @@ function merge(
       validateCandidate(candidate, type, mode)
       const appliedMode = effectiveMode(mode, type)
       const score = 1 / (60 + index + 1)
+
       return {
         match: {
           explanation: explain ? `${appliedMode} search matched ${candidate.matchedFields.join(", ")}.` : null,
@@ -400,6 +434,7 @@ function merge(
       }
     })
   )
+
   return output.toSorted(
     (left, right) =>
       right.score - left.score ||
@@ -421,16 +456,20 @@ function validateCandidate(
   ) {
     throw new LegislationError("unprocessable", "universal search candidate is incomplete")
   }
+
   const mode = effectiveMode(requestedMode, type)
+
   if (
     mode === "lexical" &&
     (candidate.lexicalScore === null || candidate.semanticScore !== null || candidate.rerankScore !== null)
   ) {
     throw new LegislationError("unprocessable", "lexical candidates must not claim semantic or reranking scores")
   }
+
   if (mode === "semantic" && (candidate.lexicalScore !== null || candidate.semanticScore === null)) {
     throw new LegislationError("unprocessable", "semantic candidates must not claim lexical scores")
   }
+
   if (mode === "hybrid" && candidate.lexicalScore === null && candidate.semanticScore === null) {
     throw new LegislationError("unprocessable", "hybrid candidates need a lexical or semantic score")
   }
@@ -444,15 +483,20 @@ function modelsUsed(
     if (pages.some(([, page]) => page.models.length > 0)) {
       throw new LegislationError("unprocessable", "lexical search must not report model use")
     }
+
     return []
   }
+
   for (const [type, page] of pages) {
     validateModels(type, page.models, mode)
   }
+
   const models = pages.flatMap(([, page]) => page.models)
+
   const unique = [
     ...new Map(models.map((model) => [`${model.provider}:${model.model}:${model.purpose}`, model])).values()
   ]
+
   return unique
 }
 
@@ -461,13 +505,16 @@ function validateModels(type: UniversalRecordType, models: readonly SearchModel[
     if (models.length > 0) {
       throw new LegislationError("unprocessable", "lexical-only products must not report model use")
     }
+
     return
   }
+
   const validated = searchExecution(
     { isReranked: models.some((model) => model.purpose === "reranking"), models },
     mode,
     type
   )
+
   if (
     models.some(
       (model, index) =>

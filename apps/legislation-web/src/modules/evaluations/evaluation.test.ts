@@ -21,8 +21,10 @@ import { smokeDataset } from "./smoke"
 
 const { observations } = vi.hoisted(() => {
   const observations: { name: string; type: unknown; update: ReturnType<typeof vi.fn> }[] = []
+
   return { observations }
 })
+
 vi.mock("@langfuse/tracing", () => ({
   propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation(),
   startActiveObservation: (
@@ -32,18 +34,22 @@ vi.mock("@langfuse/tracing", () => ({
   ) => {
     const update = vi.fn<(attributes: unknown) => void>()
     observations.push({ name, type: options, update })
+
     return operation({ id: `turn-${observations.length}`, traceId: "trace-test", update })
   }
 }))
+
 beforeEach(() => {
   observations.length = 0
 })
 
 function sample(id = "greeting") {
   const item = smokeDataset.cases.find((candidate) => candidate.id === id)
+
   if (!item) {
     throw new Error("Missing test case")
   }
+
   return item
 }
 
@@ -52,6 +58,7 @@ const capturedTextFailure = {
   input: { id: "bill:tn:113:sb:1903", documentId: "document:4fcc42927bb7547a76a40a2c" },
   error: { category: "not_found", message: "No matching bill text document was found" }
 } satisfies EvalCase["fixtures"][number]
+
 const capturedBillFailure = {
   method: "getBill",
   input: { id: "bill:us:119:hr:9001" },
@@ -75,6 +82,7 @@ function streamStep(
       start(controller) {
         controller.enqueue({ type: "stream-start", warnings: [] })
         controller.enqueue({ type: "response-metadata", id: options.id ?? "gen-test", modelId: "test/model" })
+
         if (options.tool) {
           controller.enqueue({
             type: "tool-call",
@@ -87,10 +95,13 @@ function streamStep(
           controller.enqueue({ type: "text-delta", id: "text", delta: options.text ?? "Scoped answer." })
           controller.enqueue({ type: "text-end", id: "text" })
         }
+
         if (options.isInterrupted) {
           controller.error(new Error("Interrupted generation"))
+
           return
         }
+
         controller.enqueue({
           type: "finish",
           finishReason: {
@@ -148,6 +159,7 @@ const turn: EvalTurn = {
   outputTokens: 1,
   responses: []
 }
+
 const result: EvalEvent = {
   turn: 0,
   step: 1,
@@ -183,6 +195,7 @@ describe("evaluation contracts", () => {
       evaluatorModel: "test/evaluator",
       evaluate: false
     }
+
     expect(experimentSchema.parse(config).candidates).toHaveLength(16)
     expect(
       experimentSchema.safeParse({
@@ -190,6 +203,7 @@ describe("evaluation contracts", () => {
         candidates: [...config.candidates, { ...config.candidates[0], id: "extra" }]
       }).success
     ).toBe(false)
+
     for (const reasoning of [
       null,
       { max_tokens: 512, enabled: true },
@@ -200,6 +214,7 @@ describe("evaluation contracts", () => {
         experimentSchema.safeParse({ ...config, candidates: [{ ...config.candidates[0], reasoning }] }).success
       ).toBe(true)
     }
+
     for (const reasoning of [
       { effort: "unsupported" },
       { effort: "low", max_tokens: 512 },
@@ -218,6 +233,7 @@ describe("evaluation contracts", () => {
       followUps: [{ status: "answered", selectedIds: ["ca"], text: "" }],
       turnCriteria: [{ turn: 1, criteria: ["Use the selected jurisdiction."] }]
     }
+
     expect(caseSchema.parse(item).followUps).toEqual(item.followUps)
     expect(caseSchema.safeParse({ ...item, turnCriteria: [{ turn: 2, criteria: ["Unreachable"] }] }).success).toBe(
       false
@@ -262,9 +278,11 @@ describe("evaluation contracts", () => {
 
   it("accepts strict success or captured failure fixtures but rejects contradictory and invalid records", () => {
     const { method, input, error } = capturedTextFailure
+
     for (const fixture of [capturedTextFailure, { method, input, output: null }]) {
       expect(caseSchema.parse({ ...sample(), fixtures: [fixture] }).fixtures).toEqual([fixture])
     }
+
     for (const fixture of [
       { method, input },
       { ...capturedTextFailure, output: null },
@@ -296,12 +314,14 @@ describe("evaluation contracts", () => {
 
   it("preserves null and cloned success outputs and rejects duplicate success/failure arguments", async () => {
     const { method, input } = capturedTextFailure
+
     const fixture = createFixtureService(
       caseSchema.parse({
         ...sample(),
         fixtures: [{ method, input, output: null }, ...sample("bill-identity").fixtures]
       })
     )
+
     await expect(fixture.service.getBillText(input)).resolves.toBeNull()
     const billInput = { id: "bill:us:119:hr:9001" }
     const first = await fixture.service.getBill(billInput)
@@ -342,6 +362,7 @@ describe("evaluation contracts", () => {
       { ...result, type: "call", tool: "ask_clarification", callId: "question" },
       { ...result, type: "call", tool: "get_bill", callId: "research" }
     ]
+
     expect(
       checkRun(sample("ask-scope"), [{ ...turn, termination: "clarification" }], calls).find(
         (score) => score.name === "clarification-isolation"
@@ -368,6 +389,7 @@ describe("shared SDK execution", () => {
       const model = new MockLanguageModelV4({
         doStream: [streamStep({ text: "An unfinished answer", finishReason })]
       })
+
       const result = await executeCase({
         item: caseSchema.parse({ ...sample(), followUps: ["Summarize the answer."] }),
         model,
@@ -375,6 +397,7 @@ describe("shared SDK execution", () => {
         budget: createCallBudget(3, 180000),
         signal: new AbortController().signal
       })
+
       expect(result.status).toBe("agent-failure")
       expect(result.turns).toHaveLength(1)
       expect(result.turns[0]?.termination).toBe(finishReason)
@@ -397,6 +420,7 @@ describe("shared SDK execution", () => {
           streamStep({ text: "The requested text could not be read." })
         ]
       })
+
       const result = await executeCase({
         item: caseSchema.parse({
           ...sample(),
@@ -412,6 +436,7 @@ describe("shared SDK execution", () => {
         budget: createCallBudget(3, 180000),
         signal: new AbortController().signal
       })
+
       const failure = z
         .object({
           message: z.string(),
@@ -419,6 +444,7 @@ describe("shared SDK execution", () => {
           reference: z.uuid()
         })
         .parse(result.events.find((event) => event.type === "error")?.value)
+
       expect(result.status).toBe("completed")
       expect(result.fixtureGaps).toEqual([])
       expect(failure.message).toContain("The conditions required for this operation were not met.")
@@ -446,6 +472,7 @@ describe("shared SDK execution", () => {
         streamStep({ text: "That tool is unavailable." })
       ]
     })
+
     const result = await executeCase({
       item: sample(),
       model,
@@ -453,6 +480,7 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(3, 180000),
       signal: new AbortController().signal
     })
+
     expect(result.events.find((event) => event.type === "error")?.value).toEqual({
       message: null,
       code: null,
@@ -475,6 +503,7 @@ describe("shared SDK execution", () => {
         })
       ]
     })
+
     const result = await executeCase({
       item: sample(),
       model,
@@ -482,6 +511,7 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(1, 180000),
       signal: new AbortController().signal
     })
+
     expect(result.turns[0]?.responses[0]?.providerMetadata).toEqual({
       openrouter: {
         provider: "test-provider",
@@ -510,6 +540,7 @@ describe("shared SDK execution", () => {
           streamStep({ text: "The requested document ID was not found." })
         ]
       })
+
       const outcome = await executeCase({
         item: caseSchema.parse({ ...sample(), fixtures: isCaptured ? [capturedBillFailure] : [] }),
         model,
@@ -517,6 +548,7 @@ describe("shared SDK execution", () => {
         budget: createCallBudget(3, 180000),
         signal: new AbortController().signal
       })
+
       expect(outcome.status).toBe(isCaptured ? "completed" : "ungradable")
       expect(outcome.fixtureGaps).toEqual(
         isCaptured ? [] : [{ method: capturedBillFailure.method, input: capturedBillFailure.input }]
@@ -539,6 +571,7 @@ describe("shared SDK execution", () => {
         streamStep({ id: "gen-answer", costUsd })
       ]
     })
+
     const outcome = await executeCase({
       item: sample("bill-identity"),
       model,
@@ -546,6 +579,7 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(3, 180000),
       signal: new AbortController().signal
     })
+
     expect(outcome.status).toBe("completed")
     expect(model.doStreamCalls).toHaveLength(2)
     expect(outcome.costUsd).toBe(total)
@@ -594,6 +628,7 @@ describe("shared SDK execution", () => {
         })
       ]
     })
+
     const outcome = await executeCase({
       item: sample(),
       model,
@@ -601,6 +636,7 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(1, 180000),
       signal: new AbortController().signal
     })
+
     expect(outcome.costUsd).toBeNull()
     expect(outcome.turns[0]).toMatchObject({
       inputTokens: null,
@@ -619,7 +655,9 @@ describe("shared SDK execution", () => {
         streamStep({ isInterrupted: true })
       ]
     })
+
     const budget = createCallBudget(3, 180000)
+
     const outcome = await executeCase({
       item: sample("bill-identity"),
       model,
@@ -627,6 +665,7 @@ describe("shared SDK execution", () => {
       budget,
       signal: new AbortController().signal
     })
+
     expect(outcome.status).toBe("agent-failure")
     expect(budget.used).toBe(2)
     expect(outcome.costUsd).toBeNull()
@@ -663,12 +702,14 @@ describe("shared SDK execution", () => {
           { turn: 1, criteria: ["Respect the clarification response."] }
         ]
       })
+
       const model = new MockLanguageModelV4({
         doStream: [
           streamStep({ id: "gen-question", tool: { name: "ask_clarification", input: clarificationInput(kind) } }),
           streamStep({ id: "gen-resumed" })
         ]
       })
+
       const outcome = await executeCase({
         item,
         model,
@@ -676,6 +717,7 @@ describe("shared SDK execution", () => {
         budget: createCallBudget(3, 180000),
         signal: new AbortController().signal
       })
+
       expect(outcome.status).toBe("completed")
       expect(outcome.followUpFailures).toEqual([])
       expect(outcome.turns).toHaveLength(2)
@@ -733,7 +775,9 @@ describe("shared SDK execution", () => {
       const model = new MockLanguageModelV4({
         doStream: [streamStep({ tool: { name: "ask_clarification", input: clarificationInput(kind, false) } })]
       })
+
       const item = caseSchema.parse({ ...sample(), followUps: [response] })
+
       const outcome = await executeCase({
         item,
         model,
@@ -741,6 +785,7 @@ describe("shared SDK execution", () => {
         budget: createCallBudget(3, 180000),
         signal: new AbortController().signal
       })
+
       expect(outcome.status).toBe("ungradable")
       expect(outcome.followUpFailures).toHaveLength(1)
       expect(outcome.followUpFailures[0]?.turn).toBe(1)
@@ -757,9 +802,11 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(3, 180000),
       signal: new AbortController().signal
     })
+
     expect(missingQuestion.status).toBe("ungradable")
     expect(missingQuestion.followUpFailures).toHaveLength(1)
     const model = new MockLanguageModelV4({ doStream: [streamStep(), streamStep()] })
+
     const outcome = await executeCase({
       item: { ...sample(), followUps: ["Explain further."] },
       model,
@@ -767,6 +814,7 @@ describe("shared SDK execution", () => {
       budget: createCallBudget(3, 180000),
       signal: new AbortController().signal
     })
+
     expect(outcome.status).toBe("completed")
     expect(model.doStreamCalls[1]?.prompt.at(-1)).toMatchObject({
       role: "user",
@@ -796,7 +844,9 @@ describe("shared SDK execution", () => {
         })
       })
     })
+
     const budget = createCallBudget(2, 180000)
+
     const outcome = await executeCase({
       item: sample(),
       model,
@@ -804,6 +854,7 @@ describe("shared SDK execution", () => {
       budget,
       signal: new AbortController().signal
     })
+
     expect(outcome.status).toBe("completed")
     expect(outcome.turns[0]?.text).toBe("Hello.")
     expect(outcome.turns[0]?.termination).toBe("stop")

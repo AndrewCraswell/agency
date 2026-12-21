@@ -228,6 +228,7 @@ describe("Open States entity normalization", () => {
       ],
       context
     )
+
     const committees = normalizeOpenStatesCommittees(
       [
         {
@@ -281,6 +282,7 @@ describe("Open States entity normalization", () => {
       ],
       context
     )
+
     const organizations = normalizeOpenStatesCommittees(
       [
         {
@@ -313,6 +315,7 @@ describe("Open States entity normalization", () => {
       ],
       context
     )
+
     const child = result.organizations.find((organization) => organization.sourceId === "ocd-organization/child")
 
     expect(child).toMatchObject({ parentOrganizationId: "organization:openstates:ocd-organization-parent" })
@@ -345,6 +348,7 @@ describe("Open States entity normalization", () => {
     )
 
     const detailed = result.organizations.find((organization) => organization.sourceId === "ocd-organization/detailed")
+
     const summaryOnly = result.organizations.find(
       (organization) => organization.sourceId === "ocd-organization/summary-only"
     )

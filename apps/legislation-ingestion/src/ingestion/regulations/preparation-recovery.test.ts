@@ -8,14 +8,18 @@ vi.mock("./preparation-dispatch.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./preparation-dispatch.js")>()),
   submitLegalPreparation: vi.fn<typeof submitLegalPreparation>()
 }))
+
 const pool = new pg.Pool()
 const waveId = "00000000-0000-4000-8000-000000000001"
+
 const input = preparationDispatchSchema.parse({
   waveId,
   scope: { kind: "edition", id: waveId },
   model: "openai/text-embedding-3-small"
 })
+
 const { waveId: _wave, ...payload } = input
+
 const row = {
   id: digest(JSON.stringify([waveId, payload.scope.kind, payload.scope.id, payload.model])),
   wave_id: waveId,
@@ -29,17 +33,21 @@ const row = {
   busy: false,
   expired: false
 }
+
 const remote = vi.fn<Parameters<typeof submitLegalPreparation>[2]>()
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.mocked(submitLegalPreparation).mockReset()
   remote.mockReset()
 })
+
 function rows(values: unknown[]) {
   return vi
     .spyOn(pool, "query")
     .mockImplementation(async () => ({ rows: values, command: "SELECT", rowCount: values.length, oid: 0, fields: [] }))
 }
+
 it("defaults to read-only preview with bounded SQL", async () => {
   const query = rows([row])
   expect(await recoverLegalPreparationPage(pool, { waveId }, remote)).toMatchObject({
@@ -51,6 +59,7 @@ it("defaults to read-only preview with bounded SQL", async () => {
   expect(submitLegalPreparation).not.toHaveBeenCalled()
   expect(remote).not.toHaveBeenCalled()
 })
+
 it.each([
   { payload: { ...payload, limit: 11 } },
   { scope_id: "00000000-0000-4000-8000-000000000003" },
@@ -65,6 +74,7 @@ it.each([
   )
   expect(submitLegalPreparation).not.toHaveBeenCalled()
 })
+
 it("accounts for busy, old and submitted intents without sending them", async () => {
   rows([
     { ...row, busy: true },
@@ -79,6 +89,7 @@ it("accounts for busy, old and submitted intents without sending them", async ()
   ])
   expect(submitLegalPreparation).not.toHaveBeenCalled()
 })
+
 it("submits the exact stored identity and handles an intervening lease acquisition", async () => {
   rows([row])
   vi.mocked(submitLegalPreparation).mockRejectedValueOnce(new Error("legal_dispatch_busy"))
@@ -87,6 +98,7 @@ it("submits the exact stored identity and handles an intervening lease acquisiti
   )
   expect(submitLegalPreparation).toHaveBeenCalledWith(pool, input, remote)
 })
+
 it("propagates uncertain remote outcomes so they can retry the same stored key", async () => {
   rows([row])
   vi.mocked(submitLegalPreparation).mockRejectedValueOnce(new Error("network uncertain"))

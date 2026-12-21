@@ -12,6 +12,7 @@ export const backfillPhases = [
   "embeddings",
   "validation"
 ] as const
+
 export const defaultGovInfoBillTypes = ["hr", "s", "hjres", "sjres", "hconres", "sconres", "hres", "sres"] as const
 
 /**
@@ -68,6 +69,7 @@ export const backfillControllerPayloadSchema = z
   })
 
 export type ParsedBackfillControllerPayload = z.output<typeof backfillControllerPayloadSchema>
+
 export type BackfillPhase = (typeof backfillPhases)[number]
 
 /**
@@ -82,6 +84,7 @@ export function derivedBackfillShardCountFor(kind: "bill-documents" | "embedding
   if (kind === "bill-documents") {
     return backfillExecutionPolicy.documentBackfillShardCount
   }
+
   return kind === "embeddings"
     ? EMBEDDING_BACKFILL_DEFAULT_SHARD_COUNT
     : backfillExecutionPolicy.supportingMaterialBackfillShardCount
@@ -112,6 +115,7 @@ export function createBackfillUnits(payload: ParsedBackfillControllerPayload): B
       }))
     )
   }
+
   if (enabled.has("govinfo-history")) {
     units.push({
       key: `govinfo-history:${payload.startCongress}-${payload.endCongress}:${payload.billTypes.join("-")}`,
@@ -124,6 +128,7 @@ export function createBackfillUnits(payload: ParsedBackfillControllerPayload): B
       phase: "govinfo-history"
     })
   }
+
   if (enabled.has("congress-history")) {
     units.push({
       key: `congress-history:${payload.startCongress}-${payload.endCongress}`,
@@ -131,6 +136,7 @@ export function createBackfillUnits(payload: ParsedBackfillControllerPayload): B
       phase: "congress-history"
     })
   }
+
   if (enabled.has("current-catchup")) {
     units.push(
       ...payload.jurisdictions.flatMap((jurisdiction) =>
@@ -143,6 +149,7 @@ export function createBackfillUnits(payload: ParsedBackfillControllerPayload): B
       { key: "current-catchup:congress:bills:current", payload: {}, phase: "current-catchup" }
     )
   }
+
   for (const phase of ["documents", "materials", "embeddings", "validation"] as const) {
     if (enabled.has(phase)) {
       units.push({ key: phase, payload: {}, phase })

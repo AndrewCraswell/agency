@@ -22,21 +22,29 @@ const version = z
   .string()
   .regex(/^\d{8}\.\d+$/)
   .parse(options.version)
+
 const digest = z
   .string()
   .regex(/^[a-f0-9]{64}$/)
   .parse(options.sha256)
+
 const bytes = await readFile(options.payload)
+
 if (createHash("sha256").update(bytes).digest("hex") !== digest) {
   throw new Error("Repair payload checksum mismatch")
 }
+
 const payload = stateContentControllerPayload.parse(JSON.parse(bytes.toString("utf8")))
 const repairs = payload.extractionRepairs ?? []
+
 if (repairs.length === 0) {
   throw new Error("Repair dispatch requires at least one audited target")
 }
+
 requireStateRepairScope(payload.state, payload.session, repairs)
+
 const idempotencyKey = `state-extraction-repair:${payload.state}:${version}:${digest}`
+
 const plan = {
   state: payload.state,
   session: payload.session,
@@ -45,6 +53,7 @@ const plan = {
   version,
   idempotencyKey
 }
+
 if (options.apply !== true) {
   process.stdout.write(JSON.stringify({ ...plan, dispatched: false }) + "\n")
 } else {
@@ -52,18 +61,23 @@ if (options.apply !== true) {
     .string()
     .regex(/^proj_[a-z0-9]+$/)
     .parse(options.project)
+
   const accessToken = process.env.TRIGGER_DEV_API_KEY?.trim() || process.env.TRIGGER_SECRET_KEY?.trim()
+
   if (!accessToken) {
     throw new Error("TRIGGER_SECRET_KEY or TRIGGER_DEV_API_KEY is required with --apply")
   }
+
   const { configure, envvars, tasks } = await import("@trigger.dev/sdk")
   configure({ accessToken })
   const activation = await envvars.retrieve(project, "prod", "OPENSTATES_CONTENT_ENABLED_STATES")
   requireStateContentActivation(payload.state, activation.value)
+
   const handle = await tasks.trigger("openstates-content-controller", payload, {
     version,
     idempotencyKey,
     concurrencyKey: `${payload.state}:${payload.session}`
   })
+
   process.stdout.write(JSON.stringify({ ...plan, dispatched: true, runId: handle.id }) + "\n")
 }

@@ -21,11 +21,14 @@ export function createEventDocumentReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     try {
       const route = routeMatch(request.method, url.pathname)
+
       if (route === undefined) {
         return false
       }
+
       assertAllowedQueryParameters(url, [])
       const data = await service.getEventDocument(route)
       sendApiJson(
@@ -50,6 +53,7 @@ export function createEventDocumentReadApiHandler(
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
     }
+
     return true
   }
 }
@@ -61,6 +65,7 @@ function routeMatch(
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -71,9 +76,11 @@ function routeMatch(
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments.length !== 5 || segments[0] !== "api" || segments[1] !== "meetings" || segments[3] !== "documents") {
     return undefined
   }
+
   return {
     eventDocumentId: canonicalPathId(segments[4], "eventDocumentId"),
     meetingId: canonicalPathId(segments[2], "meetingId")
@@ -84,5 +91,6 @@ function canonicalPathId(value: string, name: string): string {
   if (value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }

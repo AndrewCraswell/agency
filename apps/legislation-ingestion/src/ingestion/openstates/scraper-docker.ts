@@ -15,6 +15,7 @@ import type { executeScraperBillBatch } from "./scraper-execution.js"
 import { ScraperWorkerStopUnconfirmedError } from "./scraper-worker-error.js"
 
 const execute = promisify(execFile)
+
 export async function getLocalDockerRuntimeId() {
   try {
     const result = await execute("docker", ["info", "--format", "{{.ID}}"], {
@@ -22,14 +23,18 @@ export async function getLocalDockerRuntimeId() {
       maxBuffer: 1024 * 1024,
       windowsHide: true
     })
+
     return z.string().trim().min(1).parse(result.stdout)
   } catch {
     throw new Error("Docker runtime identity could not be confirmed")
   }
 }
+
 type DockerCommand = (args: string[], timeout: number) => Promise<string>
+
 const docker: DockerCommand = async (args, timeout) => {
   const result = await execute("docker", args, { timeout, maxBuffer: 1024 * 1024, windowsHide: true })
+
   return result.stdout
 }
 
@@ -42,13 +47,16 @@ export function createScraperDockerAdapter(
     .regex(/^sha256:[a-f0-9]{64}$/)
     .parse(options.imageId)
   z.enum(["none", "bridge"]).parse(options.network)
+
   return async (request) => {
     const dispatch = await readScraperBillDispatch(options.store, request.dispatchPath, new Date())
     const plan = await readScraperBillPlan(options.store, dispatch.planPath)
     const batch = plan.batches.find((entry) => entry.id === dispatch.batchId)
+
     if (dispatch.runId !== request.runId || JSON.stringify(batch?.billIds) !== JSON.stringify(request.billIds)) {
       throw new Error("Docker request does not match retained dispatch")
     }
+
     return runScraperContainer(
       options,
       request,
@@ -74,9 +82,11 @@ export async function extractAlaskaEventsDocker(
     .min(1)
     .max(10)
     .parse(request.eventKeys)
+
   if (new Set(keys).size !== keys.length) {
     throw new Error("Duplicate event selection")
   }
+
   return runScraperContainer(
     options,
     request,
@@ -97,6 +107,7 @@ export function extractWashingtonEventsDocker(
   command: DockerCommand = docker
 ) {
   const window = washingtonEventWindow.parse(request.eventWindow)
+
   return runScraperContainer(
     options,
     request,
@@ -133,6 +144,7 @@ async function runScraperContainer(
     .parse(request.runId)
   z.number().int().min(1).max(1500).parse(request.maxDurationSeconds)
   const runtimeId = z.string().trim().min(1).parse(request.runtimeId)
+
   const matchesRuntime = async () => {
     try {
       return (await command(["info", "--format", "{{.ID}}"], 30_000)).trim() === runtimeId
@@ -140,16 +152,20 @@ async function runScraperContainer(
       return false
     }
   }
+
   if (!(await matchesRuntime())) {
     throw new Error("Docker runtime does not match claimed ownership; extraction was not started")
   }
+
   const directory = await mkdtemp(join(tmpdir(), "openstates-attempt-"))
   const name = `openstates-attempt-${randomUUID()}`
+
   const payload = {
     ...scope,
     timeout_seconds: request.maxDurationSeconds,
     revision: "d43f853796ceeeb49205f7d144790647764ce105"
   }
+
   try {
     // A nonzero exit can contain a valid failed-attempt manifest. Retain it after confirming shutdown.
     await command(
@@ -184,17 +200,21 @@ async function runScraperContainer(
   } catch {
     // Never expose raw child output or host credentials through an execution error.
   }
+
   // Both successful and failed Docker exits reach the same mandatory shutdown confirmation.
   {
     if (!(await matchesRuntime())) {
       throw new ScraperWorkerStopUnconfirmedError()
     }
+
     try {
       await command(["rm", "--force", name], 30_000)
     } catch {
       // Failed startup may leave no container; failed Docker connectivity is not proof of shutdown.
     }
+
     let remaining: string
+
     try {
       remaining = await command(
         ["container", "ls", "--all", "--filter", `name=^/${name}$`, "--format", "{{.ID}}"],
@@ -203,15 +223,19 @@ async function runScraperContainer(
     } catch {
       throw new ScraperWorkerStopUnconfirmedError()
     }
+
     if (remaining.trim()) {
       throw new ScraperWorkerStopUnconfirmedError()
     }
+
     if (!(await matchesRuntime())) {
       throw new ScraperWorkerStopUnconfirmedError()
     }
   }
+
   const entries = await readdir(directory, { withFileTypes: true })
   const [attempt] = entries
+
   if (
     entries.length !== 1 ||
     !attempt?.isDirectory() ||
@@ -219,11 +243,14 @@ async function runScraperContainer(
   ) {
     throw new Error("Stopped scraper did not produce one inspectable attempt directory")
   }
+
   const archived = await archiveScraperAttempt(
     scraperAttemptDirectory(join(directory, attempt.name)),
     options.store,
     request.runId
   )
+
   await readArchivedScraperAttempt(options.store, archived.manifestPath)
+
   return { manifestPath: archived.manifestPath }
 }

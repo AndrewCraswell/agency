@@ -25,12 +25,16 @@ export async function synchronizeCongressHouseVotes(
   options: Readonly<{ concurrency?: number; limit?: number; restart?: boolean; sourceStore?: SourceStore }> = {}
 ): Promise<CongressHouseVoteSyncResult> {
   const stream = `house-votes-${congress}-${session}`
+
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "congress"), eq(syncCheckpoints.stream, stream))
   })
+
   const checkpointOffset = checkpoint?.cursor.nextOffset
+
   const startOffset =
     options.restart !== true && typeof checkpointOffset === "number" && checkpointOffset >= 0 ? checkpointOffset : 0
+
   const counts = createJobCounts()
   const failures: CongressHouseVoteSyncResult["failures"] = []
   let nextOffset = startOffset
@@ -40,22 +44,29 @@ export async function synchronizeCongressHouseVotes(
 
   while (options.limit === undefined || scheduled < options.limit) {
     const batch: Array<Awaited<ReturnType<typeof iterator.next>>["value"]> = []
+
     const maximumBatchSize = Math.min(
       concurrency,
       options.limit === undefined ? concurrency : options.limit - scheduled
     )
+
     while (batch.length < maximumBatchSize) {
       const next = await iterator.next()
+
       if (next.done) {
         break
       }
+
       batch.push(next.value)
     }
+
     if (batch.length === 0) {
       break
     }
+
     scheduled += batch.length
     counts.discovered += batch.length
+
     const outcomes = await mapConcurrent(batch, concurrency, async (item) => {
       try {
         const bundle = await client.getHouseVoteBundle(item.reference)
@@ -63,24 +74,30 @@ export async function synchronizeCongressHouseVotes(
           sourceUrl: item.reference.url
         })
         const snapshot = normalizeCongressHouseVote(bundle)
+
         const existing = await database
           .select({ id: votes.id })
           .from(votes)
           .where(eq(votes.id, snapshot.vote.id))
           .limit(1)
+
         counts.read += 1
         await upsertFederalVoteSnapshot(database, snapshot)
+
         if (existing[0] === undefined) {
           counts.inserted += 1
         } else {
           counts.updated += 1
         }
+
         return { item, succeeded: true as const }
       } catch (error) {
         if (isCongressRequestBudgetExhaustedError(error)) {
           throw error
         }
+
         counts.failed += 1
+
         return {
           failure: {
             identifier: `${item.reference.congress}-${item.reference.sessionNumber}-${item.reference.rollCallNumber}`,
@@ -92,13 +109,16 @@ export async function synchronizeCongressHouseVotes(
         }
       }
     })
+
     const firstFailure = outcomes.findIndex((outcome) => !outcome.succeeded)
     failures.push(...outcomes.flatMap((outcome) => (outcome.succeeded ? [] : [outcome.failure])))
     const contiguous = firstFailure === -1 ? outcomes : outcomes.slice(0, firstFailure)
+
     for (const outcome of contiguous) {
       nextOffset = outcome.item.offset + 1
       await saveCheckpoint(database, stream, nextOffset)
     }
+
     if (firstFailure !== -1) {
       break
     }

@@ -20,6 +20,7 @@ const environment = {
   WORKOS_API_M2M_CLIENT_ID: "fixture-api-client",
   WORKOS_API_M2M_CLIENT_SECRET: "fixture-client-secret"
 }
+
 const deploymentCommitSha = "a".repeat(40)
 const bill = { id: "bill:us:119:hr:1", title: "Built acceptance fixture" }
 const correlationId = "built-mcp-acceptance"
@@ -27,6 +28,7 @@ const correlationId = "built-mcp-acceptance"
 async function socketFetch(input, init) {
   const incoming = new Request(input, init)
   const body = Buffer.from(await incoming.arrayBuffer())
+
   return await new Promise((resolve, reject) => {
     const request = httpRequest(
       new URL(incoming.url),
@@ -41,11 +43,15 @@ async function socketFetch(input, init) {
         response.on("error", reject)
         response.on("end", () => {
           const headers = new Headers()
+
           for (const [name, value] of Object.entries(response.headers)) {
             for (const item of Array.isArray(value) ? value : [value]) {
-              if (item !== undefined) headers.append(name, item)
+              if (item !== undefined) {
+                headers.append(name, item)
+              }
             }
           }
+
           resolve(
             new Response(chunks.length > 0 ? Buffer.concat(chunks) : null, {
               status: response.statusCode,
@@ -55,6 +61,7 @@ async function socketFetch(input, init) {
         })
       }
     )
+
     request.on("error", reject)
     request.end(body)
   })
@@ -140,6 +147,7 @@ const applicationHost = `
 
 async function bounded(promise, milliseconds, message) {
   let timer
+
   try {
     return await Promise.race([
       promise,
@@ -157,6 +165,7 @@ function startChild(directory, args, extraEnvironment = {}) {
   const systemEnvironment = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => /^(SystemRoot|WINDIR|TEMP|TMP)$/i.test(name))
   )
+
   const child = spawn(
     process.execPath,
     ["--import", `data:text/javascript,${encodeURIComponent(isolation)}`, ...args],
@@ -166,20 +175,27 @@ function startChild(directory, args, extraEnvironment = {}) {
       stdio: ["ignore", "pipe", "pipe", "ipc"]
     }
   )
+
   let output = ""
+
   for (const stream of [child.stdout, child.stderr]) {
     stream.on("data", (chunk) => {
       output = (output + chunk.toString()).slice(-65_536)
     })
   }
+
   const exited = once(child, "exit").then(([code, signal]) => ({ code, signal }))
   void exited.catch(() => undefined)
+
   return {
     child,
     exited,
     output: () => output,
     async stop() {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM")
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM")
+      }
+
       await bounded(exited, 15_000, "Built MCP child did not exit")
     }
   }
@@ -190,14 +206,18 @@ async function listenFixture(server) {
   await once(server, "listening")
   const address = server.address()
   assert.ok(address && typeof address !== "string")
+
   return `http://127.0.0.1:${address.port}`
 }
 
 async function closeFixture(server) {
   await new Promise((resolve, reject) => {
     server.close((error) => {
-      if (error) reject(error)
-      else resolve()
+      if (error) {
+        reject(error)
+      } else {
+        resolve()
+      }
     })
     server.closeAllConnections()
   })
@@ -205,16 +225,23 @@ async function closeFixture(server) {
 
 async function waitForHealth(running, origin) {
   const deadline = Date.now() + 15_000
+
   while (Date.now() < deadline) {
     assert.equal(running.child.exitCode, null, running.output())
     assert.equal(running.child.signalCode, null, running.output())
+
     try {
       const response = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(500) })
       await response.arrayBuffer()
-      if (response.ok) return
+
+      if (response.ok) {
+        return
+      }
     } catch {}
+
     await delay(25)
   }
+
   assert.fail(`Built MCP did not become healthy: ${running.output()}`)
 }
 
@@ -243,6 +270,7 @@ async function assertPublicRoutes(origin) {
       headers: { "x-correlation-id": correlationId, "x-forwarded-host": "attacker.example.test" },
       signal: AbortSignal.timeout(5000)
     })
+
     assert.equal(response.status, 200, path)
     assert.match(response.headers.get("content-type"), /application\/json/)
     assert.match(response.headers.get("cache-control"), /no-store/)
@@ -264,6 +292,7 @@ async function assertRejected(origin, bearer) {
     body: "{}",
     signal: AbortSignal.timeout(5000)
   })
+
   assert.equal(response.status, 401)
   assert.match(
     response.headers.get("www-authenticate"),
@@ -288,22 +317,34 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
 
   await context.test("contains only bundled JavaScript and no database or native dependency sources", async () => {
     const files = await readdir(directory, { recursive: true, withFileTypes: true })
+
     const names = files
       .filter((entry) => entry.isFile())
       .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
+
     assert.ok(names.includes("main.mjs"))
     assert.ok(names.includes("application.mjs"))
     assert.ok(
       names.some((name) => name.endsWith(".mjs.map")),
       "Source maps are required for the dependency audit"
     )
+
     for (const entry of files) {
       assert.ok(!entry.isSymbolicLink(), "The artifact must not contain symlinks")
-      if (!entry.isFile()) continue
+
+      if (!entry.isFile()) {
+        continue
+      }
+
       assert.match(entry.name, /\.mjs(?:\.map)?$/, "Only JavaScript and source maps may ship")
-      if (!entry.name.endsWith(".map")) continue
+
+      if (!entry.name.endsWith(".map")) {
+        continue
+      }
+
       const map = JSON.parse(await readFile(join(entry.parentPath, entry.name), "utf8"))
       assert.ok(Array.isArray(map.sources) && map.sources.length > 0)
+
       for (const source of map.sources) {
         const path = source.replaceAll("\\", "/")
         assert.doesNotMatch(
@@ -320,11 +361,13 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
     const reservation = createServer()
     const origin = await listenFixture(reservation)
     await closeFixture(reservation)
+
     const running = startChild(directory, ["main.mjs"], {
       ...environment,
       PORT: new URL(origin).port,
       RAILWAY_GIT_COMMIT_SHA: deploymentCommitSha
     })
+
     children.push(running)
     await waitForHealth(running, origin)
     await assertPublicRoutes(origin)
@@ -338,6 +381,7 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
     async () => {
       const keys = await generateKeyPair("RS256")
       const publicJwk = await exportJWK(keys.publicKey)
+
       const sign = (audience, subject) =>
         new SignJWT({ org_id: "org-reader" })
           .setProtectedHeader({ alg: "RS256", kid: "fixture-key" })
@@ -347,12 +391,18 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
           .setIssuedAt()
           .setExpirationTime("5m")
           .sign(keys.privateKey)
+
       const incomingToken = await sign(environment.WORKOS_MCP_AUDIENCE, "reader")
       const apiToken = await sign(environment.WORKOS_API_AUDIENCE, "api-service")
       const received = []
+
       const issuer = createServer(async (request, response) => {
         const chunks = []
-        for await (const chunk of request) chunks.push(chunk)
+
+        for await (const chunk of request) {
+          chunks.push(chunk)
+        }
+
         received.push({
           target: "issuer",
           method: request.method,
@@ -361,15 +411,23 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
           body: Buffer.concat(chunks).toString("utf8")
         })
         response.setHeader("content-type", "application/json")
+
         if (request.method !== "POST" || request.url !== "/oauth2/token") {
           response.writeHead(404).end(JSON.stringify({ error: "not_found" }))
+
           return
         }
+
         response.end(JSON.stringify({ access_token: apiToken, token_type: "Bearer", expires_in: 3600 }))
       })
+
       const api = createServer(async (request, response) => {
         const chunks = []
-        for await (const chunk of request) chunks.push(chunk)
+
+        for await (const chunk of request) {
+          chunks.push(chunk)
+        }
+
         received.push({
           target: "api",
           method: request.method,
@@ -379,18 +437,22 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
         })
         response.setHeader("content-type", "application/json")
         response.setHeader("x-correlation-id", correlationId)
+
         if (
           request.method !== "GET" ||
           request.url !== `/api/bills/${encodeURIComponent(bill.id)}` ||
           request.headers.authorization !== `Bearer ${apiToken}`
         ) {
           response.writeHead(403).end(JSON.stringify({ error: "forbidden" }))
+
           return
         }
+
         response.end(
           JSON.stringify({ data: bill, links: { self: request.url }, meta: { correlationId, warnings: [] } })
         )
       })
+
       fixtures.push(issuer, api)
       const issuerOrigin = await listenFixture(issuer)
       const apiOrigin = await listenFixture(api)
@@ -400,9 +462,11 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
       const running = startChild(directory, ["--input-type=module", "--eval", applicationHost], {
         RAILWAY_GIT_COMMIT_SHA: deploymentCommitSha
       })
+
       children.push(running)
       const listening = once(running.child, "message")
       running.child.send({ environment, publicJwk, issuerOrigin, apiOrigin })
+
       const [message] = await bounded(
         Promise.race([
           listening,
@@ -413,6 +477,7 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
         15_000,
         "Built application did not start"
       )
+
       assert.equal(message.type, "listening")
       const origin = message.origin
       assert.notEqual(origin, apiOrigin)
@@ -435,10 +500,12 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
           }
         }
       })
+
       const client = new Client(
         { name: "built-acceptance", version: "1.0.0" },
         { versionNegotiation: { mode: "auto" } }
       )
+
       try {
         await client.connect(transport)
         const { tools } = await client.listTools()
@@ -470,12 +537,14 @@ test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
       assert.equal(query.headers.authorization, `Bearer ${apiToken}`)
       assert.equal(query.headers["x-correlation-id"], correlationId)
       assert.equal(query.body, "")
+
       for (const request of received) {
         assert.equal(request.headers.cookie, undefined)
         assert.equal(request.headers["x-api-key"], undefined)
         assert.equal(request.headers.origin, undefined)
         assert.notEqual(request.headers.host, "mcp.example.test")
       }
+
       assert.ok(!JSON.stringify(received).includes(incomingToken), "The MCP bearer must never leave the resource")
       assert.ok(
         !JSON.stringify(query).includes(environment.WORKOS_API_M2M_CLIENT_SECRET),

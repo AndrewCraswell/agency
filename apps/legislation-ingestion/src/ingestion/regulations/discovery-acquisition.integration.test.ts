@@ -35,8 +35,10 @@ import { inspectLegalPreparationWaveCompletion } from "./preparation-wave-comple
 import { RegulatorySourceClient } from "./source-client.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Regulatory acquisition checks require the dedicated local destructive-test database")
   }
@@ -69,6 +71,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
   it("commits and reuses one verified artifact, normalized generation and canonical publication", async () => {
     const query = { endpoint: "titles", titles: [1] }
     const attempt = await startLegalDiscoveryAttempt(pool, { sourceId: "ecfr", query })
+
     const values = {
       sourceId: "ecfr" as const,
       nativeId: "title-1",
@@ -85,6 +88,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       rightsProfileId: "official-federal-text" as const,
       externalStandardsIncluded: false as const
     }
+
     const unit = legalDiscoveryUnitSchema.parse({ ...values, key: unitIdentity(values) })
     await commitLegalDiscoveryPage(pool, {
       sourceId: "ecfr",
@@ -98,13 +102,19 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       sourceCutoff: { date: "2026-09-15" },
       units: [unit]
     })
+
     const manifest = await registerLegalDiscoveryManifest(pool, {
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
+
     expect(manifest).not.toBeNull()
-    if (manifest === null) throw new Error("Missing manifest")
+
+    if (manifest === null) {
+      throw new Error("Missing manifest")
+    }
+
     await expect(inspectLegalDiscoveryManifestCompletion(pool, { manifestId: manifest.id })).resolves.toMatchObject({
       expectedUnits: 1,
       actualUnits: 1,
@@ -119,16 +129,22 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     expect(acquisitionPlan.dispatches).toHaveLength(1)
     expect(acquisitionPlan.dispatches[0]).toMatchObject({ stage: "acquisition", payload: { manifestId: manifest.id } })
     const acquisitionDispatch = acquisitionPlan.dispatches[0]
-    if (!acquisitionDispatch) throw new Error("Missing acquisition dispatch")
+
+    if (!acquisitionDispatch) {
+      throw new Error("Missing acquisition dispatch")
+    }
+
     const submitted = await submitLegalDiscoveryDispatch(pool, acquisitionDispatch.id, async (stage) => ({
       id: `run-${stage}`
     }))
+
     expect(submitted).toMatchObject({ runId: "run-acquisition", attempt: 0, reused: false })
     await expect(
       submitLegalDiscoveryDispatch(pool, acquisitionDispatch.id, async () => {
         throw new Error("submitted dispatch must be reused")
       })
     ).resolves.toEqual({ ...submitted, reused: true })
+
     const retainedActive = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
@@ -137,6 +153,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         throw new Error("an active run must not be replaced")
       }
     )
+
     expect(retainedActive).toMatchObject({
       inspected: 1,
       results: [
@@ -148,20 +165,24 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         }
       ]
     })
+
     const recovered = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-acquisition")
+
         return { status: "FAILED" }
       },
       async (stage, payload, options) => {
         expect(stage).toBe("acquisition")
         expect(payload).toEqual(acquisitionDispatch.payload)
         expect(options.idempotencyKey).toBe(`legal-discovery:${acquisitionDispatch.id}:1`)
+
         return { id: "run-acquisition-retry" }
       }
     )
+
     expect(recovered).toMatchObject({
       inspected: 1,
       exhausted: true,
@@ -185,12 +206,15 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       run_id: "run-acquisition-retry",
       run_history: [expect.objectContaining({ attempt: 0, runId: "run-acquisition", status: "FAILED" })]
     })
+
     const body = `<?xml version="1.0"?><DLPSTEXTCLASS><DIV1 N="1" TYPE="TITLE"><HEAD>Title 1</HEAD>
       <DIV8 N="1.1" TYPE="SECTION"><HEAD>Current rule</HEAD><P>Current title text.</P></DIV8>
       </DIV1></DLPSTEXTCLASS>`
+
     const fetcher = vi.fn<typeof fetch>(
       async () => new Response(body, { headers: { "content-type": "application/xml" } })
     )
+
     const sourceClient = new RegulatorySourceClient({ fetch: fetcher, minimumIntervalMs: 0 })
     const directory = await mkdtemp(join(tmpdir(), "tabra-current-acquisition-"))
     directories.push(directory)
@@ -207,17 +231,20 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     expect(fetcher).toHaveBeenCalledOnce()
     expect(await readFile(join(directory, "blobs", `${first.artifactHash}.xml`), "utf8")).toBe(body)
     await rm(directory, { recursive: true, force: true })
+
     const reconciled = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-acquisition-retry")
+
         return { status: "COMPLETED" }
       },
       async () => {
         throw new Error("an advanced stage must not submit another replacement")
       }
     )
+
     expect(reconciled).toMatchObject({
       inspected: 1,
       results: [
@@ -233,12 +260,17 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     expect(parsingPlan.dispatches).toHaveLength(1)
     expect(parsingPlan.dispatches[0]).toMatchObject({ stage: "parsing", payload: { manifestId: manifest.id } })
     const parsingDispatch = parsingPlan.dispatches[0]
-    if (!parsingDispatch) throw new Error("Missing parsing dispatch")
+
+    if (!parsingDispatch) {
+      throw new Error("Missing parsing dispatch")
+    }
+
     await expect(
       submitLegalDiscoveryDispatch(pool, parsingDispatch.id, async () => {
         throw new Error("uncertain parsing submission")
       })
     ).rejects.toThrow("uncertain parsing submission")
+
     const retainedUncertain = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
@@ -249,6 +281,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         throw new Error("a recent uncertain submission must not be replaced")
       }
     )
+
     expect(retainedUncertain).toMatchObject({
       inspected: 1,
       results: [{ dispatchId: parsingDispatch.id, status: "MISSING", disposition: "retained", replacement: false }]
@@ -258,6 +291,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
        SET first_attempt_at=clock_timestamp()-interval '7 days' WHERE id=$1`,
       [parsingDispatch.id]
     )
+
     const replacedUncertain = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
@@ -267,9 +301,11 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       async (stage, payload, options) => {
         expect(options.idempotencyKey).toBe(`legal-discovery:${parsingDispatch.id}:1`)
         expect(payload).toEqual(parsingDispatch.payload)
+
         return { id: `run-${stage}-retry` }
       }
     )
+
     expect(replacedUncertain).toMatchObject({
       inspected: 1,
       results: [
@@ -289,17 +325,20 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     expect(firstParse).toMatchObject({ records: 2, reused: false })
     expect(secondParse).toEqual({ ...firstParse, reused: true })
     await rm(join(normalized, firstParse.generation), { recursive: true, force: true })
+
     const parsingCompletion = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-parsing-retry")
+
         return { status: "COMPLETED" }
       },
       async () => {
         throw new Error("a parsed unit must not be replaced")
       }
     )
+
     expect(parsingCompletion).toMatchObject({
       inspected: 1,
       results: [
@@ -315,7 +354,11 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     expect(publicationPlan.dispatches).toHaveLength(1)
     expect(publicationPlan.dispatches[0]).toMatchObject({ stage: "publication", payload: { manifestId: manifest.id } })
     const publicationDispatch = publicationPlan.dispatches[0]
-    if (!publicationDispatch) throw new Error("Missing publication dispatch")
+
+    if (!publicationDispatch) {
+      throw new Error("Missing publication dispatch")
+    }
+
     await expect(
       submitLegalDiscoveryDispatch(pool, publicationDispatch.id, async (stage) => ({ id: `run-${stage}` }))
     ).resolves.toMatchObject({ runId: "run-publication", reused: false })
@@ -324,20 +367,24 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
        SET first_attempt_at=clock_timestamp()-interval '8 days' WHERE id=$1`,
       [publicationDispatch.id]
     )
+
     const replacedMissing = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-publication")
+
         return { status: "MISSING" }
       },
       async (stage, payload, options) => {
         expect(stage).toBe("publication")
         expect(payload).toEqual(publicationDispatch.payload)
         expect(options.idempotencyKey).toBe(`legal-discovery:${publicationDispatch.id}:1`)
+
         return { id: "run-publication-retry" }
       }
     )
+
     expect(replacedMissing).toMatchObject({
       inspected: 1,
       results: [
@@ -349,17 +396,20 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         }
       ]
     })
+
     const prematureCompletion = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-publication-retry")
+
         return { status: "COMPLETED" }
       },
       async () => {
         throw new Error("a completed remote run with unchanged canonical state must not be replaced")
       }
     )
+
     expect(prematureCompletion).toMatchObject({
       inspected: 1,
       results: [
@@ -385,6 +435,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       accounted: false,
       ready: false
     })
+
     const publicationCompletion = await recoverLegalDiscoveryDispatchPage(
       pool,
       { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 10 },
@@ -393,6 +444,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         throw new Error("a completed published unit must not be replaced")
       }
     )
+
     expect(publicationCompletion).toMatchObject({
       inspected: 1,
       results: [
@@ -429,10 +481,12 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
     })
     await pool.query("UPDATE legislation.legal_rights_profiles SET is_active=true")
     const preparationWaveId = "00000000-0000-4000-8000-000000000001"
+
     const publishedBefore = z
       .date()
       .parse((await pool.query("SELECT clock_timestamp() AS value")).rows[0].value)
       .toISOString()
+
     const preparationPlan = await planLegalPreparationPage(pool, {
       waveId: preparationWaveId,
       source: "ecfr",
@@ -448,6 +502,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         partitions: [{ ownerId: firstPublication.editionId, versions: 3, passages: 3 }]
       }
     })
+
     expect(preparationPlan).toMatchObject({ planned: 1, selectedCount: 1, exhausted: true, submitted: false })
     expect(preparationPlan.dispatchIds).toHaveLength(1)
     await expect(inspectLegalPreparationWaveCompletion(pool, { waveId: preparationWaveId })).resolves.toMatchObject({
@@ -476,7 +531,11 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       })
     ).resolves.toMatchObject({ planned: 0, selectedCount: 1, exhausted: true })
     const preparationDispatchId = preparationPlan.dispatchIds[0]
-    if (preparationDispatchId === undefined) throw new Error("Missing preparation dispatch")
+
+    if (preparationDispatchId === undefined) {
+      throw new Error("Missing preparation dispatch")
+    }
+
     const preparationInput = {
       waveId: preparationWaveId,
       scope: { kind: "edition" as const, id: firstPublication.editionId },
@@ -484,9 +543,11 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       limit: 10,
       retryBlocked: false
     }
+
     await expect(
       submitLegalPreparation(pool, preparationInput, async (_payload, options) => {
         expect(options.idempotencyKey).toBe(`legal-preparation:${preparationDispatchId}:0`)
+
         return { id: "run-preparation" }
       })
     ).resolves.toMatchObject({
@@ -495,10 +556,12 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       attempt: 0,
       reused: false
     })
+
     const retainedPreparationRuns = [
       { status: "EXECUTING", message: "an active preparation run must not be replaced" },
       { status: "MISSING", message: "recently missing preparation history must remain protected" }
     ] satisfies { status: "EXECUTING" | "MISSING"; message: string }[]
+
     for (const { status, message } of retainedPreparationRuns) {
       await expect(
         recoverLegalPreparationRunPage(
@@ -506,6 +569,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
           { waveId: preparationWaveId, limit: 10 },
           async (runId) => {
             expect(runId).toBe("run-preparation")
+
             return { status }
           },
           async () => {
@@ -524,17 +588,20 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         ]
       })
     }
+
     const prematurePreparationCompletion = await recoverLegalPreparationRunPage(
       pool,
       { waveId: preparationWaveId, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-preparation")
+
         return { status: "COMPLETED" }
       },
       async () => {
         throw new Error("remote completion without canonical preparation must remain visible")
       }
     )
+
     expect(prematurePreparationCompletion).toMatchObject({
       inspected: 1,
       results: [
@@ -546,18 +613,22 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
         }
       ]
     })
+
     const recoveredPreparation = await recoverLegalPreparationRunPage(
       pool,
       { waveId: preparationWaveId, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-preparation")
+
         return { status: "FAILED" }
       },
       async (_payload, options) => {
         expect(options.idempotencyKey).toBe(`legal-preparation:${preparationDispatchId}:1`)
+
         return { id: "run-preparation-retry" }
       }
     )
+
     expect(recoveredPreparation).toMatchObject({
       inspected: 1,
       results: [
@@ -590,17 +661,20 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       complete: 2,
       blocked: 0
     })
+
     const preparationCompletion = await recoverLegalPreparationRunPage(
       pool,
       { waveId: preparationWaveId, limit: 10 },
       async (runId) => {
         expect(runId).toBe("run-preparation-retry")
+
         return { status: "COMPLETED" }
       },
       async () => {
         throw new Error("canonically prepared work must not be replaced")
       }
     )
+
     expect(preparationCompletion).toMatchObject({
       inspected: 1,
       results: [
@@ -638,6 +712,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       selected: 0,
       exhausted: true
     })
+
     const stored = await pool.query(
       `SELECT state,artifact_hash,"artifact_bytes"::text bytes,storage_locator,
        acquisition_receipt->>'sha256' receipt_hash,parser_hash,normalized_generation,normalized_locator,
@@ -645,6 +720,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
        FROM legislation.legal_discovery_units WHERE source_id='ecfr' AND scope_key=$1 AND unit_key=$2`,
       [attempt.scopeKey, unit.key]
     )
+
     expect(stored.rows[0]).toEqual({
       state: "published",
       artifact_hash: first.artifactHash,
@@ -689,6 +765,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
   it("records canonical acquisition completion only after the unit advances", async () => {
     const query = { endpoint: "titles", titles: [2] }
     const attempt = await startLegalDiscoveryAttempt(pool, { sourceId: "ecfr", query })
+
     const values = {
       sourceId: "ecfr" as const,
       nativeId: "title-2",
@@ -705,6 +782,7 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       rightsProfileId: "official-federal-text" as const,
       externalStandardsIncluded: false as const
     }
+
     const unit = legalDiscoveryUnitSchema.parse({ ...values, key: unitIdentity(values) })
     await commitLegalDiscoveryPage(pool, {
       sourceId: "ecfr",
@@ -718,25 +796,36 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       sourceCutoff: { date: "2026-09-16" },
       units: [unit]
     })
+
     const manifest = await registerLegalDiscoveryManifest(pool, {
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
-    if (manifest === null) throw new Error("Missing completion manifest")
+
+    if (manifest === null) {
+      throw new Error("Missing completion manifest")
+    }
+
     const plan = await planLegalDiscoveryDispatchPage(pool, {
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
+
     const dispatch = plan.dispatches[0]
-    if (!dispatch) throw new Error("Missing completion dispatch")
+
+    if (!dispatch) {
+      throw new Error("Missing completion dispatch")
+    }
+
     const before = await inspectLegalDiscoveryStart(pool, {
       environment: "development",
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
+
     expect(before).toMatchObject({
       environment: "development",
       payload: { sourceId: "ecfr", scopeKey: attempt.scopeKey, afterUnitKey: null, limit: 1 },
@@ -746,12 +835,14 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       canonicalWrites: false,
       dispatched: false
     })
+
     const otherEnvironment = await inspectLegalDiscoveryStart(pool, {
       environment: "staging",
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
+
     expect(otherEnvironment.planId).not.toBe(before.planId)
     await expect(completeLegalDiscoveryDispatch(pool, "acquisition", dispatch.payload)).rejects.toThrow(
       "legal_discovery_dispatch_canonical_completion_missing"
@@ -774,12 +865,14 @@ describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisi
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey
     })
+
     const after = await inspectLegalDiscoveryStart(pool, {
       environment: "development",
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 1
     })
+
     expect(after).toMatchObject({
       units: { total: 1, acquired: 1, runnable: 1 },
       dispatch: { registered: 1, completed: 1 },

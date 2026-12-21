@@ -11,19 +11,24 @@ const observationSchema = z.strictObject({
 /** Dates describe publisher evidence. Neither a folder year nor shared bytes prove legal currency. */
 export function assessAnnualCfrDates(input: unknown) {
   const observations = z.array(observationSchema).min(1).max(10000).parse(input)
+
   if (new Set(observations.map((row) => row.unitKey)).size !== observations.length) {
     throw new Error("duplicate_annual_cfr_observation")
   }
+
   const yearsByHash = new Map<string, Set<number>>()
+
   for (const row of observations) {
     const years = yearsByHash.get(row.artifactHash) ?? new Set<number>()
     years.add(row.packageYear)
     yearsByHash.set(row.artifactHash, years)
   }
+
   const units = observations.map((row) => {
     const dates = [...new Set(row.printedRevisionDates)].sort()
     const sourceRevisionDate = dates.length === 1 ? (dates[0] ?? null) : null
     let status = "dates_consistent"
+
     if (dates.length === 0) {
       status = "missing_printed_revision"
     } else if (dates.length > 1) {
@@ -31,7 +36,9 @@ export function assessAnnualCfrDates(input: unknown) {
     } else if (Number(sourceRevisionDate?.slice(0, 4)) !== row.packageYear) {
       status = "package_revision_year_mismatch"
     }
+
     const sharedPackageYears = [...(yearsByHash.get(row.artifactHash) ?? [])].sort((a, b) => a - b)
+
     return {
       ...row,
       sourceRevisionDate,
@@ -42,10 +49,13 @@ export function assessAnnualCfrDates(input: unknown) {
       publicationReady: false
     }
   })
+
   const dispositions = units.map((row) => {
     const scope = /^CFR-(\d{4})-title(\d+)-vol(\d+)$/.exec(row.nativeId)
+
     const anchors = units.filter((candidate) => {
       const other = /^CFR-(\d{4})-title(\d+)-vol(\d+)$/.exec(candidate.nativeId)
+
       return (
         scope !== null &&
         other !== null &&
@@ -58,14 +68,17 @@ export function assessAnnualCfrDates(input: unknown) {
         candidate.sourceRevisionDate === row.sourceRevisionDate
       )
     })
+
     let disposition = "quarantine_date_evidence"
     let revisionAnchorUnitKey: string | null = null
+
     if (row.status === "dates_consistent") {
       disposition = "revision_evidence_consistent"
     } else if (row.status === "package_revision_year_mismatch" && anchors.length === 1) {
       disposition = "retain_duplicate_revision_observation"
       revisionAnchorUnitKey = anchors[0]?.unitKey ?? null
     }
+
     return {
       ...row,
       disposition,
@@ -75,6 +88,7 @@ export function assessAnnualCfrDates(input: unknown) {
       canCreatePackageYearEdition: false
     }
   })
+
   return {
     units: dispositions,
     duplicateRevisionObservations: dispositions.filter(

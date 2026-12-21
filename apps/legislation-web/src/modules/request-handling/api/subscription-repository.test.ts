@@ -63,6 +63,7 @@ describe("subscription repository primitives", () => {
       async (plaintext) => plaintext,
       async (ciphertext) => ciphertext
     )
+
     await expect(cipher.encrypt("response")).rejects.toThrow("distinct from plaintext")
   })
 
@@ -100,10 +101,12 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
     const repository = new PostgresSubscriptionRepository(database, () => fixedNow)
     const fingerprint = "d".repeat(64)
     const personalOwner = owner("user:dedup", null)
+
     const original = await repository.createSubscription({
       fingerprint,
       subscription: subscription("subscription:dedup", personalOwner, "00000000-0000-0000-0000-000000000020")
     })
+
     await expect(
       repository.createSubscription({
         fingerprint,
@@ -142,10 +145,12 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
     const sharedRevision = "00000000-0000-0000-0000-000000000001"
     const personalOwner = owner("user:one", null)
     const personalRevision = "00000000-0000-0000-0000-000000000002"
+
     const shared = await repository.createSubscription({
       fingerprint: "a".repeat(64),
       subscription: subscription("subscription:shared", sharedOwner, sharedRevision)
     })
+
     await repository.createSubscription({
       fingerprint: "b".repeat(64),
       subscription: subscription("subscription:personal", personalOwner, personalRevision)
@@ -191,6 +196,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       revision: shared.revision,
       when: new Date(fixedNow.getTime() + 1000)
     })
+
     expect(updated).toMatchObject({ name: "Updated shared subscription" })
     await expect(
       repository.updateSubscription({
@@ -252,27 +258,33 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       subscriptionEventIds: ["subscription-event:shared:2"],
       subscriptionId: shared.id
     })
+
     const allEvents = await repository.listSubscriptionEvents({
       owner: owner("user:two", "org:one"),
       subscriptionId: shared.id,
       limit: 20
     })
+
     expect(allEvents).toMatchObject({ truncated: false })
     expect(allEvents.items).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: "subscription-event:shared:1" })])
     )
+
     const allDeliveries = await repository.listDeliveries({
       owner: owner("user:two", "org:one"),
       subscriptionId: shared.id,
       limit: 20
     })
+
     expect(allDeliveries).toMatchObject({ truncated: false })
     expect(allDeliveries.items).toEqual(expect.arrayContaining([expect.objectContaining({ id: "delivery:shared:1" })]))
+
     const eventPage = await repository.listSubscriptionEvents({
       owner: owner("user:two", "org:one"),
       subscriptionId: shared.id,
       limit: 1
     })
+
     await expect(
       repository.listSubscriptionEvents({
         cursor: eventPage.nextCursor,
@@ -282,11 +294,13 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
         limit: 1
       })
     ).rejects.toMatchObject({ category: "invalid_cursor" })
+
     const deliveryPage = await repository.listDeliveries({
       owner: owner("user:two", "org:one"),
       subscriptionId: shared.id,
       limit: 1
     })
+
     await expect(
       repository.listDeliveries({
         cursor: deliveryPage.nextCursor,
@@ -300,11 +314,14 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
 
   it("replays an encrypted idempotent response and rolls back mutation work on failure", async () => {
     const repository = new PostgresSubscriptionRepository(database, () => fixedNow)
+
     const cipher = createEncryptedIdempotencyCipher(
       async (plaintext) => Buffer.from(plaintext, "utf8").toString("base64url"),
       async (ciphertext) => Buffer.from(ciphertext, "base64url").toString("utf8")
     )
+
     const executor = new SubscriptionIdempotencyTransaction(database, cipher, () => fixedNow)
+
     const request = {
       canonicalPath: "/api/subscriptions",
       key: "replay-key",
@@ -312,6 +329,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       principalScope: principalScopeForSubscriptionOwner(owner("user:one", "org:one")),
       requestHash: "c".repeat(64)
     }
+
     const first = await executor.execute(request, async (transactionRepository) => {
       const created = await transactionRepository.createSubscription({
         fingerprint: "d".repeat(64),
@@ -321,6 +339,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
           "00000000-0000-0000-0000-000000000003"
         )
       })
+
       await transactionRepository.appendSubscriptionEvent({
         changeEventId: null,
         eventType: "record-created",
@@ -333,6 +352,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
         summary: "Subscription created",
         title: "Subscription created"
       })
+
       return {
         body: { data: { id: created.id }, links: { self: "/api/subscriptions" } },
         headers: {
@@ -342,6 +362,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
         statusCode: 201
       }
     })
+
     expect(first).toEqual({
       replayed: false,
       response: {
@@ -389,12 +410,14 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
         "00000000-0000-0000-0000-000000000006"
       )
     })
+
     const staleService = (transactionRepository: SubscriptionTransaction) =>
       new SubscriptionService(
         transactionRepository,
         createWebhookSecretProtector(async (plaintext) => `encrypted:${plaintext}`),
         () => fixedNow
       )
+
     const updateRequest = {
       canonicalPath: `/api/subscriptions/${encodeURIComponent(staleSubscription.id)}`,
       key: "current-revision-key",
@@ -402,6 +425,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       principalScope: principalScopeForSubscriptionOwner(staleSubscription.owner),
       requestHash: "1".repeat(64)
     }
+
     await executor.execute(updateRequest, async (transactionRepository) => {
       const updated = await staleService(transactionRepository).updateSubscription(
         { organizationId: "org:one", userId: "user:one" },
@@ -409,6 +433,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
         staleSubscription.revision,
         { name: "Current revision" }
       )
+
       return { body: { id: updated.id }, headers: { etag: updated.revision }, statusCode: 200 }
     })
     await expect(
@@ -421,6 +446,7 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
             staleSubscription.revision,
             { name: "Stale revision" }
           )
+
           return { body: {}, headers: {}, statusCode: 200 }
         }
       )
@@ -450,7 +476,9 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       async (plaintext) => Buffer.from(plaintext, "utf8").toString("base64url"),
       async (ciphertext) => Buffer.from(ciphertext, "base64url").toString("utf8")
     )
+
     const executor = new SubscriptionIdempotencyTransaction(database, cipher, () => fixedNow)
+
     const requestForBody = (body: Readonly<Record<string, unknown>>) => ({
       canonicalPath: "/api/webhooks/webhook%3Atest/verify",
       key: "webhook-verify-key",
@@ -458,12 +486,16 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       principalScope: principalScopeForSubscriptionOwner(owner("user:one", "org:one")),
       requestHash: createHash("sha256").update(JSON.stringify(body)).digest("hex")
     })
+
     const request = requestForBody({ proof: "first" })
     let preflightCalls = 0
+
     const preflight = async () => {
       preflightCalls += 1
+
       return { challenge: "verified" }
     }
+
     const response = { body: { verified: true }, headers: { etag: "revision" }, statusCode: 200 }
 
     await expect(executor.executeWithPreflight(request, preflight, async () => response)).resolves.toEqual({
@@ -500,7 +532,9 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       async (plaintext) => Buffer.from(plaintext, "utf8").toString("base64url"),
       async (ciphertext) => Buffer.from(ciphertext, "base64url").toString("utf8")
     )
+
     const executor = new SubscriptionIdempotencyTransaction(database, cipher, () => fixedNow)
+
     const request = {
       canonicalPath: "/api/webhooks/webhook%3Atest/verify",
       key: "concurrent-webhook-verify-key",
@@ -508,21 +542,28 @@ describePostgres.sequential("PostgreSQL subscription repository", () => {
       principalScope: principalScopeForSubscriptionOwner(owner("user:one", "org:one")),
       requestHash: "b".repeat(64)
     }
+
     let preflightCalls = 0
     let releasePreflight: () => void = () => undefined
+
     const preflightReleased = new Promise<void>((resolve) => {
       releasePreflight = resolve
     })
+
     let signalPreflightStarted: () => void = () => undefined
+
     const preflightStarted = new Promise<void>((resolve) => {
       signalPreflightStarted = resolve
     })
+
     const response = { body: { verified: true }, headers: { etag: "revision" }, statusCode: 200 }
+
     const preflight = async () => {
       preflightCalls += 1
       signalPreflightStarted()
       await preflightReleased
     }
+
     const first = executor.executeWithPreflight(request, preflight, async () => response)
     await preflightStarted
     const second = executor.executeWithPreflight(request, preflight, async () => response)

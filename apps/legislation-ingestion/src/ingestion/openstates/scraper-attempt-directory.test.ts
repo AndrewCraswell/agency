@@ -7,8 +7,10 @@ import { scraperAttemptDirectory } from "./scraper-attempt-directory.js"
 
 it("reads every admitted jurisdiction through the same manifest and filesystem path contract", async () => {
   const root = await mkdtemp(join(tmpdir(), "scraper-path-test-"))
+
   try {
     const reader = scraperAttemptDirectory(root)
+
     for (const state of ["nc", "ak", "wa"]) {
       const path = `_data/${state}/bill_fixture.json`
       expect(isScraperDataArtifactPath(path)).toBe(true)
@@ -16,6 +18,7 @@ it("reads every admitted jurisdiction through the same manifest and filesystem p
       await writeFile(join(root, path), "{}")
       expect(Buffer.from(await reader.read(path)).toString()).toBe("{}")
     }
+
     for (const path of [
       "../attempt.json",
       "_data/wa/../bill.json",

@@ -34,13 +34,16 @@ export function createSessionReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleSessionRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -54,6 +57,7 @@ async function handleSessionRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
@@ -62,11 +66,13 @@ async function handleSessionRequest(
     assertAllowedQueryParameters(url, [])
     const session = await service.getSession(route.sessionId)
     sendApiJson(response, 200, apiResource(request, projectSessionRead(session, apiBaseUrl)))
+
     return true
   }
 
   assertAllowedQueryParameters(url, ["cursor", "from", "isActive", "limit", "to"])
   const limit = queryInteger(url, "limit", DEFAULT_LIMIT, MAX_LIMIT)
+
   const input: SessionListInput = {
     cursor: queryText(url, "cursor", MAX_CURSOR_LENGTH),
     from: queryOptionalIsoDate(url, "from"),
@@ -75,9 +81,11 @@ async function handleSessionRequest(
     limit,
     to: queryOptionalIsoDate(url, "to")
   }
+
   await service.assertJurisdictionExists(route.jurisdictionId)
   const page = await service.listJurisdictionSessions(input)
   sendApiJson(response, 200, apiPage(request, projectPage(page, apiBaseUrl, route.jurisdictionId), limit))
+
   return true
 }
 
@@ -95,9 +103,11 @@ function projectPage(
 export function projectSessionRead(row: SessionRead, apiBaseUrl: string, expectedJurisdictionId?: string): Session {
   const source = completeSessionSource(row)
   const jurisdictionId = requiredText(row.jurisdictionId, "session jurisdictionId")
+
   if (expectedJurisdictionId !== undefined && jurisdictionId !== expectedJurisdictionId) {
     throw new LegislationError("unprocessable", "session does not belong to its jurisdiction path")
   }
+
   return projectSession(
     {
       classification: requiredText(row.classification, "session classification"),
@@ -136,6 +146,7 @@ function completeSessionSource(row: SessionRead) {
   ) {
     throw new LegislationError("unprocessable", "session canonical provenance is incomplete")
   }
+
   return {
     sourceIsOfficial: row.sourceIsOfficial,
     sourceProvider: row.sourceProvider,
@@ -155,28 +166,37 @@ function routeMatch(
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/").filter(Boolean).map(decodePathSegment)
+
   if (segments.length === 3 && segments[0] === "api" && segments[1] === "sessions") {
     return { name: "getSession", sessionId: canonicalPathId(segments[2], "sessionId") }
   }
+
   if (segments.length === 4 && segments[0] === "api" && segments[1] === "jurisdictions" && segments[3] === "sessions") {
     return { jurisdictionId: canonicalPathId(segments[2], "jurisdictionId"), name: "listJurisdictionSessions" }
   }
+
   return undefined
 }
 
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
 
@@ -184,6 +204,7 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }
 
@@ -199,6 +220,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -206,6 +228,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

@@ -35,6 +35,7 @@ let jurisdictionHandler: HttpApiHandler | undefined
  */
 export async function handleJurisdictionRequest(request: Request): Promise<Response> {
   jurisdictionHandler ??= createJurisdictionHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, jurisdictionHandler)
 }
 
@@ -42,8 +43,10 @@ export function createJurisdictionRequestHandler(
   dependencies: JurisdictionRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -77,9 +80,11 @@ export function createJurisdictionHttpApiHandler(application: JurisdictionRouteA
 
 function requiredPublicApiBaseUrl(application: JurisdictionRouteApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -101,6 +106,7 @@ function rejectTrailingSlashApiPaths(handler: HttpApiHandler): HttpApiHandler {
 
 function isScopedBillRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments.length === 5 &&
@@ -112,6 +118,7 @@ function isScopedBillRoute(request: Readonly<{ method?: string; url?: string }>)
 
 function isScopedMeetingRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments.length === 5 &&
@@ -127,11 +134,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

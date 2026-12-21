@@ -5,6 +5,7 @@ import type { OrderedAnswerPart } from "./orderedAnswer"
 import { OrderedAnswerContent } from "./OrderedAnswerContent"
 
 const motion = vi.hoisted(() => ({ reduced: false, visibility: "visible" }))
+
 vi.mock("@mantine/hooks", async (original) => ({
   ...(await original<typeof import("@mantine/hooks")>()),
   useReducedMotion: () => motion.reduced,
@@ -28,6 +29,7 @@ function animation() {
   const target = document.createElement("span")
   target.setAttribute("data-sd-animate", "true")
   const completion = Promise.withResolvers<void>()
+
   return {
     effect: new TextEffect(target),
     playState: "running",
@@ -46,10 +48,12 @@ beforeEach(() => {
   vi.stubGlobal("KeyframeEffect", TextEffect)
   Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => animations })
 })
+
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+
   if (originalAnimations) {
     Object.defineProperty(HTMLElement.prototype, "getAnimations", originalAnimations)
   } else {
@@ -62,13 +66,16 @@ const prose: OrderedAnswerPart = {
   key: "text:0",
   text: "Before: 中文 cafe\u0301 😀 [source](#citation-e1)"
 }
+
 const card: OrderedAnswerPart = {
   type: "presentation",
   key: "presentation:one",
   part: { type: "data-presentation", id: "one", data: { state: "ready" } }
 }
+
 const following: OrderedAnswerPart = { type: "text", key: "text:2", text: "Following prose" }
 const parts = [prose, card, following]
+
 function view(currentParts: readonly OrderedAnswerPart[] = parts, isRunning = true) {
   return (
     <OrderedAnswerContent
@@ -156,12 +163,15 @@ describe("ordered animation completion", () => {
       const pending = animation()
       animations = [pending]
       const rendered = render(view())
+
       if (reason === "reduced motion") {
         motion.reduced = true
       }
+
       if (reason === "background") {
         motion.visibility = "hidden"
       }
+
       rendered.rerender(view(parts, reason !== "completion"))
       expect(screen.getByRole("button", { name: card.key })).toBeDefined()
       expect(screen.getByText(prose.text)).toBeDefined()

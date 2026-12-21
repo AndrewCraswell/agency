@@ -10,6 +10,7 @@ export const representativeLookupRequestSchema = z.union([
   }),
   z.strictObject({ address: text })
 ])
+
 export type RepresentativeLookupRequest = z.infer<typeof representativeLookupRequestSchema>
 
 export const representativeProfileSchema = z.strictObject({
@@ -19,6 +20,7 @@ export const representativeProfileSchema = z.strictObject({
   imageUrl: publicUrl,
   officialUrl: publicUrl
 })
+
 export type RepresentativeProfile = z.infer<typeof representativeProfileSchema>
 
 export const representativeLookupResultSchema = z.strictObject({
@@ -52,6 +54,7 @@ export const representativeLookupResultSchema = z.strictObject({
   ),
   warnings: z.array(text)
 })
+
 export type RepresentativeLookupResult = z.infer<typeof representativeLookupResultSchema>
 
 export const representativeLookupResponseSchema = z.object({ data: representativeLookupResultSchema })

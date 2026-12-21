@@ -9,6 +9,7 @@ const scopeKey = "a".repeat(64)
 const generationId = "b".repeat(64)
 const artifactHash = "c".repeat(64)
 const parserHash = "d".repeat(64)
+
 const unitValues = {
   sourceId: "govinfo-fr" as const,
   nativeId: "FR-2026-09-17",
@@ -25,7 +26,9 @@ const unitValues = {
   rightsProfileId: "official-federal-text" as const,
   externalStandardsIncluded: false as const
 }
+
 const unit = { ...unitValues, key: unitIdentity(unitValues) }
+
 const bodyWithoutId = {
   contract: legalDiscoveryManifestContract,
   sourceId: "govinfo-fr" as const,
@@ -34,6 +37,7 @@ const bodyWithoutId = {
   createdFrom: "legal-discovery" as const,
   recurringIngestionEnabled: false as const
 }
+
 const manifest = {
   ...bodyWithoutId,
   id: digest(
@@ -45,6 +49,7 @@ const manifest = {
     ])
   )
 }
+
 const profileId = `official-federal-text:${digest(JSON.stringify(officialFederalRights))}`
 
 function mockPool(publicationOutboxCount: number) {
@@ -52,10 +57,15 @@ function mockPool(publicationOutboxCount: number) {
     if (text.startsWith("BEGIN") || text.startsWith("SET LOCAL") || text === "COMMIT" || text === "ROLLBACK") {
       return { rowCount: null, rows: [] }
     }
-    if (text.includes("current_database()")) return { rowCount: 1, rows: [{ name: "legislation" }] }
+
+    if (text.includes("current_database()")) {
+      return { rowCount: 1, rows: [{ name: "legislation" }] }
+    }
+
     if (text.includes("SELECT body FROM legislation.legal_import_manifests")) {
       return { rowCount: 1, rows: [{ body: manifest }] }
     }
+
     if (text.includes("FROM legislation.legal_discovery_units unit")) {
       return {
         rowCount: 1,
@@ -77,15 +87,18 @@ function mockPool(publicationOutboxCount: number) {
         ]
       }
     }
+
     if (text.includes("SELECT id,is_active FROM legislation.legal_rights_profiles")) {
       return { rowCount: 1, rows: [{ id: profileId, is_active: true }] }
     }
+
     if (text.includes("SELECT policy,policy_hash FROM legislation.legal_rights_profiles")) {
       return {
         rowCount: 1,
         rows: [{ policy: officialFederalRights, policy_hash: digest(JSON.stringify(officialFederalRights)) }]
       }
     }
+
     if (text.includes("FROM legislation.legal_discovery_dispatches WHERE manifest_id")) {
       return {
         rowCount: 3,
@@ -101,9 +114,12 @@ function mockPool(publicationOutboxCount: number) {
         }))
       }
     }
+
     throw new Error(`Unexpected query: ${text}`)
   })
+
   const client = { query, release: vi.fn() }
+
   return { connect: vi.fn(async () => client), query } as never
 }
 

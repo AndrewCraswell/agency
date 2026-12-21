@@ -62,6 +62,7 @@ async function searchProduct(
 
 async function searchBills(service: SearchServices, apiBaseUrl: string, input: UniversalProductSearchInput) {
   const filters = input.filters ?? {}
+
   const page = await service.searchBills({
     classifications: strings(filters, "classifications"),
     introducedFrom: string(filters, "introducedFrom"),
@@ -79,6 +80,7 @@ async function searchBills(service: SearchServices, apiBaseUrl: string, input: U
       "to"
     ])
   })
+
   return {
     items: projectBillSearchHits(page.items, input.mode, apiBaseUrl).map(candidateFromHit),
     models: searchExecution(page.search, input.mode, "bill").models,
@@ -88,6 +90,7 @@ async function searchBills(service: SearchServices, apiBaseUrl: string, input: U
 
 async function searchAmendments(service: SearchServices, apiBaseUrl: string, input: UniversalProductSearchInput) {
   const filters = input.filters ?? {}
+
   const page = await service.searchAmendmentHits({
     billIds: strings(filters, "billIds"),
     jurisdictionIds: strings(input.shared, "jurisdictionIds"),
@@ -105,6 +108,7 @@ async function searchAmendments(service: SearchServices, apiBaseUrl: string, inp
       "to"
     ])
   })
+
   return {
     items: projectAmendmentSearchHits(page.items, input.mode, apiBaseUrl).map(candidateFromHit),
     models: searchExecution(page.search, input.mode, "amendment").models,
@@ -114,6 +118,7 @@ async function searchAmendments(service: SearchServices, apiBaseUrl: string, inp
 
 async function searchPassages(service: SearchServices, apiBaseUrl: string, input: UniversalProductSearchInput) {
   const filters = input.filters ?? {}
+
   const page = await service.searchBillText({
     billIds: strings(filters, "billIds"),
     documentClassifications: strings(filters, "documentClassifications"),
@@ -132,6 +137,7 @@ async function searchPassages(service: SearchServices, apiBaseUrl: string, input
       "to"
     ])
   })
+
   return {
     items: page.items.map((item, index) =>
       candidateFromHit(projectPassageSearchHit(item, index + 1, apiBaseUrl, input.mode, input.query, false))
@@ -143,6 +149,7 @@ async function searchPassages(service: SearchServices, apiBaseUrl: string, input
 
 async function searchMaterials(service: SearchServices, apiBaseUrl: string, input: UniversalProductSearchInput) {
   const filters = input.filters ?? {}
+
   const page = await service.searchSupportingMaterialHits({
     amendmentIds: strings(filters, "amendmentIds"),
     billIds: strings(filters, "billIds"),
@@ -161,6 +168,7 @@ async function searchMaterials(service: SearchServices, apiBaseUrl: string, inpu
       "to"
     ])
   })
+
   return {
     items: projectSupportingMaterialSearchHits(page.items, input.mode, apiBaseUrl).map(candidateFromHit),
     models: searchExecution(page.search, input.mode, "supporting-material").models,
@@ -179,9 +187,11 @@ async function searchPeople(
   const jurisdictionIds = intersect(strings(input.shared, "jurisdictionIds"), strings(filters, "jurisdictionIds"))
   const organizationIds = strings(filters, "organizationIds")
   const parties = strings(filters, "parties")
+
   if (jurisdictionIds?.length === 0) {
     return lexicalReadPage([], false)
   }
+
   const page = await listPeople(database, {
     isActive: boolean(filters, "isActive"),
     jurisdictionIds,
@@ -194,6 +204,7 @@ async function searchPeople(
       "to"
     ])
   })
+
   return lexicalReadPage(
     page.items.map((item) => projectPersonRead(item, apiBaseUrl)),
     page.truncated
@@ -209,9 +220,11 @@ async function searchOrganizations(
   requireDatabase(database, "organization")
   rejectSharedSession(input, "organization")
   const jurisdictionIds = intersect(strings(input.shared, "jurisdictionIds"), strings(filters, "jurisdictionIds"))
+
   if (jurisdictionIds?.length === 0) {
     return lexicalReadPage([], false)
   }
+
   const page = await listOrganizations(database, {
     classifications: strings(filters, "classifications"),
     isActive: boolean(filters, "isActive"),
@@ -224,6 +237,7 @@ async function searchOrganizations(
       "to"
     ])
   })
+
   return lexicalReadPage(
     page.items.map((item) => projectOrganizationRow(item, apiBaseUrl)),
     page.truncated
@@ -238,9 +252,11 @@ async function searchMeetings(
   const filters = input.filters ?? {}
   requireDatabase(database, "meeting")
   const jurisdictionIds = intersect(strings(input.shared, "jurisdictionIds"), strings(filters, "jurisdictionIds"))
+
   if (jurisdictionIds?.length === 0) {
     return lexicalReadPage([], false)
   }
+
   const page = await listMeetings(database, {
     classifications: meetingClassifications(strings(filters, "classifications")),
     from: string(filters, "from") ?? nullableString(input.shared, "from") ?? undefined,
@@ -252,6 +268,7 @@ async function searchMeetings(
     statuses: meetingStatuses(strings(filters, "statuses")),
     to: string(filters, "to") ?? nullableString(input.shared, "to") ?? undefined
   })
+
   return lexicalReadPage(
     page.items.map((item) => projectMeetingRead(item, apiBaseUrl)),
     page.truncated
@@ -283,6 +300,7 @@ function recordType(record: { type: "meeting" | "organization" | "person" }): "m
   if (record.type === "person" || record.type === "organization" || record.type === "meeting") {
     return record.type
   }
+
   throw new LegislationError("unprocessable", "lexical search record is not canonical")
 }
 
@@ -304,6 +322,7 @@ function candidateFromHit(hit: {
 
 function strings(value: Record<string, unknown>, name: string): string[] | undefined {
   const candidate = value[name]
+
   return Array.isArray(candidate) && candidate.every((item): item is string => typeof item === "string")
     ? [...candidate]
     : undefined
@@ -315,6 +334,7 @@ function string(value: Record<string, unknown>, name: string): string | undefine
 
 function nullableString(value: Record<string, unknown>, name: string): string | null {
   const candidate = value[name]
+
   return typeof candidate === "string" ? candidate : null
 }
 
@@ -333,10 +353,13 @@ function intersect(
   if (shared === undefined) {
     return product === undefined ? undefined : [...product]
   }
+
   if (product === undefined) {
     return [...shared]
   }
+
   const productIds = new Set(product)
+
   return shared.filter((value) => productIds.has(value))
 }
 
@@ -368,6 +391,7 @@ function meetingClassifications(
   if (values === undefined) {
     return undefined
   }
+
   if (
     values.every(
       (value): value is "hearing" | "meeting" | "other" | "session" =>
@@ -376,6 +400,7 @@ function meetingClassifications(
   ) {
     return values
   }
+
   throw new LegislationError("unprocessable", "meeting.classifications is not supported")
 }
 
@@ -385,6 +410,7 @@ function meetingStatuses(
   if (values === undefined) {
     return undefined
   }
+
   if (
     values.every(
       (value): value is "cancelled" | "completed" | "other" | "postponed" | "scheduled" =>
@@ -397,5 +423,6 @@ function meetingStatuses(
   ) {
     return values
   }
+
   throw new LegislationError("unprocessable", "meeting.statuses is not supported")
 }

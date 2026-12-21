@@ -24,6 +24,7 @@ describe("executeGovInfoCurrentSynchronization", () => {
         url: new URL("https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1.xml")
       }
     ]
+
     const discoverModified = vi
       .fn<
         (
@@ -34,11 +35,13 @@ describe("executeGovInfoCurrentSynchronization", () => {
         ) => Promise<typeof packages>
       >()
       .mockResolvedValue(packages)
+
     const importPackages = vi.fn<typeof importGovInfoPackages>().mockResolvedValue({
       checkpoint: { complete: true, index: 1 },
       counts: createJobCounts({ discovered: 1, read: 1, updated: 1 }),
       failures: []
     })
+
     const jobInputs: Parameters<typeof runIngestionJob>[1][] = []
 
     const result = await executeGovInfoCurrentSynchronization(
@@ -80,6 +83,7 @@ describe("executeGovInfoCurrentSynchronization", () => {
     const discoverModified = vi
       .fn<(congress: number, billTypes: readonly string[], modifiedSince: Date, modifiedThrough: Date) => Promise<[]>>()
       .mockResolvedValue([])
+
     await executeGovInfoCurrentSynchronization(
       { config, congress: 119, correlationId: "first-run", database },
       {
@@ -126,6 +130,7 @@ function createJobRunner(inputs: Parameters<typeof runIngestionJob>[1][]) {
   ): Promise<JobResult> => {
     inputs.push(input)
     const result = await operation("run-1")
+
     return {
       ...result,
       correlationId: input.correlationId,

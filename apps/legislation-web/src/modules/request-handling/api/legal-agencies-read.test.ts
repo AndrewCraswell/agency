@@ -14,6 +14,7 @@ const first = {
   firstPublishedOn: "2000-01-18",
   lastPublishedOn: "2001-01-18"
 }
+
 const second = {
   sourceAgencyId: "fr-agency-unidentified-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   nativeId: null,
@@ -23,6 +24,7 @@ const second = {
   firstPublishedOn: "2000-01-18",
   lastPublishedOn: "2000-01-18"
 }
+
 const pools: pg.Pool[] = []
 
 afterEach(async () => {
@@ -37,8 +39,10 @@ function fixture() {
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
   const reader = createLegalAgenciesReader(pool, ["org", "other"])
+
   const read = (input: unknown = {}, userId = "user", organizationId = "org") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId } }, () => reader(input))
+
   function rows(values: unknown[]) {
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -48,6 +52,7 @@ function fixture() {
       fields: []
     }))
   }
+
   function catalog(items = [first, second], policy = officialFederalRights) {
     rows([])
     rows([])
@@ -56,6 +61,7 @@ function fixture() {
     rows(items)
     rows([])
   }
+
   return { catalog, connect, query, read, reader }
 }
 

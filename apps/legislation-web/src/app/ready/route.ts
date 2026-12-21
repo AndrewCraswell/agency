@@ -15,9 +15,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     dependencies = getReadinessDependencies()
     const isServiceReady = await dependencies.isReady()
     const readinessDetails = dependencies.readinessDetails()
+
     if (!isServiceReady) {
       dependencies.logger.warn("readiness check failed", { correlationId, ...readinessDetails })
     }
+
     return jsonResponse(correlationId, isServiceReady ? 200 : 503, {
       commitSha: deploymentCommitSha(process.env) ?? null,
       ...readinessDetails,
@@ -29,11 +31,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       correlationId,
       errorName: error instanceof Error ? error.name : "UnknownError"
     }
+
     if (dependencies === undefined) {
       console.error("request failed", context)
     } else {
       dependencies.logger.error("request failed", context)
     }
+
     return jsonResponse(correlationId, 500, { error: "internal_error" })
   }
 }

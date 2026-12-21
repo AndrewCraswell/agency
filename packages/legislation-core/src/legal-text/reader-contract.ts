@@ -23,6 +23,7 @@ export const legalBrowseSelectionSchema = z
     if (value.editionId !== undefined && value.asOf !== undefined) {
       ctx.addIssue({ code: "custom", message: "Choose editionId or asOf" })
     }
+
     if (value.traversal === "all" && value.parentId !== undefined) {
       ctx.addIssue({ code: "custom", message: "All-node enumeration cannot specify a parent" })
     }
@@ -57,6 +58,7 @@ export const legalCapabilitySchema = z
     if (value.status !== "available" && value.reason === null) {
       ctx.addIssue({ code: "custom", message: "Unavailable capabilities require an explicit reason" })
     }
+
     if (value.isStale && !["available", "incomplete"].includes(value.status)) {
       ctx.addIssue({ code: "custom", message: "Only retained available or incomplete data can be stale" })
     }
@@ -83,6 +85,7 @@ export function validateLegalEditionContext(
   expected: { provisionId: string; versionId: string; editionId: string }
 ) {
   const context = legalEditionContextSchema.parse(value)
+
   if (
     context.provisionId !== expected.provisionId ||
     context.versionId !== expected.versionId ||
@@ -90,6 +93,7 @@ export function validateLegalEditionContext(
   ) {
     throw new Error("legal_edition_membership_mismatch")
   }
+
   return context
 }
 
@@ -99,6 +103,7 @@ export const legalReaderScopeSchema = z.strictObject({
   sourceObservationId: id,
   rightsPolicyHash: hash
 })
+
 export type LegalReaderScope = z.infer<typeof legalReaderScopeSchema>
 
 export const legalTextBlockSchema = z
@@ -116,6 +121,7 @@ export const legalTextBlockSchema = z
       ctx.addIssue({ code: "custom", message: "Block text must exactly cover its UTF-16 source interval" })
     }
   })
+
 export type LegalTextBlock = z.infer<typeof legalTextBlockSchema>
 
 export const legalTextWindowSchema = z.strictObject({

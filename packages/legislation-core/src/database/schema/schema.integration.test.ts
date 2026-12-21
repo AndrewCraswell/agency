@@ -14,6 +14,7 @@ const contentHash = "a".repeat(64)
 
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/legislation_core_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("LEGISLATION_CORE_TEST_DATABASE_URL must target a local disposable legislation_core_test database")
   }
@@ -68,6 +69,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
        where table_schema = 'legislation'
          and table_name in ('organizations', 'event_agenda_items', 'organization_memberships')`
     )
+
     for (const [tableName, columnNames] of [
       [
         "organizations",
@@ -92,6 +94,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
         })
       }
     }
+
     for (const [tableName, columnNames] of [
       ["organizations", ["detail_facts_complete", "child_relations_complete", "membership_relations_complete"]],
       [
@@ -114,10 +117,12 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
         })
       }
     }
+
     const membershipDates = result.rows
       .filter((column) => column.table_name === "organization_memberships" && column.data_type === "date")
       .map((column) => column.column_name)
       .sort()
+
     expect(membershipDates).toEqual([
       "detected_end_date",
       "detected_start_date",
@@ -153,6 +158,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
         ]
       ]
     )
+
     expect(result.rows).toEqual([
       { name: "calendar_events_event_idx", unique: false, columns: ["event_id", "calendar_id"] },
       { name: "calendars_browse_idx", unique: false, columns: ["jurisdiction_id", "organization_id", "name", "id"] },
@@ -164,6 +170,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
         columns: ["organization_id", "person_id", "legislative_session_id", "tenure_ordinal"]
       }
     ])
+
     const reasons = await pool.query<{ label: string }>(
       `select value.enumlabel as label from pg_enum value
        join pg_type enum_type on enum_type.oid = value.enumtypid
@@ -171,6 +178,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
        where namespace.nspname = 'legislation' and enum_type.typname = 'organization_membership_end_reason'
        order by value.enumsortorder`
     )
+
     expect(reasons.rows.map((row) => row.label)).toEqual([
       "roster_removal_detected",
       "congress_ended",
@@ -198,6 +206,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
         ]
       ]
     )
+
     expect(result.rows).toEqual([
       { child: "calendar_events", parent: "calendars", delete_action: "c" },
       { child: "calendar_events", parent: "legislative_events", delete_action: "c" },
@@ -324,6 +333,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
       jurisdictionId,
       name: "Identifier constraint 2026"
     })
+
     const operation = database.insert(schema.bills).values({
       id: "not-canonical",
       identifier: "HB 9999",
@@ -332,6 +342,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
       sourceUrl: "https://example.test/hb-9999",
       title: "An invalid bill"
     })
+
     const rejection: unknown = await operation.then(
       () => new Error("Expected the bill identifier constraint to reject the insert"),
       (error: unknown) => error
@@ -393,6 +404,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
     const organizationId = "organization:official:civic-child"
     const termId = `${personId}:term:civic-foundation`
     const membershipId = `${organizationId}:membership:civic-foundation`
+
     const completeProvenance = {
       isActive: true,
       provenanceComplete: true,
@@ -401,6 +413,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
       sourceRetrievedAt: new Date("2026-08-24T12:00:00.000Z"),
       sourceUrl: "https://legislature.example.test/civic-foundation"
     }
+
     await database.insert(schema.jurisdictions).values({
       classification: "state",
       countryCode: "US",

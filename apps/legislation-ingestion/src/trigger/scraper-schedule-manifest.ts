@@ -2,6 +2,7 @@ import { parseSynchronizationEnvironment, type SynchronizationEnvironment } from
 import type { ManagedScheduleManifestEntry } from "./reconciliation.js"
 
 export const scheduledScraperJurisdictions = ["ak", "nc"] as const
+
 export type ScheduledScraperJurisdiction = (typeof scheduledScraperJurisdictions)[number]
 
 export type ScraperScheduleManifestOptions = Readonly<{
@@ -15,14 +16,17 @@ export function parseScheduledScraperJurisdictions(value: string | undefined): S
     .split(",")
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean)
+
   if (new Set(states).size !== states.length) {
     throw new Error("OPENSTATES_SCRAPER_ENABLED_STATES contains duplicate jurisdictions")
   }
+
   for (const state of states) {
     if (!scheduledScraperJurisdictions.includes(state as ScheduledScraperJurisdiction)) {
       throw new Error(`OPENSTATES_SCRAPER_ENABLED_STATES contains unsupported jurisdiction: ${state}`)
     }
   }
+
   return states as ScheduledScraperJurisdiction[]
 }
 
@@ -31,6 +35,7 @@ export function createScraperScheduleManifest(
 ): readonly ManagedScheduleManifestEntry[] {
   const environment = parseSynchronizationEnvironment(options.environment ?? "development")
   const enabled = new Set(options.active === true ? (options.enabledJurisdictions ?? []) : [])
+
   return [
     schedule(
       environment,

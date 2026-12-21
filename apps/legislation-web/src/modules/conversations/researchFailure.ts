@@ -26,6 +26,7 @@ export type ResearchRecovery = Readonly<{
 export function researchLimitRecovery(name: string): ResearchRecovery {
   let instruction =
     "Make a new first-page request without cursor or childCursor. Request fewer records with limit: 1, childLimit: 1, or a single ID where supported; keep the intended source and narrow the filters. If one record is still too large, read a selected section or collection. Do not infer missing evidence from this failure; disclose unread coverage."
+
   if (name === "search_bill_text") {
     instruction =
       "Make a new first-page request without cursor, with limit: 1 and a narrower query. Scope to a known billId or returned documentIds when available. If one passage still exceeds the budget, discover document metadata and read selected sections instead. No omitted passage or continuation from this failed call was read; disclose that coverage remains incomplete."
@@ -47,6 +48,7 @@ export function researchLimitRecovery(name: string): ResearchRecovery {
     instruction =
       "Restart get_supporting_material without cursor and with limit: 1. If one section or the material identity still exceeds the budget, use read_record_collection with recordId and collection: material-sections, selecting sectionId and textOffset for long text. Read relationships with collection: material-links. Disclose unread coverage; do not infer an absence of evidence."
   }
+
   return { action: "narrow", instruction }
 }
 
@@ -71,17 +73,22 @@ export function researchFailureCode(value: unknown): ResearchFailureCode {
   if (isFailureCode(value)) {
     return value
   }
+
   if (value === "unauthorized") {
     return "forbidden"
   }
+
   if (value === "payload_too_large") {
     return "result_limit"
   }
+
   if (value === "conflict") {
     return "precondition_failed"
   }
+
   if (value === "unprocessable") {
     return "invalid_request"
   }
+
   return "internal"
 }

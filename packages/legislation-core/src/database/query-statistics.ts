@@ -69,10 +69,13 @@ export async function readQueryStatistics(
   options: Readonly<{ limit?: number; sort?: QueryStatisticsSort }> = {}
 ): Promise<QueryStatisticsReport> {
   const limit = options.limit ?? 25
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
     throw new RangeError("Query statistics limit must be an integer from 1 through 100")
   }
+
   const sort = options.sort ?? "total"
+
   const extension = extensionRowSchema.parse(
     (
       await client.query<{
@@ -91,14 +94,18 @@ export async function readQueryStatistics(
       `)
     ).rows[0]
   )
+
   if (extension.extension_schema === null) {
     throw new Error("pg_stat_statements is not installed in this database")
   }
+
   const relation = `"${extension.extension_schema}"."pg_stat_statements"`
   const informationRelation = `"${extension.extension_schema}"."pg_stat_statements_info"`
+
   const information = z
     .object({ stats_reset: z.coerce.date().nullable() })
     .parse((await client.query<{ stats_reset: Date | null }>(`select stats_reset from ${informationRelation}`)).rows[0])
+
   const rows = await client.query(
     `
       select
@@ -125,6 +132,7 @@ export async function readQueryStatistics(
     `,
     [limit]
   )
+
   return {
     database: extension.database_name,
     queryTextIncluded: false,

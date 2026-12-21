@@ -28,11 +28,13 @@ describe("OpenRouter embedding client", () => {
   it("rejects an already-cancelled embedding request before tokenization or HTTP", async () => {
     const reason = new DOMException("Caller cancelled", "AbortError")
     const fetchMock = vi.fn<typeof fetch>()
+
     const client = new OpenRouterEmbeddingClient({
       apiKey: "fixture",
       fetch: fetchMock,
       signal: AbortSignal.abort(reason)
     })
+
     await expect(client.embed(["source"])).rejects.toBe(reason)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -44,11 +46,14 @@ describe("OpenRouter embedding client", () => {
   it("propagates caller cancellation to fetch without retrying it", async () => {
     const controller = new AbortController()
     const reason = new DOMException("Caller cancelled", "AbortError")
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
       controller.abort(reason)
       options?.signal?.throwIfAborted()
+
       return successfulResponse()
     })
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "fixture", fetch: fetchMock, signal: controller.signal })
     await expect(client.embed(["source"])).rejects.toBe(reason)
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -58,10 +63,13 @@ describe("OpenRouter embedding client", () => {
 
   it("cancels an embedding retry wait instead of starting another request", async () => {
     const controller = new AbortController()
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
       setTimeout(() => controller.abort(), 20)
+
       return new Response("busy", { status: 503 })
     })
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "fixture", fetch: fetchMock, signal: controller.signal })
     await expect(client.embed(["source"])).rejects.toMatchObject({ name: "AbortError" })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -73,11 +81,13 @@ describe("OpenRouter embedding client", () => {
     const timedResponse = successfulResponse()
     vi.spyOn(timedResponse, "text").mockRejectedValue(timeout)
     const fetchMock = vi.fn<typeof fetch>()
+
     if (phase === "headers") {
       fetchMock.mockRejectedValueOnce(timeout)
     } else {
       fetchMock.mockResolvedValueOnce(timedResponse)
     }
+
     fetchMock.mockResolvedValueOnce(successfulResponse())
     const client = new OpenRouterEmbeddingClient({ apiKey: "fixture", fetch: fetchMock })
     await expect(client.embed(["exact text"])).resolves.toMatchObject({ model: EMBEDDING_MODEL })
@@ -117,11 +127,13 @@ describe("OpenRouter embedding client", () => {
           data: indices.map((index) => ({ index, embedding: Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.5) }))
         })
     })
+
     await expect(client.embed(["first", "second"])).rejects.toThrow("indices must cover each input exactly once")
     expect(client.metrics.failed).toBe(2)
   })
   it("pins model, dimensions, privacy routing, and validates the response", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(successfulResponse())
+
     const client = new OpenRouterEmbeddingClient({
       apiKey: "secret",
       baseUrl: new URL("https://openrouter.ai/api/v1"),
@@ -155,13 +167,16 @@ describe("OpenRouter embedding client", () => {
 
   it("rejects provider token-limit errors without shortening or retrying the input", async () => {
     const requests: Array<{ input: string[] }> = []
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementationOnce(async (_input, init) => {
       requests.push(JSON.parse(String(init?.body)) as { input: string[] })
+
       return new Response(
         JSON.stringify({ error: { message: "Invalid 'input[1]': maximum input length is 8192 tokens." } }),
         { status: 400 }
       )
     })
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "test", fetch: fetchMock })
 
     const inputs = ["short", "x".repeat(MAX_EMBEDDING_INPUT_CHARACTERS)]
@@ -174,17 +189,22 @@ describe("OpenRouter embedding client", () => {
   it("freezes exact inputs across transient retries even if the caller mutates its array", async () => {
     const inputs = ["  Exact source text 🧭\n"]
     const sent: string[] = []
+
     const client = new OpenRouterEmbeddingClient({
       apiKey: "test",
       fetch: async (_url, init) => {
         sent.push(String(init?.body))
+
         if (sent.length === 1) {
           inputs.splice(0, 1, "changed", "another input")
+
           return new Response("busy", { status: 503 })
         }
+
         return successfulResponse()
       }
     })
+
     await expect(client.embed(inputs)).resolves.toMatchObject({ model: EMBEDDING_MODEL })
     expect(sent).toHaveLength(2)
     expect(sent[1]).toBe(sent[0])
@@ -194,10 +214,12 @@ describe("OpenRouter embedding client", () => {
 
   it("uses the canonical Voyage model space and input roles", async () => {
     const voyage = EMBEDDING_ROUTES.bill
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(successfulResponse("voyage-4", voyage.dimensions))
       .mockResolvedValueOnce(successfulResponse("voyage-4", voyage.dimensions))
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "secret", fetch: fetchMock, route: voyage })
 
     await expect(client.embed(["bill text"])).resolves.toMatchObject({ model: voyage.model })
@@ -215,6 +237,7 @@ describe("OpenRouter embedding client", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("busy", { status: 429 }))
       .mockResolvedValueOnce(successfulResponse())
+
     const client = new OpenRouterEmbeddingClient({ apiKey: "secret", fetch: transientFetch })
     await expect(client.embed(["retry"])).resolves.toMatchObject({ model: EMBEDDING_MODEL })
     expect(transientFetch).toHaveBeenCalledTimes(2)
@@ -224,18 +247,21 @@ describe("OpenRouter embedding client", () => {
       apiKey: "secret",
       fetch: vi.fn<typeof fetch>().mockResolvedValue(successfulResponse("text-embedding-3-small"))
     })
+
     await expect(unqualifiedProviderModel.embed(["text"])).resolves.toMatchObject({ model: EMBEDDING_MODEL })
 
     const wrongModel = new OpenRouterEmbeddingClient({
       apiKey: "secret",
       fetch: vi.fn<typeof fetch>().mockResolvedValue(successfulResponse("another/model"))
     })
+
     await expect(wrongModel.embed(["text"])).rejects.toThrow("unexpected model")
 
     const wrongDimensions = new OpenRouterEmbeddingClient({
       apiKey: "secret",
       fetch: vi.fn<typeof fetch>().mockResolvedValue(successfulResponse(EMBEDDING_MODEL, 3))
     })
+
     await expect(wrongDimensions.embed(["text"])).rejects.toThrow("1536-dimensional")
   })
 
@@ -256,6 +282,7 @@ describe("OpenRouter embedding client", () => {
     const failure = new TypeError("fetch failed", {
       cause: Object.assign(new Error("DNS unavailable"), { code: "EAI_AGAIN" })
     })
+
     const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(failure)
     const client = new OpenRouterEmbeddingClient({ apiKey: "test", fetch: fetchMock, maximumAttempts: 2 })
     await expect(client.embed(["source"])).rejects.toBe(failure)
@@ -279,6 +306,7 @@ describe("OpenRouter embedding client", () => {
       apiKey: "super-secret",
       fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response("denied", { status: 401 }))
     })
+
     const rejection = await client.embed(["text"]).catch((error: unknown) => error)
     expect(String(rejection)).not.toContain("super-secret")
     expect(String(rejection)).toContain("HTTP 401")

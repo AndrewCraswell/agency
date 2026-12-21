@@ -49,6 +49,7 @@ export class CongressAssignedRequestBudget {
     ) {
       throw new Error("Congress request budget assignment is invalid")
     }
+
     this.#assignment = assignment
     const currentSecond = floorSecond(now.getTime())
     const slotAt = currentSecond + assignment.slotOffset * (SECOND / CONGRESS_WAVE_REQUESTS_PER_SECOND)
@@ -70,25 +71,31 @@ export class CongressAssignedRequestBudget {
     if (this.#retryAt !== undefined) {
       throw new CongressRequestBudgetExhaustedError(this.#retryAt, this.#exhaustionKind ?? "allocation_exhausted")
     }
+
     const previous = this.#gate
     const gate = Promise.withResolvers<void>()
     this.#gate = gate.promise
     await previous
+
     try {
       if (this.#retryAt !== undefined) {
         throw new CongressRequestBudgetExhaustedError(this.#retryAt, this.#exhaustionKind ?? "allocation_exhausted")
       }
+
       if (this.#attempts >= this.#assignment.attemptBudget) {
         const retryAt = new Date(nextHour(Date.now()))
         this.#exhaustionKind = "allocation_exhausted"
         this.#retryAt = retryAt
         throw new CongressRequestBudgetExhaustedError(retryAt, "allocation_exhausted")
       }
+
       const scheduledAt = this.#nextRequestAt
       const waitMs = scheduledAt - Date.now()
+
       if (waitMs > 0) {
         await delay(waitMs)
       }
+
       this.#attempts += 1
       const interval = SECOND / this.#assignment.slotCount
       this.#nextRequestAt = Math.max(scheduledAt + interval, Date.now() + interval)
@@ -101,6 +108,7 @@ export class CongressAssignedRequestBudget {
     if (telemetry.status !== 429) {
       return
     }
+
     const retryAt = new Date(Date.now() + (telemetry.retryAfterMs ?? SECOND * 60 * 60))
     this.#exhaustionKind = "provider_cooldown"
     this.#retryAt = retryAt
@@ -120,6 +128,7 @@ export function allocateCongressRequestBudget(
   ) {
     throw new Error("Congress wave allocation requires positive integer inputs")
   }
+
   const allocatedChildren = Math.min(childCount, totalAttempts)
   const concurrentlyRunnableChildren = Math.min(allocatedChildren, CONGRESS_WAVE_CHILD_CONCURRENCY)
   const baseAttempts = Math.floor(totalAttempts / allocatedChildren)
@@ -127,15 +136,19 @@ export function allocateCongressRequestBudget(
   const baseSlots = Math.floor(CONGRESS_WAVE_REQUESTS_PER_SECOND / concurrentlyRunnableChildren)
   const slotRemainder = CONGRESS_WAVE_REQUESTS_PER_SECOND % concurrentlyRunnableChildren
   let slotOffset = 0
+
   return Array.from({ length: allocatedChildren }, (_value, index) => {
     const runnableIndex = index % concurrentlyRunnableChildren
     const slotCount = baseSlots + (runnableIndex < slotRemainder ? 1 : 0)
+
     const result = {
       attemptBudget: baseAttempts + (index < remainder ? 1 : 0),
       slotCount,
       slotOffset
     }
+
     slotOffset = runnableIndex === concurrentlyRunnableChildren - 1 ? 0 : slotOffset + slotCount
+
     return result
   })
 }

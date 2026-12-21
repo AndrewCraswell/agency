@@ -55,15 +55,18 @@ export function createCoreReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
 
     try {
       const handled = await handleCoreRequest(service, request, response, url, options.apiBaseUrl)
+
       return handled
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -77,14 +80,17 @@ async function handleCoreRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, allowedQueryParameters(route.name))
 
   switch (route.name) {
     case "listBills": {
       const limit = queryInteger(url, "limit", 20)
+
       const page = await service.browseBills(
         billBrowseInput(
           url,
@@ -96,26 +102,34 @@ async function handleCoreRequest(
           { includeGlobalFilters: true }
         )
       )
+
       sendApiJson(response, 200, apiPage(request, projectBillPage(page, apiBaseUrl), limit))
+
       return true
     }
+
     case "listJurisdictionBills": {
       await service.getJurisdiction(route.jurisdictionId)
       const limit = queryInteger(url, "limit", 20)
       const page = await service.browseBills(billBrowseInput(url, limit, { jurisdictionId: route.jurisdictionId }))
       sendApiJson(response, 200, apiPage(request, projectBillPage(page, apiBaseUrl), limit))
+
       return true
     }
+
     case "listSessionBills": {
       await service.getSession(route.sessionId)
       const limit = queryInteger(url, "limit", 20)
       const page = await service.browseBills(billBrowseInput(url, limit, { sessionId: route.sessionId }))
       sendApiJson(response, 200, apiPage(request, projectBillPage(page, apiBaseUrl), limit))
+
       return true
     }
+
     case "listSupportingMaterials": {
       const limit = queryInteger(url, "limit", 20)
       const { documentFrom, documentTo } = querySupportingMaterialDateRange(url)
+
       const page = await service.searchSupportingMaterials({
         amendmentId: queryOptionalString(url, "amendmentId"),
         billId: queryOptionalString(url, "billId"),
@@ -131,9 +145,12 @@ async function handleCoreRequest(
         processingStatus: querySupportingMaterialProcessingStatus(url),
         sort: supportingMaterialSort(queryOptionalString(url, "sort") ?? "document-desc")
       })
+
       sendApiJson(response, 200, apiPage(request, projectSupportingMaterialPage(page, apiBaseUrl), limit))
+
       return true
     }
+
     case "getSupportingMaterial": {
       const result = await service.getSupportingMaterial({ id: route.materialId })
       sendApiJson(
@@ -144,25 +161,33 @@ async function handleCoreRequest(
           projectSupportingMaterialDetailRead(supportingMaterialDetailRead(result.material), apiBaseUrl)
         )
       )
+
       return true
     }
+
     case "getDocumentSection": {
       if (service.getDocumentSection === undefined) {
         return false
       }
+
       const data = await service.getDocumentSection({ documentId: route.documentId, sectionId: route.sectionId })
       sendApiJson(response, 200, apiResource(request, projectDocumentSectionRead(data, apiBaseUrl)))
+
       return true
     }
+
     case "getSupportingMaterialSection": {
       if (service.getSupportingMaterialSection === undefined) {
         return false
       }
+
       const data = await service.getSupportingMaterialSection({
         materialId: route.materialId,
         sectionId: route.sectionId
       })
+
       sendApiJson(response, 200, apiResource(request, projectSupportingMaterialSectionRead(data, apiBaseUrl)))
+
       return true
     }
   }
@@ -186,6 +211,7 @@ function billSummaryRead(value: unknown): BillSummaryRead {
       "The record cannot be returned because its canonical provenance is incomplete"
     )
   }
+
   return value
 }
 
@@ -193,7 +219,9 @@ function isBillSummaryRead(value: unknown): value is BillSummaryRead {
   if (typeof value !== "object" || value === null) {
     return false
   }
+
   const read = (name: string) => Reflect.get(value, name)
+
   return (
     isStringArray(read("classification")) &&
     isDateValue(read("createdAt")) &&
@@ -219,6 +247,7 @@ function supportingMaterialRead(value: unknown): SupportingMaterialRead {
       "The supporting material cannot be returned because its canonical facts are incomplete"
     )
   }
+
   return value
 }
 
@@ -229,6 +258,7 @@ function supportingMaterialDetailRead(value: unknown): SupportingMaterialDetailR
       "The supporting material cannot be returned because its canonical detail facts are incomplete"
     )
   }
+
   return value
 }
 
@@ -241,7 +271,9 @@ function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRe
   if (typeof value !== "object" || value === null) {
     return false
   }
+
   const read = (name: string) => Reflect.get(value, name)
+
   return (
     isNonemptyUniqueStringArray(read("amendmentIds")) &&
     isNonemptyUniqueStringArray(read("billIds")) &&
@@ -266,7 +298,9 @@ function isSupportingMaterialDetailRead(value: unknown): value is SupportingMate
   if (!isSupportingMaterialRead(value)) {
     return false
   }
+
   const read = (name: string) => Reflect.get(value, name)
+
   return (
     typeof read("linksTruncated") === "boolean" &&
     read("byteSize") === null &&
@@ -307,15 +341,19 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 function repeatedQueryValues(url: URL, name: string): string[] | undefined {
   const values = url.searchParams.getAll(name).map((value) => value.trim())
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length > 25 || values.some((value) => value.length === 0)) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 non-empty values`)
   }
+
   if (new Set(values).size !== values.length) {
     throw new LegislationError("invalid_request", `${name} values must be unique`)
   }
+
   return values
 }
 
@@ -327,14 +365,18 @@ function billBrowseInput(
 ): BillBrowseInput {
   const introducedFrom = queryOptionalIsoDate(url, "introducedFrom")
   const introducedTo = queryOptionalIsoDate(url, "introducedTo")
+
   if (introducedFrom !== undefined && introducedTo !== undefined && introducedFrom > introducedTo) {
     throw new LegislationError("invalid_request", "introducedFrom must not be after introducedTo")
   }
+
   const sortValue = queryOptionalString(url, "sort") ?? "latest-action-desc"
   const sort = billSort(sortValue)
+
   if (sort === undefined) {
     throw new LegislationError("invalid_request", "sort is not supported for bill collections")
   }
+
   const input: BillBrowseInput = {
     classification: repeatedQueryValues(url, "classification"),
     cursor: queryOptionalString(url, "cursor"),
@@ -347,9 +389,11 @@ function billBrowseInput(
     status: repeatedQueryValues(url, "status"),
     subject: repeatedQueryValues(url, "subject")
   }
+
   if (!options.includeGlobalFilters) {
     return input
   }
+
   return {
     ...input,
     identifier: queryOptionalString(url, "identifier"),
@@ -383,12 +427,15 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
   if (method !== "GET") {
     return undefined
   }
+
   if (pathname === "/api/bills") {
     return { name: "listBills" }
   }
+
   if (pathname === "/api/supporting-materials") {
     return { name: "listSupportingMaterials" }
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -399,20 +446,25 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments[0] !== "api") {
     return undefined
   }
+
   if (segments[1] === "jurisdictions" && typeof segments[2] === "string") {
     if (segments.length === 4 && segments[3] === "bills") {
       return { jurisdictionId: segments[2], name: "listJurisdictionBills" }
     }
+
     return undefined
   }
+
   if (segments[1] === "sessions" && typeof segments[2] === "string") {
     return segments.length === 4 && segments[3] === "bills"
       ? { name: "listSessionBills", sessionId: segments[2] }
       : undefined
   }
+
   if (segments[1] === "documents" && typeof segments[2] === "string") {
     return segments[3] === "sections" && segments.length === 5 && typeof segments[4] === "string"
       ? {
@@ -422,10 +474,12 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
         }
       : undefined
   }
+
   if (segments[1] === "supporting-materials" && typeof segments[2] === "string") {
     if (segments.length === 3) {
       return { materialId: segments[2], name: "getSupportingMaterial" }
     }
+
     return segments[3] === "sections" && segments.length === 5 && typeof segments[4] === "string"
       ? {
           materialId: canonicalPathId(segments[2], "materialId"),
@@ -434,6 +488,7 @@ function routeMatch(method: string | undefined, pathname: string): CoreRoute | u
         }
       : undefined
   }
+
   return undefined
 }
 
@@ -441,6 +496,7 @@ function canonicalPathId(value: string, name: string): string {
   if (value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }
 
@@ -506,17 +562,21 @@ function querySupportingMaterialDateRange(url: URL): {
 } {
   const documentFrom = queryOptionalIsoDate(url, "documentFrom")
   const documentTo = queryOptionalIsoDate(url, "documentTo")
+
   if (documentFrom !== undefined && documentTo !== undefined && documentFrom > documentTo) {
     throw new LegislationError("invalid_request", "documentFrom must not be after documentTo")
   }
+
   return { documentFrom, documentTo }
 }
 
 function querySupportingMaterialProcessingStatus(url: URL): SupportingMaterialSearchInput["processingStatus"] {
   const value = queryOptionalString(url, "processingStatus")
+
   if (value === undefined) {
     return undefined
   }
+
   switch (value) {
     case "failed":
     case "pending":

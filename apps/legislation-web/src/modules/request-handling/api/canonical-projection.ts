@@ -42,11 +42,17 @@ interface SourceRecord {
 }
 
 type JurisdictionClassification = "country" | "state" | "district" | "territory"
+
 type ProcessingStatus = "pending" | "processing" | "processed" | "failed" | "unsupported"
+
 type OcrStatus = "not-required" | ProcessingStatus
+
 type DocumentClassification = "version" | "amendment" | "fiscal-note" | "analysis" | "supplemental"
+
 type AmendmentRecordType = "structured" | "document"
+
 type VoteResult = "passed" | "failed" | "other"
+
 type ChangeClassification = "create" | "update" | "delete" | "cancel" | "reschedule" | "relationship-change"
 
 export interface Jurisdiction extends CanonicalFields {
@@ -782,6 +788,7 @@ export function projectPersonDetail(input: PersonDetailProjectionInput, context:
   input.terms.forEach(validateLegislativeTerm)
   input.memberships.forEach((membership) => validateMembership(membership))
   input.externalIdentifiers.forEach(validateExternalIdentifier)
+
   return {
     ...projectPersonSummary(input.person, context),
     otherNames: [...input.otherNames],
@@ -816,6 +823,7 @@ export function projectOrganizationDetail(
 ): OrganizationDetail {
   input.children.forEach(validateOrganizationSummary)
   input.memberships.forEach((membership) => validateMembership(membership))
+
   return {
     ...projectOrganizationSummary(input.organization, context),
     description: input.description,
@@ -854,30 +862,39 @@ export function projectMembership(input: MembershipProjectionInput, context: Pro
   const detectedStartDate = isoDate(input.detectedStartDate, "membership detectedStartDate")
   const detectedEndDate = isoDate(input.detectedEndDate, "membership detectedEndDate")
   const lastObservedDate = isoDate(input.lastObservedDate, "membership lastObservedDate")
+
   if (effectiveStartDate !== null && effectiveEndDate !== null && effectiveEndDate < effectiveStartDate) {
     throw new CanonicalProjectionError("membership effectiveEndDate must not precede effectiveStartDate")
   }
+
   if (detectedStartDate !== null && detectedEndDate !== null && detectedEndDate < detectedStartDate) {
     throw new CanonicalProjectionError("membership detectedEndDate must not precede detectedStartDate")
   }
+
   if (detectedStartDate !== null && lastObservedDate !== null && lastObservedDate < detectedStartDate) {
     throw new CanonicalProjectionError("membership lastObservedDate must not precede detectedStartDate")
   }
+
   if (detectedEndDate !== null && lastObservedDate !== null && lastObservedDate > detectedEndDate) {
     throw new CanonicalProjectionError("membership lastObservedDate must not follow detectedEndDate")
   }
+
   if (input.endedReason !== null && !isOrganizationMembershipEndReason(input.endedReason)) {
     throw new CanonicalProjectionError("membership endedReason is not canonical")
   }
+
   if (input.endedReason === "roster_removal_detected" && detectedEndDate === null) {
     throw new CanonicalProjectionError("roster removal requires membership detectedEndDate")
   }
+
   if (input.endedReason === "congress_ended" && (input.legislativeSessionId === null || detectedEndDate !== null)) {
     throw new CanonicalProjectionError("Congress end requires a session and no membership detectedEndDate")
   }
+
   if (input.isCurrent && input.endedReason !== null) {
     throw new CanonicalProjectionError("current membership must not have an endedReason")
   }
+
   if (
     input.endedReason === "historical_at_first_observation" &&
     (input.legislativeSessionId === null ||
@@ -887,6 +904,7 @@ export function projectMembership(input: MembershipProjectionInput, context: Pro
   ) {
     throw new CanonicalProjectionError("historical first observation requires a session and unknown detected dates")
   }
+
   return {
     ...canonical(
       input.id,
@@ -918,9 +936,11 @@ export function projectMeetingSummary(
 ): MeetingSummary {
   const startsAt = isoTimestamp(input.startsAt, "meeting startsAt")
   const endsAt = isoTimestamp(input.endsAt, "meeting endsAt")
+
   if (startsAt !== null && endsAt !== null && endsAt < startsAt) {
     throw new CanonicalProjectionError("meeting endsAt must not precede startsAt")
   }
+
   return {
     ...canonical(input.id, `/api/meetings/${segment(input.id)}`, context),
     type: "meeting",
@@ -945,6 +965,7 @@ export function projectMeetingDetail(input: MeetingDetailProjectionInput, contex
   input.participants.forEach((participant) => validateMeetingParticipant(participant))
   input.agenda.forEach((item) => validateAgendaItem(item))
   input.documents.forEach((document) => validateEventDocument(document))
+
   return {
     ...projectMeetingSummary(input.meeting, context),
     organizations: input.organizations.map((organization) => structuredClone(organization)),
@@ -966,9 +987,11 @@ export function projectMeetingParticipant(
   if (input.person !== null) {
     validatePersonSummary(input.person)
   }
+
   if (input.organization !== null) {
     validateOrganizationSummary(input.organization)
   }
+
   return {
     ...canonical(input.id, `/api/meetings/${segment(input.meetingId)}/participants/${segment(input.id)}`, context),
     type: "meeting-participant",
@@ -1049,6 +1072,7 @@ export function projectBillDetail(input: BillDetailProjectionInput, context: Pro
   input.amendments.forEach(validateAmendmentSummary)
   input.latestActions.forEach(validateBillAction)
   input.voteSummaries.forEach(validateVoteSummary)
+
   return {
     ...projectBillSummary(input.bill, context),
     abstract: input.abstract,
@@ -1071,6 +1095,7 @@ export function projectBillAction(input: BillActionProjectionInput, context: Pro
   if (input.organization !== null) {
     validateOrganizationSummary(input.organization)
   }
+
   return {
     ...canonical(input.id, `/api/bills/${segment(input.billId)}/timeline#action-${segment(input.id)}`, context),
     type: "bill-action",
@@ -1109,6 +1134,7 @@ export function projectAmendmentDetail(
   input.sponsors.forEach(validateSponsor)
   input.actions.forEach(validateAmendmentAction)
   input.documents.forEach(validateDocumentSummary)
+
   return {
     ...projectAmendmentSummary(input.amendment, context),
     description: input.description,
@@ -1136,6 +1162,7 @@ export function projectVoteSummary(input: VoteSummaryProjectionInput, context: P
 
 export function projectVoteDetail(input: VoteDetailProjectionInput, context: ProjectionContext): VoteDetail {
   input.positions.forEach(validateVotePosition)
+
   return {
     ...projectVoteSummary(input.vote, context),
     positions: input.positions.map((position) => structuredClone(position)),
@@ -1186,12 +1213,15 @@ export function projectDocumentSection(
   const endOffset = nonnegativeInteger(input.endOffset, "document section endOffset")
   const pageStart = nullableNonnegativeInteger(input.pageStart, "document section pageStart")
   const pageEnd = nullableNonnegativeInteger(input.pageEnd, "document section pageEnd")
+
   if (endOffset < startOffset) {
     throw new CanonicalProjectionError("document section endOffset must not precede startOffset")
   }
+
   if (pageStart !== null && pageEnd !== null && pageEnd < pageStart) {
     throw new CanonicalProjectionError("document section pageEnd must not precede pageStart")
   }
+
   return {
     ...canonical(input.id, `/api/documents/${segment(input.documentId)}/sections/${segment(input.id)}`, context),
     type: "document-section",
@@ -1251,12 +1281,15 @@ export function projectSupportingMaterialSection(
 ): SupportingMaterialSection {
   const pageStart = nullablePositiveInteger(input.pageStart, "supporting material section pageStart")
   const pageEnd = nullablePositiveInteger(input.pageEnd, "supporting material section pageEnd")
+
   if ((pageStart === null) !== (pageEnd === null)) {
     throw new CanonicalProjectionError("supporting material section pages must both be null or both be present")
   }
+
   if (pageStart !== null && pageEnd !== null && pageEnd < pageStart) {
     throw new CanonicalProjectionError("supporting material section pageEnd must not precede pageStart")
   }
+
   return {
     ...canonical(
       input.id,
@@ -1314,6 +1347,7 @@ function projectSource(input: ProjectionSourceInput): SourceReference {
 
 function projectSources(inputs: readonly [ProjectionSourceInput, ...ProjectionSourceInput[]]): SourceReferences {
   const [first, ...rest] = inputs
+
   return [projectSource(first), ...rest.map(projectSource)]
 }
 
@@ -1342,9 +1376,11 @@ function validateCanonicalRecord(input: CanonicalFields, label: string): void {
   required(input.id, `${label} id`)
   absoluteUrl(input.canonicalUrl, `${label} canonicalUrl`)
   requiredIsoTimestamp(input.updatedAt, `${label} updatedAt`)
+
   if (!Array.isArray(input.sources) || input.sources.length === 0) {
     throw new CanonicalProjectionError(`${label} sources must be non-empty`)
   }
+
   input.sources.forEach((source) => projectSource(source))
 }
 
@@ -1375,9 +1411,11 @@ function validateBillSummary(input: BillSummary): void {
   required(input.sessionId, "bill sessionId")
   required(input.identifier, "bill identifier")
   required(input.title, "bill title")
+
   if (input.status !== null) {
     required(input.status, "bill status")
   }
+
   isoDate(input.introducedDate, "bill introducedDate")
   isoTimestamp(input.latestActionAt, "bill latestActionAt")
 }
@@ -1406,6 +1444,7 @@ function validateBillAction(input: BillAction): void {
   requiredIsoDate(input.date, "bill action date")
   isoTimestamp(input.occurredAt, "bill action occurredAt")
   nonnegativeInteger(input.sequence, "bill action sequence")
+
   if (input.organization !== null) {
     validateOrganizationSummary(input.organization)
   }
@@ -1432,6 +1471,7 @@ function validateVotePosition(input: VotePosition): void {
   validateCanonicalRecord(input, "vote position")
   required(input.voteId, "vote position voteId")
   required(input.sourceName, "vote position sourceName")
+
   if (input.person !== null) {
     validatePersonSummary(input.person)
   }
@@ -1439,20 +1479,25 @@ function validateVotePosition(input: VotePosition): void {
 
 function validateSponsor(input: Sponsor): void {
   required(input.sourceName, "sponsor sourceName")
+
   if (input.person !== null) {
     validatePersonSummary(input.person)
   }
+
   if (!Array.isArray(input.sources) || input.sources.length === 0) {
     throw new CanonicalProjectionError("sponsor sources must be non-empty")
   }
+
   input.sources.forEach((source) => projectSource(source))
 }
 
 function validateBillRelation(input: BillRelation): void {
   validateBillSummary(input.relatedBill)
+
   if (!Array.isArray(input.sources) || input.sources.length === 0) {
     throw new CanonicalProjectionError("bill relation sources must be non-empty")
   }
+
   input.sources.forEach((source) => projectSource(source))
 }
 
@@ -1467,14 +1512,17 @@ function validateMembership(input: Membership): void {
   validatePersonSummary(input.person)
   validateOrganizationSummary(input.organization)
   required(input.role, "membership role")
+
   if (input.legislativeSessionId !== null) {
     required(input.legislativeSessionId, "membership legislativeSessionId")
   }
+
   isoDate(input.effectiveStartDate, "membership effectiveStartDate")
   isoDate(input.effectiveEndDate, "membership effectiveEndDate")
   isoDate(input.detectedStartDate, "membership detectedStartDate")
   isoDate(input.detectedEndDate, "membership detectedEndDate")
   isoDate(input.lastObservedDate, "membership lastObservedDate")
+
   if (input.endedReason !== null && !isOrganizationMembershipEndReason(input.endedReason)) {
     throw new CanonicalProjectionError("membership endedReason is not canonical")
   }
@@ -1484,9 +1532,11 @@ function validateMeetingParticipant(input: MeetingParticipant): void {
   validateCanonicalRecord(input, "meeting participant")
   required(input.meetingId, "meeting participant meetingId")
   required(input.name, "meeting participant name")
+
   if (input.person !== null) {
     validatePersonSummary(input.person)
   }
+
   if (input.organization !== null) {
     validateOrganizationSummary(input.organization)
   }
@@ -1511,9 +1561,11 @@ function pageInfo(input: ChildCollectionPageInfo, label: string): ChildCollectio
   if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100) {
     throw new CanonicalProjectionError(`${label} limit must be an integer between 1 and 100`)
   }
+
   if (input.nextCursor !== null && input.nextCursor.length === 0) {
     throw new CanonicalProjectionError(`${label} nextCursor must be null or non-empty`)
   }
+
   return {
     limit: input.limit,
     nextCursor: input.nextCursor,
@@ -1534,6 +1586,7 @@ function required(value: string, label: string): string {
   if (value.trim().length === 0) {
     throw new CanonicalProjectionError(`${label} is required`)
   }
+
   return value
 }
 
@@ -1541,6 +1594,7 @@ function nonnegativeInteger(value: number, label: string): number {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new CanonicalProjectionError(`${label} must be a nonnegative safe integer`)
   }
+
   return value
 }
 
@@ -1552,9 +1606,11 @@ function nullablePositiveInteger(value: number | null, label: string): number | 
   if (value === null) {
     return null
   }
+
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new CanonicalProjectionError(`${label} must be a positive safe integer`)
   }
+
   return value
 }
 
@@ -1565,11 +1621,14 @@ function isoDate(value: DateValue | null, label: string): string | null {
 function requiredIsoDate(value: DateValue, label: string): string {
   if (value instanceof Date) {
     assertValidDate(value, label)
+
     return value.toISOString().slice(0, 10)
   }
+
   if (!isIsoDate(value)) {
     throw new CanonicalProjectionError(`${label} must be an ISO date`)
   }
+
   return value
 }
 
@@ -1577,14 +1636,18 @@ export function isIsoDate(value: unknown): value is string {
   if (typeof value !== "string") {
     return false
   }
+
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+
   if (match === null) {
     return false
   }
+
   const year = Number(match[1])
   const month = Number(match[2])
   const day = Number(match[3])
   const date = new Date(Date.UTC(year, month - 1, day))
+
   if (
     date.getUTCFullYear() !== year ||
     date.getUTCMonth() !== month - 1 ||
@@ -1593,6 +1656,7 @@ export function isIsoDate(value: unknown): value is string {
   ) {
     return false
   }
+
   return true
 }
 
@@ -1604,38 +1668,49 @@ export function isRfc3339Timestamp(value: unknown): value is string {
   if (typeof value !== "string") {
     return false
   }
+
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-](\d{2}):(\d{2}))$/.exec(value)
+
   if (match === null) {
     return false
   }
+
   const year = Number(match[1])
   const month = Number(match[2])
   const day = Number(match[3])
   const calendar = new Date(Date.UTC(year, month - 1, day))
+
   if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) {
     return false
   }
+
   const hour = Number(match[4])
   const minute = Number(match[5])
   const second = Number(match[6])
   const offsetHour = match[8] === undefined ? 0 : Number(match[8])
   const offsetMinute = match[9] === undefined ? 0 : Number(match[9])
+
   if (hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) {
     return false
   }
+
   return !Number.isNaN(new Date(value).valueOf())
 }
 
 function requiredIsoTimestamp(value: DateValue, label: string): string {
   if (value instanceof Date) {
     assertValidDate(value, label)
+
     return value.toISOString()
   }
+
   if (!isRfc3339Timestamp(value)) {
     throw new CanonicalProjectionError(`${label} must be an RFC 3339 timestamp with an explicit timezone`)
   }
+
   const date = new Date(value)
   assertValidDate(date, label)
+
   return date.toISOString()
 }
 
@@ -1643,15 +1718,19 @@ function boundedSnapshot(input: Record<string, unknown> | null, label: string): 
   if (input === null) {
     return null
   }
+
   let serialized: string
+
   try {
     serialized = JSON.stringify(input)
   } catch {
     throw new CanonicalProjectionError(`${label} must be serializable JSON`)
   }
+
   if (new TextEncoder().encode(serialized).byteLength > 64 * 1024) {
     throw new CanonicalProjectionError(`${label} must not exceed 64 KiB of UTF-8 JSON`)
   }
+
   return structuredClone(input)
 }
 
@@ -1668,6 +1747,7 @@ function absoluteUrl(value: string, label: string): string {
     if (error instanceof CanonicalProjectionError) {
       throw error
     }
+
     throw new CanonicalProjectionError(`${label} must be an absolute URL`)
   }
 }
@@ -1679,6 +1759,7 @@ function optionalAbsoluteUrl(value: string | null, label: string): string | null
 function normalizeBaseUrl(value: string): string {
   const url = new URL(absoluteUrl(value, "API base URL"))
   url.pathname = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`
+
   return url.toString()
 }
 

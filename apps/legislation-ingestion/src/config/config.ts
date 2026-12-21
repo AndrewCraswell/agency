@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 const optionalSecret = z.string().trim().min(1).optional()
+
 const configSchema = z
   .object({
     backfill: z.object({
@@ -49,6 +50,7 @@ const configSchema = z
       endpoint: z.url({ protocol: /^https$/ }).optional(),
       maximumAttempts: z.preprocess((value) => {
         const parsed = Number(value)
+
         return Number.isFinite(parsed) ? Math.min(parsed, 5) : value
       }, z.number().int().min(1).max(5))
     })
@@ -61,6 +63,7 @@ const configSchema = z
         path: ["ingestion", "federalStartCongress"]
       })
     }
+
     if (
       (config.observability.langfusePublicKey === undefined) !==
       (config.observability.langfuseSecretKey === undefined)
@@ -138,6 +141,10 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Legisl
       maximumAttempts: environment.OCR_MAXIMUM_ATTEMPTS ?? "5"
     }
   })
-  if (!result.success) throw new ConfigurationError(result.error)
+
+  if (!result.success) {
+    throw new ConfigurationError(result.error)
+  }
+
   return result.data
 }

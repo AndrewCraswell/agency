@@ -9,12 +9,15 @@ import { buildLegalPassages } from "./passages.js"
 import { legalTableLayout, legalTableRowCells, legalTableRows } from "./table-passages.js"
 
 const tokenizer = { id: "fixture-codepoints", count: (text: string) => [...text].length }
+
 function fixture(rows: number) {
   const text =
     "Items & values\nItemValue\n" +
     Array.from({ length: rows }, (_, index) => `Item ${index}\tValue ${index}`).join("\n")
+
   const xml = `<GPOTABLE><HD>Items &amp; values</HD><BOXHD><CHED>Item</CHED><CHED>Value</CHED></BOXHD>${Array.from({ length: rows }, (_, index) => `<ROW><ENT>Item ${index}</ENT><ENT>Value ${index}</ENT></ROW>`).join("")}</GPOTABLE>`
   const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "GPOTABLE", text, xml }]
+
   return {
     text,
     xml,
@@ -32,6 +35,7 @@ describe("regulatory table passages", () => {
       const { block } = z
         .object({ block: z.object({ text: z.string(), xml: z.string() }) })
         .parse(JSON.parse(await readFile(new URL("./fixtures/ecfr-dotted-ditto.json", import.meta.url), "utf8")))
+
       const layout = legalTableRows(block)
       const repeated = layout.rows[1]
       invariant(repeated, "repeated_row_required")
@@ -41,14 +45,17 @@ describe("regulatory table passages", () => {
         "10 years."
       ])
       const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...block }]
+
       const projection = buildLegalTextProjection({
         versionId: digest(block.xml),
         body: block.text,
         blocks: sourceBlocks
       })
+
       for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
         const counter = await embeddingTokenizer(model)
         const maximumTokens = counter.count("US\n\n" + block.text) - 1
+
         const prepared = buildLegalPassages({
           projection,
           sourceBlocks,
@@ -57,6 +64,7 @@ describe("regulatory table passages", () => {
           targetTokens: maximumTokens,
           maximumTokens
         })
+
         expect(prepared.passages.length).toBeGreaterThan(1)
         expect(prepared.passages.map((p) => p.text).join("")).toBe(block.text)
         const passage = prepared.passages.find((p) => p.text.includes("5580"))
@@ -94,10 +102,13 @@ describe("regulatory table passages", () => {
           text: `A\tValue\nB\t${marker}\nC\tDo.`,
           xml: `<${table}><${row}><${cell}>A</${cell}><${cell}>Value</${cell}></${row}><${row}><${cell}>B</${cell}><${cell}>${marker}</${cell}></${row}><${row}><${cell}>C</${cell}><${cell}>Do.</${cell}></${row}></${table}>`
         }
+
         const layout = legalTableRows(input)
+
         for (const repeated of layout.rows.slice(1)) {
           expect(repeated.context.map((span) => input.text.slice(span.start, span.end))).toEqual(["Value"])
         }
+
         expect(legalTableRowCells(input, 8).cells.map((span) => input.text.slice(span.start, span.end))).toEqual([
           "B",
           marker
@@ -130,6 +141,7 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/ecfr-full-width-ditto-group.json", import.meta.url), "utf8"))
       )
+
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "table_fixture_required")
     const layout = legalTableRows(table)
@@ -137,13 +149,16 @@ describe("regulatory table passages", () => {
     invariant(calcium, "calcium_fixture_required")
     expect(calcium.context.map((span) => table.text.slice(span.start, span.end))).toEqual(["Minerals", "Milligrams"])
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...fixture.block }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: fixture.block.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const counter = await embeddingTokenizer(model)
+
       const prepared = buildLegalPassages({
         sourceBlocks,
         projection,
@@ -152,6 +167,7 @@ describe("regulatory table passages", () => {
         targetTokens: 120,
         maximumTokens: 180
       })
+
       expect(prepared.passages.map((passage) => passage.text).join("")).toBe(fixture.block.text)
       const passage = prepared.passages.find((passage) => passage.text.includes("Calcium\n"))
       invariant(passage, "calcium_passage_required")
@@ -176,6 +192,7 @@ describe("regulatory table passages", () => {
       },
       { text: "X\tDo.", xml: "<TABLE><TR><TD>X</TD><TD>Do.</TD></TR></TABLE>" }
     ]
+
     for (const input of cases) {
       expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
     }
@@ -192,26 +209,31 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-final-tables.json", import.meta.url), "utf8")))
+
     const entry = retained.fixtures.find((item) => item.nativeId.includes("Schedule III"))
     invariant(entry, "seaway_fixture_required")
     expect(digest(entry.block.xml)).toBe(entry.blockXmlHash)
     const table = legalTableLayout(entry.block)[0]
     invariant(table, "seaway_table_required")
     const rows = legalTableRows(table)
+
     const departure = rows.rows.find((row) =>
       table.text.slice(row.start, row.end).startsWith("(i) Before getting under way")
     )
+
     invariant(departure, "seaway_departure_required")
     const context = departure.context.map((span) => table.text.slice(span.start, span.end))
     expect(context).toContain("upbound vessels")
     expect(context).toContain("(b) Vessels in Montreal Harbor, dock, berth or anchorage:")
     expect(context).toContain("Seaway Beauharnois, channel 14")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...entry.block }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: entry.block.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const counter = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer: counter })
@@ -225,6 +247,7 @@ describe("regulatory table passages", () => {
         prepared
       )
     }
+
     const radio = retained.fixtures.find((item) => item.nativeId === "cfr:47:section:90.35")
     invariant(radio, "radio_fixture_required")
     const radioTable = legalTableLayout(radio.block)[0]
@@ -242,6 +265,7 @@ describe("regulatory table passages", () => {
       text: "A\tB\nCategory:\nChild\tDo.",
       xml: `<TABLE><TR><TD>A</TD><TD>B</TD></TR><TR><TD class="primary-indent-hanging-1">Category:</TD><TD/></TR><TR><TD class="${indent}">Child</TD><TD>Do.</TD></TR></TABLE>`
     }
+
     expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
   })
 
@@ -249,23 +273,30 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/centered-category-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const complete = legalTableLayout(fixture.block)[0]
     invariant(complete, "centered_category_table_required")
     const table = { text: complete.text, xml: complete.xml }
+
     const condition = legalTableRows(table).rows.find((item) =>
       table.text.slice(item.start, item.end).startsWith("(c) in rapidly")
     )
+
     invariant(condition, "condition_row_required")
     expect(condition.context.map((span) => table.text.slice(span.start, span.end)).join("\n")).toContain("(2) Diving.")
+
     const seaDuty = legalTableRows(table).rows.find((item) =>
       table.text.slice(item.start, item.end).startsWith("Participating in sea duty")
     )
+
     invariant(seaDuty, "sea_duty_row_required")
     expect(seaDuty.context.some((span) => span.label === "Column 3 ditto source")).toBe(true)
+
     const row = legalTableRows(table).rows.find((item) =>
       table.text.slice(item.start, item.end).startsWith("(1) Pressurechamber subject.")
     )
+
     invariant(row, "centered_category_row_required")
     expect(row.context.map((span) => table.text.slice(span.start, span.end))).toContain(
       "Exposure to Physiological Hazards:"
@@ -274,11 +305,13 @@ describe("regulatory table passages", () => {
       "First pay period beginning after March 16, 1973."
     )
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...table }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const counter = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer: counter })
@@ -303,6 +336,7 @@ describe("regulatory table passages", () => {
       text: `Duty\tDate\n${anchor}\tJanuary 1\n(a) first condition; or,\n${last}\nNext\tDo.`,
       xml: `<TABLE><TR><TH>Duty</TH><TH>Date</TH></TR><TR><TD>${anchor}</TD><TD>January 1</TD></TR><TR><TD>(a) first condition; or,</TD><TD/></TR><TR><TD>${last}</TD><TD/></TR><TR><TD>Next</TD><TD>Do.</TD></TR></TABLE>`
     }
+
     expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
   })
 
@@ -318,6 +352,7 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-continuation-tables.json", import.meta.url), "utf8")))
+
     const fixture = retained.fixtures.find((item) => item.nativeId === "cfr:40:section:81.324")
     invariant(fixture, "county_fixture_required")
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
@@ -333,11 +368,13 @@ describe("regulatory table passages", () => {
     invariant(dakota, "next_county_area_required")
     expect(dakota.context.map((span) => table.text.slice(span.start, span.end))).not.toContain("Carver County (part)")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -358,6 +395,7 @@ describe("regulatory table passages", () => {
       text: `${heading}\tDate\tType\nAnoka County\tNov. 29\tAttainment\n${county}\nMunicipality\tDo.\tAttainment`,
       xml: `<TABLE><THEAD><TR><TH>${heading}</TH><TH>Date</TH><TH>Type</TH></TR></THEAD><TR><TD>Anoka County</TD><TD>Nov. 29</TD><TD>Attainment</TD></TR><TR><TD>${county}</TD><TD/><TD/></TR><TR><TD>Municipality</TD><TD>Do.</TD><TD>Attainment</TD></TR></TABLE>`
     }
+
     expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
   })
 
@@ -373,6 +411,7 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-continuation-tables.json", import.meta.url), "utf8")))
+
     const fixture = retained.fixtures.find((item) => item.nativeId === "cfr:49:section:1039.11")
     invariant(fixture, "stcc_fixture_required")
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
@@ -386,11 +425,13 @@ describe("regulatory table passages", () => {
     )
     expect(exception.context.map((span) => table.text.slice(span.start, span.end))).toContain("6001-T, eff. 1-1-92")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -412,6 +453,7 @@ describe("regulatory table passages", () => {
       text: `${heading}\tSTCC tariff\tCommodity\n20\t6001-T\t${commodity}\n${code} Exception\n22\tDo.\tTextiles`,
       xml: `<TABLE><TR><TH>${heading}</TH><TH>STCC tariff</TH><TH>Commodity</TH></TR><TR><TD>20</TD><TD>6001-T</TD><TD>${commodity}</TD></TR><TR><TD/><TD/><TD>${code} Exception</TD></TR><TR><TD>22</TD><TD>Do.</TD><TD>Textiles</TD></TR></TABLE>`
     }
+
     expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
   })
 
@@ -427,6 +469,7 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-final-tables.json", import.meta.url), "utf8")))
+
     const fixture = fixtures.fixtures.find((item) => item.nativeId === "cfr:47:section:90.35")
     invariant(fixture, "frequency_fixture_required")
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
@@ -442,6 +485,7 @@ describe("regulatory table passages", () => {
         .filter((span) => span.label === "Column 2 ditto source")
         .map((span) => table.text.slice(span.start, span.end))
     ).toEqual(["Base or mobile."])
+
     for (const [before, after] of [
       ["Class of station(s)", "Other class"],
       ["153.560", "Unspecified"]
@@ -450,12 +494,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: table.text.replace(before, after), xml: table.xml.replace(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -480,12 +527,14 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-continuation-tables.json", import.meta.url), "utf8")))
+
     const fixture = fixtures.fixtures.find((item) => item.nativeId === "cfr:38:section:3.261")
     invariant(fixture, "income_fixture_required")
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "income_table_required")
     const rows = legalTableRows(table).rows
+
     for (const label of ["(4) Earned income of child-claimant", "Educational assistance (38 U.S.C. ch. 35)"]) {
       const row = rows.find((row) => table.text.slice(row.start, row.end).startsWith(label))
       invariant(row, "child_income_row_required")
@@ -493,6 +542,7 @@ describe("regulatory table passages", () => {
         false
       )
     }
+
     const property = rows.find((row) => table.text.slice(row.start, row.end).startsWith("Property\n"))
     invariant(property, "gift_property_row_required")
     expect(
@@ -503,6 +553,7 @@ describe("regulatory table passages", () => {
     expect(property.context.map((span) => table.text.slice(span.start, span.end))).toContain(
       "(5) Gifts, including contributions from adult members of family:"
     )
+
     for (const [before, after] of [
       ["Dependency (parents)", "Other benefit"],
       ["(4) Earned income of child-claimant", "(4) Unspecified income"]
@@ -511,12 +562,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: table.text.replace(before, after), xml: table.xml.replace(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -535,19 +589,24 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/restricted-pesticides-table.json", import.meta.url), "utf8"))
       )
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "pesticide_table_required")
     const zinc = table.xml.indexOf("Zinc Phosphide")
     invariant(zinc > 0, "zinc_boundary_required")
+
     const prefix = {
       text: table.text.slice(0, table.text.indexOf("Zinc Phosphide")).trimEnd(),
       xml: table.xml.slice(0, table.xml.lastIndexOf("<TR>", zinc)) + "</TBODY></TABLE>"
     }
+
     const rows = legalTableRows(prefix).rows
+
     const blank = rows.find((row) =>
       prefix.text.slice(row.start, row.end).startsWith("90 pct wettable powder formulation in water soluble bags")
     )
+
     const methyl = rows.find((row) => prefix.text.slice(row.start, row.end).startsWith("Methyl bromide"))
     invariant(blank && methyl, "pesticide_rows_required")
     expect(blank.context.some((span) => span.label === "Column 5 ditto source")).toBe(false)
@@ -556,6 +615,7 @@ describe("regulatory table passages", () => {
         .filter((span) => span.label === "Column 5 ditto source")
         .map((span) => prefix.text.slice(span.start, span.end))
     ).toEqual(["Other hazards-accident history."])
+
     for (const [before, after] of [
       ["Criteria influencing restriction", "Other criteria"],
       ["Unclassified", "Unknown classification"]
@@ -564,12 +624,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: prefix.text.replaceAll(before, after), xml: prefix.xml.replaceAll(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...prefix }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(prefix.xml),
       body: prefix.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -588,6 +651,7 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/restricted-pesticides-table.json", import.meta.url), "utf8"))
       )
+
     const original = JSON.stringify(fixture.block)
     const rows = legalTableRows(fixture.block).rows
     const rowStart = fixture.block.text.indexOf("All dry formulations 60% and greater")
@@ -610,6 +674,7 @@ describe("regulatory table passages", () => {
         .filter((span) => span.label === "Column 4 ditto source")
         .map((span) => fixture.block.text.slice(span.start, span.end))
     ).toEqual(["Restricted"])
+
     for (const [before, after] of [
       ["All dry formulations 60% and greater", "All dry formulations 61% and greater"],
       ["Zinc Phosphide", "Other ingredient"],
@@ -622,12 +687,15 @@ describe("regulatory table passages", () => {
         })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", ...fixture.block }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(fixture.block.xml),
       body: fixture.block.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -638,6 +706,7 @@ describe("regulatory table passages", () => {
         )
       ).toBe(true)
     }
+
     expect(JSON.stringify(fixture.block)).toBe(original)
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
   }, 30_000)
@@ -646,6 +715,7 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/food-ingredients-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "ingredients_table_required")
@@ -669,6 +739,7 @@ describe("regulatory table passages", () => {
         .filter((span) => ["Column 3 ditto source", "Column 4 ditto source"].includes(span.label))
         .map((span) => table.text.slice(span.start, span.end))
     ).toEqual(["To remove hair", "Hog carcasses"])
+
     for (const [before, after] of [
       ["Class of substance", "Other class"],
       ["Disodium guanylate", "Unspecified substance"],
@@ -678,12 +749,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: table.text.replaceAll(before, after), xml: table.xml.replaceAll(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -700,6 +774,7 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/olefin-polymers-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "polymer_table_required")
@@ -713,6 +788,7 @@ describe("regulatory table passages", () => {
         .filter((span) => span.label === "Column 5 ditto source")
         .map((span) => table.text.slice(span.start, span.end))
     ).toEqual(["30 pct at 25 °C"])
+
     for (const [before, after] of [
       ["Olefin polymers", "Other polymers"],
       ["Not less than 0.92", "Not less than 0.90"],
@@ -722,12 +798,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: table.text.replaceAll(before, after), xml: table.xml.replaceAll(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -744,6 +823,7 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/flavoring-substances-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "flavoring_table_required")
@@ -765,11 +845,13 @@ describe("regulatory table passages", () => {
       })
     ).toThrow("passage_table_unresolved_ditto")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -794,6 +876,7 @@ describe("regulatory table passages", () => {
         )
       })
       .parse(JSON.parse(await readFile(new URL("./fixtures/ditto-continuation-tables.json", import.meta.url), "utf8")))
+
     const fixture = fixtures.fixtures.find((item) => item.nativeId === "cfr:40:section:52.2723")
     invariant(fixture, "approval_fixture_required")
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
@@ -807,6 +890,7 @@ describe("regulatory table passages", () => {
     expect(approved.context.map((span) => table.text.slice(span.start, span.end))).toEqual(
       expect.arrayContaining(["PART III, VARIANCE", "1/22/97, 62 FR 3213"])
     )
+
     for (const [before, after] of [
       ["(Reserved)", "Unspecified"],
       ["EPA approval date", "Other date"]
@@ -816,12 +900,15 @@ describe("regulatory table passages", () => {
         legalTableRows({ text: table.text.replace(before, after), xml: table.xml.replace(before, after) })
       ).toThrow("passage_table_unresolved_ditto")
     }
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -840,6 +927,7 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/food-contact-material-table.json", import.meta.url), "utf8"))
       )
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "food_contact_table_required")
@@ -854,11 +942,13 @@ describe("regulatory table passages", () => {
       "For use as a colorant only."
     )
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -880,10 +970,12 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/food-contact-material-table.json", import.meta.url), "utf8"))
       )
+
     const table = legalTableLayout({
       text: fixture.block.text.replace(before, after),
       xml: fixture.block.xml.replace(before, after)
     })[0]
+
     invariant(table, "food_contact_table_required")
     expect(() => legalTableRows(table)).toThrow("passage_table_unresolved_ditto")
   })
@@ -892,6 +984,7 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/railroad-expense-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "expense_table_required")
@@ -906,11 +999,13 @@ describe("regulatory table passages", () => {
     expect(references(signals)).not.toContain("Bridges and buildings")
     expect(references(repairs).some((text) => text.startsWith("Repair and maintenance: Trucks"))).toBe(true)
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -931,10 +1026,12 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/railroad-expense-table.json", import.meta.url), "utf8")))
+
     const table = legalTableLayout({
       text: fixture.block.text.replace(before, after),
       xml: fixture.block.xml.replace(before, after)
     })[0]
+
     invariant(table, "expense_table_required")
     expect(() => legalTableRows(table)).toThrow("passage_table_unresolved_ditto")
   })
@@ -945,32 +1042,39 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/chemical-substance-group-table.json", import.meta.url), "utf8"))
       )
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "chemical_table_required")
     const rows = legalTableRows(table).rows
+
     const resin = rows.find((row) =>
       table.text.slice(row.start, row.end).startsWith("(i) 1-Propene, 1,1,2,3,3,3-hexafluoro-")
     )
+
     invariant(resin, "chemical_group_member_required")
     const context = resin.context.map((span) => table.text.slice(span.start, span.end).trim())
     expect(context).toEqual(
       expect.arrayContaining(["Fluoropolymer composite substance:", "Environmental effects.", "July 8, 2005."])
     )
     expect(context.some((value) => value.startsWith("(2) For Dry Melt Fluoropolymer Resin"))).toBe(true)
+
     const later = rows.find((row) =>
       table.text.slice(row.start, row.end).startsWith("(i) Perfluoroalkylethyl acrylate")
     )
+
     invariant(later, "next_chemical_group_required")
     expect(
       later.context.some((span) => table.text.slice(span.start, span.end).includes("Dry Melt Fluoropolymer Resin"))
     ).toBe(false)
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -993,10 +1097,12 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/chemical-substance-group-table.json", import.meta.url), "utf8"))
       )
+
     const table = legalTableLayout({
       text: fixture.block.text.replace(before, after),
       xml: fixture.block.xml.replace(before, after)
     })[0]
+
     invariant(table, "chemical_table_required")
     expect(() => legalTableRows(table)).toThrow("passage_table_unresolved_ditto")
   })
@@ -1005,6 +1111,7 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ blockXmlHash: z.string(), block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/tribal-trust-period-table.json", import.meta.url), "utf8")))
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "reservation_table_required")
@@ -1013,17 +1120,21 @@ describe("regulatory table passages", () => {
     const closing = rows.find((row) => table.text.slice(row.start, row.end).includes("All of above Mission Bands"))
     const following = rows.find((row) => table.text.slice(row.start, row.end).includes("Morongo"))
     invariant(augustine && closing && following, "reservation_group_rows_required")
+
     const references = (row: typeof augustine) =>
       row.context.map((span) => table.text.slice(span.start, span.end).trim())
+
     expect(references(augustine)).toEqual(expect.arrayContaining(["Mission Bands:", "California", "10 years."]))
     expect(references(closing)).toContain("Mission Bands:")
     expect(references(following)).not.toContain("Mission Bands:")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -1045,11 +1156,14 @@ describe("regulatory table passages", () => {
     const fixture = z
       .object({ block: z.object({ text: z.string(), xml: z.string() }) })
       .parse(JSON.parse(await readFile(new URL("./fixtures/tribal-trust-period-table.json", import.meta.url), "utf8")))
+
     const block = { text: fixture.block.text.replace(before, after), xml: fixture.block.xml.replace(before, after) }
+
     // The empty-cell variant also removes the text line to match publisher rendering.
     if (after === "") {
       block.text = block.text.replace("\n\n", "\n")
     }
+
     const table = legalTableLayout(block)[0]
     invariant(table, "reservation_table_required")
     expect(() => legalTableRows(table)).toThrow("passage_table_unresolved_ditto")
@@ -1061,13 +1175,16 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/partial-county-boundary-table.json", import.meta.url), "utf8"))
       )
+
     expect(digest(fixture.block.xml)).toBe(fixture.blockXmlHash)
     const table = legalTableLayout(fixture.block)[0]
     invariant(table, "county_boundary_table_required")
     const rows = legalTableRows(table).rows
+
     const boundary = rows.find((row) =>
       table.text.slice(row.start, row.end).startsWith("That portion of the county that lies south and west")
     )
+
     invariant(boundary, "county_boundary_row_required")
     expect(boundary.context.map((span) => table.text.slice(span.start, span.end)).join("\n")).toContain(
       "Solano County (part)"
@@ -1081,11 +1198,13 @@ describe("regulatory table passages", () => {
     )
     expect(table.text.slice(classification.start, classification.end)).toContain("104(b)(2).")
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text: table.text, xml: table.xml }]
+
     const projection = buildLegalTextProjection({
       versionId: digest(table.xml),
       body: table.text,
       blocks: sourceBlocks
     })
+
     for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
       const tokenizer = await embeddingTokenizer(model)
       const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer })
@@ -1105,6 +1224,7 @@ describe("regulatory table passages", () => {
         text: "Designated area\tDate\tType\nSolano County (part)\t1998\tAttainment\nThat portion west of the line.\nSonoma County\tDo.\tDo.",
         xml: `<TABLE><THEAD><TR><TH>Designated area</TH><TH>Date</TH><TH>Type</TH></TR></THEAD><TR><TD class="primary-indent-hanging-1">Solano County (part)</TD><TD>1998</TD><TD>Attainment</TD></TR><TR><TD class="${indent}">That portion west of the line.</TD><TD/><TD/></TR><TR><TD>Sonoma County</TD><TD>Do.</TD><TD>Do.</TD></TR></TABLE>`
       }
+
       expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
     }
   )
@@ -1114,6 +1234,7 @@ describe("regulatory table passages", () => {
       text: `A\tB\nCategory:\nChild\tDo.`,
       xml: `<TABLE><TR><TD>A</TD><TD>B</TD></TR><TR><TD class="center">Category:</TD><TD/></TR><TR><TD class="${child}">Child</TD><TD>Do.</TD></TR></TABLE>`
     }
+
     expect(() => legalTableRows(input)).toThrow("passage_table_unresolved_ditto")
   })
 
@@ -1121,12 +1242,15 @@ describe("regulatory table passages", () => {
     const fixtures = z
       .array(z.object({ shape: z.string(), block: z.object({ text: z.string(), xml: z.string(), tag: z.string() }) }))
       .parse(JSON.parse(await readFile(new URL("./fixtures/publisher-empty-table-rows.json", import.meta.url), "utf8")))
+
     expect(fixtures).toHaveLength(4)
     const caption = fixtures.find(({ shape }) => shape === "html_caption_only")
     invariant(caption, "caption_fixture_required")
     expect(() => legalTableLayout(caption.block).map(legalTableRows)).toThrow("passage_table_data_rows_required")
+
     for (const { block: input } of fixtures.filter(({ shape }) => shape !== "html_caption_only")) {
       const tables = legalTableLayout(input)
+
       for (const table of tables) {
         const layout = legalTableRows(table)
         expect(
@@ -1134,12 +1258,15 @@ describe("regulatory table passages", () => {
             layout.rows.map((row) => table.text.slice(row.start, row.end)).join("")
         ).toBe(table.text)
       }
+
       const sourceBlocks = [{ ordinal: 0, kind: "table", ...input }]
+
       const projection = buildLegalTextProjection({
         versionId: digest(input.xml),
         body: input.text,
         blocks: sourceBlocks
       })
+
       for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
         const counter = await embeddingTokenizer(model)
         const prepared = buildLegalPassages({ sourceBlocks, projection, context: "Federal code", tokenizer: counter })
@@ -1156,7 +1283,9 @@ describe("regulatory table passages", () => {
       .parse(
         JSON.parse(await readFile(new URL("./fixtures/fr-2000-01-18-ruling-tables.json", import.meta.url), "utf8"))
       )
+
     expect(fixtures.map((row) => row.rulingRows)).toEqual([1, 1, 3])
+
     for (const input of fixtures) {
       const layout = legalTableRows(input)
       expect(
@@ -1164,19 +1293,23 @@ describe("regulatory table passages", () => {
           layout.rows.map((row) => input.text.slice(row.start, row.end)).join("")
       ).toBe(input.text)
       const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "GPOTABLE", text: input.text, xml: input.xml }]
+
       const projection = buildLegalTextProjection({
         versionId: digest(input.xml),
         body: input.text,
         blocks: sourceBlocks
       })
+
       for (const model of ["openai/text-embedding-3-small", "voyageai/voyage-4"] as const) {
         const counter = await embeddingTokenizer(model)
+
         const prepared = buildLegalPassages({
           sourceBlocks,
           projection,
           context: "Federal Register",
           tokenizer: counter
         })
+
         expect(prepared.passages.map((row) => row.text).join("")).toBe(input.text)
         expect(
           prepared.passages.every((row) => row.tokenCount === counter.count(row.inputText) && row.tokenCount <= 1200)
@@ -1189,6 +1322,7 @@ describe("regulatory table passages", () => {
       text: "A\tValue",
       xml: '<GPOTABLE><ROW RUL="s"/><ROW><ENT>A</ENT><ENT>Value</ENT></ROW><ROW RUL="s"/></GPOTABLE>'
     }
+
     expect(legalTableRows(input).rows).toEqual([{ start: 0, end: 7, context: [] }])
     expect(legalTableRowCells(input, 0)).toEqual({
       cells: [
@@ -1221,6 +1355,7 @@ describe("regulatory table passages", () => {
         text: "Group\nA\tValue",
         xml: `<TABLE><TR><TD colspan="2">Group</TD></TR>${empty}<TR><TD>A</TD><TD>Value</TD></TR></TABLE>`
       }
+
       expect(legalTableRows(input).rows[1]?.context).toEqual([])
       expect(legalTableRowCells(input, 6).group).toBeUndefined()
       expect(() =>
@@ -1236,6 +1371,7 @@ describe("regulatory table passages", () => {
       text: "Label\nA\tValue",
       xml: "<TABLE><TR><TH>Label</TH></TR><TR><TH/></TR><TR><TD>A</TD><TD>Value</TD></TR></TABLE>"
     }
+
     expect(legalTableRowCells(input, 6).cells).toEqual([
       { column: 1, start: 6, end: 7 },
       { column: 2, start: 8, end: 13 }
@@ -1254,10 +1390,12 @@ describe("regulatory table passages", () => {
         xml: '<GPOTABLE><ROW><ENT>Alpha</ENT><ENT>1</ENT></ROW><ROW RUL="s"/><ROW><ENT>Do</ENT><ENT>2</ENT></ROW></GPOTABLE>'
       })
     ).toThrow("passage_table_unresolved_ditto")
+
     const input = {
       text: "Group\nA\tValue",
       xml: '<GPOTABLE><ROW><ENT COLSPAN="2">Group</ENT></ROW><ROW RUL="s"/><ROW><ENT>A</ENT><ENT>Value</ENT></ROW></GPOTABLE>'
     }
+
     expect(legalTableRows(input).rows[1]?.context).toEqual([])
     expect(legalTableRowCells(input, 6).group).toBeUndefined()
   })
@@ -1266,6 +1404,7 @@ describe("regulatory table passages", () => {
     const result = buildLegalPassages({ ...input, context: "US", tokenizer, targetTokens: 60, maximumTokens: 80 })
     expect(result.passages.length).toBeGreaterThan(1)
     expect(result.passages.map((passage) => passage.text).join("")).toBe(input.text)
+
     for (const passage of result.passages) {
       const header = passage.contextSpans.map((span) => input.text.slice(span.start, span.end)).join("")
       expect(passage.inputText).toBe("US\n\n" + header + passage.text)
@@ -1280,6 +1419,7 @@ describe("regulatory table passages", () => {
           .every((line) => /^Item \d+\tValue \d+$/.test(line))
       ).toBe(true)
     }
+
     expect(result.passages[0]?.contextSpans).toEqual([])
     expect(result.passages[1]?.contextSpans.length).toBeGreaterThan(0)
   })
@@ -1292,6 +1432,7 @@ describe("regulatory table passages", () => {
       const counter = await embeddingTokenizer(model)
       const result = buildLegalPassages({ ...input, context: "United States / CFR", tokenizer: counter })
       expect(result.passages.map((passage) => passage.text).join("")).toBe(input.text)
+
       for (const passage of result.passages) {
         expect(passage.tokenCount).toBe(counter.count(passage.inputText))
         expect(passage.tokenCount).toBeLessThanOrEqual(1200)
@@ -1303,6 +1444,7 @@ describe("regulatory table passages", () => {
   it("retains multiline cells, explicit HTML headers and trailing footnotes", () => {
     const xml =
       "<TABLE><THEAD><TR><TH>Name</TH><TH>Value</TH></TR></THEAD><TBODY><TR><TD><P>First</P><P>Second</P></TD><TD>1</TD></TR><TR><TD>Next</TD><TD>2</TD></TR></TBODY><P>Note.</P></TABLE>"
+
     const text = "Name\tValue\nFirst\nSecond\n1\nNext\t2\nNote."
     const result = legalTableRows({ xml, text })
     expect(text.slice(result.header.start, result.header.end)).toBe("Name\tValue\n")
@@ -1314,6 +1456,7 @@ describe("regulatory table passages", () => {
       xml: "<TABLE><TR><TH>A</TH><TH>B</TH></TR><TR><TD>A</TD><TD>B</TD></TR></TABLE>",
       text: "A\tB\nA\tB"
     })
+
     expect(result.header.end).toBe(4)
     expect(result.rows).toEqual([{ start: 4, end: 7, context: [] }])
   })
@@ -1349,6 +1492,7 @@ describe("regulatory table passages", () => {
     const sourceBlocks = [{ ordinal: 0, tag: "EXTRACT", kind: "table", text, xml }]
     const projection = buildLegalTextProjection({ versionId: "appendix", body: text, blocks: sourceBlocks })
     expect(legalTableLayout({ text, xml })).toHaveLength(2)
+
     const result = buildLegalPassages({
       projection,
       sourceBlocks,
@@ -1357,7 +1501,9 @@ describe("regulatory table passages", () => {
       targetTokens: 60,
       maximumTokens: 80
     })
+
     expect(result.passages.map((p) => p.text).join("")).toBe(text)
+
     for (const passage of result.passages) {
       const header = passage.contextSpans.map((s) => text.slice(s.start, s.end)).join("")
       expect(header).not.toContain("prose")
@@ -1368,6 +1514,7 @@ describe("regulatory table passages", () => {
   it("repeats complete multilevel headers while allowing neutral row-span attributes", () => {
     const xml =
       '<TABLE><THEAD><TR><TH rowspan="2">Item</TH><TH>Group</TH></TR><TR><TH>Value</TH></TR></THEAD><TBODY><TR><TD rowspan="1">A</TD><TD>1</TD></TR><TR><TD>B</TD><TD>2</TD></TR></TBODY></TABLE>'
+
     const text = "Item\tGroup\nValue\nA\t1\nB\t2"
     const result = legalTableRows({ xml, text })
     expect(text.slice(result.header.start, result.header.end)).toBe("Item\tGroup\nValue\n")
@@ -1376,11 +1523,13 @@ describe("regulatory table passages", () => {
 
   it("enforces the transport character cap independently of token counts", () => {
     const input = fixture(1500)
+
     const result = buildLegalPassages({
       ...input,
       context: "US",
       tokenizer: { id: "fixture-low-token-count", count: () => 1 }
     })
+
     expect(result.passages.length).toBeGreaterThan(1)
     expect(result.passages.map((p) => p.text).join("")).toBe(input.text)
     expect(result.passages.every((p) => p.inputText.length <= 16000)).toBe(true)
@@ -1397,6 +1546,7 @@ describe("regulatory table passages", () => {
     const xml = `<TABLE><THEAD><TR><TH>First</TH><TH>Second</TH><TH>Third</TH></TR></THEAD><TBODY><TR>${values.map((v) => `<TD>${v}</TD>`).join("")}</TR><TR><TD>Next</TD><TD>Date</TD><TD>Value</TD></TR></TBODY></TABLE>`
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text, xml }]
     const projection = buildLegalTextProjection({ versionId: "large-row", body: text, blocks: sourceBlocks })
+
     const result = buildLegalPassages({
       projection,
       sourceBlocks,
@@ -1405,9 +1555,11 @@ describe("regulatory table passages", () => {
       targetTokens: 180,
       maximumTokens: 220
     })
+
     expect(result.passages.map((p) => p.text).join("")).toBe(text)
     const continuations = result.passages.filter((p) => p.rowContinuation !== null)
     expect(continuations.length).toBeGreaterThan(1)
+
     for (const passage of continuations) {
       expect(passage.rowContinuation).toEqual({
         start: "First\tSecond\tThird\n".length,
@@ -1415,11 +1567,13 @@ describe("regulatory table passages", () => {
         longColumn: longColumn + 1
       })
       expect(passage.inputText).toContain("First\tSecond\tThird\n")
+
       for (const { value, index } of values
         .map((value, index) => ({ value, index }))
         .filter((cell) => cell.index !== longColumn)) {
         expect(passage.inputText).toContain(`Column ${index + 1}: ${value}`)
       }
+
       expect(passage.inputHash).toBe(digest(passage.inputText))
       expect(passage.tokenCount).toBeLessThanOrEqual(180)
       expect(passage.text.isWellFormed()).toBe(true)
@@ -1432,12 +1586,14 @@ describe("regulatory table passages", () => {
     "keeps resolved ditto context on every oversized row continuation with %s",
     async (model) => {
       const counter = await embeddingTokenizer(model)
+
       for (const marker of ["Do.", "......do"]) {
         const long = "A detailed source condition with 🧭 and § symbols. ".repeat(150).trim()
         const text = `Name\tCondition\tUnit\nOriginal\tShort\tMilligrams\nMiddle\tBrief\t${marker}\nGroup B\nTarget\t${long}\t${marker}`
         const xml = `<TABLE><TR><TH>Name</TH><TH>Condition</TH><TH>Unit</TH></TR><TR><TD>Original</TD><TD>Short</TD><TD>Milligrams</TD></TR><TR><TD>Middle</TD><TD>Brief</TD><TD>${marker}</TD></TR><TR><TD colspan="3">Group B</TD></TR><TR><TD>Target</TD><TD>${long}</TD><TD>${marker}</TD></TR></TABLE>`
         const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text, xml }]
         const projection = buildLegalTextProjection({ versionId: digest(xml), body: text, blocks: sourceBlocks })
+
         const options = {
           projection,
           sourceBlocks,
@@ -1446,10 +1602,12 @@ describe("regulatory table passages", () => {
           targetTokens: 120,
           maximumTokens: 180
         }
+
         const prepared = buildLegalPassages(options)
         expect(prepared.passages.map((p) => p.text).join("")).toBe(text)
         const continuations = prepared.passages.filter((p) => p.rowContinuation !== null)
         expect(continuations.length).toBeGreaterThan(1)
+
         for (const passage of continuations) {
           expect(passage.rowContinuation).toEqual({ start: text.indexOf("Target"), end: text.length, longColumn: 2 })
           expect(passage.inputText).toContain("Column 3 ditto source: Milligrams")
@@ -1463,11 +1621,14 @@ describe("regulatory table passages", () => {
           expect(passage.inputText.length).toBeLessThanOrEqual(16000)
           expect(passage.inputHash).toBe(digest(passage.inputText))
         }
+
         expect(buildLegalPassages(options)).toEqual(prepared)
+
         const missing = {
           text: text.replace("Short\tMilligrams", "Short"),
           xml: xml.replace("<TD>Milligrams</TD>", "<TD/>")
         }
+
         expect(() => legalTableRowCells(missing, missing.text.indexOf("Target"))).toThrow(
           "passage_table_unresolved_ditto"
         )
@@ -1489,6 +1650,7 @@ describe("regulatory table passages", () => {
   it("retains a source group label and rejects unresolved ditto values in row continuations", () => {
     const xml =
       '<TABLE><TR><TH>Name</TH><TH>List</TH></TR><TR><TD colspan="2">Group A</TD></TR><TR><TD>Reference</TD><TD>Items</TD></TR></TABLE>'
+
     const text = "Name\tList\nGroup A\nReference\tItems"
     const evidence = legalTableRowCells({ xml, text }, text.indexOf("Reference"))
     expect(evidence.group).toEqual({ start: 10, end: 17 })
@@ -1511,7 +1673,9 @@ describe("regulatory table passages", () => {
       "Ingredient D\tCarrier",
       "Ingredient E\tDo."
     ]
+
     const text = "Ingredient\tUse\n" + rows.join("\n")
+
     const xml =
       "<TABLE><THEAD><TR><TH>Ingredient</TH><TH>Use</TH></TR></THEAD><TBODY>" +
       rows
@@ -1525,8 +1689,10 @@ describe("regulatory table passages", () => {
         )
         .join("") +
       "</TBODY></TABLE>"
+
     const sourceBlocks = [{ ordinal: 0, kind: "table", tag: "TABLE", text, xml }]
     const projection = buildLegalTextProjection({ versionId: "dependencies", body: text, blocks: sourceBlocks })
+
     const result = buildLegalPassages({
       projection,
       sourceBlocks,
@@ -1535,20 +1701,25 @@ describe("regulatory table passages", () => {
       targetTokens: 95,
       maximumTokens: 110
     })
+
     expect(result.passages.map((p) => p.text).join("")).toBe(text)
     const dependent = result.passages.filter((p) => p.text.includes("Do."))
     expect(dependent.length).toBeGreaterThan(1)
+
     for (const passage of dependent) {
       const references = passage.contextSpans.map((span) => text.slice(span.start, span.end))
       expect(references).toContain(passage.text.includes("Ingredient E") ? "Carrier" : "Solvent")
       expect(references).toContain(passage.text.includes("Ingredient E") ? "Group B" : "Group A")
       expect(passage.tokenCount).toBeLessThanOrEqual(110)
     }
+
     const continued = text.replace("Ingredient D\tCarrier", "Ingredient D\tDo.")
     const continuedXml = xml.replace("<TD>Carrier</TD>", "<TD>Do.</TD>")
+
     const dependentRow = legalTableRows({ text: continued, xml: continuedXml }).rows.find((row) =>
       continued.slice(row.start, row.end).startsWith("Ingredient D\t")
     )
+
     invariant(dependentRow, "dependent_row_required")
     expect(dependentRow.context.map((span) => continued.slice(span.start, span.end))).toEqual(["Group B", "Solvent"])
   })

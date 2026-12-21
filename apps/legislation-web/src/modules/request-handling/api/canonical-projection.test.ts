@@ -114,6 +114,7 @@ describe("canonical legislative projections", () => {
       },
       context
     )
+
     const session = projectSession(
       {
         id: "session:ca:2025-2026",
@@ -142,6 +143,7 @@ describe("canonical legislative projections", () => {
     const document = projectDocumentSummary(documentInput, context)
     const amendment = projectAmendmentSummary(amendmentInput, context)
     const vote = projectVoteSummary(voteInput, context)
+
     const detail = projectBillDetail(
       {
         bill: billInput,
@@ -181,6 +183,7 @@ describe("canonical legislative projections", () => {
       { amendment: amendmentInput, description: null, sponsors: [], actions: [], documents: [] },
       context
     )
+
     const vote = projectVoteDetail(
       {
         vote: voteInput,
@@ -196,6 +199,7 @@ describe("canonical legislative projections", () => {
 
   it("keeps unknown document metadata null and validates known numeric metadata", () => {
     const summary = projectDocumentSummary(documentInput, context)
+
     const detail = projectDocumentDetail(
       {
         ...documentInput,
@@ -253,6 +257,7 @@ describe("canonical legislative projections", () => {
       mimeType: "application/pdf",
       processingStatus: "processed"
     } as const
+
     const detail = projectSupportingMaterialDetail(
       {
         ...input,
@@ -333,6 +338,7 @@ describe("canonical legislative projections", () => {
       isActive: true,
       jurisdictionIds: [billInput.jurisdictionId]
     } as const
+
     const organizationInput = {
       id: "organization:ca:assembly",
       sourceUrl: "https://source.example.test/organizations/assembly",
@@ -343,8 +349,10 @@ describe("canonical legislative projections", () => {
       chamber: "lower",
       isActive: true
     } as const
+
     const person = projectPersonSummary(personInput, context)
     const organization = projectOrganizationSummary(organizationInput, context)
+
     const term = projectLegislativeTerm(
       {
         id: "term:ca:1",
@@ -360,6 +368,7 @@ describe("canonical legislative projections", () => {
       },
       context
     )
+
     const membership = projectMembership(
       {
         id: "membership:ca:1",
@@ -396,6 +405,7 @@ describe("canonical legislative projections", () => {
       endedReason: "historical_at_first_observation",
       isCurrent: false
     } as const
+
     expect(projectMembership(historicalInput, context)).toMatchObject({
       endedReason: "historical_at_first_observation",
       detectedStartDate: null,
@@ -460,6 +470,7 @@ describe("canonical legislative projections", () => {
       location: { name: null, address: null, room: null, virtualUrl: null },
       isRemote: false
     } as const
+
     const participant = projectMeetingParticipant(
       {
         id: "participant:1",
@@ -472,6 +483,7 @@ describe("canonical legislative projections", () => {
       },
       context
     )
+
     const agenda = projectAgendaItem(
       {
         id: "agenda:1",
@@ -487,6 +499,7 @@ describe("canonical legislative projections", () => {
       },
       context
     )
+
     const document = projectEventDocument(
       {
         id: "event-document:1",
@@ -526,6 +539,7 @@ describe("canonical legislative projections", () => {
 
   it("clones change snapshots and preserves null source timestamps", () => {
     const before = { status: "introduced" }
+
     const change = projectChangeEvent(
       {
         id: "change:123",
@@ -543,6 +557,7 @@ describe("canonical legislative projections", () => {
       },
       context
     )
+
     before.status = "mutated"
 
     expect(change).toMatchObject({
@@ -567,6 +582,7 @@ describe("canonical legislative projections", () => {
 
   it("allows 64 KiB change snapshots and rejects larger UTF-8 JSON", () => {
     const emptySnapshotBytes = new TextEncoder().encode(JSON.stringify({ value: "" })).byteLength
+
     const baseInput = {
       id: "change:size",
       recordType: "bill",
@@ -580,6 +596,7 @@ describe("canonical legislative projections", () => {
       observedAt: "2026-02-03T12:00:00Z",
       sourceUpdatedAt: null
     }
+
     const atBoundary = { value: "a".repeat(64 * 1024 - emptySnapshotBytes) }
 
     expect(projectChangeEvent({ ...baseInput, before: atBoundary }, context).before).toEqual(atBoundary)

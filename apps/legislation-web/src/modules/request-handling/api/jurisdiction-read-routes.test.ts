@@ -18,12 +18,15 @@ async function startServer(service: JurisdictionReadApi) {
     apiHandler: createJurisdictionReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -51,12 +54,15 @@ function jurisdiction(overrides: Partial<JurisdictionRead> = {}): JurisdictionRe
 describe("jurisdiction detail API handler", () => {
   it("returns the exact canonical detail resource from a complete persisted row", async () => {
     let received: string | undefined
+
     const baseUrl = await startServer({
       getJurisdiction: async (jurisdictionId) => {
         received = jurisdictionId
+
         return jurisdiction()
       }
     })
+
     const response = await fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aca`, {
       headers: { "x-correlation-id": "jurisdiction-detail" }
     })
@@ -92,6 +98,7 @@ describe("jurisdiction detail API handler", () => {
         throw new LegislationError("not_found", "Jurisdiction was not found")
       }
     })
+
     const response = await fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Amissing`, {
       headers: { "x-correlation-id": "jurisdiction-missing" }
     })
@@ -117,6 +124,7 @@ describe("jurisdiction detail API handler", () => {
 
   it("accepts only the exact GET path with no query parameters", async () => {
     const baseUrl = await startServer({ getJurisdiction: async () => jurisdiction() })
+
     const [collection, nested, query, post, oversized] = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions`),
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Aca/sessions`),

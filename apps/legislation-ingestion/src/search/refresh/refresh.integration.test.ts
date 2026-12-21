@@ -18,6 +18,7 @@ const execFileAsync = promisify(execFile)
 
 function assertDisposableEndpoint(endpoint: string, expectedDatabase: string) {
   const url = new URL(endpoint)
+
   if (
     !["127.0.0.1", "localhost"].includes(url.hostname) ||
     decodeURIComponent(url.pathname.slice(1)) !== expectedDatabase
@@ -31,6 +32,7 @@ async function resetDatabase(endpoint: string) {
   await client.connect()
   await client.query("drop schema if exists legislation cascade; drop schema if exists legislation_migrations cascade")
   await client.end()
+
   const migration =
     process.platform === "win32"
       ? {
@@ -38,6 +40,7 @@ async function resetDatabase(endpoint: string) {
           arguments_: ["/d", "/s", "/c", "pnpm --filter @repo/legislation-core db:migrate"]
         }
       : { command: "pnpm", arguments_: ["--filter", "@repo/legislation-core", "db:migrate"] }
+
   await execFileAsync(migration.command, migration.arguments_, {
     cwd: fileURLToPath(new URL("../../../../../", import.meta.url)),
     env: { ...process.env, DATABASE_URL: endpoint }
@@ -55,6 +58,7 @@ function dockerPostgresSpawn(command: string, arguments_: readonly string[], env
   const forwarded = ["PGAPPNAME", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGSSLMODE", "PGOPTIONS"]
     .filter((name) => environment[name] !== undefined)
     .flatMap((name) => ["--env", `${name}=${environment[name]}`])
+
   return spawn(
     "docker",
     [
@@ -76,6 +80,7 @@ function dockerPostgresSpawn(command: string, arguments_: readonly string[], env
 async function query(endpoint: string, text: string, values: unknown[] = []) {
   const client = new pg.Client({ connectionString: endpoint })
   await client.connect()
+
   try {
     return await client.query(text, values)
   } finally {
@@ -130,6 +135,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
     targetWeb: "https://web.staging.invalid",
     targetMcp: "https://mcp.staging.invalid"
   }
+
   const maintenance: boolean[] = []
 
   beforeAll(async () => {
@@ -169,12 +175,14 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
     const rebuildHook = createPassageRebuildHook(targetEndpoint!, passageSearchEndpoint!)
     const fixtureHook = createDeterministicFixtureHook(targetEndpoint!)
     const smokeHook: ExternalHook = async () => "true,true"
+
     const source = createPostgresRefreshStore({
       endpoint: sourceEndpoint!,
       rebuildHook,
       fixtureHook,
       smokeHook
     })
+
     const target = createPostgresRefreshStore({
       endpoint: targetEndpoint!,
       sourceEndpoint: sourceEndpoint!,
@@ -183,6 +191,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
       fixtureHook,
       smokeHook
     })
+
     try {
       const result = await refreshStaging({
         endpoints,
@@ -200,6 +209,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
           }
         }
       })
+
       expect(result.receipt.engine).toBe("bulk")
       expect(Object.values(result.validation).every(Boolean)).toBe(true)
     } finally {
@@ -211,6 +221,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
       `select id,refresh_copy_id,refresh_embedding::text embedding
        from legislation.jurisdictions order by id`
     )
+
     expect(copied.rows).toEqual([{ id: "jurisdiction:refresh:test", refresh_copy_id: "1", embedding: "[1,2,3]" }])
     expect(
       (await query(targetEndpoint!, "select count(*)::int count from legislation.research_result_snapshots")).rows[0]
@@ -239,12 +250,14 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
     const rebuildHook = createPassageRebuildHook(targetEndpoint!, passageSearchEndpoint!)
     const fixtureHook = createDeterministicFixtureHook(targetEndpoint!)
     const smokeHook: ExternalHook = async () => "true,false"
+
     const source = createPostgresRefreshStore({
       endpoint: sourceEndpoint!,
       rebuildHook,
       fixtureHook,
       smokeHook
     })
+
     const target = createPostgresRefreshStore({
       endpoint: targetEndpoint!,
       sourceEndpoint: sourceEndpoint!,
@@ -253,6 +266,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
       fixtureHook,
       smokeHook
     })
+
     try {
       await expect(
         refreshStaging({
@@ -277,6 +291,7 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
     } finally {
       await Promise.allSettled([source.close(), target.close()])
     }
+
     expect(maintenance).toEqual([true, true])
     expect(alerts).toHaveLength(1)
     const release = await createPostgresLockHook(targetEndpoint!)()

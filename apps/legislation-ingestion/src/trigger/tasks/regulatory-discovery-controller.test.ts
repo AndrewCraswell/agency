@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
   trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -20,14 +21,17 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../ingestion/regulations/discovery-registration.js", () => ({
   registerLegalDiscoveryManifest: mocks.register
 }))
+
 vi.mock("../../ingestion/regulations/discovery-dispatch.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/discovery-dispatch.js")>()),
   planLegalDiscoveryDispatchPage: mocks.plan,
@@ -43,6 +47,7 @@ const scope = {
   limit: 25,
   submissionConcurrency: 4
 }
+
 const payload = { manifestId: "b".repeat(64), unitKey: "c".repeat(64) }
 const firstDispatch = { id: "d".repeat(64), stage: "acquisition" as const, payload, payloadHash: "e".repeat(64) }
 
@@ -63,9 +68,11 @@ beforeEach(() => {
       idempotencyKey: `legal-discovery:${id}:0`,
       idempotencyKeyTTL: "7d"
     })
+
     return { dispatchId: id, runId: run.id, attempt: 0, reused: false }
   })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("persists a bounded page before submitting its stage workers with global keys", async () => {
@@ -115,6 +122,7 @@ it("never exceeds the requested submission concurrency", async () => {
     id: index.toString(16).repeat(64),
     payload: { ...payload, unitKey: (index + 1).toString(16).repeat(64) }
   }))
+
   mocks.plan.mockResolvedValueOnce({
     dispatches,
     selected: dispatches.length,
@@ -128,6 +136,7 @@ it("never exceeds the requested submission concurrency", async () => {
     peak = Math.max(peak, active)
     await new Promise<void>((resolve) => setTimeout(resolve, 5))
     active--
+
     return { dispatchId: id, runId: `run-${id}`, attempt: 0, reused: false }
   })
   await expect(runRegulatoryDiscoveryController({ ...scope, submissionConcurrency: 2 })).resolves.toMatchObject({

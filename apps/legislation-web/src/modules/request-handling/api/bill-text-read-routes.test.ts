@@ -18,12 +18,15 @@ async function startServer(service: BillTextReadApi): Promise<string> {
     apiHandler: createBillTextReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -60,13 +63,16 @@ function service(): BillTextReadApi {
 describe("bill text read API handler", () => {
   it("traverses only the requested processed bill-version section set through the canonical section URL", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       listBillTextSections: async (input) => {
         received = input
+
         return { items: [section()], nextCursor: "section-cursor", truncated: true }
       }
     })
+
     const cursor = Buffer.from(
       JSON.stringify({
         documentDate: "2026-01-03",
@@ -85,6 +91,7 @@ describe("bill text read API handler", () => {
         versionCode: "eh"
       })
     ).toString("base64url")
+
     const path = `/api/bills/bill%3Aus%3A119%3Ahr%3A1/sections?cursor=${cursor}&documentId=document%3Aus%3A119%3Ahr%3A1%3Aih&documentId=document%3Aus%3A119%3Ahr%3A1%3Aeh&heading=Findings&limit=7&pageFrom=1&pageTo=2&versionCode=ih&versionCode=eh`
 
     const response = await fetch(`${baseUrl}${path}`)
@@ -120,6 +127,7 @@ describe("bill text read API handler", () => {
   it("validates every query control before looking up the parent bill", async () => {
     let parentReads = 0
     let listReads = 0
+
     const baseUrl = await startServer({
       ...service(),
       assertBillExists: async () => {
@@ -127,6 +135,7 @@ describe("bill text read API handler", () => {
       },
       listBillTextSections: async () => {
         listReads += 1
+
         return { items: [], truncated: false }
       }
     })
@@ -147,6 +156,7 @@ describe("bill text read API handler", () => {
 
   it("establishes the bill parent before returning an empty text traversal", async () => {
     let listReads = 0
+
     const baseUrl = await startServer({
       ...service(),
       assertBillExists: async () => {
@@ -154,6 +164,7 @@ describe("bill text read API handler", () => {
       },
       listBillTextSections: async () => {
         listReads += 1
+
         return { items: [], truncated: false }
       }
     })

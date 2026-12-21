@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic"
 export const POST = createRepresentativeRequestHandler({
   getLookup: async () => {
     const { getRepresentativeLookup } = await import("../../../modules/representatives/representativeLookup.server")
+
     return getRepresentativeLookup()
   }
 })

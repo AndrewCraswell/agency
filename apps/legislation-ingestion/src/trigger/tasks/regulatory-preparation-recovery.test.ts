@@ -20,12 +20,14 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   runs: { retrieve: mocks.retrieve },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../ingestion/regulations/preparation-run-recovery.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/preparation-run-recovery.js")>()),
   recoverLegalPreparationRunPage: mocks.recover
@@ -47,6 +49,7 @@ beforeEach(() => {
   mocks.trigger.mockResolvedValue({ id: "replacement-run" })
   mocks.recover.mockImplementation(async (_pool, _value, inspect, submit) => {
     const observed = await inspect("old-run")
+
     const replacement = await submit(
       {
         scope: { kind: "edition", id: "00000000-0000-4000-8000-000000000002" },
@@ -56,6 +59,7 @@ beforeEach(() => {
       },
       { idempotencyKey: `legal-preparation:${"a".repeat(64)}:1`, idempotencyKeyTTL: "7d" }
     )
+
     return {
       waveId: input.waveId,
       inspected: 1,
@@ -73,6 +77,7 @@ beforeEach(() => {
     }
   })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("reads remote disposition and submits a replacement with the persisted attempt key", async () => {

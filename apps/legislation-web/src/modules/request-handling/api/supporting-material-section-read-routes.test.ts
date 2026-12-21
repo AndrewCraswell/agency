@@ -8,6 +8,7 @@ import {
 } from "./supporting-material-section-read-routes"
 
 const servers = new Set<ReturnType<typeof createLegislationServer>>()
+
 const logger = createLogger({
   level: "error",
   service: "supporting-material-section-read-test",
@@ -24,12 +25,15 @@ async function startServer(service: SupportingMaterialSectionReadApi) {
     apiHandler: createSupportingMaterialSectionReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -57,6 +61,7 @@ function service(): SupportingMaterialSectionReadApi {
 describe("supporting material section read API handler", () => {
   it("returns a parent-bound page with exact page controls and canonical provenance", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       assertSupportingMaterialExists: async (materialId) => {
@@ -64,6 +69,7 @@ describe("supporting material section read API handler", () => {
       },
       listSupportingMaterialSections: async (input) => {
         received = input
+
         return {
           items: [
             {
@@ -90,8 +96,10 @@ describe("supporting material section read API handler", () => {
         }
       }
     })
+
     const path =
       "/api/supporting-materials/material%3Aus%3A119%3Areport%3A1/sections?cursor=first&heading=Findings&limit=7&pageFrom=2&pageTo=4"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "material-sections-page" } })
 
     expect(response.status).toBe(200)
@@ -129,14 +137,18 @@ describe("supporting material section read API handler", () => {
 
   it("projects a canonical, parent-scoped public section resource", async () => {
     let received: Readonly<{ materialId: string; sectionId: string }> | undefined
+
     const baseUrl = await startServer({
       getSupportingMaterialSection: async (input) => {
         received = input
+
         return await service().getSupportingMaterialSection(input)
       }
     })
+
     const path =
       "/api/supporting-materials/material%3Aus%3A119%3Areport%3A1/sections/material-section%3Aus%3A119%3Areport%3A1%3A2"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "material-section-read" } })
 
     expect(response.status).toBe(200)
@@ -159,11 +171,13 @@ describe("supporting material section read API handler", () => {
 
   it("uses the shared default page limit for material section traversal", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       assertSupportingMaterialExists: async () => undefined,
       listSupportingMaterialSections: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -176,11 +190,13 @@ describe("supporting material section read API handler", () => {
 
   it("normalizes a section heading filter before exact persisted matching", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       assertSupportingMaterialExists: async () => undefined,
       listSupportingMaterialSections: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -199,6 +215,7 @@ describe("supporting material section read API handler", () => {
         throw new LegislationError("not_found", "Supporting material section was not found")
       }
     })
+
     const response = await fetch(
       `${baseUrl}/api/supporting-materials/material%3Aother/sections/material-section%3Aus%3A119%3Areport%3A1%3A2`,
       { headers: { "x-correlation-id": "wrong-material" } }
@@ -216,6 +233,7 @@ describe("supporting material section read API handler", () => {
       assertSupportingMaterialExists: async () => undefined,
       listSupportingMaterialSections: async () => ({ items: [], truncated: false })
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/supporting-materials/material%3A1/sections/section%3A1/extra`),
       fetch(`${baseUrl}/api/supporting-materials/material%3A1/sections/section%3A1?limit=1`),
@@ -235,6 +253,7 @@ describe("supporting material section read API handler", () => {
   it("rejects repeated, blank, and malformed collection controls before any material read", async () => {
     let parentReads = 0
     let sectionReads = 0
+
     const baseUrl = await startServer({
       ...service(),
       assertSupportingMaterialExists: async () => {
@@ -242,9 +261,11 @@ describe("supporting material section read API handler", () => {
       },
       listSupportingMaterialSections: async () => {
         sectionReads += 1
+
         return { items: [], truncated: false }
       }
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/supporting-materials/material%3A1/sections?limit=1&limit=2`),
       fetch(`${baseUrl}/api/supporting-materials/material%3A1/sections?cursor=`),

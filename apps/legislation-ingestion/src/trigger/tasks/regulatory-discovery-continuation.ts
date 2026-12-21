@@ -21,6 +21,7 @@ export async function continueRegulatoryDiscoveryStage(
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
   const scope = scopeSchema.parse(scopeValue)
   const key = digest(JSON.stringify(["regulatory-discovery-controller-continuation-2026-09-17", stage, payload]))
+
   const next = await tasks.trigger(
     "regulatory-discovery-controller",
     { ...scope, afterUnitKey: null, limit: 25 },
@@ -28,5 +29,6 @@ export async function continueRegulatoryDiscoveryStage(
       idempotencyKey: await idempotencyKeys.create(`regulatory-discovery-controller:${key}`, { scope: "global" })
     }
   )
+
   return z.object({ id: z.string().trim().min(1).max(256) }).parse(next)
 }

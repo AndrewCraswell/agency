@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createRepresentativeDirectoryReader } from "./representativeDirectory"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation_test") {
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
@@ -18,6 +19,7 @@ describe.skipIf(databaseUrl === undefined).sequential("representative directory"
   const database = drizzle(pool, { schema })
   const prefix = randomUUID()
   const jurisdictionId = `jurisdiction:representatives-${prefix}`
+
   const provenance = {
     sourceProvider: "congress",
     sourceUrl: "https://example.test/profile",
@@ -25,6 +27,7 @@ describe.skipIf(databaseUrl === undefined).sequential("representative directory"
     sourceIsOfficial: true,
     provenanceComplete: true
   }
+
   beforeAll(async () => {
     await migrate(database, {
       migrationsFolder: fileURLToPath(
@@ -39,6 +42,7 @@ describe.skipIf(databaseUrl === undefined).sequential("representative directory"
       countryCode: "US",
       classification: "state"
     })
+
     for (const [suffix, isActive, hasProvenance] of [
       ["primary", true, true],
       ["external", true, true],
@@ -76,11 +80,13 @@ describe.skipIf(databaseUrl === undefined).sequential("representative directory"
   })
   it("returns primary and external matches, excluding retired and unverified identities", async () => {
     const read = createRepresentativeDirectoryReader(pool)
+
     const directory = await read(
       [{ scheme: "bioguide", value: "R999001" }],
       [jurisdictionId],
       new AbortController().signal
     )
+
     expect(directory.jurisdictions).toEqual([{ id: jurisdictionId, name: "Directory fixture" }])
     expect([...new Set(directory.profiles.map((entry) => entry.profile.id))].sort()).toEqual([
       `person:${prefix}:external`,

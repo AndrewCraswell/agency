@@ -21,12 +21,15 @@ async function startServer(service: PersonBillActivityApi) {
     apiHandler: createPersonBillActivityApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -58,15 +61,19 @@ function activity(overrides: Partial<PersonBillActivity> = {}): PersonBillActivi
 describe("person bill activity API handler", () => {
   it("keeps complete BillActivity roles when filtering by one role", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonBillActivity: async (input) => {
         received = input
+
         return { items: [activity()], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/people/person%3Aus%3Aexample/bills?role=sponsor&sessionId=session%3Aus%3A119&status=pending&from=2026-01-01&to=2026-12-31&limit=1"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "person-bill-activity" } })
 
     expect(response.status).toBe(200)
@@ -109,14 +116,18 @@ describe("person bill activity API handler", () => {
 
   it("accepts the stored subject role and equal RFC3339 observation bounds", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonBillActivity: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
+
     const timestamp = "2026-08-22T12:00:00.000Z"
+
     const response = await fetch(
       `${baseUrl}/api/people/person%3Aus%3Aexample/bills?role=subject&from=${encodeURIComponent(timestamp)}&to=${encodeURIComponent(timestamp)}`
     )
@@ -136,15 +147,18 @@ describe("person bill activity API handler", () => {
 
   it("returns a correlated parent 404 before listing activity", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertPersonExists: async () => {
         throw new LegislationError("not_found", "Person was not found")
       },
       listPersonBillActivity: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/people/person%3Amissing/bills`, {
       headers: { "x-correlation-id": "missing-person" }
     })
@@ -161,6 +175,7 @@ describe("person bill activity API handler", () => {
       assertPersonExists: async () => undefined,
       listPersonBillActivity: async () => ({ items: [], truncated: false })
     })
+
     const [
       extraPath,
       wrongMethod,
@@ -200,6 +215,7 @@ describe("person bill activity API handler", () => {
     const incomplete = structuredClone(activity())
     const invalidBounds = structuredClone(activity({ firstObservedAt: new Date("2026-08-23T12:00:00.000Z") }))
     const invalidRoles = structuredClone(activity({ roles: ["subject", "subject"] }))
+
     const baseUrl = await startServer({
       assertPersonExists: async () => undefined,
       listPersonBillActivity: async (): Promise<PersonBillActivityPage> => ({
@@ -207,6 +223,7 @@ describe("person bill activity API handler", () => {
         truncated: false
       })
     })
+
     Reflect.deleteProperty(incomplete.bill, "classification")
     const response = await fetch(`${baseUrl}/api/people/person%3A1/bills`)
 

@@ -10,6 +10,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const evaluationCodeSelectionSchema = z.strictObject({
   editionId: z.uuid(),
   versionId: z.uuid(),
@@ -19,6 +20,7 @@ export const evaluationCodeSelectionSchema = z.strictObject({
 /** Verifies a database snapshot, not publisher authenticity or final evaluation review. */
 export function verifyEvaluationCodeSnapshot(value: unknown, selectionValue: unknown) {
   const selection = evaluationCodeSelectionSchema.parse(selectionValue)
+
   const row = z
     .object({
       edition_id: z.uuid(),
@@ -43,6 +45,7 @@ export function verifyEvaluationCodeSnapshot(value: unknown, selectionValue: unk
       context: z.string().max(16000)
     })
     .parse(value)
+
   invariant(
     row.edition_id === selection.editionId &&
       row.version_id === selection.versionId &&
@@ -68,6 +71,7 @@ export function verifyEvaluationCodeSnapshot(value: unknown, selectionValue: unk
     }) === row.content_hash,
     "evaluation_code_content_mismatch"
   )
+
   return {
     input: {
       versionId: row.version_id,

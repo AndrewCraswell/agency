@@ -29,13 +29,16 @@ import { ResearchActivity } from "./ResearchActivity"
 import * as styles from "./ConversationResponse.css"
 
 const evidenceOutputSchema = z.object({ evidence: z.array(evidenceSnapshotSchema).max(40) })
+
 type CitationContext = Readonly<{
   presentation: ReturnType<typeof createCitationPresentation>
   recordMentions: ReturnType<typeof responseRecordMentions>
   isRunning: boolean
   onEvidence: (selection: CitationSelection) => void
 }>
+
 const EvidenceContext = createContext<CitationContext | undefined>(undefined)
+
 type ConversationResponseProps = Readonly<{
   message: UIMessage
   isRunning: boolean
@@ -44,6 +47,7 @@ type ConversationResponseProps = Readonly<{
   evidence?: EvidenceSnapshot[]
   onEvidence: (selection: CitationSelection) => void
 }>
+
 type ResearchActivityItem =
   | Readonly<{ type: "reasoning"; key: string; text: string }>
   | Readonly<{
@@ -55,53 +59,68 @@ export function responseClarification(message: UIMessage) {
   for (const part of message.parts) {
     if (part.type === "dynamic-tool" && part.toolName === "ask_clarification" && part.state === "output-available") {
       const parsed = z.object({ clarification: clarificationRequestSchema }).safeParse(part.output)
+
       if (parsed.success) {
         return parsed.data.clarification
       }
     }
   }
+
   return undefined
 }
 
 export function responseEvidence(message: UIMessage): EvidenceSnapshot[] {
   const found = new Map<string, EvidenceSnapshot>()
+
   for (const part of message.parts) {
     if (part.type === "data-research-context") {
       const context = researchContextSchema.safeParse(part.data)
+
       if (context.success) {
         for (const source of context.data.evidence) {
           found.set(source.id, source)
         }
       }
     }
+
     if (part.type === "data-presentation") {
       const source = presentationEvidence(part.data)
+
       if (source) {
         found.set(source.id, source)
       }
     }
+
     if (part.type !== "dynamic-tool" || part.state !== "output-available") {
       continue
     }
+
     const parsed = evidenceOutputSchema.safeParse(part.output)
+
     if (parsed.success) {
       for (const evidence of parsed.data.evidence) {
         found.set(evidence.id, evidence)
       }
     }
   }
+
   return [...found.values()]
 }
 
 function CitationLink({ href, children }: ComponentProps<"a">) {
   const context = useContext(EvidenceContext)
+
   if (href?.startsWith("#record-")) {
     const mention = context?.recordMentions.get(href)
+
     return mention ? <InlineRecordLink mention={mention}>{children}</InlineRecordLink> : <span>{children}</span>
   }
+
   const citation = context?.presentation.resolveCitation(href)
+
   if (context && citation) {
     const url = evidenceSourceUrl(citation.evidence)
+
     const button = (
       <button
         type="button"
@@ -112,9 +131,11 @@ function CitationLink({ href, children }: ComponentProps<"a">) {
         {citation.number}
       </button>
     )
+
     if (!url) {
       return button
     }
+
     return (
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
@@ -122,17 +143,22 @@ function CitationLink({ href, children }: ComponentProps<"a">) {
       </Tooltip>
     )
   }
+
   if (href?.startsWith("#citation-")) {
     const reference = context?.presentation.resolveReference(href)
+
     if (!reference) {
       return null
     }
+
     const label = context?.isRunning
       ? `Citation ${reference.number} pending`
       : `Citation ${reference.number} unavailable`
+
     const explanation = context?.isRunning
       ? "This citation has not matched a retrieved source yet."
       : "This citation does not match a retrieved source."
+
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -144,10 +170,13 @@ function CitationLink({ href, children }: ComponentProps<"a">) {
       </Tooltip>
     )
   }
+
   const destination = humanReadableUrl(href)
+
   if (!destination) {
     return <span>{children}</span>
   }
+
   return (
     <a href={destination} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
       {children}
@@ -165,6 +194,7 @@ const markdownComponents = { a: CitationLink, img: OmittedImage }
 function ReasoningSummary({ text }: Readonly<{ text: string }>) {
   const heading = /^\*\*([^*\n]{1,120})\*\*\s*(?:\r?\n|$)/.exec(text)
   const body = heading ? text.slice(heading[0].length).trim() : text
+
   return (
     <div className={styles.activityStep} role="note" aria-label="Reasoning summary">
       <div className={styles.activityHeading}>
@@ -197,16 +227,20 @@ export function reasoningSummarySections(text: string) {
 
 export function researchActivityItems(parts: UIMessage["parts"]) {
   const activities: ResearchActivityItem[] = []
+
   for (const [index, part] of parts.entries()) {
     if (part.type === "reasoning" && part.text) {
       const previous = activities.at(-1)
+
       if (previous?.type === "reasoning") {
         activities[activities.length - 1] = { ...previous, text: previous.text + part.text }
       } else {
         activities.push({ type: "reasoning", key: part.id ?? `reasoning:${index}`, text: part.text })
       }
+
       continue
     }
+
     if (
       part.type === "dynamic-tool" &&
       (part.toolName !== "ask_clarification" || part.state === "output-error" || part.state === "output-denied")
@@ -214,6 +248,7 @@ export function researchActivityItems(parts: UIMessage["parts"]) {
       activities.push({ type: "tool", part })
     }
   }
+
   return activities.flatMap<ResearchActivityItem>((activity) =>
     activity.type === "reasoning"
       ? reasoningSummarySections(activity.text).map((text, section) => ({
@@ -235,13 +270,17 @@ function responsePresentation(
       if (part.type === "text") {
         return part.text
       }
+
       if (part.part.type !== "data-presentation") {
         return ""
       }
+
       const href = presentationCitation(part.part.data)
+
       return href ? `[source](${href})` : ""
     })
     .join("\n\n")
+
   return {
     message,
     suppliedEvidence,
@@ -253,6 +292,7 @@ function responsePresentation(
         ...(suppliedEvidence ?? responseEvidence(message)),
         ...message.parts.flatMap((part) => {
           const source = part.type === "data-presentation" ? presentationEvidence(part.data) : undefined
+
           return source ? [source] : []
         })
       ],
@@ -278,6 +318,7 @@ export function ConversationResponse({
   const acceptedResponse = clarification && clarificationAnswers[clarification.id]
   const activities = researchActivityItems(message.parts)
   const [answer, setAnswer] = useState(() => responsePresentation(message, suppliedEvidence))
+
   if (answer.message !== message || answer.suppliedEvidence !== suppliedEvidence) {
     setAnswer(
       responsePresentation(
@@ -287,6 +328,7 @@ export function ConversationResponse({
       )
     )
   }
+
   const { text, presentation, referenceDefinitions, recordMentions } = answer
   const number = new Intl.NumberFormat()
   const answerParts = orderedAnswerParts(message.parts)
@@ -338,8 +380,10 @@ export function ConversationResponse({
           isRunning={isRunning}
           renderPart={(part, animate) => {
             const key = `${message.id}:${part.key}`
+
             if (part.type === "presentation") {
               const href = part.part.type === "data-presentation" ? presentationCitation(part.part.data) : undefined
+
               return (
                 <ComposedRecord
                   key={key}
@@ -351,9 +395,11 @@ export function ConversationResponse({
                 />
               )
             }
+
             if (!part.text) {
               return null
             }
+
             return (
               <MessageResponse
                 key={key}
@@ -388,10 +434,12 @@ export function ConversationResponse({
                         .filter((option) => response.selectedIds.includes(option.id))
                         .map((option) => option.label)
                     : []
+
                 const text =
                   response.status === "skipped"
                     ? "Skip this clarification."
                     : [...labels, response.text].filter(Boolean).join("\n")
+
                 await answerClarification(response, text)
               }}
             />
@@ -420,6 +468,7 @@ export function ConversationResponse({
                 <CollapsibleContent>
                   {presentation.references.map((citation) => {
                     const source = citation.evidence
+
                     if (!source) {
                       return (
                         <div
@@ -439,7 +488,9 @@ export function ConversationResponse({
                         </div>
                       )
                     }
+
                     const url = evidenceSourceUrl(source)
+
                     return (
                       <button
                         key={source.id}

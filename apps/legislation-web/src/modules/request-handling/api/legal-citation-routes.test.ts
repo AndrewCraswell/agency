@@ -7,6 +7,7 @@ import { executeAuthenticatedApiRequest } from "../next/authenticated-api-reques
 import { createLegalCitationApiHandler } from "./legal-citation-routes"
 
 const request = { citation: "21 CFR 177.2800", jurisdictionId: "jurisdiction:us" }
+
 const candidate = {
   provisionId: "00000000-0000-4000-8000-000000000001",
   versionId: "00000000-0000-4000-8000-000000000002",
@@ -23,6 +24,7 @@ const candidate = {
   textUrl:
     "/api/legal/versions/00000000-0000-4000-8000-000000000002/text?editionId=00000000-0000-4000-8000-000000000004"
 }
+
 const resolution = {
   input: request.citation,
   normalizedInput: candidate.citation,
@@ -32,9 +34,11 @@ const resolution = {
   truncated: false as const,
   refinement: null
 }
+
 const resolve = vi.fn<(input: unknown) => Promise<typeof resolution>>(async () => resolution)
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "rostra-api",
@@ -45,10 +49,12 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_JWKS_URL: `${issuer}/jwks`
 })
+
 const authenticate = createWorkosAuthenticator(
   { m2m: { issuer, audience: "rostra-api", jwksUrl: `${issuer}/jwks` } },
   { m2m: async () => pair.publicKey }
 )
+
 async function token(audience = "rostra-api") {
   return new SignJWT({ org_id: "org" })
     .setProtectedHeader({ alg: "RS256" })
@@ -59,6 +65,7 @@ async function token(audience = "rostra-api") {
     .setExpirationTime("5m")
     .sign(pair.privateKey)
 }
+
 const execute = (incoming: Request) =>
   executeAuthenticatedApiRequest(incoming, createLegalCitationApiHandler(resolve), {
     getApplication: () => ({ config }),
@@ -67,17 +74,20 @@ const execute = (incoming: Request) =>
 
 it("serves authenticated exact citation resolution through the typed client", async () => {
   resolve.mockClear()
+
   const api = new LegislationApiClient({
     baseUrl: "https://api.example",
     bearerToken: await token(),
     fetch: async (url, init) => execute(new Request(url, init))
   })
+
   await expect(api.resolveLegalCitation(request)).resolves.toMatchObject({ data: resolution })
   expect(resolve).toHaveBeenCalledWith(request)
 })
 
 it("rejects invalid payloads, query parameters and credentials before resolution", async () => {
   resolve.mockClear()
+
   for (const incoming of [
     new Request("https://api.example/api/legal/provisions/resolve", {
       method: "POST",
@@ -98,5 +108,6 @@ it("rejects invalid payloads, query parameters and credentials before resolution
     const response = await execute(incoming)
     expect([400, 401]).toContain(response.status)
   }
+
   expect(resolve).not.toHaveBeenCalled()
 })

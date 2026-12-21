@@ -38,21 +38,26 @@ async function start(
   identity: RequestIdentity | null = { organizationId: "org:one", userId: "user:one" }
 ): Promise<string> {
   const handler = createWebhookReadApiHandler(repository, { apiBaseUrl: "https://api.example.test" })
+
   const server = createServer(async (request, response) => {
     const handled = await runWithRequestContext(
       identity === null ? { correlationId: "webhook-read-test" } : { correlationId: "webhook-read-test", identity },
       async () => await handler(request, response)
     )
+
     if (!handled) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -88,10 +93,12 @@ describe("createWebhookReadApiHandler", () => {
 
   it("passes every documented collection filter and binds the request owner", async () => {
     const received: unknown[] = []
+
     const baseUrl = await start(
       repository({
         listWebhooks: async (input) => {
           received.push(input)
+
           return { items: [webhook], truncated: false }
         }
       })
@@ -119,6 +126,7 @@ describe("createWebhookReadApiHandler", () => {
     expect(unauthenticated.status).toBe(403)
 
     const authenticatedBaseUrl = await start(repository())
+
     for (const path of [
       "/api/webhooks?status=active&status=paused",
       "/api/webhooks?limit=1&limit=2",
@@ -130,6 +138,7 @@ describe("createWebhookReadApiHandler", () => {
       const response = await fetch(`${authenticatedBaseUrl}${path}`)
       expect(response.status).toBe(path === "/api/webhooks/" || path === "/api/webhooks/%2F" ? 404 : 400)
     }
+
     expect((await fetch(`${authenticatedBaseUrl}/api/webhooks`, { method: "POST" })).status).toBe(404)
   })
 
@@ -141,6 +150,7 @@ describe("createWebhookReadApiHandler", () => {
         }
       })
     )
+
     const cursorResponse = await fetch(`${cursorBaseUrl}/api/webhooks?cursor=bad`)
     expect(cursorResponse.status).toBe(400)
     await expect(cursorResponse.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
@@ -152,6 +162,7 @@ describe("createWebhookReadApiHandler", () => {
         }
       })
     )
+
     const persistenceResponse = await fetch(`${persistenceBaseUrl}/api/webhooks/${encodeURIComponent(webhook.id)}`)
     expect(persistenceResponse.status).toBe(500)
     await expect(persistenceResponse.json()).resolves.toMatchObject({

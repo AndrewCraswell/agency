@@ -22,9 +22,11 @@ afterAll(async () => {
 describe("derived backfill drains", () => {
   it("isolates bill targets while serializing repeated work on the same bill", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValue(documentResult(0))
+
     for (const billId of ["bill:nc:2025:hb:1", "bill:nc:2025:hb:2", "bill:nc:2025:hb:1"]) {
       await drainBillDocuments(
         executionInput(),
@@ -36,14 +38,17 @@ describe("derived backfill drains", () => {
         }
       )
     }
+
     expect(inputs[0]?.scopeKey).not.toEqual(inputs[1]?.scopeKey)
     expect(inputs[0]?.scopeKey).toEqual(inputs[2]?.scopeKey)
   })
   it("separates unpartitioned jurisdiction leases and preserves processor scope", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValue(documentResult(0))
+
     for (const jurisdictionId of ["jurisdiction:nc", "jurisdiction:ak"]) {
       await drainBillDocuments(
         executionInput(),
@@ -56,6 +61,7 @@ describe("derived backfill drains", () => {
       )
       expect(processor).toHaveBeenCalledWith(database, expect.objectContaining({ jurisdictionId }))
     }
+
     expect(inputs.map((input) => input.scopeKey)).toEqual([
       "jurisdiction:jurisdiction:nc",
       "jurisdiction:jurisdiction:ak"
@@ -64,6 +70,7 @@ describe("derived backfill drains", () => {
 
   it("drains bill documents in finite batches under the legacy lease identity", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValueOnce(documentResult(3))
@@ -97,9 +104,11 @@ describe("derived backfill drains", () => {
 
   it("uses the document shard lease and rejects incompatible targeted sharding", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const requeue = vi
       .fn<NonNullable<DerivedBackfillDependencies["requeueInterruptedDocuments"]>>()
       .mockResolvedValue(0)
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValue(documentResult(0))
@@ -160,6 +169,7 @@ describe("derived backfill drains", () => {
 
   it("uses distinct exact-jurisdiction leases for disjoint document partitions", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValue(documentResult(0))
@@ -270,6 +280,7 @@ describe("derived backfill drains", () => {
 
   it("keeps a deferred document shard incomplete until its durable retry time", async () => {
     const nextAttemptAt = new Date("2026-08-18T16:00:00.000Z")
+
     const result = await drainBillDocuments(
       executionInput(),
       { batchSize: 1, maxBatches: 1 },
@@ -298,6 +309,7 @@ describe("derived backfill drains", () => {
     const classifier = vi
       .fn<NonNullable<DerivedBackfillDependencies["classifyKnownUnavailableCaliforniaBillPdfs"]>>()
       .mockResolvedValue({ classified: 3, identifiers: ["document-1"] })
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processBillDocuments"]>>()
       .mockResolvedValue(documentResult(0))
@@ -319,9 +331,11 @@ describe("derived backfill drains", () => {
 
   it("drains supporting materials using the durable material processing queue", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const nextAttempt = vi
       .fn<NonNullable<DerivedBackfillDependencies["nextSupportingMaterialBackfillAttempt"]>>()
       .mockResolvedValue({ hasWork: false })
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processSupportingMaterials"]>>()
       .mockResolvedValue(supportingMaterialResult(0))
@@ -365,9 +379,11 @@ describe("derived backfill drains", () => {
 
   it("keeps materials incomplete through a deferred retryable failure", async () => {
     const nextAttemptAt = new Date("2026-08-18T16:00:00.000Z")
+
     const recover = vi
       .fn<NonNullable<DerivedBackfillDependencies["requeueInterruptedSupportingMaterials"]>>()
       .mockResolvedValue(0)
+
     const processor = vi
       .fn<NonNullable<DerivedBackfillDependencies["processSupportingMaterials"]>>()
       .mockResolvedValue(supportingMaterialResult(1, 1))
@@ -416,15 +432,19 @@ describe("derived backfill drains", () => {
 
   it("embeds all derived record types in one bounded cycle and preserves the shard lease", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const amendments = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedAmendments"]>>()
       .mockResolvedValue({ complete: false, cursor: "amendment:1", embedded: 1, scanned: 2, skipped: 1 })
+
     const bills = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedBills"]>>()
       .mockResolvedValue({ complete: false, cursor: "bill:1", embedded: 1, scanned: 3, skipped: 2 })
+
     const sections = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedDocumentSections"]>>()
       .mockResolvedValue({ complete: false, cursor: "section:1", embedded: 0, scanned: 3, skipped: 3 })
+
     const materials = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedSupportingMaterialSections"]>>()
       .mockResolvedValue({ complete: false, cursor: "material:1", embedded: 0, scanned: 4, skipped: 4 })
@@ -482,15 +502,19 @@ describe("derived backfill drains", () => {
 
   it("resumes each embedding kind from its durable shard cursor", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const amendments = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedAmendments"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 0, scanned: 1, skipped: 1 })
+
     const bills = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedBills"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 0, scanned: 1, skipped: 1 })
+
     const sections = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedDocumentSections"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 0, scanned: 1, skipped: 1 })
+
     const materials = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedSupportingMaterialSections"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 0, scanned: 1, skipped: 1 })
@@ -540,9 +564,11 @@ describe("derived backfill drains", () => {
   it("runs only the selected embedding products with an isolated checkpoint stream", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
     const amendments = vi.fn<NonNullable<DerivedBackfillDependencies["embedAmendments"]>>()
+
     const bills = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedBills"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 1, scanned: 1, skipped: 0 })
+
     const sections = vi.fn<NonNullable<DerivedBackfillDependencies["embedDocumentSections"]>>()
     const materials = vi.fn<NonNullable<DerivedBackfillDependencies["embedSupportingMaterialSections"]>>()
 
@@ -577,20 +603,25 @@ describe("derived backfill drains", () => {
 
   it("isolates bill targets and rechecks freshness after a completed targeted pass", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const bills = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedBills"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 1, scanned: 1, skipped: 0 })
+
     const sections = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedDocumentSections"]>>()
       .mockResolvedValue({ complete: true, cursor: "", embedded: 0, scanned: 0, skipped: 0 })
+
     const amendments = vi.fn<NonNullable<DerivedBackfillDependencies["embedAmendments"]>>()
     const materials = vi.fn<NonNullable<DerivedBackfillDependencies["embedSupportingMaterialSections"]>>()
+
     const load = vi.fn<NonNullable<DerivedBackfillDependencies["loadEmbeddingCheckpoint"]>>().mockResolvedValue({
       amendments: { complete: true, cursor: "old" },
       bills: { complete: true, cursor: "old" },
       materials: { complete: true, cursor: "old" },
       sections: { complete: true, cursor: "old" }
     })
+
     for (const billId of ["bill:nc:2025:hb:1", "bill:ak:34:hb:1"]) {
       await drainEmbeddings(
         executionInput(),
@@ -616,6 +647,7 @@ describe("derived backfill drains", () => {
         expect.objectContaining({ billId, afterId: "" })
       )
     }
+
     expect(amendments).not.toHaveBeenCalled()
     expect(materials).not.toHaveBeenCalled()
     expect(load.mock.calls[0]?.[1]).toMatch(/^embeddings:bills\+sections:target:[a-f0-9]{64}$/)
@@ -632,6 +664,7 @@ describe("derived backfill drains", () => {
 
   it("prefetches a bounded bulk page while preserving 64-input provider batches", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
+
     const bills = vi
       .fn<NonNullable<DerivedBackfillDependencies["embedBills"]>>()
       .mockResolvedValue({ complete: false, cursor: "bill:640", embedded: 640, scanned: 640, skipped: 0 })
@@ -739,6 +772,7 @@ function embeddingClient() {
 
 function embeddingClients() {
   const client = embeddingClient()
+
   return { amendments: client, bills: client, materials: client, sections: client }
 }
 
@@ -752,6 +786,7 @@ function createJobRunner(
   return async (_database, input, operation): Promise<JobResult> => {
     inputs.push(input)
     const result = await operation("run-1")
+
     return {
       ...result,
       correlationId: input.correlationId,

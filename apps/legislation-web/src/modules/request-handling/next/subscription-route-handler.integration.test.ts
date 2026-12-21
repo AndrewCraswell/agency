@@ -5,6 +5,7 @@ import { createSubscriptionHttpApiHandler } from "./subscription-route-handler"
 describe("subscription route production identity boundary", () => {
   it("returns forbidden without a resolver before accessing the subscription database", async () => {
     let databaseAccesses = 0
+
     const database = new Proxy(
       {},
       {
@@ -14,6 +15,7 @@ describe("subscription route production identity boundary", () => {
         }
       }
     )
+
     const handler = createSubscriptionHttpApiHandler({
       config: {
         security: {},
@@ -21,6 +23,7 @@ describe("subscription route production identity boundary", () => {
       },
       database: database as never
     })
+
     const request = new Request("https://api.example.test/api/subscriptions", {
       headers: { "x-correlation-id": "subscription-fail-closed" }
     })

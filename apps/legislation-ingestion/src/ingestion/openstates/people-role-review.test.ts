@@ -9,6 +9,7 @@ const role = {
   start_date: "2025-01-13",
   end_date: "2025-04-23"
 }
+
 const file = {
   path: "data/wa/retired/example.yml",
   content: JSON.stringify({
@@ -18,6 +19,7 @@ const file = {
     other_names: [{ name: "Alias" }]
   })
 }
+
 const review = {
   state: "wa",
   revision: "a".repeat(40),
@@ -33,6 +35,7 @@ const review = {
     }
   ]
 }
+
 const apply = (data: unknown = [review], input = file) => applyReviewedPeopleRoles(input, "wa", review.revision, data)
 
 describe("source-bound people role reviews", () => {
@@ -86,6 +89,7 @@ describe("source-bound people role reviews", () => {
     ]) {
       expect(() => apply([{ ...review, changes: [{ ...review.changes[0], after }] }])).toThrow()
     }
+
     expect(() => apply([{ ...review, changes: [{ ...review.changes[0], evidenceUrls: [] }] }])).toThrow()
   })
   it("does not modify unreviewed source files", () => {

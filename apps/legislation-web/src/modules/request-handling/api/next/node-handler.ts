@@ -43,20 +43,25 @@ export async function executeNextHttpApiHandler(
 
   try {
     let handled = false
+
     try {
       handled = await runWithRequestContext(requestContext, async () => await handler(request, response))
     } catch (error) {
       if (webRequest.signal.aborted) {
         throw abortError(webRequest.signal)
       }
+
       if (!response.writableEnded) {
         runWithRequestContext(requestContext, () => sendApiError(request, response, error))
       }
+
       handled = true
     }
+
     if (webRequest.signal.aborted) {
       throw abortError(webRequest.signal)
     }
+
     if (!handled) {
       runWithRequestContext(requestContext, () =>
         sendApiError(request, response, new LegislationError("not_found", "API route was not found"))
@@ -70,6 +75,7 @@ export async function executeNextHttpApiHandler(
     if (!response.writableFinished) {
       await once(response, "finish")
     }
+
     return responseFromCapture(responseSocket)
   } finally {
     await body.dispose()
@@ -87,11 +93,13 @@ function createIncomingRequest(webRequest: Request, socket: Socket): IncomingMes
   webRequest.headers.forEach((value, name) => {
     headers[name] = value
     const values = headersDistinct[name]
+
     if (values === undefined) {
       headersDistinct[name] = [value]
     } else {
       values.push(value)
     }
+
     rawHeaders.push(name, value)
   })
   request.headers = headers
@@ -100,6 +108,7 @@ function createIncomingRequest(webRequest: Request, socket: Socket): IncomingMes
   request.method = webRequest.method
   request.url = `${url.pathname}${url.search}`
   request.on("error", () => undefined)
+
   return request
 }
 
@@ -124,15 +133,20 @@ class WebBodyReader {
     if (this.#reader === undefined) {
       this.#request.complete = true
       this.#request.push(null)
+
       return
     }
+
     this.#request._read = () => {
       void this.readNext()
     }
+
     this.#abortListener = () => {
       void this.abort(abortError(this.#signal))
     }
+
     this.#signal.addEventListener("abort", this.#abortListener, { once: true })
+
     if (this.#signal.aborted) {
       void this.abort(abortError(this.#signal))
     }
@@ -142,11 +156,14 @@ class WebBodyReader {
     if (this.#abortListener !== undefined) {
       this.#signal.removeEventListener("abort", this.#abortListener)
     }
+
     if (this.#closed) {
       return
     }
+
     this.#closed = true
     await this.#reader?.cancel().catch(() => undefined)
+
     if (!this.#request.destroyed) {
       this.#request.destroy()
     }
@@ -156,27 +173,38 @@ class WebBodyReader {
     if (this.#closed || this.#reading || this.#reader === undefined) {
       return
     }
+
     this.#reading = true
+
     try {
       const { done, value } = await this.#reader.read()
+
       if (this.#closed) {
         return
       }
+
       if (done) {
         this.#closed = true
         this.#request.complete = true
         this.#request.push(null)
+
         return
       }
+
       if (value === undefined) {
         this.#request.destroy(new Error("Web request body ended without a chunk"))
+
         return
       }
+
       this.#bytes += value.byteLength
+
       if (this.#bytes > this.#maximumBodyBytes) {
         await this.cancelThenDestroy(new LegislationError("payload_too_large", "Request body exceeds the allowed size"))
+
         return
       }
+
       this.#request.push(value)
     } catch (error) {
       if (!this.#closed) {
@@ -196,6 +224,7 @@ class WebBodyReader {
     if (this.#closed) {
       return
     }
+
     this.#closed = true
     await this.#reader?.cancel(error).catch(() => undefined)
     this.#request.destroy(error)
@@ -227,6 +256,7 @@ class CaptureSocket extends Socket {
     for (const { chunk } of chunks) {
       this.#chunks.push(Buffer.from(chunk))
     }
+
     callback()
   }
 }
@@ -234,29 +264,38 @@ class CaptureSocket extends Socket {
 function responseFromCapture(socket: CaptureSocket): Response {
   const raw = socket.captured
   const headerEnd = raw.indexOf("\r\n\r\n")
+
   if (headerEnd < 0) {
     throw new Error("Node API handler completed without an HTTP response")
   }
+
   const headerLines = raw.subarray(0, headerEnd).toString("latin1").split("\r\n")
   const status = parseStatus(headerLines.shift())
   const headers = new Headers()
+
   for (const line of headerLines) {
     const separator = line.indexOf(":")
+
     if (separator < 1) {
       throw new Error("Node API handler emitted an invalid HTTP header")
     }
+
     headers.append(line.slice(0, separator), line.slice(separator + 1).trimStart())
   }
+
   const responseBody =
     status === 204 || status === 205 || status === 304 ? null : new Uint8Array(raw.subarray(headerEnd + 4))
+
   return new Response(responseBody, { headers, status })
 }
 
 function parseStatus(statusLine: string | undefined): number {
   const match = /^HTTP\/\d\.\d\s+(\d{3})\b/.exec(statusLine ?? "")
+
   if (match === null) {
     throw new Error("Node API handler emitted an invalid HTTP status line")
   }
+
   return Number(match[1])
 }
 

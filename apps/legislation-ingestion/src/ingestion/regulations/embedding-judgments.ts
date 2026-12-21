@@ -28,6 +28,7 @@ export function buildRegulatoryJudgmentPool(input: unknown, systemsInput: unknow
     "judgment_pool_duplicate_identity"
   )
   invariant(new Set(systems.map((system) => system.model)).size === systems.length, "judgment_pool_duplicate_system")
+
   for (const system of systems) {
     invariant(
       system.queries.length === queryIds.size &&
@@ -44,6 +45,7 @@ export function buildRegulatoryJudgmentPool(input: unknown, systemsInput: unknow
       "judgment_pool_invalid_ranking"
     )
   }
+
   return {
     contract: "regulatory-judgment-pool",
     manifestHash: digest(JSON.stringify(manifest)),
@@ -58,13 +60,16 @@ export function buildRegulatoryJudgmentPool(input: unknown, systemsInput: unknow
         "judgment_pool_unknown_known_answer"
       )
       const ids = new Set(query.relevantIds)
+
       for (const system of systems) {
         const ranking = system.queries.find((row) => row.queryId === query.id)
         invariant(ranking, "judgment_pool_missing_query")
+
         for (const row of ranking.ranked.slice(0, depth)) {
           ids.add(row.id)
         }
       }
+
       return {
         id: query.id,
         question: query.input,
@@ -75,6 +80,7 @@ export function buildRegulatoryJudgmentPool(input: unknown, systemsInput: unknow
             invariant(record, "judgment_pool_missing_record")
             evidenceBytes += Buffer.byteLength(record.input)
             invariant(evidenceBytes <= 32 * 1024 * 1024, "judgment_pool_evidence_byte_limit")
+
             return {
               id,
               versionId: record.versionId,

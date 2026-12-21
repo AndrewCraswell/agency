@@ -36,16 +36,20 @@ export const regulatoryDiscoveryPublication = task({
 
 export async function continueRegulatoryDiscoveryPublication(value: unknown) {
   const result = await runRegulatoryDiscoveryPublication(value)
+
   if (result.state === "renditions_pending" || result.state === "annual_publication_pending") {
     return { ...result, continuationRunId: null }
   }
+
   const next = await continueRegulatoryDiscoveryStage("publication", result.payload, result.controllerScope)
+
   return { ...result, continuationRunId: next.id }
 }
 
 export async function runRegulatoryDiscoveryPublication(value: unknown) {
   const payload = regulatoryDiscoveryPublicationPayloadSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -53,24 +57,30 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
   ) {
     throw new Error("Regulatory publication requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   const config = loadConfig()
   const storageAccount = z.string().trim().min(1).parse(config.azure.storageAccount)
   const sourceStore = new AzureBlobArtifactStore(storageAccount, config.azure.federalSourceContainer)
   const normalizedStore = new AzureBlobArtifactStore(storageAccount, config.azure.normalizedDocumentContainer)
+
   try {
     const sourceId = await legalDiscoveryPublicationSource(pool, payload)
+
     if (sourceId === "govinfo-fr") {
       const metadataRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_METADATA_DIRECTORY)
+
       const prepared = await prepareFrIssuePublication(
         pool,
         { ...payload, metadataRoot },
         { sourceStore, normalizedStore, metadataStore: sourceStore }
       )
+
       const renditionItems = await Promise.all(
         prepared.renditions.map(async ({ documentNumber }) => {
           const renditionPayload = {
@@ -79,6 +89,7 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
             unitKey: payload.unitKey,
             documentNumber
           }
+
           return {
             payload: renditionPayload,
             options: {
@@ -90,7 +101,9 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
           }
         })
       )
+
       const runs = await regulatoryFrRendition.batchTrigger(renditionItems)
+
       return {
         ...prepared,
         state: "renditions_pending" as const,
@@ -98,20 +111,26 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
         renditionBatchId: z.object({ batchId: z.string().min(1).max(256) }).parse(runs).batchId
       }
     }
+
     if (sourceId === "govinfo-cfr") {
       const scratchRoot = z.string().trim().min(1).parse(process.env.REGULATORY_NORMALIZED_DIRECTORY)
+
       const materialized = await materializeAnnualCfrDiscoveryUnit(pool, payload, {
         sourceStore,
         normalizedStore,
         scratchRoot
       })
+
       const controllerScope = await completeAnnualCfrMaterializationDispatch(pool, payload, materialized.generationId)
+
       const readiness = await inspectAnnualCfrDiscoveryPublication(pool, {
         manifestId: payload.manifestId,
         year: materialized.year,
         title: materialized.title
       })
+
       let annualPublicationRunId: string | null = null
+
       if (readiness.payload !== null) {
         const handle = await tasks.trigger("regulatory-annual-publication", readiness.payload, {
           idempotencyKey: await idempotencyKeys.create(
@@ -119,8 +138,10 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
             { scope: "global" }
           )
         })
+
         annualPublicationRunId = z.object({ id: z.string().min(1).max(256) }).parse(handle).id
       }
+
       return {
         ...materialized,
         state: "annual_publication_pending" as const,
@@ -130,10 +151,15 @@ export async function runRegulatoryDiscoveryPublication(value: unknown) {
         annualPublicationRunId
       }
     }
-    if (sourceId !== "ecfr") throw new Error("unsupported_legal_discovery_publication_source")
+
+    if (sourceId !== "ecfr") {
+      throw new Error("unsupported_legal_discovery_publication_source")
+    }
+
     const scratchRoot = z.string().trim().min(1).parse(process.env.REGULATORY_NORMALIZED_DIRECTORY)
     const result = await publishLegalDiscoveryUnit(pool, payload, { sourceStore, normalizedStore, scratchRoot })
     const controllerScope = await completeLegalDiscoveryDispatch(pool, "publication", payload)
+
     return { ...result, payload, controllerScope }
   } finally {
     await pool.end()

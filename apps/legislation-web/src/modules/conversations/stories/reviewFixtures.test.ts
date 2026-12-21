@@ -17,9 +17,11 @@ describe("captured Storybook review", () => {
   it("keeps the reviewed material cohort stable and retains repaired publication metadata", () => {
     const materials = capturedCards.filter(({ record }) => record.kind === "material")
     expect(materials.map(({ record }) => record.id).sort()).toEqual([...reviewMaterialIds].sort())
+
     for (const { record } of materials.filter(({ record }) => !record.documentSummary?.hearingDates?.length)) {
       expect(record.documentSummary?.versionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     }
+
     for (const { record } of materials) {
       expect(record.fields.find((field) => field.id === "pages")?.value).toMatch(/^(?:[1-9]\d*|Not paginated)$/)
     }
@@ -29,6 +31,7 @@ describe("captured Storybook review", () => {
     const hearing = capturedCards.find(
       ({ record }) => record.id === "material:congress:a82498723ffa1f0caacd9370"
     )?.record
+
     expect(hearing?.kind).toBe("material")
     expect(hearing?.documentSummary?.hearingDates).toEqual([
       "2012-10-09",
@@ -71,11 +74,14 @@ describe("captured Storybook review", () => {
       if (!capture.output.resultSet) {
         continue
       }
+
       const projected = projectEntityResult(capture.toolName, capture.output.data)
+
       for (const record of capture.output.resultSet.items) {
         expect(record).toEqual(projected?.items.find((item) => item.id === record.id))
       }
     }
+
     expect(capturedCards.find(({ record }) => record.id === "bill:ca:20232024:ab:2652")?.record.identifier).toBe(
       "AB 2652"
     )
@@ -102,11 +108,13 @@ describe("captured Storybook review", () => {
     expect(activityStates).toHaveLength(8)
     const capture = toolCaptures[0]!
     const original = JSON.stringify(capture)
+
     for (const state of activityStates) {
       const { part } = activityPart(capture, state)
       const result = await safeValidateUIMessages({ messages: [{ id: state, role: "assistant", parts: [part] }] })
       expect(result.success).toBe(true)
     }
+
     expect(activityPart(capture, "Complete").part).toMatchObject({ output: capture.output, input: capture.input })
     expect(JSON.stringify(capture)).toBe(original)
     expect(failureCodes).toHaveLength(11)

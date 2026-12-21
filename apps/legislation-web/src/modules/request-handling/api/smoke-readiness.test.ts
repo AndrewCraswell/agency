@@ -6,6 +6,7 @@ describe("smoke readiness fetch", () => {
     const response = await fetchWithTimeout(
       async (_input, init) => {
         expect(init?.signal).toBeDefined()
+
         return new Response(null, { status: 204 })
       },
       "http://localhost/health",
@@ -17,16 +18,20 @@ describe("smoke readiness fetch", () => {
 
   it("aborts a hung readiness fetch at the configured bound", async () => {
     let observedAbort = false
+
     const hangingFetch = async (_input: string | URL, init?: RequestInit): Promise<Response> => {
       const signal = init?.signal
+
       if (signal === undefined || signal === null) {
         throw new Error("expected an abort signal")
       }
+
       return await new Promise<Response>((_resolve, reject) => {
         const onAbort = () => {
           observedAbort = true
           reject(signal.reason)
         }
+
         signal.addEventListener("abort", onAbort, { once: true })
       })
     }

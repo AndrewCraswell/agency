@@ -28,17 +28,22 @@ export function createPersonDetailReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     try {
       const personId = routePersonId(request.method, url.pathname)
+
       if (personId === undefined) {
         return false
       }
+
       assertAllowedQueryParameters(url, [])
       const detail = await service.getPersonDetail(personId)
       sendApiJson(response, 200, apiResource(request, projectPersonDetailRead(detail, options.apiBaseUrl)))
+
       return true
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -46,6 +51,7 @@ export function createPersonDetailReadApiHandler(
 
 export function projectPersonDetailRead(read: PersonDetailRead, apiBaseUrl: string): PersonDetail {
   const personContext = persistedSourceProjectionContext([read.person, read.profile], apiBaseUrl, "person detail")
+
   return projectPersonDetail(
     {
       email: read.profile.sourceIsOfficial ? read.profile.publicEmail : null,
@@ -73,6 +79,7 @@ export function projectPersonDetailRead(read: PersonDetailRead, apiBaseUrl: stri
       },
       terms: read.terms.map((term) => {
         const context = persistedSourceProjectionContext([term], apiBaseUrl, "person legislative term")
+
         return projectLegislativeTerm(
           {
             district: term.district,
@@ -96,6 +103,7 @@ export function projectPersonDetailRead(read: PersonDetailRead, apiBaseUrl: stri
 
 function projectExternalIdentifier(identifier: PersonDetailRead["externalIdentifiers"][number]): ExternalIdentifier {
   projectPersistedSource(identifier, "person external identifier")
+
   return {
     scheme: requiredCanonicalText(identifier.scheme, "person external identifier scheme"),
     sourceUrl: identifier.sourceUrl,
@@ -107,17 +115,22 @@ function routePersonId(method: string | undefined, pathname: string): string | u
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/").filter(Boolean)
+
   if (segments.length !== 3 || segments[0] !== "api" || segments[1] !== "people") {
     return undefined
   }
+
   const encodedPersonId = segments[2]
+
   try {
     return requiredPathId(decodeURIComponent(encodedPersonId ?? ""), "personId")
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
   }
 }
@@ -126,6 +139,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -133,6 +147,7 @@ function requiredCanonicalText(value: string | undefined | null, name: string): 
   if (!isNonemptyString(value) || value.length > 256) {
     throw new LegislationError("unprocessable", `${name} must be a non-empty canonical string`)
   }
+
   return value
 }
 
@@ -140,9 +155,11 @@ function requiredPathId(value: string | undefined | null, name: string): string 
   if (!isNonemptyString(value)) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   if (value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }
 

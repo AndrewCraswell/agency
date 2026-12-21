@@ -10,12 +10,14 @@ import { frPdfLocation } from "./fr-reconciliation.js"
 import { RegulatorySourceClient } from "./source-client.js"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const pdfUnitSchema = z.strictObject({
   metadataManifestId: hash,
   documentNumber: z.string().min(1),
   publicationDate: z.iso.date(),
   sourceUrl: z.url()
 })
+
 export const pdfReceiptSchema = z.strictObject({
   unit: pdfUnitSchema,
   sha256: hash,
@@ -27,11 +29,13 @@ export const pdfReceiptSchema = z.strictObject({
   status: z.literal("acquired"),
   structuralValidation: z.literal("pending")
 })
+
 export const frPdfAcquiredResultSchema = z.strictObject({
   documentNumber: z.string().min(1),
   status: z.literal("acquired"),
   receipt: pdfReceiptSchema.extend({ reused: z.boolean() })
 })
+
 export const frPdfAcquisitionCheckpointSchema = z.strictObject({
   metadataManifestId: hash,
   date: z.iso.date(),
@@ -42,17 +46,22 @@ export const frPdfAcquisitionCheckpointSchema = z.strictObject({
   publicationReady: z.literal(false),
   canonicalWrites: z.literal(false)
 })
+
 function hasCode(error: unknown, code: string) {
   return error instanceof Error && "code" in error && error.code === code
 }
+
 function validatePdfFraming(prefix: Uint8Array, suffix: Uint8Array) {
   invariant(/^%PDF-\d\.\d/.test(Buffer.from(prefix).subarray(0, 8).toString("ascii")), "fr_pdf_signature_missing")
   invariant(/%%EOF\s*$/.test(Buffer.from(suffix).subarray(-1024).toString("ascii")), "fr_pdf_end_marker_missing")
 }
+
 function appendSuffix(current: Buffer, chunk: Uint8Array) {
   const combined = Buffer.concat([current, Buffer.from(chunk)])
+
   return combined.subarray(Math.max(0, combined.length - 1024))
 }
+
 async function inspectPdfFile(path: string, maximumBytes: number) {
   const metadata = await stat(path)
   invariant(metadata.size > 0 && metadata.size <= maximumBytes, "fr_pdf_byte_limit")
@@ -60,43 +69,59 @@ async function inspectPdfFile(path: string, maximumBytes: number) {
   let prefix = Buffer.alloc(0)
   let suffix = Buffer.alloc(0)
   let bytes = 0
+
   for await (const chunk of createReadStream(path)) {
     const data = Buffer.from(chunk)
     bytes += data.length
     invariant(bytes <= maximumBytes, "fr_pdf_byte_limit")
     hash.update(data)
-    if (prefix.length < 8) prefix = Buffer.concat([prefix, data]).subarray(0, 8)
+
+    if (prefix.length < 8) {
+      prefix = Buffer.concat([prefix, data]).subarray(0, 8)
+    }
+
     suffix = appendSuffix(suffix, data)
   }
+
   invariant(bytes === metadata.size, "fr_pdf_length_mismatch")
+
   return { bytes, sha256: hash.digest("hex"), prefix, suffix }
 }
+
 async function retainBytes(directory: string, target: string, bytes: Uint8Array) {
   const temporary = join(directory, "temporary", randomUUID())
+
   try {
     await writeFile(temporary, bytes, { flag: "wx", flush: true })
+
     try {
       await link(temporary, target)
     } catch (error) {
       if (!hasCode(error, "EEXIST")) {
         throw error
       }
+
       invariant(digest(await readFile(target)) === digest(bytes), "fr_pdf_immutable_conflict")
     }
   } finally {
     await rm(temporary, { force: true })
   }
 }
+
 async function retainFile(temporary: string, target: string, expectedHash: string, maximumBytes: number) {
   try {
     await link(temporary, target)
   } catch (error) {
-    if (!hasCode(error, "EEXIST")) throw error
+    if (!hasCode(error, "EEXIST")) {
+      throw error
+    }
+
     const inspected = await inspectPdfFile(target, maximumBytes)
     invariant(inspected.sha256 === expectedHash, "fr_pdf_immutable_conflict")
     validatePdfFraming(inspected.prefix, inspected.suffix)
   }
 }
+
 async function acquirePdf(
   directory: string,
   unit: z.infer<typeof pdfUnitSchema>,
@@ -105,6 +130,7 @@ async function acquirePdf(
 ) {
   const receiptPath = join(directory, "receipts", `${digest(JSON.stringify(unit))}.json`)
   let cached: string | null = null
+
   try {
     cached = await readFile(receiptPath, "utf8")
   } catch (error) {
@@ -112,14 +138,17 @@ async function acquirePdf(
       throw error
     }
   }
+
   if (cached !== null) {
     const receipt = pdfReceiptSchema.parse(JSON.parse(cached))
     invariant(JSON.stringify(receipt.unit) === JSON.stringify(unit), "fr_pdf_receipt_scope_mismatch")
     const inspected = await inspectPdfFile(join(directory, "blobs", `${receipt.sha256}.pdf`), maximumBytes)
     invariant(inspected.bytes === receipt.bytes && inspected.sha256 === receipt.sha256, "fr_pdf_cache_corrupt")
     validatePdfFraming(inspected.prefix, inspected.suffix)
+
     return { ...receipt, reused: true }
   }
+
   const response = await client.response("govinfo-fr", unit.sourceUrl, "application/pdf")
   const reader = response.body?.getReader()
   invariant(reader, "fr_pdf_body_missing")
@@ -127,6 +156,7 @@ async function acquirePdf(
   let count = 0
   let sha256 = ""
   const contentType = response.headers.get("content-type") ?? ""
+
   try {
     try {
       invariant(/^application\/pdf(?:;|$)/i.test(contentType), "fr_pdf_content_type")
@@ -136,17 +166,27 @@ async function acquirePdf(
       const hash = createHash("sha256")
       let prefix = Buffer.alloc(0)
       let suffix = Buffer.alloc(0)
+
       try {
         while (true) {
           const chunk = await reader.read()
-          if (chunk.done) break
+
+          if (chunk.done) {
+            break
+          }
+
           count += chunk.value.byteLength
           invariant(count <= maximumBytes, "fr_pdf_byte_limit")
           hash.update(chunk.value)
-          if (prefix.length < 8) prefix = Buffer.concat([prefix, Buffer.from(chunk.value)]).subarray(0, 8)
+
+          if (prefix.length < 8) {
+            prefix = Buffer.concat([prefix, Buffer.from(chunk.value)]).subarray(0, 8)
+          }
+
           suffix = appendSuffix(suffix, chunk.value)
           await file.write(chunk.value)
         }
+
         invariant(length === null || Number(length) === count, "fr_pdf_length_mismatch")
         validatePdfFraming(prefix, suffix)
         sha256 = hash.digest("hex")
@@ -157,6 +197,7 @@ async function acquirePdf(
     } finally {
       await reader.cancel().catch(() => undefined)
     }
+
     const receipt = pdfReceiptSchema.parse({
       unit,
       sha256,
@@ -168,8 +209,10 @@ async function acquirePdf(
       status: "acquired",
       structuralValidation: "pending"
     })
+
     await retainFile(temporary, join(directory, "blobs", `${receipt.sha256}.pdf`), receipt.sha256, maximumBytes)
     await retainBytes(directory, receiptPath, Buffer.from(JSON.stringify(receipt, null, 2)))
+
     return { ...receipt, reused: false }
   } finally {
     await rm(temporary, { force: true })
@@ -189,36 +232,46 @@ export async function acquireFrPdfs(input: {
 }) {
   const date = z.iso.date().parse(input.date)
   const metadataManifestId = hash.parse(input.metadataManifestId)
+
   const records = input.records
     .map((record) => frMetadataRecordSchema.parse(record))
     .filter((record) => record.publication_date === date && isSupportedFrMetadataType(record.type))
     .sort((a, b) => a.document_number.localeCompare(b.document_number))
+
   const limit = z.int().min(1).max(10000).parse(input.limit)
+
   const maximumBytes = z
     .int()
     .min(1)
     .max(256 * 1024 * 1024)
     .parse(input.maximumBytes ?? 256 * 1024 * 1024)
+
   const numbers = records.map((record) => normalizeFrDocumentNumber(record.document_number))
   invariant(new Set(numbers).size === records.length, "fr_pdf_duplicate_identity")
+
   for (const child of ["receipts", "blobs", "temporary"]) {
     await mkdir(join(input.directory, child), { recursive: true })
   }
+
   const lockPath = join(input.directory, "writer.lock")
   const lock = await open(lockPath, "wx")
   const results = []
   const client = input.client ?? new RegulatorySourceClient()
+
   try {
     for (const record of records.slice(0, limit)) {
       const documentNumber = normalizeFrDocumentNumber(record.document_number)
+
       try {
         invariant(record.pdf_url !== null, "fr_pdf_not_listed")
+
         const unit = pdfUnitSchema.parse({
           metadataManifestId,
           documentNumber,
           publicationDate: date,
           sourceUrl: frPdfLocation(record.pdf_url, documentNumber, date)
         })
+
         const receipt = await acquirePdf(input.directory, unit, client, maximumBytes)
         results.push({ documentNumber, status: "acquired" as const, receipt })
         input.onProgress?.(documentNumber, "acquired")
@@ -231,6 +284,7 @@ export async function acquireFrPdfs(input: {
         input.onProgress?.(documentNumber, "failed")
       }
     }
+
     return {
       metadataManifestId,
       date,

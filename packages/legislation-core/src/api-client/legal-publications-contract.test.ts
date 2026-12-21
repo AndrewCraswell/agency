@@ -8,6 +8,7 @@ import {
 const documentId = "00000000-0000-4000-8000-000000000001"
 const versionId = "00000000-0000-4000-8000-000000000002"
 const observationId = "00000000-0000-4000-8000-000000000003"
+
 const publication = legalPublicationDetailSchema.parse({
   id: documentId,
   versionId,
@@ -38,11 +39,13 @@ const publication = legalPublicationDetailSchema.parse({
   contentHash: "a".repeat(64),
   attribution: "Federal Register"
 })
+
 const page = (data: unknown[]) => ({
   data,
   links: { self: "/api/legal/publications", next: null },
   meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
 })
+
 const summary = (({
   sourceLocator: _sourceLocator,
   sourceUrl: _sourceUrl,

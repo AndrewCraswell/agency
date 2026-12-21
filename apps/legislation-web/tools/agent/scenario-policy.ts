@@ -3,6 +3,7 @@ import { responseOutcomeSchema } from "../../src/modules/conversations/responseO
 
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/)
 const text = z.string().trim().min(1)
+
 const jurisdictions = z
   .array(text)
   .min(1)
@@ -25,10 +26,12 @@ export const scenarioSchema = z
         message: "Narrowing must use authored jurisdictions."
       })
     }
+
     if (new Set(scenario.steps.map((step) => step.id)).size !== scenario.steps.length) {
       context.addIssue({ code: "custom", path: ["steps"], message: "Goal IDs must be unique." })
     }
   })
+
 export type Scenario = z.infer<typeof scenarioSchema>
 
 export const snapshotSchema = z
@@ -55,6 +58,7 @@ export const snapshotSchema = z
     )
   })
   .passthrough()
+
 export type Snapshot = z.infer<typeof snapshotSchema>
 
 export function approvedJurisdictions(scenario: Scenario) {
@@ -67,7 +71,9 @@ export const adaptiveDecisionSchema = z.strictObject({
   optionLabels: z.array(text),
   reason: text
 })
+
 export type AdaptiveDecision = z.infer<typeof adaptiveDecisionSchema>
+
 export type VisibleConversation = {
   transcript: string
   clarification: { question: string; optionLabels: string[]; allowsText: boolean; multiple: boolean } | null
@@ -79,13 +85,17 @@ export function validateAdaptiveDecision(visible: VisibleConversation, decision:
     if (decision.text || decision.optionLabels.length) {
       throw new Error("A finish or pause decision must not submit a question.")
     }
+
     if (decision.action === "finish" && visible.clarification) {
       throw new Error("Answer or explicitly pause the pending clarification before finishing.")
     }
+
     return decision
   }
+
   if (decision.action === "clarify") {
     const clarification = visible.clarification
+
     if (
       !clarification ||
       (!clarification.allowsText && decision.text) ||
@@ -101,18 +111,23 @@ export function validateAdaptiveDecision(visible: VisibleConversation, decision:
   } else if (visible.clarification || !decision.text || decision.optionLabels.length) {
     throw new Error("A follow-up requires text and no pending clarification or selected options.")
   }
+
   const submitted =
     decision.action === "clarify" ? [...decision.optionLabels, decision.text].filter(Boolean).join("\n") : decision.text
+
   if (submitted.length > 24_000) {
     throw new Error("The application accepts at most 24000 characters per message; shorten this question.")
   }
+
   return decision
 }
 
 export function applicationUrl(value: string) {
   const url = new URL(value)
+
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error("Use an explicitly authorized HTTP(S) application URL without credentials, query, or fragment.")
   }
+
   return url
 }

@@ -54,6 +54,7 @@ export function ReferencePicker({
   useEffect(() => () => request.current?.abort(), [])
   const isCurrentSearch = searched === `${kind}:${query.trim()}`
   const local = new Map([...available, ...selected].map((item) => [`${item.record.kind}:${item.recordId}`, item]))
+
   const visible = isCurrentSearch
     ? results
     : [...local.values()].filter(
@@ -61,17 +62,21 @@ export function ReferencePicker({
           (kind === "all" || item.record.kind === kind) &&
           (!query.trim() || item.record.title.toLowerCase().includes(query.trim().toLowerCase()))
       )
+
   async function search() {
     if (query.trim().length < 2) {
       return
     }
+
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     setIsLoading(true)
     setFailure(false)
+
     try {
       const next = await searchReferences(query, kind, controller.signal)
+
       if (!controller.signal.aborted) {
         setResults(next)
         setSelected((current) => refreshStagedReferences(current, next))
@@ -87,17 +92,21 @@ export function ReferencePicker({
       }
     }
   }
+
   const searchCurrent = useEffectEvent(search)
   useEffect(() => {
     if (query.trim().length < 2) {
       return
     }
+
     const timer = window.setTimeout(() => void searchCurrent(), 300)
+
     return () => {
       window.clearTimeout(timer)
       request.current?.abort()
     }
   }, [query, kind])
+
   const content = (
     <>
       <div className={styles.header}>
@@ -173,9 +182,11 @@ export function ReferencePicker({
       <div className={styles.list} aria-busy={isLoading}>
         {visible.map((item) => {
           const Icon = icons[item.record.kind]
+
           const isSelected = selected.some(
             (reference) => reference.recordId === item.recordId && reference.record.kind === item.record.kind
           )
+
           return (
             <label key={`${item.record.kind}:${item.recordId}`} className={styles.row}>
               <Icon className="size-[15px] shrink-0 text-subtle" aria-hidden="true" />
@@ -195,6 +206,7 @@ export function ReferencePicker({
                         ? composerReferences([], [...current, item])
                         : current
                     }
+
                     return current.filter(
                       (reference) => reference.recordId !== item.recordId || reference.record.kind !== item.record.kind
                     )
@@ -219,6 +231,7 @@ export function ReferencePicker({
       </div>
     </>
   )
+
   return (
     <Dialog
       open

@@ -4,16 +4,20 @@ import { z } from "zod"
 import { clarificationResponseSchema } from "../conversations/clarification"
 
 const identifier = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,99}$/)
+
 const followUpSchema = z.union([
   z.string().min(1),
   clarificationResponseSchema.options[0].omit({ requestId: true, revision: true }),
   clarificationResponseSchema.options[1].omit({ requestId: true, revision: true })
 ])
+
 const turnCriteriaSchema = z.strictObject({
   turn: z.number().int().min(0).max(4),
   criteria: z.array(z.string().trim().min(1)).min(1)
 })
+
 const reasoningFlags = { enabled: z.boolean().optional(), exclude: z.boolean().optional() }
+
 const reasoningSchema = z.union([
   z.strictObject({ ...reasoningFlags, effort: z.enum(["max", "xhigh", "high", "medium", "low", "minimal", "none"]) }),
   z.strictObject({ ...reasoningFlags, max_tokens: z.number().int().positive() })
@@ -68,6 +72,7 @@ export const caseSchema = z
   })
   .superRefine((item, context) => {
     const turns = item.turnCriteria?.map((entry) => entry.turn) ?? []
+
     if (new Set(turns).size !== turns.length || turns.some((turn) => turn > item.followUps.length)) {
       context.addIssue({
         code: "custom",
@@ -116,6 +121,7 @@ export const experimentSchema = z
   })
 
 export type EvalCase = z.infer<typeof caseSchema>
+
 export type EvalEvent = {
   turn: number
   step: number
@@ -124,7 +130,9 @@ export type EvalEvent = {
   callId: string
   value: unknown
 }
+
 const tokenCount = z.number().int().nonnegative().nullable()
+
 const usageFields = {
   inputTokens: tokenCount,
   outputTokens: tokenCount,
@@ -132,6 +140,7 @@ const usageFields = {
   inputTokenDetails: z.object({ noCacheTokens: tokenCount, cacheReadTokens: tokenCount, cacheWriteTokens: tokenCount }),
   outputTokenDetails: z.object({ textTokens: tokenCount, reasoningTokens: tokenCount })
 }
+
 export const evalTurnSchema = z.object({
   text: z.string(),
   termination: z.string(),
@@ -152,6 +161,7 @@ export const evalTurnSchema = z.object({
     })
   )
 })
+
 export type EvalTurn = {
   text: string
   termination: string
@@ -161,15 +171,18 @@ export type EvalTurn = {
   outputTokens: number | null
   responses: { id?: string; modelId?: string }[]
 }
+
 export type EvalScore = { name: string; value: number | null; detail: string }
 
 export function canonicalJson(value: unknown): string {
   if (value instanceof Date) {
     return JSON.stringify(value.toISOString())
   }
+
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(",")}]`
   }
+
   if (value !== null && typeof value === "object") {
     return `{${Object.entries(value)
       .filter(([, item]) => item !== undefined)
@@ -177,6 +190,7 @@ export function canonicalJson(value: unknown): string {
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
       .join(",")}}`
   }
+
   return JSON.stringify(value) ?? "null"
 }
 
@@ -186,12 +200,15 @@ export function digest(value: unknown) {
 
 export function assertSafeArtifact(value: unknown) {
   const text = canonicalJson(value)
+
   if (/sk-or-v1-[a-z0-9]{16,}|sk-lf-[a-z0-9-]{16,}|Bearer\s+\S+|Basic\s+[a-z0-9+/=]{16,}/i.test(text)) {
     throw new Error("Evaluation artifact contains a credential pattern; remove it before capture.")
   }
+
   function visit(item: unknown): void {
     if (typeof item === "string" && /^https?:\/\//i.test(item)) {
       const url = new URL(item)
+
       if (
         url.username ||
         url.password ||
@@ -200,6 +217,7 @@ export function assertSafeArtifact(value: unknown) {
         throw new Error("Evaluation artifact contains an unsafe URL.")
       }
     }
+
     if (Array.isArray(item)) {
       item.forEach(visit)
     } else if (item !== null && typeof item === "object") {
@@ -207,9 +225,11 @@ export function assertSafeArtifact(value: unknown) {
         if (/^(authorization|password|secret|api.?key)$/i.test(key)) {
           throw new Error("Unsafe evaluation field.")
         }
+
         visit(child)
       }
     }
   }
+
   visit(value)
 }

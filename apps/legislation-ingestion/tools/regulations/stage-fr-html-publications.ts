@@ -28,7 +28,9 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 const required = (value: unknown) => z.string().min(1).parse(value)
+
 if (!values.apply) {
   process.stdout.write(
     JSON.stringify({ mode: "preview", target: "local disposable regulations_test", publicationReady: false })
@@ -40,6 +42,7 @@ if (!values.apply) {
     ["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
     "local_disposable_database_required"
   )
+
   const data = await loadFrHtmlPublications({
     metadata: required(values.metadata),
     date: required(values.date),
@@ -47,19 +50,24 @@ if (!values.apply) {
     pdf: required(values.pdf),
     validation: required(values.validation)
   })
+
   const body = frHtmlImportArtifact(data)
   const directory = resolve(required(values.artifacts))
   await mkdir(directory, { recursive: true })
   const locator = join(directory, `${digest(body)}.json`)
+
   try {
     await writeFile(locator, body, { flag: "wx", flush: true })
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
       throw error
     }
+
     invariant((await readFile(locator, "utf8")) === body, "fr_html_import_artifact_conflict")
   }
+
   const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10_000 })
+
   try {
     await migrate(drizzle(pool), {
       migrationsFolder: fileURLToPath(
@@ -73,6 +81,7 @@ if (!values.apply) {
     )
     const registered = await registerFrHtmlImport(pool, data, { body, locator, acquiredAt: new Date().toISOString() })
     const lease = await claimRegulatoryLease(pool, registered.generationId)
+
     try {
       const report = await stageFrHtmlImport(pool, lease, data)
       await writeFile(resolve(required(values.output)), JSON.stringify(report, null, 2), { flag: "wx" })

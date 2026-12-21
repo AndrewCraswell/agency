@@ -58,9 +58,11 @@ export async function getEventDocumentRead(
 ): Promise<EventDocumentRead> {
   const rows = await buildEventDocumentReadQuery(database, input)
   const row = rows[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Event document ${input.eventDocumentId} was not found`)
   }
+
   return eventDocumentReadFromPersistence(row)
 }
 
@@ -86,5 +88,6 @@ function requiredText(value: string | null, field: string): string {
   if (value === null || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${field} must not be empty`)
   }
+
   return value
 }

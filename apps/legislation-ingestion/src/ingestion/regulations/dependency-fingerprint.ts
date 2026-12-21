@@ -6,6 +6,7 @@ import { z } from "zod"
 const dependencyMap = z.record(z.string(), z.string()).default({})
 const declaration = z.object({ version: z.string().min(1) }).passthrough()
 const snapshotSchema = z.object({ dependencies: dependencyMap, optionalDependencies: dependencyMap }).passthrough()
+
 const lockSchema = z.object({
   lockfileVersion: z.literal("9.0"),
   importers: z.record(
@@ -25,6 +26,7 @@ function sorted(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(sorted)
   }
+
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)
@@ -32,6 +34,7 @@ function sorted(value: unknown): unknown {
         .map(([key, item]) => [key, sorted(item)])
     )
   }
+
   return value
 }
 
@@ -47,21 +50,26 @@ export function regulatoryDependencyFingerprint(lockText: string, importerId: st
   const snapshots: Record<string, z.infer<typeof snapshotSchema>> = {}
   const packages: Record<string, Record<string, unknown>> = {}
   const patches: Record<string, unknown> = {}
+
   const pending = roots.map((name) => {
     const item = declarations[name]
     invariant(item, "shape_dependency_root_missing")
     selectedRoots[name] = item
+
     return { name, version: item.version }
   })
+
   while (pending.length > 0) {
     const item = pending.pop()
     invariant(item, "shape_dependency_cursor")
     // Local/tarball/alias roots need an explicit resolver before they can be accepted as reproducible evidence.
     invariant(/^\d+\.\d+\.\d+(?:[-+(].*)?$/.test(item.version), "shape_dependency_reference_unsupported")
     const key = `${item.name}@${item.version}`
+
     if (Object.hasOwn(snapshots, key)) {
       continue
     }
+
     const snapshot = lock.snapshots[key]
     const packageKey = key.split("(")[0]
     invariant(packageKey, "shape_dependency_package_missing")
@@ -69,13 +77,16 @@ export function regulatoryDependencyFingerprint(lockText: string, importerId: st
     invariant(snapshot && metadata, "shape_dependency_package_missing")
     snapshots[key] = snapshot
     packages[packageKey] = metadata
+
     if (Object.hasOwn(lock.patchedDependencies, packageKey)) {
       patches[packageKey] = lock.patchedDependencies[packageKey]
     }
+
     for (const [name, version] of Object.entries({ ...snapshot.dependencies, ...snapshot.optionalDependencies })) {
       pending.push({ name, version })
     }
   }
+
   return digest(
     JSON.stringify(
       sorted({ lockfileVersion: lock.lockfileVersion, roots: selectedRoots, snapshots, packages, patches })

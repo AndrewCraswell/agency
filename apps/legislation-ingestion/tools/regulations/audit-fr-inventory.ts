@@ -11,13 +11,18 @@ const { values } = parseArgs({
     output: { type: "string" }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+
 const report = await auditFrInventory(
   JSON.parse(await readFile(path(values.manifest), "utf8")),
   JSON.parse(await readFile(path(values.metadata), "utf8"))
 )
+
 await writeFile(path(values.output), JSON.stringify(report, null, 2), { flag: "wx" })
+
 process.stdout.write(JSON.stringify(report))
+
 if (report.inventoryGaps > 0) {
   process.exitCode = 1
 }

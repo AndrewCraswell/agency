@@ -1,4 +1,5 @@
 export type ThemeOverride = "light" | "dark"
+
 export type ThemePreference = ThemeOverride | "system"
 
 export const themeStorageKey = "rostra.theme"
@@ -7,6 +8,7 @@ export function parseThemeOverride(value: unknown): ThemeOverride | undefined {
   if (value === "light" || value === "dark") {
     return value
   }
+
   return undefined
 }
 

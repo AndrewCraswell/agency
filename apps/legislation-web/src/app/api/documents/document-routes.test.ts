@@ -88,6 +88,7 @@ describe("document resource document route handlers", () => {
     expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
     expect(response.headers.get("cache-control")).toBe("private, no-store")
     expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
     const expectedBody =
       method === "HEAD"
         ? ""
@@ -99,6 +100,7 @@ describe("document resource document route handlers", () => {
               retryable: false
             }
           })
+
     await expect(response.text()).resolves.toBe(expectedBody)
     expect(handleDocumentResourceRequest).not.toHaveBeenCalled()
   })

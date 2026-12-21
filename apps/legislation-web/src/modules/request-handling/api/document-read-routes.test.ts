@@ -17,12 +17,15 @@ async function startServer(service: DocumentReadApi) {
     apiHandler: createDocumentReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -86,16 +89,19 @@ function service(): DocumentReadApi {
 describe("document read API handler", () => {
   it("projects bill documents through their canonical top-level URL and forwards every documented filter", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       ...service(),
       listBillDocuments: async (input) => {
         received = input
+
         return { items: [document()], nextCursor: "document-cursor", truncated: true }
       }
     })
 
     const path =
       "/api/bills/bill%3Aus%3A119%3Ahr%3A1/documents?classification=version&cursor=first&limit=7&processingStatus=processed&versionCode=ih"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { host: "untrusted.example" } })
 
     expect(response.status).toBe(200)
@@ -144,6 +150,7 @@ describe("document read API handler", () => {
 
   it("establishes a bill parent before returning its document page", async () => {
     let documentReads = 0
+
     const baseUrl = await startServer({
       ...service(),
       assertBillExists: async (billId) => {
@@ -153,6 +160,7 @@ describe("document read API handler", () => {
       },
       listBillDocuments: async () => {
         documentReads += 1
+
         return { items: [], truncated: false }
       }
     })
@@ -166,14 +174,17 @@ describe("document read API handler", () => {
   it("uses the shared default page limit for document collections", async () => {
     let billDocumentsInput: unknown
     let documentSectionsInput: unknown
+
     const baseUrl = await startServer({
       ...service(),
       listBillDocuments: async (input) => {
         billDocumentsInput = input
+
         return { items: [], truncated: false }
       },
       listDocumentSections: async (input) => {
         documentSectionsInput = input
+
         return { items: [], truncated: false }
       }
     })
@@ -191,19 +202,24 @@ describe("document read API handler", () => {
   it("projects persisted document section pages and preserves their page mapping", async () => {
     let received: unknown
     let detailReadId: string | undefined
+
     const baseUrl = await startServer({
       ...service(),
       getDocumentDetail: async (id) => {
         detailReadId = id
+
         return { ...document(id), sectionCount: 1, textCharacterCount: 9 }
       },
       listDocumentSections: async (input) => {
         received = input
+
         return { items: [documentSection(input.documentId)], nextCursor: "section-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/documents/document%3Aus%3A119%3Ahr%3A1%3Aih/sections?cursor=first&heading=Findings&limit=7&pageFrom=1&pageTo=2"
+
     const response = await fetch(`${baseUrl}${path}`)
 
     expect(response.status).toBe(200)
@@ -233,18 +249,23 @@ describe("document read API handler", () => {
 
   it("serves a canonical singular section only below its requested document parent", async () => {
     const received: unknown[] = []
+
     const baseUrl = await startServer({
       ...service(),
       getDocumentSection: async (input) => {
         received.push(input)
+
         if (input.documentId !== "document:us:119:hr:1:ih") {
           throw new LegislationError("not_found", "Document section was not found")
         }
+
         return documentSection(input.documentId)
       }
     })
+
     const path = "/api/documents/document%3Aus%3A119%3Ahr%3A1%3Aih/sections/section%3Aus%3A119%3Ahr%3A1%3Aih%3A1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "section-read-1" } })
+
     const mismatch = await fetch(
       `${baseUrl}/api/documents/document%3Aus%3A119%3Ahr%3A2%3Aih/sections/section%3Aus%3A119%3Ahr%3A1%3Aih%3A1`,
       { headers: { "x-correlation-id": "section-missing-1" } }
@@ -280,6 +301,7 @@ describe("document read API handler", () => {
 
   it("rejects malformed documented controls and never handles the unsupported material section page", async () => {
     const baseUrl = await startServer(service())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/bills/bill%3A1/documents?classification=unknown`),
       fetch(`${baseUrl}/api/documents/document%3A1?limit=1`),
@@ -292,6 +314,7 @@ describe("document read API handler", () => {
     ])
 
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400, 404, 400])
+
     for (const response of [...responses.slice(0, 6), responses[7]]) {
       await expect(response.json()).resolves.toMatchObject({ error: { category: expect.any(String) } })
     }

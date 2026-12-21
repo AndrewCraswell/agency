@@ -20,6 +20,7 @@ describe("citation reference policy", () => {
 
   it("formats exact positive ordinals through the existing 31-digit bound", () => {
     const maximum = 10n ** 31n - 1n
+
     for (const ordinal of [1n, 9007199254740993n, maximum]) {
       const reference = formatCitationReference(ordinal)
       expect(reference).toBe(`e${ordinal}`)

@@ -12,28 +12,35 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const optionalIsoDateTime = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.iso.datetime({ offset: true }).optional()
 )
+
 const optionalHttpsUrl = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https$/ }).optional()
 )
+
 // Historical official-site metadata can legitimately predate HTTPS. This is
 // displayed source metadata, not the URL used to fetch the Congress API.
 const optionalWebsiteUrl = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https?$/ }).optional()
 )
+
 const optionalInteger = z.preprocess((value) => (value === null ? undefined : value), z.number().int().optional())
+
 const optionalDistrict = z.preprocess(
   (value) => (value === null ? undefined : value),
   z.union([z.number().int(), z.string()]).optional()
 )
+
 const termSchema = z
   .object({ chamber: z.string().trim().min(1), endYear: optionalInteger, startYear: z.number().int() })
   .passthrough()
+
 const memberSchema = z
   .object({
     bioguideId: z.string().trim().min(1),
@@ -45,12 +52,14 @@ const memberSchema = z
     url: optionalString
   })
   .passthrough()
+
 const memberDetailTermSchema = termSchema.extend({
   congress: z.number().int().positive(),
   district: optionalDistrict,
   memberType: z.string().trim().min(1),
   partyName: optionalString
 })
+
 const memberDetailSchema = z
   .object({
     bioguideId: z.string().trim().min(1),
@@ -70,8 +79,11 @@ const memberDetailSchema = z
   .passthrough()
 
 type PersonInsert = typeof people.$inferInsert
+
 type PersonDetailInsert = typeof personDetails.$inferInsert
+
 type PersonJurisdictionInsert = typeof personJurisdictions.$inferInsert
+
 type TermInsert = typeof legislativeTerms.$inferInsert
 
 export type CongressEntitySnapshot = Pick<
@@ -99,12 +111,15 @@ export interface CongressMemberDetailInput {
 
 function chamber(value: string): "lower" | "upper" | undefined {
   const normalized = value.toLowerCase()
+
   if (normalized.includes("house")) {
     return "lower"
   }
+
   if (normalized.includes("senate")) {
     return "upper"
   }
+
   return undefined
 }
 
@@ -112,8 +127,10 @@ function isOfficialCongressUrl(value: string | undefined): value is string {
   if (value === undefined) {
     return false
   }
+
   try {
     const url = new URL(value)
+
     return url.protocol === "https:" && url.hostname === "api.congress.gov" && url.port === ""
   } catch {
     return false
@@ -122,6 +139,7 @@ function isOfficialCongressUrl(value: string | undefined): value is string {
 
 function congressProvenance(sourceUrl: string | undefined, retrievedAt: Date) {
   const sourceIsOfficial = isOfficialCongressUrl(sourceUrl)
+
   return {
     provenanceComplete: sourceIsOfficial,
     sourceIsOfficial,
@@ -140,6 +158,7 @@ export function normalizeCongressMembers(
   const normalized = inputs.map((input) => memberSchema.parse(input))
   const congressStartYear = 1789 + (congress - 1) * 2
   const congressEndYear = congressStartYear + 2
+
   return {
     people: normalized.map((member) => ({
       id: personId("congress", member.bioguideId),
@@ -156,6 +175,7 @@ export function normalizeCongressMembers(
     })),
     terms: normalized.flatMap((member) => {
       const canonicalPersonId = personId("congress", member.bioguideId)
+
       return member.terms.item.flatMap((term) => {
         // Collection terms cover a member's entire career. Do not label an
         // unrelated chamber tenure with the requested Congress. Keep boundary
@@ -163,11 +183,15 @@ export function normalizeCongressMembers(
         if (term.startYear > congressEndYear || (term.endYear !== undefined && term.endYear < congressStartYear)) {
           return []
         }
+
         const normalizedChamber = chamber(term.chamber)
+
         if (normalizedChamber === undefined) {
           return []
         }
+
         const sourceIdentity = `${congress}:${normalizedChamber}:${term.startYear}:${term.endYear ?? "current"}`
+
         return [
           {
             chamber: normalizedChamber,
@@ -200,16 +224,20 @@ export function normalizeCongressMemberDetails(
   context: CongressEntityContext
 ): CongressEntitySnapshot {
   const federalJurisdictionId = jurisdictionId("us")
+
   const normalized = inputs.map(({ detail, member }) => {
     const parsedMember = memberSchema.parse(member)
     const parsedDetail = memberDetailSchema.safeParse(detail)
+
     if (!parsedDetail.success) {
       throw new Error(`Invalid Congress member detail for ${parsedMember.bioguideId}: ${parsedDetail.error.message}`, {
         cause: parsedDetail.error
       })
     }
+
     return { detail: parsedDetail.data, member: parsedMember }
   })
+
   const people: PersonInsert[] = []
   const personAliases: EntitySnapshot["personAliases"] = []
   const personExternalIdentifiers: NonNullable<EntitySnapshot["personExternalIdentifiers"]> = []
@@ -221,9 +249,11 @@ export function normalizeCongressMemberDetails(
     if (detail.bioguideId !== member.bioguideId) {
       throw new Error(`Congress member detail identity mismatch for ${member.bioguideId}`)
     }
+
     const canonicalPersonId = personId("congress", detail.bioguideId)
     const provenance = congressProvenance(member.url, context.retrievedAt)
     const sourceUpdatedAt = detail.updateDate === undefined ? undefined : new Date(detail.updateDate)
+
     if (provenance.provenanceComplete) {
       personExternalIdentifiers.push({
         personId: canonicalPersonId,
@@ -233,6 +263,7 @@ export function normalizeCongressMemberDetails(
         sourceUpdatedAt,
         ...provenance
       })
+
       // Keep only explicitly published name forms, never inferred nicknames or
       // synthesized first/last-name combinations. Identical forms collapse.
       for (const name of new Set([member.name, detail.directOrderName, detail.invertedOrderName])) {
@@ -247,9 +278,12 @@ export function normalizeCongressMemberDetails(
         }
       }
     }
+
     const currentCareerTerms = member.terms.item.filter((term) => term.endYear === undefined)
+
     const inOfficeSinceYear =
       detail.currentMember && currentCareerTerms.length === 1 ? currentCareerTerms[0]?.startYear : undefined
+
     people.push({
       familyName: detail.lastName,
       givenName: detail.firstName,
@@ -279,11 +313,14 @@ export function normalizeCongressMemberDetails(
       sourceUpdatedAt,
       ...provenance
     })
+
     for (const term of detail.terms) {
       const normalizedChamber = chamber(term.chamber)
+
       if (normalizedChamber === undefined) {
         throw new Error(`Congress member detail has an unmappable chamber for ${detail.bioguideId}`)
       }
+
       const sourceIdentity = `${term.congress}:${normalizedChamber}:${term.startYear}:${term.endYear ?? "current"}`
       terms.push({
         chamber: normalizedChamber,
@@ -303,6 +340,7 @@ export function normalizeCongressMemberDetails(
       })
     }
   }
+
   return {
     personAliasPersonIds: people.filter((person) => person.provenanceComplete).map((person) => person.id),
     personAliases,

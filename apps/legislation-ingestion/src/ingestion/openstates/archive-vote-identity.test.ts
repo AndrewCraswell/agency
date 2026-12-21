@@ -42,11 +42,13 @@ describe("archive vote identities", () => {
 
   it("scopes repeated roll-call numbers by chamber and date", () => {
     const numbered = { ...vote, identifier: "18" }
+
     const rows = normalize([
       numbered,
       { ...numbered, organization__classification: "upper" },
       { ...numbered, start_date: "2025-03-08" }
     ])
+
     expect(new Set(rows.map((item) => item.vote.id)).size).toBe(3)
   })
 
@@ -75,6 +77,7 @@ describe("archive vote identities", () => {
         { voter_name: "Second", option: "no" }
       ]
     }
+
     expect(normalize([named, { ...named, votes: [...named.votes].reverse() }])).toHaveLength(1)
   })
 })

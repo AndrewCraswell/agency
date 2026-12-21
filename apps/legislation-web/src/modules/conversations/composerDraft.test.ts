@@ -29,6 +29,7 @@ describe("composer draft", () => {
       { type: "mention", reference: person },
       ...textDraft(" about housing\nand transport")
     ]
+
     expect(composerDraftText(draft)).toBe("Ask @Alexandria Ocasio-Cortez about housing\nand transport")
     expect(composerReferences(draft)).toEqual([person])
     const serialized = JSON.stringify(draft)
@@ -42,11 +43,13 @@ describe("composer draft", () => {
 
   it("deduplicates repeated tags but retains distinct same-name identities", () => {
     const other = { ...person, recordId: "person:2", record: { ...person.record, id: "person:2" } }
+
     const draft: ComposerDraft = [
       { type: "mention", reference: person },
       { type: "mention", reference: person },
       { type: "mention", reference: other }
     ]
+
     expect(composerReferences(draft, [person])).toEqual([person, other])
   })
 

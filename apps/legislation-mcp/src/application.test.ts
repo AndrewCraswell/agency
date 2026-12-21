@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { createMcpApplication } from "./application.js"
 
 const keys = await generateKeyPair("RS256")
+
 const environment = {
   AUTH_MODE: "workos",
   WORKOS_ISSUER: "https://auth.example.test",
@@ -14,16 +15,21 @@ const environment = {
   WORKOS_API_M2M_CLIENT_ID: "dedicated-api-client",
   WORKOS_API_M2M_CLIENT_SECRET: "dedicated-api-secret"
 }
+
 const applications: ReturnType<typeof createMcpApplication>[] = []
+
 afterEach(async () => {
   await Promise.all(applications.splice(0).map((app) => app.close()))
 })
+
 function create(fetch = vi.fn<typeof globalThis.fetch>()) {
   const app = createMcpApplication(environment, { keys: { m2m: async () => keys.publicKey }, fetch })
   assert.ok(app)
   applications.push(app)
+
   return app
 }
+
 async function token(audience: string, subject = "test-client") {
   return await new SignJWT({})
     .setProtectedHeader({ alg: "RS256" })
@@ -34,6 +40,7 @@ async function token(audience: string, subject = "test-client") {
     .setExpirationTime("5m")
     .sign(keys.privateKey)
 }
+
 function request(bearer?: string, body: unknown = { jsonrpc: "2.0", id: 1, method: "tools/list" }) {
   return new Request(environment.WORKOS_MCP_AUDIENCE, {
     method: "POST",
@@ -46,6 +53,7 @@ function request(bearer?: string, body: unknown = { jsonrpc: "2.0", id: 1, metho
     body: JSON.stringify(body)
   })
 }
+
 describe("standalone MCP composition", () => {
   it("fails closed without dedicated credentials, with auth disabled, or with a shared audience", () => {
     expect(() => createMcpApplication({ ...environment, WORKOS_API_M2M_CLIENT_SECRET: undefined })).toThrow(
@@ -95,6 +103,7 @@ describe("standalone MCP composition", () => {
   })
   it("rejects missing credentials and API-audience tokens with resource discovery", async () => {
     const app = create()
+
     for (const bearer of [undefined, await token(environment.WORKOS_API_AUDIENCE)]) {
       const response = await app.handle(request(bearer))
       expect(response.status).toBe(401)
@@ -106,6 +115,7 @@ describe("standalone MCP composition", () => {
   it("accepts only the configured staging smoke client on the API audience", async () => {
     const clientId = "dedicated-mcp-smoke-client"
     const emitCanary = vi.fn(async () => {})
+
     const app = createMcpApplication(
       { ...environment, SENTRY_ENVIRONMENT: "staging", WORKOS_MCP_M2M_CLIENT_ID: clientId },
       {
@@ -114,6 +124,7 @@ describe("standalone MCP composition", () => {
         emitCanary
       }
     )
+
     applications.push(app)
 
     const bearer = await token(environment.WORKOS_API_AUDIENCE, clientId)
@@ -132,6 +143,7 @@ describe("standalone MCP composition", () => {
         }
       })
     )
+
     expect(canary.status).toBe(500)
     expect(await canary.json()).toEqual({ error: "controlled_telemetry_canary" })
     expect(emitCanary).toHaveBeenCalledWith("legislation-staging-123-1")
@@ -170,7 +182,9 @@ describe("standalone MCP composition", () => {
           { headers: { "x-correlation-id": "mcp-test" } }
         )
       )
+
     const incoming = await token(environment.WORKOS_MCP_AUDIENCE)
+
     const response = await create(fetch).handle(
       request(incoming, {
         jsonrpc: "2.0",
@@ -179,6 +193,7 @@ describe("standalone MCP composition", () => {
         params: { name: "get_bill", arguments: { id: "bill:us:119:hr:1" } }
       })
     )
+
     expect(response.status).toBe(200)
     expect(await response.text()).toContain("bill:us:119:hr:1")
     expect(fetch).toHaveBeenCalledTimes(2)
@@ -212,6 +227,7 @@ describe("standalone MCP composition", () => {
   it("bounds body reading by a ten-second deadline", async () => {
     const incoming = request(await token(environment.WORKOS_MCP_AUDIENCE))
     const deadline = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort(new Error("deadline")))
+
     try {
       expect((await create().handle(incoming)).status).toBe(408)
       expect(deadline).toHaveBeenCalledWith(10_000)

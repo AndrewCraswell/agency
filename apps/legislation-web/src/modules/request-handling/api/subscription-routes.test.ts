@@ -40,6 +40,7 @@ function unavailableRepository(): SubscriptionRepository & WebhookRepository {
   const unavailable = async () => {
     throw new Error("Repository must not be reached by validation tests")
   }
+
   return {
     activateWebhook: unavailable,
     cancelSubscription: unavailable,
@@ -64,38 +65,48 @@ async function start() {
     unavailableRepository(),
     createWebhookSecretProtector(async () => "encrypted")
   )
+
   const handler = createSubscriptionApiHandler(service)
+
   const server = createServer(async (request, response) => {
     const handled = await runWithRequestContext(
       { correlationId: "route-test", identity: { userId: "user:test" } },
       async () => await handler(request, response)
     )
+
     if (!handled) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
 function createMutationRepository(): SubscriptionTransaction {
   const subscriptions = new Map<string, Subscription>()
+
   const unavailableEventWriter = async () => {
     throw new Error("Event persistence is not expected during subscription mutations")
   }
+
   return {
     appendDelivery: unavailableEventWriter,
     appendSubscriptionEvent: unavailableEventWriter,
     cancelSubscription: async ({ id, revision, when }) => {
       const existing = subscriptions.get(id)
+
       if (existing === undefined || existing.revision !== revision) {
         return undefined
       }
+
       const cancelled: Subscription = {
         ...existing,
         cancelledAt: when,
@@ -103,11 +114,14 @@ function createMutationRepository(): SubscriptionTransaction {
         status: "cancelled",
         updatedAt: when
       }
+
       subscriptions.set(id, cancelled)
+
       return cancelled
     },
     createSubscription: async ({ subscription }) => {
       subscriptions.set(subscription.id, subscription)
+
       return subscription
     },
     findExactSubscription: async () => undefined,
@@ -117,11 +131,14 @@ function createMutationRepository(): SubscriptionTransaction {
     listSubscriptions: async () => ({ items: [], truncated: false }),
     updateSubscription: async ({ id, patch, revision, when }) => {
       const existing = subscriptions.get(id)
+
       if (existing === undefined || existing.revision !== revision || existing.status === "cancelled") {
         return undefined
       }
+
       const updated: Subscription = { ...existing, ...patch, revision: `${revision}:next`, updatedAt: when }
       subscriptions.set(id, updated)
+
       return updated
     }
   }
@@ -132,11 +149,13 @@ function replayingMutationExecutor(
   requests: IdempotencyRequest[]
 ): SubscriptionMutationExecutor {
   const responses = new Map<string, Readonly<{ requestHash: string; response: IdempotentResponse<unknown> }>>()
+
   return {
     execute: async (request, operation) => {
       requests.push(request)
       const recordKey = [request.principalScope, request.method, request.canonicalPath, request.key].join("\u0000")
       const existing = responses.get(recordKey)
+
       if (existing !== undefined) {
         if (existing.requestHash !== request.requestHash) {
           throw new SubscriptionRepositoryError(
@@ -145,10 +164,13 @@ function replayingMutationExecutor(
             { reason: "idempotency_key_reused" }
           )
         }
+
         return { replayed: true, response: existing.response as IdempotentResponse<never> }
       }
+
       const response = await operation(repository)
       responses.set(recordKey, { requestHash: request.requestHash, response })
+
       return { replayed: false, response }
     }
   }
@@ -157,35 +179,44 @@ function replayingMutationExecutor(
 async function startMutation() {
   const repository = createMutationRepository()
   const requests: IdempotencyRequest[] = []
+
   const service = new SubscriptionService(
     repository,
     createWebhookSecretProtector(async () => "encrypted"),
     () => new Date("2026-08-25T12:00:00.000Z"),
     () => "test"
   )
+
   const handler = createSubscriptionMutationApiHandler(service, replayingMutationExecutor(repository, requests), {
     apiBaseUrl: "https://api.example.test"
   })
+
   const server = createServer(async (request, response) => {
     const requestedCorrelationId = request.headers["x-correlation-id"]
+
     const correlationId =
       typeof requestedCorrelationId === "string" && requestedCorrelationId.trim() !== ""
         ? requestedCorrelationId
         : "mutation-route-test"
+
     const handled = await runWithRequestContext(
       { correlationId, identity: { userId: "user:test" } },
       async () => await handler(request, response)
     )
+
     if (!handled) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return { baseUrl: `http://127.0.0.1:${address.port}`, requests }
 }
 
@@ -214,6 +245,7 @@ async function sendRawRequest(
         })
       }
     )
+
     request.on("error", reject)
     request.end(input.body)
   })
@@ -274,21 +306,28 @@ async function startRead(
     repository,
     createWebhookSecretProtector(async () => "encrypted")
   )
+
   const handler = createSubscriptionReadApiHandler(service, { apiBaseUrl: "https://api.example.test" })
+
   const server = createServer(async (request, response) => {
     const context =
       identity === null ? { correlationId: "read-route-test" } : { correlationId: "read-route-test", identity }
+
     const handled = await runWithRequestContext(context, async () => await handler(request, response))
+
     if (!handled) {
       response.writeHead(404).end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -301,17 +340,20 @@ describe("createSubscriptionApiHandler", () => {
 
   it("rejects unknown create fields before reaching persistence", async () => {
     const baseUrl = await start()
+
     const response = await fetch(`${baseUrl}/api/subscriptions`, {
       body: JSON.stringify({ unexpected: true }),
       headers: { "content-type": "application/json", "idempotency-key": "unknown-create-field" },
       method: "POST"
     })
+
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
   })
 
   it("rejects unknown merge-patch fields before reaching persistence", async () => {
     const baseUrl = await start()
+
     const response = await fetch(`${baseUrl}/api/subscriptions/subscription%3Atest`, {
       body: JSON.stringify({ unexpected: true }),
       headers: {
@@ -321,17 +363,20 @@ describe("createSubscriptionApiHandler", () => {
       },
       method: "PATCH"
     })
+
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toMatchObject({ error: { category: "invalid_request" } })
   })
 
   it("rejects unknown webhook create and patch fields before DNS or persistence", async () => {
     const baseUrl = await start()
+
     const createResponse = await fetch(`${baseUrl}/api/webhooks`, {
       body: JSON.stringify({ unexpected: true }),
       headers: { "content-type": "application/json", "idempotency-key": "unknown-webhook-create" },
       method: "POST"
     })
+
     expect(createResponse.status).toBe(400)
 
     const patchResponse = await fetch(`${baseUrl}/api/webhooks/webhook%3Atest`, {
@@ -343,6 +388,7 @@ describe("createSubscriptionApiHandler", () => {
       },
       method: "PATCH"
     })
+
     expect(patchResponse.status).toBe(400)
   })
 })
@@ -350,6 +396,7 @@ describe("createSubscriptionApiHandler", () => {
 describe("createSubscriptionMutationApiHandler", () => {
   it("rejects invalid mutation metadata before calling the executor", async () => {
     const { baseUrl, requests } = await startMutation()
+
     const createBody = JSON.stringify({
       delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
       eventTypes: ["vote-added"],
@@ -358,6 +405,7 @@ describe("createSubscriptionMutationApiHandler", () => {
       target: { recordId: "bill:us:119:hr:1", recordType: "bill", type: "record" },
       timezone: "America/Los_Angeles"
     })
+
     const [queryCreate, contentTypeCreate, queryPatch, bodyDelete, repeatedIdempotencyKey, repeatedIfMatch] =
       await Promise.all([
         fetch(`${baseUrl}/api/subscriptions?unexpected=true`, {
@@ -419,6 +467,7 @@ describe("createSubscriptionMutationApiHandler", () => {
 
   it("creates, revision-updates, and cancels a subscription without inventing deliveries", async () => {
     const { baseUrl, requests } = await startMutation()
+
     const created = await fetch(`${baseUrl}/api/subscriptions`, {
       body: JSON.stringify({
         delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
@@ -454,8 +503,10 @@ describe("createSubscriptionMutationApiHandler", () => {
       },
       method: "PATCH"
     })
+
     const encodedUpdateBody = await encodedUpdate.json()
     const encodedUpdateRevision = encodedUpdate.headers.get("etag")
+
     const equivalentReplay = await fetch(`${baseUrl}/api/subscriptions/subscription%3atest`, {
       body: JSON.stringify({ name: "Priority floor votes" }),
       headers: {
@@ -471,9 +522,11 @@ describe("createSubscriptionMutationApiHandler", () => {
     expect(equivalentReplay.status).toBe(200)
     expect(equivalentReplay.headers.get("etag")).toBe(encodedUpdateRevision)
     const equivalentReplayBody = await equivalentReplay.json()
+
     if (!isRecord(encodedUpdateBody)) {
       throw new Error("Expected the initial mutation response to be a JSON object")
     }
+
     expect(equivalentReplayBody).toHaveProperty("data", encodedUpdateBody.data)
     expect(equivalentReplayBody).toHaveProperty("links", encodedUpdateBody.links)
     expect(equivalentReplayBody).toHaveProperty("meta.correlationId", "mutation-replay-test")
@@ -561,6 +614,7 @@ describe("createSubscriptionReadApiHandler", () => {
   it("rejects decoded separators, controls, and overlong subscription IDs", async () => {
     const baseUrl = await startRead(unavailableRepository())
     const overlongId = `subscription%3A${"a".repeat(129)}`
+
     const [separator, control, overlong] = await Promise.all([
       fetch(`${baseUrl}/api/subscriptions/subscription%3Aone%2Ftwo`),
       fetch(`${baseUrl}/api/subscriptions/subscription%3Aone%0Atwo`),
@@ -616,10 +670,12 @@ describe("createSubscriptionReadApiHandler", () => {
 
   it("passes each documented subscription-list filter and accepts RFC 3339 timestamps", async () => {
     const received: unknown[] = []
+
     const baseUrl = await startRead({
       ...unavailableRepository(),
       listSubscriptions: async (input) => {
         received.push(input)
+
         return { items: [subscription], truncated: false }
       }
     })
@@ -627,6 +683,7 @@ describe("createSubscriptionReadApiHandler", () => {
     const zTimestamp = await fetch(
       `${baseUrl}/api/subscriptions?channel=in-app&eventType=vote-added&recordType=bill&status=active&targetType=record&updatedFrom=2026-08-24T12%3A00%3A00Z`
     )
+
     const offsetTimestamp = await fetch(`${baseUrl}/api/subscriptions?updatedFrom=2026-08-24T05%3A00%3A00-07%3A00`)
     const dateOnly = await fetch(`${baseUrl}/api/subscriptions?updatedFrom=2026-08-24`)
 
@@ -662,19 +719,24 @@ describe("createSubscriptionReadApiHandler", () => {
   it("applies event and delivery filters, then rejects invalid query ranges and unsupported parameters", async () => {
     const eventInputs: unknown[] = []
     const deliveryInputs: unknown[] = []
+
     const baseUrl = await startRead({
       ...unavailableRepository(),
       getSubscription: async () => subscription,
       listDeliveries: async (input) => {
         deliveryInputs.push(input)
+
         return { items: [delivery], truncated: false }
       },
       listSubscriptionEvents: async (input) => {
         eventInputs.push(input)
+
         return { items: [event], truncated: false }
       }
     })
+
     const escapedId = encodeURIComponent(subscription.id)
+
     const [events, deliveries, invalidRange, dateOnly, invalidRecordType, unsupported] = await Promise.all([
       fetch(
         `${baseUrl}/api/subscriptions/${escapedId}/events?eventType=vote-added&recordType=bill&recordId=bill%3Aus%3A119%3Ahr%3A1`
@@ -744,6 +806,7 @@ describe("createSubscriptionReadApiHandler", () => {
         throw new SubscriptionRepositoryError("invalid_cursor", "private cursor diagnostic")
       }
     })
+
     const persistenceBaseUrl = await startRead({
       ...unavailableRepository(),
       getSubscription: async () => {
@@ -778,6 +841,7 @@ describe("createSubscriptionReadApiHandler", () => {
 
   it("does not register subscription mutations until encrypted replay is configured", async () => {
     const baseUrl = await startRead(unavailableRepository())
+
     const response = await fetch(`${baseUrl}/api/subscriptions`, {
       body: JSON.stringify({}),
       headers: { "content-type": "application/json", "idempotency-key": "not-configured" },

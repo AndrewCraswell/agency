@@ -18,9 +18,13 @@ const meta = {
     await expect(await body.findByText("Published positions")).toBeVisible()
   }
 } satisfies Meta<{ selection: ReturnType<typeof drawerSelection> }>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 export const ReportedCounts: Story = {}
+
 export const NextPositionsPage: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body)
@@ -29,13 +33,16 @@ export const NextPositionsPage: Story = {
     await expect(await body.findByText("26–50")).toBeVisible()
   }
 }
+
 export const CommitteeVote: Story = { args: { selection: drawerSelection("vote", 1) } }
+
 export const Loading: Story = {
   beforeEach: drawerRequestState("loading"),
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement.ownerDocument.body).findByText("Loading vote details...")).toBeVisible()
   }
 }
+
 export const Failed: Story = {
   beforeEach: drawerRequestState("failed"),
   play: async ({ canvasElement }) => {
@@ -44,6 +51,7 @@ export const Failed: Story = {
     ).toBeVisible()
   }
 }
+
 export const Expired: Story = {
   beforeEach: drawerRequestState("expired"),
   play: async ({ canvasElement }) => {

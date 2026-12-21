@@ -15,7 +15,9 @@ const DEFAULT_LIMIT = 25
 const MAX_LIMIT = 100
 
 export type DocumentClassification = "amendment" | "analysis" | "fiscal-note" | "supplemental" | "version"
+
 export type ProcessingStatus = "failed" | "pending" | "processed" | "processing" | "unsupported"
+
 export type OcrStatus = "failed" | "not-required" | "pending" | "processed" | "processing" | "unsupported"
 
 export interface BillDocumentListInput {
@@ -219,6 +221,7 @@ export function buildBillExistenceQuery(database: LegislationDatabase, billId: s
 
 export async function assertBillExists(database: LegislationDatabase, billId: string): Promise<void> {
   const rows = await buildBillExistenceQuery(database, billId)
+
   if (rows[0] === undefined) {
     throw new LegislationError("not_found", `Bill ${billId} was not found`)
   }
@@ -256,6 +259,7 @@ export async function listBillDocuments(
   const truncated = rows.length > limit
   const documents = rows.slice(0, limit).map(documentReadFromPersistence)
   const last = rows.at(Math.min(rows.length, limit) - 1)
+
   return {
     items: documents,
     nextCursor: truncated && last !== undefined ? encodeDocumentCursor(last, documentCursorScope(input)) : undefined,
@@ -293,9 +297,11 @@ export async function getDocumentDetail(
 ): Promise<CanonicalDocumentDetailRead> {
   const rows = await buildDocumentDetailQuery(database, documentId)
   const row = rows[0]
+
   if (row === undefined || row.sectionCount === null || row.textCharacterCount === null) {
     throw new LegislationError("not_found", `Document ${documentId} was not found`)
   }
+
   return {
     ...documentReadFromPersistence(row.document),
     sectionCount: nonnegativeInteger(row.sectionCount, "document sectionCount"),
@@ -328,9 +334,11 @@ export async function getDocumentSection(
 ): Promise<CanonicalDocumentSectionRead> {
   const rows = await buildDocumentSectionDetailQuery(database, input)
   const row = rows[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Document section ${input.sectionId} was not found`)
   }
+
   return documentSectionReadFromPersistence(row.document, row.section)
 }
 
@@ -366,6 +374,7 @@ export async function listDocumentSections(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit).map((row) => documentSectionReadFromPersistence(row.document, row.section))
   const last = rows.at(Math.min(rows.length, limit) - 1)
+
   return {
     items,
     nextCursor:
@@ -382,6 +391,7 @@ export function buildSupportingMaterialSectionListQuery(
 ) {
   const scope = sectionCursorScope(input.materialId, input)
   const cursor = decodeSectionCursor(input.cursor, scope)
+
   const pagePredicate = pageRangePredicate(
     supportingMaterialSections.pageStart,
     supportingMaterialSections.pageEnd,
@@ -430,10 +440,13 @@ export async function listSupportingMaterialSections(
   const limit = parseLimit(input.limit)
   const rows = await buildSupportingMaterialSectionListQuery(database, input)
   const truncated = rows.length > limit
+
   const items = rows
     .slice(0, limit)
     .map((row) => supportingMaterialSectionReadFromPersistence(row.material, row.section))
+
   const last = rows.at(Math.min(rows.length, limit) - 1)
+
   return {
     items,
     nextCursor:
@@ -454,6 +467,7 @@ export function buildSupportingMaterialExistenceQuery(database: LegislationDatab
 
 export async function assertSupportingMaterialExists(database: LegislationDatabase, materialId: string): Promise<void> {
   const rows = await buildSupportingMaterialExistenceQuery(database, materialId)
+
   if (rows[0] === undefined) {
     throw new LegislationError("not_found", `Supporting material ${materialId} was not found`)
   }
@@ -473,6 +487,7 @@ function sectionCursorScope(
   input: Pick<DocumentSectionListInput, "heading" | "pageFrom" | "pageTo">
 ): SectionCursorScope {
   validatePageRange(input.pageFrom, input.pageTo)
+
   return {
     heading: input.heading === undefined ? null : requiredInputText(input.heading, "heading"),
     pageFrom: input.pageFrom ?? null,
@@ -485,6 +500,7 @@ function documentCursorPredicate(cursor: DocumentCursor | undefined): SQL | unde
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     greaterAfterNullable(billDocuments.documentDate, cursor.documentDate),
     and(
@@ -503,11 +519,13 @@ function sectionCursorPredicate(ordinal: PgColumn, id: PgColumn, cursor: Section
   if (cursor === undefined) {
     return undefined
   }
+
   return or(gt(ordinal, cursor.ordinal), and(eq(ordinal, cursor.ordinal), gt(id, cursor.id)))
 }
 
 function pageRangePredicate(pageStart: PgColumn, pageEnd: PgColumn, input: PageRangeInput): SQL | undefined {
   validatePageRange(input.pageFrom, input.pageTo)
+
   return and(
     input.pageFrom === undefined ? undefined : gte(pageEnd, input.pageFrom),
     input.pageTo === undefined ? undefined : lte(pageStart, input.pageTo)
@@ -537,7 +555,9 @@ function decodeDocumentCursor(cursor: string | undefined, scope: DocumentCursorS
   if (cursor === undefined) {
     return undefined
   }
+
   const value = decodeCursor(cursor)
+
   if (
     value === undefined ||
     value.version !== 1 ||
@@ -548,6 +568,7 @@ function decodeDocumentCursor(cursor: string | undefined, scope: DocumentCursorS
   ) {
     throw new LegislationError("invalid_request", "Invalid bill document pagination cursor")
   }
+
   return { documentDate: value.documentDate, id: value.id, scope, version: 1, versionCode: value.versionCode }
 }
 
@@ -555,7 +576,9 @@ function decodeSectionCursor(cursor: string | undefined, scope: SectionCursorSco
   if (cursor === undefined) {
     return undefined
   }
+
   const value = decodeCursor(cursor)
+
   if (
     value === undefined ||
     value.version !== 1 ||
@@ -565,12 +588,14 @@ function decodeSectionCursor(cursor: string | undefined, scope: SectionCursorSco
   ) {
     throw new LegislationError("invalid_request", "Invalid document section pagination cursor")
   }
+
   return { id: value.id, ordinal: value.ordinal, scope, version: 1 }
 }
 
 function decodeCursor(cursor: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     return isRecord(value) ? value : undefined
   } catch {
     return undefined
@@ -607,6 +632,7 @@ export function documentSectionReadFromPersistence(
 ): CanonicalDocumentSectionRead {
   validateSectionPages(section.pageStart, section.pageEnd, "document section")
   validateSectionOffsets(section.sourceStartOffset, section.sourceEndOffset)
+
   return {
     document: {
       billId: requiredId(document.billId, "document section billId"),
@@ -634,6 +660,7 @@ export function supportingMaterialSectionReadFromPersistence(
   section: SupportingMaterialSectionPersistenceRead
 ): CanonicalSupportingMaterialSectionRead {
   validateSectionPages(section.pageStart, section.pageEnd, "supporting material section")
+
   return {
     material: {
       createdAt: material.createdAt,
@@ -666,9 +693,11 @@ function validatePageRange(pageFrom: number | undefined, pageTo: number | undefi
   if (pageFrom !== undefined && !isPositiveInteger(pageFrom)) {
     throw new LegislationError("invalid_request", "pageFrom must be a positive integer")
   }
+
   if (pageTo !== undefined && !isPositiveInteger(pageTo)) {
     throw new LegislationError("invalid_request", "pageTo must be a positive integer")
   }
+
   if (pageFrom !== undefined && pageTo !== undefined && pageFrom > pageTo) {
     throw new LegislationError("invalid_request", "pageFrom must not be greater than pageTo")
   }
@@ -678,6 +707,7 @@ function validateSectionPages(pageStart: number | null, pageEnd: number | null, 
   if (pageStart === null && pageEnd === null) {
     return
   }
+
   if (!isPositiveInteger(pageStart) || !isPositiveInteger(pageEnd) || pageEnd < pageStart) {
     throw new LegislationError("unprocessable", `${field} page mapping is incomplete or invalid`)
   }
@@ -697,6 +727,7 @@ function nullableIsoDate(value: string | null, field: string): string | null {
   if (value !== null && !isIsoDate(value)) {
     throw new LegislationError("unprocessable", `${field} is invalid`)
   }
+
   return value
 }
 
@@ -739,15 +770,18 @@ function ocrStatus(value: string | null, documentProcessingStatus: string): OcrS
       if (value === null && documentProcessingStatus === "processed") {
         return "not-required"
       }
+
       throw new LegislationError("unprocessable", "Document OCR status is unavailable")
   }
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be an integer between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
@@ -759,6 +793,7 @@ function requiredText(value: string, field: string): string {
   if (value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${field} is unavailable`)
   }
+
   return value
 }
 
@@ -766,6 +801,7 @@ function requiredInputText(value: string, field: string): string {
   if (value.trim().length === 0) {
     throw new LegislationError("invalid_request", `${field} must not be empty`)
   }
+
   return value
 }
 
@@ -773,6 +809,7 @@ function nullablePositiveInteger(value: number | null, field: string): number | 
   if (value === null) {
     return null
   }
+
   return isPositiveInteger(value)
     ? value
     : (() => {
@@ -784,6 +821,7 @@ function nonnegativeInteger(value: number, field: string): number {
   if (!isNonnegativeInteger(value)) {
     throw new LegislationError("unprocessable", `${field} is invalid`)
   }
+
   return value
 }
 
@@ -795,6 +833,7 @@ function requiredHash(value: string, field: string): string {
   if (!/^[a-f0-9]{64}$/.test(value)) {
     throw new LegislationError("unprocessable", `${field} is invalid`)
   }
+
   return value
 }
 

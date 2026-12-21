@@ -87,6 +87,7 @@ describe("Open States event normalization", () => {
       start_date: "2026-08-17T10:00:00-07:00",
       status: "canceled"
     }
+
     const cancelled = normalizeOpenStatesEvent(base, { jurisdictionCode: "wa" })
     expect(cancelled.event.status).toBe("cancelled")
     expect(cancelled.agendaItems).toHaveLength(1)
@@ -99,6 +100,7 @@ describe("Open States event normalization", () => {
       { ...base, deleted: true, status: "confirmed" },
       { jurisdictionCode: "wa" }
     )
+
     expect(deleted.event).toMatchObject({ isDeleted: true, status: "scheduled" })
     expect(deleted.event.id).toBe(cancelled.event.id)
   })

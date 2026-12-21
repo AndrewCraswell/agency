@@ -4,6 +4,7 @@ import { createLogger, errorContext } from "./logger"
 describe("createLogger", () => {
   it("writes structured records", () => {
     const lines: string[] = []
+
     const logger = createLogger({
       clock: () => new Date("2026-08-16T00:00:00.000Z"),
       level: "info",

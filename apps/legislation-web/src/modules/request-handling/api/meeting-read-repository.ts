@@ -13,6 +13,7 @@ import {
 } from "../../legislation/persistence/queries/meeting-read"
 
 export type MeetingCollectionInput = MeetingListInput
+
 export type MeetingCollectionPage = MeetingPage
 
 export interface MeetingReadRepository {
@@ -43,6 +44,7 @@ async function assertExists(
 ): Promise<void> {
   const id = requiredId(value, `${label[0]?.toLowerCase()}${label.slice(1)}Id`)
   const rows = await database.select({ id: table.id }).from(table).where(eq(table.id, id)).limit(1)
+
   if (rows[0] === undefined) {
     throw new LegislationError("not_found", `${label} ${id} was not found`)
   }
@@ -50,8 +52,10 @@ async function assertExists(
 
 function requiredId(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }

@@ -64,6 +64,7 @@ const CALIBRATED_SINGLE_SLOT_HOSTS = new Set([
   // extraction partitioned, but serialize downloads across those workers.
   "www.revisor.mn.gov"
 ])
+
 const CALIBRATED_HOST_COOLDOWNS_MS = new Map([
   // The one-second two-slot tail initially stayed clean, then produced a
   // sustained 429 cohort. Preserve latency overlap while returning to the
@@ -112,6 +113,7 @@ const CALIBRATED_HOST_START_INTERVALS_MS = new Map([
   ["www.palegis.us", 1_500],
   ["www.congress.gov", 300]
 ])
+
 const CALIBRATED_FOUR_SLOT_HOSTS = new Set([
   "capitol.texas.gov",
   // Supporting materials are distributed across 24 extraction shards but are
@@ -126,6 +128,7 @@ const CALIBRATED_FOUR_SLOT_HOSTS = new Set([
   "www.govinfo.gov",
   "www.nysenate.gov"
 ])
+
 const CALIBRATED_TWO_SLOT_HOSTS = new Set([
   // California was stable at two slots. Both the four-slot and three-slot
   // production canaries produced sustained connection-timeout bursts, so keep
@@ -198,6 +201,7 @@ class DatabaseDocumentHostLeaseRepository implements DocumentHostLeaseRepository
         where legislation.document_download_leases.expires_at < now()
       returning slot
     `)
+
     return result.rows[0]?.slot
   }
 
@@ -218,6 +222,7 @@ class DatabaseDocumentHostLeaseRepository implements DocumentHostLeaseRepository
       where host = ${input.host} and slot = ${input.slot} and owner_id = ${input.ownerId}::uuid
       returning slot
     `)
+
     return result.rows.length === 1
   }
 }
@@ -243,6 +248,7 @@ class DurableDocumentHostLimiter implements DocumentHostLimiter {
     const ownerId = randomUUID()
     const slots = slotsForDocumentHost(host, this.#options.defaultSlots)
     let slot: number | undefined
+
     while (slot === undefined) {
       slot = await this.#repository.acquire({
         host,
@@ -251,24 +257,31 @@ class DurableDocumentHostLimiter implements DocumentHostLimiter {
         ownerId,
         slots
       })
+
       if (slot !== undefined) {
         break
       }
+
       const waitMs = Date.now() - startedAt
+
       if (waitMs >= this.#options.acquireTimeoutMs) {
         this.#options.onEvent?.({ host, type: "timed-out", waitMs })
         throw new DocumentHostLeaseDeferredError(host)
       }
+
       await delay(Math.min(this.#options.pollIntervalMs, this.#options.acquireTimeoutMs - waitMs))
     }
+
     const waitMs = Date.now() - startedAt
     this.#options.onEvent?.({ host, slot, type: "acquired", waitMs })
     let renewalInFlight: Promise<void> | undefined
+
     const renewalInterval = setInterval(
       () => {
         if (renewalInFlight !== undefined) {
           return
         }
+
         renewalInFlight = this.#repository
           .renew({ host, leaseDurationMs: this.#options.leaseDurationMs, ownerId, slot })
           .then((renewed) => {
@@ -285,12 +298,15 @@ class DurableDocumentHostLimiter implements DocumentHostLimiter {
       },
       Math.max(1_000, Math.floor(this.#options.leaseDurationMs / 3))
     )
+
     renewalInterval.unref()
+
     try {
       return await operation()
     } finally {
       clearInterval(renewalInterval)
       await renewalInFlight
+
       try {
         await this.#repository.release({ cooldownMs: cooldownForDocumentHost(host), host, ownerId, slot })
         this.#options.onEvent?.({ host, slot, type: "released", waitMs: Date.now() - startedAt })
@@ -312,9 +328,11 @@ export function createDatabaseDocumentHostLimiter(
 
 export function normalizedDocumentHost(sourceUrl: string): string {
   const url = resolveApprovedDocumentUrl(sourceUrl)
+
   if (url.hostname === "") {
     throw new Error("Document host limiter requires a URL host")
   }
+
   return url.hostname.toLowerCase()
 }
 
@@ -323,12 +341,15 @@ export function slotsForDocumentHost(
   defaultSlots: number = DOCUMENT_HOST_LIMITER_DEFAULTS.defaultSlots
 ): number {
   const normalizedHost = host.toLowerCase()
+
   if (CALIBRATED_SINGLE_SLOT_HOSTS.has(normalizedHost)) {
     return 1
   }
+
   if (CALIBRATED_TWO_SLOT_HOSTS.has(normalizedHost)) {
     return 2
   }
+
   return CALIBRATED_FOUR_SLOT_HOSTS.has(normalizedHost) ? 4 : positiveInteger(defaultSlots)
 }
 
@@ -355,5 +376,6 @@ function positiveInteger(value: number): number {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error("Document host limiter settings must be positive integers")
   }
+
   return value
 }

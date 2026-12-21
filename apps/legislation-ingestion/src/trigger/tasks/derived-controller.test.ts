@@ -18,6 +18,7 @@ function shardRun(shardIndex: number, complete: boolean, nextAttemptAt?: string)
 describe("derived shard controller", () => {
   it("prunes completed shards across unordered continuations while retaining deferred work", () => {
     const deferredUntil = "2026-08-18T16:00:00.000Z"
+
     const firstContinuation = reconcileDerivedShardBatch(
       3,
       [0, 1, 2],
@@ -45,6 +46,7 @@ describe("derived shard controller", () => {
       maxContinuations: 3,
       runContinuation: async (continuation) => {
         started.push(`slow:${continuation}`)
+
         return await new Promise<DerivedShardRun>((resolve) => {
           resolveSlowFirstContinuation = resolve
         })
@@ -53,10 +55,12 @@ describe("derived shard controller", () => {
       shardIndex: 0,
       waitUntil: async () => undefined
     })
+
     const fastShard = runDerivedShardLoop({
       maxContinuations: 3,
       runContinuation: async (continuation) => {
         started.push(`fast:${continuation}`)
+
         return {
           id: `fast-${continuation}`,
           ok: true,
@@ -88,6 +92,7 @@ describe("derived shard controller", () => {
       now: () => new Date("2026-08-18T15:59:00.000Z"),
       runContinuation: async (continuation) => {
         continuations.push(continuation)
+
         return continuation === 0 ? shardRun(1, false, retryAt.toISOString()) : shardRun(1, true)
       },
       shardCount: 3,

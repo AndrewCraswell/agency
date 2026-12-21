@@ -232,12 +232,14 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
       const input = [records()[0]!]
       input[0]!.chamber = "lower"
       input[0]!.members = [{ chamber: "lower", name: "Donald M. Payne", state: "NJ" }]
+
       const edition = {
         ...directoryPackage,
         congress: 112,
         packageId: "CDIR-2011-12-01",
         issuedAt: new Date("2011-12-01T00:00:00Z")
       }
+
       const result = normalizeGovInfoCommitteeDirectory(input, edition, source, new Date())
       const expectedPeople = years === "2012:2013" ? ["person:congress:p000149"] : []
       expect(result.unmatched).toHaveLength(1 - expectedPeople.length)
@@ -249,12 +251,14 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     const source = catalog()
     const input = [records()[0]!]
     input[0]!.members[0]!.name = "Timothy Walberg"
+
     const scoped = {
       ...source,
       aliases: [
         { name: 'TIMOTHY "TIM" L. WALBERG', personId: source.people[0]!.id, state: "WA", chamber: "upper" as const }
       ]
     }
+
     expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, scoped, new Date()).unmatched).toEqual([])
     input[0]!.members[0]!.name = "Timothy Q. Walberg"
     expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, scoped, new Date()).unmatched).toHaveLength(1)
@@ -268,10 +272,12 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
       const source = catalog()
       const input = [records()[0]!]
       input[0]!.members[0]!.name = "Joe Schwarz"
+
       const scoped = {
         ...source,
         aliases: [{ name, personId: source.people[0]!.id, state: "WA", chamber: "upper" as const }]
       }
+
       expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, scoped, new Date()).unmatched).toEqual([])
       scoped.aliases[0]!.state = "MI"
       expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, scoped, new Date()).unmatched).toHaveLength(1)
@@ -326,12 +332,14 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     source.terms.push({ ...source.terms[0]!, personId: "person:congress:s000002" })
     const input = [records()[0]!]
     input[0]!.members[0]!.name = "Joe Schwarz"
+
     const aliases = source.people.map((person) => ({
       name: "John (Joe) Schwarz",
       personId: person.id,
       state: "WA",
       chamber: "upper" as const
     }))
+
     expect(
       normalizeGovInfoCommitteeDirectory(input, directoryPackage, { ...source, aliases }, new Date()).unmatched
     ).toHaveLength(1)
@@ -343,6 +351,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     source.terms.push({ ...source.terms[0]!, personId: "person:congress:s000002" })
     const input = [records()[0]!]
     input[0]!.members[0]!.name = "Timothy Walberg"
+
     const scoped = {
       ...source,
       aliases: [
@@ -350,6 +359,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
         { name: "Timothy Q. Walberg", personId: source.people[1]!.id, state: "WA", chamber: "upper" as const }
       ]
     }
+
     expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, scoped, new Date()).unmatched).toHaveLength(1)
   })
 
@@ -362,6 +372,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
       familyName: "Fortuño"
     }
     source.terms[0] = { ...source.terms[0]!, chamber: "lower", sourceId: "110:lower:2007:2009" }
+
     const input: GovInfoCommitteeRecord[] = [
       {
         name: "Foreign Affairs",
@@ -373,6 +384,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
         ]
       }
     ]
+
     const edition = { ...directoryPackage, congress: 110, packageId: "CDIR-2007-08-09" }
     expect(normalizeGovInfoCommitteeDirectory(input, edition, source, new Date()).unmatched).toEqual([])
     expect(
@@ -400,6 +412,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     const source = catalog()
     source.people.push({ ...source.people[0]!, id: "person:congress:s000002" })
     source.terms.push({ ...source.terms[0]!, personId: "person:congress:s000002" })
+
     const scopedCatalog = {
       ...source,
       aliases: [
@@ -407,6 +420,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
         { name: "Jane Q. Senator", personId: "person:congress:s000002", state: "OR", chamber: "upper" as const }
       ]
     }
+
     const input = [records()[0]!]
     const result = normalizeGovInfoCommitteeDirectory(input, directoryPackage, scopedCatalog, new Date())
     expect(result.unmatched).toEqual([])
@@ -421,14 +435,17 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     const source = catalog()
     const input = [records()[0]!]
     input[0]!.members[0]!.name = "Janey Senator"
+
     const wrongState = {
       ...source,
       aliases: [{ name: "Janey Senator", personId: "person:congress:s000001", state: "OR", chamber: "upper" as const }]
     }
+
     const wrongChamber = {
       ...source,
       aliases: [{ name: "Janey Senator", personId: "person:congress:s000001", state: "WA", chamber: "lower" as const }]
     }
+
     expect(normalizeGovInfoCommitteeDirectory(input, directoryPackage, wrongState, new Date()).unmatched).toHaveLength(
       1
     )
@@ -538,6 +555,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     const input = records()
     input[0]!.members[0] = { chamber: "upper", name: printed, state }
     input[1]!.members[0] = { chamber: "upper", name: correct, state }
+
     for (const packageId of ["CDIR-2018-07-27", "CDIR-2018-10-01"]) {
       const edition = { ...directoryPackage, congress: 115, packageId }
       input[1]!.members = [{ chamber: "upper", name: correct, state }]
@@ -588,6 +606,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
     source.people[0]!.familyName = ""
     source.terms[0]!.sourceId = "118:lower:2023:2025"
     source.terms[0]!.chamber = "lower"
+
     const input: GovInfoCommitteeRecord[] = [
       {
         name: "Energy and Commerce",
@@ -599,6 +618,7 @@ describe("normalizeGovInfoCommitteeDirectory", () => {
         ]
       }
     ]
+
     const edition = { ...directoryPackage, congress: 118, packageId: "CDIR-2024-04-25" }
     expect(normalizeGovInfoCommitteeDirectory(input, edition, source, new Date()).unmatched).toEqual([])
     input[0]!.members.shift()

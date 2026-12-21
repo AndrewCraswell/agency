@@ -13,7 +13,9 @@ export const entityKindSchema = z.enum([
   "vote",
   "material"
 ])
+
 export type EntityKind = z.infer<typeof entityKindSchema>
+
 export const entityLabels: Record<EntityKind, { singular: string; plural: string }> = {
   bill: { singular: "Bill", plural: "Bills" },
   person: { singular: "Person", plural: "People" },
@@ -43,7 +45,9 @@ const entityFactIdSchema = z.enum([
   "attachedTo",
   "locationDetail"
 ])
+
 export type EntityFactId = z.infer<typeof entityFactIdSchema>
+
 export const entityFactLabels: Record<EntityFactId, string> = {
   introduced: "Introduced",
   versions: "Versions",
@@ -137,9 +141,12 @@ export const entityCardSchema = z.object({
   ),
   tallies: z.array(z.object({ label: z.string(), value: z.number().int().nonnegative() }))
 })
+
 export type EntityCard = z.infer<typeof entityCardSchema>
+
 export function resultTone(outcome: string) {
   const normalized = outcome.trim().toLowerCase()
+
   if (
     ["passed", "pass", "adopted", "approved", "agreed to", "adopted by the committee", "adopted in committee"].includes(
       normalized
@@ -147,6 +154,7 @@ export function resultTone(outcome: string) {
   ) {
     return "success"
   }
+
   if (
     ["failed", "fail", "rejected", "defeated", "not passed", "not adopted", "not approved", "not agreed to"].includes(
       normalized
@@ -154,9 +162,11 @@ export function resultTone(outcome: string) {
   ) {
     return "danger"
   }
+
   if (["pending", "in progress", "under consideration", "postponed", "deferred"].includes(normalized)) {
     return "pending"
   }
+
   return "neutral"
 }
 
@@ -173,7 +183,9 @@ export const entityPageSchema = z.object({
   warnings: z.array(z.string()),
   query: z.string().optional()
 })
+
 export type EntityPage = z.infer<typeof entityPageSchema>
+
 export class ResultExpiredError extends Error {
   constructor() {
     super(
@@ -214,7 +226,9 @@ const tools: Readonly<Record<string, { kind: EntityKind; key: string }>> = {
   search_supporting_materials: { kind: "material", key: "material" },
   get_supporting_material: { kind: "material", key: "material" }
 }
+
 const recordSchema = z.record(z.string(), z.unknown())
+
 const detailTools = new Set([
   "get_bill",
   "get_person",
@@ -225,6 +239,7 @@ const detailTools = new Set([
   "get_bill_text",
   "get_supporting_material"
 ])
+
 const pageSchema = z.object({
   items: z.array(z.unknown()),
   nextCursor: z.string().nullish(),
@@ -234,9 +249,11 @@ const pageSchema = z.object({
 
 function text(record: Record<string, unknown>, key: string) {
   const value = record[key]
+
   if (typeof value !== "string" || !value.trim()) {
     return undefined
   }
+
   return key === "id" || key.endsWith("Id") || key.endsWith("Url") ? value : displayText(value)
 }
 
@@ -247,7 +264,9 @@ function chamberLabel(record: Record<string, unknown>) {
     unicameral: "Legislature",
     legislature: "Legislature"
   }
+
   const chamber = text(record, "chamber")
+
   return [text(record, "jurisdictionName"), chamber ? (labels[chamber] ?? chamber) : undefined]
     .filter(Boolean)
     .join(" ")
@@ -255,30 +274,39 @@ function chamberLabel(record: Record<string, unknown>) {
 
 function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard | undefined {
   const parsed = recordSchema.safeParse(value)
+
   if (!parsed.success) {
     return undefined
   }
+
   if ("error" in parsed.data) {
     const id = text(parsed.data, "id")
+
     if (!id) {
       return undefined
     }
+
     return { id, kind, title: "Record unavailable", sourceUrl: null, fields: [], tallies: [] }
   }
+
   const batch = recordSchema.safeParse(parsed.data.data)
   const container = batch.success ? batch.data : parsed.data
   const nested = recordSchema.safeParse(container[key])
   const record = nested.success ? nested.data : container
   const id = text(record, "id")
+
   const title =
     text(record, "title") ?? text(record, "name") ?? text(record, "motion") ?? text(record, "printedIdentifier")
+
   if (!id || !title) {
     return undefined
   }
+
   const source = sourceUrlSchema.pipe(z.string().max(8192)).safeParse(record.sourceUrl ?? record.websiteUrl)
   const fields: EntityCard["fields"] = []
   const metadata: string[] = []
   let membershipCompleteness: NonNullable<EntityCard["organizationSummary"]>["membershipCompleteness"] = "unknown"
+
   const addText = (id: EntityFactId, value: string | undefined, detail?: string) => {
     if (value) {
       fields.push({
@@ -289,8 +317,10 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       })
     }
   }
+
   const addDate = (id: EntityFactId, value: unknown) => {
     const date = z.union([z.iso.date(), z.iso.datetime({ offset: true }), z.date()]).safeParse(value)
+
     if (date.success) {
       fields.push({
         id,
@@ -299,20 +329,25 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       })
     }
   }
+
   const addCount = (id: EntityFactId, value: unknown, detail?: string) => {
     const count = z.number().int().nonnegative().safeParse(value)
+
     if (count.success) {
       fields.push({ id, label: entityFactLabels[id], value: String(count.data), detail })
     }
   }
+
   if (kind === "bill") {
     addDate("introduced", record.introducedDate ?? record.introducedAt)
     addCount("versions", record.versionCount)
   }
+
   if (kind === "document" || kind === "material") {
     addCount("sections", record.sectionCount ?? container.sectionCount)
     addCount("pages", record.pageCount ?? record.ocrPageCount)
     const contentType = text(record, "contentType") ?? text(record, "mimeType")
+
     if (
       contentType &&
       ["application/xml", "text/xml", "text/html", "application/xhtml+xml", "text/plain"].includes(
@@ -322,6 +357,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
     ) {
       addText("pages", "Not paginated")
     }
+
     const formats: Record<string, string> = {
       "application/pdf": "PDF",
       "application/xml": "XML",
@@ -330,11 +366,14 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       "application/xhtml+xml": "HTML",
       "text/plain": "Text"
     }
+
     if (contentType) {
       metadata.push(formats[contentType] ?? contentType)
     }
+
     addText("status", record.processingStatus === "processed" ? "Text available" : undefined)
   }
+
   if (kind === "meeting") {
     for (const [factId, collection, countKey] of [
       ["agendaItems", "agendaItems", "agendaItemCount"],
@@ -342,6 +381,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
     ] as const) {
       const rows = z.array(z.object({ eventId: z.literal(id) })).safeParse(container[collection])
       let count = record[countKey]
+
       if (
         count === undefined &&
         rows.success &&
@@ -350,23 +390,29 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       ) {
         count = rows.data.length
       }
+
       addCount(factId, count, record.canonicalFactsComplete === false ? "Recorded" : undefined)
     }
   }
+
   if (kind === "organization") {
     const count = z.number().int().nonnegative().safeParse(record.recordedMemberCount)
+
     if (count.success && (count.data > 0 || record.membershipRelationsComplete === true)) {
       membershipCompleteness = record.membershipRelationsComplete === true ? "complete" : "partial"
       addCount("members", count.data, membershipCompleteness === "complete" ? undefined : "Recorded active members")
     } else {
       const publishedCount = z.number().int().nonnegative().safeParse(record.memberCount)
+
       if (publishedCount.success) {
         membershipCompleteness = "complete"
         addCount("members", publishedCount.data)
       }
     }
+
     addText("chair", text(record, "chairName"))
     const next = recordSchema.safeParse(container.nextMeeting)
+
     if (next.success) {
       const meeting = projectCard(next.data, "meeting", "event")
       const date = meeting?.meetingSummary?.startAt
@@ -375,34 +421,44 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       addText("nextMeeting", "None recorded")
     }
   }
+
   if (kind === "person") {
     const count = z.number().int().positive().safeParse(record.recordedCommitteeRoleCount)
+
     if (count.success) {
       addCount("committeeRoles", count.data, "Recorded active roles")
     }
+
     addDate("inOfficeSince", record.inOfficeSince)
+
     if (!fields.some((field) => field.id === "inOfficeSince")) {
       addCount("inOfficeSince", record.inOfficeSinceYear)
     }
   }
+
   if (kind === "amendment") {
     addText("bill", text(record, "billIdentifier"), text(record, "billTitle"))
+
     const actions = z
       .array(z.object({ amendmentId: z.literal(id), actionDate: z.iso.date().nullish(), description: z.string() }))
       .safeParse(container.actions)
+
     if (actions.success && container.truncated !== true) {
       const date = actions.data
         .flatMap((action) => (action.actionDate ? [action.actionDate] : []))
         .sort()
         .at(-1)
+
       if (date) {
         const descriptions = new Set(
           actions.data.filter((action) => action.actionDate === date).map((action) => action.description)
         )
+
         addText("latestAction", date, descriptions.size === 1 ? [...descriptions][0] : undefined)
       }
     }
   }
+
   if (kind === "material") {
     const links = z
       .array(
@@ -415,6 +471,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
         })
       )
       .safeParse(container.links)
+
     if (links.success) {
       const names = [
         ...new Set(
@@ -425,9 +482,11 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
           )
         )
       ]
+
       addText("attachedTo", names[0], names.slice(1).join(", ") || undefined)
     }
   }
+
   let subtitle: string | undefined
   let displayTitle = title
   const tallies: EntityCard["tallies"] = []
@@ -438,24 +497,30 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
   let meetingSummary: EntityCard["meetingSummary"]
   let personSummary: EntityCard["personSummary"]
   let organizationSummary: EntityCard["organizationSummary"]
+
   switch (kind) {
     case "bill": {
       const identifier = text(record, "identifier")
+
       if (identifier && !title.startsWith(identifier)) {
         displayTitle = `${identifier} ${title}`
       }
+
       const sessionId = text(record, "sessionId")
       const sessionName = sessionId ? sessionLabel(sessionId, text(record, "sessionName")) : text(record, "sessionName")
       subtitle = [text(record, "chamber"), sessionName].filter(Boolean).join(", ") || undefined
       metadata.push(...[chamberLabel(record), sessionName].filter((value): value is string => Boolean(value)))
       const sponsor = text(record, "sponsorName")
       const sponsorCount = z.number().int().positive().safeParse(record.sponsorCount)
+
       if (sponsor) {
         metadata.push(
           sponsorCount.success && sponsorCount.data > 1 ? `${sponsor} and ${sponsorCount.data - 1} others` : sponsor
         )
       }
+
       billSummary = { sessionId, sessionName, status: text(record, "status") }
+
       const latest = z
         .object({
           billId: z.literal(id),
@@ -464,6 +529,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
           actionAt: z.union([z.iso.datetime({ offset: true }), z.date()]).nullish()
         })
         .safeParse(container.latestAction)
+
       if (latest.success) {
         billSummary.latestAction = {
           description: latest.data.description,
@@ -472,11 +538,14 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
             : (latest.data.actionDate ?? undefined)
         }
       }
+
       break
     }
+
     case "person": {
       subtitle = [text(record, "jurisdictionName"), text(record, "party")].filter(Boolean).join(", ") || undefined
       personSummary = { isActive: typeof record.isActive === "boolean" ? record.isActive : undefined }
+
       const terms = z
         .array(
           z.object({
@@ -491,9 +560,11 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
           })
         )
         .safeParse(container.terms)
+
       if (terms.success) {
         const active = terms.data.filter((term) => term.isActive === true)
         const term = active.length === 1 ? active[0] : undefined
+
         if (term) {
           personSummary.term = {
             chamber: term.chamber ?? undefined,
@@ -511,10 +582,13 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
               .join(", ") || undefined
         }
       }
+
       const term = personSummary.term
+
       const office = [term?.officeTitle, term?.district ? `District ${term.district}` : undefined]
         .filter(Boolean)
         .join(", ")
+
       metadata.push(
         ...[chamberLabel({ ...record, chamber: term?.chamber }), office, text(record, "party")].filter(
           (value): value is string => Boolean(value)
@@ -522,6 +596,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       )
       break
     }
+
     case "organization":
       subtitle = [text(record, "jurisdictionName"), text(record, "chamber")].filter(Boolean).join(", ") || undefined
       organizationSummary = {
@@ -536,6 +611,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       const startAt = z.union([z.date(), z.iso.datetime({ offset: true })]).safeParse(record.startAt)
       const localDate = z.iso.date().safeParse(record.publisherLocalDate)
       let timezone = text(record, "timezone")
+
       if (timezone) {
         try {
           new Intl.DateTimeFormat(undefined, { timeZone: timezone }).format()
@@ -543,6 +619,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
           timezone = undefined
         }
       }
+
       const location = recordSchema.safeParse(record.location)
       meetingSummary = {
         startAt: startAt.success ? new Date(startAt.data).toISOString() : undefined,
@@ -555,9 +632,11 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
         status: text(record, "status")
       }
       subtitle = formatMeetingWhen(meetingSummary)
+
       if (location.success) {
         addText("locationDetail", text(location.data, "building"))
       }
+
       const participants = z
         .array(
           z.object({
@@ -566,21 +645,26 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
           })
         )
         .safeParse(container.participants)
+
       if (subtitle) {
         metadata.push(subtitle)
       }
+
       if (participants.success) {
         metadata.push(
           ...new Set(participants.data.flatMap((item) => (item.organization ? [item.organization.name] : [])))
         )
       }
+
       if (!subtitle && meetingSummary.startAt) {
         metadata.unshift(
           `${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(meetingSummary.startAt))} UTC`
         )
       }
+
       break
     }
+
     case "document": {
       const date = z.iso.date().safeParse(record.documentDate)
       documentSummary = {
@@ -592,6 +676,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       subtitle = documentSummary.versionCode
       break
     }
+
     case "material": {
       subtitle = text(record, "classification")
       const date = z.iso.date().safeParse(record.documentDate)
@@ -604,6 +689,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       metadata.unshift(...[documentSummary.sourceHost, subtitle].filter((value): value is string => Boolean(value)))
       break
     }
+
     case "amendment": {
       const date = z.iso.date().safeParse(record.submittedDate)
       amendmentSummary = {
@@ -617,18 +703,24 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       )
       break
     }
+
     case "vote":
       subtitle = text(record, "heldDate") ?? text(record, "heldAt")
+
       if (text(record, "organizationName")) {
         metadata.push(text(record, "organizationName")!)
       }
+
       if (subtitle) {
         const date = new Date(subtitle)
+
         if (!Number.isNaN(date.getTime())) {
           metadata.push(new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date))
         }
       }
+
       voteSummary = { question: text(record, "question"), outcome: text(record, "result") }
+
       for (const [label, key] of [
         ["Yes", "yesCount"],
         ["No", "noCount"],
@@ -641,12 +733,15 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
         ["Other", "otherCount"]
       ]) {
         const value = record[key]
+
         if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
           tallies.push({ label, value })
         }
       }
+
       break
   }
+
   return {
     id,
     kind,
@@ -676,10 +771,12 @@ export function formatMeetingWhen(summary: NonNullable<EntityCard["meetingSummar
     if (!summary.localDate) {
       return undefined
     }
+
     return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(
       new Date(`${summary.localDate}T00:00:00Z`)
     )
   }
+
   return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
@@ -694,16 +791,21 @@ export function formatMeetingWhen(summary: NonNullable<EntityCard["meetingSummar
 
 export function projectEntityResult(toolName: string, data: unknown) {
   const config = tools[toolName]
+
   if (!config) {
     return undefined
   }
+
   const page = pageSchema.safeParse(data)
   const values = page.success ? page.data.items : [data]
   const items = values.map((value) => projectCard(value, config.kind, config.key))
+
   if (items.some((item) => item === undefined)) {
     return undefined
   }
+
   const presentation: EntityPage["presentation"] = detailTools.has(toolName) ? "card" : "list"
+
   return {
     kind: config.kind,
     presentation,

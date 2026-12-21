@@ -32,10 +32,13 @@ it.each([
 
 it("resolves every shipped Next route/page through the executable registry", () => {
   const app = resolve(import.meta.dirname, "../../app")
+
   const entries = readdirSync(app, { recursive: true, withFileTypes: true }).filter(
     (entry) => entry.isFile() && (entry.name === "route.ts" || entry.name === "page.tsx")
   )
+
   expect(entries.length).toBeGreaterThan(100)
+
   for (const entry of entries) {
     const route = `/${relative(app, join(entry.parentPath, entry.name)).split(sep).slice(0, -1).join("/")}`
     const path = route === "/api/[...path]" ? "/api/unknown/path" : route.replace(/\[[^\]]+\]/gu, "synthetic-id")

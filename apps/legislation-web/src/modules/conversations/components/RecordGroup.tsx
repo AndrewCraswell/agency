@@ -16,6 +16,7 @@ export function RecordGroup({
 }>) {
   const count = new Intl.NumberFormat().format(items.length)
   const label = `${count} ${items.length === 1 ? "record" : "records"} in this answer`
+
   return (
     <section className={styles.group} aria-label={label} data-compact={compact}>
       <div className={styles.header}>

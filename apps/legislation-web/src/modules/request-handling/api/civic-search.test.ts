@@ -33,18 +33,22 @@ function createService(overrides: Partial<CivicSearchApi> = {}): CivicSearchApi 
 
 async function startApi(service: CivicSearchApi): Promise<string> {
   const handler = createCivicSearchApiHandler(service, { apiBaseUrl: "https://api.example.test" })
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404)
       response.end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
+
   if (address === null || typeof address === "string") {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -137,33 +141,41 @@ function billSearchCandidate() {
 describe("civic and search HTTP API handler", () => {
   it("leaves civic list and detail routes unregistered without calling the query service", async () => {
     const calls: string[] = []
+
     const service = {
       ...createService(),
       getEvent: async () => {
         calls.push("getEvent")
+
         return { event: { id: "meeting:ca:budget" } }
       },
       getOrganization: async () => {
         calls.push("getOrganization")
+
         return { organization: { id: "organization:ca:budget" } }
       },
       getPerson: async () => {
         calls.push("getPerson")
+
         return { person: { id: "person:ca:ada" } }
       },
       searchEvents: async () => {
         calls.push("searchEvents")
+
         return { items: [], truncated: false }
       },
       searchOrganizations: async () => {
         calls.push("searchOrganizations")
+
         return { items: [], truncated: false }
       },
       searchPeople: async () => {
         calls.push("searchPeople")
+
         return { items: [], truncated: false }
       }
     }
+
     const baseUrl = await startApi(service)
 
     const responses = await Promise.all([
@@ -182,11 +194,13 @@ describe("civic and search HTTP API handler", () => {
   it("uses the documented lexical default without claiming unreported model execution", async () => {
     const observedModes: string[] = []
     const observedLimits: number[] = []
+
     const baseUrl = await startApi(
       createService({
         searchBills: async (input) => {
           observedModes.push(input.mode ?? "missing")
           observedLimits.push(input.limit ?? 0)
+
           return {
             items: [],
             search:
@@ -204,6 +218,7 @@ describe("civic and search HTTP API handler", () => {
       headers: { "content-type": "application/json", host: "hostile.example.test" },
       method: "POST"
     })
+
     const semantic = await fetch(`${baseUrl}/api/search/bills`, {
       body: JSON.stringify({ mode: "semantic", query: "housing" }),
       headers: { "content-type": "application/json" },
@@ -308,10 +323,12 @@ describe("civic and search HTTP API handler", () => {
 
   it("enforces the semantic candidate ceiling while retaining the lexical maximum", async () => {
     const observedLimits: number[] = []
+
     const baseUrl = await startApi(
       createService({
         searchBills: async (input) => {
           observedLimits.push(input.limit ?? 0)
+
           return { items: [], truncated: false }
         }
       })
@@ -322,11 +339,13 @@ describe("civic and search HTTP API handler", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const hybrid = await fetch(`${baseUrl}/api/search/bills`, {
       body: JSON.stringify({ limit: 26, mode: "hybrid", query: "housing" }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const lexical = await fetch(`${baseUrl}/api/search/bills`, {
       body: JSON.stringify({ limit: 100, mode: "lexical", query: "housing" }),
       headers: { "content-type": "application/json" },
@@ -348,10 +367,12 @@ describe("civic and search HTTP API handler", () => {
   it("binds semantic cursors to their original bill and material searches", async () => {
     let billCalls = 0
     let materialCalls = 0
+
     const baseUrl = await startApi(
       createService({
         searchBills: async () => {
           billCalls += 1
+
           return {
             items: [],
             search: { isReranked: false, models: [{ model: "voyageai/voyage-4", purpose: "embedding" as const }] },
@@ -360,6 +381,7 @@ describe("civic and search HTTP API handler", () => {
         },
         searchSupportingMaterialHits: async () => {
           materialCalls += 1
+
           return {
             items: [],
             search: { isReranked: false, models: [{ model: "voyageai/voyage-4", purpose: "embedding" as const }] },
@@ -369,7 +391,9 @@ describe("civic and search HTTP API handler", () => {
         }
       })
     )
+
     const billCursor = encodeSearchCursor(1, { mode: "semantic", query: "housing" })
+
     const materialCursor = encodeSupportingMaterialSearchCursor(1, {
       limit: 20,
       mode: "semantic",
@@ -396,6 +420,7 @@ describe("civic and search HTTP API handler", () => {
 
   it("projects canonical bill hits and forwards every BillSearchRequest control", async () => {
     let received: unknown
+
     const searchInput = {
       classifications: ["bill"],
       introducedFrom: "2026-01-01",
@@ -409,12 +434,15 @@ describe("civic and search HTTP API handler", () => {
       updatedFrom: new Date("2026-08-01T00:00:00.000Z"),
       updatedTo: new Date("2026-08-24T01:00:00.000Z")
     }
+
     const cursor = encodeSearchCursor(20, searchInput)
     const nextCursor = encodeSearchCursor(25, searchInput)
+
     const baseUrl = await startApi(
       createService({
         searchBills: async (input) => {
           received = input
+
           return {
             items: [billSearchCandidate()],
             nextCursor,
@@ -496,20 +524,24 @@ describe("civic and search HTTP API handler", () => {
   it("treats date-only updated bounds as an inclusive UTC day and rejects invalid bill search controls", async () => {
     let calls = 0
     let received: unknown
+
     const baseUrl = await startApi(
       createService({
         searchBills: async (input) => {
           calls += 1
           received = input
+
           return { items: [], truncated: false }
         }
       })
     )
+
     const valid = await fetch(`${baseUrl}/api/search/bills`, {
       body: JSON.stringify({ from: "2026-08-01", query: "housing", to: "2026-08-24" }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const invalid = await Promise.all([
       fetch(`${baseUrl}/api/search/bills`, {
         body: JSON.stringify({ from: "2026-08-25", query: "housing", to: "2026-08-24" }),
@@ -572,21 +604,26 @@ describe("civic and search HTTP API handler", () => {
 
   it("leaves blocked amendment, passage, and document-diff routes unregistered without calling the query service", async () => {
     const calls: string[] = []
+
     const service = {
       ...createService(),
       compareBillVersions: async () => {
         calls.push("compareBillVersions")
+
         return { changes: [], truncated: false }
       },
       searchAmendments: async () => {
         calls.push("searchAmendments")
+
         return { items: [], truncated: false }
       },
       searchBillText: async () => {
         calls.push("searchBillText")
+
         return { items: [], search: { isReranked: false, models: [] }, truncated: false }
       }
     }
+
     const baseUrl = await startApi(service)
 
     const responses = await Promise.all([
@@ -617,6 +654,7 @@ describe("civic and search HTTP API handler", () => {
 
   it("rejects reversed document date bounds", async () => {
     const baseUrl = await startApi(createService())
+
     const [response, unsupportedQuery] = await Promise.all([
       fetch(`${baseUrl}/api/search/supporting-materials`, {
         body: JSON.stringify({ documentFrom: "2026-08-24", documentTo: "2026-08-01", query: "budget" }),
@@ -642,10 +680,12 @@ describe("civic and search HTTP API handler", () => {
 
   it("returns canonical material search hits and forwards every supported material filter", async () => {
     let received: unknown
+
     const baseUrl = await startApi(
       createService({
         searchSupportingMaterialHits: async (input) => {
           received = input
+
           return {
             items: [materialSearchCandidate()],
             search: { isReranked: false, models: [] },
@@ -655,6 +695,7 @@ describe("civic and search HTTP API handler", () => {
         }
       })
     )
+
     const response = await fetch(`${baseUrl}/api/search/supporting-materials`, {
       body: JSON.stringify({
         amendmentIds: ["amendment:fixture"],
@@ -725,11 +766,13 @@ describe("civic and search HTTP API handler", () => {
         })
       })
     )
+
     const response = await fetch(`${baseUrl}/api/search/supporting-materials`, {
       body: JSON.stringify({ query: "matching" }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     await expect(response.json()).resolves.toMatchObject({ data: [{ match: { explanation: null } }] })
   })
 
@@ -746,17 +789,20 @@ describe("civic and search HTTP API handler", () => {
         })
       })
     )
+
     const incomplete = await fetch(`${baseUrl}/api/search/supporting-materials`, {
       body: JSON.stringify({ query: "matching" }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(incomplete.status).toBe(422)
     await expect(incomplete.json()).resolves.toMatchObject({ error: { category: "unprocessable" } })
   })
 
   it("leaves organization meeting routes unregistered until exact canonical projection facts exist", async () => {
     const baseUrl = await startApi(createService())
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/organizations/organization%3Aca%3Abudget/meetings`),
       fetch(`${baseUrl}/api/organizations/organization%3Aca%3Abudget/meetings?sort=starts-desc`),

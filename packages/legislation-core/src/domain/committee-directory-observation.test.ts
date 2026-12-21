@@ -28,6 +28,7 @@ describe("committee directory coverage evidence", () => {
         }
       ]
     }
+
     const serialized = JSON.stringify({ ...previous, coverage })
     expect(readDirectoryObservation(JSON.parse(serialized))?.coverage).toEqual(coverage)
     expect(() => readDirectoryObservation({ ...previous, coverage: { ...coverage, status: "complete" } })).toThrow(

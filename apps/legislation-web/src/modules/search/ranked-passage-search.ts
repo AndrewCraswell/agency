@@ -46,7 +46,9 @@ export function createRankedPassageSearch(
         ...input,
         rankingGeneration: options.generation
       }
+
       let rankedQuery: ReturnType<typeof rankedSectionPageQuery>
+
       try {
         const { limit, offset, query } = validateRankedInput(rankedInput)
         rankedQuery = rankedSectionPageQuery({
@@ -59,13 +61,16 @@ export function createRankedPassageSearch(
       } catch (error) {
         throw new LegislationError("invalid_request", "Invalid ranked passage search request", { cause: error })
       }
+
       try {
         const rawRows =
           options.executeRankedQuery === undefined
             ? (await options.searchDatabase.execute(rankedQuery)).rows
             : await options.executeRankedQuery(rankedQuery)
+
         const rows = rankedRowsSchema.parse(rawRows)
         assertRankedOrder(rows)
+
         const page = await (options.hydrate ?? hydrateRankedPassageSearch)(
           options.canonicalDatabase,
           rankedInput,
@@ -80,6 +85,7 @@ export function createRankedPassageSearch(
             sectionId: row.id
           }))
         )
+
         return { ...page, search: { isReranked: false, models: [] } }
       } catch (error) {
         if (error instanceof RankedPassageHydrationError) {
@@ -96,9 +102,11 @@ export function createRankedPassageSearch(
             }
           )
         }
+
         if (error instanceof LegislationError) {
           throw error
         }
+
         throw new LegislationError("dependency_unavailable", "Ranked passage search is temporarily unavailable", {
           cause: error,
           details: { dependency: "passage_search_database" }
@@ -110,6 +118,7 @@ export function createRankedPassageSearch(
 
 function assertRankedOrder(rows: readonly z.infer<typeof rankedRowsSchema>[number][]): void {
   let previous: z.infer<typeof rankedRowsSchema>[number] | undefined
+
   for (const row of rows) {
     if (
       previous !== undefined &&
@@ -118,6 +127,7 @@ function assertRankedOrder(rows: readonly z.infer<typeof rankedRowsSchema>[numbe
     ) {
       throw new Error("Ranked passage search returned an unstable order")
     }
+
     previous = row
   }
 }

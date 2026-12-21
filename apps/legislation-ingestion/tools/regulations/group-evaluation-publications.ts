@@ -7,9 +7,13 @@ import { groupRegulatoryEvaluationPublications } from "../../src/ingestion/regul
 
 const { values } = parseArgs({ options: { input: { type: "string" }, output: { type: "string" } } })
 const input = resolve(z.string().min(1).parse(values.input))
+
 invariant((await stat(input)).size <= 16 * 1024 * 1024, "regulatory_family_input_byte_limit")
+
 const report = groupRegulatoryEvaluationPublications(JSON.parse(await readFile(input, "utf8")))
+
 await writeFile(resolve(z.string().min(1).parse(values.output)), JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
+
 process.stdout.write(
   JSON.stringify({
     families: report.families.length,

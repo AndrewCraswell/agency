@@ -10,6 +10,7 @@ const activityCaption = { fontSize: 12, lineHeight: "16px" }
 
 export const questionTurn = style({ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 })
 export const questionHead = style({ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8 })
+
 export const messageTime = style({
   color: "var(--subtle)",
   fontSize: 12,
@@ -17,12 +18,14 @@ export const messageTime = style({
   cursor: "default",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const questionAuthor = style({
   color: "var(--muted-foreground)",
   fontSize: 12,
   fontWeight: 500,
   textAlign: "right"
 })
+
 export const questionBubble = style({
   display: "flex",
   flexDirection: "column",
@@ -38,6 +41,7 @@ export const questionBubble = style({
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere"
 })
+
 export const answerTurn = style({ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, padding: "4px 0" })
 export const orderedContent = style({ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 })
 export const receiptTurn = style({ gap: 8, paddingTop: 12 })
@@ -84,7 +88,9 @@ export const activityTrigger = style({
   cursor: "pointer",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const activityCount = style({ ...activityCaption, fontWeight: 400, color: "var(--subtle)", flexShrink: 0 })
+
 export const activityItems = style({
   display: "flex",
   flexDirection: "column",
@@ -93,8 +99,10 @@ export const activityItems = style({
   paddingLeft: 16,
   borderLeft: "1px solid var(--border)"
 })
+
 export const activityStep = style({ display: "flex", flexDirection: "column", gap: 6, padding: "8px 0", minWidth: 0 })
 export const activityHeading = style({ display: "flex", alignItems: "center", gap: 8, minWidth: 0 })
+
 export const activityLabel = style({
   ...activityCaption,
   flex: 1,
@@ -103,6 +111,7 @@ export const activityLabel = style({
   fontWeight: 500,
   color: "var(--foreground)"
 })
+
 export const activityDetails = style({
   ...activityCaption,
   display: "flex",
@@ -110,6 +119,7 @@ export const activityDetails = style({
   paddingLeft: 24,
   color: "var(--subtle)"
 })
+
 export const reasoningSummaryIcon = style({
   width: 16,
   height: 16,
@@ -117,6 +127,7 @@ export const reasoningSummaryIcon = style({
   marginTop: 0,
   color: "var(--primary)"
 })
+
 export const reasoningSummaryText = style({
   ...activityCaption,
   minWidth: 0,
@@ -128,12 +139,14 @@ export const reasoningSummaryText = style({
   whiteSpace: "normal",
   overflowWrap: "anywhere"
 })
+
 globalStyle(`${reasoningSummaryText} > *`, {
   margin: 0,
   fontSize: "inherit",
   lineHeight: "inherit",
   fontFamily: "inherit"
 })
+
 globalStyle(`${reasoningSummaryText} :is(h1, h2, h3, h4, h5, h6, strong)`, {
   fontSize: "inherit",
   lineHeight: "inherit",
@@ -141,9 +154,11 @@ globalStyle(`${reasoningSummaryText} :is(h1, h2, h3, h4, h5, h6, strong)`, {
   fontWeight: 500,
   color: "var(--foreground)"
 })
+
 export const activityPending = style({ color: "var(--subtle)" })
 export const activityComplete = style({ color: "var(--state-success)" })
 export const activityFailed = style({ color: "var(--state-danger)" })
+
 export const failedToolTrigger = style({
   ...activityCaption,
   display: "flex",
@@ -159,6 +174,7 @@ export const failedToolTrigger = style({
   cursor: "pointer",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const failedToolDetails = style({
   ...activityCaption,
   display: "flex",
@@ -166,6 +182,7 @@ export const failedToolDetails = style({
   gap: 12,
   paddingLeft: 24
 })
+
 export const failedToolError = style({
   ...activityCaption,
   background: "var(--state-danger-soft)",
@@ -184,6 +201,7 @@ export const working = style({
   animation: `${pulse} 1.8s ease-in-out infinite`,
   "@media": { "(prefers-reduced-motion: reduce)": { animation: "none" } }
 })
+
 export const spinner = style({
   width: 16,
   height: 16,
@@ -191,12 +209,14 @@ export const spinner = style({
   animation: `${spin} 1.5s linear infinite`,
   "@media": { "(prefers-reduced-motion: reduce)": { animation: "none" } }
 })
+
 export const markdown = style({
   fontSize: "var(--text-sm)",
   lineHeight: "var(--text-sm--line-height)",
   overflowWrap: "anywhere",
   minWidth: 0
 })
+
 export const recordMention = style({
   color: "var(--primary)",
   textDecoration: "underline",
@@ -207,6 +227,7 @@ export const recordMention = style({
   ":hover": { textDecorationThickness: 2 },
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 globalStyle(`${markdown} h1, ${markdown} h2, ${markdown} h3`, {
   fontFamily: "var(--font-public-sans), sans-serif",
   fontSize: "var(--text-base)",
@@ -214,29 +235,39 @@ globalStyle(`${markdown} h1, ${markdown} h2, ${markdown} h3`, {
   lineHeight: "var(--text-base--line-height)",
   margin: "24px 0 12px"
 })
+
 globalStyle(`${markdown} p`, { margin: "12px 0" })
+
 globalStyle(`${markdown} > :last-child`, { marginBottom: 0 })
+
 globalStyle(`${markdown} ul`, { listStyle: "disc", paddingLeft: 24, margin: "12px 0" })
+
 globalStyle(`${markdown} ol`, { listStyle: "decimal", paddingLeft: 24, margin: "12px 0" })
+
 globalStyle(`${markdown} li`, { margin: "6px 0" })
+
 globalStyle(`${markdown} blockquote`, {
   borderLeft: "2px solid var(--border)",
   paddingLeft: 16,
   fontFamily: "var(--font-newsreader), Georgia, serif",
   fontSize: 19
 })
+
 globalStyle(`${markdown} > [data-streamdown="table-wrapper"]:has(> div > table[data-streamdown="table"])`, {
   border: 0,
   borderRadius: 0,
   background: "transparent",
   padding: 0
 })
+
 globalStyle(`${markdown} table`, { width: "100%", borderCollapse: "collapse", fontSize: 14 })
+
 globalStyle(`${markdown} td, ${markdown} th`, {
   borderBottom: "1px solid var(--border)",
   padding: 8,
   textAlign: "left"
 })
+
 export const citationNumber = style({
   display: "inline-flex",
   alignItems: "center",
@@ -253,6 +284,7 @@ export const citationNumber = style({
   border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
   background: "var(--accent)"
 })
+
 export const citation = style([
   citationNumber,
   {
@@ -268,6 +300,7 @@ export const citation = style([
     ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
   }
 ])
+
 export const unresolvedCitation = style([
   citation,
   {
@@ -277,10 +310,12 @@ export const unresolvedCitation = style([
     cursor: "help"
   }
 ])
+
 export const sourceNumber = style([
   citationNumber,
   { minWidth: 16, height: 16, padding: "0 2px", marginTop: 2, fontSize: 10, borderRadius: 3 }
 ])
+
 export const source = style({
   display: "flex",
   width: "100%",
@@ -294,6 +329,7 @@ export const source = style({
   ":hover": { color: "var(--primary)" },
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const unavailableSourceNumber = style([
   sourceNumber,
   {
@@ -302,7 +338,9 @@ export const unavailableSourceNumber = style([
     borderColor: "color-mix(in srgb, var(--state-danger) 25%, transparent)"
   }
 ])
+
 export const unavailableSource = style([source, { cursor: "default", ":hover": { color: "inherit" } }])
+
 export const sourcesTrigger = style({
   display: "flex",
   alignItems: "center",
@@ -317,6 +355,7 @@ export const sourcesTrigger = style({
   cursor: "pointer",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const evidencePanel = style({
   display: "block",
   boxShadow: "none",
@@ -342,6 +381,7 @@ export const evidencePanel = style({
     "(prefers-reduced-motion: reduce)": { animation: "none !important" }
   }
 })
+
 export const overlay = style({
   position: "fixed",
   inset: 0,
@@ -353,6 +393,7 @@ export const overlay = style({
   },
   "@media": { "(prefers-reduced-motion: reduce)": { animation: "none !important" } }
 })
+
 export const quote = style({
   fontFamily: "var(--font-newsreader), Georgia, serif",
   fontSize: 20,
@@ -362,6 +403,7 @@ export const quote = style({
 })
 
 export const passageMarkdown = style({ minWidth: 0, whiteSpace: "normal" })
+
 export const passagePreview = style({
   maxHeight: "16rem",
   overflow: "auto",
@@ -372,16 +414,22 @@ export const passagePreview = style({
   background: "var(--background)",
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 globalStyle(`${passageMarkdown} h1, ${passageMarkdown} h2, ${passageMarkdown} h3`, {
   fontFamily: "var(--font-public-sans), sans-serif",
   fontSize: "1em",
   fontWeight: 600,
   margin: "12px 0"
 })
+
 globalStyle(`${passageMarkdown} p`, { margin: "8px 0" })
+
 globalStyle(`${passageMarkdown} ul, ${passageMarkdown} ol`, { paddingLeft: 24, margin: "8px 0" })
+
 globalStyle(`${passageMarkdown} ul`, { listStyle: "disc" })
+
 globalStyle(`${passageMarkdown} ol`, { listStyle: "decimal" })
+
 globalStyle(
   `${passageMarkdown} > div > [data-streamdown="table-wrapper"]:has(> div > table[data-streamdown="table"])`,
   {
@@ -391,7 +439,9 @@ globalStyle(
     padding: 0
   }
 )
+
 globalStyle(`${passageMarkdown} table`, { borderCollapse: "collapse", fontSize: 14 })
+
 globalStyle(`${passageMarkdown} td, ${passageMarkdown} th`, {
   padding: 8,
   borderBottom: "1px solid var(--border)",
