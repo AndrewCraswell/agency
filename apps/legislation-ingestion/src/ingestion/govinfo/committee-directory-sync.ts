@@ -180,7 +180,7 @@ export async function executeGovInfoCommitteeSynchronization(
           now: runAt,
           packageId: directoryPackage.packageId,
           sessionEnd: session.endDate,
-          ...(observation === undefined ? {} : { previous: observation })
+          ...(observation !== undefined && { previous: observation })
         })
 
         if (detectedAt === undefined) {

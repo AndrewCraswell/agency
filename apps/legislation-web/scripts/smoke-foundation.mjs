@@ -1277,10 +1277,10 @@ async function smokeLegislativeRecordsRoutes(root) {
     const name = `${method} ${route.name}`
 
     const response = await smokeFetch(url, {
-      ...(route.body === undefined ? {} : { body: JSON.stringify(route.body(fixtureId)) }),
+      ...(route.body !== undefined && { body: JSON.stringify(route.body(fixtureId)) }),
       diagnosticName: name,
       headers: {
-        ...(route.body === undefined ? {} : { "content-type": "application/json" }),
+        ...(route.body !== undefined && { "content-type": "application/json" }),
         "x-correlation-id": correlationId
       },
       method
@@ -1450,10 +1450,10 @@ async function smokeDocumentsResourcesRoutes(root) {
     const name = `${method} ${route.name}`
 
     const response = await smokeFetch(url, {
-      ...(route.body === undefined ? {} : { body: JSON.stringify(route.body(documentsResourcesFixtures)) }),
+      ...(route.body !== undefined && { body: JSON.stringify(route.body(documentsResourcesFixtures)) }),
       diagnosticName: name,
       headers: {
-        ...(route.body === undefined ? {} : { "content-type": "application/json" }),
+        ...(route.body !== undefined && { "content-type": "application/json" }),
         "x-correlation-id": correlationId
       },
       method
@@ -1804,10 +1804,10 @@ async function smokeMeetingsCalendarsRoutes(root) {
     const name = `${method} ${route.name}`
 
     const response = await smokeFetch(url, {
-      ...(route.body === undefined ? {} : { body: JSON.stringify(route.body()) }),
+      ...(route.body !== undefined && { body: JSON.stringify(route.body()) }),
       diagnosticName: name,
       headers: {
-        ...(route.body === undefined ? {} : { "content-type": "application/json" }),
+        ...(route.body !== undefined && { "content-type": "application/json" }),
         "x-correlation-id": correlationId
       },
       method
@@ -2123,12 +2123,12 @@ process.stdout.write(
   `${JSON.stringify({
     health: health.status,
     homepage: homepage.status,
-    ...(jurisdictionSessions === undefined ? {} : { jurisdictionSessions }),
-    ...(legislativeRecords === undefined ? {} : { legislativeRecords }),
-    ...(documentsResources === undefined ? {} : { documentsResources }),
-    ...(peopleOrganizations === undefined ? {} : { peopleOrganizations }),
-    ...(meetingsCalendars === undefined ? {} : { meetingsCalendars }),
-    ...(searchResearch === undefined ? {} : { searchResearch }),
+    ...(jurisdictionSessions !== undefined && { jurisdictionSessions }),
+    ...(legislativeRecords !== undefined && { legislativeRecords }),
+    ...(documentsResources !== undefined && { documentsResources }),
+    ...(peopleOrganizations !== undefined && { peopleOrganizations }),
+    ...(meetingsCalendars !== undefined && { meetingsCalendars }),
+    ...(searchResearch !== undefined && { searchResearch }),
     profile,
     ready: ready.status,
     timeoutMs,

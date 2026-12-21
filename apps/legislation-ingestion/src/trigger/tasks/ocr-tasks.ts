@@ -77,7 +77,7 @@ export async function runTargetedOcrItems(itemIds: readonly string[], dependenci
         claimed,
         complete: false,
         failed,
-        ...(retry.nextAttemptAt === undefined ? {} : { nextAttemptAt: retry.nextAttemptAt }),
+        ...(retry.nextAttemptAt !== undefined && { nextAttemptAt: retry.nextAttemptAt }),
         pages,
         processed,
         remaining: remaining.length,

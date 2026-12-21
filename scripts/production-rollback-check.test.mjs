@@ -5,7 +5,7 @@ import { assertRollbackCompatible } from "./production-rollback-check.mjs"
 const currentSha = "b".repeat(40)
 const targetSha = "a".repeat(40)
 
-test("accepts an application rollback that does not cross database changes", () => {
+await test("accepts an application rollback that does not cross database changes", () => {
   const calls = []
   assertRollbackCompatible(
     { currentSha, targetSha, rollbackMcp: true, rollbackWeb: true },
@@ -18,7 +18,7 @@ test("accepts an application rollback that does not cross database changes", () 
   assert.equal(calls.length, 2)
 })
 
-test("blocks a W rollback across a database contract change", () => {
+await test("blocks a W rollback across a database contract change", () => {
   assert.throws(
     () =>
       assertRollbackCompatible(
@@ -32,7 +32,7 @@ test("blocks a W rollback across a database contract change", () => {
   )
 })
 
-test("permits an M-only rollback without inspecting database files", () => {
+await test("permits an M-only rollback without inspecting database files", () => {
   let calls = 0
   assertRollbackCompatible({ currentSha, targetSha, rollbackMcp: true, rollbackWeb: false }, () => {
     calls += 1

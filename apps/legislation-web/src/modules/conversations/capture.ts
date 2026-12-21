@@ -197,7 +197,7 @@ export function observeChatResponse(options: {
                 origin: "server",
                 outcome: outcome.status,
                 durationMs: Math.max(0, performance.now() - startedAt),
-                ...(raw.output.firstTextMs === null ? {} : { firstModelTextMs: raw.output.firstTextMs }),
+                ...(raw.output.firstTextMs !== null && { firstModelTextMs: raw.output.firstTextMs }),
                 toolCount: raw.events.filter((event) => event.type === "call").length
               }
 
@@ -221,7 +221,7 @@ export function observeChatResponse(options: {
                 })
               }
 
-              observation.update({ output: redactCredentials({ ...raw, ...(composition ? { composition } : {}) }) })
+              observation.update({ output: redactCredentials({ ...raw, ...(composition && { composition }) }) })
             },
             { asType: "agent" }
           )

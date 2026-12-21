@@ -1074,7 +1074,7 @@ function passageSelection(rank: SQL<number>, snippet: SQL<string | null>, distan
       updatedAt: bills.updatedAt,
       upstreamIds: bills.upstreamIds
     },
-    ...(distance === undefined ? {} : { distance }),
+    ...(distance !== undefined && { distance }),
     document: {
       billId: billDocuments.billId,
       classification: billDocuments.classification,

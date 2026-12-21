@@ -317,7 +317,7 @@ export function normalizeOpenStatesEvent(
       virtualAccess: source.location?.url === undefined ? undefined : { url: source.location.url }
     },
     organizationIds: [],
-    ...(organizationReferences.length === 0 ? {} : { organizationReferences }),
+    ...(organizationReferences.length !== 0 && { organizationReferences }),
     participants: uniqueBy(
       source.participants.map((participant) => ({
         eventId: canonicalEventId,

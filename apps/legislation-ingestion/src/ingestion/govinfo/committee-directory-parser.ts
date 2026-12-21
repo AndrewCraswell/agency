@@ -92,7 +92,7 @@ function parseChamber(text: string, chamber: CongressionalChamber): GovInfoCommi
         classification,
         members,
         name: pendingHeading,
-        ...(classification === "subcommittee" && parentName !== undefined ? { parentName } : {})
+        ...(classification === "subcommittee" && parentName !== undefined && { parentName })
       })
       pendingHeading = undefined
       continue
@@ -177,9 +177,9 @@ function repairWrappedMembers(lines: readonly string[]): string[] {
 function parseMembers(block: string, chamber: CongressionalChamber): GovInfoCommitteeMember[] {
   return [...block.matchAll(MEMBER_PATTERN)].map((match) => ({
     chamber,
-    ...(match[3] === undefined ? {} : { district: normalizeDistrict(match[3]) }),
+    ...(match[3] !== undefined && { district: normalizeDistrict(match[3]) }),
     name: match[1]?.replaceAll(/\s+/g, " ").trim() ?? "",
-    ...(match[4] === undefined ? {} : { role: canonicalRole(match[4]) }),
+    ...(match[4] !== undefined && { role: canonicalRole(match[4]) }),
     state: match[2]?.toUpperCase() ?? ""
   }))
 }

@@ -21,7 +21,10 @@ import {
   inspectLegalPassagePreparation,
   legalPreparationInspectionSchema
 } from "../../src/ingestion/regulations/passage-inspection.js"
-import { inspectLegalPassageShape, legalPassageShapeContract } from "../../src/ingestion/regulations/passage-shapes.js"
+import {
+  inspectLegalPassageLayout,
+  legalPassageLayoutContract
+} from "../../src/ingestion/regulations/passage-shapes.js"
 
 const { values } = parseArgs({
   options: {
@@ -202,7 +205,7 @@ const recordSchema = z.object({
 })
 
 const summarySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: z.string(),
   preparation: z.array(z.strictObject({ model: z.string(), tokenizerId: z.string() })),
   edition: editionSchema,
@@ -369,7 +372,7 @@ async function inspect(edition: Edition) {
   const rightsHash = await rights(edition)
 
   const key = digest(
-    JSON.stringify([legalPassageShapeContract, implementationHash, preparation, edition, initial, rightsHash])
+    JSON.stringify([legalPassageLayoutContract, implementationHash, preparation, edition, initial, rightsHash])
   )
 
   const directory = join(output, key)
@@ -542,7 +545,7 @@ async function inspect(edition: Edition) {
           invariant(contentHash === item.content_hash, "shape_canonical_content_mismatch")
           await emit(
             memberSchema.parse(item),
-            inspectLegalPassageShape({
+            inspectLegalPassageLayout({
               versionId: row.id,
               body: row.body,
               blocks: row.blocks,
@@ -587,7 +590,7 @@ async function inspect(edition: Edition) {
     await rename(pending, join(directory, "records.ndjson"))
 
     const report = {
-      contract: legalPassageShapeContract,
+      contract: legalPassageLayoutContract,
       implementationHash,
       preparation,
       edition,
@@ -633,7 +636,7 @@ try {
     await writeFile(
       join(output, "progress.json"),
       JSON.stringify(
-        { contract: legalPassageShapeContract, implementationHash, preparation, selected, results, complete: false },
+        { contract: legalPassageLayoutContract, implementationHash, preparation, selected, results, complete: false },
         null,
         2
       ) + "\n"
@@ -645,7 +648,7 @@ try {
   await writeFile(
     join(output, "inventory.json"),
     JSON.stringify(
-      { contract: legalPassageShapeContract, implementationHash, preparation, selected, results, complete: true },
+      { contract: legalPassageLayoutContract, implementationHash, preparation, selected, results, complete: true },
       null,
       2
     ) + "\n"

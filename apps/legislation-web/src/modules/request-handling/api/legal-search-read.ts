@@ -86,7 +86,7 @@ export function createLegalSearch(
         publishedTo: input.publishedTo,
         limit: input.limit,
         requestBinding,
-        ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+        ...(input.cursor !== undefined && { cursor: input.cursor })
       })
 
       return {
@@ -138,7 +138,7 @@ export function createLegalSearch(
           effectiveOn: hit.effective_on,
           sourceObservationId: hit.observation_id
         })),
-        ...(page.nextCursor === null ? {} : { nextCursor: page.nextCursor }),
+        ...(page.nextCursor !== null && { nextCursor: page.nextCursor }),
         truncated: page.nextCursor !== null || page.candidateSetTruncated,
         warnings: page.candidateSetTruncated
           ? ["The ranked publication window is truncated. Refine the query or date filters."]
@@ -206,7 +206,7 @@ export function createLegalSearch(
       query: input.query,
       limit: input.limit,
       requestBinding,
-      ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+      ...(input.cursor !== undefined && { cursor: input.cursor })
     })
 
     return {
@@ -263,7 +263,7 @@ export function createLegalSearch(
           }
         }
       }),
-      ...(page.nextCursor === null ? {} : { nextCursor: page.nextCursor }),
+      ...(page.nextCursor !== null && { nextCursor: page.nextCursor }),
       truncated: page.truncated,
       warnings: [
         ...page.warnings,

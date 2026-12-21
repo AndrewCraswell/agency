@@ -146,7 +146,7 @@ try {
     }
   })
 
-  console.log(JSON.stringify(result))
+  process.stdout.write(JSON.stringify(result) + "\n")
 } finally {
   await pool.end()
 }

@@ -78,8 +78,10 @@ export async function synchronizeCongressEvents(
           const stored = existing.find((item) => item.id === material.id)
 
           return (
-            stored?.sourceUpdatedAt != null &&
-            material.sourceUpdatedAt != null &&
+            stored?.sourceUpdatedAt !== null &&
+            stored?.sourceUpdatedAt !== undefined &&
+            material.sourceUpdatedAt !== null &&
+            material.sourceUpdatedAt !== undefined &&
             stored.sourceUpdatedAt >= material.sourceUpdatedAt
           )
         })

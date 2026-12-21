@@ -107,7 +107,7 @@ export function createResearchSelections() {
           const document: Document = {
             id: parsed.data.id,
             billId: parsed.data.billId,
-            ...(parsed.data.versionCode ? { versionCode: parsed.data.versionCode } : {})
+            ...(parsed.data.versionCode && { versionCode: parsed.data.versionCode })
           }
 
           const previous = nextDocuments.get(document.id)

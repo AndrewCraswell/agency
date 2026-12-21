@@ -94,8 +94,8 @@ export function parseLeaseIssueBody(body) {
     start === -1 ||
     end === -1 ||
     end < start ||
-    content.indexOf(markerStart, start + 1) !== -1 ||
-    content.indexOf(markerEnd, end + 1) !== -1
+    content.includes(markerStart, start + 1) ||
+    content.includes(markerEnd, end + 1)
   ) {
     throw new Error("Invalid staging schema lease issue: lease markers are corrupt.")
   }
@@ -129,7 +129,7 @@ export function replaceLeaseIssueBody(body, lease) {
   if (
     (start === -1) !== (end === -1) ||
     (start !== -1 &&
-      (end < start || content.indexOf(markerStart, start + 1) !== -1 || content.indexOf(markerEnd, end + 1) !== -1))
+      (end < start || content.includes(markerStart, start + 1) || content.includes(markerEnd, end + 1)))
   ) {
     throw new Error("Invalid staging schema lease issue: lease markers are corrupt.")
   }
@@ -352,7 +352,7 @@ function leaseStoreFromEnvironment() {
 
 async function writeOutput(lease) {
   const output = JSON.stringify(lease)
-  console.log(output)
+  process.stdout.write((output) + "\n")
 
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, `lease=${output}\n`)
@@ -365,7 +365,7 @@ async function main() {
   if (command === "migration-id") {
     const gitRef = readArgument("--git-ref", { required: false })
     const identifier = gitRef ? migrationIdentifierFromGitRef(gitRef) : await migrationIdentifierFromWorkingTree()
-    console.log(identifier)
+    process.stdout.write((identifier) + "\n")
 
     if (process.env.GITHUB_OUTPUT) {
       await appendFile(process.env.GITHUB_OUTPUT, `migration_identifier=${identifier}\n`)

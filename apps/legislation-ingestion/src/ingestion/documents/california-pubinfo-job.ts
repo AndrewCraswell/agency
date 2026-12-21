@@ -171,7 +171,7 @@ export async function processCaliforniaPubinfoArchive(
           await markDocumentProcessingFailure(database, record.id, {
             category: failure.category,
             ...persistedArtifact,
-            ...(status === "pending" ? { nextAttemptAt: documentRetryAt(attempt) } : {}),
+            ...(status === "pending" && { nextAttemptAt: documentRetryAt(attempt) }),
             processingError: failure.message,
             status
           })

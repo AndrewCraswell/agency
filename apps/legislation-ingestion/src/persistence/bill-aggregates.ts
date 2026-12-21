@@ -363,9 +363,12 @@ export async function upsertBillAggregate(
 
     const bill = {
       ...aggregate.bill,
-      ...(searchableTextChanged
-        ? { embeddedAt: null, embedding: null, embeddingInputHash: null, embeddingModel: null }
-        : {}),
+      ...(searchableTextChanged && {
+        embeddedAt: null,
+        embedding: null,
+        embeddingInputHash: null,
+        embeddingModel: null
+      }),
       upstreamIds: { ...existingBill[0]?.upstreamIds, ...aggregate.bill.upstreamIds }
     }
 

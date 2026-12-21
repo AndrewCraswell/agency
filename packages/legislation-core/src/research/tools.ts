@@ -308,7 +308,7 @@ function failure(error: unknown, logger: Logger) {
         text: JSON.stringify({
           error: normalized.category,
           message: normalized.message,
-          ...(typeof retryable === "boolean" ? { retryable } : {})
+          ...(typeof retryable === "boolean" && { retryable })
         }),
         type: "text" as const
       }

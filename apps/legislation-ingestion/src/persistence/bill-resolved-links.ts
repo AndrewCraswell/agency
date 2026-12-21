@@ -31,11 +31,14 @@ export function preserveResolvedSponsorObservations(
 
     return {
       ...sponsor,
-      personId: sponsor.personId == null ? (previous?.personId ?? sponsor.personId) : sponsor.personId
+      personId:
+        sponsor.personId === null || sponsor.personId === undefined
+          ? (previous?.personId ?? sponsor.personId)
+          : sponsor.personId
     }
   })
 
-  if (!incoming.some((sponsor) => sponsor.personId == null)) {
+  if (!incoming.some((sponsor) => sponsor.personId === null || sponsor.personId === undefined)) {
     return reconciled
   }
 

@@ -83,7 +83,9 @@ try {
   await client.query("set local statement_timeout='15s'")
   const after = await inspect()
   await client.query("commit")
-  console.log(JSON.stringify({ operation, before, after, ready: after.hasColumn && after.matches && after.validated }))
+  process.stdout.write(
+    JSON.stringify({ operation, before, after, ready: after.hasColumn && after.matches && after.validated }) + "\n"
+  )
 } catch (error) {
   await client.query("rollback")
   throw error

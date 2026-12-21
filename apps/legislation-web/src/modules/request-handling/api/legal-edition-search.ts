@@ -324,7 +324,7 @@ export function createLegalEditionSearch(
           editionIds,
           query: input.query,
           limit: input.limit,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+          ...(input.cursor !== undefined && { cursor: input.cursor })
         })
 
         const selected = z.array(candidateSchema).parse(

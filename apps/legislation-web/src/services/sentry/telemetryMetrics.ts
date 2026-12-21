@@ -1,11 +1,11 @@
 import { z } from "zod"
 import { telemetryFields as f } from "./telemetryFields"
 
-function metric<const Shape extends z.ZodRawShape>(
+function metric<const Fields extends Readonly<Record<string, z.ZodType>>>(
   type: "counter" | "gauge" | "distribution",
   unit: "none" | "millisecond" | "byte",
   owner: "web" | "platform" | "research",
-  attributes: Shape,
+  attributes: Fields,
   isInteger = type === "counter" || type === "gauge" || unit === "byte"
 ) {
   return { type, unit, owner, value: isInteger ? f.count : f.duration, attributes: z.strictObject(attributes) }

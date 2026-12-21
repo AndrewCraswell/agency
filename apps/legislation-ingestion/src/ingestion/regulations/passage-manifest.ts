@@ -9,7 +9,7 @@ import { regulatoryParserContract } from "@repo/legislation-core/legal-text/pars
 import { legalReaderContract } from "@repo/legislation-core/legal-text/reader-text"
 import invariant from "tiny-invariant"
 import { z } from "zod"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 import { legalPassageContract } from "./passages.js"
 
 export const legalPassageManifestContract = "legal-passage-manifest-2026-09-17"
@@ -36,7 +36,7 @@ const resultSchema = z.object({
 })
 
 const inventorySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: hashSchema,
   preparation: z.array(preparationIdentitySchema).min(1),
   selected: z.array(editionSchema).min(1),

@@ -47,8 +47,8 @@ function fixture() {
       planId: plan.id,
       windowId: window.id
     })),
-    promote: vi.fn(async () => {}),
-    promoteEmpty: vi.fn(async () => {}),
+    promote: vi.fn<() => Promise<void>>(async () => undefined),
+    promoteEmpty: vi.fn<() => Promise<void>>(async () => undefined),
     now: () => new Date()
   }
 
@@ -76,7 +76,7 @@ describe("meeting window coordination", () => {
     expect(reconcile).toHaveBeenCalledWith(database, [], { refreshReadiness: true })
     expect(dependencies.dispatch).not.toHaveBeenCalled()
     dependencies.readReceipt.mockResolvedValue(undefined)
-    await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow()
+    await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow(Error)
     expect(reconcile).toHaveBeenCalledTimes(1)
   })
   it("rejects mismatched receipt counts and unknown windows before relationship writes", async () => {
@@ -120,7 +120,7 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
-    await expect(inspectEventWindowCycle(database, input, dependencies)).rejects.toThrow()
+    await expect(inspectEventWindowCycle(database, input, dependencies)).rejects.toThrow(Error)
   })
   it("advances from committed receipts and resumes a finished cycle without executing again", async () => {
     const { database, input, plan } = fixture()

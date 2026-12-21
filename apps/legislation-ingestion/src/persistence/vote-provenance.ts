@@ -36,17 +36,19 @@ export function planVoteProvenance(expected: readonly CanonicalVote[], stored: r
       if (
         vote.billId !== source.billId ||
         vote.motion !== source.motion ||
-        vote.yesCount == null ||
-        vote.noCount == null
+        vote.yesCount === null ||
+        vote.yesCount === undefined ||
+        vote.noCount === null ||
+        vote.noCount === undefined
       ) {
         return false
       }
 
-      if (vote.sourceId != null && vote.sourceId !== source.sourceId) {
+      if (vote.sourceId !== null && vote.sourceId !== undefined && vote.sourceId !== source.sourceId) {
         return false
       }
 
-      if (vote.sourceUrl != null && vote.sourceUrl !== source.sourceUrl) {
+      if (vote.sourceUrl !== null && vote.sourceUrl !== undefined && vote.sourceUrl !== source.sourceUrl) {
         return false
       }
 
@@ -54,11 +56,15 @@ export function planVoteProvenance(expected: readonly CanonicalVote[], stored: r
         return false
       }
 
-      if (vote.heldAt != null && vote.heldAt.toISOString() !== source.heldAt?.toISOString()) {
+      if (
+        vote.heldAt !== null &&
+        vote.heldAt !== undefined &&
+        vote.heldAt.toISOString() !== source.heldAt?.toISOString()
+      ) {
         return false
       }
 
-      if (vote.heldDate != null && vote.heldDate !== source.heldDate) {
+      if (vote.heldDate !== null && vote.heldDate !== undefined && vote.heldDate !== source.heldDate) {
         return false
       }
 
@@ -87,10 +93,16 @@ export function planVoteProvenance(expected: readonly CanonicalVote[], stored: r
         !current ||
         current.sourceName !== prior.sourceName ||
         current.option !== prior.option ||
-        (current.sourcePersonId != null &&
-          prior.sourcePersonId != null &&
+        (current.sourcePersonId !== null &&
+          current.sourcePersonId !== undefined &&
+          prior.sourcePersonId !== null &&
+          prior.sourcePersonId !== undefined &&
           current.sourcePersonId !== prior.sourcePersonId) ||
-        (current.personId != null && prior.personId != null && current.personId !== prior.personId)
+        (current.personId !== null &&
+          current.personId !== undefined &&
+          prior.personId !== null &&
+          prior.personId !== undefined &&
+          current.personId !== prior.personId)
       ) {
         throw new Error("Existing voter observation conflicts with retained evidence")
       }

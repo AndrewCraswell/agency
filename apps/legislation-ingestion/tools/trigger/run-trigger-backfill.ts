@@ -42,12 +42,12 @@ async function run(options: {
   startCongress: string
 }) {
   const payload = backfillControllerPayloadSchema.parse({
-    ...(options.billTypes === undefined ? {} : { billTypes: commaSeparated(options.billTypes) }),
+    ...(options.billTypes !== undefined && { billTypes: commaSeparated(options.billTypes) }),
     endCongress: positiveInteger(options.endCongress, "end Congress"),
     forceGovInfo: options.forceGovinfo === true,
-    ...(options.jurisdictions === undefined ? {} : { jurisdictions: commaSeparated(options.jurisdictions) }),
+    ...(options.jurisdictions !== undefined && { jurisdictions: commaSeparated(options.jurisdictions) }),
     openStatesManifestBlob: options.manifestBlob,
-    ...(options.phases === undefined ? {} : { phases: commaSeparated(options.phases) }),
+    ...(options.phases !== undefined && { phases: commaSeparated(options.phases) }),
     rebuildId: options.rebuildId,
     startCongress: positiveInteger(options.startCongress, "start Congress")
   })

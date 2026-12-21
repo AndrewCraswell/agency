@@ -324,8 +324,8 @@ export async function drainBillDocuments(
         checkpoint: {
           ...drainCheckpoint("bill-documents", drained, nextAttempt.hasWork),
           deferred: drained.deferred,
-          ...(drained.ocrDocumentIds.length === 0 ? {} : { ocrDocumentIds: drained.ocrDocumentIds }),
-          ...(nextAttempt.nextAttemptAt === undefined ? {} : { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
+          ...(drained.ocrDocumentIds.length !== 0 && { ocrDocumentIds: drained.ocrDocumentIds }),
+          ...(nextAttempt.nextAttemptAt !== undefined && { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
         },
         counts: {
           ...drained.counts,
@@ -411,8 +411,8 @@ export async function drainSupportingMaterials(
       return {
         checkpoint: {
           ...drainCheckpoint("supporting-materials", drained, nextAttempt.hasWork),
-          ...(drained.ocrMaterialIds.length === 0 ? {} : { ocrMaterialIds: drained.ocrMaterialIds }),
-          ...(nextAttempt.nextAttemptAt === undefined ? {} : { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
+          ...(drained.ocrMaterialIds.length !== 0 && { ocrMaterialIds: drained.ocrMaterialIds }),
+          ...(nextAttempt.nextAttemptAt !== undefined && { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
         },
         counts: {
           ...drained.counts,
@@ -534,8 +534,8 @@ export async function drainEmbeddings(
       checkpointStream,
       executionSettings: {
         databasePoolMaxConnections: input.config.backfill.derivedDatabaseMaxConnections,
-        ...(bulkMode || options.persistenceBatchSize !== undefined ? { persistenceBatchSize } : {}),
-        ...(bulkMode || options.providerBatchSize !== undefined ? { providerBatchSize } : {}),
+        ...((bulkMode || options.persistenceBatchSize !== undefined) && { persistenceBatchSize }),
+        ...((bulkMode || options.providerBatchSize !== undefined) && { providerBatchSize }),
         shardCount: shard.count,
         shardIndex: shard.index
       },
@@ -572,8 +572,8 @@ export async function drainEmbeddings(
       const drained = await drainEmbeddingBatches(drainIterations, checkpoint, async (progress) => {
         const selection = {
           limit: selectionBatchSize,
-          ...(bulkMode || options.persistenceBatchSize !== undefined ? { persistenceBatchSize } : {}),
-          ...(bulkMode || options.providerBatchSize !== undefined ? { providerBatchSize } : {}),
+          ...((bulkMode || options.persistenceBatchSize !== undefined) && { persistenceBatchSize }),
+          ...((bulkMode || options.providerBatchSize !== undefined) && { providerBatchSize }),
           shardCount: shard.count,
           shardIndex: shard.index
         }
@@ -664,7 +664,7 @@ async function runBackfillJob(
     operation: details.operation,
     scope: {
       batchSize: details.batchSize,
-      ...(details.executionSettings === undefined ? {} : { executionSettings: details.executionSettings }),
+      ...(details.executionSettings !== undefined && { executionSettings: details.executionSettings }),
       kind: details.kind,
       maxBatches: details.maxBatches
     },
@@ -888,12 +888,10 @@ function documentExecutionSettings(
     documentHostDefaultSlots: config.backfill.documentHostDefaultSlots,
     documentHostLeaseMs: Math.max(config.backfill.documentHostLeaseMs, config.ingestion.requestTimeoutMs + 30_000),
     downloadConcurrency: config.ingestion.concurrency,
-    ...(documentPartition === undefined
-      ? {}
-      : {
-          documentPartitionCount: documentPartition.count,
-          documentPartitionIndex: documentPartition.index
-        }),
+    ...(documentPartition !== undefined && {
+      documentPartitionCount: documentPartition.count,
+      documentPartitionIndex: documentPartition.index
+    }),
     shardCount: shard.count,
     shardIndex: shard.index
   }

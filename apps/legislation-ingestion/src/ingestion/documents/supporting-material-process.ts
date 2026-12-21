@@ -104,10 +104,10 @@ async function persistSupportingMaterialExtraction(
     await transaction
       .update(supportingMaterials)
       .set({
-        ...(input.blobPath === undefined ? {} : { blobPath: input.blobPath }),
+        ...(input.blobPath !== undefined && { blobPath: input.blobPath }),
         contentHash: input.extraction.contentHash,
         contentType: input.contentType,
-        ...(input.documentDate ? { documentDate: input.documentDate } : {}),
+        ...(input.documentDate && { documentDate: input.documentDate }),
         pageCount: input.extraction.pageCount ?? null,
         nextAttemptAt: null,
         processingError: null,

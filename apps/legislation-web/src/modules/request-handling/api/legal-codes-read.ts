@@ -143,9 +143,9 @@ export function createLegalCodesReader(pool: pg.Pool, allowedOrganizationIds: re
 
       return {
         items,
-        ...(editions === undefined ? {} : { editions }),
+        ...(editions !== undefined && { editions }),
         truncated,
-        ...(nextCursor === undefined ? {} : { nextCursor }),
+        ...(nextCursor !== undefined && { nextCursor }),
         warnings: [
           "Published federal code metadata only. Catalog membership does not establish complete historical, lexical or semantic coverage."
         ]

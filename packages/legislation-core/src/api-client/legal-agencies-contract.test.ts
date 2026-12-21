@@ -35,8 +35,8 @@ describe("legal agency directory contract", () => {
 
     expect(() =>
       validateLegalAgenciesResponse(envelope([{ ...entry, organizationId: "organization:us:opm" }]), {})
-    ).toThrow()
-    expect(() => validateLegalAgenciesResponse(envelope([{ ...entry, aliases: [entry.name] }]), {})).toThrow()
+    ).toThrow(Error)
+    expect(() => validateLegalAgenciesResponse(envelope([{ ...entry, aliases: [entry.name] }]), {})).toThrow(Error)
     expect(() => validateLegalAgenciesResponse(envelope([entry]), { q: "treasury" })).toThrow(
       "legal_agencies_response_mismatch"
     )

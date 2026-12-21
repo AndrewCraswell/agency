@@ -396,7 +396,7 @@ export function createLegalPublicationSearch(
           publishedFrom: input.publishedFrom,
           publishedTo: input.publishedTo,
           limit: input.limit,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+          ...(input.cursor !== undefined && { cursor: input.cursor })
         })
 
         const selected = z.array(candidateSchema).parse(

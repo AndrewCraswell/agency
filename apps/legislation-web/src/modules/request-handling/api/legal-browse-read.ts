@@ -433,7 +433,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
         return {
           items,
           truncated,
-          ...(truncated && last ? { nextCursor: encode(scope, last.id, after + items.length) } : {}),
+          ...(truncated && last && { nextCursor: encode(scope, last.id, after + items.length) }),
           warnings: [
             "Published source editions only. Annual volumes are separate components, not a complete historical coverage claim."
           ]
@@ -494,7 +494,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
         return {
           items,
           truncated,
-          ...(truncated && last ? { nextCursor: encodeCatalogContinuation(scope, last.id, after + items.length) } : {}),
+          ...(truncated && last && { nextCursor: encodeCatalogContinuation(scope, last.id, after + items.length) }),
           warnings: [
             "Published source observations only. Version history does not establish continuous daily coverage."
           ]
@@ -565,9 +565,8 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
         return {
           items,
           truncated,
-          ...(truncated && last
-            ? { nextCursor: encodeCatalogContinuation(scope, last.edition.id, after + items.length) }
-            : {}),
+          ...(truncated &&
+            last && { nextCursor: encodeCatalogContinuation(scope, last.edition.id, after + items.length) }),
           warnings: ["Published source memberships only. Annual volumes may be partial components."]
         }
       }),
@@ -661,7 +660,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
           items,
           selectedEdition: edition,
           truncated,
-          ...(truncated && last ? { nextCursor: encode(scope, edition.id, last.ordinal) } : {}),
+          ...(truncated && last && { nextCursor: encode(scope, edition.id, last.ordinal) }),
           warnings: ["Selected source structure only. This does not establish legal status or search readiness."]
         }
       })

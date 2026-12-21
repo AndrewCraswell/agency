@@ -867,14 +867,14 @@ function parseSubscriptionPatch(body: Readonly<Record<string, unknown>>): Update
   assertKnownFields(body, ["delivery", "eventTypes", "frequency", "name", "status", "timezone"])
 
   const patch: UpdateSubscriptionInput = {
-    ...(body.delivery === undefined ? {} : { delivery: parseDelivery(body.delivery) }),
-    ...(body.eventTypes === undefined ? {} : { eventTypes: parseEventTypes(body.eventTypes) }),
-    ...(body.frequency === undefined
-      ? {}
-      : { frequency: enumValue(body.frequency, "frequency", ["daily", "hourly", "immediate"]) }),
-    ...(body.name === undefined ? {} : { name: stringValue(body.name, "name") }),
-    ...(body.status === undefined ? {} : { status: enumValue(body.status, "status", ["active", "paused"]) }),
-    ...(body.timezone === undefined ? {} : { timezone: stringValue(body.timezone, "timezone") })
+    ...(body.delivery !== undefined && { delivery: parseDelivery(body.delivery) }),
+    ...(body.eventTypes !== undefined && { eventTypes: parseEventTypes(body.eventTypes) }),
+    ...(body.frequency !== undefined && {
+      frequency: enumValue(body.frequency, "frequency", ["daily", "hourly", "immediate"])
+    }),
+    ...(body.name !== undefined && { name: stringValue(body.name, "name") }),
+    ...(body.status !== undefined && { status: enumValue(body.status, "status", ["active", "paused"]) }),
+    ...(body.timezone !== undefined && { timezone: stringValue(body.timezone, "timezone") })
   }
 
   return patch
@@ -894,10 +894,10 @@ function parseWebhookPatch(body: Readonly<Record<string, unknown>>): UpdateWebho
   assertKnownFields(body, ["eventTypes", "name", "status", "url"])
 
   return {
-    ...(body.eventTypes === undefined ? {} : { eventTypes: parseEventTypes(body.eventTypes) }),
-    ...(body.name === undefined ? {} : { name: stringValue(body.name, "name") }),
-    ...(body.status === undefined ? {} : { status: enumValue(body.status, "status", ["paused"]) }),
-    ...(body.url === undefined ? {} : { url: stringValue(body.url, "url") })
+    ...(body.eventTypes !== undefined && { eventTypes: parseEventTypes(body.eventTypes) }),
+    ...(body.name !== undefined && { name: stringValue(body.name, "name") }),
+    ...(body.status !== undefined && { status: enumValue(body.status, "status", ["paused"]) }),
+    ...(body.url !== undefined && { url: stringValue(body.url, "url") })
   }
 }
 

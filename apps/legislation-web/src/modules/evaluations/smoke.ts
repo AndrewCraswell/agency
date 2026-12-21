@@ -14,7 +14,7 @@ const bill = {
 
 const getBillFixtures = [undefined, 1, 3, 5, 10].map((childLimit) => ({
   method: "getBill",
-  input: { id: billId, ...(childLimit === undefined ? {} : { childLimit }) },
+  input: { id: billId, ...(childLimit !== undefined && { childLimit }) },
   output: { bill }
 }))
 

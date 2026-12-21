@@ -8,7 +8,7 @@ function shardRun(shardIndex: number, complete: boolean, nextAttemptAt?: string)
     output: {
       checkpoint: {
         complete,
-        ...(nextAttemptAt === undefined ? {} : { nextAttemptAt })
+        ...(nextAttemptAt !== undefined && { nextAttemptAt })
       },
       shard: { shardCount: 3, shardIndex }
     }

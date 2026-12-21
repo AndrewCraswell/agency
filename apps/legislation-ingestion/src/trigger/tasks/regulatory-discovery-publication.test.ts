@@ -130,6 +130,6 @@ it.each([
   { manifestId: "bad", unitKey: "b".repeat(64) },
   { manifestId: "a".repeat(64), unitKey: "bad" }
 ])("rejects malformed identities before opening the database", async (payload) => {
-  await expect(runRegulatoryDiscoveryPublication(payload)).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryPublication(payload)).rejects.toThrow(Error)
   expect(mocks.publish).not.toHaveBeenCalled()
 })

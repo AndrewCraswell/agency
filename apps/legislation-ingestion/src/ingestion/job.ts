@@ -419,7 +419,7 @@ export async function runIngestionJob(
             errorSummary: `Deferred until ${error.retryAt.toISOString()}: ${error.message}`,
             scope: {
               ...input.scope,
-              ...(error.deferKind === undefined ? {} : { deferKind: error.deferKind }),
+              ...(error.deferKind !== undefined && { deferKind: error.deferKind }),
               retryAt: error.retryAt.toISOString(),
               scopeKey: input.scopeKey
             },
@@ -430,7 +430,7 @@ export async function runIngestionJob(
         const deferred = {
           correlationId: input.correlationId,
           counts: createJobCounts(),
-          ...(error.deferKind === undefined ? {} : { deferKind: error.deferKind }),
+          ...(error.deferKind !== undefined && { deferKind: error.deferKind }),
           failures: [],
           operation: input.operation,
           retryAt: error.retryAt,

@@ -404,18 +404,17 @@ export class PostgresSubscriptionRepository
 
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "subscriptions",
-              owner: input.owner,
-              timestamp: page.at(-1)!.updatedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "subscriptions",
+            owner: input.owner,
+            timestamp: page.at(-1)!.updatedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }
@@ -530,18 +529,17 @@ export class PostgresSubscriptionRepository
 
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "events",
-              owner: input.owner,
-              timestamp: page.at(-1)!.matchedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "events",
+            owner: input.owner,
+            timestamp: page.at(-1)!.matchedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }
@@ -582,18 +580,17 @@ export class PostgresSubscriptionRepository
 
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "deliveries",
-              owner: input.owner,
-              timestamp: page.at(-1)!.createdAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "deliveries",
+            owner: input.owner,
+            timestamp: page.at(-1)!.createdAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }

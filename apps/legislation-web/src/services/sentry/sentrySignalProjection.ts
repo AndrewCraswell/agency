@@ -145,8 +145,8 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
     ),
     extra: safeExtra,
     contexts: {
-      ...(trace ? { trace } : {}),
-      ...(correlation.success ? { correlation: correlation.data } : {})
+      ...(trace && { trace }),
+      ...(correlation.success && { correlation: correlation.data })
     },
     breadcrumbs: list(event.breadcrumbs, 20).flatMap((crumb) => {
       const projected = projectSentryBreadcrumb(crumb, policy)

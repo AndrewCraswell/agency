@@ -83,7 +83,7 @@ it.each(["embeddings", "exports", "displayText", "localSearch"] as const)(
     const policy = { ...row.policy, [field]: false }
     expect(() =>
       verifyEvaluationCodeSnapshot({ ...row, policy, policy_hash: digest(JSON.stringify(policy)) }, selection)
-    ).toThrow()
+    ).toThrow(Error)
   }
 )
 
@@ -106,6 +106,6 @@ it("rejects unsupported source families, foreign jurisdictions and oversized con
     { context: "x".repeat(16001) },
     { input_contract: "unknown" }
   ]) {
-    expect(() => verifyEvaluationCodeSnapshot({ ...row, ...changed }, selection)).toThrow()
+    expect(() => verifyEvaluationCodeSnapshot({ ...row, ...changed }, selection)).toThrow(Error)
   }
 })

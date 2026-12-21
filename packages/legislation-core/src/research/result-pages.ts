@@ -207,7 +207,7 @@ function preparePartialResult(
         offset,
         upstream: input.cursor,
         snapshot,
-        fragment: { format, textOffset, ...(correlationId === undefined ? {} : { correlationId }) }
+        fragment: { format, textOffset, ...(correlationId !== undefined && { correlationId }) }
       })
     ).toString("base64url")}`
 
@@ -543,13 +543,13 @@ function prepareVotePage(
     return name === "get_vote" && isRecord(pageRecords[0])
       ? {
           ...pageRecords[0],
-          ...(nextCursor !== undefined ? { nextCursor } : {}),
+          ...(nextCursor !== undefined && { nextCursor }),
           truncated: hasRemaining || positionsIncomplete || data.truncated === true
         }
       : {
           ...data,
           items: pageRecords,
-          ...(nextCursor !== undefined ? { nextCursor } : {}),
+          ...(nextCursor !== undefined && { nextCursor }),
           truncated: hasRemaining || positionsIncomplete || data.truncated === true
         }
   }
@@ -635,7 +635,7 @@ function prepareContentPage(
     return {
       ...(preview ? preview.candidate(count) : data),
       [collection]: records.slice(offset, end),
-      ...(hasRemaining ? { nextCursor: cursor, truncated: true } : {})
+      ...(hasRemaining && { nextCursor: cursor, truncated: true })
     }
   }
 

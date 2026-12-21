@@ -125,27 +125,25 @@ export function createMcpApplication(
       apiBaseUrl: config.MCP_API_BASE_URL,
       timeoutMs: config.MCP_API_TIMEOUT_MS,
       getApiAccessToken: provider,
-      ...(config.LEGISLATION_LEGAL_API_ORGANIZATIONS.length === 0
-        ? {}
-        : {
-            legalText: {
-              allowedOrganizationIds: config.LEGISLATION_LEGAL_API_ORGANIZATIONS,
-              getApiAccessToken: createIdentityBoundApiAccessTokenProvider({
-                getToken: provider,
-                authenticateApiToken: createWorkosAuthenticator(
-                  {
-                    m2m: {
-                      audience: config.WORKOS_API_AUDIENCE,
-                      issuer: config.WORKOS_ISSUER,
-                      jwksUrl: config.WORKOS_JWKS_URL
-                    }
-                  },
-                  dependencies.keys
-                )
-              })
-            }
-          }),
-      ...(dependencies.fetch === undefined ? {} : { fetch: dependencies.fetch })
+      ...(config.LEGISLATION_LEGAL_API_ORGANIZATIONS.length !== 0 && {
+        legalText: {
+          allowedOrganizationIds: config.LEGISLATION_LEGAL_API_ORGANIZATIONS,
+          getApiAccessToken: createIdentityBoundApiAccessTokenProvider({
+            getToken: provider,
+            authenticateApiToken: createWorkosAuthenticator(
+              {
+                m2m: {
+                  audience: config.WORKOS_API_AUDIENCE,
+                  issuer: config.WORKOS_ISSUER,
+                  jwksUrl: config.WORKOS_JWKS_URL
+                }
+              },
+              dependencies.keys
+            )
+          })
+        }
+      }),
+      ...(dependencies.fetch !== undefined && { fetch: dependencies.fetch })
     }),
     createLogger({ service: "legislation-mcp", level: "warn" }),
     telemetry

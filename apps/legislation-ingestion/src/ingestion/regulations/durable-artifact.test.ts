@@ -65,8 +65,8 @@ describe("durable regulatory artifacts", () => {
   })
 
   it("rejects locator traversal, hash mismatches and corrupted retained collisions", async () => {
-    expect(() => regulatoryArtifactLocatorSchema.parse("regulatory-artifact://source/aa/../file")).toThrow()
-    expect(() => regulatoryArtifactLocator("source", "bad", "xml")).toThrow()
+    expect(() => regulatoryArtifactLocatorSchema.parse("regulatory-artifact://source/aa/../file")).toThrow(Error)
+    expect(() => regulatoryArtifactLocator("source", "bad", "xml")).toThrow(Error)
     const root = await mkdtemp(join(tmpdir(), "regulatory-store-"))
     const scratch = await mkdtemp(join(tmpdir(), "regulatory-scratch-"))
     directories.push(root, scratch)

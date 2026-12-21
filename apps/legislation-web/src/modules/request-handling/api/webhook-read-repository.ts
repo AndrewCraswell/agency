@@ -111,17 +111,16 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
 
     return {
       items,
-      ...(truncated && last !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: last.id,
-              owner: input.owner,
-              timestamp: last.updatedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(truncated &&
+        last !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: last.id,
+            owner: input.owner,
+            timestamp: last.updatedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated
     }
   }

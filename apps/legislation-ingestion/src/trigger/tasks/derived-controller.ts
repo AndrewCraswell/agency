@@ -156,7 +156,7 @@ function parseDerivedShardOutput(
 
   return {
     complete: output.checkpoint.complete === true,
-    ...(nextAttemptAt === undefined ? {} : { nextAttemptAt }),
+    ...(nextAttemptAt !== undefined && { nextAttemptAt }),
     shard: { shardCount, shardIndex }
   }
 }

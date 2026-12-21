@@ -42,7 +42,7 @@ try {
       session,
       billConcurrency,
       billLimit,
-      ...(config.ocr.endpoint ? { ocr: new AzureDocumentIntelligenceClient(config.ocr.endpoint) } : {}),
+      ...(config.ocr.endpoint && { ocr: new AzureDocumentIntelligenceClient(config.ocr.endpoint) }),
       artifactStore: new LocalArtifactStore("artifacts/openstates-runtime/content-canary")
     }
   )

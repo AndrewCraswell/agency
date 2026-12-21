@@ -16,7 +16,7 @@ function githubHeaders(token?: string) {
   return {
     Accept: "application/vnd.github+json",
     "User-Agent": "agency-legislation-ingestion",
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
+    ...(token && { Authorization: `Bearer ${token}` })
   }
 }
 

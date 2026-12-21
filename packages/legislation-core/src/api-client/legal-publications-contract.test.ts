@@ -77,7 +77,7 @@ it("rejects mismatched identities and agency filters", () => {
       sourceId: "federal-register",
       sourceAgencyId: "fr-agency-1"
     })
-  ).toThrow()
+  ).toThrow(Error)
   expect(() =>
     validateLegalPublicationResponse(
       {
@@ -87,5 +87,5 @@ it("rejects mismatched identities and agency filters", () => {
       },
       documentId
     )
-  ).toThrow()
+  ).toThrow(Error)
 })

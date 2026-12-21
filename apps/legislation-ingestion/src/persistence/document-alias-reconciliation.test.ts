@@ -65,7 +65,7 @@ it("does not alias unsupported URLs or identical source URLs", () => {
 })
 
 it("accepts only freshly verified untouched transport aliases", () => {
-  expect(() => assertUntouchedDocumentAlias(keep, pending, hash)).not.toThrow()
+  expect(() => assertUntouchedDocumentAlias(keep, pending, hash)).not.toThrow(Error)
 })
 
 it.each([
@@ -85,10 +85,10 @@ it.each([
   { ocrCompletedAt: new Date() },
   { ocrPageCount: 1 }
 ])("rejects unsafe removal: %j", (change) => {
-  expect(() => assertUntouchedDocumentAlias(keep, { ...pending, ...change }, hash)).toThrow()
+  expect(() => assertUntouchedDocumentAlias(keep, { ...pending, ...change }, hash)).toThrow(Error)
 })
 
 it("rejects changed bytes or unprocessed targets", () => {
-  expect(() => assertUntouchedDocumentAlias(keep, pending, "b".repeat(64))).toThrow()
-  expect(() => assertUntouchedDocumentAlias({ ...keep, processingStatus: "pending" }, pending, hash)).toThrow()
+  expect(() => assertUntouchedDocumentAlias(keep, pending, "b".repeat(64))).toThrow(Error)
+  expect(() => assertUntouchedDocumentAlias({ ...keep, processingStatus: "pending" }, pending, hash)).toThrow(Error)
 })

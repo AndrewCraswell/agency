@@ -36,7 +36,7 @@ function searchResponse(groups?: unknown[]): Response {
     links: { next: null, self: "/api/search" },
     meta: {
       correlationId,
-      ...(groups === undefined ? {} : { groups }),
+      ...(groups !== undefined && { groups }),
       isReranked: false,
       limit: 20,
       mode: "lexical",

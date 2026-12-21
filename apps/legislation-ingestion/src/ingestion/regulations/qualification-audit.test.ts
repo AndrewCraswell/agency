@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "vitest"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 import { auditRegulatoryQualification } from "./qualification-audit.js"
 
 const directories: string[] = []
@@ -95,7 +95,7 @@ async function fixture() {
   }
 
   const report = {
-    contract: legalPassageShapeContract,
+    contract: legalPassageLayoutContract,
     implementationHash,
     preparation,
     edition,
@@ -112,7 +112,7 @@ async function fixture() {
   await writeFile(
     inventoryPath,
     JSON.stringify({
-      contract: legalPassageShapeContract,
+      contract: legalPassageLayoutContract,
       implementationHash,
       preparation,
       selected: [edition],

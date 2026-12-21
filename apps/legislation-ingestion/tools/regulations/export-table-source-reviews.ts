@@ -142,13 +142,13 @@ try {
 
   const report = { ...identity, reportHash: digest(JSON.stringify(identity)) }
   await writeFile(outputPath, JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
-  console.log(
+  process.stdout.write(
     JSON.stringify({
       output: outputPath,
       reportHash: report.reportHash,
       diagnostics: report.diagnostics,
       versions: report.versions
-    })
+    }) + "\n"
   )
 } finally {
   await pool.end()

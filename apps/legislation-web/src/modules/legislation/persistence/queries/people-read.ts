@@ -128,13 +128,13 @@ function cursorScope(input: PersonListInput): PersonCursorScope {
     party: input.party === undefined ? null : requiredInputText(input.party, "party"),
     q: input.q === undefined ? null : requiredInputText(input.q, "q", 500),
     sort: input.sort ?? "name-asc",
-    ...(input.jurisdictionIds === undefined
-      ? {}
-      : { jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds") }),
-    ...(input.organizationIds === undefined
-      ? {}
-      : { organizationIds: inputTexts(input.organizationIds, "organizationIds") }),
-    ...(input.parties === undefined ? {} : { parties: inputTexts(input.parties, "parties") })
+    ...(input.jurisdictionIds !== undefined && {
+      jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds")
+    }),
+    ...(input.organizationIds !== undefined && {
+      organizationIds: inputTexts(input.organizationIds, "organizationIds")
+    }),
+    ...(input.parties !== undefined && { parties: inputTexts(input.parties, "parties") })
   }
 
   return { ...scope, ...updatedScope(input) }

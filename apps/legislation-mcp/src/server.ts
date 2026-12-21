@@ -52,11 +52,9 @@ export function createMcpServer(application: ReturnType<typeof createMcpApplicat
           method: converted.method,
           signal: converted.signal,
           duplex: "half" as const,
-          ...(converted.method === "POST"
-            ? {
-                body: requestBody(request)
-              }
-            : {})
+          ...(converted.method === "POST" && {
+            body: requestBody(request)
+          })
         }
 
         const headers = new Headers(converted.headers)

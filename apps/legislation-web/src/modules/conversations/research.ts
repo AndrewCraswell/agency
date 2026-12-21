@@ -374,7 +374,7 @@ function createWebResearchTools(environment: NodeJS.ProcessEnv, signal: AbortSig
 
         let result = await request(
           "scrape",
-          { ...scrapeInput, ...(selectedTags ? { includeTags: selectedTags } : {}) },
+          { ...scrapeInput, ...(selectedTags && { includeTags: selectedTags }) },
           webReadResponse,
           deadline
         )
@@ -469,10 +469,9 @@ function serializeResearchModelOutput(output: unknown) {
     type: "text" as const,
     value: JSON.stringify({
       ...result,
-      ...(page.success && typeof result.resultHandle === "string"
-        ? { resultSet: { ...page.data, id: result.resultHandle } }
-        : {}),
-      ...(recordLinks.length > 0 ? { recordLinks } : {}),
+      ...(page.success &&
+        typeof result.resultHandle === "string" && { resultSet: { ...page.data, id: result.resultHandle } }),
+      ...(recordLinks.length > 0 && { recordLinks }),
       evidence: result.evidence.map(projectModelEvidence)
     })
   }
@@ -627,17 +626,15 @@ export async function createResearchTools(
         output: {
           data,
           evidence,
-          ...(assembled.assembly ? { assembly: assembled.assembly } : {}),
-          ...(remaining.length > 0 || suppliedEvidence
-            ? {
-                evidencePage: {
-                  partial: remaining.length > 0,
-                  remaining: remaining.length,
-                  nextCursor: remaining.length > 0 ? continuation : null
-                }
-              }
-            : {}),
-          ...(onContents ? { presentationOptions: contents.map(contentOptions) } : {}),
+          ...(assembled.assembly && { assembly: assembled.assembly }),
+          ...((remaining.length > 0 || suppliedEvidence) && {
+            evidencePage: {
+              partial: remaining.length > 0,
+              remaining: remaining.length,
+              nextCursor: remaining.length > 0 ? continuation : null
+            }
+          }),
+          ...(onContents && { presentationOptions: contents.map(contentOptions) }),
           resultSet
         }
       }
@@ -652,7 +649,7 @@ export async function createResearchTools(
 
       const measured = {
         ...page.output,
-        ...(resultSet && onResultSet ? { resultHandle: resultSet.id } : {})
+        ...(resultSet && onResultSet && { resultHandle: resultSet.id })
       }
 
       if (count === 0 && allEvidence.length > 0 && suppliedEvidence) {
@@ -688,7 +685,7 @@ export async function createResearchTools(
       const output = {
         ...projected.output,
         // A UUID-sized reservation covers the shorter run-local result handle without registering a preview.
-        ...(resultSet && onResultSet ? { resultHandle: resultSet.id } : {})
+        ...(resultSet && onResultSet && { resultHandle: resultSet.id })
       }
 
       return Buffer.byteLength(serializeResearchModelOutput(output).value, "utf8")
@@ -944,7 +941,7 @@ export async function createResearchTools(
 
             const finalOutput = {
               ...output,
-              ...(typeof resultHandle === "string" ? { resultHandle } : {})
+              ...(typeof resultHandle === "string" && { resultHandle })
             }
 
             measureOutput(finalOutput)
@@ -955,8 +952,8 @@ export async function createResearchTools(
 
             let selectionData: unknown = {
               data: parsed.data.structuredContent.data,
-              ...(assembled.assembly?.status === "complete" ? { reconstructed: assembled.projection } : {}),
-              ...(output.evidencePage ? { evidencePage: output.evidencePage } : {})
+              ...(assembled.assembly?.status === "complete" && { reconstructed: assembled.projection }),
+              ...(output.evidencePage && { evidencePage: output.evidencePage })
             }
 
             if (isCatalog) {
@@ -990,8 +987,8 @@ export async function createResearchTools(
                   output.assembly || output.evidencePage
                     ? {
                         data: parsed.data.structuredContent.data,
-                        ...(output.assembly ? { assembly: output.assembly } : {}),
-                        ...(output.evidencePage ? { evidencePage: output.evidencePage } : {})
+                        ...(output.assembly && { assembly: output.assembly }),
+                        ...(output.evidencePage && { evidencePage: output.evidencePage })
                       }
                     : parsed.data.structuredContent.data,
                 evidence

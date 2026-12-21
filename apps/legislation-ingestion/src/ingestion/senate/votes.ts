@@ -191,12 +191,10 @@ function voteTarget(source: z.infer<typeof voteSchema>["roll_call_vote"], congre
   ].find((item) => item !== undefined)
 
   return {
-    ...(amendment?.type === "samdt"
-      ? { amendmentId: federalAmendmentId(congress, amendment.type, amendment.number) }
-      : {}),
-    ...(document === undefined || document.type === "samdt"
-      ? {}
-      : { billId: federalBillId(congress, document.type, document.number) })
+    ...(amendment?.type === "samdt" && { amendmentId: federalAmendmentId(congress, amendment.type, amendment.number) }),
+    ...(!(document === undefined || document.type === "samdt") && {
+      billId: federalBillId(congress, document.type, document.number)
+    })
   }
 }
 

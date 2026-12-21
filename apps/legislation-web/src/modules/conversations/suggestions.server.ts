@@ -61,8 +61,8 @@ async function generateSuggestions() {
       observation.update({
         output: suggestions,
         usageDetails: {
-          ...(result.totalUsage.inputTokens === undefined ? {} : { input: result.totalUsage.inputTokens }),
-          ...(result.totalUsage.outputTokens === undefined ? {} : { output: result.totalUsage.outputTokens })
+          ...(result.totalUsage.inputTokens !== undefined && { input: result.totalUsage.inputTokens }),
+          ...(result.totalUsage.outputTokens !== undefined && { output: result.totalUsage.outputTokens })
         }
       })
 

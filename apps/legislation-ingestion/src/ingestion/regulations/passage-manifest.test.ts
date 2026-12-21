@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "vitest"
 import { freezeLegalPassageManifests } from "./passage-manifest.js"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 
 const roots: string[] = []
 
@@ -67,7 +67,7 @@ async function fixture(overrides?: { status?: "prepared" | "blocked" }) {
   await writeFile(
     inventoryPath,
     JSON.stringify({
-      contract: legalPassageShapeContract,
+      contract: legalPassageLayoutContract,
       implementationHash,
       preparation: [{ model, tokenizerId }],
       selected: [edition],

@@ -124,7 +124,7 @@ describe("GovInfo normalization", () => {
   })
 
   it("accepts structured relationship details and removes identical duplicate actions", () => {
-    const currentShape = fixture
+    const currentLayout = fixture
       .replace(
         "<relationshipDetails>Identical bill</relationshipDetails>",
         "<relationshipDetails><item><type>Related bill</type><identifiedBy>CRS</identifiedBy></item></relationshipDetails>"
@@ -134,7 +134,7 @@ describe("GovInfo normalization", () => {
         "<item><actionDate>2025-02-03</actionDate><text>Introduced in House</text></item><item><actionDate>2025-02-03</actionDate><text>Introduced in House</text></item>"
       )
 
-    const aggregate = normalizeGovInfoBillStatus(currentShape, {
+    const aggregate = normalizeGovInfoBillStatus(currentLayout, {
       sourceUrl: "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1234.xml"
     })
 

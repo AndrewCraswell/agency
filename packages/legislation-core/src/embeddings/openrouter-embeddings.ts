@@ -129,12 +129,12 @@ export class OpenRouterEmbeddingClient {
 
     // Freeze once: every retry must embed exactly the text the caller hashed, even if its array changes.
     const requestBody = JSON.stringify({
-      ...(this.#route.dimensionsParameter ? { dimensions: this.#route.dimensions } : {}),
+      ...(this.#route.dimensionsParameter && { dimensions: this.#route.dimensions }),
       encoding_format: "float",
       input,
-      ...(this.#route.documentInputType
-        ? { input_type: inputType === "query" ? this.#route.queryInputType : this.#route.documentInputType }
-        : {}),
+      ...(this.#route.documentInputType && {
+        input_type: inputType === "query" ? this.#route.queryInputType : this.#route.documentInputType
+      }),
       model: this.#route.model,
       provider: { allow_fallbacks: false, data_collection: "deny" }
     })

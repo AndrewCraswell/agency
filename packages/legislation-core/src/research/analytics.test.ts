@@ -132,7 +132,7 @@ describe("relationship analytics", () => {
     { dataset: "bills", select: ["id", "id"] },
     { dataset: "bills", select: ["id"], rates: [{ name: "rate", numerator: "missing", denominator: "missing" }] }
   ])("rejects invalid identifiers and unsupported plans: %j", (input) => {
-    expect(() => render(input)).toThrow()
+    expect(() => render(input)).toThrow(Error)
   })
 
   it("excludes deleted meetings through direct and joined reads", () => {

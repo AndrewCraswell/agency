@@ -23,12 +23,12 @@ export function createLangfuseClient(environment: LangfuseEnvironment) {
       const deadline = AbortSignal.timeout(options.timeoutMs)
 
       return fetch(url, {
-        ...(options.body === undefined ? {} : { method: "POST", body: JSON.stringify(options.body) }),
+        ...(options.body !== undefined && { method: "POST", body: JSON.stringify(options.body) }),
         headers: {
           authorization,
-          ...(options.body === undefined ? {} : { "content-type": "application/json" })
+          ...(options.body !== undefined && { "content-type": "application/json" })
         },
-        ...(options.cache === undefined ? {} : { cache: options.cache }),
+        ...(options.cache !== undefined && { cache: options.cache }),
         redirect: "error",
         signal: options.signal === undefined ? deadline : AbortSignal.any([options.signal, deadline])
       })

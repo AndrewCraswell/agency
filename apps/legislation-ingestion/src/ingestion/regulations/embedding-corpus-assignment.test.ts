@@ -19,7 +19,7 @@ function fixture() {
         id: `${split}:${cohort}:${index}`,
         input: `${split} question ${cohort} ${index}`,
         relevantIds: cohort === "no_answer_in_selected_corpus" ? [] : [split],
-        ...(cohort === "no_answer_in_selected_corpus" ? { answerability: "no_answer" } : {})
+        ...(cohort === "no_answer_in_selected_corpus" && { answerability: "no_answer" })
       }))
     )
   )

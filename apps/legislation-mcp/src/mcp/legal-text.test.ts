@@ -817,7 +817,7 @@ it("reconstructs hostile and Unicode fixture text through real MCP and HTTP clie
   do {
     const result = await client.callTool({
       name: "get_legal_text",
-      arguments: { versionId, sourceObservationId: observationId, ...(cursor === null ? {} : { cursor }) }
+      arguments: { versionId, sourceObservationId: observationId, ...(cursor !== null && { cursor }) }
     })
 
     expect(result.isError).not.toBe(true)

@@ -200,7 +200,9 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
         copyEngine: createBulkCopyEngine(dockerPostgresSpawn),
         hooks: {
           acquireLock: createPostgresLockHook(targetEndpoint!),
-          async assertMigrationLeaseAvailable() {},
+          async assertMigrationLeaseAvailable() {
+            return
+          },
           async setMaintenance(unavailable) {
             maintenance.push(unavailable)
           },
@@ -276,7 +278,9 @@ describe.skipIf(!enabled)("staging refresh with disposable PostgreSQL 18", () =>
           copyEngine: createBulkCopyEngine(dockerPostgresSpawn),
           hooks: {
             acquireLock: createPostgresLockHook(targetEndpoint!),
-            async assertMigrationLeaseAvailable() {},
+            async assertMigrationLeaseAvailable() {
+              return
+            },
             async setMaintenance(unavailable) {
               maintenance.push(unavailable)
             },

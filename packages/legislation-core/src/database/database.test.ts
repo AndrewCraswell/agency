@@ -30,7 +30,7 @@ describe("read-only connection failures", () => {
     try {
       const address = server.address()
 
-      if (address === null || typeof address === "string") {
+      if (!(address instanceof Object)) {
         throw new Error("Missing test listener")
       }
 

@@ -95,7 +95,7 @@ it.each(["displayText", "localSearch", "embeddings", "exports"] as const)("rejec
   const policy = { ...row.policy, [field]: false }
   expect(() =>
     verifyEvaluationPublicationSnapshot({ ...row, policy, policy_hash: digest(JSON.stringify(policy)) }, selection)
-  ).toThrow()
+  ).toThrow(Error)
 })
 
 it("rejects policy tampering, unsupported formats and oversized context", () => {
@@ -109,6 +109,6 @@ it("rejects policy tampering, unsupported formats and oversized context", () => 
     { context: "x".repeat(16001) },
     { source_id: "state-vendor" }
   ]) {
-    expect(() => verifyEvaluationPublicationSnapshot({ ...row, ...changed }, selection)).toThrow()
+    expect(() => verifyEvaluationPublicationSnapshot({ ...row, ...changed }, selection)).toThrow(Error)
   }
 })

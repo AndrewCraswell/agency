@@ -1086,7 +1086,7 @@ async function runBackfillPhase(
     for (const identity of identities) {
       items.push({
         options: {
-          ...(identity.startsWith("senate:") ? { concurrencyKey: "senate" } : {}),
+          ...(identity.startsWith("senate:") && { concurrencyKey: "senate" }),
           idempotencyKey: await globalIdempotencyKey(payload.rebuildId, `${phase}:${identity}`)
         },
         payload: { correlationId, identity, rebuildId: payload.rebuildId }
@@ -1284,15 +1284,13 @@ async function executeDerivedTask(
                 payload.kind === "bill-documents"
                   ? Math.min(payload.batchSize ?? DERIVED_DOCUMENT_BATCH_SIZE, DERIVED_DOCUMENT_BATCH_SIZE)
                   : payload.batchSize,
-              ...(payload.kind === "bill-documents"
-                ? {
-                    documentPartitionCount: payload.documentPartitionCount,
-                    documentPartitionIndex: payload.documentPartitionIndex,
-                    jurisdictionId: payload.jurisdictionId,
-                    status: payload.documentStatus
-                  }
-                : {}),
-              ...(payload.kind === "embeddings" ? { products: payload.embeddingProducts } : {}),
+              ...(payload.kind === "bill-documents" && {
+                documentPartitionCount: payload.documentPartitionCount,
+                documentPartitionIndex: payload.documentPartitionIndex,
+                jurisdictionId: payload.jurisdictionId,
+                status: payload.documentStatus
+              }),
+              ...(payload.kind === "embeddings" && { products: payload.embeddingProducts }),
               maxBatches: payload.maxBatches,
               shardCount: payload.shardCount,
               shardIndex: payload.shardIndex

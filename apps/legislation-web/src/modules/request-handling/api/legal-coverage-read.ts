@@ -387,9 +387,8 @@ export function createLegalCoverageReader(
       return {
         items,
         truncated,
-        ...(truncated && last
-          ? { nextCursor: Buffer.from(JSON.stringify({ scope, after: last.id })).toString("base64url") }
-          : {}),
+        ...(truncated &&
+          last && { nextCursor: Buffer.from(JSON.stringify({ scope, after: last.id })).toString("base64url") }),
         warnings: [
           "Coverage reports rights-visible published editions. Excluded counts describe unavailable processing stages, not hidden editions."
         ]

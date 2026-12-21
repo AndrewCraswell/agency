@@ -147,7 +147,7 @@ export function createLegislationApiHandler(
   const resourceBatchReadRepository = createResourceBatchReadRepositoryFromCanonicalReads({
     apiBaseUrl: options.apiBaseUrl,
     coreReadApi: queryService,
-    ...(documentReadApi === undefined ? {} : { documentReadApi })
+    ...(documentReadApi !== undefined && { documentReadApi })
   })
 
   return createCompositeHttpApiHandler([

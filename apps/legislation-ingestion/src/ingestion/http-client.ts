@@ -335,17 +335,13 @@ export class RetryingHttpClient {
       attempt,
       durationMs: Math.round((performance.now() - startedAt) * 10) / 10,
       method: "GET",
-      ...(response === undefined
-        ? {}
-        : {
-            rateLimitLimit: parseNonnegativeHeader(response.headers, "x-ratelimit-limit"),
-            rateLimitRemaining: parseNonnegativeHeader(response.headers, "x-ratelimit-remaining"),
-            retryAfterMs: retryAfterMilliseconds(response),
-            status: response.status
-          }),
-      ...("error" in outcome
-        ? { errorName: outcome.error instanceof Error ? outcome.error.name : "UnknownError" }
-        : {}),
+      ...(response !== undefined && {
+        rateLimitLimit: parseNonnegativeHeader(response.headers, "x-ratelimit-limit"),
+        rateLimitRemaining: parseNonnegativeHeader(response.headers, "x-ratelimit-remaining"),
+        retryAfterMs: retryAfterMilliseconds(response),
+        status: response.status
+      }),
+      ...("error" in outcome && { errorName: outcome.error instanceof Error ? outcome.error.name : "UnknownError" }),
       url: url.origin + url.pathname
     }
 

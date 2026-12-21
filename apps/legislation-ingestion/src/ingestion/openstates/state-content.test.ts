@@ -23,7 +23,7 @@ it("limits content capability to reviewed states with consistent default session
   expect(stateContentSession("nc")).toBe("2025")
   expect(stateContentSession("nc", "2017E1")).toBe("2017e1")
   expect(stateContentSession("wa", "2017-2018")).toBe("2017-2018")
-  expect(() => stateContentSession("wa", "2025%")).toThrow()
+  expect(() => stateContentSession("wa", "2025%")).toThrow(Error)
   expect(() => stateContentScope.parse("ca")).toThrow(/Invalid option/)
 })
 

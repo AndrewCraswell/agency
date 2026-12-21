@@ -6,7 +6,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 import { legalTableLayout, legalTableRows } from "./table-passages.js"
 
-export const legalPassageShapeContract = "legal-passage-shapes-2026-09-15"
+export const legalPassageLayoutContract = "legal-passage-shapes-2026-09-15"
 
 function sourceFailure(error: unknown) {
   if (error instanceof z.ZodError) {
@@ -26,7 +26,7 @@ function sourceFailure(error: unknown) {
   return code
 }
 
-function tableShape(block: { ordinal: number; tag: string; text: string; xml: string }) {
+function tableLayout(block: { ordinal: number; tag: string; text: string; xml: string }) {
   const basic = {
     ordinal: block.ordinal,
     tag: block.tag,
@@ -108,7 +108,7 @@ function tableShape(block: { ordinal: number; tag: string; text: string; xml: st
 }
 
 /** Structural inventory only. Passing this check does not establish tokenizer or embedding eligibility. */
-export function inspectLegalPassageShape(input: {
+export function inspectLegalPassageLayout(input: {
   versionId: string
   body: string
   blocks: unknown
@@ -116,7 +116,7 @@ export function inspectLegalPassageShape(input: {
   nodeKind: string
 }) {
   const basic = {
-    contract: legalPassageShapeContract,
+    contract: legalPassageLayoutContract,
     versionId: input.versionId,
     nodeKind: input.nodeKind,
     bodyCharacters: input.body.length,
@@ -130,7 +130,7 @@ export function inspectLegalPassageShape(input: {
       projection.blocks.map((block) => block.text).join("") === input.body,
       "passage_shape_reconstruction_mismatch"
     )
-    const tables = blocks.filter((block) => block.kind === "table").map(tableShape)
+    const tables = blocks.filter((block) => block.kind === "table").map(tableLayout)
 
     return {
       ...basic,

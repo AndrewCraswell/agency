@@ -21,7 +21,7 @@ function collect(
   let cursor: JSONValue | undefined
 
   do {
-    const selection = readResultPage(name, { ...input, ...(cursor ? { cursor } : {}) })
+    const selection = readResultPage(name, { ...input, ...(cursor && { cursor }) })
 
     const page = object(
       prepareResultPage(

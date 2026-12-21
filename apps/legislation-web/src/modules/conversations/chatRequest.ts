@@ -53,7 +53,7 @@ export function conversationTextMessages(messages: readonly UIMessage[]) {
       return {
         id: message.id,
         role: message.role,
-        ...(message.role === "assistant" && metadata.success ? { researchRunId: metadata.data.runId } : {}),
+        ...(message.role === "assistant" && metadata.success && { researchRunId: metadata.data.runId }),
         parts: message.parts.flatMap((part) => {
           if (part.type === "text") {
             return [{ type: "text", text: part.text }]

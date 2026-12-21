@@ -157,7 +157,7 @@ export class AzureDocumentIntelligenceClient implements OcrClient {
       const pageSpans = parsePageSpans(pages, content)
 
       return {
-        ...(Array.isArray(pages) && pages.length > 0 ? { pageCount: pages.length } : {}),
+        ...(Array.isArray(pages) && pages.length > 0 && { pageCount: pages.length }),
         ...(pageSpans.ok ? { pages: pageSpans.pages } : { pageSpanIssue: pageSpans.issue }),
         provider: "azure-document-intelligence",
         text: content
@@ -189,7 +189,7 @@ async function providerError(operation: string, response: Response): Promise<Azu
   return new AzureDocumentIntelligenceError(
     `Azure Document Intelligence ${operation} failed with HTTP ${response.status}${detail === "" ? "" : `: ${detail}`}`,
     {
-      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      ...(retryAfterMs !== undefined && { retryAfterMs }),
       retryable: response.status === 408 || response.status === 429 || response.status >= 500,
       status: response.status
     }

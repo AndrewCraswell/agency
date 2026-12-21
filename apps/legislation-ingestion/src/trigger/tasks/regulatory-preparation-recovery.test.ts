@@ -106,6 +106,6 @@ it("treats a retained-history 404 as missing and propagates other inspection fai
 })
 
 it("rejects an invalid page before opening the database", async () => {
-  await expect(runRegulatoryPreparationRecovery({ ...input, limit: 11 })).rejects.toThrow()
+  await expect(runRegulatoryPreparationRecovery({ ...input, limit: 11 })).rejects.toThrow(Error)
   expect(mocks.pool).not.toHaveBeenCalled()
 })

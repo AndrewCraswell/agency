@@ -102,8 +102,8 @@ function parseChamber(text: string, chamber: CongressionalChamber): GovInfoCommi
         chamber,
         name,
         state,
-        ...(match[3] ? { district: /^\d+$/.test(match[3]) ? String(Number(match[3])) : "0" } : {}),
-        ...(role ? { role } : {})
+        ...(match[3] && { district: /^\d+$/.test(match[3]) ? String(Number(match[3])) : "0" }),
+        ...(role && { role })
       }
     })
 
@@ -118,7 +118,7 @@ function parseChamber(text: string, chamber: CongressionalChamber): GovInfoCommi
       classification: isSubcommittee ? "subcommittee" : "committee",
       name: heading,
       members,
-      ...(isSubcommittee ? { parentName } : {})
+      ...(isSubcommittee && { parentName })
     })
   }
 

@@ -59,9 +59,9 @@ try {
         applied: false,
         planSha256: scraperPersonBackfillPlanSha256(plan),
         ...plan.summary,
-        ...(sample === 0
-          ? {}
-          : { samples: { positions: plan.positions.slice(0, sample), sponsors: plan.sponsors.slice(0, sample) } })
+        ...(sample !== 0 && {
+          samples: { positions: plan.positions.slice(0, sample), sponsors: plan.sponsors.slice(0, sample) }
+        })
       })}\n`
     )
   } else {

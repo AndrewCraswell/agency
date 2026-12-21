@@ -32,7 +32,7 @@ export function createCorrelatedFetch(fetcher: typeof fetch, origin: () => strin
       contextHeaders.forEach((name) => headers.delete(name))
     }
 
-    return fetcher(input, { ...init, headers, ...(sameOrigin ? { redirect: "error" } : {}) })
+    return fetcher(input, { ...init, headers, ...(sameOrigin && { redirect: "error" }) })
   }
 }
 

@@ -397,10 +397,10 @@ function parsePatch(body: Readonly<Record<string, unknown>>): UpdateWebhookInput
   }
 
   return {
-    ...(body.eventTypes === undefined ? {} : { eventTypes: parseEvents(body.eventTypes) }),
-    ...(body.name === undefined ? {} : { name: boundedStringField(body.name, "name", 120) }),
-    ...(status === undefined ? {} : { status }),
-    ...(body.url === undefined ? {} : { url: stringField(body.url, "url") })
+    ...(body.eventTypes !== undefined && { eventTypes: parseEvents(body.eventTypes) }),
+    ...(body.name !== undefined && { name: boundedStringField(body.name, "name", 120) }),
+    ...(status !== undefined && { status }),
+    ...(body.url !== undefined && { url: stringField(body.url, "url") })
   }
 }
 

@@ -3,10 +3,10 @@ import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { buildLegalTextProjection } from "@repo/legislation-core/legal-text/reader-text"
 import { expect, it } from "vitest"
 import { z } from "zod"
-import { inspectLegalPassageShape } from "./passage-shapes.js"
+import { inspectLegalPassageLayout } from "./passage-shapes.js"
 
 function table(xml: string, text: string, tag = "TABLE") {
-  return inspectLegalPassageShape({
+  return inspectLegalPassageLayout({
     versionId: "version",
     body: text,
     inputContract: "regulatory-xml-2026-09-14",
@@ -111,7 +111,7 @@ it("records malformed XML and refuses declarations without returning source stri
 
 it("distinguishes invalid reader sources from empty structural nodes", () => {
   expect(
-    inspectLegalPassageShape({
+    inspectLegalPassageLayout({
       versionId: "v",
       body: "different",
       blocks: [{ ordinal: 0, tag: "P", kind: "text", text: "original", xml: "<P>original</P>" }],
@@ -120,7 +120,7 @@ it("distinguishes invalid reader sources from empty structural nodes", () => {
     })
   ).toMatchObject({ status: "invalid_source", reason: "legal_reader_source_text_mismatch" })
   expect(
-    inspectLegalPassageShape({ versionId: "v", body: "", blocks: [], inputContract: "xml", nodeKind: "part" })
+    inspectLegalPassageLayout({ versionId: "v", body: "", blocks: [], inputContract: "xml", nodeKind: "part" })
   ).toMatchObject({ status: "classified", isEmpty: true, readerBlocks: 0, tableBlocks: [] })
 })
 
@@ -136,7 +136,7 @@ it("uses the shared HTML source adapter and stable version-bound reader hashes",
     nodeKind: "notice"
   }
 
-  const first = inspectLegalPassageShape(input)
-  expect(first).toEqual(inspectLegalPassageShape(input))
+  const first = inspectLegalPassageLayout(input)
+  expect(first).toEqual(inspectLegalPassageLayout(input))
   expect(first).toMatchObject({ status: "classified", readerReconstructsExactly: true, readerBlocks: 1 })
 })

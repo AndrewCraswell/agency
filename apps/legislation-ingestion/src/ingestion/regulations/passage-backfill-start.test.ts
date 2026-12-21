@@ -80,7 +80,7 @@ it("requires the exact preview, deployment environment and trusted selected mode
     { environment: "production", model: "openai/text-embedding-3-small", planId: report.planId },
     { environment: "production", model: "voyageai/voyage-4", planId: "b".repeat(64) }
   ]) {
-    expect(() => requireLegalPassageBackfillApply(report, changed)).toThrow()
+    expect(() => requireLegalPassageBackfillApply(report, changed)).toThrow(Error)
   }
 })
 

@@ -46,6 +46,6 @@ it.each([
   { sourceId: "ecfr", scopeKey: "bad", limit: 1 },
   { sourceId: "ecfr", scopeKey: "a".repeat(64), limit: 101 }
 ])("rejects an invalid registration payload before opening the database", async (payload) => {
-  await expect(runRegulatoryDiscoveryRegistration(payload)).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryRegistration(payload)).rejects.toThrow(Error)
   expect(mocks.register).not.toHaveBeenCalled()
 })

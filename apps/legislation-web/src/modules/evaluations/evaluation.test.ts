@@ -119,7 +119,7 @@ function streamStep(
                 promptTokens: 12,
                 completionTokens: 6,
                 totalTokens: 18,
-                ...(options.costUsd === null ? {} : { cost: options.costUsd ?? 0.125 }),
+                ...(options.costUsd !== null && { cost: options.costUsd ?? 0.125 }),
                 costDetails: { upstreamInferenceCost: 100 }
               }
             }

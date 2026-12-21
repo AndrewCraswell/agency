@@ -84,7 +84,13 @@ export function selectSynchronizationScheduleScope(
       const externalMatch = schedule.externalId?.startsWith("openstates:") ?? false
       const keyMatch = schedule.deduplicationKey?.includes(":openstates:") ?? false
 
-      if (externalMatch !== keyMatch && schedule.externalId != null && schedule.deduplicationKey != null) {
+      if (
+        externalMatch !== keyMatch &&
+        schedule.externalId !== null &&
+        schedule.externalId !== undefined &&
+        schedule.deduplicationKey !== null &&
+        schedule.deduplicationKey !== undefined
+      ) {
         throw new Error(`Trigger.dev schedule provider identity is inconsistent: ${schedule.id}`)
       }
 

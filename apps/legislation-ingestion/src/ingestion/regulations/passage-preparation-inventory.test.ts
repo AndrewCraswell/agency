@@ -37,6 +37,6 @@ it("rejects an inventory page larger than the bounded finalization maximum", asy
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   const query = vi.spyOn(client, "query")
 
-  await expect(readLegalPassageInventory(client, scope, undefined, 1001)).rejects.toThrow()
+  await expect(readLegalPassageInventory(client, scope, undefined, 1001)).rejects.toThrow(Error)
   expect(query).not.toHaveBeenCalled()
 })

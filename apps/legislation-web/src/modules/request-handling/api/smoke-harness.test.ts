@@ -1289,7 +1289,7 @@ describe("local API smoke harness", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
 
-    if (address === null || typeof address === "string") {
+    if (!(address instanceof Object)) {
       throw new Error("Expected a TCP server address")
     }
 
@@ -1673,7 +1673,7 @@ describe("local API smoke harness", () => {
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
         correlationId,
-        { etag: revision, ...(statusCode === 201 ? { location } : {}) }
+        { etag: revision, ...(statusCode === 201 && { location }) }
       )
 
     const page = (values: readonly unknown[], path: string, correlationId: string) =>
@@ -1910,7 +1910,7 @@ describe("local API smoke harness", () => {
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
         correlationId,
-        { etag: revision, ...(statusCode === 201 ? { location } : {}) }
+        { etag: revision, ...(statusCode === 201 && { location }) }
       )
 
     const page = (values: readonly unknown[], path: string, correlationId: string) =>

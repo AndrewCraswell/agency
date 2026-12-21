@@ -358,7 +358,7 @@ async function executeCongressWaveChild(
     if (isCongressRequestBudgetExhaustedError(error)) {
       return {
         attempts: budget.attempts,
-        ...(error.deferKind === "provider_cooldown" ? { retryAt: error.retryAt } : {}),
+        ...(error.deferKind === "provider_cooldown" && { retryAt: error.retryAt }),
         scope,
         status: "incomplete"
       }
@@ -408,7 +408,7 @@ export function deferredCongressWaveChildResult(
 
   return {
     attempts,
-    ...(result.deferKind === "provider_cooldown" ? { retryAt: result.retryAt } : {}),
+    ...(result.deferKind === "provider_cooldown" && { retryAt: result.retryAt }),
     scope,
     status: "incomplete"
   }

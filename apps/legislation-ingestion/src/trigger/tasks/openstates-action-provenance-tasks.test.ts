@@ -61,6 +61,6 @@ describe("Open States action provenance Trigger contract", () => {
     ).toMatchObject({ apply: false, session: "34", state: "ak" })
     expect(() =>
       openStatesActionProvenanceCapturePayload.parse({ from: "August 17", session: "34", state: "ak" })
-    ).toThrow()
+    ).toThrow(Error)
   })
 })

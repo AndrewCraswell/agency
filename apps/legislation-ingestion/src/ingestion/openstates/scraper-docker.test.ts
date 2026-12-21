@@ -71,7 +71,7 @@ describe("local Docker extraction boundary", () => {
         { ...request, eventWindow: { start: "2025-01-01", end: "2025-01-08" } },
         command
       )
-    ).toThrow()
+    ).toThrow(Error)
     expect(command).not.toHaveBeenCalled()
   })
   it("uses the same shutdown boundary for bounded event keys without shell interpretation", async () => {

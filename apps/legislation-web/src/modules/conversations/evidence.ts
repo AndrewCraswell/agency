@@ -411,7 +411,7 @@ export function projectResearchEvidence(
           title: displayTitle,
           origin: source.origin ?? "canonical",
           sourceUrl,
-          ...(url.success && url.data.length > 8192 ? { sourceUrlOmitted: true } : {}),
+          ...(url.success && url.data.length > 8192 && { sourceUrlOmitted: true }),
           versionLabel:
             displayText(
               [isBillVersion ? (source.title ?? source.versionCode) : source.versionCode, source.documentDate]
@@ -563,7 +563,7 @@ function evidenceContent(source: EvidenceSourceContext, quote: string | null | u
     return {
       state: "available",
       quote: quote.slice(0, 20000),
-      ...(truncated ? { truncated: true, totalCharacters: source.totalCharacters ?? quote.length } : {})
+      ...(truncated && { truncated: true, totalCharacters: source.totalCharacters ?? quote.length })
     }
   }
 

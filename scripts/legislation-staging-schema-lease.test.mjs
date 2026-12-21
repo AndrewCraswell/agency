@@ -37,7 +37,7 @@ class MemoryStore {
   }
 }
 
-test("acquires, reads, renews, and releases one owner's lease", async () => {
+await test("acquires, reads, renews, and releases one owner's lease", async () => {
   const store = new MemoryStore()
   const acquired = await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
 
@@ -60,7 +60,7 @@ test("acquires, reads, renews, and releases one owner's lease", async () => {
   assert.equal(await readStagingSchemaLease(store), null)
 })
 
-test("rejects contention and a non-owner release while the lease is active", async () => {
+await test("rejects contention and a non-owner release while the lease is active", async () => {
   const store = new MemoryStore()
   const acquired = await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
   const contender = { ...firstRequest, prNumber: 141, owner: "hubot" }
@@ -76,7 +76,7 @@ test("rejects contention and a non-owner release while the lease is active", asy
   assert.deepEqual(await readStagingSchemaLease(store), acquired)
 })
 
-test("permits takeover only after expiration", async () => {
+await test("permits takeover only after expiration", async () => {
   const store = new MemoryStore()
   await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
   const contender = { ...firstRequest, prNumber: 141, owner: "hubot" }
@@ -85,7 +85,7 @@ test("permits takeover only after expiration", async () => {
   assert.equal(acquired.owner, "hubot")
 })
 
-test("round trips lease state in a dedicated issue marker and rejects corrupt state", () => {
+await test("round trips lease state in a dedicated issue marker and rejects corrupt state", () => {
   const { durationMinutes: _durationMinutes, ...leaseOwner } = firstRequest
 
   const body = replaceLeaseIssueBody("Operational state. Do not edit.", {
@@ -108,7 +108,7 @@ test("round trips lease state in a dedicated issue marker and rejects corrupt st
   assert.throws(() => parseLeaseIssueBody("Operational state only."), /initialized lease state is missing/)
 })
 
-test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", async () => {
+await test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", async () => {
   const emptyState = replaceLeaseIssueBody("", null)
 
   const responses = [
@@ -146,7 +146,7 @@ test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", 
   await assert.rejects(failedRequest.read(), /HTTP 503/)
 })
 
-test("persists acquisition and release through the GitHub issue store", async () => {
+await test("persists acquisition and release through the GitHub issue store", async () => {
   let revision = 0
 
   let issue = {
@@ -179,7 +179,7 @@ test("persists acquisition and release through the GitHub issue store", async ()
   assert.equal(parseLeaseIssueBody(issue.body), null)
 })
 
-test("derives the applied identifier only from a journal entry with matching SQL", () => {
+await test("derives the applied identifier only from a journal entry with matching SQL", () => {
   const journal = JSON.stringify({
     entries: [
       { idx: 0, tag: "0000_initial" },

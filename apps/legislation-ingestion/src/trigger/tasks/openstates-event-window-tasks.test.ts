@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   reconcile: vi.fn(),
   trigger: vi.fn(async () => ({ id: "continuation" })),
   key: vi.fn(async () => "stable-key"),
-  end: vi.fn(async () => {}),
+  end: vi.fn<() => Promise<void>>(async () => undefined),
   config: vi.fn(),
   register: vi.fn<
     (definition: {

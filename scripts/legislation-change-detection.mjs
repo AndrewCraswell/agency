@@ -94,7 +94,7 @@ async function main() {
   const changes = classifyLegislationChanges(changedPaths)
   const lines = outputNames.map((name) => `${name}=${String(changes[name])}`)
 
-  console.log(JSON.stringify({ base, head, changedPaths, changes }, null, 2))
+  process.stdout.write((JSON.stringify({ base, head, changedPaths, changes }, null, 2)) + "\n")
 
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)

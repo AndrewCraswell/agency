@@ -148,7 +148,7 @@ describe("API-only test HTTP server", () => {
 
     for (const authorization of [undefined, "Bearer invalid"]) {
       const response = await fetch(`${base}/api/bills`, {
-        headers: { "x-correlation-id": "api-auth", ...(authorization ? { authorization } : {}) }
+        headers: { "x-correlation-id": "api-auth", ...(authorization && { authorization }) }
       })
 
       expect(response.status).toBe(401)

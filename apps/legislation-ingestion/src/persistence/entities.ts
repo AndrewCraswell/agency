@@ -545,7 +545,7 @@ export async function replaceEntitySnapshot(
             websiteUrl: sql`excluded.website_url`
           },
           target: organizations.id,
-          ...(options.preserveExistingOrganizations === true ? { setWhere: sql`false` } : {})
+          ...(options.preserveExistingOrganizations === true && { setWhere: sql`false` })
         })
         .returning({ id: organizations.id })
 
@@ -618,12 +618,10 @@ export async function replaceEntitySnapshot(
       await transaction
         .update(organizationMemberships)
         .set({
-          ...(options.membershipDetectionDate === undefined
-            ? {}
-            : {
-                detectedEndDate: sql`coalesce(${organizationMemberships.detectedEndDate}, ${options.membershipDetectionDate})`,
-                endedReason: "roster_removal_detected" as const
-              }),
+          ...(options.membershipDetectionDate !== undefined && {
+            detectedEndDate: sql`coalesce(${organizationMemberships.detectedEndDate}, ${options.membershipDetectionDate})`,
+            endedReason: "roster_removal_detected" as const
+          }),
           isActive: false,
           updatedAt: new Date()
         })

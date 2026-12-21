@@ -29,7 +29,7 @@ describe("shared scraper queue routing", () => {
   it.each(["", "null", "[]", "{", '{"WA":"valid-queue"}', '{"wa":"bad--queue"}', '{"wa":"ab"}'])(
     "rejects invalid routing before dispatch: %s",
     (value) => {
-      expect(() => scraperQueueFor("wa", { OPENSTATES_SCRAPER_QUEUE_ROUTES: value })).toThrow()
+      expect(() => scraperQueueFor("wa", { OPENSTATES_SCRAPER_QUEUE_ROUTES: value })).toThrow(Error)
     }
   )
 })

@@ -409,7 +409,7 @@ if (role === "web") {
           headers: {
             host: new URL(resource).host,
             "content-type": "application/json",
-            ...(token ? { authorization: `Bearer ${token}` } : {})
+            ...((token) && { authorization: `Bearer ${token}` })
           },
           body: "{}",
           signal: AbortSignal.timeout(5000)

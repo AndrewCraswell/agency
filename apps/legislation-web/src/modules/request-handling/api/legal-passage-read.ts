@@ -398,7 +398,7 @@ export function createLegalPassageReader(
         return {
           items: page.map((row) => project(row, selection.generationId, selection.selectedContext)),
           truncated,
-          ...(nextCursor ? { nextCursor } : {}),
+          ...(nextCursor && { nextCursor }),
           warnings: ["Passages are retrieval excerpts. Use textUrl for the exact source text."]
         }
       })

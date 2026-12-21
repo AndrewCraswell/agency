@@ -256,7 +256,7 @@ async function persistDocumentExtraction(
     await transaction
       .update(billDocuments)
       .set({
-        ...(input.blobPath === undefined ? {} : { blobPath: input.blobPath }),
+        ...(input.blobPath !== undefined && { blobPath: input.blobPath }),
         contentHash: extraction.contentHash,
         contentType: input.contentType,
         pageCount: ocr?.pageCount ?? extraction.pageCount ?? null,
@@ -319,8 +319,8 @@ export async function markDocumentProcessingFailure(
   await database
     .update(billDocuments)
     .set({
-      ...(input.blobPath === undefined ? {} : { blobPath: input.blobPath }),
-      ...(input.contentType === undefined ? {} : { contentType: input.contentType }),
+      ...(input.blobPath !== undefined && { blobPath: input.blobPath }),
+      ...(input.contentType !== undefined && { contentType: input.contentType }),
       ocrStatus: ocrStatus ?? null,
       ocrCompletedAt: null,
       ocrPageCount: null,

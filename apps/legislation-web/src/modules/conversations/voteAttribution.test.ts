@@ -281,7 +281,7 @@ function requestsFor(scenario: Scenario): Request[] {
       vote: packageVote,
       positions,
       positionsTruncated: scenario.isPartial,
-      ...(scenario.isPartial ? { continuation: { collection: "vote-positions", recordId: packageVote.id } } : {})
+      ...(scenario.isPartial && { continuation: { collection: "vote-positions", recordId: packageVote.id } })
     }
   })
 

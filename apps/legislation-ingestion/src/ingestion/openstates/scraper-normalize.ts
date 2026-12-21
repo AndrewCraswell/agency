@@ -507,17 +507,12 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
       ...entry,
       vote: {
         ...entry.vote,
-        ...(isWa
-          ? {
-              result:
-                washingtonFacts.get(entry.vote.sourceId ?? "")?.result === "unknown" ? "unknown" : entry.vote.result,
-              timelineComplete:
-                washingtonFacts.get(entry.vote.sourceId ?? "")?.result === "unknown"
-                  ? false
-                  : entry.vote.timelineComplete,
-              rollCallNumber: washingtonFacts.get(entry.vote.sourceId ?? "")?.sequence
-            }
-          : {}),
+        ...(isWa && {
+          result: washingtonFacts.get(entry.vote.sourceId ?? "")?.result === "unknown" ? "unknown" : entry.vote.result,
+          timelineComplete:
+            washingtonFacts.get(entry.vote.sourceId ?? "")?.result === "unknown" ? false : entry.vote.timelineComplete,
+          rollCallNumber: washingtonFacts.get(entry.vote.sourceId ?? "")?.sequence
+        }),
         chamber: isWa
           ? washingtonFacts.get(entry.vote.sourceId ?? "")?.chamber
           : scraperVoteChamberFromEvidence({

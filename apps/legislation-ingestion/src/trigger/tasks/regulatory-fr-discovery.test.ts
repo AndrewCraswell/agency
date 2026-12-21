@@ -72,7 +72,7 @@ it("rejects search databases and missing provider credentials before discovery",
   )
   vi.stubEnv("DATABASE_URL", "postgresql://localhost/legislation")
   vi.stubEnv("GOVINFO_API_KEY", "")
-  await expect(runRegulatoryFrDiscovery(payload)).rejects.toThrow()
+  await expect(runRegulatoryFrDiscovery(payload)).rejects.toThrow(Error)
   expect(mocks.discover).not.toHaveBeenCalled()
 })
 

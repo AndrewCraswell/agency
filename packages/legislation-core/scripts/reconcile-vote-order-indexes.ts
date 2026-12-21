@@ -105,7 +105,7 @@ try {
         throw new Error("An index build is active; refusing overlapping maintenance")
       }
 
-      console.log(JSON.stringify({ event: "building", name }))
+      process.stdout.write(JSON.stringify({ event: "building", name }) + "\n")
       await client.query(definition.replace("CREATE INDEX", "CREATE INDEX CONCURRENTLY"))
       state = await inspect(name)
 
@@ -114,7 +114,7 @@ try {
       }
     }
 
-    console.log(JSON.stringify({ operation, name, ready: Boolean(state), state }))
+    process.stdout.write(JSON.stringify({ operation, name, ready: Boolean(state), state }) + "\n")
   }
 } finally {
   await client.end()

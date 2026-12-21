@@ -71,8 +71,8 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
   const api = new LegislationApiClient({
     baseUrl: options.apiBaseUrl,
     bearerToken: options.getApiAccessToken,
-    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs })
+    ...(options.fetch !== undefined && { fetch: options.fetch }),
+    ...(options.timeoutMs !== undefined && { timeoutMs: options.timeoutMs })
   })
 
   async function legalRequestOptions() {
@@ -200,55 +200,53 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
       pageData(await api.listOrganizationBills(id, query(input), requestOptions())),
     getDocumentSections: async ({ documentId, ...input }) =>
       pageData(await api.getDocumentSections(documentId, query(input), requestOptions())),
-    ...(legalText === undefined
-      ? {}
-      : {
-          canReadLegalText,
-          getRegulatoryCoverage: async (input) => api.getRegulatoryCoverage(input, await legalRequestOptions()),
-          listLegalAgencies: async (input) => api.listLegalAgencies(input, await legalRequestOptions()),
-          listRegulatoryDocuments: async (input) => api.listRegulatoryDocuments(input, await legalRequestOptions()),
-          getRegulatoryDocument: async ({ documentId, versionId }) =>
-            api.getRegulatoryDocument(documentId, versionId, await legalRequestOptions()),
-          searchLegal: async (input) => api.searchLegal(input, await legalRequestOptions()),
-          getLegalCode: async ({ codeId }) => api.getLegalCode(codeId, await legalRequestOptions()),
-          getLegalEdition: async ({ editionId }) => api.getLegalEdition(editionId, await legalRequestOptions()),
-          listLegalEditions: async ({ codeId, ...input }) =>
-            api.listLegalEditions(codeId, input, await legalRequestOptions()),
-          listLegalProvisions: async ({ codeId, ...input }) =>
-            api.listLegalProvisions(codeId, input, await legalRequestOptions()),
-          getLegalProvision: async ({ provisionId, ...input }) =>
-            api.getLegalProvision(provisionId, input, await legalRequestOptions()),
-          listLegalCodes: async (input) => {
-            if (!canReadLegalText()) {
-              throw new LegislationError("forbidden", "Access denied")
-            }
+    ...(legalText !== undefined && {
+      canReadLegalText,
+      getRegulatoryCoverage: async (input) => api.getRegulatoryCoverage(input, await legalRequestOptions()),
+      listLegalAgencies: async (input) => api.listLegalAgencies(input, await legalRequestOptions()),
+      listRegulatoryDocuments: async (input) => api.listRegulatoryDocuments(input, await legalRequestOptions()),
+      getRegulatoryDocument: async ({ documentId, versionId }) =>
+        api.getRegulatoryDocument(documentId, versionId, await legalRequestOptions()),
+      searchLegal: async (input) => api.searchLegal(input, await legalRequestOptions()),
+      getLegalCode: async ({ codeId }) => api.getLegalCode(codeId, await legalRequestOptions()),
+      getLegalEdition: async ({ editionId }) => api.getLegalEdition(editionId, await legalRequestOptions()),
+      listLegalEditions: async ({ codeId, ...input }) =>
+        api.listLegalEditions(codeId, input, await legalRequestOptions()),
+      listLegalProvisions: async ({ codeId, ...input }) =>
+        api.listLegalProvisions(codeId, input, await legalRequestOptions()),
+      getLegalProvision: async ({ provisionId, ...input }) =>
+        api.getLegalProvision(provisionId, input, await legalRequestOptions()),
+      listLegalCodes: async (input) => {
+        if (!canReadLegalText()) {
+          throw new LegislationError("forbidden", "Access denied")
+        }
 
-            const bearerToken = await legalText.getApiAccessToken()
+        const bearerToken = await legalText.getApiAccessToken()
 
-            if (!bearerToken) {
-              throw new LegislationError("forbidden", "Access denied")
-            }
+        if (!bearerToken) {
+          throw new LegislationError("forbidden", "Access denied")
+        }
 
-            return api.listLegalCodes(input, { ...requestOptions(), bearerToken })
-          },
-          getLegalText: async ({ versionId, ...input }) => {
-            if (!canReadLegalText()) {
-              throw new LegislationError("forbidden", "Access denied")
-            }
+        return api.listLegalCodes(input, { ...requestOptions(), bearerToken })
+      },
+      getLegalText: async ({ versionId, ...input }) => {
+        if (!canReadLegalText()) {
+          throw new LegislationError("forbidden", "Access denied")
+        }
 
-            const bearerToken = await legalText.getApiAccessToken()
+        const bearerToken = await legalText.getApiAccessToken()
 
-            if (!bearerToken) {
-              throw new LegislationError("forbidden", "Access denied")
-            }
+        if (!bearerToken) {
+          throw new LegislationError("forbidden", "Access denied")
+        }
 
-            return api.getLegalText(versionId, input, { ...requestOptions(), bearerToken })
-          },
-          listLegalPassages: async ({ versionId, ...input }) =>
-            api.listLegalPassages(versionId, input, await legalRequestOptions()),
-          getLegalPassage: async ({ passageId, ...input }) =>
-            api.getLegalPassage(passageId, input, await legalRequestOptions())
-        }),
+        return api.getLegalText(versionId, input, { ...requestOptions(), bearerToken })
+      },
+      listLegalPassages: async ({ versionId, ...input }) =>
+        api.listLegalPassages(versionId, input, await legalRequestOptions()),
+      getLegalPassage: async ({ passageId, ...input }) =>
+        api.getLegalPassage(passageId, input, await legalRequestOptions())
+    }),
     compareBillVersions: async ({ billId, documentIds, cursor, limit }) => {
       const [leftDocumentId, rightDocumentId] = documentIds
 
@@ -380,49 +378,45 @@ function withApiErrors(adapter: LegislationQueryApi): LegislationQueryApi {
 
   return {
     ...adapter,
-    ...(getLegalCode === undefined ? {} : { getLegalCode: async (input) => await apiCall(() => getLegalCode(input)) }),
-    ...(getLegalEdition === undefined
-      ? {}
-      : { getLegalEdition: async (input) => await apiCall(() => getLegalEdition(input)) }),
-    ...(searchLegal === undefined ? {} : { searchLegal: async (input) => await apiCall(() => searchLegal(input)) }),
-    ...(getRegulatoryCoverage === undefined
-      ? {}
-      : {
-          getRegulatoryCoverage: async (input) => await apiCall(() => getRegulatoryCoverage(input))
-        }),
-    ...(listLegalAgencies === undefined
-      ? {}
-      : { listLegalAgencies: async (input) => await apiCall(() => listLegalAgencies(input)) }),
-    ...(listRegulatoryDocuments === undefined
-      ? {}
-      : { listRegulatoryDocuments: async (input) => await apiCall(() => listRegulatoryDocuments(input)) }),
-    ...(getRegulatoryDocument === undefined
-      ? {}
-      : { getRegulatoryDocument: async (input) => await apiCall(() => getRegulatoryDocument(input)) }),
-    ...(listLegalEditions === undefined
-      ? {}
-      : { listLegalEditions: async (input) => await apiCall(() => listLegalEditions(input)) }),
-    ...(listLegalProvisions === undefined
-      ? {}
-      : { listLegalProvisions: async (input) => await apiCall(() => listLegalProvisions(input)) }),
-    ...(getLegalProvision === undefined
-      ? {}
-      : { getLegalProvision: async (input) => await apiCall(() => getLegalProvision(input)) }),
-    ...(listLegalCodes === undefined
-      ? {}
-      : { listLegalCodes: async (input) => await apiCall(() => listLegalCodes(input)) }),
-    ...(getLegalText === undefined
-      ? {}
-      : {
-          canReadLegalText: adapter.canReadLegalText,
-          getLegalText: async (input) => await apiCall(() => getLegalText(input))
-        }),
-    ...(listLegalPassages === undefined
-      ? {}
-      : { listLegalPassages: async (input) => await apiCall(() => listLegalPassages(input)) }),
-    ...(getLegalPassage === undefined
-      ? {}
-      : { getLegalPassage: async (input) => await apiCall(() => getLegalPassage(input)) }),
+    ...(getLegalCode !== undefined && { getLegalCode: async (input) => await apiCall(() => getLegalCode(input)) }),
+    ...(getLegalEdition !== undefined && {
+      getLegalEdition: async (input) => await apiCall(() => getLegalEdition(input))
+    }),
+    ...(searchLegal !== undefined && { searchLegal: async (input) => await apiCall(() => searchLegal(input)) }),
+    ...(getRegulatoryCoverage !== undefined && {
+      getRegulatoryCoverage: async (input) => await apiCall(() => getRegulatoryCoverage(input))
+    }),
+    ...(listLegalAgencies !== undefined && {
+      listLegalAgencies: async (input) => await apiCall(() => listLegalAgencies(input))
+    }),
+    ...(listRegulatoryDocuments !== undefined && {
+      listRegulatoryDocuments: async (input) => await apiCall(() => listRegulatoryDocuments(input))
+    }),
+    ...(getRegulatoryDocument !== undefined && {
+      getRegulatoryDocument: async (input) => await apiCall(() => getRegulatoryDocument(input))
+    }),
+    ...(listLegalEditions !== undefined && {
+      listLegalEditions: async (input) => await apiCall(() => listLegalEditions(input))
+    }),
+    ...(listLegalProvisions !== undefined && {
+      listLegalProvisions: async (input) => await apiCall(() => listLegalProvisions(input))
+    }),
+    ...(getLegalProvision !== undefined && {
+      getLegalProvision: async (input) => await apiCall(() => getLegalProvision(input))
+    }),
+    ...(listLegalCodes !== undefined && {
+      listLegalCodes: async (input) => await apiCall(() => listLegalCodes(input))
+    }),
+    ...(getLegalText !== undefined && {
+      canReadLegalText: adapter.canReadLegalText,
+      getLegalText: async (input) => await apiCall(() => getLegalText(input))
+    }),
+    ...(listLegalPassages !== undefined && {
+      listLegalPassages: async (input) => await apiCall(() => listLegalPassages(input))
+    }),
+    ...(getLegalPassage !== undefined && {
+      getLegalPassage: async (input) => await apiCall(() => getLegalPassage(input))
+    }),
     compareBillVersions: async (input) => await apiCall(() => adapter.compareBillVersions(input)),
     findRelatedBills: async (input) => await apiCall(() => adapter.findRelatedBills(input)),
     getAmendment: async (input) => await apiCall(() => adapter.getAmendment(input)),
@@ -490,8 +484,8 @@ function requestOptions() {
   const signal = requestSignals.getStore()
 
   return {
-    ...(correlationId === undefined ? {} : { correlationId }),
-    ...(signal === undefined ? {} : { signal })
+    ...(correlationId !== undefined && { correlationId }),
+    ...(signal !== undefined && { signal })
   }
 }
 

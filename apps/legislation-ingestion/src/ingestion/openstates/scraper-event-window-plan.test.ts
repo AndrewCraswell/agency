@@ -32,10 +32,10 @@ describe("shared event calendar plans", () => {
     const plan = createEventWindowPlan(scope)
 
     for (const windows of [plan.windows.slice(1), [...plan.windows, plan.windows[0]], [...plan.windows].reverse()]) {
-      expect(() => parseEventWindowPlan({ ...plan, windows })).toThrow()
+      expect(() => parseEventWindowPlan({ ...plan, windows })).toThrow(Error)
     }
 
-    expect(() => parseEventWindowPlan({ ...plan, scope: { ...scope, cycle: "other" } })).toThrow()
+    expect(() => parseEventWindowPlan({ ...plan, scope: { ...scope, cycle: "other" } })).toThrow(Error)
   })
 
   it("handles leap days and refuses invalid or reversed dates and unsafe scope paths", () => {
@@ -49,7 +49,7 @@ describe("shared event calendar plans", () => {
       { daysPerWindow: 8 },
       { session: "../escape" }
     ]) {
-      expect(() => createEventWindowPlan({ ...scope, ...override })).toThrow()
+      expect(() => createEventWindowPlan({ ...scope, ...override })).toThrow(Error)
     }
   })
 
@@ -75,6 +75,6 @@ describe("shared event calendar plans", () => {
     expect(await retainEventWindowPlan(store, scope)).toEqual(first)
     expect(await readEventWindowPlan(store, first.path)).toEqual(first.plan)
     bytes = Buffer.from(JSON.stringify({ ...first.plan, windows: [] }))
-    await expect(retainEventWindowPlan(store, scope)).rejects.toThrow()
+    await expect(retainEventWindowPlan(store, scope)).rejects.toThrow(Error)
   })
 })

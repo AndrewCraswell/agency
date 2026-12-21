@@ -48,7 +48,7 @@ function request(bearer?: string, body: unknown = { jsonrpc: "2.0", id: 1, metho
       accept: "application/json, text/event-stream",
       "content-type": "application/json",
       "x-correlation-id": "mcp-test",
-      ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` })
+      ...(bearer !== undefined && { authorization: `Bearer ${bearer}` })
     },
     body: JSON.stringify(body)
   })
@@ -114,7 +114,7 @@ describe("standalone MCP composition", () => {
   })
   it("accepts only the configured staging smoke client on the API audience", async () => {
     const clientId = "dedicated-mcp-smoke-client"
-    const emitCanary = vi.fn(async () => {})
+    const emitCanary = vi.fn<() => Promise<void>>(async () => undefined)
 
     const app = createMcpApplication(
       { ...environment, SENTRY_ENVIRONMENT: "staging", WORKOS_MCP_M2M_CLIENT_ID: clientId },

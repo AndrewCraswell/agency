@@ -60,7 +60,7 @@ try {
         planned: plan.rows.length,
         rejected: plan.rejected,
         scanned: plan.scanned,
-        ...(sample === 0 ? {} : { samples: plan.rows.slice(0, sample) })
+        ...(sample !== 0 && { samples: plan.rows.slice(0, sample) })
       })}\n`
     )
   } else {

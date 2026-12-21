@@ -10,7 +10,7 @@ const keyId = "webhook-key:test"
 const webhookId = "webhook:test-identifier"
 const path = "/Ck4VDQMZEb7dYQdyzj16sPpv1BT6G04D"
 
-test("accepts only a current, exact signed verification challenge", async () => {
+await test("accepts only a current, exact signed verification challenge", async () => {
   await withReceiver(async ({ port, logs }) => {
     const response = await send(port, signedChallenge())
     assert.equal(response.statusCode, 200)
@@ -20,7 +20,7 @@ test("accepts only a current, exact signed verification challenge", async () => 
   })
 })
 
-test("fails closed for an invalid route, method, duplicate headers, stale timestamps, and oversized bodies", async () => {
+await test("fails closed for an invalid route, method, duplicate headers, stale timestamps, and oversized bodies", async () => {
   await withReceiver(async ({ port }) => {
     assert.equal((await send(port, signedChallenge({ path: "/wrong" }))).statusCode, 404)
     assert.equal((await send(port, signedChallenge({ body: "", method: "GET" }))).statusCode, 405)
@@ -38,7 +38,7 @@ test("fails closed for an invalid route, method, duplicate headers, stale timest
   })
 })
 
-test("rejects malformed payloads and signatures without logging protected values", async () => {
+await test("rejects malformed payloads and signatures without logging protected values", async () => {
   await withReceiver(async ({ port, logs }) => {
     const body = JSON.stringify({
       challenge: "challenge-value",
@@ -80,7 +80,7 @@ test("rejects malformed payloads and signatures without logging protected values
   })
 })
 
-test("validates strict RFC3339 calendar values and receiver configuration", () => {
+await test("validates strict RFC3339 calendar values and receiver configuration", () => {
   assert.equal(isRfc3339Timestamp("2026-02-28T12:00:00Z"), true)
   assert.equal(isRfc3339Timestamp("2026-02-30T12:00:00Z"), false)
   assert.equal(isRfc3339Timestamp("2026-08-26T24:00:00Z"), false)

@@ -491,16 +491,14 @@ async function checkLegalPassageCopy(
         copiedPassages: passages,
         checkedAt,
         copyComplete: page === undefined,
-        ...(page === undefined
-          ? {}
-          : {
-              afterOrdinal: inventory.at(-1)?.ordinal ?? page.afterOrdinal,
-              exhausted: selection?.exhausted ?? false,
-              checkpointsWritten: checked
-            }),
+        ...(page !== undefined && {
+          afterOrdinal: inventory.at(-1)?.ordinal ?? page.afterOrdinal,
+          exhausted: selection?.exhausted ?? false,
+          checkpointsWritten: checked
+        }),
         publicSearchReady: false,
         acknowledged: acknowledge,
-        ...(acknowledge ? { removedMemberships, removedGenerations } : {})
+        ...(acknowledge && { removedMemberships, removedGenerations })
       }
     } catch (error) {
       await source.query("ROLLBACK")

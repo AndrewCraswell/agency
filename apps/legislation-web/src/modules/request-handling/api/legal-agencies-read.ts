@@ -177,7 +177,7 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
       return {
         items,
         truncated,
-        ...(nextCursor === undefined ? {} : { nextCursor }),
+        ...(nextCursor !== undefined && { nextCursor }),
         warnings: [
           "Federal Register publisher references only. Unresolved source agencies are not canonical organization identities."
         ]

@@ -132,7 +132,7 @@ export async function findOcrSupportingMaterialRetryState(
 
   return {
     materialIds: records.map(({ id }) => id),
-    ...(nextAttemptAt === undefined ? {} : { nextAttemptAt })
+    ...(nextAttemptAt !== undefined && { nextAttemptAt })
   }
 }
 
@@ -181,7 +181,7 @@ export async function processOcrRequiredSupportingMaterials(
           lastAttemptAt: now,
           nextAttemptAt: null,
           processingAttempts: sql`${supportingMaterials.processingAttempts} + 1`,
-          ...(input.ownerId === undefined ? {} : { processingError: ocrProcessingOwner(input.ownerId) }),
+          ...(input.ownerId !== undefined && { processingError: ocrProcessingOwner(input.ownerId) }),
           processingStatus: "processing",
           updatedAt: now
         })
@@ -234,7 +234,7 @@ export async function processOcrRequiredSupportingMaterials(
       const failure = classifyOcrFailure(error, attempt)
       await markSupportingMaterialProcessingFailure(database, record.id, {
         category: failure.category,
-        ...(failure.nextAttemptAt === undefined ? {} : { nextAttemptAt: failure.nextAttemptAt }),
+        ...(failure.nextAttemptAt !== undefined && { nextAttemptAt: failure.nextAttemptAt }),
         processingError: failure.message,
         status: "unsupported"
       })

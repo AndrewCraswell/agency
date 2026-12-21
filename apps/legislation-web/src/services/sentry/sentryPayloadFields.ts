@@ -81,11 +81,11 @@ export function payloadRecord(value: unknown): Record<string, unknown> {
   return readPayloadField(z.record(z.string(), z.unknown()), value) ?? {}
 }
 
-export function projectPayloadFields(shape: Readonly<Record<string, z.ZodType>>, value: unknown) {
+export function projectPayloadFields(fields: Readonly<Record<string, z.ZodType>>, value: unknown) {
   const record = payloadRecord(value)
   const output: Record<string, TelemetryScalar> = {}
 
-  for (const [key, schema] of Object.entries(shape)) {
+  for (const [key, schema] of Object.entries(fields)) {
     const parsed = readPayloadField(schema, record[key])
 
     if (typeof parsed === "string" || typeof parsed === "number" || typeof parsed === "boolean") {

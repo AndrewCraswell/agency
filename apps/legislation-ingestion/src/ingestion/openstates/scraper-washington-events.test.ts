@@ -109,7 +109,7 @@ it.each(["Other", "Agency"])("resolves %s hosts only by exact accepted publisher
 it("still rejects malformed nonempty abbreviations", () => {
   const raw = fixture()
   raw.extras.committees[0]!.code = "invalid/code"
-  expect(() => normalizeWashingtonScraperEvents([raw], context)).toThrow()
+  expect(() => normalizeWashingtonScraperEvents([raw], context)).toThrow(Error)
 })
 
 async function archivedWindow(ids: string[], records: unknown[]) {
@@ -201,7 +201,7 @@ it("admits complete retained windows, including empty windows, but never partial
     [[], [fixture()]],
     [["32346", "32346"], [fixture()]]
   ] as const) {
-    await expect(prepareWashingtonEventWindow(await archivedWindow([...ids], [...records]))).rejects.toThrow()
+    await expect(prepareWashingtonEventWindow(await archivedWindow([...ids], [...records]))).rejects.toThrow(Error)
   }
 
   const input = await archivedWindow(["32346"], [fixture()])
@@ -259,7 +259,7 @@ describe("Washington shared event preparation", () => {
 
     for (const id of ["0", "-0", "-05", "+5", "5.0", "", "--5"]) {
       record.extras.committees[0]!.id = id
-      expect(() => normalizeWashingtonScraperEvents([record], context)).toThrow()
+      expect(() => normalizeWashingtonScraperEvents([record], context)).toThrow(Error)
     }
   })
   it("preserves publisher date when UTC serialization crosses midnight", () => {
@@ -337,7 +337,7 @@ describe("Washington shared event preparation", () => {
       { start_date: "2025-01-20T13:30:00-08:00" },
       { participants: [] }
     ]) {
-      expect(() => normalizeWashingtonScraperEvents([{ ...fixture(), ...change }], context)).toThrow()
+      expect(() => normalizeWashingtonScraperEvents([{ ...fixture(), ...change }], context)).toThrow(Error)
     }
 
     expect(() => normalizeWashingtonScraperEvents([fixture(), fixture()], context)).toThrow(/unique/)

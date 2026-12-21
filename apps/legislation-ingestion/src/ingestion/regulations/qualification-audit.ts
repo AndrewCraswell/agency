@@ -6,7 +6,7 @@ import { createInterface } from "node:readline"
 import { isDeepStrictEqual } from "node:util"
 import invariant from "tiny-invariant"
 import { z } from "zod"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 import {
   legalProvisionSourceReviewContract,
   legalProvisionSourceReviewRequestSchema
@@ -55,7 +55,7 @@ const editionSchema = z.object({
 const preparationSchema = z.array(z.strictObject({ model: z.string().min(1), tokenizerId: z.string().min(1) })).min(1)
 
 const summarySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: hashSchema,
   preparation: preparationSchema,
   edition: editionSchema,
@@ -68,7 +68,7 @@ const summarySchema = z.strictObject({
 const resultSchema = summarySchema.extend({ key: hashSchema, reused: z.boolean() })
 
 const inventorySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: hashSchema,
   preparation: preparationSchema,
   selected: z.array(editionSchema).min(1),

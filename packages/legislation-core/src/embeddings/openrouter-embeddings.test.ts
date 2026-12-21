@@ -40,7 +40,7 @@ describe("OpenRouter embedding client", () => {
   })
 
   it.each([0, -1, Infinity, 11])("rejects an unbounded or invalid attempt count %s", (maximumAttempts) => {
-    expect(() => new OpenRouterEmbeddingClient({ apiKey: "fixture", maximumAttempts })).toThrow()
+    expect(() => new OpenRouterEmbeddingClient({ apiKey: "fixture", maximumAttempts })).toThrow(Error)
   })
 
   it("propagates caller cancellation to fetch without retrying it", async () => {

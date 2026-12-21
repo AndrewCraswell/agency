@@ -103,7 +103,7 @@ describe("acquireStateBillPlan", () => {
       waFeed([waRow("SGA 1234", 1234, "Senate", "GA")]),
       waFeed([waRow("HI 2", 1, "House", "I")])
     ]) {
-      expect(() => planWaBillBatches({ "2025": invalid, "2026": valid }, "cycle")).toThrow()
+      expect(() => planWaBillBatches({ "2025": invalid, "2026": valid }, "cycle")).toThrow(Error)
     }
 
     const houseOnly = waFeed([waRow("HB 1000", 1000)])

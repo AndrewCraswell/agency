@@ -11,7 +11,7 @@ import {
   inspectLegalPassagePreparation,
   legalPreparationInspectionSchema
 } from "../../src/ingestion/regulations/passage-inspection.js"
-import { inspectLegalPassageShape } from "../../src/ingestion/regulations/passage-shapes.js"
+import { inspectLegalPassageLayout } from "../../src/ingestion/regulations/passage-shapes.js"
 import {
   buildTableSourceReview,
   tableDiagnosticSchema,
@@ -225,7 +225,7 @@ try {
       nativeId: row.native_id,
       sourceLocator: row.source_locator,
       reviewHashes: matchingReviews.map((review) => review.reviewHash),
-      inspection: inspectLegalPassageShape({
+      inspection: inspectLegalPassageLayout({
         versionId: row.version_id,
         body: row.body,
         blocks: row.blocks,
@@ -273,7 +273,7 @@ try {
 
   const output = { ...identity, reportHash: digest(JSON.stringify(identity)) }
   await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n", { flag: "wx" })
-  console.log(JSON.stringify({ output: outputPath, reportHash: output.reportHash, ...output.summary }))
+  process.stdout.write(JSON.stringify({ output: outputPath, reportHash: output.reportHash, ...output.summary }) + "\n")
 } finally {
   await pool.end()
 }

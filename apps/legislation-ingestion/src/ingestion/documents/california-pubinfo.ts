@@ -185,7 +185,7 @@ export async function readCaliforniaPubinfoTables(
   const analysisTable = tables.get("BILL_ANALYSIS_TBL.dat")
 
   return {
-    ...(analysisTable === undefined ? {} : { analysisTable: decoder.decode(analysisTable) }),
+    ...(analysisTable !== undefined && { analysisTable: decoder.decode(analysisTable) }),
     billTable: decoder.decode(billTable),
     versionTable: decoder.decode(versionTable)
   }

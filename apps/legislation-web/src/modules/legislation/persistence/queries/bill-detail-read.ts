@@ -620,11 +620,11 @@ type VoteKey = Readonly<{ heldAt: string | null; id: string }>
 function billVoteScope(input: BillVoteReadInput, billId: string): BillVoteCursorScope {
   return {
     billId,
-    ...(input.classification === undefined ? {} : { classification: input.classification }),
-    ...(input.from === undefined ? {} : { from: input.from.toISOString() }),
-    ...(input.organizationId === undefined ? {} : { organizationId: input.organizationId }),
-    ...(input.result === undefined ? {} : { result: input.result }),
-    ...(input.to === undefined ? {} : { to: input.to.toISOString() })
+    ...(input.classification !== undefined && { classification: input.classification }),
+    ...(input.from !== undefined && { from: input.from.toISOString() }),
+    ...(input.organizationId !== undefined && { organizationId: input.organizationId }),
+    ...(input.result !== undefined && { result: input.result }),
+    ...(input.to !== undefined && { to: input.to.toISOString() })
   }
 }
 

@@ -82,5 +82,5 @@ it("validates direct identities without exposing embedding input text", () => {
   )
   expect(() =>
     validateLegalPassageResponse({ ...response, data: { ...passage, inputText: "private" } }, passageId, { editionId })
-  ).toThrow()
+  ).toThrow(Error)
 })

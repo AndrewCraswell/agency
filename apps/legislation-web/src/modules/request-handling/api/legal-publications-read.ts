@@ -211,7 +211,7 @@ export function createLegalPublicationsReader(pool: pg.Pool, allowedOrganization
       return {
         items,
         truncated,
-        ...(nextCursor === undefined ? {} : { nextCursor }),
+        ...(nextCursor !== undefined && { nextCursor }),
         warnings: [
           "Federal Register source agencies may be unresolved. Publication metadata does not establish current legal effect."
         ]
@@ -249,7 +249,7 @@ export function createLegalPublicationsReader(pool: pg.Pool, allowedOrganization
 
       const page = await read(legalPublicationsRequestSchema.parse({ limit: 1 }), {
         documentId: id,
-        ...(selectedVersion === undefined ? {} : { versionId: selectedVersion })
+        ...(selectedVersion !== undefined && { versionId: selectedVersion })
       })
 
       const item = page.items[0]

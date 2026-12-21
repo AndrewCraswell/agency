@@ -185,7 +185,7 @@ it.each([
     ]
   }
 ])("rejects incomplete or conflicting roll-call evidence %j", (change) => {
-  expect(() => washingtonVoteEvidence({ ...vote(), ...change }, bill)).toThrow()
+  expect(() => washingtonVoteEvidence({ ...vote(), ...change }, bill)).toThrow(Error)
 })
 
 it.each([
@@ -193,5 +193,5 @@ it.each([
   "https://wslwebservices.leg.wa.gov/legislationservice.asmx/GetRollCalls?billNumber=5001&biennium=2025-26",
   "https://wslwebservices.leg.wa.gov/legislationservice.asmx/GetRollCalls?billNumber=5000&biennium=2025-26&billNumber=5000"
 ])("rejects untrusted or mismatched source %s", (url) => {
-  expect(() => washingtonVoteEvidence({ ...vote(), sources: [{ url }] }, bill)).toThrow()
+  expect(() => washingtonVoteEvidence({ ...vote(), sources: [{ url }] }, bill)).toThrow(Error)
 })

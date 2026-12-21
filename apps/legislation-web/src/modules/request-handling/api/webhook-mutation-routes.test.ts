@@ -221,7 +221,7 @@ async function start(
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
 
-  if (address === null || typeof address === "string") {
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
 
@@ -534,7 +534,7 @@ describe("webhook mutation routes", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
 
-    if (address === null || typeof address === "string") {
+    if (!(address instanceof Object)) {
       throw new Error("Expected a TCP server address")
     }
 

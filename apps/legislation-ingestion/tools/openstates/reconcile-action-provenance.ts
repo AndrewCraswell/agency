@@ -113,7 +113,7 @@ try {
   }
 
   await client.query(options.apply ? "commit" : "rollback")
-  console.log(
+  process.stdout.write(
     JSON.stringify({
       billId: options.billId,
       archiveStream: stream,
@@ -121,7 +121,7 @@ try {
       actions: stored.rowCount,
       missingProvenance: updates.length,
       applied: options.apply === true
-    })
+    }) + "\n"
   )
 } catch (error) {
   await client.query("rollback")

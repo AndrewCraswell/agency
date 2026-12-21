@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   trigger: vi.fn(async () => ({ id: "child" })),
   inspect: vi.fn(),
   acquire: vi.fn(),
-  end: vi.fn(async () => {})
+  end: vi.fn<() => Promise<void>>(async () => undefined)
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({

@@ -460,17 +460,17 @@ function cursorScope(input: MeetingListInput): MeetingCursorScope {
     sort: input.sort ?? "starts-asc",
     status: input.status ?? null,
     to,
-    ...(input.classifications === undefined
-      ? {}
-      : { classifications: enumValues(input.classifications, "classifications") }),
-    ...(input.jurisdictionIds === undefined
-      ? {}
-      : { jurisdictionIds: textValues(input.jurisdictionIds, "jurisdictionIds") }),
-    ...(input.organizationIds === undefined
-      ? {}
-      : { organizationIds: textValues(input.organizationIds, "organizationIds") }),
-    ...(input.sessionIds === undefined ? {} : { sessionIds: textValues(input.sessionIds, "sessionIds") }),
-    ...(input.statuses === undefined ? {} : { statuses: enumValues(input.statuses, "statuses") })
+    ...(input.classifications !== undefined && {
+      classifications: enumValues(input.classifications, "classifications")
+    }),
+    ...(input.jurisdictionIds !== undefined && {
+      jurisdictionIds: textValues(input.jurisdictionIds, "jurisdictionIds")
+    }),
+    ...(input.organizationIds !== undefined && {
+      organizationIds: textValues(input.organizationIds, "organizationIds")
+    }),
+    ...(input.sessionIds !== undefined && { sessionIds: textValues(input.sessionIds, "sessionIds") }),
+    ...(input.statuses !== undefined && { statuses: enumValues(input.statuses, "statuses") })
   }
 }
 

@@ -87,7 +87,7 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
       units
     }
 
-    await expect(commitLegalDiscoveryPage(pool, page)).rejects.toThrow()
+    await expect(commitLegalDiscoveryPage(pool, page)).rejects.toThrow(Error)
     expect(
       (
         await pool.query(

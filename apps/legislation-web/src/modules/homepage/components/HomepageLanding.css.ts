@@ -142,7 +142,7 @@ export const questionRow = style({
   }
 })
 
-const questionShape = style({
+const questionFields = style({
   display: "inline-flex",
   boxSizing: "border-box",
   border: "1px solid var(--border)",
@@ -160,7 +160,7 @@ const questionShape = style({
 })
 
 export const questionSkeleton = style([
-  questionShape,
+  questionFields,
   {
     width: "44ch",
     height: "calc(1lh + 18px)",
@@ -174,7 +174,7 @@ export const questionSkeleton = style([
 ])
 
 export const question = style([
-  questionShape,
+  questionFields,
   {
     textAlign: "center",
     color: "var(--foreground)",

@@ -458,7 +458,7 @@ beforeAll(async () => {
         const status = error.error.category === "unprocessable" ? 422 : 503
         json(response, correlationId, error, status, {
           "cache-control": "private, no-store",
-          ...(status === 503 ? { "retry-after": "30" } : {})
+          ...((status === 503) && { "retry-after": "30" })
         })
 
         return

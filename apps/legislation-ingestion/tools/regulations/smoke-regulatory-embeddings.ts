@@ -67,7 +67,7 @@ const manifest = regulatoryEmbeddingSmokeSchema.parse({
     id,
     input,
     relevantIds,
-    ...(answerability === undefined ? {} : { answerability })
+    ...(answerability !== undefined && { answerability })
   }))
 })
 

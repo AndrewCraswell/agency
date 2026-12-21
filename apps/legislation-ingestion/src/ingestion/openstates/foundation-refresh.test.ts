@@ -81,7 +81,7 @@ describe("foundation supplementary source refresh", () => {
     ]) {
       const store = memoryStore()
       const put = vi.spyOn(store, "put")
-      await expect(acquireFoundationCommitteeInventory("wa", store, async () => response)).rejects.toThrow()
+      await expect(acquireFoundationCommitteeInventory("wa", store, async () => response)).rejects.toThrow(Error)
       expect(put).not.toHaveBeenCalled()
     }
   })

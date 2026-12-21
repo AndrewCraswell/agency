@@ -80,11 +80,11 @@ describe("cloud scraper dispatch", () => {
     expect(scraperCloudPaths("wa-run", washington).manifestPath).toContain("/wa/bills/wa-run/")
 
     for (const ids of [["HB1000"], ["HB 1000", "SB 5000"], ["HB 1000", "HB 1000"], []]) {
-      expect(() => billCloudRequest("wa", ids)).toThrow()
+      expect(() => billCloudRequest("wa", ids)).toThrow(Error)
     }
 
-    expect(() => scraperCloudPaths("wa-run", { ...washington, session: "2025" })).toThrow()
-    expect(() => scraperCloudPaths("wa-run", { ...washington, domain: "events", bill_ids: null })).toThrow()
+    expect(() => scraperCloudPaths("wa-run", { ...washington, session: "2025" })).toThrow(Error)
+    expect(() => scraperCloudPaths("wa-run", { ...washington, domain: "events", bill_ids: null })).toThrow(Error)
 
     const meeting = {
       ...washington,
@@ -96,9 +96,9 @@ describe("cloud scraper dispatch", () => {
     expect(scraperCloudPaths("wa-events", meeting).manifestPath).toContain("/wa/events/wa-events/")
     expect(() =>
       scraperCloudPaths("wa-events", { ...meeting, event_window: { ...meeting.event_window, end: "2025-01-20" } })
-    ).toThrow()
-    expect(() => scraperCloudPaths("wa-events", { ...meeting, jurisdiction: "nc" })).toThrow()
-    expect(() => scraperCloudPaths("wa-events", { ...washington, event_window: meeting.event_window })).toThrow()
+    ).toThrow(Error)
+    expect(() => scraperCloudPaths("wa-events", { ...meeting, jurisdiction: "nc" })).toThrow(Error)
+    expect(() => scraperCloudPaths("wa-events", { ...washington, event_window: meeting.event_window })).toThrow(Error)
   })
 
   it("enqueues one strict extraction request and accepts matching settlement", async () => {

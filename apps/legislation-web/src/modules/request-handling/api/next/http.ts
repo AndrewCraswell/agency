@@ -142,9 +142,8 @@ export function apiErrorResponse(request: Request, error: unknown, options: Json
     error: {
       category,
       correlationId: correlation,
-      ...(publicError instanceof LegislationError && publicError.details !== undefined
-        ? { details: publicError.details }
-        : {}),
+      ...(publicError instanceof LegislationError &&
+        publicError.details !== undefined && { details: publicError.details }),
       message: publicError instanceof LegislationError ? publicError.message : "The request could not be completed",
       retryable: category === "dependency_unavailable"
     }

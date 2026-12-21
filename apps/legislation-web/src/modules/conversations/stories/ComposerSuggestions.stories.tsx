@@ -24,9 +24,9 @@ function reference(
       fields: [],
       tallies: [],
       sourceUrl: null,
-      ...(kind === "organization"
-        ? { organizationSummary: { classification: "committee", membershipCompleteness: "unknown" as const } }
-        : {})
+      ...(kind === "organization" && {
+        organizationSummary: { classification: "committee", membershipCompleteness: "unknown" as const }
+      })
     }
   }
 }
@@ -169,10 +169,10 @@ const ready: NonNullable<Story["play"]> = async ({ canvasElement }) => {
       Math.min(420, canvasElement.ownerDocument.documentElement.clientWidth - 32)
     )
   )
-  await waitFor(() => {
+  await waitFor(async () => {
     const bounds = popup.getBoundingClientRect()
-    expect(bounds.left).toBeGreaterThanOrEqual(16)
-    expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth - 16)
+    await expect(bounds.left).toBeGreaterThanOrEqual(16)
+    await expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth - 16)
   })
   await expect(canvas.getByRole("listbox")).toHaveAttribute("aria-busy", "false")
   const list = canvas.getByRole("listbox")

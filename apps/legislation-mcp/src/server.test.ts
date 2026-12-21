@@ -148,7 +148,7 @@ describe("standalone Node MCP host", () => {
     for (const bearer of [undefined, await token(environment.WORKOS_API_AUDIENCE)]) {
       const response = await fetch(`${origin}/mcp`, {
         method: "POST",
-        headers: { host: "mcp.example.test", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
+        headers: { host: "mcp.example.test", ...(bearer && { authorization: `Bearer ${bearer}` }) },
         body: "{}"
       })
 

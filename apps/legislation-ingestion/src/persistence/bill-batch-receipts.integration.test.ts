@@ -281,7 +281,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       ).toHaveLength(1)
     }
 
-    await expect(upsertBillAggregates(database, [{ ...input, votes: [ordinal, ordinal] }])).rejects.toThrow()
+    await expect(upsertBillAggregates(database, [{ ...input, votes: [ordinal, ordinal] }])).rejects.toThrow(Error)
     expect(
       (await database.select().from(schema.votes).where(eq(schema.votes.billId, input.bill.id))).map((row) => row.id)
     ).toEqual([stable.vote.id])
@@ -299,7 +299,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       cursor: { status: "promoted", events: 0, manifestPath: "verified-empty.json" }
     }
 
-    await expect(commitOwnedEmptyPromotion(database, owner, receipt)).rejects.toThrow()
+    await expect(commitOwnedEmptyPromotion(database, owner, receipt)).rejects.toThrow(Error)
     expect(
       await database
         .select()

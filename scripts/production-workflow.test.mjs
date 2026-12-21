@@ -7,7 +7,7 @@ const deploymentUrl = new URL("../.github/workflows/legislation-production-deplo
 const rollbackUrl = new URL("../.github/workflows/legislation-production-rollback.yml", import.meta.url)
 const recoveryUrl = new URL("../.github/workflows/legislation-production-database-recovery.yml", import.meta.url)
 
-test("serializes staging deployments with refresh and checks persistent maintenance before starting services", async () => {
+await test("serializes staging deployments with refresh and checks persistent maintenance before starting services", async () => {
   const workflow = await readFile(
     new URL("../.github/workflows/legislation-staging-deployment.yml", import.meta.url),
     "utf8"
@@ -30,7 +30,7 @@ test("serializes staging deployments with refresh and checks persistent maintena
   assert.match(workflow, /variables\(projectId: \$projectId, environmentId: \$environmentId\)/u)
 })
 
-test("allows only an absent or explicitly false maintenance marker", () => {
+await test("allows only an absent or explicitly false maintenance marker", () => {
   for (const variables of [{}, { LEGISLATION_STAGING_REFRESH_MAINTENANCE: "false" }]) {
     assert.doesNotThrow(() => assertStagingDeploymentAvailable({ data: { variables } }))
   }
@@ -52,7 +52,7 @@ test("allows only an absent or explicitly false maintenance marker", () => {
   }
 })
 
-test("gates production after exact staging acceptance and deploys W before M", async () => {
+await test("gates production after exact staging acceptance and deploys W before M", async () => {
   const workflow = await readFile(deploymentUrl, "utf8")
   const evidence = workflow.indexOf("- name: Verify exact staging acceptance")
   const approval = workflow.indexOf("name: Approve and deploy production")
@@ -74,7 +74,7 @@ test("gates production after exact staging acceptance and deploys W before M", a
   assert.doesNotMatch(workflow, /db:down/u)
 })
 
-test("requires explicit approval and forward migration after a production database restore", async () => {
+await test("requires explicit approval and forward migration after a production database restore", async () => {
   const workflow = await readFile(recoveryUrl, "utf8")
   assert.match(workflow, /inputs\.confirmation == 'RESTORE PRODUCTION DATABASE'/u)
   assert.match(workflow, /environment:\s+name: production/u)
@@ -89,7 +89,7 @@ test("requires explicit approval and forward migration after a production databa
   )
 })
 
-test("keeps rollback manual, approved, exact-commit, and free of down migrations", async () => {
+await test("keeps rollback manual, approved, exact-commit, and free of down migrations", async () => {
   const workflow = await readFile(rollbackUrl, "utf8")
   assert.match(workflow, /workflow_dispatch:/u)
   assert.match(workflow, /inputs\.confirmation == 'ROLLBACK PRODUCTION'/u)

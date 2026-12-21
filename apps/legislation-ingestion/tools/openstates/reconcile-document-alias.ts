@@ -73,14 +73,14 @@ try {
         const plan = planUntouchedDocumentAliases(rows.rows)
         candidates = plan.candidates
         nextBillId = ids.at(-1) ?? null
-        console.log(
+        process.stdout.write(
           JSON.stringify({
             sessionId: options.sessionId,
             billsScanned: ids.length,
             candidateCount: candidates.length,
             heldGroups: plan.held,
             dryRun: !options.apply
-          })
+          }) + "\n"
         )
       } else {
         const target = await client.query<{ sourceUrl: string }>(
@@ -117,10 +117,10 @@ try {
         })
       )
 
-      console.log(JSON.stringify({ ...result, productionWrites: result.status === "reconciled" }))
+      process.stdout.write(JSON.stringify({ ...result, productionWrites: result.status === "reconciled" }) + "\n")
     }
 
-    console.log(JSON.stringify({ pageComplete: true, nextBillId, dryRun: !options.apply }))
+    process.stdout.write(JSON.stringify({ pageComplete: true, nextBillId, dryRun: !options.apply }) + "\n")
   } finally {
     client.release()
   }

@@ -185,6 +185,6 @@ it("revalidates exhausted transient downloads only from failed state", async () 
 
 it("rejects retry categories outside terminal extraction revalidation", async () => {
   mocks.category = "processing-transient"
-  await expect(import("./retry-supported-documents.js")).rejects.toThrow()
+  await expect(import("./retry-supported-documents.js")).rejects.toThrow(Error)
   expect(mocks.query).not.toHaveBeenCalled()
 })

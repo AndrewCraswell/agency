@@ -53,10 +53,14 @@ vi.mock("pg", () => ({
                     : []
             }
           },
-          release() {}
+          release() {
+            return
+          }
         }
       }
-      async end() {}
+      async end() {
+        return
+      }
     }
   }
 }))

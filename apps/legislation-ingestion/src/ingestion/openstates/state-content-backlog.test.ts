@@ -26,7 +26,7 @@ describe("state content backlog decisions", () => {
     })
   })
   it("rejects missing or invalid inventory rather than claiming drained", () => {
-    expect(() => nextStateContentWork(undefined)).toThrow()
-    expect(() => nextStateContentWork({ ...empty, due: -1 })).toThrow()
+    expect(() => nextStateContentWork(undefined)).toThrow(Error)
+    expect(() => nextStateContentWork({ ...empty, due: -1 })).toThrow(Error)
   })
 })

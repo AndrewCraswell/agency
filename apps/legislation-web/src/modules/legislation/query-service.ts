@@ -3107,16 +3107,14 @@ export class LegislationQueryService {
         {
           ...value.material,
           id: value.material.id,
-          ...(value.section
-            ? {
-                lexicalEvidence: {
-                  lexicalScore: row.lexicalScore,
-                  matchedFields,
-                  section: value.section,
-                  snippet: row.matchedSectionId === value.section.id ? row.snippet : null
-                }
-              }
-            : {}),
+          ...(value.section && {
+            lexicalEvidence: {
+              lexicalScore: row.lexicalScore,
+              matchedFields,
+              section: value.section,
+              snippet: row.matchedSectionId === value.section.id ? row.snippet : null
+            }
+          }),
           score: row.lexicalScore
         }
       ]

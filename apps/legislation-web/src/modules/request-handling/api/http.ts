@@ -134,7 +134,7 @@ export function apiError(request: IncomingMessage, error: unknown): JsonRecord {
     error: {
       category,
       correlationId: correlationId(request),
-      ...(details === undefined ? {} : { details }),
+      ...(details !== undefined && { details }),
       message,
       retryable: category === "dependency_unavailable"
     },

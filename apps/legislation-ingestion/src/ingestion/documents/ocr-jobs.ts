@@ -146,7 +146,7 @@ export async function findOcrDocumentRetryState(
 
   return {
     documentIds: records.map(({ id }) => id),
-    ...(nextAttemptAt === undefined ? {} : { nextAttemptAt })
+    ...(nextAttemptAt !== undefined && { nextAttemptAt })
   }
 }
 
@@ -205,7 +205,7 @@ export async function processOcrRequiredDocuments(
           lastAttemptAt: now,
           nextAttemptAt: null,
           processingAttempts: sql`${billDocuments.processingAttempts} + 1`,
-          ...(input.ownerId === undefined ? {} : { processingError: ocrProcessingOwner(input.ownerId) }),
+          ...(input.ownerId !== undefined && { processingError: ocrProcessingOwner(input.ownerId) }),
           ocrCompletedAt: null,
           ocrPageCount: null,
           ocrProvider: null,
@@ -263,7 +263,7 @@ export async function processOcrRequiredDocuments(
       const failure = classifyOcrFailure(error, attempt)
       await markDocumentProcessingFailure(database, record.id, {
         category: failure.category,
-        ...(failure.nextAttemptAt === undefined ? {} : { nextAttemptAt: failure.nextAttemptAt }),
+        ...(failure.nextAttemptAt !== undefined && { nextAttemptAt: failure.nextAttemptAt }),
         ocrStatus: ocrStatusForFailure(failure),
         processingError: failure.message,
         status: "unsupported"

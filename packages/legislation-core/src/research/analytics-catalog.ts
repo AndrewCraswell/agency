@@ -199,32 +199,24 @@ export function describeAnalytics(names?: string[]) {
       return {
         name,
         fieldDescriptions: {
-          ...(entry.fields.sessionId
-            ? {
-                sessionId: `Session of the ${name} record itself, not of a related record. An adjective on another entity must filter that entity's session instead.`
-              }
-            : {}),
-          ...(name === "sponsorships"
-            ? {
-                name: "Exact published sponsor label on the sponsorship record, including any source-supplied title, party and district. Select this for published sponsor name; person.name is a different canonical profile field.",
-                "person.name": "Canonical person-profile name. Not the published sponsorship label.",
-                "bill.sessionId": "Session of the sponsored bill."
-              }
-            : {}),
-          ...(name === "amendments"
-            ? {
-                "bill.sessionId":
-                  "Session of the parent bill. Use for 119th-Congress bills and most-amended 119th-Congress bills, even when starting from amendments. Leave this record's sessionId unfiltered unless amendment session is independently requested."
-              }
-            : {}),
-          ...(name === "bills"
-            ? {
-                sessionId:
-                  "Session of the bill. Use for most-amended 119th-Congress bills: scope these bills, then count amendments without adding an amendment-session restriction.",
-                "documents.classification":
-                  "Classification of a real document record. To count documents by classification, start from documents and scope bill.sessionId; a bill with no documents is not a null-classified document."
-              }
-            : {})
+          ...(entry.fields.sessionId && {
+            sessionId: `Session of the ${name} record itself, not of a related record. An adjective on another entity must filter that entity's session instead.`
+          }),
+          ...(name === "sponsorships" && {
+            name: "Exact published sponsor label on the sponsorship record, including any source-supplied title, party and district. Select this for published sponsor name; person.name is a different canonical profile field.",
+            "person.name": "Canonical person-profile name. Not the published sponsorship label.",
+            "bill.sessionId": "Session of the sponsored bill."
+          }),
+          ...(name === "amendments" && {
+            "bill.sessionId":
+              "Session of the parent bill. Use for 119th-Congress bills and most-amended 119th-Congress bills, even when starting from amendments. Leave this record's sessionId unfiltered unless amendment session is independently requested."
+          }),
+          ...(name === "bills" && {
+            sessionId:
+              "Session of the bill. Use for most-amended 119th-Congress bills: scope these bills, then count amendments without adding an amendment-session restriction.",
+            "documents.classification":
+              "Classification of a real document record. To count documents by classification, start from documents and scope bill.sessionId; a bill with no documents is not a null-classified document."
+          })
         },
         fields: {
           _key: "identity",

@@ -432,9 +432,9 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
       const correlationId = `router-document-resource-${route.name}`
 
       const response = await request(`${route.pathname}${route.probe ?? ""}`, {
-        ...(route.body === undefined ? {} : { body: route.body, headers: { "content-type": "application/json" } }),
+        ...(route.body !== undefined && { body: route.body, headers: { "content-type": "application/json" } }),
         headers: {
-          ...(route.body === undefined ? {} : { "content-type": "application/json" }),
+          ...(route.body !== undefined && { "content-type": "application/json" }),
           "x-correlation-id": correlationId
         },
         method: route.method
@@ -470,9 +470,9 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
       const correlationId = `router-document-resource-trailing-${route.name}`
 
       const response = await request(`${route.pathname}/`, {
-        ...(route.body === undefined ? {} : { body: route.body, headers: { "content-type": "application/json" } }),
+        ...(route.body !== undefined && { body: route.body, headers: { "content-type": "application/json" } }),
         headers: {
-          ...(route.body === undefined ? {} : { "content-type": "application/json" }),
+          ...(route.body !== undefined && { "content-type": "application/json" }),
           "x-correlation-id": correlationId
         },
         method: route.method
@@ -729,7 +729,7 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
       }
 
       const response = await request(`${route.pathname}${route.probe ?? ""}`, {
-        ...(route.body === undefined ? {} : { body: route.body }),
+        ...(route.body !== undefined && { body: route.body }),
         headers,
         method: route.method
       })
@@ -769,7 +769,7 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
       }
 
       const response = await request(`${route.pathname}/`, {
-        ...(route.body === undefined ? {} : { body: route.body }),
+        ...(route.body !== undefined && { body: route.body }),
         headers,
         method: route.method
       })
@@ -1176,7 +1176,7 @@ async function reservePort(): Promise<number> {
     server.close((error) => (error === undefined ? resolve() : reject(error)))
   )
 
-  if (address === null || typeof address === "string") {
+  if (!(address instanceof Object)) {
     throw new Error("Could not reserve a TCP port for Next router acceptance")
   }
 

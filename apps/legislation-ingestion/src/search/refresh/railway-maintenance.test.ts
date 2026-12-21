@@ -135,7 +135,7 @@ function harness(
       new Response(options.responseBody ?? null, { status: options.status ?? 503 })
   )
 
-  const sleep = vi.fn(async () => {})
+  const sleep = vi.fn<() => Promise<void>>(async () => undefined)
   const controller = createVerifiedRailwayMaintenance(config, { run, request, sleep, attempts: 3, interval: 1 })
 
   return { controller, run, request, stopped, markers, stoppedIds, restoredIds }
@@ -236,7 +236,7 @@ describe("verified Railway maintenance", () => {
     "stops both services but refuses destructive work when the marker is not verified: %j",
     async (options) => {
       const test = harness(options)
-      await expect(test.controller.set(true)).rejects.toThrow()
+      await expect(test.controller.set(true)).rejects.toThrow(Error)
       expect([...test.stopped.values()]).toEqual([true, true])
       await expect(test.controller.prepareValidation()).rejects.toThrow("must be unavailable")
     }
@@ -270,7 +270,7 @@ describe("verified Railway maintenance", () => {
     const restarted = createVerifiedRailwayMaintenance(config, {
       run: test.run,
       request: test.request,
-      sleep: vi.fn(async () => {}),
+      sleep: vi.fn<() => Promise<void>>(async () => undefined),
       attempts: 3,
       interval: 1
     })
@@ -293,7 +293,7 @@ describe("verified Railway maintenance", () => {
     async (options) => {
       const test = harness(options)
       await test.controller.set(true)
-      await expect(test.controller.prepareValidation()).rejects.toThrow()
+      await expect(test.controller.prepareValidation()).rejects.toThrow(Error)
       expect([...test.stopped.values()]).toEqual([true, true])
       expect(test.markers).toEqual([true, true, true])
     }

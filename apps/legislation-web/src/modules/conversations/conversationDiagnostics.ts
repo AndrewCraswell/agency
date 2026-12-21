@@ -63,7 +63,7 @@ export function createConversationDiagnostics(now = () => performance.now()) {
             browser_request_id: id,
             operation_id: id,
             origin: "browser",
-            ...(isRetry && previousId ? { retry_of_operation_id: previousId } : {})
+            ...(isRetry && previousId && { retry_of_operation_id: previousId })
           }
         }),
         started: now(),

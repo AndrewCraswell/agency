@@ -98,7 +98,7 @@ it.each([
   { ...scope, submissionConcurrency: 0 },
   { ...scope, submissionConcurrency: 17 }
 ])("rejects an invalid or unbounded page before opening the database", async (input) => {
-  await expect(runRegulatoryDiscoveryController(input)).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryController(input)).rejects.toThrow(Error)
   expect(mocks.pool).not.toHaveBeenCalled()
 })
 

@@ -269,17 +269,15 @@ try {
       productionWrites: false,
       sessionId,
       sponsors,
-      ...(sampleLimit === 0
-        ? {}
-        : {
-            unresolvedPositionSamples,
-            unresolvedSponsorSamples: unresolvedSponsorSamples
-              .toSorted(
-                (left, right) =>
-                  sponsorSamplePriority(left) - sponsorSamplePriority(right) || left.name.localeCompare(right.name)
-              )
-              .slice(0, sampleLimit)
-          })
+      ...(sampleLimit !== 0 && {
+        unresolvedPositionSamples,
+        unresolvedSponsorSamples: unresolvedSponsorSamples
+          .toSorted(
+            (left, right) =>
+              sponsorSamplePriority(left) - sponsorSamplePriority(right) || left.name.localeCompare(right.name)
+          )
+          .slice(0, sampleLimit)
+      })
     }
   })
 

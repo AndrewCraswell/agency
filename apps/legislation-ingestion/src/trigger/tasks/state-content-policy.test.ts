@@ -41,7 +41,7 @@ describe("state content hosted boundaries", () => {
       stateContentPredecessorReady({ ...prior, status: "FAILED", isCompleted: true }, "nc", "2003e3")
     ).toThrow("investigate")
     expect(() => stateContentPredecessorReady(prior, "nc", "2005")).toThrow("scope mismatch")
-    expect(() => stateContentPredecessorReady({ ...prior, taskIdentifier: "other" }, "nc", "2003e3")).toThrow()
+    expect(() => stateContentPredecessorReady({ ...prior, taskIdentifier: "other" }, "nc", "2003e3")).toThrow(Error)
   })
   it("keeps extraction repairs inside the exact approved session", () => {
     const repair = {
@@ -52,7 +52,7 @@ describe("state content hosted boundaries", () => {
       previousTextHash: "b".repeat(32)
     }
 
-    expect(() => requireStateRepairScope("nc", "2017E1", [repair])).not.toThrow()
+    expect(() => requireStateRepairScope("nc", "2017E1", [repair])).not.toThrow(Error)
     expect(() => requireStateRepairScope("ak", "34", [repair])).toThrow("outside")
     expect(() => requireStateRepairScope("nc", undefined, [repair])).toThrow("exact session")
     expect(() => requireStateRepairScope("nc", "2017E1", [repair, repair])).toThrow("Duplicate")
@@ -93,11 +93,11 @@ describe("state content hosted boundaries", () => {
   it("requires explicit activation and rejects other jurisdictions or extra payload fields", () => {
     expect(() => requireStateContentActivation("nc", undefined)).toThrow("not approved")
     expect(() => requireStateContentActivation("ak", "nc")).toThrow("not approved")
-    expect(() => requireStateContentActivation("nc", "nc,ca")).not.toThrow()
+    expect(() => requireStateContentActivation("nc", "nc,ca")).not.toThrow(Error)
     expect(() => requireStateContentActivation("nc", "ca")).toThrow("not approved")
-    expect(() => requireStateContentActivation("nc", "nc,invalid")).toThrow()
+    expect(() => requireStateContentActivation("nc", "nc,invalid")).toThrow(Error)
     expect(() => stateContentPayload.parse({ state: "ca" })).toThrow(/Invalid option/)
-    expect(() => requireStateContentActivation("ak", "nc, ak")).not.toThrow()
+    expect(() => requireStateContentActivation("ak", "nc, ak")).not.toThrow(Error)
     expect(() => stateContentPayload.parse({ state: "nc", databaseUrl: "override" })).toThrow(/Unrecognized key/)
   })
   it("uses bounded sequential children without calling a scan round ingestion complete", async () => {

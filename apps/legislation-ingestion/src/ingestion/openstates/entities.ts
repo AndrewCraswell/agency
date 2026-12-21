@@ -479,9 +479,9 @@ export function normalizeOpenStatesCommittees(
         termsOfReference: committee.terms_of_reference ?? null,
         upstreamIds: {
           openstates: committee.id,
-          ...(committee.parent_id === undefined || canonicalOrganizationIds.has(committee.parent_id)
-            ? {}
-            : { openstatesParent: committee.parent_id })
+          ...(!(committee.parent_id === undefined || canonicalOrganizationIds.has(committee.parent_id)) && {
+            openstatesParent: committee.parent_id
+          })
         },
         publicContactAddress: committee.contact?.address ?? null,
         publicContactEmail: committee.contact?.email ?? null,

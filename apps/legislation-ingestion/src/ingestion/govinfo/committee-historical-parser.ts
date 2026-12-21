@@ -475,8 +475,8 @@ function parseGranule(
 
             return {
               ...member,
-              ...(memberNote ? { note: memberNote } : {}),
-              ...(isExOfficioBlock ? { role: "ex-officio" } : {})
+              ...(memberNote && { note: memberNote }),
+              ...(isExOfficioBlock && { role: "ex-officio" })
             }
           } catch (error) {
             throw new Error(
@@ -491,7 +491,7 @@ function parseGranule(
           classification: isSubcommittee ? "subcommittee" : "committee",
           name: heading,
           members: [],
-          ...(isSubcommittee && parent ? { parentName: parent.name } : {})
+          ...(isSubcommittee && parent && { parentName: parent.name })
         }
 
         if (isSubcommittee && !parent) {
@@ -670,7 +670,7 @@ function parseMember(
 
     const role = memberRole(full[3])
 
-    return { chamber, name: full[1].replace(/,$/, "").trim(), state, ...(role ? { role } : {}) }
+    return { chamber, name: full[1].replace(/,$/, "").trim(), state, ...(role && { role }) }
   }
 
   const abbreviated = /^(?:Mr|Mrs|Ms|Miss|Dr)\.\s+([^,]+)(?:,\s*(.*))?$/.exec(cell.trim())
@@ -719,7 +719,7 @@ function parseMember(
 
   const role = memberRole(abbreviated[2])
 
-  return { chamber, name: member.name, state: member.state, ...(role ? { role } : {}) }
+  return { chamber, name: member.name, state: member.state, ...(role && { role }) }
 }
 
 function normalizeName(name: string) {

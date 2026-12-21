@@ -446,15 +446,15 @@ function organizationCursorScope(input: OrganizationListInput): OrganizationCurs
     parentOrganizationId: input.parentOrganizationId ?? null,
     query: input.query ?? null,
     sort: input.sort ?? "name-asc",
-    ...(input.classifications === undefined
-      ? {}
-      : { classifications: inputTexts(input.classifications, "classifications") }),
-    ...(input.jurisdictionIds === undefined
-      ? {}
-      : { jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds") }),
-    ...(input.parentOrganizationIds === undefined
-      ? {}
-      : { parentOrganizationIds: inputTexts(input.parentOrganizationIds, "parentOrganizationIds") })
+    ...(input.classifications !== undefined && {
+      classifications: inputTexts(input.classifications, "classifications")
+    }),
+    ...(input.jurisdictionIds !== undefined && {
+      jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds")
+    }),
+    ...(input.parentOrganizationIds !== undefined && {
+      parentOrganizationIds: inputTexts(input.parentOrganizationIds, "parentOrganizationIds")
+    })
   }
 
   return { ...scope, ...updatedScope(input) }

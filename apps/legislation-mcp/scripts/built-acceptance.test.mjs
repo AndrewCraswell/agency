@@ -287,7 +287,7 @@ async function assertRejected(origin, bearer) {
     headers: {
       host: "mcp.example.test",
       "content-type": "application/json",
-      ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` })
+      ...(bearer !== undefined && { authorization: `Bearer ${bearer}` })
     },
     body: "{}",
     signal: AbortSignal.timeout(5000)
@@ -301,7 +301,7 @@ async function assertRejected(origin, bearer) {
   assert.deepEqual(await response.json(), { error: "unauthorized" })
 }
 
-test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
+await test("isolated built MCP acceptance", { timeout: 60_000 }, async (context) => {
   const directory = await mkdtemp(join(tmpdir(), "legislation-mcp-built-"))
   const children = []
   const fixtures = []

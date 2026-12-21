@@ -37,11 +37,11 @@ describe("retained Washington committee identity inventory", () => {
       xml.replace("Senate", "Other"),
       xml.replace("34080", "0")
     ]) {
-      expect(() => parseWashingtonCommitteeInventory(text, "2025-26")).toThrow()
+      expect(() => parseWashingtonCommitteeInventory(text, "2025-26")).toThrow(Error)
     }
 
-    expect(() => parseWashingtonCommitteeInventory(xml, "2024-25")).toThrow()
-    expect(() => parseWashingtonCommitteeInventory(xml, "2025-27")).toThrow()
+    expect(() => parseWashingtonCommitteeInventory(xml, "2024-25")).toThrow(Error)
+    expect(() => parseWashingtonCommitteeInventory(xml, "2025-27")).toThrow(Error)
   })
   it("replays exact retained bytes and rejects corruption", async () => {
     const values = new Map<string, Uint8Array>()

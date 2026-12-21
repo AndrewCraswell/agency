@@ -116,7 +116,7 @@ export const openStatesFoundationRefresh = schemaTask({
       return await importArchivedStateFoundation(database, {
         store,
         ...archive,
-        ...(inventory ? { committeeInventoryPath: inventory.path } : {})
+        ...(inventory && { committeeInventoryPath: inventory.path })
       })
     } finally {
       await pool.end()

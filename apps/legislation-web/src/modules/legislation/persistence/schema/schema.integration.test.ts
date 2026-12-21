@@ -535,7 +535,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen))
     const address = server.address()
 
-    if (address === null || typeof address === "string") {
+    if (!(address instanceof Object)) {
       await closeServer(server)
       throw new Error("Expected a TCP server address")
     }
@@ -787,7 +787,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen))
     const address = server.address()
 
-    if (address === null || typeof address === "string") {
+    if (!(address instanceof Object)) {
       await closeServer(server)
       throw new Error("Expected a TCP server address")
     }

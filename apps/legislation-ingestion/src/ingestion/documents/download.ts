@@ -997,7 +997,7 @@ async function resolveCaliforniaBillPdf(
     headers: {
       accept: "application/pdf,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "content-type": "application/x-www-form-urlencoded",
-      ...(cookieHeader(response) === undefined ? {} : { cookie: cookieHeader(response) }),
+      ...(cookieHeader(response) !== undefined && { cookie: cookieHeader(response) }),
       origin: sourceUrl.origin,
       referer: sourceUrl.href,
       "user-agent": BROWSER_USER_AGENT

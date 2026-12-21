@@ -63,7 +63,7 @@ async function start(overrides: Partial<CivicSearchApi> = {}) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
 
-  if (address === null || typeof address === "string") {
+  if (!(address instanceof Object)) {
     throw new Error("server address unavailable")
   }
 
@@ -72,7 +72,7 @@ async function start(overrides: Partial<CivicSearchApi> = {}) {
     retriever: createCanonicalResearchEvidenceRetriever({ ...service, searchAmendments: collect }, options.apiBaseUrl),
     search: async (endpoint: string, filters: object) =>
       await fetch(`http://127.0.0.1:${address.port}/api/search/${endpoint}`, {
-        body: JSON.stringify({ query: "housing", ...(endpoint === "all" ? { recordTypes } : {}), ...filters }),
+        body: JSON.stringify({ query: "housing", ...(endpoint === "all" && { recordTypes }), ...filters }),
         headers: { "content-type": "application/json" },
         method: "POST"
       })

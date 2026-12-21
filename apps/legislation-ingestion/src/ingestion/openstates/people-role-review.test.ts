@@ -87,10 +87,10 @@ describe("source-bound people role reviews", () => {
       { ...role, end_date: "2025-02-30" },
       { ...role, end_date: "2024-01-01" }
     ]) {
-      expect(() => apply([{ ...review, changes: [{ ...review.changes[0], after }] }])).toThrow()
+      expect(() => apply([{ ...review, changes: [{ ...review.changes[0], after }] }])).toThrow(Error)
     }
 
-    expect(() => apply([{ ...review, changes: [{ ...review.changes[0], evidenceUrls: [] }] }])).toThrow()
+    expect(() => apply([{ ...review, changes: [{ ...review.changes[0], evidenceUrls: [] }] }])).toThrow(Error)
   })
   it("does not modify unreviewed source files", () => {
     expect(apply([])).toEqual({ file, review: null })

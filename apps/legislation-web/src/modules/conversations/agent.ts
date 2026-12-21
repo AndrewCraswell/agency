@@ -42,7 +42,7 @@ export function runResearchAgent(options: {
     {
       traceName: "legislative-research-conversation",
       sessionId: options.sessionId,
-      ...(options.captureId ? { metadata: { captureId: options.captureId } } : {})
+      ...(options.captureId && { metadata: { captureId: options.captureId } })
     },
     () =>
       streamText({

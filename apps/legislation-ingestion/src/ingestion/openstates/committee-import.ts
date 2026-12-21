@@ -126,9 +126,9 @@ export async function importCommitteeRepository(
       cursor: {
         revision,
         retrievedAt: retrievedAt.toISOString(),
-        ...(officialInventory
-          ? { officialInventory: { sha256: officialInventory.sha256, sourceUrl: officialInventory.sourceUrl } }
-          : {}),
+        ...(officialInventory && {
+          officialInventory: { sha256: officialInventory.sha256, sourceUrl: officialInventory.sourceUrl }
+        }),
         complete: result.plan.held.length === 0 && result.plan.identityHeld.length === 0,
         eligibleCommittees: result.plan.eligible.length,
         eligibleMemberships: result.plan.eligibleMemberships,

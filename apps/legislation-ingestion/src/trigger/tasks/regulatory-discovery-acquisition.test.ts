@@ -69,7 +69,7 @@ it.each([
   { manifestId: "bad", unitKey: "b".repeat(64) },
   { manifestId: "a".repeat(64), unitKey: "bad" }
 ])("rejects malformed identities before opening the database", async (payload) => {
-  await expect(runRegulatoryDiscoveryAcquisition(payload)).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryAcquisition(payload)).rejects.toThrow(Error)
   expect(mocks.acquire).not.toHaveBeenCalled()
 })
 
@@ -77,6 +77,6 @@ it("rejects a missing artifact root before opening the database", async () => {
   vi.stubEnv("REGULATORY_ARTIFACT_DIRECTORY", "")
   await expect(
     runRegulatoryDiscoveryAcquisition({ manifestId: "a".repeat(64), unitKey: "b".repeat(64) })
-  ).rejects.toThrow()
+  ).rejects.toThrow(Error)
   expect(mocks.acquire).not.toHaveBeenCalled()
 })

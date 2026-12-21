@@ -30,7 +30,7 @@ it.each([
   { state: "ak", session: "34", billId: "bill:ca:20232024:ab:2652" },
   { state: "ny", session: "2023-2024", billId: "bill:ny:2023-2024:ab:2652" }
 ])("rejects action repair outside the authorized scope: %j", (scope) => {
-  expect(() => parseActionProvenanceScope(scope)).toThrow()
+  expect(() => parseActionProvenanceScope(scope)).toThrow(Error)
 })
 
 const source = {
@@ -57,15 +57,15 @@ it.each([
   { classification: ["passage"] },
   { sourceUrl: "https://example.org/other" }
 ])("rejects changed timeline fields or conflicting provenance: %j", (change) => {
-  expect(() => planActionProvenance([source], [{ ...stored, ...change }])).toThrow()
+  expect(() => planActionProvenance([source], [{ ...stored, ...change }])).toThrow(Error)
 })
 
 it("rejects absent and duplicate records instead of inferring a partial match", () => {
-  expect(() => planActionProvenance([source], [])).toThrow()
-  expect(() => planActionProvenance([source, source], [stored, stored])).toThrow()
-  expect(() => planActionProvenance([], [])).toThrow()
+  expect(() => planActionProvenance([source], [])).toThrow(Error)
+  expect(() => planActionProvenance([source, source], [stored, stored])).toThrow(Error)
+  expect(() => planActionProvenance([], [])).toThrow(Error)
 })
 
 it("rejects source evidence without provenance", () => {
-  expect(() => planActionProvenance([stored], [stored])).toThrow()
+  expect(() => planActionProvenance([stored], [stored])).toThrow(Error)
 })

@@ -150,7 +150,7 @@ export async function readLegalSearchResultPage(
     limit: input.limit,
     scopeKind: "edition",
     scopeIds: input.editionIds,
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(input.cursor !== undefined && { cursor: input.cursor }),
     rank: async () =>
       (
         await client.query(
@@ -189,7 +189,7 @@ export async function readLegalPublicationSearchResultPage(
     generation: input.generation,
     limit: input.limit,
     scopeKind: "publication",
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(input.cursor !== undefined && { cursor: input.cursor }),
     rank: async () =>
       (
         await client.query(

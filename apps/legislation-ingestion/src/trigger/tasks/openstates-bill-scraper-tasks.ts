@@ -328,7 +328,7 @@ async function dispatchStateContent(
   return {
     status: "cycle_promoted" as const,
     inventoryId,
-    ...(completed === undefined ? {} : { completed }),
+    ...(completed !== undefined && { completed }),
     reconciliationRunId: handle.id
   }
 }

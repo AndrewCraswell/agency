@@ -2070,7 +2070,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           target.query("UPDATE legislation.legal_openai_small_embeddings SET dimensions=1024 WHERE generation_id=$1", [
             generation.generationId
           ])
-        ).rejects.toThrow()
+        ).rejects.toThrow(Error)
         await pool.query("UPDATE legislation.legal_rights_profiles SET is_active=false")
         expect(
           await reconcileLegalSearchScopeRights(pool, target, { kind: "edition", id: data.editionId })
