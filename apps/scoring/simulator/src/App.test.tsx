@@ -103,11 +103,17 @@ function renderApp() {
 describe("Scoring simulator", () => {
   it("loads, filters, replays, and reruns the executable corpus", async () => {
     const runRequest = Promise.withResolvers<Response>()
+
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       void input
-      if (init?.method === "POST") return runRequest.promise
+
+      if (init?.method === "POST") {
+        return runRequest.promise
+      }
+
       return Promise.resolve(Response.json(report))
     })
+
     vi.stubGlobal("fetch", fetchMock)
     const createObjectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:scoring-trace")
     const revokeObjectUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined)
@@ -174,8 +180,10 @@ describe("Scoring simulator", () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       void input
       void init
+
       return Promise.resolve(Response.json(edgeReport))
     })
+
     vi.stubGlobal("fetch", fetchMock)
     const user = userEvent.setup()
 
@@ -253,6 +261,6 @@ describe("Scoring simulator", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json(malformedReport)))
     )
-    await expect(fetchSimulatorReport("/api/run")).rejects.toThrow()
+    await expect(fetchSimulatorReport("/api/run")).rejects.toThrow(Error)
   })
 })

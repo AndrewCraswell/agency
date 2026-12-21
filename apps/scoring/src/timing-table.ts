@@ -122,6 +122,7 @@ export function validateTimingTable(candidate: unknown): asserts candidate is Ti
 
   const epee = requireExactKeys(table.epee, ["contactMinimumUs", "doubleHitWindowUs"], "Timing table epee")
   const foil = requireExactKeys(table.foil, ["contactBreakMinimumUs", "lockoutUs"], "Timing table foil")
+
   const sabre = requireExactKeys(
     table.sabre,
     [
@@ -140,14 +141,17 @@ export function validateTimingTable(candidate: unknown): asserts candidate is Ti
   requireWithin(epee.doubleHitWindowUs, 40_000, 50_000, "Timing table epee.doubleHitWindowUs")
   requireWithin(foil.contactBreakMinimumUs, 13_000, 15_000, "Timing table foil.contactBreakMinimumUs")
   requireWithin(foil.lockoutUs, 275_000, 325_000, "Timing table foil.lockoutUs")
+
   const sabreMinimumContactUs = requireSafeInteger(
     sabre.minimumContactUs,
     "Timing table sabre.minimumContactUs",
     "microsecond"
   )
+
   if (sabreMinimumContactUs < 100) {
     throw new RangeError("Timing table sabre.minimumContactUs must be at least 100 microseconds")
   }
+
   requireWithin(sabre.sensitivityTestPointUs, 1_000, 1_000, "Timing table sabre.sensitivityTestPointUs")
   requireWithin(sabre.controlBreakUs, 1_000, 5_000, "Timing table sabre.controlBreakUs")
   requireSafeInteger(sabre.bladeRegistrationLatestUs, "Timing table sabre.bladeRegistrationLatestUs", "microsecond")
@@ -201,6 +205,7 @@ export function loadTimingTable(revision: unknown): TimingTable {
   const table = TIMING_TABLES[revision]
 
   validateTimingTable(table)
+
   return table
 }
 
@@ -215,5 +220,6 @@ export function resolveTimingTable(argument: TimingTable | undefined): TimingTab
   }
 
   validateTimingTable(argument)
+
   return argument
 }

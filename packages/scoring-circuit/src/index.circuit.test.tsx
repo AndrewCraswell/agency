@@ -17,11 +17,15 @@ import { usbCPowerAssembly } from "./usb-c-power.circuit.js"
 let renderedPrototype: readonly Record<string, unknown>[] | undefined
 
 function renderPrototype() {
-  if (renderedPrototype) return renderedPrototype
+  if (renderedPrototype) {
+    return renderedPrototype
+  }
+
   const circuit = new Circuit()
   circuit.add(<MinimalScoringPrototype />)
   circuit.render()
   renderedPrototype = circuit.getCircuitJson() as readonly Record<string, unknown>[]
+
   return renderedPrototype
 }
 
@@ -59,6 +63,7 @@ describe("minimal scoring prototype baseline", () => {
   it("contains only the required modules, interfaces, and simple support parts", () => {
     const circuit = renderPrototype()
     expect(circuit.filter(({ type }) => typeof type === "string" && type.includes("error"))).toEqual([])
+
     const references = circuit
       .filter(({ type }) => type === "source_component")
       .map(({ name }) => name)
@@ -101,16 +106,19 @@ describe("minimal scoring prototype baseline", () => {
 
   it("leaves unconnected only pins that are inseparable from purchased modules or packages", () => {
     const circuit = renderPrototype()
+
     const sourceNames = new Map(
       circuit
         .filter(({ type }) => type === "source_component")
         .map(({ source_component_id: sourceComponentId, name }) => [sourceComponentId, name])
     )
+
     const connectedPortIds = new Set(
       circuit
         .filter(({ type }) => type === "source_trace")
         .flatMap(({ connected_source_port_ids: portIds }) => (Array.isArray(portIds) ? portIds : []))
     )
+
     const unconnectedPorts = circuit
       .filter(
         ({ type, source_port_id: sourcePortId }) =>
@@ -184,12 +192,14 @@ describe("minimal scoring prototype baseline", () => {
 
     const circuit = renderPrototype()
     const connector = circuit.find(({ type, name }) => type === "source_component" && name === "J_FAVERO_DATA_1")
+
     const connectorPorts = circuit
       .filter(
         ({ type, source_component_id: sourceComponentId }) =>
           type === "source_port" && sourceComponentId === connector?.source_component_id
       )
       .map(({ name, pin_number: pinNumber }) => ({ name, pinNumber }))
+
     expect(connectorPorts).toEqual([
       { name: "OUTER_A", pinNumber: 2 },
       { name: "DATA_A", pinNumber: 3 },
@@ -200,12 +210,15 @@ describe("minimal scoring prototype baseline", () => {
     const sourceNets = new Map(
       circuit.filter(({ type }) => type === "source_net").map(({ source_net_id: id, name }) => [id, name])
     )
+
     const sourcePorts = circuit.filter(({ type }) => type === "source_port")
     const sourceTraces = circuit.filter(({ type }) => type === "source_trace")
+
     for (const index of [1, 2]) {
       const channelConnector = circuit.find(
         ({ type, name }) => type === "source_component" && name === `J_FAVERO_DATA_${index}`
       )
+
       const channelPortIds = new Set(
         sourcePorts
           .filter(
@@ -213,6 +226,7 @@ describe("minimal scoring prototype baseline", () => {
           )
           .map(({ source_port_id: sourcePortId }) => sourcePortId)
       )
+
       const connectorTraceNets = sourceTraces
         .filter(
           ({ connected_source_port_ids: portIds }) =>
@@ -240,6 +254,7 @@ describe("minimal scoring prototype baseline", () => {
     expect(sourceComponents.find(({ name }) => name === "U_V5_REGULATOR")).toMatchObject({
       manufacturer_part_number: "D36V50F5"
     })
+
     const pdMountingHoles = circuit.filter(
       ({ type, pcb_component_id: pcbComponentId }) =>
         type === "pcb_hole" &&
@@ -253,16 +268,19 @@ describe("minimal scoring prototype baseline", () => {
             )
         )
     )
+
     expect(pdMountingHoles).toHaveLength(2)
 
     const pdSource = sourceComponents.find(({ name }) => name === "U_USB_C_PD")
     const regulatorSource = sourceComponents.find(({ name }) => name === "U_V5_REGULATOR")
     const sourcePorts = circuit.filter(({ type }) => type === "source_port")
+
     const portId = (sourceComponentId: unknown, name: string) =>
       sourcePorts.find(
         ({ source_component_id: candidateSourceId, name: candidateName }) =>
           candidateSourceId === sourceComponentId && candidateName === name
       )?.source_port_id
+
     const pdVoutPortId = portId(pdSource?.source_component_id, "PD_VOUT")
     const pdGroundPortId = portId(pdSource?.source_component_id, "APP_GND")
     const regulatorVinPortId = portId(regulatorSource?.source_component_id, "VIN_1")
@@ -295,16 +313,19 @@ describe("minimal scoring prototype baseline", () => {
 
   it("applies the vendor STEP coordinate transforms used by the assembled board", () => {
     const circuit = renderPrototype()
+
     const sourceNames = new Map(
       circuit
         .filter(({ type }) => type === "source_component")
         .map(({ source_component_id: sourceComponentId, name }) => [sourceComponentId, name])
     )
+
     const cadByReference = new Map(
       circuit
         .filter(({ type }) => type === "cad_component")
         .map((component) => [sourceNames.get(component.source_component_id), component])
     )
+
     const pcbByReference = new Map(
       circuit
         .filter(({ type }) => type === "pcb_component")
@@ -404,11 +425,13 @@ describe("minimal scoring prototype baseline", () => {
       { x: 0.635, y: 1.27 },
       { x: 1.905, y: -1.27 }
     ]
+
     for (const [reference, connectorX] of [
       ["J_FAVERO_DATA_1", 40],
       ["J_FAVERO_DATA_2", 60]
     ] as const) {
       const pcbComponentId = pcbByReference.get(reference)?.pcb_component_id
+
       const contactHoles = circuit
         .filter(
           ({ type, pcb_component_id: holePcbComponentId }) =>
@@ -416,6 +439,7 @@ describe("minimal scoring prototype baseline", () => {
         )
         .map(({ x, y, hole_diameter: holeDiameter }) => ({ x, y, holeDiameter }))
         .toSorted((left, right) => Number(left.x) - Number(right.x) || Number(left.y) - Number(right.y))
+
       const stepTailCenters = retainedStepContactTailOffsets
         .map(({ x, y }) => ({ x: connectorX + x, y: -31.8 + y, holeDiameter: 0.9 }))
         .toSorted((left, right) => left.x - right.x || left.y - right.y)
@@ -450,9 +474,11 @@ describe("minimal scoring prototype baseline", () => {
     expect(scoringConductorChannels.map(({ resistanceOhms }) => resistanceOhms)).toEqual([
       33, 470, 470, 33, 470, 470, 470
     ])
+
     const references = renderPrototype()
       .filter(({ type }) => type === "source_component")
       .map(({ name }) => name)
+
     expect(references.filter((reference) => typeof reference === "string" && reference.includes("_SENSE"))).toEqual([])
   })
 

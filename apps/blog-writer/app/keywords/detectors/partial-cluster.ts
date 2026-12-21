@@ -27,6 +27,7 @@ export const partialCluster: Detector = {
       .filter((cluster) => cluster.ourHeadPosition === null || cluster.ourHeadPosition > PAGE_THREE_END)
       .filter((cluster) => {
         const held = cluster.keywordDemand[cluster.ourBestKeyword ?? ""] ?? 0
+
         return cluster.headDemand >= Math.max(1, held * HEAD_DEMAND_MULTIPLE)
       })
       .map((cluster) =>

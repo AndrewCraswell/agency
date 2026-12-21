@@ -130,7 +130,9 @@ function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
     if (typeof key !== "string") {
       return false
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     return descriptor !== undefined && "value" in descriptor && descriptor.enumerable
   })
 }
@@ -171,6 +173,7 @@ function parseControllerIdentity(value: unknown): ControllerIdentity {
   ) {
     throw new TypeError("Controllers must declare a supported kind")
   }
+
   if (value.permission !== "referee" && value.permission !== "supervisor") {
     throw new TypeError("Controllers must declare referee or supervisor permission")
   }
@@ -199,7 +202,9 @@ export function parseAuthorityRequest(value: unknown): AuthorityRequest {
   if (!isStrictPlainRecord(value)) {
     throw new TypeError("Authority requests must be plain objects with a supported type")
   }
+
   const type = value.type
+
   if (typeof type !== "string") {
     throw new TypeError("Authority requests must be plain objects with a supported type")
   }
@@ -209,45 +214,60 @@ export function parseAuthorityRequest(value: unknown): AuthorityRequest {
       if (!hasExactlyKeys(value, ["controller", "expectedAuthorityRevision", "requestId", "type"])) {
         throw new TypeError("Bout workflow requests have an invalid shape")
       }
+
       const request = parseCommonRequest(value, type)
+
       return { ...request, type: "bout-workflow-command" }
     }
+
     case "snapshot-load-request": {
       if (!hasExactlyKeys(value, ["controller", "expectedAuthorityRevision", "requestId", "type"])) {
         throw new TypeError("Snapshot-load requests have an invalid shape")
       }
+
       const request = parseCommonRequest(value, type)
+
       return { ...request, type: "snapshot-load-request" }
     }
+
     case "scoring-rearm-request": {
       if (!hasExactlyKeys(value, ["controller", "expectedAuthorityRevision", "requestId", "type"])) {
         throw new TypeError("Scoring-rearm requests have an invalid shape")
       }
+
       const request = parseCommonRequest(value, type)
+
       return { ...request, type: "scoring-rearm-request" }
     }
+
     case "scoring-reset-request":
     case "weapon-change-request":
     case "bout-reset-request": {
       if (!hasExactlyKeys(value, ["controller", "expectedAuthorityRevision", "requestId", "type"])) {
         throw new TypeError("Supervisor scoring-transition requests have an invalid shape")
       }
+
       const request = parseCommonRequest(value, type)
+
       return { ...request, type }
     }
+
     case "authority-transfer-request": {
       if (
         !hasExactlyKeys(value, ["controller", "expectedAuthorityRevision", "requestId", "targetController", "type"])
       ) {
         throw new TypeError("Authority-transfer requests have an invalid shape")
       }
+
       const request = parseCommonRequest(value, type)
+
       return {
         ...request,
         targetController: parseControllerIdentity(value.targetController),
         type: "authority-transfer-request"
       }
     }
+
     default:
       throw new TypeError("Authority requests must declare a supported type")
   }
@@ -280,9 +300,11 @@ export function parseScoringCoreAuthorityResponse(value: unknown): ScoringCoreAu
   if (!isStrictPlainRecord(value) || !hasExactlyKeys(value, ["authority", "requestId", "result"])) {
     throw new TypeError("Scoring-core authority responses have an invalid shape")
   }
+
   if (value.authority !== "stm32-scoring" || (value.result !== "accepted" && value.result !== "rejected")) {
     throw new TypeError("Scoring-core authority responses must identify a supported authority and result")
   }
+
   assertIdentifier(value.requestId, "Request id")
 
   return { authority: "stm32-scoring", requestId: value.requestId, result: value.result }
@@ -308,9 +330,11 @@ function assertPositiveBound(value: unknown, fallback: number, description: stri
   if (value === undefined) {
     return fallback
   }
+
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > fallback) {
     throw new TypeError(`${description} must be a positive safe integer within the supported bound`)
   }
+
   return value
 }
 
@@ -336,16 +360,19 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
 
   const activeController = options.activeController === null ? null : parseControllerIdentity(options.activeController)
   assertRevision(options.authorityRevision)
+
   const maxPending = assertPositiveBound(
     options.maxPendingScoringCoreRequests,
     MAX_PENDING_SCORING_CORE_REQUESTS,
     "Maximum pending scoring-core requests"
   )
+
   const maxRemembered = assertPositiveBound(
     options.maxRememberedRequestIds,
     MAX_REMEMBERED_REQUEST_IDS,
     "Maximum remembered request ids"
   )
+
   let currentController = activeController
   let currentRevision = options.authorityRevision
   const pendingScoringCoreRequestIds: string[] = []
@@ -363,18 +390,23 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     if (rememberedRequestIds.has(request.requestId)) {
       return reject("duplicate-request", request.requestId)
     }
+
     if (currentController === null) {
       return reject("no-active-controller", request.requestId)
     }
+
     if (request.expectedAuthorityRevision !== currentRevision) {
       return reject("authority-revision-mismatch", request.requestId)
     }
+
     if (!sameController(request.controller, currentController)) {
       return reject("not-active-controller", request.requestId)
     }
+
     if (rememberedRequestIds.size === maxRemembered) {
       return reject("request-history-full", request.requestId)
     }
+
     return null
   }
 
@@ -384,6 +416,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
 
   function receive(rawRequest: unknown): AuthorityReceipt {
     let request: AuthorityRequest
+
     try {
       request = parseAuthorityRequest(rawRequest)
     } catch {
@@ -391,6 +424,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     }
 
     const invalid = validateActiveController(request)
+
     if (invalid !== null) {
       return invalid
     }
@@ -398,6 +432,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     if (request.type === "snapshot-load-request" && request.controller.kind === "paired-handheld") {
       return reject("controller-kind-not-permitted", request.requestId)
     }
+
     if (request.type === "snapshot-load-request" && request.controller.permission !== "supervisor") {
       return reject("controller-permission-not-permitted", request.requestId)
     }
@@ -413,15 +448,19 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
       if (request.controller.kind === "paired-handheld") {
         return reject("controller-kind-not-permitted", request.requestId)
       }
+
       if (request.controller.permission !== "supervisor") {
         return reject("controller-permission-not-permitted", request.requestId)
       }
+
       if (pendingScoringCoreRequestIds.length > 0) {
         return reject("pending-scoring-core-request", request.requestId)
       }
+
       if (sameController(request.controller, request.targetController)) {
         return reject("controller-kind-not-permitted", request.requestId)
       }
+
       if (currentRevision === Number.MAX_SAFE_INTEGER) {
         return reject("authority-revision-mismatch", request.requestId)
       }
@@ -429,6 +468,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
       remember(request.requestId)
       currentController = request.targetController
       currentRevision += 1
+
       return { disposition: "application-applied", requestId: request.requestId, state: state() }
     }
 
@@ -436,6 +476,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
       case "bout-workflow-command":
       case "snapshot-load-request":
         remember(request.requestId)
+
         return { disposition: "application-applied", requestId: request.requestId, state: state() }
       case "scoring-rearm-request":
       case "scoring-reset-request":
@@ -444,8 +485,10 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
         if (pendingScoringCoreRequestIds.length === maxPending) {
           return reject("scoring-core-request-capacity", request.requestId)
         }
+
         remember(request.requestId)
         pendingScoringCoreRequestIds.push(request.requestId)
+
         return { disposition: "scoring-core-pending", requestId: request.requestId, state: state() }
       /* v8 ignore start -- every AuthorityRequest variant is handled above. */
       default:
@@ -456,6 +499,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
 
   function receiveScoringCoreResponse(rawResponse: unknown): AuthorityReceipt {
     let response: ScoringCoreAuthorityResponse
+
     try {
       response = parseScoringCoreAuthorityResponse(rawResponse)
     } catch {
@@ -463,10 +507,13 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     }
 
     const pendingIndex = pendingScoringCoreRequestIds.indexOf(response.requestId)
+
     if (pendingIndex === -1) {
       return reject("unknown-scoring-core-request", response.requestId)
     }
+
     pendingScoringCoreRequestIds.splice(pendingIndex, 1)
+
     return {
       disposition: response.result === "accepted" ? "scoring-core-accepted" : "scoring-core-rejected",
       requestId: response.requestId,

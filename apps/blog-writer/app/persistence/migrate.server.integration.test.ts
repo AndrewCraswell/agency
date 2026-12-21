@@ -17,10 +17,13 @@ async function expectForeignKeyViolation(operation: Promise<unknown>, constraint
     () => new Error(`Expected ${constraint} to reject the operation`),
     (error: unknown) => error
   )
+
   expect(rejection).toBeInstanceOf(Error)
+
   if (!(rejection instanceof Error)) {
     throw rejection
   }
+
   expect(rejection.cause).toMatchObject({ code: "23503", constraint })
 }
 

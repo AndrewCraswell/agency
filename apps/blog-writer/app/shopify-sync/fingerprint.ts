@@ -45,9 +45,11 @@ export function compareFingerprints(live: StoreFingerprint, stored: StoreFingerp
   for (const resourceType of FINGERPRINTED_RESOURCE_TYPES) {
     const here = live[resourceType]
     const there = stored[resourceType]
+
     if (here.count !== null && there.count !== null && here.count !== there.count) {
       return "changed"
     }
+
     if (
       here.latestUpdate !== null &&
       there.latestUpdate !== null &&
@@ -56,5 +58,6 @@ export function compareFingerprints(live: StoreFingerprint, stored: StoreFingerp
       return "changed"
     }
   }
+
   return "current"
 }

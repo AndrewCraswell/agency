@@ -2,6 +2,7 @@
 import type { Weapon } from "./bout-state.js"
 
 export const REMOTE_CONTROL_SCHEMA_VERSION = 1
+
 export const REMOTE_COMMAND_KEYS = [
   "score.increment.left",
   "score.increment.right",
@@ -36,7 +37,9 @@ export const REMOTE_COMMAND_KEYS = [
   "priority.assign.supervisor",
   "score.clear.supervisor"
 ] as const
+
 export const REMOTE_PRESS_KINDS = ["direct", "modified", "held", "double"] as const
+
 /** `stm32-rejection` is a schema-v1 wire token for a scoring-core rejection. */
 export const REMOTE_COMMAND_REJECTION_REASONS = [
   "unauthenticated",
@@ -55,6 +58,7 @@ export const REMOTE_COMMAND_REJECTION_REASONS = [
   "owner-unavailable",
   "stm32-rejection"
 ] as const
+
 export const BOUT_STATE_EVENT_CAUSES = [
   "bout.snapshot.load",
   "score.increment",
@@ -85,25 +89,36 @@ export const BOUT_STATE_EVENT_CAUSES = [
 ] as const
 
 export type RemoteCommandKey = (typeof REMOTE_COMMAND_KEYS)[number]
+
 export type RemotePressKind = (typeof REMOTE_PRESS_KINDS)[number]
+
 export type RemoteCommandRejectionReason = (typeof REMOTE_COMMAND_REJECTION_REASONS)[number]
+
 export type BoutStateEventCause = (typeof BOUT_STATE_EVENT_CAUSES)[number]
+
 export type ControllerKind = "local-application" | "paired-handheld" | "tournament-controller"
+
 export type ControllerPermission = "referee" | "supervisor"
+
 type ControllerAuthorityBase<K extends ControllerKind, P extends ControllerPermission> = Readonly<{
   authorityRevision: number
   controllerId: string
   kind: K
   permission: P
 }>
+
 export type ControllerAuthority =
   | ControllerAuthorityBase<"paired-handheld", "referee">
   | ControllerAuthorityBase<"paired-handheld", "supervisor">
   | ControllerAuthorityBase<"local-application" | "tournament-controller", "referee">
   | ControllerAuthorityBase<"local-application" | "tournament-controller", "supervisor">
+
 type SupervisorAuthority = Extract<ControllerAuthority, Readonly<{ permission: "supervisor" }>>
+
 type HandheldAuthority = Extract<ControllerAuthority, Readonly<{ kind: "paired-handheld" }>>
+
 type NonHandheldAuthority = Exclude<ControllerAuthority, HandheldAuthority>
+
 export type SourceCommandIdentity = Readonly<{
   apparatusId: string
   commandId: string
@@ -111,23 +126,27 @@ export type SourceCommandIdentity = Readonly<{
   counter: number
   remoteId: string | null
 }>
+
 export type TimedWorkflowState = Readonly<{
   configuredDurationCentiseconds: number
   remainingDurationCentiseconds: number
   status: "running" | "stopped"
 }>
+
 export type PriorityEntropyReceiptCorrelation = Readonly<{
   bit: 0 | 1
   ownerId: string
   ownerRevision: string
   sampleId: string
 }>
+
 export type CompetitionFormatAuthority = Readonly<{
   ownerId: string
   registryDigest: string
   registryId: string
   registryRevision: string
 }>
+
 export type BoutWorkflowSnapshot = Readonly<{
   apparatusId: string
   authority: ControllerAuthority
@@ -160,13 +179,19 @@ export type BoutWorkflowSnapshot = Readonly<{
   timingConfigurationRevision: string
   weapon: Weapon
 }>
+
 export type EmptyRemoteCommandPayload = Readonly<Record<string, never>>
+
 type Source<A extends ControllerAuthority> = A extends HandheldAuthority
   ? Readonly<{ authority: A; remoteId: string }>
   : Readonly<{ authority: A; remoteId: null }>
+
 type CommandSource = Source<ControllerAuthority>
+
 type SupervisorSource = Source<SupervisorAuthority>
+
 type NonHandheldSupervisorSource = Source<Extract<NonHandheldAuthority, Readonly<{ permission: "supervisor" }>>>
+
 type Base<
   C extends RemoteCommandKey,
   P extends RemotePressKind,
@@ -182,6 +207,7 @@ type Base<
   schemaVersion: typeof REMOTE_CONTROL_SCHEMA_VERSION
 }> &
   S
+
 type DirectEmpty = Exclude<
   RemoteCommandKey,
   | "clock.configure"
@@ -201,6 +227,7 @@ type DirectEmpty = Exclude<
   | "device.sleep.request"
   | "clock.loadOneMinute"
 >
+
 /** Discriminated by command, press kind, and payload so mismatched constructions do not type-check. */
 export type RemoteCommand =
   | Base<DirectEmpty, "direct", EmptyRemoteCommandPayload>
@@ -228,6 +255,7 @@ export type RemoteCommand =
     >
   | Base<"priority.assign.supervisor", "direct", Readonly<{ side: "left" | "right" }>, NonHandheldSupervisorSource>
   | Base<"score.clear.supervisor", "direct", EmptyRemoteCommandPayload, NonHandheldSupervisorSource>
+
 export type BoutStateEvent =
   | Readonly<{
       cause: Exclude<BoutStateEventCause, "command.rejected">
@@ -254,6 +282,7 @@ export type BoutStateEvent =
     }>
 
 const ID_MAX = 96
+
 const SUPERVISOR_COMMANDS = new Set<RemoteCommandKey>([
   "bout.new",
   "bout.snapshot.load",
@@ -261,11 +290,13 @@ const SUPERVISOR_COMMANDS = new Set<RemoteCommandKey>([
   "priority.assign.supervisor",
   "score.clear.supervisor"
 ])
+
 const SCORING_CORE_CAUSES = new Set<BoutStateEventCause>([
   "weapon.request.result",
   "scoring.rearm.result",
   "bout.reset.result"
 ])
+
 const CAUSES = {
   "score.increment.left": ["score.increment"],
   "score.increment.right": ["score.increment"],
@@ -302,25 +333,35 @@ const CAUSES = {
 } as const satisfies Record<RemoteCommandKey, readonly Exclude<BoutStateEventCause, "command.rejected">[]>
 
 function record(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) return false
+  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+    return false
+  }
+
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
+
 function keys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
+
   return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
 }
+
 function oneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
   return typeof value === "string" && choices.some((choice) => choice === value)
 }
+
 function integer(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
+
 function id(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= ID_MAX && value === value.trim()
 }
+
 function authority(value: unknown): value is ControllerAuthority {
   return (
     record(value) &&
@@ -331,6 +372,7 @@ function authority(value: unknown): value is ControllerAuthority {
     oneOf(value.permission, ["referee", "supervisor"])
   )
 }
+
 function sourceIdentity(value: unknown): value is SourceCommandIdentity {
   return (
     record(value) &&
@@ -342,6 +384,7 @@ function sourceIdentity(value: unknown): value is SourceCommandIdentity {
     (value.remoteId === null || id(value.remoteId))
   )
 }
+
 function timed(value: unknown): value is TimedWorkflowState {
   return (
     record(value) &&
@@ -352,6 +395,7 @@ function timed(value: unknown): value is TimedWorkflowState {
     oneOf(value.status, ["running", "stopped"])
   )
 }
+
 function priorityEntropyReceipt(value: unknown): value is PriorityEntropyReceiptCorrelation {
   return (
     record(value) &&
@@ -362,6 +406,7 @@ function priorityEntropyReceipt(value: unknown): value is PriorityEntropyReceipt
     id(value.sampleId)
   )
 }
+
 function competitionFormatAuthority(value: unknown): value is CompetitionFormatAuthority {
   return (
     record(value) &&
@@ -372,6 +417,7 @@ function competitionFormatAuthority(value: unknown): value is CompetitionFormatA
     id(value.registryRevision)
   )
 }
+
 function side(value: unknown): boolean {
   return (
     record(value) &&
@@ -382,6 +428,7 @@ function side(value: unknown): boolean {
     typeof value.yellowCard === "boolean"
   )
 }
+
 /** Strictly validates a complete persisted bout-workflow snapshot. */
 export function isBoutWorkflowSnapshot(value: unknown): value is BoutWorkflowSnapshot {
   if (
@@ -421,8 +468,10 @@ export function isBoutWorkflowSnapshot(value: unknown): value is BoutWorkflowSna
     (value.stm32RecordId !== null && !id(value.stm32RecordId)) ||
     value.sourceCommandIdentity.apparatusId !== value.apparatusId ||
     (value.sourceCommandDisposition === "rejected" && value.stm32RecordId !== null)
-  )
+  ) {
     return false
+  }
+
   return (
     record(value.clock) &&
     keys(value.clock, ["configuredDurationCentiseconds", "mode", "remainingDurationCentiseconds", "status"]) &&
@@ -469,6 +518,7 @@ export function isBoutWorkflowSnapshot(value: unknown): value is BoutWorkflowSna
     )
   )
 }
+
 function permitted(command: RemoteCommandKey, controller: ControllerAuthority): boolean {
   return (
     (!SUPERVISOR_COMMANDS.has(command) || controller.permission === "supervisor") &&
@@ -481,9 +531,13 @@ function permitted(command: RemoteCommandKey, controller: ControllerAuthority): 
     )
   )
 }
+
 function payload(command: RemoteCommandKey, value: unknown): boolean {
-  if (!record(value)) return false
-  if (command === "clock.configure")
+  if (!record(value)) {
+    return false
+  }
+
+  if (command === "clock.configure") {
     return (
       keys(value, ["minutes", "seconds"]) &&
       integer(value.minutes) &&
@@ -491,14 +545,28 @@ function payload(command: RemoteCommandKey, value: unknown): boolean {
       integer(value.seconds) &&
       value.seconds <= 59
     )
-  if (command === "bout.snapshot.load") return keys(value, ["snapshot"]) && isBoutWorkflowSnapshot(value.snapshot)
-  if (command === "controller.authority.transfer")
+  }
+
+  if (command === "bout.snapshot.load") {
+    return keys(value, ["snapshot"]) && isBoutWorkflowSnapshot(value.snapshot)
+  }
+
+  if (command === "controller.authority.transfer") {
     return keys(value, ["nextAuthority"]) && authority(value.nextAuthority)
-  if (command === "priority.assign.supervisor") return keys(value, ["side"]) && oneOf(value.side, ["left", "right"])
+  }
+
+  if (command === "priority.assign.supervisor") {
+    return keys(value, ["side"]) && oneOf(value.side, ["left", "right"])
+  }
+
   return keys(value, [])
 }
+
 function press(command: RemoteCommandKey, value: unknown): value is RemotePressKind {
-  if (!oneOf(value, REMOTE_PRESS_KINDS)) return false
+  if (!oneOf(value, REMOTE_PRESS_KINDS)) {
+    return false
+  }
+
   if (
     [
       "passivityPenalty.award.left",
@@ -511,11 +579,17 @@ function press(command: RemoteCommandKey, value: unknown): value is RemotePressK
       "bout.new",
       "clock.configure"
     ].includes(command)
-  )
+  ) {
     return value === "modified"
-  if (command === "overtime.toggle" || command === "device.sleep.request") return value === "held"
+  }
+
+  if (command === "overtime.toggle" || command === "device.sleep.request") {
+    return value === "held"
+  }
+
   return command === "clock.loadOneMinute" ? value === "double" : value === "direct"
 }
+
 export function isRemoteCommand(value: unknown): value is RemoteCommand {
   return (
     record(value) &&
@@ -543,12 +617,18 @@ export function isRemoteCommand(value: unknown): value is RemoteCommand {
     payload(value.command, value.payload)
   )
 }
+
 export function parseRemoteCommand(value: unknown): RemoteCommand {
-  if (!isRemoteCommand(value)) throw new TypeError("Unsupported or invalid remote command")
+  if (!isRemoteCommand(value)) {
+    throw new TypeError("Unsupported or invalid remote command")
+  }
+
   return value
 }
+
 function matches(snapshotValue: BoutWorkflowSnapshot, command: RemoteCommand): boolean {
   const source = snapshotValue.sourceCommandIdentity
+
   return (
     source.apparatusId === command.apparatusId &&
     source.commandId === command.commandId &&
@@ -557,6 +637,7 @@ function matches(snapshotValue: BoutWorkflowSnapshot, command: RemoteCommand): b
     source.remoteId === command.remoteId
   )
 }
+
 export function isBoutStateEvent(value: unknown): value is BoutStateEvent {
   if (
     !record(value) ||
@@ -575,9 +656,11 @@ export function isBoutStateEvent(value: unknown): value is BoutStateEvent {
     !id(value.eventId) ||
     !integer(value.eventRevision) ||
     !isRemoteCommand(value.sourceCommand)
-  )
+  ) {
     return false
-  if (value.disposition === "accepted")
+  }
+
+  if (value.disposition === "accepted") {
     return (
       oneOf(value.cause, BOUT_STATE_EVENT_CAUSES) &&
       value.cause !== "command.rejected" &&
@@ -592,6 +675,8 @@ export function isBoutStateEvent(value: unknown): value is BoutStateEvent {
       (value.stm32RecordId === null || id(value.stm32RecordId)) &&
       (!SCORING_CORE_CAUSES.has(value.cause) || value.stm32RecordId !== null)
     )
+  }
+
   return (
     value.disposition === "rejected" &&
     value.cause === "command.rejected" &&
@@ -600,12 +685,20 @@ export function isBoutStateEvent(value: unknown): value is BoutStateEvent {
     value.stm32RecordId === null
   )
 }
+
 /** Rejects incomplete or incompatible persisted snapshot shapes before a load can begin. */
 export function parseBoutWorkflowSnapshot(value: unknown): BoutWorkflowSnapshot {
-  if (!isBoutWorkflowSnapshot(value)) throw new TypeError("Unsupported or invalid bout workflow snapshot")
+  if (!isBoutWorkflowSnapshot(value)) {
+    throw new TypeError("Unsupported or invalid bout workflow snapshot")
+  }
+
   return value
 }
+
 export function parseBoutStateEvent(value: unknown): BoutStateEvent {
-  if (!isBoutStateEvent(value)) throw new TypeError("Unsupported or invalid bout state event")
+  if (!isBoutStateEvent(value)) {
+    throw new TypeError("Unsupported or invalid bout state event")
+  }
+
   return value
 }

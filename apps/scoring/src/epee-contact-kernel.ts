@@ -86,6 +86,7 @@ function advanceSide<Candidate, Decision>(
   }
 
   const hit = { qualifiedAtUs: atUs, side, startedAtUs: state.candidateSinceUs }
+
   return {
     contact: { candidateSinceUs: null, isRegistered: true },
     decision: null,
@@ -133,6 +134,7 @@ export function advanceEpeeLifecycle<Candidate, Decision>(
 
   const leftAdvance = advanceSide("left", state.left, input.classifyLeft(), input.atUs, input.contactMinimumUs)
   const rightAdvance = advanceSide("right", state.right, input.classifyRight(), input.atUs, input.contactMinimumUs)
+
   const newHits = [leftAdvance.qualified, rightAdvance.qualified]
     .filter((hit): hit is { candidate: Candidate; hit: EpeeKernelHit } => hit !== null)
     .sort(compareHits)
@@ -159,6 +161,7 @@ export function advanceEpeeLifecycle<Candidate, Decision>(
     firstHitAtUs !== null &&
     (isPendingInsideLockout(leftAdvance.contact, firstHitAtUs, input.doubleHitWindowUs) ||
       isPendingInsideLockout(rightAdvance.contact, firstHitAtUs, input.doubleHitWindowUs))
+
   const isLocked = firstHitAtUs !== null && input.atUs - firstHitAtUs > input.doubleHitWindowUs && !hasPendingHit
 
   return {

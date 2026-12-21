@@ -816,7 +816,10 @@ export const GOLDEN_INVALID_STATE_VALUES = [
 
 function freezeDeep<const Value>(value: Value): Value {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    for (const nested of Object.values(value)) freezeDeep(nested)
+    for (const nested of Object.values(value)) {
+      freezeDeep(nested)
+    }
+
     Object.freeze(value)
   }
 
@@ -842,7 +845,11 @@ export const REMOTE_CONTROL_GOLDEN_FIXTURES = freezeDeep({
 } as const)
 
 freezeDeep(GOLDEN_REMOTE_COMMANDS)
+
 freezeDeep(GOLDEN_APPLIED_EVENTS)
+
 freezeDeep(GOLDEN_REJECTED_EVENTS)
+
 freezeDeep(GOLDEN_EMPTY_STATE_VALUES)
+
 freezeDeep(GOLDEN_INVALID_STATE_VALUES)

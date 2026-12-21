@@ -24,6 +24,7 @@ const RequestSchema = z.object({
  */
 function isAuthorized(request: Request) {
   const expected = process.env.INTERNAL_TASK_TOKEN
+
   // An unset secret refuses everyone rather than admitting everyone. A deployment that forgets to configure this
   // should lose its scheduled sync, not open the endpoint to the internet.
   if (expected === undefined || expected.length === 0) {
@@ -31,15 +32,18 @@ function isAuthorized(request: Request) {
   }
 
   const offered = request.headers.get("Authorization")?.replace(/^Bearer /, "")
+
   if (offered === undefined || offered === null) {
     return false
   }
 
   const offeredBytes = Buffer.from(offered)
   const expectedBytes = Buffer.from(expected)
+
   if (offeredBytes.length !== expectedBytes.length) {
     return false
   }
+
   return timingSafeEqual(offeredBytes, expectedBytes)
 }
 
@@ -60,15 +64,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (request.method !== "POST") {
     return new Response(null, { status: 405 })
   }
+
   if (!isAuthorized(request)) {
     // Deliberately says nothing about which part was wrong.
     return new Response(null, { status: 401 })
   }
 
   const parsed = RequestSchema.safeParse(await request.json().catch(() => null))
+
   if (!parsed.success) {
     return data({ message: "Expected a shop_domain" }, { status: 400 })
   }
+
   const shopDomain = parsed.data.shop_domain
 
   // Asked for before anything is written, so a shop the app was never installed on leaves no trace behind. A store

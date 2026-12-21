@@ -13,6 +13,7 @@ export const IR_PROTOCOL_VERSION = 1 as const
 export const IR_AEAD_SUITE = "AES-256-GCM-96N-128T" as const
 export const IR_AEAD_TAG_BYTES = 16
 export const IR_COMMAND_CIPHERTEXT_MAX_BYTES = 64
+
 /** Aligns command-id replay retention with the workflow reducer's 4,096-ID ledger. */
 export const IR_COMMAND_ID_CAPACITY = 4_096
 export const IR_INGRESS_QUEUE_CAPACITY = 4
@@ -20,6 +21,7 @@ export const IR_PER_REMOTE_IDENTITY_RATE_LIMIT_PER_SECOND = 24
 export const IR_GLOBAL_RATE_LIMIT_PER_SECOND = 64
 export const IR_SECURITY_REVIEW_STATUS = "DENY-independent-security-review" as const
 export const IR_REPLAY_TRANSITION_AUTHORITY = "non-authoritative" as const
+
 /** A replay calculation never establishes AES-GCM authentication. */
 export const IR_REPLAY_AUTHENTICATION_STATUS = "not-proved-by-this-contract" as const
 export const IR_WIRE_MAGIC_HEX = "4952" as const
@@ -43,6 +45,7 @@ export const IR_WIRE_LAYOUT_BYTES = Object.freeze({
   tag: IR_AEAD_TAG_BYTES,
   pressKind: 1
 })
+
 export const IR_MAX_WIRE_FRAME_BYTES = 150
 
 /** Public NIST SP 800-38D AES-256-GCM test inputs; never product credentials. */
@@ -163,26 +166,42 @@ const MAX_COUNTER = "00000000ffffffff"
 const RATE_WINDOW_US = 1_000_000
 
 function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) return false
+  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+    return false
+  }
+
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
 
 function isStrictDenseArray(value: unknown): value is readonly unknown[] {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) {
+    return false
+  }
+
   const ownKeys = Reflect.ownKeys(value)
-  if (ownKeys.length !== value.length + 1 || !ownKeys.includes("length")) return false
+
+  if (ownKeys.length !== value.length + 1 || !ownKeys.includes("length")) {
+    return false
+  }
+
   for (let index = 0; index < value.length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, `${index}`)
-    if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) return false
+
+    if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
+      return false
+    }
   }
+
   return true
 }
 
 function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
+
   return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
 }
 
@@ -227,6 +246,7 @@ function isNonnegativeSafeInteger(value: unknown): value is number {
 function compareCounters(left: string, right: string): number {
   const leftValue = BigInt(`0x${left}`)
   const rightValue = BigInt(`0x${right}`)
+
   return leftValue === rightValue ? 0 : leftValue < rightValue ? -1 : 1
 }
 
@@ -266,14 +286,17 @@ export function deriveIrAeadNonce(keyEpoch: unknown, counter: unknown): string {
   if (!isEpoch(keyEpoch) || !isCounter(counter, false)) {
     throw new TypeError("IR nonce requires a nonzero supported epoch and counter")
   }
+
   return `${keyEpoch.toString(16).padStart(8, "0")}${counter}`
 }
 
 function hexToBytes(value: string): Uint8Array {
   const bytes = new Uint8Array(value.length / 2)
+
   for (let index = 0; index < bytes.length; index += 1) {
     bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16)
   }
+
   return bytes
 }
 
@@ -325,6 +348,7 @@ export function serializeIrCanonicalAad(value: unknown): Uint8Array {
   header.set(hexToBytes(envelope.commandId), 52)
   header[68] = pressKindCode(envelope.pressKind)
   header[69] = envelope.ciphertext.length / 2
+
   return header
 }
 
@@ -338,6 +362,7 @@ export function serializeIrSecureFrame(value: unknown): Uint8Array {
   frame.set(header, 0)
   frame.set(ciphertext, header.length)
   frame.set(tag, header.length + ciphertext.length)
+
   return frame
 }
 
@@ -346,9 +371,11 @@ export function parseIrSecureFrame(value: unknown): IrSecureEnvelope {
   if (!(value instanceof Uint8Array) || Object.getPrototypeOf(value) !== Uint8Array.prototype) {
     throw new TypeError("IR wire frame must be a plain Uint8Array")
   }
+
   if (value.length < IR_WIRE_HEADER_BYTES + 1 + IR_AEAD_TAG_BYTES || value.length > IR_MAX_WIRE_FRAME_BYTES) {
     throw new TypeError("IR wire frame has an invalid length")
   }
+
   if (
     bytesToHex(value.subarray(0, 2)) !== IR_WIRE_MAGIC_HEX ||
     bytesToHex(value.subarray(2, 6)) !== IR_WIRE_PRODUCT_PROTOCOL_HEX ||
@@ -357,7 +384,9 @@ export function parseIrSecureFrame(value: unknown): IrSecureEnvelope {
   ) {
     throw new TypeError("IR wire frame has an unsupported marker, protocol, or suite")
   }
+
   const ciphertextLength = value[69]
+
   if (
     ciphertextLength === undefined ||
     ciphertextLength < 1 ||
@@ -366,7 +395,9 @@ export function parseIrSecureFrame(value: unknown): IrSecureEnvelope {
   ) {
     throw new TypeError("IR wire frame has an inconsistent ciphertext length")
   }
+
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
+
   return parseIrSecureEnvelope({
     apparatusIdentity: bytesToHex(value.subarray(8, 24)),
     ciphertext: bytesToHex(value.subarray(IR_WIRE_HEADER_BYTES, IR_WIRE_HEADER_BYTES + ciphertextLength)),
@@ -423,6 +454,7 @@ function parseIrMetadata(value: unknown, expectedKeys: readonly string[], errorM
   ) {
     throw new TypeError(errorMessage)
   }
+
   return Object.freeze({
     apparatusIdentity: value.apparatusIdentity,
     commandId: value.commandId,
@@ -442,6 +474,7 @@ export function parseIrSecureEnvelope(value: unknown): IrSecureEnvelope {
     IR_SECURE_ENVELOPE_KEYS,
     "IR secure envelope has an invalid or unsupported shape"
   )
+
   if (
     !isStrictPlainRecord(value) ||
     !isBoundedCiphertext(value.ciphertext) ||
@@ -450,6 +483,7 @@ export function parseIrSecureEnvelope(value: unknown): IrSecureEnvelope {
   ) {
     throw new TypeError("IR secure envelope has an invalid or unsupported shape")
   }
+
   return Object.freeze({
     apparatusIdentity: metadata.apparatusIdentity,
     ciphertext: value.ciphertext,
@@ -527,15 +561,23 @@ function isIrReplayState(value: unknown): value is IrReplayState {
   ) {
     return false
   }
-  if (value.remembered.length === 0) return value.highWatermark === ZERO_COUNTER
+
+  if (value.remembered.length === 0) {
+    return value.highWatermark === ZERO_COUNTER
+  }
 
   const commandIds = new Set<string>()
   let previousCounter = ZERO_COUNTER
+
   for (const entry of value.remembered) {
-    if (!isIrReplayEntry(entry, previousCounter, value.highWatermark) || commandIds.has(entry.commandId)) return false
+    if (!isIrReplayEntry(entry, previousCounter, value.highWatermark) || commandIds.has(entry.commandId)) {
+      return false
+    }
+
     commandIds.add(entry.commandId)
     previousCounter = entry.counter
   }
+
   return previousCounter === value.highWatermark
 }
 
@@ -555,7 +597,10 @@ function rejected(
 
 /** Creates an empty, pair-bound durable replay baseline; counter zero is never transmitted. */
 export function createIrReplayState(pairing: unknown): IrReplayState {
-  if (!isIrPairingRecord(pairing)) throw new TypeError("IR replay state requires a valid pairing identity")
+  if (!isIrPairingRecord(pairing)) {
+    throw new TypeError("IR replay state requires a valid pairing identity")
+  }
+
   return freezeReplayState(pairing, ZERO_COUNTER, [])
 }
 
@@ -568,7 +613,10 @@ export function calculateIrReplayTransition(
   replayState: unknown,
   candidateMetadata: unknown
 ): IrReplayTransitionReceipt {
-  if (!isIrReplayState(replayState)) return rejected("state-unavailable", null)
+  if (!isIrReplayState(replayState)) {
+    return rejected("state-unavailable", null)
+  }
+
   const currentState = freezeReplayState(
     {
       apparatusIdentity: replayState.apparatusIdentity,
@@ -579,27 +627,44 @@ export function calculateIrReplayTransition(
     replayState.highWatermark,
     replayState.remembered
   )
-  if (!isIrPairingRecord(pairing)) return rejected("malformed-frame", currentState)
-  if (!replayStateMatchesPairing(currentState, pairing)) return rejected("state-binding-mismatch", currentState)
+
+  if (!isIrPairingRecord(pairing)) {
+    return rejected("malformed-frame", currentState)
+  }
+
+  if (!replayStateMatchesPairing(currentState, pairing)) {
+    return rejected("state-binding-mismatch", currentState)
+  }
+
   let candidate: IrReplayCandidate
+
   try {
     candidate = parseIrReplayCandidate(candidateMetadata)
   } catch {
     return rejected("malformed-frame", currentState)
   }
-  if (pairing.status === "revoked") return rejected("revoked-pairing", currentState)
+
+  if (pairing.status === "revoked") {
+    return rejected("revoked-pairing", currentState)
+  }
+
   if (
     candidate.apparatusIdentity !== pairing.apparatusIdentity ||
     candidate.remoteIdentity !== pairing.remoteIdentity
   ) {
     return rejected("wrong-pairing", currentState)
   }
-  if (candidate.keyEpoch !== pairing.keyEpoch) return rejected("wrong-key-epoch", currentState)
+
+  if (candidate.keyEpoch !== pairing.keyEpoch) {
+    return rejected("wrong-key-epoch", currentState)
+  }
 
   const previousCommand = currentState.remembered.find((entry) => entry.commandId === candidate.commandId)
+
   if (previousCommand !== undefined && previousCommand.counter !== candidate.counter) {
     return rejected("command-id-reused", currentState)
   }
+
   if (compareCounters(candidate.counter, currentState.highWatermark) <= 0) {
     if (previousCommand?.counter === candidate.counter) {
       return {
@@ -611,11 +676,14 @@ export function calculateIrReplayTransition(
         replayState: currentState
       }
     }
+
     return rejected("replayed", currentState)
   }
+
   if (currentState.remembered.length === IR_COMMAND_ID_CAPACITY) {
     return rejected("command-id-capacity-exhausted", currentState)
   }
+
   return {
     authentication: IR_REPLAY_AUTHENTICATION_STATUS,
     authority: IR_REPLAY_TRANSITION_AUTHORITY,
@@ -652,13 +720,19 @@ function isIrIngressThrottleState(value: unknown): value is IrIngressThrottleSta
   ) {
     return false
   }
+
   const identities = new Set<string>()
   let counted = 0
+
   for (const entry of value.remoteWindowCounts) {
-    if (!isRemoteWindowCount(entry) || entry.count === 0 || identities.has(entry.remoteIdentity)) return false
+    if (!isRemoteWindowCount(entry) || entry.count === 0 || identities.has(entry.remoteIdentity)) {
+      return false
+    }
+
     identities.add(entry.remoteIdentity)
     counted += entry.count
   }
+
   return counted === value.globalWindowCount
 }
 
@@ -667,6 +741,7 @@ export function createIrIngressThrottleState(windowStartedAtUs: unknown): IrIngr
   if (!isNonnegativeSafeInteger(windowStartedAtUs)) {
     throw new TypeError("IR ingress state requires a nonnegative monotonic microsecond clock")
   }
+
   return freezeThrottleState(0, 0, [], windowStartedAtUs)
 }
 
@@ -683,34 +758,52 @@ export function admitIrIngress(
   remoteIdentity: unknown,
   observedAtUs: unknown
 ): IrIngressAdmission {
-  if (!isIrIngressThrottleState(throttleState)) return rejectIngress("invalid-ingress", null)
+  if (!isIrIngressThrottleState(throttleState)) {
+    return rejectIngress("invalid-ingress", null)
+  }
+
   const currentThrottleState = freezeThrottleState(
     throttleState.globalWindowCount,
     throttleState.queuedFrameCount,
     throttleState.remoteWindowCounts,
     throttleState.windowStartedAtUs
   )
+
   if (!isIdentity(remoteIdentity) || !isNonnegativeSafeInteger(observedAtUs)) {
     return rejectIngress("invalid-ingress", currentThrottleState)
   }
+
   if (observedAtUs < currentThrottleState.windowStartedAtUs) {
     return rejectIngress("clock-regression", currentThrottleState)
   }
+
   const withinWindow = observedAtUs - currentThrottleState.windowStartedAtUs < RATE_WINDOW_US
+
   const base = withinWindow
     ? currentThrottleState
     : freezeThrottleState(0, currentThrottleState.queuedFrameCount, [], observedAtUs)
-  if (base.queuedFrameCount === IR_INGRESS_QUEUE_CAPACITY) return rejectIngress("queue-capacity-exhausted", base)
-  if (base.globalWindowCount === IR_GLOBAL_RATE_LIMIT_PER_SECOND) return rejectIngress("rate-limited", base)
+
+  if (base.queuedFrameCount === IR_INGRESS_QUEUE_CAPACITY) {
+    return rejectIngress("queue-capacity-exhausted", base)
+  }
+
+  if (base.globalWindowCount === IR_GLOBAL_RATE_LIMIT_PER_SECOND) {
+    return rejectIngress("rate-limited", base)
+  }
 
   const current = base.remoteWindowCounts.find((entry) => entry.remoteIdentity === remoteIdentity)
-  if (current?.count === IR_PER_REMOTE_IDENTITY_RATE_LIMIT_PER_SECOND) return rejectIngress("rate-limited", base)
+
+  if (current?.count === IR_PER_REMOTE_IDENTITY_RATE_LIMIT_PER_SECOND) {
+    return rejectIngress("rate-limited", base)
+  }
+
   const remoteWindowCounts =
     current === undefined
       ? [...base.remoteWindowCounts, { count: 1, remoteIdentity }]
       : base.remoteWindowCounts.map((entry) =>
           entry.remoteIdentity === remoteIdentity ? { ...entry, count: entry.count + 1 } : entry
         )
+
   return {
     disposition: "admitted",
     reason: null,
@@ -728,12 +821,14 @@ export function releaseIrIngressSlot(throttleState: unknown): IrIngressAdmission
   if (!isIrIngressThrottleState(throttleState) || throttleState.queuedFrameCount === 0) {
     return rejectIngress("invalid-ingress", null)
   }
+
   const currentThrottleState = freezeThrottleState(
     throttleState.globalWindowCount,
     throttleState.queuedFrameCount,
     throttleState.remoteWindowCounts,
     throttleState.windowStartedAtUs
   )
+
   return {
     disposition: "released",
     reason: null,

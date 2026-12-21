@@ -70,6 +70,7 @@ function assertSafeNonnegativeInteger(value: unknown, description: string): asse
 
 function assertUint32(value: unknown, description: string): asserts value is number {
   assertSafeNonnegativeInteger(value, description)
+
   if (value > MAX_UINT32) {
     throw new RangeError(`${description} must be from 0 through ${MAX_UINT32}`)
   }
@@ -81,6 +82,7 @@ function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
   }
 
   const allowedKeys = ["decodeDecisionRecordPayload", "expectedSequence", "maxRecords"]
+
   if (Reflect.ownKeys(value).some((key) => typeof key !== "string" || !allowedKeys.includes(key))) {
     throw new TypeError("Virtual ESP32 options have unrecognized fields")
   }
@@ -95,6 +97,7 @@ function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
 
   if (value.maxRecords !== undefined) {
     assertSafeNonnegativeInteger(value.maxRecords, "Virtual ESP32 maxRecords")
+
     if (value.maxRecords === 0 || value.maxRecords > MAX_VIRTUAL_ESP32_MAX_RECORDS) {
       throw new RangeError(`Virtual ESP32 maxRecords must be from 1 through ${MAX_VIRTUAL_ESP32_MAX_RECORDS}`)
     }
@@ -116,11 +119,14 @@ function assertPlainDataObject(value: unknown, description: string): asserts val
   }
 
   const actualKeys = Reflect.ownKeys(value)
+
   for (const key of actualKeys) {
     if (typeof key !== "string") {
       throw new TypeError(`${description} must use string data fields`)
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
       throw new TypeError(`${description} must use enumerable data fields`)
     }
@@ -134,6 +140,7 @@ function assertExactDataObject(
 ): asserts value is Record<string, unknown> {
   assertPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(value)
+
   if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
@@ -145,12 +152,14 @@ function assertCanonicalDataArray(value: unknown, description: string): asserts 
   }
 
   const keys = Reflect.ownKeys(value)
+
   if (keys.length !== value.length + 1 || !keys.includes("length")) {
     throw new TypeError(`${description} must use canonical data indices only`)
   }
 
   for (let index = 0; index < value.length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
     /* v8 ignore next -- the canonical own-key check above makes this impossible for an ordinary array. */
     if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
       throw new TypeError(`${description} must use canonical data indices only`)
@@ -158,11 +167,11 @@ function assertCanonicalDataArray(value: unknown, description: string): asserts 
   }
 }
 
-function assertExactSignalShape(value: unknown): void {
+function assertSignalFields(value: unknown): void {
   assertExactDataObject(value, ["audible", "latched", "visual"], "Decision record signal")
 }
 
-function assertExactRawCaptureReferenceShape(value: unknown): void {
+function assertRawCaptureReferenceFields(value: unknown): void {
   assertExactDataObject(
     value,
     [
@@ -180,9 +189,10 @@ function assertExactRawCaptureReferenceShape(value: unknown): void {
   )
 }
 
-function assertExactOutcomeShape(value: unknown): void {
+function assertOutcomeFields(value: unknown): void {
   assertPlainDataObject(value, "Decision record outcome")
   const disposition = value.disposition
+
   switch (disposition) {
     case "qualified-hit":
       assertExactDataObject(
@@ -244,6 +254,7 @@ function assertExactOutcomeShape(value: unknown): void {
           "Uncertainty decision record outcome"
         )
       }
+
       break
     case "calibration":
       assertExactDataObject(
@@ -255,11 +266,12 @@ function assertExactOutcomeShape(value: unknown): void {
     default:
       throw new TypeError("Decision record outcome has an unrecognized disposition")
   }
-  assertExactSignalShape(value.signal)
+
+  assertSignalFields(value.signal)
 }
 
 /** Rejects non-v1 fields before a decoder result can cross into ESP32 storage. */
-function assertExactDecisionRecordShape(value: unknown): void {
+function assertDecisionRecordFields(value: unknown): void {
   assertExactDataObject(
     value,
     ["captureWindow", "decisionAtUs", "outcome", "provenance", "rawCaptureRefs", "recordId", "schemaVersion"],
@@ -288,10 +300,12 @@ function assertExactDecisionRecordShape(value: unknown): void {
     "Decision record firmware provenance"
   )
   assertCanonicalDataArray(value.rawCaptureRefs, "Decision record raw capture references")
+
   for (const rawCaptureReference of value.rawCaptureRefs) {
-    assertExactRawCaptureReferenceShape(rawCaptureReference)
+    assertRawCaptureReferenceFields(rawCaptureReference)
   }
-  assertExactOutcomeShape(value.outcome)
+
+  assertOutcomeFields(value.outcome)
 }
 
 type CloneContext = {
@@ -309,6 +323,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     if (!Number.isFinite(value)) {
       throw new TypeError("Authoritative decision records cannot contain non-finite numbers")
     }
+
     return value
   }
 
@@ -318,6 +333,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
         `Authoritative decision record strings cannot exceed ${MAX_RECORD_CLONE_STRING_LENGTH} characters`
       )
     }
+
     return value
   }
 
@@ -330,6 +346,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
   }
 
   context.seen.add(value)
+
   try {
     if (Array.isArray(value)) {
       if (value.length > MAX_RECORD_CLONE_ENTRIES - context.entries) {
@@ -337,19 +354,24 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
       }
 
       const keys = Reflect.ownKeys(value)
+
       if (keys.length !== value.length + 1 || !keys.includes("length")) {
         throw new TypeError("Authoritative decision record arrays must use canonical data indices only")
       }
 
       const cloned: unknown[] = []
+
       for (let index = 0; index < value.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
         if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
           throw new TypeError("Authoritative decision record arrays must use canonical data indices only")
         }
+
         context.entries += 1
         cloned.push(cloneRecordValue(descriptor.value, context, depth + 1))
       }
+
       return Object.freeze(cloned)
     }
 
@@ -358,6 +380,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     }
 
     const keys = Reflect.ownKeys(value)
+
     if (
       keys.length > MAX_RECORD_CLONE_ENTRIES - context.entries ||
       keys.some((key) => typeof key !== "string" || key.length === 0 || key.length > MAX_RECORD_CLONE_STRING_LENGTH)
@@ -367,15 +390,18 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
 
     context.entries += keys.length
     const cloned: Record<string, unknown> = {}
+
     for (const key of keys) {
       if (typeof key !== "string") {
         throw new TypeError("Authoritative decision records must use string keys")
       }
 
       const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
       if (descriptor === undefined || !("value" in descriptor)) {
         throw new TypeError("Authoritative decision records cannot contain accessors")
       }
+
       Object.defineProperty(cloned, key, {
         configurable: true,
         enumerable: descriptor.enumerable,
@@ -454,8 +480,10 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
     if (sequence === MAX_UINT32) {
       expectedSequence = null
       sequenceExhausted = true
+
       return
     }
+
     expectedSequence = sequence + 1
   }
 
@@ -467,8 +495,10 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
     if (reason !== "record-duplicate") {
       isLinkDegraded = true
     }
+
     const result = receipt("rejected", sequence, reason, frameError)
     lastReceipt = result
+
     return result
   }
 
@@ -476,13 +506,17 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
     if (isReceiving) {
       throw new RangeError("Virtual ESP32 cannot receive a frame while receiving")
     }
+
     isReceiving = true
+
     try {
       try {
         const authenticatedDelivery = resolveVirtualProcessorLinkDelivery(delivery)
+
         if (authenticatedDelivery === null) {
           throw new TypeError("Virtual ESP32 delivery was not issued by the virtual processor link")
         }
+
         delivery = authenticatedDelivery
         assertDeliveredStm32Attempt(delivery)
       } catch {
@@ -490,12 +524,14 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
       }
 
       let frame
+
       try {
         frame = decodeTransportFrame("esp32", delivery.wireBytes)
       } catch (error) {
         if (error instanceof TransportFrameError) {
           return reject("frame", delivery.sequence, error.code)
         }
+
         return reject("frame", delivery.sequence)
       }
 
@@ -519,6 +555,7 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
         advanceExpectedSequence(frame.sequence)
         const result = receipt("ignored", frame.sequence)
         lastReceipt = result
+
         return result
       }
 
@@ -527,18 +564,21 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
       }
 
       let record: DecisionRecord
+
       try {
         const decoded = options.decodeDecisionRecordPayload(frame.payload.slice())
         assertSynchronous(decoded, "Virtual ESP32 authoritative payload decoders")
-        assertExactDecisionRecordShape(decoded)
+        assertDecisionRecordFields(decoded)
         record = cloneDecisionRecord(decoded)
       } catch {
         advanceExpectedSequence(frame.sequence)
+
         return reject("payload", frame.sequence)
       }
 
       if (acceptedRecordIds.has(record.recordId)) {
         advanceExpectedSequence(frame.sequence)
+
         return reject("record-duplicate", frame.sequence)
       }
 
@@ -547,6 +587,7 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
       advanceExpectedSequence(frame.sequence)
       const result = receipt("accepted", frame.sequence, null, null, record)
       lastReceipt = result
+
       return result
     } finally {
       isReceiving = false

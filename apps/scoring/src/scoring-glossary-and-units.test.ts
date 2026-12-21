@@ -26,6 +26,7 @@ function mutableGlossary(): {
 
 function expectImmutable(value: unknown): void {
   expect(Object.isFrozen(value)).toBe(true)
+
   if (typeof value === "object" && value !== null) {
     for (const nestedValue of Object.values(value)) {
       expectImmutable(nestedValue)
@@ -93,9 +94,11 @@ describe("M0-02 scoring glossary and units", () => {
     const unknownReference = mutableGlossary()
     const quantity = unknownReference.terms.find((term) => term.canonical === "atUs")
     expect(quantity).toBeDefined()
+
     if (quantity === undefined) {
       throw new Error("test fixture did not include atUs")
     }
+
     quantity.unit = "milliseconds"
     expect(() => validateScoringGlossary(unknownReference)).toThrow(/unknown glossary unit reference/iu)
 
@@ -111,9 +114,11 @@ describe("M0-02 scoring glossary and units", () => {
     const canonicalCollision = mutableGlossary()
     const right = canonicalCollision.terms.find((term) => term.canonical === "right")
     expect(right).toBeDefined()
+
     if (right === undefined) {
       throw new Error("test fixture did not include right")
     }
+
     right.aliases = ["left"]
     expect(() => validateScoringGlossary(canonicalCollision)).toThrow(/ambiguous glossary alias/iu)
 
@@ -122,9 +127,11 @@ describe("M0-02 scoring glossary and units", () => {
     const rightTerm = aliasCollision.terms.find((term) => term.canonical === "right")
     expect(left).toBeDefined()
     expect(rightTerm).toBeDefined()
+
     if (left === undefined || rightTerm === undefined) {
       throw new Error("test fixture did not include both sides")
     }
+
     left.aliases = ["position"]
     rightTerm.aliases = ["position"]
     expect(() => validateScoringGlossary(aliasCollision)).toThrow(/ambiguous glossary alias/iu)
@@ -153,7 +160,7 @@ describe("M0-02 scoring glossary and units", () => {
     expect(isIntegerMicroseconds(2.5)).toBe(false)
     expect(() => assertIntegerMicroseconds(2.5, "qualifiedAtUs")).toThrow(/microsecond/iu)
     expect(validateScoringQuantity("qualifiedAtUs", 13_000)).toBe(13_000)
-    expect(() => validateScoringQuantity("qualifiedAtUs", 13)).not.toThrow()
+    expect(() => validateScoringQuantity("qualifiedAtUs", 13)).not.toThrow(Error)
     expect(() => validateScoringQuantity("qualifiedAtUs", 13.1)).toThrow(/microsecond/iu)
     expect(validateScoringQuantity("wallAtUs", -1)).toBe(-1)
     expect(() => validateScoringQuantity("wallAtUs", 1.1)).toThrow(/Unix-epoch/iu)
@@ -167,7 +174,7 @@ describe("M0-02 scoring glossary and units", () => {
     expectImmutable(validated)
     expect(() => {
       candidate.terms[0].canonical = "changed"
-    }).not.toThrow()
+    }).not.toThrow(Error)
     expect(validated.terms[0].canonical).not.toBe("changed")
   })
 })
@@ -184,8 +191,9 @@ describe("glossary input boundaries", () => {
       { ...mutableGlossary(), terms: [] },
       { ...mutableGlossary(), units: [] }
     ]) {
-      expect(() => validateScoringGlossary(value)).toThrow()
+      expect(() => validateScoringGlossary(value)).toThrow(Error)
     }
+
     const accessor = mutableGlossary()
     Object.defineProperty(accessor, "revision", {
       enumerable: true,
@@ -210,8 +218,9 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.units[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow()
+      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
     }
+
     for (const [field, value] of Object.entries({
       canonical: " ",
       definition: "",
@@ -221,8 +230,9 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.terms[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow()
+      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
     }
+
     const missingUnit = mutableGlossary()
     missingUnit.terms = [
       { aliases: [], canonical: "duration", definition: "Elapsed time", kind: "quantity", unit: null }
@@ -237,18 +247,25 @@ describe("glossary input boundaries", () => {
   })
 
   it("resolves aliases and enforces measurement domains", () => {
-    for (const label of [null, "", 1]) expect(() => resolveScoringGlossaryTerm(label)).toThrow()
+    for (const label of [null, "", 1]) {
+      expect(() => resolveScoringGlossaryTerm(label)).toThrow(Error)
+    }
+
     const custom = validateScoringGlossary({
       ...mutableGlossary(),
       terms: [{ aliases: ["other-name"], canonical: "custom", definition: "Custom term", kind: "line", unit: null }]
     })
+
     expect(resolveScoringGlossaryTerm("other-name", custom).canonical).toBe("custom")
+
     const reduced = validateScoringGlossary({
       ...custom,
       units: [SCORING_GLOSSARY_UNITS.find((unit) => unit.code !== "us")]
     })
+
     expect(() => resolveScoringGlossaryUnit("us", reduced)).toThrow(/Unknown scoring glossary unit/)
     expect(() => validateGlossaryMeasurement({ unit: "us", value: -1 })).toThrow(/non-negative/)
+
     for (const term of SCORING_GLOSSARY_TERMS.filter((term) => term.kind === "quantity" && term.unit !== "us")) {
       expect(validateScoringQuantity(term.canonical, 1)).toBe(1)
     }

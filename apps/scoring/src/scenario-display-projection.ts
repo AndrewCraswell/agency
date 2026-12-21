@@ -1,7 +1,11 @@
 export type DisplayWeapon = "epee" | "foil" | "sabre"
+
 export type DisplaySide = "left" | "right"
+
 export type DisplayLamp = "off" | "off-target" | "valid-hit"
+
 export type DisplayDiagnosticChannel = "off" | "on"
+
 export type DisplayEventKind = "diagnostic" | "expected" | "input" | "output" | "rejection" | "uncertainty"
 
 export type ScenarioDisplayLine = {
@@ -138,8 +142,10 @@ type PendingDisplayEvent = Omit<ScenarioDisplayEvent, "playbackAtUs">
 
 function addPlaybackCoordinates(events: readonly PendingDisplayEvent[]): ScenarioDisplayEvent[] {
   let playbackAtUs = 0
+
   return events.map((event) => {
     playbackAtUs = Math.max(playbackAtUs, event.atUs)
+
     return { ...event, playbackAtUs }
   })
 }
@@ -151,6 +157,7 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
   if (!isActualAcceptedScenarioDisplay(testCase)) {
     const error = testCase.result.error
     const rejectedInputIndex = testCase.scenario.inputs.findIndex((input) => input.id === error?.atInputId)
+
     const appendRejection = (atUs: number) =>
       append({
         atUs,
@@ -160,23 +167,32 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
         value: error
       })
 
-    if (rejectedInputIndex < 0) appendRejection(0)
+    if (rejectedInputIndex < 0) {
+      appendRejection(0)
+    }
+
     for (const [inputIndex, input] of testCase.scenario.inputs.entries()) {
       const previousInput = testCase.scenario.inputs[inputIndex - 1]
       const movesBackward = previousInput !== undefined && input.atUs < previousInput.atUs
       const unprocessed = rejectedInputIndex < 0 || inputIndex > rejectedInputIndex
+
       const label = movesBackward
         ? `Input-order violation at declared input ${inputIndex + 1}: ${input.id} moves backward from ${previousInput.atUs} us to ${input.atUs} us`
         : unprocessed
           ? `Declared, not processed input ${inputIndex + 1}: ${input.id}`
           : `Declared input ${inputIndex + 1}: ${input.id}`
+
       append({ atUs: input.atUs, id: input.id, kind: "input", label, lines: input.lines })
-      if (inputIndex === rejectedInputIndex) appendRejection(input.atUs)
+
+      if (inputIndex === rejectedInputIndex) {
+        appendRejection(input.atUs)
+      }
     }
+
     return addPlaybackCoordinates(events.map(({ event }) => event))
   }
 
-  for (const [inputIndex, input] of testCase.scenario.inputs.entries())
+  for (const [inputIndex, input] of testCase.scenario.inputs.entries()) {
     append({
       atUs: input.atUs,
       id: input.id,
@@ -184,8 +200,9 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       label: `Declared input ${inputIndex + 1}: ${input.id}`,
       lines: input.lines
     })
+  }
 
-  for (const decision of testCase.expected.decisions)
+  for (const decision of testCase.expected.decisions) {
     append({
       atUs: decision.decisionAtUs,
       id: decision.id,
@@ -193,8 +210,9 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       label: decision.disposition,
       value: decision
     })
+  }
 
-  for (const nonEvent of testCase.expected.nonEvents)
+  for (const nonEvent of testCase.expected.nonEvents) {
     append({
       atUs: nonEvent.window.throughUs,
       id: nonEvent.id,
@@ -202,8 +220,9 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       label: `${nonEvent.assertion} (${nonEvent.assertionReasonCode})`,
       value: nonEvent
     })
+  }
 
-  for (const uncertainty of testCase.expected.uncertainty)
+  for (const uncertainty of testCase.expected.uncertainty) {
     append({
       atUs: uncertainty.atUs,
       id: `expected-${uncertainty.id ?? uncertainty.atUs}`,
@@ -211,9 +230,13 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       label: "uncertainty",
       value: uncertainty
     })
+  }
 
   for (const [decisionIndex, decision] of testCase.result.decisions.entries()) {
-    if (!isScenarioDisplayDecision(decision)) continue
+    if (!isScenarioDisplayDecision(decision)) {
+      continue
+    }
+
     append({
       atUs: decision.decisionAtUs,
       id: `actual-${decision.side ?? "none"}-${decision.decisionAtUs}-${decisionIndex}`,
@@ -225,10 +248,13 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
 
   const diagnostics = testCase.result.diagnostics ?? []
   const inputIds = new Set(testCase.scenario.inputs.map(({ id }) => id))
-  if (diagnostics.length > 0 && testCase.scenario.weapon !== "sabre")
+
+  if (diagnostics.length > 0 && testCase.scenario.weapon !== "sabre") {
     throw new ScenarioDisplayProjectionError("invalid-diagnostic")
+  }
 
   let previousDiagnostic: ScenarioDisplayDiagnostic | undefined
+
   for (const [diagnosticIndex, diagnostic] of diagnostics.entries()) {
     if (
       !isScenarioDisplayDiagnostic(diagnostic) ||
@@ -236,8 +262,10 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       (previousDiagnostic !== undefined &&
         (previousDiagnostic.atUs > diagnostic.atUs ||
           (previousDiagnostic.atUs === diagnostic.atUs && previousDiagnostic.side.localeCompare(diagnostic.side) > 0)))
-    )
+    ) {
       throw new ScenarioDisplayProjectionError("invalid-diagnostic")
+    }
+
     append({
       atUs: diagnostic.atUs,
       id: `diagnostic-${diagnostic.side}-${diagnostic.atUs}-${diagnosticIndex}`,
@@ -248,7 +276,7 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
     previousDiagnostic = diagnostic
   }
 
-  for (const uncertainty of testCase.result.uncertainty)
+  for (const uncertainty of testCase.result.uncertainty) {
     append({
       atUs: uncertainty.atUs,
       id: `uncertainty-${uncertainty.id ?? uncertainty.atUs}`,
@@ -256,6 +284,7 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       label: "Host-scorer reported uncertainty",
       value: uncertainty
     })
+  }
 
   return addPlaybackCoordinates(
     events
@@ -303,6 +332,7 @@ export function projectScenarioLines(lines: readonly ScenarioDisplayLine[]): Sce
 
 function lampForDecision(decision: ScenarioDisplayDecision | undefined): DisplayLamp {
   const visual = decision?.signal?.visual
+
   return visual === "off-target" || visual === "valid-hit" ? visual : "off"
 }
 
@@ -362,10 +392,12 @@ export function isScenarioDisplayDiagnostic(value: unknown): value is ScenarioDi
 
 function buildAccessibleLabel(projection: Omit<ScenarioDisplayProjection, "accessibleLabel">): string {
   const buzzer = projection.audibleRequested ? "buzzer requested" : "buzzer idle"
+
   const declaredTime =
     projection.event !== null && projection.event.atUs !== projection.event.playbackAtUs
       ? `; declared event time ${projection.event.atUs} us`
       : ""
+
   return `${projection.weapon}; authoritative result ${projection.authoritativeResult}; left primary ${projection.leftLamp}; left yellow ${projection.leftYellowDiagnostic}; left white ${projection.leftWhiteDiagnostic}; right primary ${projection.rightLamp}; right yellow ${projection.rightYellowDiagnostic}; right white ${projection.rightWhiteDiagnostic}; ${buzzer}; event ${projection.eventNumber}/${projection.eventCount}; cursor ${projection.cursorAtUs} us${declaredTime}`
 }
 
@@ -386,27 +418,47 @@ function projectedSignals(events: readonly ScenarioDisplayEvent[]): ProjectedSig
     left: { latchedPrimary: "off", whiteDiagnostic: "off", yellowDiagnostic: "off" },
     right: { latchedPrimary: "off", whiteDiagnostic: "off", yellowDiagnostic: "off" }
   }
+
   let transient: { lamp: DisplayLamp; side: DisplaySide } | null = null
 
   for (const event of events) {
     transient = null
+
     if (event.kind === "output" && isScenarioDisplayDecision(event.value) && event.value.side !== undefined) {
       const lamp = lampForDecision(event.value)
-      if (event.value.signal?.latched === true) state[event.value.side].latchedPrimary = lamp
-      else transient = { lamp, side: event.value.side }
+
+      if (event.value.signal?.latched === true) {
+        state[event.value.side].latchedPrimary = lamp
+      } else {
+        transient = { lamp, side: event.value.side }
+      }
     }
+
     if (event.kind === "diagnostic" && isScenarioDisplayDiagnostic(event.value)) {
       const diagnostic = event.value
-      if (diagnostic.indication === "yellow-on") state[diagnostic.side].yellowDiagnostic = "on"
-      if (diagnostic.indication === "yellow-off") state[diagnostic.side].yellowDiagnostic = "off"
-      if (diagnostic.indication === "white-on") state[diagnostic.side].whiteDiagnostic = "on"
+
+      if (diagnostic.indication === "yellow-on") {
+        state[diagnostic.side].yellowDiagnostic = "on"
+      }
+
+      if (diagnostic.indication === "yellow-off") {
+        state[diagnostic.side].yellowDiagnostic = "off"
+      }
+
+      if (diagnostic.indication === "white-on") {
+        state[diagnostic.side].whiteDiagnostic = "on"
+      }
     }
   }
 
   const lampForSide = (side: DisplaySide): DisplayLamp => {
-    if (transient?.side === side) return transient.lamp
+    if (transient?.side === side) {
+      return transient.lamp
+    }
+
     return state[side].latchedPrimary
   }
+
   return {
     primary: { left: lampForSide("left"), right: lampForSide("right") },
     white: { left: state.left.whiteDiagnostic, right: state.right.whiteDiagnostic },
@@ -427,11 +479,13 @@ export function projectScenarioDisplay(
   const actualDecisions = playedEvents.filter((event) => event.kind === "output")
   const lineProjection = projectScenarioLines(lines)
   const latestActualDecisionEvent = actualDecisions.findLast((event) => isScenarioDisplayDecision(event.value))
+
   const authoritativeResult: ScenarioDisplayProjection["authoritativeResult"] = isActualAcceptedScenarioDisplay(
     testCase
   )
     ? "available"
     : "unavailable"
+
   const signals: ProjectedSignals =
     authoritativeResult === "available"
       ? projectedSignals(playedEvents)
@@ -440,13 +494,16 @@ export function projectScenarioDisplay(
           white: { left: "off", right: "off" },
           yellow: { left: "off", right: "off" }
         }
+
   const currentEvent = timeline[eventIndex]
+
   const currentSignal =
     currentEvent?.kind === "output" && isScenarioDisplayDecision(currentEvent.value)
       ? currentEvent.value.signal
       : currentEvent?.kind === "diagnostic" && isScenarioDisplayDiagnostic(currentEvent.value)
         ? currentEvent.value
         : undefined
+
   const projection = {
     authoritativeResult,
     audibleRequested: authoritativeResult === "available" && currentSignal?.audible === "requested",

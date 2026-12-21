@@ -9,6 +9,7 @@ afterEach(cleanup)
 
 // The admin injects this global at runtime, so a test rendering the page has to stand in for it.
 const toast = vi.fn<(message: string, options?: { action?: string }) => void>()
+
 vi.stubGlobal("shopify", { toast: { show: toast } })
 
 const market = { countryCode: "US", languageCode: "en", locationName: "United States" }
@@ -56,7 +57,9 @@ function renderKeywords(overrides: Partial<KeywordsPageProps> = {}) {
     actionResult: null,
     ...overrides
   }
+
   const router = createMemoryRouter([{ path: "/", element: <KeywordsPage {...props} /> }])
+
   return render(<RouterProvider router={router} />)
 }
 

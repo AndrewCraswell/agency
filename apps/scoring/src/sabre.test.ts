@@ -18,6 +18,7 @@ const READY: SabreContact = {
   ownEquipmentFault: "absent",
   targetContact: "target"
 }
+
 const NON_CONDUCTIVE: SabreContact = { ...READY, targetContact: "nonConductiveSurface" }
 const BLADE_TARGET: SabreContact = { ...READY, bladeContact: "present" }
 const BLADE_NON_CONDUCTIVE: SabreContact = { ...NON_CONDUCTIVE, bladeContact: "present" }
@@ -301,6 +302,7 @@ describe("sabre scoring state machine", () => {
         forSide(side, BLADE_TARGET, 5_000),
         forSide(side, BLADE_TARGET, 5_100)
       ])
+
       const fifteenMilliseconds = replay([
         ...unsignalledBladeMediatedSequence(side, 0),
         forSide(side, BLADE_TARGET, 15_000),
@@ -410,6 +412,7 @@ describe("sabre scoring state machine", () => {
 
   it("latches a qualified white diagnostic despite later normal B/C input", () => {
     const controlBreak: SabreContact = { ...NON_CONDUCTIVE, circuitBCFault: "controlBreak" }
+
     const state = replay([
       forSide("left", controlBreak, 0),
       forSide("left", controlBreak, 3_000),
@@ -426,12 +429,14 @@ describe("sabre scoring state machine", () => {
       const secondSide = oppositeSide(firstSide)
       const firstQualifiedAtUs = 100
       const lockoutAtUs = firstQualifiedAtUs + SABRE_RULES.provisionalLockoutUs
+
       const state = replay([
         forSide(firstSide, READY, 0),
         forSide(firstSide, READY, firstQualifiedAtUs),
         forSide(secondSide, READY, lockoutAtUs - SABRE_RULES.minimumContactUs - 1),
         forSide(secondSide, READY, lockoutAtUs - 1)
       ])
+
       const locked = advanceSabreScoring(state, forSide(secondSide, READY, lockoutAtUs))
 
       expect(state.hits.map(({ side }) => side)).toEqual([firstSide, secondSide])
@@ -450,17 +455,21 @@ describe("sabre scoring state machine", () => {
   it("continues yellow and qualified white diagnostics after lockout without registering another hit", () => {
     const firstHit = replay([forSide("left", READY, 0), forSide("left", READY, 100)])
     const lockoutAtUs = 100 + SABRE_RULES.provisionalLockoutUs
+
     const faultStarts: SabreContact = {
       ...READY,
       circuitBCFault: "controlBreak",
       ownEquipmentFault: "present"
     }
+
     const controlBreakContinues: SabreContact = {
       ...READY,
       circuitBCFault: "controlBreak",
       ownEquipmentFault: "absent"
     }
+
     const locked = advanceSabreScoring(firstHit, forSide("right", faultStarts, lockoutAtUs))
+
     const diagnosed = advanceSabreScoring(
       locked,
       forSide("right", controlBreakContinues, lockoutAtUs + SABRE_RULES.provisionalControlBreakUs)

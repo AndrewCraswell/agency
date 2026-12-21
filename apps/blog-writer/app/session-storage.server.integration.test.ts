@@ -11,6 +11,7 @@ describePostgres("PostgreSQL session storage", () => {
   const createStorage = () => {
     const storage = createSessionStorage(databaseUrl)
     storageInstances.add(storage)
+
     return storage
   }
 

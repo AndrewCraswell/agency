@@ -81,6 +81,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
+
   if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
@@ -153,10 +154,12 @@ function assertCanonicalSnapshot(value: unknown): asserts value is VirtualFrontE
  */
 function weaponForReviewedPhase(snapshot: VirtualFrontEndSnapshot): VirtualStm32Weapon {
   const profile = VIRTUAL_FRONT_END_PHASE_PROFILES.find((candidate) => candidate.id === snapshot.phase.id)
+
   /* v8 ignore start -- validateVirtualFrontEndSnapshot has already resolved this phase against the same registry. */
   if (profile === undefined) {
     throw new RangeError("Virtual STM32 snapshots must use a reviewed acquisition phase")
   }
+
   /* v8 ignore stop */
   return profile.weapon
 }
@@ -176,6 +179,7 @@ function assertAdvance<State, Outcome>(value: unknown): asserts value is Virtual
   }
 
   assertExactKeys(value, ["outcome", "state"], "Virtual STM32 scorer results")
+
   if (value.outcome === undefined) {
     throw new TypeError("Virtual STM32 scorer outcomes must be an outcome or null")
   }
@@ -195,6 +199,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
     if (!Number.isFinite(value)) {
       throw new TypeError("Virtual STM32 authoritative outcomes cannot contain non-finite numbers")
     }
+
     return value
   }
 
@@ -204,6 +209,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
         `Virtual STM32 authoritative outcome strings cannot exceed ${MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH} characters`
       )
     }
+
     return value
   }
 
@@ -216,6 +222,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
   }
 
   context.seen.add(value)
+
   try {
     if (Array.isArray(value)) {
       if (value.length > MAX_AUTHORITATIVE_OUTCOME_ENTRIES - context.entries) {
@@ -225,13 +232,16 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
       }
 
       const keys = Reflect.ownKeys(value)
+
       if (keys.length !== value.length + 1 || !keys.includes("length")) {
         throw new TypeError("Virtual STM32 authoritative outcome arrays must use canonical data indices only")
       }
 
       const cloned: unknown[] = []
+
       for (let index = 0; index < value.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
         if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
           throw new TypeError("Virtual STM32 authoritative outcome arrays must use canonical data indices only")
         }
@@ -248,6 +258,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
     }
 
     const keys = Reflect.ownKeys(value)
+
     if (
       keys.length > MAX_AUTHORITATIVE_OUTCOME_ENTRIES - context.entries ||
       keys.some(
@@ -258,18 +269,22 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
         `Virtual STM32 authoritative outcomes cannot exceed ${MAX_AUTHORITATIVE_OUTCOME_ENTRIES} values`
       )
     }
+
     context.entries += keys.length
 
     const cloned: Record<string, unknown> = {}
+
     for (const key of keys) {
       if (typeof key !== "string") {
         throw new TypeError("Virtual STM32 authoritative outcomes must use string keys")
       }
 
       const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
       if (descriptor === undefined || !("value" in descriptor)) {
         throw new TypeError("Virtual STM32 authoritative outcomes cannot contain accessors")
       }
+
       Object.defineProperty(cloned, key, {
         configurable: true,
         enumerable: descriptor.enumerable,
@@ -307,6 +322,7 @@ export function createVirtualStm32<State, Outcome>(
   )
   assertWeapon(options.weapon)
   assertScorer<State, Outcome>(options.scorer)
+
   if (options.scorer.weapon !== options.weapon) {
     throw new RangeError("Virtual STM32 scorer weapon must match the selected weapon")
   }
@@ -317,6 +333,7 @@ export function createVirtualStm32<State, Outcome>(
 
   const maxSnapshots = options.maxSnapshots ?? DEFAULT_VIRTUAL_STM32_MAX_SNAPSHOTS
   assertSafeNonNegativeInteger(maxSnapshots, "Virtual STM32 maxSnapshots")
+
   if (maxSnapshots === 0 || maxSnapshots > MAX_VIRTUAL_STM32_MAX_SNAPSHOTS) {
     throw new RangeError(`Virtual STM32 maxSnapshots must be from 1 through ${MAX_VIRTUAL_STM32_MAX_SNAPSHOTS}`)
   }
@@ -336,9 +353,11 @@ export function createVirtualStm32<State, Outcome>(
 
   function ingestSnapshot(snapshot: VirtualFrontEndSnapshot): VirtualStm32SnapshotReceipt<Outcome> {
     assertCanonicalSnapshot(snapshot)
+
     if (isUnavailable) {
       throw new RangeError("Virtual STM32 is unavailable after an authoritative outcome observer failure")
     }
+
     if (isScoring) {
       throw new RangeError("Virtual STM32 cannot accept a snapshot while scoring")
     }
@@ -358,12 +377,14 @@ export function createVirtualStm32<State, Outcome>(
     let receipt: VirtualStm32SnapshotReceipt<Outcome> | null = null
     clock.scheduleAt(snapshot.atUs, (atUs) => {
       isScoring = true
+
       try {
         if (weaponForReviewedPhase(snapshot) !== options.weapon) {
           receipt = Object.freeze({ atUs, outcome: null, status: "ignored-unselected-profile" as const })
           lastReceipt = receipt
           lastSnapshotAtUs = atUs
           processedSnapshotCount += 1
+
           return
         }
 
@@ -372,12 +393,14 @@ export function createVirtualStm32<State, Outcome>(
           lastReceipt = receipt
           lastSnapshotAtUs = atUs
           processedSnapshotCount += 1
+
           return
         }
 
         const advanced = options.scorer.advance(scoringState, snapshot, { ...configuration, atUs })
         assertSynchronousResult(advanced, "Virtual STM32 scorers")
         assertAdvance<State, Outcome>(advanced)
+
         const outcome =
           advanced.outcome === null
             ? null
@@ -388,11 +411,13 @@ export function createVirtualStm32<State, Outcome>(
                 timingTableRevision: timingTable.revision,
                 weapon: options.weapon
               })
+
         receipt = Object.freeze({ atUs, outcome, status: "scored" as const })
         scoringState = advanced.state
         lastReceipt = receipt
         lastSnapshotAtUs = atUs
         processedSnapshotCount += 1
+
         if (outcome !== null) {
           try {
             assertSynchronousResult(

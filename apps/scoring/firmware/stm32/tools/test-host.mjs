@@ -35,6 +35,7 @@ function runPnpm(args) {
     }
 
     run(process.execPath, [pnpmEntrypoint, "--dir", scoringAppRootPath, ...args])
+
     return
   }
 
@@ -55,6 +56,7 @@ function findWindowsMingwBin() {
   }
 
   const packagePath = join(packageRoot, packageName)
+
   const toolchainName = readdirSync(packagePath).find(
     (name) => name.startsWith("llvm-mingw-") && name.includes("x86_64")
   )
@@ -90,10 +92,17 @@ if (isWindows) {
 }
 
 mkdirSync(buildRootPath, { recursive: true })
+
 runPnpm(["check:golden-vectors"])
+
 run("node", [fileURLToPath(fixtureCheck), "--check"])
+
 run("node", [fileURLToPath(transportFixtureCheck), "--check"])
+
 run("cmake", configureArgs, toolchainEnvironment)
+
 run("cmake", ["--build", buildRootPath, "--config", "Release"], toolchainEnvironment)
+
 run("ctest", ["--test-dir", buildRootPath, "--build-config", "Release", "--output-on-failure"], toolchainEnvironment)
+
 run("node", [fileURLToPath(targetCheck)])

@@ -19,6 +19,7 @@ const temporaryDirectories: string[] = []
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), "scoring-scenario-runner-cli-"))
   temporaryDirectories.push(directory)
+
   return directory
 }
 
@@ -31,7 +32,9 @@ function digest(path: string): string {
 }
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { force: true, recursive: true })
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { force: true, recursive: true })
+  }
 })
 
 describe("scenario runner CLI", () => {
@@ -58,10 +61,12 @@ describe("scenario runner CLI", () => {
   it("returns the runner mismatch exit code without changing its authority", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "mismatch.json")
+
     const fixture = JSON.parse(readFileSync(fixturePath("epee-contact-boundaries.json"), "utf8")) as Record<
       string,
       unknown
     >
+
     const expectation = fixture.expect as Record<string, unknown>
     mkdirSync(directory, { recursive: true })
     writeFileSync(
@@ -134,9 +139,11 @@ describe("scenario runner CLI", () => {
 
 it("reports the working directory and tolerates unavailable evidence digests", () => {
   expect(runScenarioCli([process.cwd()]).exitCode).toBe(2)
+
   const spy = vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => {
     throw new Error("read unavailable")
   })
+
   try {
     expect(runScenarioCli([fixturePath("epee-contact-boundaries.json")])).toMatchObject({
       exitCode: 0,

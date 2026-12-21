@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from "react"
 import { cadModels } from "./cad-models.js"
+import * as Circuit from "./circuitElements.js"
 
 /**
  * WIZ850io carrier pin map from the manufacturer's J1/J2 pin tables.
@@ -24,15 +25,15 @@ export const ethernetModulePins = [
 const ethernetModulePinLabels = Object.fromEntries(ethernetModulePins.map(({ pin, signal }) => [`pin${pin}`, signal]))
 
 const ethernetModuleFootprint = (
-  <footprint name="WIZ850IO_TWO_1X6_2P54_FOOTPRINT" originalLayer="top">
-    <silkscreenrect pcbX={0} pcbY={0} width="23mm" height="25mm" strokeWidth="0.1mm" filled={false} />
-    <silkscreenrect pcbX={-10.16} pcbY={0} width="2mm" height="15.24mm" strokeWidth="0.1mm" filled={false} />
-    <silkscreenrect pcbX={10.16} pcbY={0} width="2mm" height="15.24mm" strokeWidth="0.1mm" filled={false} />
+  <Circuit.Footprint name="WIZ850IO_TWO_1X6_2P54_FOOTPRINT" originalLayer="top">
+    <Circuit.SilkscreenRect pcbX={0} pcbY={0} width="23mm" height="25mm" strokeWidth="0.1mm" filled={false} />
+    <Circuit.SilkscreenRect pcbX={-10.16} pcbY={0} width="2mm" height="15.24mm" strokeWidth="0.1mm" filled={false} />
+    <Circuit.SilkscreenRect pcbX={10.16} pcbY={0} width="2mm" height="15.24mm" strokeWidth="0.1mm" filled={false} />
     {ethernetModulePins.map(({ header, headerPin, pin, signal, x, y }) => (
       <Fragment key={pin}>
-        <platedhole
+        <Circuit.PlatedHole
           name={`${header}_${headerPin}`}
-          shape="circular_hole_with_rect_pad"
+          {...Circuit.rectangularPad}
           pcbX={x}
           pcbY={y}
           holeDiameter="1mm"
@@ -43,8 +44,8 @@ const ethernetModuleFootprint = (
         />
       </Fragment>
     ))}
-    <courtyardrect pcbX={0} pcbY={0} width="25mm" height="27mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.CourtyardRect pcbX={0} pcbY={0} width="25mm" height="27mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 export interface EthernetModuleFootprintProps {
@@ -61,7 +62,7 @@ export function EthernetModuleFootprint({
   pcbPositionMode
 }: EthernetModuleFootprintProps = {}): ReactElement {
   return (
-    <chip
+    <Circuit.Chip
       name="U_ETHERNET"
       manufacturerPartNumber="WIZ850io"
       pinLabels={ethernetModulePinLabels}

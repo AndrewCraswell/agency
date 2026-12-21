@@ -7,7 +7,9 @@ import "./styles.css"
 
 const root = document.querySelector("#root")
 
-if (!(root instanceof HTMLElement)) throw new Error("Simulator root element is unavailable")
+if (!(root instanceof HTMLElement)) {
+  throw new Error("Simulator root element is unavailable")
+}
 
 createRoot(root).render(
   <StrictMode>

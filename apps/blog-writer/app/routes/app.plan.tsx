@@ -17,6 +17,7 @@ const IntentSchema = z.enum(["generateIdeas", "selectIdea", "dismissIdea", "sche
 const IdentifierSchema = z.uuid()
 const FocusSchema = z.string().trim().min(3).max(500)
 const IdeaTypeSchema = z.enum(IDEA_TYPE_VALUES).catch("any")
+
 // An empty value takes the idea back off the calendar, which is how a merchant undoes a plan.
 const ScheduledForSchema = z
   .string()
@@ -34,25 +35,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request)
   const formData = await request.formData()
   const intentResult = IntentSchema.safeParse(formData.get("intent"))
+
   if (!intentResult.success) {
     return data({ ok: false, intent: "unknown" }, { status: 400 })
   }
 
   const intent = intentResult.data
+
   try {
     if (intent === "generateIdeas") {
       const tenantId = await getTenantIdForShop(session.shop)
+
       if (tenantId === null) {
         throw new Error("Store content must be synchronized before generating ideas")
       }
+
       // The brief comes from the validated slug rather than the form, so the generator can't be told an arbitrary shape.
       const ideaType = IdeaTypeSchema.parse(formData.get("ideaType"))
+
       const ideaIds = await generateBlogIdeas(
         tenantId,
         FocusSchema.parse(formData.get("focus")),
         ideaType,
         IDEA_TYPE_BRIEFS[ideaType]
       )
+
       // Merchants asked for ideas, not a second inbox to triage, so they land in the backlog ready to schedule.
       await Promise.all(ideaIds.map((ideaId) => setBlogIdeaStatus(session.shop, ideaId, "selected")))
     }
@@ -72,9 +79,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     if (intent === "generateDraft") {
       const tenantId = await getTenantIdForShop(session.shop)
+
       if (tenantId === null) {
         throw new Error("Store content must be synchronized before generating a draft")
       }
+
       const draftId = await generateBlogDraft(tenantId, IdentifierSchema.parse(formData.get("ideaId")))
       await createArticleFromDraft(tenantId, draftId)
     }
@@ -82,6 +91,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { ok: true, intent }
   } catch (error) {
     console.error(`Plan action "${intent}" failed`, error)
+
     return data({ ok: false, intent }, { status: 500 })
   }
 }

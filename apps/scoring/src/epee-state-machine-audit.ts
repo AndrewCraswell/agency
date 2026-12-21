@@ -33,7 +33,10 @@ export type M101EpeeStateMachineAudit = {
 
 function deepFreeze<const Value>(value: Value): Value {
   if (value !== null && typeof value === "object") {
-    for (const nestedValue of Object.values(value)) deepFreeze(nestedValue)
+    for (const nestedValue of Object.values(value)) {
+      deepFreeze(nestedValue)
+    }
+
     Object.freeze(value)
   }
 
@@ -42,23 +45,23 @@ function deepFreeze<const Value>(value: Value): Value {
 
 export const M101_EPEE_SOURCE_CONTRACTS = deepFreeze([
   {
-    commit: "9f4c20e7e0ce91e3ea2c3469b91adc57975971d8",
-    sha256: "d5d55ad915598858ae92dd8a205f410f64a53ba1c1a11730beeacb058f65b65e",
+    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
+    sha256: "6805a793b3dcccd8f19d5e5baf77c22d6cd8ae0b043c30bb6b39869d1e32edef",
     sourcePath: "apps/scoring/src/epee.ts"
   },
   {
-    commit: "9f4c20e7e0ce91e3ea2c3469b91adc57975971d8",
-    sha256: "1130506e7b7d5a242653f4201db85664e242a0ef4ab6fed88f7b36b5bf167541",
+    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
+    sha256: "da049c46b2db152551d36b8fc9220379b16ff89cc01518d32516c247b7dbe5f5",
     sourcePath: "apps/scoring/src/epee-resistance.ts"
   },
   {
-    commit: "9f4c20e7e0ce91e3ea2c3469b91adc57975971d8",
-    sha256: "32778e202477deacf62318fb06bf0c0c5dd8d2a04a286afa14acc897e7da9108",
+    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
+    sha256: "905d7a1f11baf0448c51871b1d4d4b436668d33fab1879c0d7e6d84762fe9526",
     sourcePath: "apps/scoring/src/epee.test.ts"
   },
   {
-    commit: "9f4c20e7e0ce91e3ea2c3469b91adc57975971d8",
-    sha256: "9e14734196a74a754d51afb8325dcf029d4d67c10990e5b70fbe8dd5c11e69dd",
+    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
+    sha256: "ef061b84147888fb536c045d939636b617be2097e840ca596099b9723d6a103f",
     sourcePath: "apps/scoring/src/epee-resistance.test.ts"
   }
 ] as const satisfies readonly M101SourceContract[])
@@ -174,6 +177,7 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
   }
 
   const branchIds = value.branches.map((branch) => (isRecord(branch) ? branch.id : undefined))
+
   if (new Set(branchIds).size !== branchIds.length || branchIds.some((id) => typeof id !== "string")) {
     throw new RangeError("M1-01 epee audit has missing or duplicate branch identifiers")
   }
@@ -181,9 +185,11 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
   if (JSON.stringify(value.branches) !== JSON.stringify(M101_EPEE_AUDIT_BRANCHES)) {
     throw new RangeError("M1-01 epee audit branch evidence drifted")
   }
+
   if (JSON.stringify(value.sourceContracts) !== JSON.stringify(M101_EPEE_SOURCE_CONTRACTS)) {
     throw new RangeError("M1-01 epee audit source-contract evidence drifted")
   }
+
   if (value.version !== M101_EPEE_STATE_MACHINE_AUDIT.version) {
     throw new RangeError("M1-01 epee audit has an unknown version")
   }
@@ -194,5 +200,6 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
 /** Loads only the immutable M1-01 evidence inventory, never a scorer. */
 export function loadM101EpeeStateMachineAudit(): typeof M101_EPEE_STATE_MACHINE_AUDIT {
   validateM101EpeeStateMachineAudit(M101_EPEE_STATE_MACHINE_AUDIT)
+
   return M101_EPEE_STATE_MACHINE_AUDIT
 }

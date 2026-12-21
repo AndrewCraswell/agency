@@ -1,5 +1,6 @@
 import type { ReactElement } from "react"
 import { cadModels } from "./cad-models.js"
+import * as Circuit from "./circuitElements.js"
 import { minimalPrototypeBoard } from "./clean-sheet-board-architecture.js"
 import { EthernetModuleFootprint } from "./ethernet-module-footprint.js"
 import { FaveroDataLine } from "./favero-data-line.circuit.js"
@@ -76,8 +77,8 @@ export const prototypeInterfaces = {
 } as const
 
 const controllerModuleFootprint = (
-  <footprint name="ESP32_S3_DEVKITC_ASSEMBLY_OUTLINE" originalLayer="top">
-    <silkscreenrect
+  <Circuit.Footprint name="ESP32_S3_DEVKITC_ASSEMBLY_OUTLINE" originalLayer="top">
+    <Circuit.SilkscreenRect
       pcbX={0}
       pcbY={0}
       width={`${controllerSocket.outlineWidthMm}mm`}
@@ -85,7 +86,7 @@ const controllerModuleFootprint = (
       strokeWidth="0.2mm"
       filled={false}
     />
-  </footprint>
+  </Circuit.Footprint>
 )
 
 function MinimalScoringPrototype(): ReactElement {
@@ -94,7 +95,7 @@ function MinimalScoringPrototype(): ReactElement {
   const halfHeight = heightMm / 2
 
   return (
-    <board
+    <Circuit.Board
       title={title}
       width={`${widthMm}mm`}
       height={`${heightMm}mm`}
@@ -103,19 +104,19 @@ function MinimalScoringPrototype(): ReactElement {
       silkscreenColor="white"
       pcbPack={false}
     >
-      <copperpour
+      <Circuit.CopperPour
         name="GROUND_PLANE"
         layer="bottom"
         connectsTo="net.APP_GND"
         clearance="0.25mm"
         boardEdgeMargin="0.5mm"
       />
-      <hole name="H1" diameter="3.2mm" pcbX={-halfWidth + 5} pcbY={-halfHeight + 5} />
-      <hole name="H2" diameter="3.2mm" pcbX={halfWidth - 5} pcbY={-halfHeight + 5} />
-      <hole name="H3" diameter="3.2mm" pcbX={-halfWidth + 5} pcbY={halfHeight - 5} />
-      <hole name="H4" diameter="3.2mm" pcbX={halfWidth - 5} pcbY={halfHeight - 5} />
+      <Circuit.Hole name="H1" diameter="3.2mm" pcbX={-halfWidth + 5} pcbY={-halfHeight + 5} />
+      <Circuit.Hole name="H2" diameter="3.2mm" pcbX={halfWidth - 5} pcbY={-halfHeight + 5} />
+      <Circuit.Hole name="H3" diameter="3.2mm" pcbX={-halfWidth + 5} pcbY={halfHeight - 5} />
+      <Circuit.Hole name="H4" diameter="3.2mm" pcbX={halfWidth - 5} pcbY={halfHeight - 5} />
 
-      <pinheader
+      <Circuit.PinHeader
         name="J_CONTROLLER_LEFT"
         manufacturerPartNumber="PPTC221LFBN-RC"
         pinCount={22}
@@ -125,7 +126,7 @@ function MinimalScoringPrototype(): ReactElement {
         pcbRotation={90}
         cadModel={cadModels.pinSocket1x22}
       />
-      <chip
+      <Circuit.Chip
         name="U_CONTROLLER_MODULE"
         manufacturerPartNumber="ESP32-S3-DevKitC-1-N8R8"
         footprint={controllerModuleFootprint}
@@ -135,7 +136,7 @@ function MinimalScoringPrototype(): ReactElement {
         pcbY={controllerSocket.center.pcbY}
         cadModel={cadModels.controllerDevKit}
       />
-      <pinheader
+      <Circuit.PinHeader
         name="J_CONTROLLER_RIGHT"
         manufacturerPartNumber="PPTC221LFBN-RC"
         pinCount={22}
@@ -146,7 +147,7 @@ function MinimalScoringPrototype(): ReactElement {
         cadModel={cadModels.pinSocket1x22}
       />
 
-      <pinheader
+      <Circuit.PinHeader
         name="J_WEAPON_LEFT"
         manufacturerPartNumber="PREC003SAAN-RC"
         pinCount={3}
@@ -155,7 +156,7 @@ function MinimalScoringPrototype(): ReactElement {
         pcbY={-15}
         cadModel={cadModels.pinHeader1x03}
       />
-      <pinheader
+      <Circuit.PinHeader
         name="J_WEAPON_RIGHT"
         manufacturerPartNumber="PREC003SAAN-RC"
         pinCount={3}
@@ -164,7 +165,7 @@ function MinimalScoringPrototype(): ReactElement {
         pcbY={0}
         cadModel={cadModels.pinHeader1x03}
       />
-      <pinheader
+      <Circuit.PinHeader
         name="J_PISTE"
         manufacturerPartNumber="PREC001SAAN-RC"
         pinCount={1}
@@ -179,66 +180,66 @@ function MinimalScoringPrototype(): ReactElement {
       <PrototypePeripherals />
       <FaveroDataLine />
 
-      <trace from="J_CONTROLLER_LEFT.1" to="net.APP_3V3" />
-      <trace from="J_CONTROLLER_LEFT.2" to="net.APP_3V3" />
-      <trace from="J_CONTROLLER_LEFT.3" to="net.APP_RESET_N" />
-      <trace from="J_CONTROLLER_LEFT.21" to="net.V5" />
-      <trace from="J_CONTROLLER_LEFT.22" to="net.APP_GND" />
-      <trace from="J_CONTROLLER_RIGHT.1" to="net.APP_GND" />
-      <trace from="J_CONTROLLER_RIGHT.21" to="net.APP_GND" />
-      <trace from="J_CONTROLLER_RIGHT.22" to="net.APP_GND" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.1" to="net.APP_3V3" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.2" to="net.APP_3V3" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.3" to="net.APP_RESET_N" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.21" to="net.V5" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.22" to="net.APP_GND" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.1" to="net.APP_GND" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.21" to="net.APP_GND" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.22" to="net.APP_GND" />
 
-      <trace from="J_WEAPON_LEFT.LEFT_A" to="net.LEFT_A" />
-      <trace from="J_WEAPON_LEFT.LEFT_B" to="net.LEFT_B" />
-      <trace from="J_WEAPON_LEFT.LEFT_C" to="net.LEFT_C" />
-      <trace from="J_WEAPON_RIGHT.RIGHT_A" to="net.RIGHT_A" />
-      <trace from="J_WEAPON_RIGHT.RIGHT_B" to="net.RIGHT_B" />
-      <trace from="J_WEAPON_RIGHT.RIGHT_C" to="net.RIGHT_C" />
-      <trace from="J_PISTE.PISTE" to="net.PISTE" />
+      <Circuit.Trace from="J_WEAPON_LEFT.LEFT_A" to="net.LEFT_A" />
+      <Circuit.Trace from="J_WEAPON_LEFT.LEFT_B" to="net.LEFT_B" />
+      <Circuit.Trace from="J_WEAPON_LEFT.LEFT_C" to="net.LEFT_C" />
+      <Circuit.Trace from="J_WEAPON_RIGHT.RIGHT_A" to="net.RIGHT_A" />
+      <Circuit.Trace from="J_WEAPON_RIGHT.RIGHT_B" to="net.RIGHT_B" />
+      <Circuit.Trace from="J_WEAPON_RIGHT.RIGHT_C" to="net.RIGHT_C" />
+      <Circuit.Trace from="J_PISTE.PISTE" to="net.PISTE" />
 
-      <trace from="J_CONTROLLER_LEFT.15" to="net.SCORING_LEFT_A" />
-      <trace from="J_CONTROLLER_LEFT.16" to="net.SCORING_LEFT_B" />
-      <trace from="J_CONTROLLER_LEFT.17" to="net.SCORING_LEFT_C" />
-      <trace from="J_CONTROLLER_LEFT.18" to="net.SCORING_RIGHT_A" />
-      <trace from="J_CONTROLLER_LEFT.19" to="net.SCORING_RIGHT_B" />
-      <trace from="J_CONTROLLER_LEFT.20" to="net.SCORING_RIGHT_C" />
-      <trace from="J_CONTROLLER_RIGHT.4" to="net.SCORING_PISTE" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.15" to="net.SCORING_LEFT_A" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.16" to="net.SCORING_LEFT_B" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.17" to="net.SCORING_LEFT_C" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.18" to="net.SCORING_RIGHT_A" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.19" to="net.SCORING_RIGHT_B" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.20" to="net.SCORING_RIGHT_C" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.4" to="net.SCORING_PISTE" />
 
-      <trace from="J_CONTROLLER_LEFT.10" to="net.APP_SPI_SCK" />
-      <trace from="J_CONTROLLER_RIGHT.18" to="net.APP_SPI_MOSI" />
-      <trace from="J_CONTROLLER_RIGHT.19" to="net.APP_SPI_MISO" />
-      <trace from="J_CONTROLLER_RIGHT.17" to="net.ETH_CS_N" />
-      <trace from="J_CONTROLLER_RIGHT.9" to="net.ETH_INT_N" />
-      <trace from="U_ETHERNET.4" to="net.APP_SPI_SCK" />
-      <trace from="U_ETHERNET.3" to="net.APP_SPI_MOSI" />
-      <trace from="U_ETHERNET.12" to="net.APP_SPI_MISO" />
-      <trace from="U_ETHERNET.5" to="net.ETH_CS_N" />
-      <trace from="U_ETHERNET.6" to="net.ETH_INT_N" />
-      <trace from="U_ETHERNET.11" to="net.APP_RESET_N" />
-      <trace from="U_ETHERNET.8" to="net.APP_3V3" />
-      <trace from="U_ETHERNET.9" to="net.APP_3V3" />
-      <trace from="U_ETHERNET.1" to="net.APP_GND" />
-      <trace from="U_ETHERNET.2" to="net.APP_GND" />
-      <trace from="U_ETHERNET.7" to="net.APP_GND" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.10" to="net.APP_SPI_SCK" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.18" to="net.APP_SPI_MOSI" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.19" to="net.APP_SPI_MISO" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.17" to="net.ETH_CS_N" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.9" to="net.ETH_INT_N" />
+      <Circuit.Trace from="U_ETHERNET.4" to="net.APP_SPI_SCK" />
+      <Circuit.Trace from="U_ETHERNET.3" to="net.APP_SPI_MOSI" />
+      <Circuit.Trace from="U_ETHERNET.12" to="net.APP_SPI_MISO" />
+      <Circuit.Trace from="U_ETHERNET.5" to="net.ETH_CS_N" />
+      <Circuit.Trace from="U_ETHERNET.6" to="net.ETH_INT_N" />
+      <Circuit.Trace from="U_ETHERNET.11" to="net.APP_RESET_N" />
+      <Circuit.Trace from="U_ETHERNET.8" to="net.APP_3V3" />
+      <Circuit.Trace from="U_ETHERNET.9" to="net.APP_3V3" />
+      <Circuit.Trace from="U_ETHERNET.1" to="net.APP_GND" />
+      <Circuit.Trace from="U_ETHERNET.2" to="net.APP_GND" />
+      <Circuit.Trace from="U_ETHERNET.7" to="net.APP_GND" />
 
-      <trace from="J_CONTROLLER_RIGHT.10" to="net.IR_RX" />
-      <trace from="J_CONTROLLER_RIGHT.16" to="net.BUZZER_DRIVE" />
-      <trace from="J_CONTROLLER_RIGHT.2" to="net.FAVERO_DATA_TX" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.10" to="net.IR_RX" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.16" to="net.BUZZER_DRIVE" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.2" to="net.FAVERO_DATA_TX" />
 
-      <trace from="J_CONTROLLER_LEFT.4" to="net.HUB75_R1" />
-      <trace from="J_CONTROLLER_LEFT.5" to="net.HUB75_G1" />
-      <trace from="J_CONTROLLER_LEFT.6" to="net.HUB75_B1" />
-      <trace from="J_CONTROLLER_LEFT.7" to="net.HUB75_R2" />
-      <trace from="J_CONTROLLER_LEFT.8" to="net.HUB75_G2" />
-      <trace from="J_CONTROLLER_LEFT.9" to="net.HUB75_B2" />
-      <trace from="J_CONTROLLER_LEFT.11" to="net.HUB75_A" />
-      <trace from="J_CONTROLLER_LEFT.12" to="net.HUB75_B" />
-      <trace from="J_CONTROLLER_LEFT.13" to="net.HUB75_C" />
-      <trace from="J_CONTROLLER_RIGHT.6" to="net.HUB75_D" />
-      <trace from="J_CONTROLLER_RIGHT.7" to="net.HUB75_CLK" />
-      <trace from="J_CONTROLLER_RIGHT.8" to="net.HUB75_LAT" />
-      <trace from="J_CONTROLLER_RIGHT.5" to="net.HUB75_OE" />
-    </board>
+      <Circuit.Trace from="J_CONTROLLER_LEFT.4" to="net.HUB75_R1" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.5" to="net.HUB75_G1" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.6" to="net.HUB75_B1" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.7" to="net.HUB75_R2" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.8" to="net.HUB75_G2" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.9" to="net.HUB75_B2" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.11" to="net.HUB75_A" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.12" to="net.HUB75_B" />
+      <Circuit.Trace from="J_CONTROLLER_LEFT.13" to="net.HUB75_C" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.6" to="net.HUB75_D" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.7" to="net.HUB75_CLK" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.8" to="net.HUB75_LAT" />
+      <Circuit.Trace from="J_CONTROLLER_RIGHT.5" to="net.HUB75_OE" />
+    </Circuit.Board>
   )
 }
 

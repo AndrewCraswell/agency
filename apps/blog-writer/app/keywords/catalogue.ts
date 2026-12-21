@@ -34,6 +34,7 @@ const IGNORED = new Set([
 /** Splits catalogue titles into the words worth matching on, lowercased and deduplicated. */
 export function catalogueTerms(titles: string[]) {
   const terms = new Set<string>()
+
   for (const title of titles) {
     for (const word of title.toLowerCase().split(/[^\p{Letter}\p{Number}]+/u)) {
       if (word.length >= SHORTEST_TERM && !IGNORED.has(word)) {
@@ -41,5 +42,6 @@ export function catalogueTerms(titles: string[]) {
       }
     }
   }
+
   return terms
 }

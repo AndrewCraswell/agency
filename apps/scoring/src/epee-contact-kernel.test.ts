@@ -40,6 +40,7 @@ describe("epée contact kernel", () => {
     expect(held.hits).toEqual(registered.hits)
     expect(held.qualifiedHits).toEqual([])
     expect(advance(held, 2_002).left).toEqual(registered.left)
+
     const decisions = advanceEpeeLifecycle(held, {
       atUs: 2_003,
       classifyLeft: () => ({ type: "decision", decision: "left-fault" }),
@@ -48,6 +49,7 @@ describe("epée contact kernel", () => {
       doubleHitWindowUs: DOUBLE_HIT_WINDOW_US,
       monotonicTimestampError: "backward"
     })
+
     expect(decisions.decisions).toEqual(["left-fault", "right-fault"])
     expect(decisions.left).toEqual(registered.left)
     expect(decisions.right).toEqual(createEpeeLifecycleState().right)
@@ -69,8 +71,10 @@ describe("epée contact kernel", () => {
       candidate(),
       candidate()
     )
+
     expect(both.hits.map(({ side }) => side)).toEqual(["left", "right"])
     const locked = advance(both, 40_001)
+
     const result = advanceEpeeLifecycle(locked, {
       atUs: 40_002,
       classifyLeft: () => {
@@ -83,6 +87,7 @@ describe("epée contact kernel", () => {
       doubleHitWindowUs: DOUBLE_HIT_WINDOW_US,
       monotonicTimestampError: "backward"
     })
+
     expect(result.hits).toEqual(both.hits)
     expect(result.qualifiedHits).toEqual([])
     expect(result.lastSampleAtUs).toBe(40_002)
@@ -97,11 +102,13 @@ describe("epée contact kernel", () => {
 
   it("rejects a contact starting outside the window even if it qualifies in the same sparse sample", () => {
     const initial = createEpeeLifecycleState()
+
     const sparse = {
       ...initial,
       left: { candidateSinceUs: 0, isRegistered: false },
       right: { candidateSinceUs: 40_001, isRegistered: false }
     }
+
     const result = advance(sparse, 42_001, candidate(), candidate())
     expect(result.hits.map(({ side }) => side)).toEqual(["left"])
     expect(result.isLocked).toBe(true)

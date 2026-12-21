@@ -18,6 +18,7 @@ const RewriteSchema = z.object({
 
 function readString(formData: FormData, field: string) {
   const value = formData.get(field)
+
   return typeof value === "string" ? value : ""
 }
 
@@ -28,6 +29,7 @@ function problem(message: string, status: number) {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request)
   const term = new URL(request.url).searchParams.get("term") ?? ""
+
   return Response.json({ resources: await searchLinkableResources(session.shop, term) })
 }
 
@@ -42,11 +44,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         (query, options) => admin.graphql(query, options),
         readString(formData, "imageId")
       )
+
       return Response.json(image)
     } catch (error) {
       if (error instanceof ArticleImageUploadError) {
         return problem(error.message, 400)
       }
+
       throw error
     }
   }
@@ -56,13 +60,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       text: readString(formData, "text"),
       instruction: readString(formData, "instruction")
     })
+
     if (!parsed.success) {
       return problem(parsed.error.issues[0]?.message ?? "That rewrite could not be requested", 400)
     }
+
     const tenantId = await getTenantIdForShop(session.shop)
+
     if (tenantId === null) {
       return problem("This store is still being set up", 409)
     }
+
     return Response.json({ text: await rewriteArticleText(tenantId, parsed.data.text, parsed.data.instruction) })
   }
 

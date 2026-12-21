@@ -3,13 +3,16 @@ import { z } from "zod"
 type Graphql = (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>
 
 const BlogSchema = z.object({ id: z.string(), title: z.string(), handle: z.string() })
+
 const ArticleSchema = z.object({
   id: z.string(),
   handle: z.string(),
   isPublished: z.boolean(),
   blog: z.object({ handle: z.string() })
 })
+
 const UserErrorsSchema = z.array(z.object({ field: z.array(z.string()).nullable(), message: z.string() }))
+
 const ThrownGraphqlErrorSchema = z.object({
   body: z.object({
     errors: z.object({ graphQLErrors: z.array(z.object({ message: z.string() })).min(1) })
@@ -71,9 +74,11 @@ async function runGraphql(graphql: Graphql, query: string, variables: Record<str
     return await graphql(query, { variables })
   } catch (error) {
     const thrown = ThrownGraphqlErrorSchema.safeParse(error)
+
     if (thrown.success) {
       throw new ShopifyArticleWriteError(thrown.data.body.errors.graphQLErrors.map(({ message }) => message).join("; "))
     }
+
     throw error
   }
 }
@@ -82,9 +87,11 @@ async function readPayload<Schema extends z.ZodType>(response: Response, schema:
   const payload = z
     .object({ data: z.unknown(), errors: z.array(z.object({ message: z.string() })).optional() })
     .parse(await response.json())
+
   if (payload.errors?.length) {
     throw new ShopifyArticleWriteError(payload.errors.map(({ message }) => message).join("; "))
   }
+
   return schema.parse(payload.data)
 }
 
@@ -101,6 +108,7 @@ function seoMetafields(seoTitle: string, seoDescription: string) {
   if (seoTitle === "" && seoDescription === "") {
     return {}
   }
+
   return {
     metafields: [
       { namespace: "global", key: "title_tag", type: "single_line_text_field", value: seoTitle },
@@ -136,6 +144,7 @@ export async function writeShopifyArticle(
     await runGraphql(graphql, blogQuery, { id: input.destinationBlogGid }),
     z.object({ blog: BlogSchema.nullable(), shop: z.object({ name: z.string() }) })
   )
+
   if (blogPayload.blog === null) {
     throw new ShopifyArticleWriteError("The destination blog no longer exists in this store")
   }
@@ -147,10 +156,11 @@ export async function writeShopifyArticle(
     tags: input.tags,
     isPublished: input.isPublished,
     author: { name: input.author === "" ? blogPayload.shop.name : input.author },
-    ...(input.handle === "" ? {} : { handle: input.handle }),
-    ...(input.imageUrl === null ? {} : { image: { url: input.imageUrl, altText: input.imageAltText } }),
+    ...(input.handle !== "" && { handle: input.handle }),
+    ...(input.imageUrl !== null && { image: { url: input.imageUrl, altText: input.imageAltText } }),
     ...seoMetafields(input.seoTitle, input.seoDescription)
   }
+
   const [mutation, variables, resultKey] =
     input.shopifyArticleGid === null
       ? ([
@@ -170,10 +180,13 @@ export async function writeShopifyArticle(
       [resultKey]: z.object({ article: ArticleSchema.nullable(), userErrors: UserErrorsSchema })
     })
   )
+
   const result = payload[resultKey]
+
   if (result.userErrors.length > 0) {
     throw new ShopifyArticleWriteError(result.userErrors.map(({ message }) => message).join("; "))
   }
+
   if (result.article === null) {
     throw new ShopifyArticleWriteError("Shopify did not return the saved article")
   }
@@ -194,6 +207,7 @@ export async function deleteShopifyArticle(graphql: Graphql, shopifyArticleGid: 
       articleDelete: z.object({ deletedArticleId: z.string().nullable(), userErrors: UserErrorsSchema })
     })
   )
+
   if (payload.articleDelete.userErrors.length > 0) {
     throw new ShopifyArticleWriteError(payload.articleDelete.userErrors.map(({ message }) => message).join("; "))
   }

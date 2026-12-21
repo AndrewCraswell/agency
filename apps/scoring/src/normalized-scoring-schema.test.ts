@@ -19,6 +19,7 @@ const emptyDecision = (side: "left" | "right") => ({
   startedAtUs: "0",
   visual: "none"
 })
+
 const hitDecision = (side: "left" | "right") => ({
   atUs: "4",
   audible: "yes",
@@ -28,6 +29,7 @@ const hitDecision = (side: "left" | "right") => ({
   startedAtUs: "3",
   visual: "valid-hit"
 })
+
 const commonSample = () => ({
   atUs: "18446744073709551615",
   diagnostics: [{ code: "white", side: "left" }],
@@ -36,7 +38,9 @@ const commonSample = () => ({
   kind: "sample",
   schemaVersion: NORMALIZED_SCORING_SCHEMA_VERSION
 })
+
 const epeeMeasurement = () => ({ resistanceMilliOhms: "100000", resistanceUncertaintyMilliOhms: "100" })
+
 const epeeSide = () => ({
   circuitComplete: "closed",
   contactResistance: epeeMeasurement(),
@@ -44,7 +48,9 @@ const epeeSide = () => ({
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 })
+
 const foilSide = () => ({ circuitBreak: "open", insulation: "within-range", integrity: "intact", target: "target" })
+
 const sabreSide = () => ({
   bcFault: "normal",
   blade: "present",
@@ -52,12 +58,14 @@ const sabreSide = () => ({
   ownEquipment: "absent",
   target: "target"
 })
+
 const sample = (weapon: "epee" | "foil" | "sabre") => ({
   ...commonSample(),
   left: weapon === "epee" ? epeeSide() : weapon === "foil" ? foilSide() : sabreSide(),
   right: weapon === "epee" ? epeeSide() : weapon === "foil" ? foilSide() : sabreSide(),
   weapon
 })
+
 const stateBase = () => ({
   availability: "available",
   diagnostics: [{ code: "grounded", side: "none" }],
@@ -73,7 +81,9 @@ const stateBase = () => ({
   outputCapacity: 2,
   schemaVersion: NORMALIZED_SCORING_SCHEMA_VERSION
 })
+
 const sideState = () => ({ candidate: "pending", candidateSinceUs: "1", registered: "no" })
+
 const state = (weapon: "epee" | "foil" | "sabre") => ({
   ...stateBase(),
   left:
@@ -111,6 +121,7 @@ const state = (weapon: "epee" | "foil" | "sabre") => ({
           },
   weapon
 })
+
 const result = () => ({
   diagnostics: [{ code: "yellow", side: "right" }],
   errorCode: "none",
@@ -121,17 +132,24 @@ const result = () => ({
   schemaVersion: NORMALIZED_SCORING_SCHEMA_VERSION,
   state: "accepted"
 })
+
 const resultForState = (stateName: NormalizedResult["state"]) => {
   const blank = { left: emptyDecision("left"), right: emptyDecision("right") }
-  if (stateName === "accepted") return result()
-  if (stateName === "indeterminate")
+
+  if (stateName === "accepted") {
+    return result()
+  }
+
+  if (stateName === "indeterminate") {
     return {
       ...result(),
       ...blank,
       left: { ...emptyDecision("left"), atUs: "4", disposition: "indeterminate", startedAtUs: "3" },
       state: stateName
     }
-  if (stateName === "unavailable")
+  }
+
+  if (stateName === "unavailable") {
     return {
       ...result(),
       ...blank,
@@ -140,6 +158,8 @@ const resultForState = (stateName: NormalizedResult["state"]) => {
       right: { ...emptyDecision("right"), atUs: "4", disposition: "unavailable", startedAtUs: "3" },
       state: stateName
     }
+  }
+
   const errorCode =
     stateName === "capacity"
       ? "capacity"
@@ -150,6 +170,7 @@ const resultForState = (stateName: NormalizedResult["state"]) => {
           : stateName === "overflow"
             ? "overflow"
             : "none"
+
   return {
     ...result(),
     ...blank,
@@ -164,7 +185,11 @@ describe("CW-03 normalized scoring schema", () => {
     const epee = parseNormalizedScoringInput(sample("epee"))
     const foil = parseNormalizedScoringInput(sample("foil"))
     const sabre = parseNormalizedScoringInput(sample("sabre"))
-    if (epee.kind !== "sample" || foil.kind !== "sample" || sabre.kind !== "sample") throw new Error("sample expected")
+
+    if (epee.kind !== "sample" || foil.kind !== "sample" || sabre.kind !== "sample") {
+      throw new Error("sample expected")
+    }
+
     expect(epee.weapon === "epee" && epee.left).toEqual({
       circuitComplete: "closed",
       contactResistance: epeeMeasurement(),
@@ -188,18 +213,24 @@ describe("CW-03 normalized scoring schema", () => {
   })
 
   it("covers every exact EpeeResistanceContact status and rejects partial measurements", () => {
-    for (const circuitComplete of ["closed", "indeterminate", "open", "unavailable"] as const)
+    for (const circuitComplete of ["closed", "indeterminate", "open", "unavailable"] as const) {
       expect(
         parseNormalizedScoringInput({ ...sample("epee"), left: { ...epeeSide(), circuitComplete } })
       ).toMatchObject({ left: { circuitComplete } })
-    for (const groundedMaterial of ["grounded", "indeterminate", "not-grounded", "unavailable"] as const)
+    }
+
+    for (const groundedMaterial of ["grounded", "indeterminate", "not-grounded", "unavailable"] as const) {
       expect(
         parseNormalizedScoringInput({ ...sample("epee"), left: { ...epeeSide(), groundedMaterial } })
       ).toMatchObject({ left: { groundedMaterial } })
-    for (const lineIntegrity of ["cross-line", "indeterminate", "intact", "out-of-range", "unavailable"] as const)
+    }
+
+    for (const lineIntegrity of ["cross-line", "indeterminate", "intact", "out-of-range", "unavailable"] as const) {
       expect(parseNormalizedScoringInput({ ...sample("epee"), left: { ...epeeSide(), lineIntegrity } })).toMatchObject({
         left: { lineIntegrity }
       })
+    }
+
     expect(
       parseNormalizedScoringInput({
         ...sample("epee"),
@@ -238,8 +269,10 @@ describe("CW-03 normalized scoring schema", () => {
   })
 
   it("preserves weapon-specific persistent state needed for replay", () => {
-    for (const weapon of ["epee", "foil", "sabre"] as const)
+    for (const weapon of ["epee", "foil", "sabre"] as const) {
       expect(parseNormalizedScoringState(state(weapon)).weapon).toBe(weapon)
+    }
+
     const sabre = parseNormalizedScoringState(state("sabre"))
     expect(sabre.weapon === "sabre" && sabre.left).toMatchObject({
       bladeHistory: { interruptionCount: 1, lastBlade: "present", startedAtUs: "1", state: "active" },
@@ -258,7 +291,9 @@ describe("CW-03 normalized scoring schema", () => {
       left: { candidate: "pending", candidateSinceUs: "0", registered: "no" },
       right: { candidate: "none", candidateSinceUs: "0", registered: "yes" }
     }
+
     expect(parseNormalizedScoringState(zeroTime)).toMatchObject({ firstHitAtUs: "0", lastInputAtUs: "0" })
+
     const invalid = [
       { ...state("epee"), hasFirstHit: "no" },
       { ...state("epee"), hasLastInput: "no", lastInputAtUs: "0", lastInputId: 0 },
@@ -277,8 +312,10 @@ describe("CW-03 normalized scoring schema", () => {
         }
       }
     ]
-    for (const value of invalid)
+
+    for (const value of invalid) {
       expect(() => parseNormalizedScoringState(value)).toThrow(expect.objectContaining({ code: "value" }))
+    }
   })
 
   it("covers every receipt state with fixed simultaneous decision slots and fault provenance", () => {
@@ -295,6 +332,7 @@ describe("CW-03 normalized scoring schema", () => {
       const parsed = parseNormalizedScoringResult(resultForState(stateName))
       expect(parsed.state).toBe(stateName)
     }
+
     expect(parseNormalizedScoringResult(result()).faults).toEqual([])
     expect(() => parseNormalizedScoringResult({ ...resultForState("fault"), left: hitDecision("left") })).toThrow(
       expect.objectContaining({ code: "value" })
@@ -313,6 +351,7 @@ describe("CW-03 normalized scoring schema", () => {
   it("preserves post-registration state after a candidate has cleared for every weapon", () => {
     for (const weapon of ["epee", "foil", "sabre"] as const) {
       const raw = state(weapon)
+
       const left =
         weapon === "foil"
           ? {
@@ -323,6 +362,7 @@ describe("CW-03 normalized scoring schema", () => {
               registered: "yes"
             }
           : { ...raw.left, candidate: "none", candidateSinceUs: "0", registered: "yes" }
+
       const parsed = parseNormalizedScoringState({ ...raw, left })
       expect(parsed.left).toMatchObject({ candidate: "none", candidateSinceUs: "0", registered: "yes" })
     }
@@ -368,6 +408,7 @@ describe("CW-03 normalized scoring schema", () => {
         ]
       })
     ).toThrow(expect.objectContaining({ code: "value" }))
+
     const parsed = parseNormalizedScoringInput({
       ...sample("epee"),
       diagnostics: [
@@ -379,7 +420,11 @@ describe("CW-03 normalized scoring schema", () => {
         { code: "line-fault", side: "left" }
       ]
     })
-    if (parsed.kind !== "sample") throw new Error("sample expected")
+
+    if (parsed.kind !== "sample") {
+      throw new Error("sample expected")
+    }
+
     expect(parsed.diagnostics).toHaveLength(2)
   })
 
@@ -392,11 +437,17 @@ describe("CW-03 normalized scoring schema", () => {
     Reflect.set(symbolic, Symbol("hidden"), true)
     const alias = sample("epee")
     Reflect.set(alias, "right", alias.left)
-    for (const value of [accessor, hidden, symbolic, alias])
+
+    for (const value of [accessor, hidden, symbolic, alias]) {
       expect(() => parseNormalizedScoringInput(value)).toThrow(expect.objectContaining({ code: "value" }))
+    }
+
     const parsed = parseNormalizedScoringInput(sample("epee"))
     expect(Object.isFrozen(parsed)).toBe(true)
-    if (parsed.kind === "sample") expect(Object.isFrozen(parsed.left)).toBe(true)
+
+    if (parsed.kind === "sample") {
+      expect(Object.isFrozen(parsed.left)).toBe(true)
+    }
   })
 
   it("publishes the fixed-width contract", () => {
@@ -417,6 +468,7 @@ describe("normalized data boundary failures", () => {
     Object.defineProperty(hidden, "kind", { enumerable: false })
     const symbol = sample("epee")
     Object.defineProperty(symbol, Symbol("extra"), { value: 1 })
+
     for (const value of [cycle, shared, hidden, symbol, null, { ...sample("epee"), left: new Date() }]) {
       expect(() => parseNormalizedScoringInput(value)).toThrow(NormalizedScoringSchemaError)
     }
@@ -434,6 +486,7 @@ describe("normalized data boundary failures", () => {
         NormalizedScoringSchemaError
       )
     }
+
     expect(() => parseNormalizedScoringState({ ...state("epee"), weapon: "other" })).toThrow(
       NormalizedScoringSchemaError
     )
@@ -457,6 +510,7 @@ describe("normalized data boundary failures", () => {
         parseNormalizedScoringResult({ ...result(), left: { ...hitDecision("left"), ...override } })
       ).toThrow(NormalizedScoringSchemaError)
     }
+
     expect(
       parseNormalizedScoringResult({
         ...result(),
@@ -478,6 +532,7 @@ describe("normalized data boundary failures", () => {
     ]) {
       expect(() => parseNormalizedScoringState({ ...state("epee"), ...override })).toThrow(NormalizedScoringSchemaError)
     }
+
     const foil = state("foil")
     expect(() =>
       parseNormalizedScoringState({ ...foil, left: { ...foil.left, candidateClassification: "none" } })
@@ -490,18 +545,22 @@ describe("normalized data boundary failures", () => {
 
 it("rejects malformed array descriptors and inconsistent empty scoring history", () => {
   const sparse = sample("epee")
-  delete sparse.diagnostics[0]
+  Reflect.deleteProperty(sparse.diagnostics, "0")
   const hidden = sample("epee")
   Object.defineProperty(hidden.diagnostics, "0", { enumerable: false })
   const wrongLength = sample("epee")
   wrongLength.diagnostics = new Proxy(wrongLength.diagnostics, {
     getOwnPropertyDescriptor(target, key) {
       const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
+
       return key === "length" ? { ...descriptor, value: 99 } : descriptor
     }
   })
-  for (const value of [sparse, hidden, wrongLength])
+
+  for (const value of [sparse, hidden, wrongLength]) {
     expect(() => parseNormalizedScoringInput(value)).toThrow(NormalizedScoringSchemaError)
+  }
+
   const empty = {
     ...state("epee"),
     hasFirstHit: "no",
@@ -510,10 +569,13 @@ it("rejects malformed array descriptors and inconsistent empty scoring history",
     lockoutEndsAtUs: "0",
     locked: "no"
   }
+
   expect(() => parseNormalizedScoringState(empty)).not.toThrow()
+
   for (const changes of [{ lockoutEndsAtUs: "1" }, { locked: "yes" }, { lockoutActive: "yes" }]) {
     expect(() => parseNormalizedScoringState({ ...empty, ...changes })).toThrow(NormalizedScoringSchemaError)
   }
+
   expect(() => parseNormalizedScoringState({ ...state("epee"), firstHitAtUs: "2", lockoutEndsAtUs: "1" })).toThrow(
     NormalizedScoringSchemaError
   )

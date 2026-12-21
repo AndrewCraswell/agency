@@ -11,8 +11,8 @@ function source(sourceComponentId: string, name: string, manufacturerPartNumber?
     type: "source_component",
     source_component_id: sourceComponentId,
     name,
-    ...(manufacturerPartNumber === undefined ? {} : { manufacturer_part_number: manufacturerPartNumber }),
-    ...(displayValue === undefined ? {} : { display_value: displayValue })
+    ...(manufacturerPartNumber !== undefined && { manufacturer_part_number: manufacturerPartNumber }),
+    ...(displayValue !== undefined && { display_value: displayValue })
   }
 }
 

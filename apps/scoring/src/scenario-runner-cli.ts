@@ -35,6 +35,7 @@ export type ScenarioRunCliResult = Readonly<{
 
 function pathForReport(filePath: string): string {
   const cwdRelative = relative(process.cwd(), filePath)
+
   return (cwdRelative.length === 0 ? basename(filePath) : cwdRelative).split(sep).join("/")
 }
 
@@ -54,22 +55,38 @@ function errorResult(code: CliErrorCode, inputPath: string | null = null): Scena
 }
 
 function resolveInputPath(arguments_: readonly string[]): { path: string } | ScenarioRunCliResult {
-  if (arguments_.length === 0) return errorResult("usage")
-  if (arguments_.length !== 1)
-    return errorResult(arguments_.some((argument) => argument.startsWith("-")) ? "unexpected-option" : "usage")
+  if (arguments_.length === 0) {
+    return errorResult("usage")
+  }
 
-  if (arguments_[0].startsWith("-")) return errorResult("unexpected-option")
+  if (arguments_.length !== 1) {
+    return errorResult(arguments_.some((argument) => argument.startsWith("-")) ? "unexpected-option" : "usage")
+  }
+
+  if (arguments_[0].startsWith("-")) {
+    return errorResult("unexpected-option")
+  }
 
   const inputPath = resolve(arguments_[0])
   const reportPath = pathForReport(inputPath)
-  if (extname(inputPath) !== ".json") return errorResult("invalid-path", reportPath)
-  if (!existsSync(inputPath) || !statSync(inputPath).isFile()) return errorResult("input-not-file", reportPath)
+
+  if (extname(inputPath) !== ".json") {
+    return errorResult("invalid-path", reportPath)
+  }
+
+  if (!existsSync(inputPath) || !statSync(inputPath).isFile()) {
+    return errorResult("input-not-file", reportPath)
+  }
+
   return { path: inputPath }
 }
 
 function inputDigest(inputPath: string): string | null {
   try {
-    if (statSync(inputPath).size > MAX_INPUT_FILE_BYTES) return null
+    if (statSync(inputPath).size > MAX_INPUT_FILE_BYTES) {
+      return null
+    }
+
     return `sha256:${createHash("sha256").update(readFileSync(inputPath)).digest("hex")}`
   } catch {
     return null
@@ -116,16 +133,23 @@ export function runScenarioCli(
   outputByteLimit = MAX_SCENARIO_RUN_CLI_REPORT_BYTES
 ): ScenarioRunCliResult {
   const input = resolveInputPath(arguments_)
-  if (isCliResult(input)) return input
+
+  if (isCliResult(input)) {
+    return input
+  }
 
   const contentDigest = inputDigest(input.path)
   const run = runScenario(input.path)
+
   const result: ScenarioRunCliResult = {
     exitCode: run.exitCode,
     report: completedReport(input.path, contentDigest, run)
   }
-  if (Buffer.byteLength(serializeScenarioRunCliReport(result.report), "utf8") > outputByteLimit)
+
+  if (Buffer.byteLength(serializeScenarioRunCliReport(result.report), "utf8") > outputByteLimit) {
     return outputTooLarge(input.path, contentDigest)
+  }
+
   return result
 }
 

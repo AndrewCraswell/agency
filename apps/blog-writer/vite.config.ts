@@ -15,6 +15,7 @@ if (process.env.HOST && (!process.env.SHOPIFY_APP_URL || process.env.SHOPIFY_APP
 const host = new URL(process.env.SHOPIFY_APP_URL || "http://localhost").hostname
 
 let hmrConfig
+
 if (host === "localhost") {
   hmrConfig = {
     protocol: "ws",

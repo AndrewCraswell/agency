@@ -21,6 +21,7 @@ describe("synchronizeShopifyStore", () => {
   it("applies a complete scan to the authenticated shop tenant", async () => {
     const syncRepository = repository()
     const now = new Date("2026-02-01T00:00:00Z")
+
     const snapshot = {
       shop: {
         name: "Contoso Camp",
@@ -31,6 +32,7 @@ describe("synchronizeShopifyStore", () => {
       },
       resources: []
     }
+
     const scan = vi.fn<SynchronizeDependencies["scan"]>(async () => snapshot)
 
     await expect(
@@ -56,6 +58,7 @@ describe("synchronizeShopifyStore", () => {
   it("records a failed job without applying a partial snapshot", async () => {
     const syncRepository = repository()
     const scanError = new Error("Shopify cursor failed")
+
     const scan = vi.fn<SynchronizeDependencies["scan"]>(async () => {
       throw scanError
     })

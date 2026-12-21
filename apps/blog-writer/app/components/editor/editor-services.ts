@@ -23,8 +23,10 @@ const genericFailure = "Something went wrong. Try again."
 async function readMessage(response: Response) {
   try {
     const payload: unknown = await response.json()
+
     if (typeof payload === "object" && payload !== null && "message" in payload) {
       const { message } = payload as { message: unknown }
+
       if (typeof message === "string" && message !== "") {
         return message
       }
@@ -32,15 +34,19 @@ async function readMessage(response: Response) {
   } catch {
     // A non-JSON body means an unexpected failure, which the generic message already covers.
   }
+
   return genericFailure
 }
 
 export async function searchLinkableResources(term: string, signal?: AbortSignal): Promise<LinkableResource[]> {
   const response = await fetch(`${editorEndpoint}?term=${encodeURIComponent(term)}`, { signal })
+
   if (!response.ok) {
     return []
   }
+
   const payload = (await response.json()) as { resources?: LinkableResource[] }
+
   return payload.resources ?? []
 }
 
@@ -50,6 +56,7 @@ export async function searchLinkableResources(term: string, signal?: AbortSignal
  */
 export async function pickEditorImage(): Promise<{ url: string; altText: string } | { error: string } | null> {
   const picked = await pickShopifyImage()
+
   if (picked === null || "error" in picked) {
     return picked
   }
@@ -58,10 +65,13 @@ export async function pickEditorImage(): Promise<{ url: string; altText: string 
   body.set("intent", "resolveImage")
   body.set("imageId", picked.imageId)
   const response = await fetch(editorEndpoint, { method: "POST", body })
+
   if (!response.ok) {
     return { error: await readMessage(response) }
   }
+
   const payload = (await response.json()) as { url?: string; altText?: string }
+
   return payload.url === undefined ? { error: genericFailure } : { url: payload.url, altText: payload.altText ?? "" }
 }
 
@@ -74,9 +84,12 @@ export async function rewriteEditorText(
   body.set("text", text)
   body.set("instruction", instruction)
   const response = await fetch(editorEndpoint, { method: "POST", body })
+
   if (!response.ok) {
     return { error: await readMessage(response) }
   }
+
   const payload = (await response.json()) as { text?: string }
+
   return payload.text === undefined ? { error: genericFailure } : { text: payload.text }
 }

@@ -135,7 +135,9 @@ describe("ArticleDetailPage", () => {
       actionResult: null,
       ...overrides
     }
+
     const router = createMemoryRouter([{ path: "/", element: <ArticleDetailPage {...props} /> }])
+
     return render(<RouterProvider router={router} />)
   }
 
@@ -222,15 +224,19 @@ describe("ArticleDetailPage", () => {
     fireEvent.click(container.querySelector('s-button[accessibilitylabel="View version 1"]')!)
 
     const modal = container.querySelector<HTMLElement>('s-modal[id="version-diff"]')!
+
     const remove = Array.from(modal.querySelectorAll('s-button[slot="secondary-actions"]')).find(
       (button) => button.textContent === "Delete version"
     )!
+
     expect(remove).not.toHaveAttribute("disabled")
 
     cleanup()
+
     const published = renderArticle({
       versions: versions.map((version) => ({ ...version, hasPublicationHistory: true }))
     })
+
     fireEvent.click(published.container.querySelector('s-clickable[accessibilitylabel="Expand Version history"]')!)
     fireEvent.click(published.container.querySelector('s-button[accessibilitylabel="View version 1"]')!)
 
@@ -301,6 +307,7 @@ describe("ArticleDetailPage", () => {
 
   it("previews a published post on the online store", () => {
     const url = "https://contosocamp.myshopify.com/blogs/field-notes/wet-weather-camping"
+
     const { container } = renderArticle({
       article: { ...article, publishedRevisionId: currentRevisionId, shopifyArticleUrl: url }
     })
@@ -379,6 +386,7 @@ describe("ArticleDetailPage", () => {
     expect(container.querySelector("s-thumbnail")).not.toBeInTheDocument()
 
     cleanup()
+
     const withImage = renderArticle({
       article: { ...article, imageUrl: "https://cdn.shopify.com/tent.jpg", imageAltText: "A tent in the rain" }
     })
@@ -408,9 +416,11 @@ describe("ArticleDetailPage", () => {
     // The field is a custom element, so its value is a plain property rather than one jsdom knows how to set.
     Object.assign(field, { value: "pri" })
     fireEvent.input(field)
+
     const remaining = screen
       .getByRole("group", { name: "Author suggestions" })
       .querySelectorAll(".article-author__suggestion")
+
     expect(Array.from(remaining).map((option) => option.textContent)).toEqual(["Priya Sharma"])
   })
 
@@ -525,6 +535,7 @@ describe("ArticleDetailPage", () => {
       article: { ...article, recommendations: [] },
       actionResult: { ok: true, intent: "refreshCrosslinks" }
     })
+
     expect(screen.getByText("No storefront links matched this article.")).toBeInTheDocument()
     expect(screen.queryByText("Storefront link suggestions are ready.")).not.toBeInTheDocument()
     fireEvent.click(container.querySelector('s-clickable[accessibilitylabel="Expand Storefront links"]')!)
@@ -536,6 +547,7 @@ describe("ArticleDetailPage", () => {
       article: { ...article, recommendations: [] },
       linkableDestinations: { commercial: 0, reading: 0 }
     })
+
     fireEvent.click(container.querySelector('s-clickable[accessibilitylabel="Expand Storefront links"]')!)
     fireEvent.click(container.querySelector('s-clickable[accessibilitylabel="Expand Further reading"]')!)
     expect(

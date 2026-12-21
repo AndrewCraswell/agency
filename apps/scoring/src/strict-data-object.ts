@@ -25,7 +25,9 @@ export function strictDataObject(
     if (typeof key !== "string") {
       throw new TypeError(nonStringKeyMessage)
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${description} properties must be enumerable data values`)
     }
@@ -37,6 +39,7 @@ export function strictDataObject(
 export function strictExactDataObject(value: unknown, keys: readonly string[], description: string): StrictDataObject {
   const object = strictDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
+
   if (
     actualKeys.length !== keys.length ||
     actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
@@ -44,5 +47,6 @@ export function strictExactDataObject(value: unknown, keys: readonly string[], d
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
+
   return object
 }

@@ -51,12 +51,14 @@ async function readSupportedMarkets() {
     return await listSupportedKeywordMarkets()
   } catch (error) {
     console.error("Could not read the keyword provider's supported markets.", error)
+
     return []
   }
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request)
+
   const [status, sourceSettings, keywordImport, supportedMarkets, contentDrift] = await Promise.all([
     getShopifySyncStatus(session.shop),
     getSourceSettings(session.shop),
@@ -85,11 +87,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request)
   const formData = await request.formData()
   const intentResult = IntentSchema.safeParse(formData.get("intent"))
+
   if (!intentResult.success) {
     return data({ ok: false, intent: "unknown" }, { status: 400 })
   }
 
   const intent = intentResult.data
+
   try {
     if (intent === "sync") {
       // Handed to the workflow rather than done here, so the button and the nightly schedule take the same path and
@@ -112,42 +116,53 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } else if (intent === "importKeywords") {
       const force = formData.get("force") === "on"
       const result = await importKeywordEvidence(session.shop, { trigger: "manual", force })
+
       return { ok: true, intent, keywordImportOutcome: result.outcome, keywordImportForced: force }
     } else if (intent === "setKeywordMarket") {
       const countryCode = StringFormValueSchema.parse(formData.get("marketCountryCode"))
       const languageCode = StringFormValueSchema.parse(formData.get("marketLanguageCode"))
+
       // Matched against the provider's own list rather than parsed, so the only markets that can be stored are ones a
       // collection can actually be run in. A pair arriving from anywhere other than the picker fails here.
       const chosen = (await listSupportedKeywordMarkets()).find(
         (market) => market.countryCode === countryCode && market.languageCode === languageCode
       )
+
       if (chosen === undefined) {
         return data({ ok: false, intent, error: "unsupportedKeywordMarket" }, { status: 400 })
       }
+
       await setKeywordMarket(session.shop, chosen)
     } else {
       const value = StringFormValueSchema.parse(formData.get("blogHostname"))
       await unsubscribeFromBlog(session.shop, CompetitorDomainInputSchema.parse(value))
     }
+
     return { ok: true, intent }
   } catch (error) {
     if (error instanceof KeywordMarketUnresolvedError) {
       return data({ ok: false, intent, error: "keywordMarketUnresolved" }, { status: 400 })
     }
+
     if (error instanceof OwnDomainSubscriptionError) {
       return data({ ok: false, intent, error: "ownBlogAddress" }, { status: 400 })
     }
+
     if (error instanceof BlogDiscoveryError) {
       const discoveryErrors = { unreachable: "blogUnreachable", noArticles: "blogHasNoArticles" } as const
+
       return data({ ok: false, intent, error: discoveryErrors[error.code] }, { status: 400 })
     }
+
     if (error instanceof z.ZodError) {
       const validationErrors: Partial<Record<typeof intent, string>> = {
         subscribeToBlog: "invalidBlogAddress",
         setBrandBrief: "invalidBrandBrief"
       }
+
       return data({ ok: false, intent, error: validationErrors[intent] ?? "invalidCompetitorDomain" }, { status: 400 })
     }
+
     return data({ ok: false, intent }, { status: 500 })
   }
 }

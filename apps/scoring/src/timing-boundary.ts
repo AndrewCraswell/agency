@@ -1,8 +1,11 @@
 import { loadTimingTable, validateTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 
 export type TimingBoundaryWeapon = "epee" | "foil" | "sabre"
+
 export type TimingBoundarySide = "left" | "right"
+
 export type TimingBoundaryPosition = "below" | "at" | "above"
+
 export type TimingBoundaryKind = "runtime" | "reference"
 
 export type TimingBoundaryVector = {
@@ -167,9 +170,11 @@ export function generateTimingBoundaryVectors(
 
   const vectors = BOUNDARIES.flatMap((definition) => {
     const boundaryUs = definition.valueUs(table)
+
     const runtimeVectors = SIDES.flatMap((side) =>
       POSITIONS.map((position) => makeVector(definition, side, position, boundaryUs))
     )
+
     const referenceVectors = (definition.references ?? []).flatMap((reference) =>
       SIDES.map((side) =>
         makeVector(
@@ -198,6 +203,7 @@ export function loadTimingTableForRuleRevision(ruleRevision: unknown): TimingTab
   }
 
   const timingRevision = APPROVED_RULE_TO_TIMING[ruleRevision]
+
   return loadTimingTable(timingRevision)
 }
 

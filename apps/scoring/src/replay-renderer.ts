@@ -54,7 +54,9 @@ function isPlainDataObject(value: unknown, description: string): Record<string, 
     if (typeof key !== "string") {
       throw new TypeError(`${description} must use string keys`)
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${description} properties must be enumerable data values`)
     }
@@ -66,6 +68,7 @@ function isPlainDataObject(value: unknown, description: string): Record<string, 
 function exactObject(value: unknown, keys: readonly string[], description: string): Record<string, unknown> {
   const object = isPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
+
   if (
     actualKeys.length !== keys.length ||
     actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
@@ -73,6 +76,7 @@ function exactObject(value: unknown, keys: readonly string[], description: strin
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
+
   return object
 }
 
@@ -84,12 +88,14 @@ function objectWithOptionalFields(
 ): Record<string, unknown> {
   const object = isPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
+
   if (
     actualKeys.some((key) => typeof key !== "string" || !allowedKeys.includes(key)) ||
     requiredKeys.some((key) => !Object.hasOwn(object, key))
   ) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
+
   return object
 }
 
@@ -99,20 +105,25 @@ function exactArray(value: unknown, description: string, maximumLength: number):
   }
 
   const expectedKeys = new Set<string>(["length", ...value.map((_, index) => `${index}`)])
+
   for (const key of Reflect.ownKeys(value)) {
     if (typeof key !== "string" || !expectedKeys.has(key)) {
       throw new TypeError(`${description} has unrecognized fields`)
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || (key !== "length" && !descriptor.enumerable) || !("value" in descriptor)) {
       throw new TypeError(`${description} entries must be enumerable data values`)
     }
   }
+
   for (let index = 0; index < value.length; index += 1) {
     if (!Object.hasOwn(value, index)) {
       throw new TypeError(`${description} cannot contain sparse entries`)
     }
   }
+
   return value
 }
 
@@ -130,6 +141,7 @@ function assertSafeInteger(value: unknown, description: string): asserts value i
 
 function assertNonnegativeSafeInteger(value: unknown, description: string): asserts value is number {
   assertSafeInteger(value, description)
+
   if (value < 0) {
     throw new RangeError(`${description} must be non-negative`)
   }
@@ -137,12 +149,15 @@ function assertNonnegativeSafeInteger(value: unknown, description: string): asse
 
 function validateSignal(value: unknown): void {
   const signal = exactObject(value, ["audible", "latched", "visual"], "Replay signal")
+
   if (signal.audible !== "none" && signal.audible !== "requested") {
     throw new TypeError("Replay signal audible value is unknown")
   }
+
   if (typeof signal.latched !== "boolean") {
     throw new TypeError("Replay signal latched value must be boolean")
   }
+
   if (
     signal.visual !== "diagnostic" &&
     signal.visual !== "none" &&
@@ -159,6 +174,7 @@ function validateCaptureWindow(value: unknown): void {
   assertNonnegativeSafeInteger(window.lastSequence, "Replay capture last sequence")
   assertNonnegativeSafeInteger(window.fromUs, "Replay capture start timestamp")
   assertNonnegativeSafeInteger(window.throughUs, "Replay capture end timestamp")
+
   if (window.lastSequence < window.firstSequence || window.throughUs < window.fromUs) {
     throw new RangeError("Replay capture window bounds must be ordered")
   }
@@ -177,11 +193,13 @@ function validateProvenance(value: unknown): void {
     ],
     "Replay provenance"
   )
+
   const firmware = exactObject(
     provenance.firmware,
     ["buildDigest", "identity", "scoringBootId"],
     "Replay firmware provenance"
   )
+
   assertIdentifier(provenance.calibrationProfileRevision, "Replay calibration profile revision")
   assertIdentifier(provenance.hardwareRevision, "Replay hardware revision")
   assertIdentifier(provenance.lineContractRevision, "Replay line-contract revision")
@@ -189,6 +207,7 @@ function validateProvenance(value: unknown): void {
   assertIdentifier(provenance.timingTableRevision, "Replay timing-table revision")
   assertIdentifier(firmware.identity, "Replay firmware identity")
   assertIdentifier(firmware.scoringBootId, "Replay scoring boot ID")
+
   if (typeof firmware.buildDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(firmware.buildDigest)) {
     throw new TypeError("Replay firmware build digest must be a lowercase SHA-256 digest")
   }
@@ -196,6 +215,7 @@ function validateProvenance(value: unknown): void {
 
 function validateRawCaptureReferences(value: unknown): void {
   const references = exactArray(value, "Replay raw capture references", MAX_RAW_CAPTURE_REFERENCES)
+
   for (const reference of references) {
     const raw = exactObject(
       reference,
@@ -212,19 +232,24 @@ function validateRawCaptureReferences(value: unknown): void {
       ],
       "Replay raw capture reference"
     )
+
     assertIdentifier(raw.captureId, "Replay capture ID")
     assertIdentifier(raw.contentFormatRevision, "Replay capture format revision")
+
     if (typeof raw.contentDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(raw.contentDigest)) {
       throw new TypeError("Replay capture content digest must be a lowercase SHA-256 digest")
     }
+
     assertNonnegativeSafeInteger(raw.firstSequence, "Replay capture reference first sequence")
     assertNonnegativeSafeInteger(raw.lastSequence, "Replay capture reference last sequence")
     assertNonnegativeSafeInteger(raw.fromUs, "Replay capture reference start timestamp")
     assertNonnegativeSafeInteger(raw.throughUs, "Replay capture reference end timestamp")
     assertNonnegativeSafeInteger(raw.sampleCount, "Replay capture reference sample count")
+
     if (raw.lastSequence < raw.firstSequence || raw.throughUs < raw.fromUs) {
       throw new RangeError("Replay raw capture reference bounds must be ordered")
     }
+
     if (
       raw.kind !== "acquisition-samples" &&
       raw.kind !== "calibration-measurements" &&
@@ -239,6 +264,7 @@ function validateRawCaptureReferences(value: unknown): void {
 function validateOutcome(value: unknown): void {
   const outcome = isPlainDataObject(value, "Replay outcome")
   validateSignal(outcome.signal)
+
   if (typeof outcome.disposition !== "string") {
     throw new TypeError("Replay outcome disposition is required")
   }
@@ -252,27 +278,34 @@ function validateOutcome(value: unknown): void {
     reset: ["cause", "disposition", "resetAtUs", "scope", "signal"],
     uncertainty: ["disposition", "effect", "lowerBound", "observedAtUs", "signal", "subject", "unit", "upperBound"]
   }
+
   const fields =
     outcome.disposition === "uncertainty" && outcome.subject === "identity"
       ? ["disposition", "effect", "identity", "lowerBound", "observedAtUs", "signal", "subject", "unit", "upperBound"]
       : fieldsByDisposition[outcome.disposition as DecisionRecordOutcome["disposition"]]
+
   if (fields === undefined) {
     throw new TypeError("Replay outcome disposition is unknown")
   }
+
   exactObject(value, fields, "Replay outcome")
+
   if (outcome.disposition === "uncertainty" && outcome.subject === "identity") {
     exactObject(outcome.identity, ["field", "observed", "status"], "Replay identity uncertainty")
   }
+
   for (const field of fields) {
     if (field.endsWith("AtUs") || field === "lowerBound" || field === "upperBound") {
       assertNonnegativeSafeInteger(outcome[field], `Replay outcome ${field}`)
     }
   }
+
   for (const field of ["calibrationId", "lineId"] as const) {
     if (Object.hasOwn(outcome, field)) {
       assertIdentifier(outcome[field], `Replay outcome ${field}`)
     }
   }
+
   if (
     outcome.disposition === "line-fault" &&
     outcome.side !== null &&
@@ -289,20 +322,24 @@ function validateRecord(value: unknown): DecisionRecord {
     ["captureWindow", "decisionAtUs", "outcome", "provenance", "rawCaptureRefs", "recordId", "schemaVersion"],
     "Replay decision record"
   )
+
   assertIdentifier(record.recordId, "Replay record ID")
   assertNonnegativeSafeInteger(record.decisionAtUs, "Replay decision timestamp")
   validateCaptureWindow(record.captureWindow)
   validateProvenance(record.provenance)
   validateRawCaptureReferences(record.rawCaptureRefs)
   validateOutcome(record.outcome)
+
   return parseDecisionRecord(record)
 }
 
 function validateWallClock(value: unknown): void {
   const wallClock = isPlainDataObject(value, "Replay wall-clock metadata")
+
   if (wallClock.status !== "bounded" && wallClock.status !== "unavailable") {
     throw new TypeError("Replay wall-clock status is unknown")
   }
+
   if (wallClock.status === "bounded") {
     exactObject(
       value,
@@ -319,16 +356,20 @@ function validateWallClock(value: unknown): void {
       "Replay bounded wall-clock metadata"
     )
     assertIdentifier(wallClock.anchorId, "Replay wall-clock anchor ID")
+
     if (wallClock.correctionFromPreviousUs !== null) {
       assertSafeInteger(wallClock.correctionFromPreviousUs, "Replay wall-clock correction")
     }
+
     assertSafeInteger(wallClock.estimatedAtUs, "Replay wall-clock estimate")
     assertSafeInteger(wallClock.lowerBoundUs, "Replay wall-clock lower bound")
     assertSafeInteger(wallClock.upperBoundUs, "Replay wall-clock upper bound")
     assertNonnegativeSafeInteger(wallClock.uncertaintyUs, "Replay wall-clock uncertainty")
+
     if (wallClock.source !== "network-time" && wallClock.source !== "rtc") {
       throw new TypeError("Replay wall-clock source is unknown")
     }
+
     if (
       wallClock.lowerBoundUs > wallClock.upperBoundUs ||
       wallClock.estimatedAtUs < wallClock.lowerBoundUs ||
@@ -336,18 +377,23 @@ function validateWallClock(value: unknown): void {
     ) {
       throw new RangeError("Replay wall-clock bounds must contain the estimate")
     }
+
     const expectedLowerBoundUs = wallClock.estimatedAtUs - wallClock.uncertaintyUs
     const expectedUpperBoundUs = wallClock.estimatedAtUs + wallClock.uncertaintyUs
+
     if (!Number.isSafeInteger(expectedLowerBoundUs) || !Number.isSafeInteger(expectedUpperBoundUs)) {
       throw new RangeError("Replay wall-clock bound arithmetic exceeds the safe integer range")
     }
+
     if (wallClock.lowerBoundUs !== expectedLowerBoundUs || wallClock.upperBoundUs !== expectedUpperBoundUs) {
       throw new RangeError("Replay wall-clock bounds must equal estimate plus or minus uncertainty")
     }
+
     return
   }
 
   exactObject(value, ["reason", "status"], "Replay unavailable wall-clock metadata")
+
   if (
     wallClock.reason !== "anchor-after-decision" &&
     wallClock.reason !== "offline" &&
@@ -363,9 +409,11 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
     ["applicationBootId", "applicationSequence", "decisionRecordId", "monotonic", "ordering", "wallClock"],
     "Replay application time metadata"
   )
+
   assertIdentifier(application.applicationBootId, "Replay application boot ID")
   assertNonnegativeSafeInteger(application.applicationSequence, "Replay application sequence")
   assertIdentifier(application.decisionRecordId, "Replay application decision record ID")
+
   if (application.decisionRecordId !== record.recordId) {
     throw new RangeError("Replay application metadata must identify the rendered record")
   }
@@ -373,6 +421,7 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
   const monotonic = exactObject(application.monotonic, ["decisionAtUs", "scoringBootId"], "Replay monotonic metadata")
   assertNonnegativeSafeInteger(monotonic.decisionAtUs, "Replay monotonic decision timestamp")
   assertIdentifier(monotonic.scoringBootId, "Replay monotonic scoring boot ID")
+
   if (
     monotonic.decisionAtUs !== record.decisionAtUs ||
     monotonic.scoringBootId !== record.provenance.firmware.scoringBootId
@@ -390,11 +439,13 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
     ],
     "Replay application ordering metadata"
   )
+
   for (const key of ["previousApplicationRecordId", "previousScoringBootRecordId"] as const) {
     if (ordering[key] !== null) {
       assertIdentifier(ordering[key], `Replay ${key}`)
     }
   }
+
   if (
     ordering.relationToPreviousApplicationRecord !== "first" &&
     ordering.relationToPreviousApplicationRecord !== "indeterminate-across-scoring-boots" &&
@@ -402,9 +453,11 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
   ) {
     throw new TypeError("Replay application ordering relation is unknown")
   }
+
   if ((ordering.relationToPreviousApplicationRecord === "first") !== (ordering.previousApplicationRecordId === null)) {
     throw new RangeError("Replay application first relation must match its previous record ID")
   }
+
   if (
     ordering.relationWithinScoringBoot !== "first" &&
     ordering.relationWithinScoringBoot !== "ordered" &&
@@ -412,10 +465,13 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
   ) {
     throw new TypeError("Replay within-boot ordering relation is unknown")
   }
+
   if ((ordering.relationWithinScoringBoot === "first") !== (ordering.previousScoringBootRecordId === null)) {
     throw new RangeError("Replay within-boot first relation must match its previous record ID")
   }
+
   validateWallClock(application.wallClock)
+
   return application as unknown as ApplicationTimelineEntry
 }
 
@@ -524,6 +580,7 @@ function cloneOutcome(value: DecisionRecordOutcome): DecisionRecordOutcome {
           upperBound: value.upperBound
         }
       }
+
       if (value.subject === "resistance") {
         return {
           disposition: value.disposition,
@@ -536,6 +593,7 @@ function cloneOutcome(value: DecisionRecordOutcome): DecisionRecordOutcome {
           upperBound: value.upperBound
         }
       }
+
       if (value.subject === "clock" || value.subject === "timing") {
         return {
           disposition: value.disposition,
@@ -548,6 +606,7 @@ function cloneOutcome(value: DecisionRecordOutcome): DecisionRecordOutcome {
           upperBound: value.upperBound
         }
       }
+
       return {
         disposition: value.disposition,
         effect: value.effect,
@@ -617,18 +676,22 @@ function deepFreeze<T>(value: T): T {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }
+
     Object.freeze(value)
   }
+
   return value
 }
 
 function serializedByteLength(value: ReplayRenderModel): number {
   const serialized = JSON.stringify(value)
   const bytes = new TextEncoder().encode(serialized).byteLength
+
   /* v8 ignore next -- field-level bounds make this aggregate ceiling defensive and unreachable. */
   if (bytes > MAX_REPLAY_RENDER_RECORD_BYTES) {
     throw new RangeError(`Replay render model cannot exceed ${MAX_REPLAY_RENDER_RECORD_BYTES} bytes`)
   }
+
   return bytes
 }
 
@@ -639,15 +702,19 @@ function serializedByteLength(value: ReplayRenderModel): number {
 export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel {
   const input = objectWithOptionalFields(value, ["applicationTime", "record"], ["record"], "Replay renderer input")
   const record = validateRecord(input.record)
+
   const applicationTime =
     !Object.hasOwn(input, "applicationTime") || input.applicationTime === null
       ? null
       : validateApplicationTime(input.applicationTime, record)
+
   const model = deepFreeze({
     applicationTime: applicationTime === null ? null : cloneApplicationTime(applicationTime),
     record: cloneRecord(record),
     schemaVersion: REPLAY_RENDER_SCHEMA_VERSION as typeof REPLAY_RENDER_SCHEMA_VERSION
   })
+
   serializedByteLength(model)
+
   return model
 }

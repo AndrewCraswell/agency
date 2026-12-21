@@ -11,9 +11,11 @@ afterEach(() => {
 describe("blog workflow webhooks", () => {
   it("sends a server-owned tenant and accepts a valid idea response", async () => {
     vi.stubEnv("N8N_WEBHOOK_BASE_URL", "https://n8n.example/webhook/")
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ ideas: [{ idea_id: "22222222-2222-4222-8222-222222222222" }] }))
+
     vi.stubGlobal("fetch", fetchMock)
 
     await expect(
@@ -23,9 +25,11 @@ describe("blog workflow webhooks", () => {
     expect(fetchMock.mock.calls[0]?.[0].toString()).toBe("https://n8n.example/webhook/generate-topic-ideas")
     const body = fetchMock.mock.calls[0]?.[1]?.body
     expect(body).toBeTypeOf("string")
+
     if (typeof body !== "string") {
       throw new TypeError("Expected the webhook request body to be a string")
     }
+
     expect(JSON.parse(body)).toEqual({
       tenant_id: tenantId,
       focus: "family camping",
@@ -44,6 +48,7 @@ describe("blog workflow webhooks", () => {
 
   it("returns generated image bytes with decoded alt text", async () => {
     vi.stubEnv("N8N_WEBHOOK_BASE_URL", "https://n8n.example/webhook/")
+
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(new Uint8Array([1, 2, 3]), {
         headers: {
@@ -52,6 +57,7 @@ describe("blog workflow webhooks", () => {
         }
       })
     )
+
     vi.stubGlobal("fetch", fetchMock)
 
     const result = await generateArticleImage(tenantId, "Training plan", "Show a fencer training")

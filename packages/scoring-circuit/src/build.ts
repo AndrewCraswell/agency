@@ -17,6 +17,7 @@ const outputDirectory = fileURLToPath(new URL("../dist/", import.meta.url))
 const outputPath = (filename: string) => join(outputDirectory, filename)
 
 await mkdir(outputDirectory, { recursive: true })
+
 await Promise.all(
   ["board-3d.svg", "board.glb", "interactive-3d-viewer.js", "pcb.svg", "schematic.svg"].map((filename) =>
     rm(outputPath(filename), { force: true })
@@ -24,7 +25,9 @@ await Promise.all(
 )
 
 const circuit = new Circuit()
+
 circuit.pcbRoutingDisabled = false
+
 circuit.setPlatform({
   ...prototypeBoardRouting,
   enablePartOrientationAnalysis: true,
@@ -32,73 +35,107 @@ circuit.setPlatform({
   projectName: "Competition scoring apparatus",
   unitPreference: "mm"
 })
+
 circuit.add(createElement(ScoringCircuit))
+
 await circuit.renderUntilSettled()
 
 const circuitJson = circuit.getCircuitJson()
 const pcbPadComponentById = new Map<string, string>()
+
 for (const element of circuitJson) {
   let padId: string | undefined
   let componentId: string | undefined
-  if (element.type === "pcb_smtpad") ({ pcb_component_id: componentId, pcb_smtpad_id: padId } = element)
-  else if (element.type === "pcb_plated_hole") ({ pcb_component_id: componentId, pcb_plated_hole_id: padId } = element)
-  else if (element.type === "pcb_port") ({ pcb_component_id: componentId, pcb_port_id: padId } = element)
-  if (padId !== undefined && componentId !== undefined) pcbPadComponentById.set(padId, componentId)
+
+  if (element.type === "pcb_smtpad") {
+    ;({ pcb_component_id: componentId, pcb_smtpad_id: padId } = element)
+  } else if (element.type === "pcb_plated_hole") {
+    ;({ pcb_component_id: componentId, pcb_plated_hole_id: padId } = element)
+  } else if (element.type === "pcb_port") {
+    ;({ pcb_component_id: componentId, pcb_port_id: padId } = element)
+  }
+
+  if (padId !== undefined && componentId !== undefined) {
+    pcbPadComponentById.set(padId, componentId)
+  }
 }
+
 const placementErrorTypes = new Set([
   "pcb_courtyard_overlap_error",
   "pcb_footprint_overlap_error",
   "pcb_pad_pad_clearance_error",
   "pcb_placement_error"
 ])
+
 const placementErrors = circuitJson.filter((element) => {
-  if (!placementErrorTypes.has(element.type)) return false
-  if (element.type !== "pcb_pad_pad_clearance_error") return true
+  if (!placementErrorTypes.has(element.type)) {
+    return false
+  }
+
+  if (element.type !== "pcb_pad_pad_clearance_error") {
+    return true
+  }
+
   return !isSameFootprintClearanceError(element, pcbPadComponentById)
 })
+
 if (placementErrors.length > 0) {
   const counts = Object.entries(Object.groupBy(placementErrors, (element) => element.type))
     .map(([type, elements]) => `${type}: ${elements?.length ?? 0}`)
     .join(", ")
+
   const examples = Object.values(Object.groupBy(placementErrors, (element) => element.type))
     .flatMap((elements) => elements?.slice(0, 8) ?? [])
     .map((element) => ("message" in element && typeof element.message === "string" ? element.message : element.type))
     .join("\n")
+
   throw new Error(`PCB placement validation failed (${counts})\n${examples}`)
 }
+
 const routing = summarizeBoardRouting(circuitJson)
-console.info(
+
+process.stdout.write(
   `PCB routing: ${routing.routedConnectionCount}/${routing.sourceConnectionCount} connections routed; ` +
-    `${routing.unroutedConnectionCount} unresolved; ${routing.routingErrorCount} routing/DRC errors`
+    `${routing.unroutedConnectionCount} unresolved; ${routing.routingErrorCount} routing/DRC errors` +
+    "\n"
 )
+
 if (routing.routingErrorCount > 0) {
   await mkdir(outputDirectory, { recursive: true })
   await writeFile(outputPath("routing-diagnostic.json"), JSON.stringify(circuitJson, null, 2))
+
   const examples = circuitJson
     .filter(isRoutingError)
     .slice(0, 30)
     .map((element) => {
       const sourceTraceId = "source_trace_id" in element ? element.source_trace_id : undefined
       const message = "message" in element ? element.message : undefined
+
       return `${element.type}${sourceTraceId === undefined ? "" : ` ${sourceTraceId}`}: ${message ?? "no message"}`
     })
     .join("\n")
-  console.info(`PCB routing error examples:\n${examples}`)
-  console.info("Incomplete routing snapshot: dist/routing-diagnostic.json")
+
+  process.stdout.write(`PCB routing error examples:\n${examples}` + "\n")
+  process.stdout.write("Incomplete routing snapshot: dist/routing-diagnostic.json" + "\n")
 }
+
 const sourceComponents = circuitJson
   .filter((element) => element.type === "source_component")
   .toSorted((left, right) => (left.name ?? "").localeCompare(right.name ?? ""))
+
 const orderFiles = createPrototypeOrderFiles(circuitJson)
 const resolvedPartCount = orderFiles.bom.reduce((count, row) => count + row.quantity, 0)
+
 const estimatedBomTotalUsd = orderFiles.bom.reduce(
   (total, { estimatedExtendedPriceUsd }) => total + estimatedExtendedPriceUsd,
   0
 )
+
 const renderedCadComponentCount = circuitJson.filter((element) => element.type === "cad_component").length
 const runframeBundlePath = fileURLToPath(import.meta.resolve("@tscircuit/runframe/standalone-preview"))
 const runframePackageJson = JSON.parse(await readFile(join(dirname(runframeBundlePath), "../package.json"), "utf8"))
 const runframeVersion = String(runframePackageJson.version)
+
 const runframeHtml = `<!doctype html>
 <html lang="en">
 <head>
@@ -140,6 +177,7 @@ const runframeHtml = `<!doctype html>
 </body>
 </html>
 `
+
 const previewHtml = `<!doctype html>
 <html lang="en">
 <head>

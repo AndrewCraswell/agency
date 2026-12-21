@@ -78,6 +78,7 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "evt"
     })
+
     capture.observe({ sequence: 10, snapshot: snapshot(10) })
     capture.observe({ sequence: 11, snapshot: snapshot(11) })
     capture.capture(outcome(11))
@@ -150,6 +151,7 @@ describe("authoritative event capture", () => {
         signal: { audible: "none", latched: true, visual: "diagnostic" }
       }
     ]
+
     const capture = createEventCapture({
       maxPending: 4,
       maxRecords: 4,
@@ -158,12 +160,14 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "classification"
     })
+
     for (const [index, decision] of decisions.entries()) {
       const atUs = index * 3 + 1
       capture.observe({ sequence: atUs, snapshot: snapshot(atUs) })
       capture.capture(outcome(atUs, decision))
       capture.observe({ sequence: atUs + 1, snapshot: snapshot(atUs + 1) })
     }
+
     expect(capture.records.map((record) => record.decision.outcome)).toEqual(decisions)
   })
 
@@ -178,6 +182,7 @@ describe("authoritative event capture", () => {
       unit: null,
       upperBound: 0
     }
+
     const capture = createEventCapture({
       maxPending: 1,
       maxRecords: 1,
@@ -186,6 +191,7 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "uncertainty"
     })
+
     capture.observe({ sequence: 1, snapshot: snapshot(1, "unavailable") })
     capture.capture(outcome(1, decision))
     capture.observe({ sequence: 2, snapshot: snapshot(2, "unavailable") })
@@ -201,7 +207,9 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "fifo"
     })
+
     capture.observe({ sequence: 1, snapshot: snapshot(1) })
+
     const firstDecision: CapturableDecisionOutcome = {
       attemptedAtUs: 1,
       attemptedSide: "left",
@@ -210,6 +218,7 @@ describe("authoritative event capture", () => {
       signal: { audible: "none", latched: false, visual: "none" },
       weapon: "epee"
     }
+
     const secondDecision: CapturableDecisionOutcome = {
       attemptedAtUs: 1,
       attemptedSide: "right",
@@ -218,6 +227,7 @@ describe("authoritative event capture", () => {
       signal: { audible: "none", latched: false, visual: "none" },
       weapon: "epee"
     }
+
     capture.capture(outcome(1, firstDecision))
     capture.capture(outcome(1, secondDecision))
     capture.observe({ sequence: 2, snapshot: snapshot(2) })
@@ -248,6 +258,7 @@ describe("authoritative event capture", () => {
     expect(() => createEventCapture({ provenance, recordIdPrefix: "x".repeat(121) })).toThrow(
       new RangeError("Event capture record ID prefixes must be a non-empty string no longer than 120 characters")
     )
+
     for (const [field, value] of [
       ["preSampleCount", 0],
       ["postSampleCount", MAX_EVENT_CAPTURE_SAMPLES + 1],
@@ -264,8 +275,9 @@ describe("authoritative event capture", () => {
           recordIdPrefix: "x",
           [field]: value
         })
-      ).toThrow()
+      ).toThrow(Error)
     }
+
     const capture = createEventCapture({
       maxPending: 1,
       maxRecords: 1,
@@ -274,6 +286,7 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "x"
     })
+
     expect(() => capture.capture(outcome(0))).toThrow(
       new RangeError("Event capture requires current canonical evidence before an outcome")
     )
@@ -340,6 +353,7 @@ describe("authoritative event capture", () => {
     expect(DEFAULT_EVENT_CAPTURE_POST_SAMPLES).toBe(4)
     expect(DEFAULT_EVENT_CAPTURE_MAX_PENDING).toBe(32)
     expect(DEFAULT_EVENT_CAPTURE_MAX_RECORDS).toBe(64)
+
     const capture = createEventCapture({
       maxPending: 1,
       maxRecords: 1,
@@ -348,6 +362,7 @@ describe("authoritative event capture", () => {
       provenance,
       recordIdPrefix: "bound"
     })
+
     capture.observe({ sequence: 1, snapshot: snapshot(1) })
     capture.capture(outcome(1))
     expect(() => capture.capture(outcome(1))).toThrow(new RangeError("Event capture pending limit of 1 reached"))

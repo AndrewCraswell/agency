@@ -70,24 +70,28 @@ type SeededRandom = Readonly<{
 }>
 
 function createSeededRandom(seed: number): SeededRandom {
-  let state = seed >>> 0
+  let state = seed
 
   return {
     bytes(length) {
       const bytes = new Uint8Array(length)
+
       for (let index = 0; index < length; index += 1) {
-        bytes[index] = this.nextUint32() & 0xff
+        bytes[index] = this.nextUint32() % 256
       }
+
       return bytes
     },
     nextInt(maxExclusive) {
       if (!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) {
         throw new RangeError("M2-13 random bounds must be positive safe integers")
       }
+
       return this.nextUint32() % maxExclusive
     },
     nextUint32() {
-      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
+      state = (state * 1_664_525 + 1_013_904_223) % 0x1_0000_0000
+
       return state
     }
   }
@@ -97,10 +101,13 @@ function parseSeed(value: string): number {
   if (!/^0x[0-9a-f]{8}$/u.test(value)) {
     throw new TypeError(`Invalid M2-13 seed: ${value}`)
   }
+
   const seed = Number.parseInt(value.slice(2), 16)
+
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > MAX_SEED) {
     throw new RangeError(`M2-13 seed is outside the unsigned 32-bit range: ${value}`)
   }
+
   return seed
 }
 
@@ -108,6 +115,7 @@ function assertSeedFixture(fixture: SeedFixture): readonly number[] {
   if (fixture.format !== EXPECTED_FORMAT) {
     throw new TypeError("M2-13 seed fixture format is not supported")
   }
+
   if (
     fixture.iterationsPerSeed < 1 ||
     fixture.iterationsPerSeed > MAX_FUZZ_ITERATIONS ||
@@ -120,10 +128,13 @@ function assertSeedFixture(fixture: SeedFixture): readonly number[] {
   ) {
     throw new RangeError("M2-13 seed fixture exceeds the bounded fuzz limits")
   }
+
   const seeds = fixture.seeds.map(parseSeed)
+
   if (new Set(seeds).size !== seeds.length) {
     throw new RangeError("M2-13 seed fixture must not repeat a seed")
   }
+
   return seeds
 }
 
@@ -189,7 +200,9 @@ function makeRecord(recordId: string, atUs: number, variant: number): DecisionRe
   if (recordId.length > MAX_RECORD_ID_LENGTH) {
     throw new RangeError("M2-13 record IDs exceed the test bound")
   }
+
   const outcome = recordOutcome(variant, atUs)
+
   return {
     captureWindow: { firstSequence: atUs, fromUs: atUs, lastSequence: atUs, throughUs: atUs },
     decisionAtUs: atUs,
@@ -229,9 +242,11 @@ function makeRecord(recordId: string, atUs: number, variant: number): DecisionRe
 
 function payloadFor(record: unknown): Uint8Array {
   const payload = new TextEncoder().encode(JSON.stringify(record))
+
   if (payload.length > MAX_TRANSPORT_PAYLOAD_BYTES) {
     throw new RangeError("M2-13 decision payload exceeded the transport bound")
   }
+
   return payload
 }
 
@@ -250,23 +265,31 @@ function mutateFrame(frame: Uint8Array, action: number): Uint8Array {
     case LENGTH_ACTION: {
       const altered = frame.slice()
       altered.set([0, 0, 0x10, 0x01], 10)
+
       return altered
     }
+
     case VERSION_ACTION: {
       const altered = frame.slice()
       altered[2] = 2
+
       return altered
     }
+
     case TYPE_ACTION: {
       const altered = frame.slice()
       altered[3] = 0xff
+
       return altered
     }
+
     case CRC_ACTION: {
       const altered = frame.slice()
-      altered[altered.length - 1] ^= 1
+      Atomics.xor(altered, altered.length - 1, 1)
+
       return altered
     }
+
     case TRAILING_ACTION:
       return new Uint8Array([...frame, 0xa5])
     default:
@@ -281,12 +304,15 @@ function deliver(
 ): readonly ReturnType<typeof receiver.receive>[] {
   const clock = createVirtualClock()
   const receipts: ReturnType<typeof receiver.receive>[] = []
+
   const link = createVirtualProcessorLink({
     clock,
     onDelivery: (attempt: VirtualLinkAttempt) => receipts.push(receiver.receive(attempt))
   })
+
   link.send(sender, frame)
   clock.runUntilIdle()
+
   return receipts
 }
 
@@ -387,6 +413,7 @@ function runSeed(seed: number, iterations: number): FuzzReport {
               : action === CRC_ACTION
                 ? "crc"
                 : "trailing-bytes"
+
     malformedCode(mutateFrame(frame, action), "esp32", expected)
     malformedByCode[expected] = (malformedByCode[expected] ?? 0) + 1
   }
@@ -440,6 +467,7 @@ function runJournalSeed(
       expect(rebooted.records).toEqual(boundary === "commit-marker" ? [oldRecord, newRecord] : [oldRecord])
       expect(rebooted.recovery).toEqual({ reason: null, status: "recovered" })
       journalBoundaryCases += 1
+
       if (boundary === "commit-marker") {
         journalNewRecoveries += 1
       } else {
@@ -449,7 +477,7 @@ function runJournalSeed(
 
     const invalidStorage = createVirtualEventJournalStorage()
     const invalidJournal = createEventJournal({ maxRecords: SEED_FIXTURE.maxJournalRecords, storage: invalidStorage })
-    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration) as DecisionRecord)).toThrow()
+    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration) as DecisionRecord)).toThrow(Error)
     expect(invalidStorage.writes).toEqual([])
     expect(invalidJournal.records).toEqual([])
   }
@@ -459,11 +487,13 @@ function runJournalSeed(
 
 function mergeReports(reports: readonly FuzzReport[]): FuzzReport {
   const malformedByCode: Record<string, number> = {}
+
   return reports.reduce(
     (total, report) => {
       for (const [code, count] of Object.entries(report.malformedByCode)) {
         malformedByCode[code] = (malformedByCode[code] ?? 0) + count
       }
+
       return {
         acceptedRecords: total.acceptedRecords + report.acceptedRecords,
         duplicateRejections: total.duplicateRejections + report.duplicateRejections,
@@ -498,11 +528,14 @@ function mergeReports(reports: readonly FuzzReport[]): FuzzReport {
 
 function runCorpus(): FuzzReport {
   const seeds = assertSeedFixture(SEED_FIXTURE)
+
   const reports = seeds.map((seed) => {
     const protocol = runSeed(seed, SEED_FIXTURE.iterationsPerSeed)
     const journal = runJournalSeed(seed, SEED_FIXTURE.iterationsPerSeed)
+
     return { ...protocol, ...journal }
   })
+
   return mergeReports(reports)
 }
 
@@ -578,11 +611,13 @@ describe("M2-13 bounded seeded protocol and record fuzz", () => {
 
       const extraFieldReceiver = createVirtualEsp32({ decodeDecisionRecordPayload: jsonDecoder })
       const extraFieldPayload = payloadFor({ ...record, unexpectedField: true })
+
       const extraFieldReceipt = deliver(
         extraFieldReceiver,
         "stm32",
         makeFrame("decision-record", 0, extraFieldPayload)
       )[0]
+
       expect(extraFieldReceipt).toMatchObject({ outcome: "rejected", reason: "payload" })
       expect(extraFieldReceiver.records).toEqual([])
     }

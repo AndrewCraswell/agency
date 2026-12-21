@@ -55,6 +55,7 @@ function recordForOutcome(recordId: string, outcome: DecisionRecordOutcome): Dec
             : outcome.disposition === "uncertainty"
               ? outcome.observedAtUs
               : outcome.performedAtUs
+
   return {
     ...decisionRecord(recordId, decisionAtUs),
     outcome,
@@ -99,15 +100,18 @@ function delivered(
   expect(link.send("stm32", frame).outcome).toBe("queued")
   link.clock.runUntilIdle()
   expect(deliveries).toHaveLength(1)
+
   return deliveries[0]!
 }
 
 function decoder(records: ReadonlyMap<number, DecisionRecord>): AuthoritativeDecisionPayloadDecoder {
   return (payload) => {
     const record = records.get(payload[0] ?? -1)
+
     if (record === undefined) {
       throw new TypeError("Unknown test decision payload")
     }
+
     return record
   }
 }
@@ -115,6 +119,7 @@ function decoder(records: ReadonlyMap<number, DecisionRecord>): AuthoritativeDec
 describe("virtual ESP32 authority guard", () => {
   it("accepts a delivered STM32 decision exactly once without changing it", () => {
     const source = decisionRecord("record-0", 100)
+
     const receiver = createVirtualEsp32({
       decodeDecisionRecordPayload: decoder(new Map([[1, source]])),
       expectedSequence: 0
@@ -148,6 +153,7 @@ describe("virtual ESP32 authority guard", () => {
 
   it("rejects a later record ID replay while consuming its transport sequence", () => {
     const source = decisionRecord("record-duplicate", 200)
+
     const receiver = createVirtualEsp32({
       decodeDecisionRecordPayload: decoder(new Map([[1, source]])),
       expectedSequence: 0
@@ -188,9 +194,11 @@ describe("virtual ESP32 authority guard", () => {
 
   it("rejects corrupt, wrong-direction, and app-forged deliveries before a scoring record exists", () => {
     const calls: number[] = []
+
     const receiver = createVirtualEsp32({
       decodeDecisionRecordPayload: (payload) => {
         calls.push(payload[0] ?? -1)
+
         return decisionRecord("record-0", 0)
       },
       expectedSequence: 0
@@ -208,12 +216,14 @@ describe("virtual ESP32 authority guard", () => {
     })
 
     const genuine = delivered(decisionFrame(0, 1))
+
     const appForgery: VirtualLinkAttempt = {
       ...genuine,
       direction: "esp32-to-stm32",
       receiver: "stm32",
       sender: "esp32"
     }
+
     expect(receiver.receive(appForgery)).toMatchObject({ outcome: "rejected", reason: "delivery", sequence: null })
     expect(calls).toEqual([])
     expect(receiver.records).toEqual([])
@@ -221,9 +231,11 @@ describe("virtual ESP32 authority guard", () => {
 
   it("keeps memory bounded with explicit backpressure rather than evicting authority evidence", () => {
     const calls: number[] = []
+
     const receiver = createVirtualEsp32({
       decodeDecisionRecordPayload: (payload) => {
         calls.push(payload[0] ?? -1)
+
         return decisionRecord(`record-${payload[0]}`, payload[0] ?? 0)
       },
       expectedSequence: 0,
@@ -247,6 +259,7 @@ describe("virtual ESP32 authority guard", () => {
         if (payload[0] === 2) {
           return decisionRecord("record-2", 2)
         }
+
         throw new TypeError("Not a decision record")
       },
       expectedSequence: 0
@@ -330,6 +343,7 @@ describe("virtual ESP32 authority guard", () => {
 
     for (const [index, outcome] of outcomes.entries()) {
       const base = recordForOutcome(`record-outcome-${index}`, outcome)
+
       const source: DecisionRecord =
         index === 0
           ? {
@@ -349,10 +363,12 @@ describe("virtual ESP32 authority guard", () => {
               ]
             }
           : base
+
       const receiver = createVirtualEsp32({
         decodeDecisionRecordPayload: decoder(new Map([[1, source]])),
         expectedSequence: 0
       })
+
       expect(receiver.receive(delivered(decisionFrame(0, 1)))).toMatchObject({ outcome: "accepted", record: source })
     }
   })
@@ -362,6 +378,7 @@ describe("virtual ESP32 authority guard", () => {
       [1, decisionRecord("record-first", 10)],
       [2, decisionRecord("record-last", 11)]
     ])
+
     const first = createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records) })
     const second = createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records) })
     const frames = [delivered(decisionFrame(7, 1)), delivered(decisionFrame(8, 2))]
@@ -376,6 +393,7 @@ describe("virtual ESP32 authority guard", () => {
       decodeDecisionRecordPayload: decoder(new Map([[1, decisionRecord("record-last", 0xffff_ffff)]])),
       expectedSequence: 0xffff_ffff
     })
+
     expect(exhausted.receive(delivered(decisionFrame(0xffff_ffff, 1))).outcome).toBe("accepted")
     expect(exhausted.expectedSequence).toBeNull()
     expect(exhausted.receive(delivered(decisionFrame(0, 1)))).toMatchObject({
@@ -384,17 +402,21 @@ describe("virtual ESP32 authority guard", () => {
     })
 
     expect(() => createVirtualEsp32(null as never)).toThrow(new TypeError("Virtual ESP32 options must be an object"))
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" as never })).toThrow()
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" as never })).toThrow(Error)
     expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), extra: true } as never)).toThrow(
       new TypeError("Virtual ESP32 options have unrecognized fields")
     )
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: -1 })).toThrow()
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: -1 })).toThrow(
+      Error
+    )
     expect(() =>
       createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: 0x1_0000_0000 })
-    ).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0 })).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0.5 })).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 1_025 })).toThrow()
+    ).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0 })).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0.5 })).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 1_025 })).toThrow(
+      Error
+    )
   })
 
   it("fails closed for hostile authoritative decoder values without retaining them", () => {
@@ -410,6 +432,7 @@ describe("virtual ESP32 authority guard", () => {
     const symbolRecord = { ...baseline, [Symbol("extra")]: "not data" }
     const thenableFunction = () => undefined
     Reflect.defineProperty(thenableFunction, ["th", "en"].join(""), { value: () => undefined })
+
     const hostileValues: readonly unknown[] = [
       { ...baseline, outcome: { ...baseline.outcome, qualifiedAtUs: Number.NaN } },
       { ...baseline, recordId: "x".repeat(4_097) },
@@ -449,12 +472,15 @@ describe("virtual ESP32 authority guard", () => {
       decodeDecisionRecordPayload: () => decisionRecord("record-unused", 1),
       expectedSequence: 0
     })
+
     const genuine = delivered(decisionFrame(0, 1))
+
     const applicationForged: VirtualLinkAttempt = {
       ...genuine,
       frameBytes: genuine.frameBytes.slice(),
       wireBytes: genuine.wireBytes.slice()
     }
+
     expect(receiver.receive(applicationForged)).toMatchObject({
       outcome: "rejected",
       reason: "delivery",
@@ -463,13 +489,14 @@ describe("virtual ESP32 authority guard", () => {
 
     // The callback object's public bytes are diagnostic snapshots. Mutating
     // them cannot substitute a new scoring frame for the link-issued one.
-    genuine.wireBytes[0] ^= 0xff
+    Atomics.xor(genuine.wireBytes, 0, 0xff)
     expect(receiver.receive(genuine)).toMatchObject({ outcome: "accepted", sequence: 0 })
 
     const secondReceiver = createVirtualEsp32({
       decodeDecisionRecordPayload: () => decisionRecord("record-unused", 1),
       expectedSequence: 0
     })
+
     const secondGenuine = delivered(decisionFrame(0, 1))
     const mismatchedMetadata: VirtualLinkAttempt = { ...secondGenuine, wireSequence: 1 }
     expect(secondReceiver.receive(mismatchedMetadata)).toMatchObject({
@@ -522,9 +549,11 @@ it("rejects unexpected decoder failures and mismatched decoder metadata", () => 
   const delivery = delivered(frame)
   const decoded = transport.decodeTransportFrame("esp32", frame)
   const receiver = createVirtualEsp32({ decodeDecisionRecordPayload: decoder(new Map()) })
+
   const spy = vi.spyOn(transport, "decodeTransportFrame").mockImplementationOnce(() => {
     throw new Error("decoder unavailable")
   })
+
   try {
     expect(receiver.receive(delivery)).toMatchObject({ outcome: "rejected", reason: "frame" })
     spy.mockReturnValueOnce({ ...decoded, sequence: 1 })

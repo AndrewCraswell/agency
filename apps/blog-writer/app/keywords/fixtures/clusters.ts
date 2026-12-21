@@ -8,6 +8,7 @@ import type { Calibration, Cluster, DetectorContext } from "../types"
  */
 export function cluster(overrides: Partial<Cluster> & Pick<Cluster, "clusterId">): Cluster {
   const keywords = overrides.keywords ?? [overrides.clusterId]
+
   return {
     headKeyword: keywords[0] ?? overrides.clusterId,
     headDemand: 1000,

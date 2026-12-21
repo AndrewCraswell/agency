@@ -44,11 +44,18 @@ function isDiagnosticDisposition(value: unknown): value is BoundaryVector["expec
 }
 
 function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasurement {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false
+  }
+
   const candidate = value as Record<string, unknown>
   const resistance = candidate.resistanceMilliOhms
   const uncertainty = candidate.resistanceUncertaintyMilliOhms
-  if (resistance === null && uncertainty === null) return true
+
+  if (resistance === null && uncertainty === null) {
+    return true
+  }
+
   if (
     typeof resistance !== "number" ||
     typeof uncertainty !== "number" ||
@@ -58,14 +65,20 @@ function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasure
     !Number.isSafeInteger(uncertainty) ||
     resistance < 0 ||
     uncertainty < 0
-  )
+  ) {
     return false
+  }
+
   return resistance <= Number.MAX_SAFE_INTEGER - uncertainty
 }
 
 function isBoundarySource(value: unknown): value is BoundarySource {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false
+  }
+
   const candidate = value as Record<string, unknown>
+
   return (
     candidate.authority === "fie" &&
     candidate.document === "fie-material-rules-2026-08-en.pdf" &&
@@ -82,32 +95,46 @@ function readBoundaryFixture(): BoundaryFixture {
   const parsed: unknown = JSON.parse(
     readFileSync(new URL("../fixtures/foil-insulation-boundary-vectors.json", import.meta.url), "utf8")
   )
+
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new TypeError("Foil insulation boundary fixture must be an object")
   }
+
   const candidate = parsed as Record<string, unknown>
+
   if (candidate.format !== "foil-insulation-boundary-vectors" || candidate.schemaVersion !== "1.0.0") {
     throw new TypeError("Foil insulation boundary fixture has an unsupported identity")
   }
+
   const source = candidate.source
+
   if (!isBoundarySource(source)) {
     throw new TypeError("Foil insulation boundary fixture has an incomplete source")
   }
+
   const repositoryRoot = resolve(import.meta.dirname, "../../..")
   const sourcePath = resolve(repositoryRoot, "apps/scoring/docs/specifications/fie-material-rules-2026-08-en.pdf")
   const actualSourceDigest = createHash("sha256").update(readFileSync(sourcePath)).digest("hex").toUpperCase()
+
   if (actualSourceDigest !== source.sha256) {
     throw new TypeError("Foil insulation boundary fixture source digest does not match the local FIE PDF")
   }
-  if (!Array.isArray(candidate.vectors)) throw new TypeError("Foil insulation boundary fixture must list vectors")
+
+  if (!Array.isArray(candidate.vectors)) {
+    throw new TypeError("Foil insulation boundary fixture must list vectors")
+  }
+
   const vectors: BoundaryVector[] = []
   const vectorIds = new Set<string>()
+
   for (const vector of candidate.vectors) {
     if (typeof vector !== "object" || vector === null || Array.isArray(vector)) {
       throw new TypeError("Foil insulation boundary fixture contains a malformed vector")
     }
+
     const candidateVector = vector as Record<string, unknown>
     const expected = candidateVector.expected
+
     if (
       typeof candidateVector.id !== "string" ||
       candidateVector.id.length === 0 ||
@@ -119,14 +146,18 @@ function readBoundaryFixture(): BoundaryFixture {
     ) {
       throw new TypeError("Foil insulation boundary fixture contains an incomplete vector")
     }
+
     if (vectorIds.has(candidateVector.id)) {
       throw new TypeError(`Foil insulation boundary fixture repeats vector id ${candidateVector.id}`)
     }
+
     vectorIds.add(candidateVector.id)
     const candidateExpected = expected as Record<string, unknown>
+
     if (!isScoringDisposition(candidateExpected.scoring) || !isDiagnosticDisposition(candidateExpected.diagnostic)) {
       throw new TypeError("Foil insulation boundary fixture contains an incomplete expectation")
     }
+
     vectors.push({
       id: candidateVector.id,
       returnResistance: candidateVector.returnResistance,
@@ -137,6 +168,7 @@ function readBoundaryFixture(): BoundaryFixture {
       }
     })
   }
+
   return {
     format: "foil-insulation-boundary-vectors",
     schemaVersion: "1.0.0",
@@ -199,6 +231,7 @@ describe("foil anti-blocking insulation decisions", () => {
           observation(vector.returnResistance, vector.insulationResistance)
         )
       )
+
       expect(result.left.scoring.disposition, vector.id).toBe(vector.expected.scoring)
       expect(result.left.diagnostic.disposition, vector.id).toBe(vector.expected.diagnostic)
       expect(result.right.scoring.disposition, vector.id).toBe(vector.expected.scoring)
@@ -308,10 +341,12 @@ describe("foil anti-blocking insulation decisions", () => {
 
   it("rejects invalid timestamps and incomplete, invalid, or unsafe resistance intervals", () => {
     const incompleteValue = observation({ resistanceMilliOhms: null, resistanceUncertaintyMilliOhms: 0 }, UNAVAILABLE)
+
     const incompleteUncertainty = observation(
       { resistanceMilliOhms: 0, resistanceUncertaintyMilliOhms: null },
       UNAVAILABLE
     )
+
     const negative = observation(measured(-1), UNAVAILABLE)
     const fractional = observation(measured(0, 0.5), UNAVAILABLE)
     const overflowing = observation(measured(Number.MAX_SAFE_INTEGER, 1), UNAVAILABLE)

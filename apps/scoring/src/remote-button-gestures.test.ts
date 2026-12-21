@@ -40,9 +40,14 @@ describe("remote button gesture interpreter", () => {
       scoreIncrementRight: "score.increment.right",
       startStop: "clock.toggle"
     } as const
+
     for (const [button, command] of Object.entries(expected)) {
       const result = reduceRemoteButtonSignals(tap(button as RemoteButton))
-      if (button === "loadTime") continue
+
+      if (button === "loadTime") {
+        continue
+      }
+
       expect(result.intents).toEqual([{ command, kind: "command", payload: {}, pressKind: "direct" }])
     }
   })
@@ -58,6 +63,7 @@ describe("remote button gesture interpreter", () => {
       resetCards: ["bout.new", "modified"],
       rightCard: ["passivityPenalty.award.right", "modified"]
     } as const
+
     for (const [button, [command, pressKind]] of Object.entries(expected)) {
       const result = reduceRemoteButtonSignals([
         signal("down", "opt", 10),
@@ -65,17 +71,20 @@ describe("remote button gesture interpreter", () => {
         signal("up", button, 21),
         signal("up", "opt", 22)
       ])
+
       expect(result.intents).toEqual([{ command, kind: "command", payload: {}, pressKind }])
       expect(
         result.intents.some((intent) => intent.kind === "command" && intent.command === "weapon.showOrAdvance")
       ).toBe(false)
     }
+
     const config = reduceRemoteButtonSignals([
       signal("down", "opt", 10),
       signal("down", "loadTime", 20),
       signal("up", "loadTime", 21),
       signal("up", "opt", 22)
     ])
+
     expect(config.intents).toEqual([
       {
         command: "clock.configure",
@@ -105,6 +114,7 @@ describe("remote button gesture interpreter", () => {
       signal("up", "loadTime", 801),
       signal("up", "opt", 802)
     ])
+
     expect(result.intents).toEqual([
       { action: "open-configuration", kind: "local" },
       { kind: "ignored", reason: "modifier-consumed" }
@@ -120,6 +130,7 @@ describe("remote button gesture interpreter", () => {
       { atMs: 2000, kind: "advance-time" as const },
       signal("up", "pauseOneMinute", 2001)
     ]
+
     const result = reduceRemoteButtonSignals(signals)
     expect(result.intents).toEqual([{ command: "overtime.toggle", kind: "command", payload: {}, pressKind: "held" }])
   })
@@ -137,12 +148,15 @@ describe("remote button gesture interpreter", () => {
       signal("down", "loadTime", 100),
       signal("up", "loadTime", 110)
     ])
+
     expect(double).toEqual([{ command: "clock.loadOneMinute", kind: "command", payload: {}, pressKind: "double" }])
+
     const single = commands([
       signal("down", "loadTime", 10),
       signal("up", "loadTime", 20),
       { atMs: 371, kind: "advance-time" as const }
     ])
+
     expect(single).toEqual([{ command: "clock.loadConfigured", kind: "command", payload: {}, pressKind: "direct" }])
   })
 
@@ -156,6 +170,7 @@ describe("remote button gesture interpreter", () => {
       ...tap("digit3", 30),
       ...tap("digit0", 40)
     ])
+
     expect(result.intents.slice(1)).toEqual([
       {
         command: "clock.configure",
@@ -200,6 +215,7 @@ describe("remote button gesture interpreter", () => {
       ...tap("digit9", 30),
       ...tap("digit9", 40)
     ])
+
     expect(result.intents.at(-1)).toEqual({ kind: "ignored", reason: "clock-entry-out-of-bounds" })
     expect(result.intents.some((intent) => intent.kind === "payload-entry" && intent.complete)).toBe(false)
     expect(result.state.clockEntry?.digits).toBe("")
@@ -218,6 +234,7 @@ describe("remote button gesture interpreter", () => {
       signal("up", "loadTime", 102),
       signal("up", "opt", 103)
     ])
+
     expect(result.state.clockEntry?.digits).toBe("")
     expect(result.intents.at(-1)).toEqual({
       command: "clock.configure",
@@ -241,6 +258,7 @@ describe("remote button gesture interpreter", () => {
       ...tap("digit3", 40),
       ...tap("digit4", 50)
     ])
+
     const expired = reduceRemoteButtonSignal(opening.state, { atMs: 5_050, kind: "advance-time" })
     expect(expired.state.clockEntry).toBeNull()
     expect(reduceRemoteButtonSignal(expired.state, signal("up", "digit5", 5_051)).intents).toEqual([
@@ -276,6 +294,7 @@ describe("remote button gesture interpreter", () => {
       { atMs: 900, kind: "advance-time" as const },
       signal("up", "digit9", 901)
     ]
+
     const result = reduceRemoteButtonSignals(signals)
     expect(result.intents.some((intent) => intent.kind === "command")).toBe(false)
   })
@@ -291,7 +310,10 @@ describe("remote button gesture interpreter", () => {
     for (const button of REMOTE_BUTTONS) {
       const result = reduceRemoteButtonSignals(tap(button))
       expect(result.state.lastAtMs).toBe(11)
-      if (button.startsWith("digit")) expect(result.intents.every((intent) => intent.kind !== "command")).toBe(true)
+
+      if (button.startsWith("digit")) {
+        expect(result.intents.every((intent) => intent.kind !== "command")).toBe(true)
+      }
     }
   })
 })
@@ -323,6 +345,7 @@ describe("gesture boundary rejection", () => {
       ...INITIAL_REMOTE_GESTURE_STATE,
       clockEntry: { digits: "1234", expiresAtMs: 1000 }
     }
+
     const down = reduceRemoteButtonSignal(state, signal("down", "digit1", 1))
     expect(reduceRemoteButtonSignal(down.state, signal("up", "digit1", 2)).intents).toEqual([
       { kind: "ignored", reason: "reserved-button" }

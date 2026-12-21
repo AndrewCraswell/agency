@@ -15,10 +15,11 @@ const shopify = shopifyApp({
   future: {
     expiringOfflineAccessTokens: true
   },
-  ...(env.SHOP_CUSTOM_DOMAIN ? { customShopDomains: [env.SHOP_CUSTOM_DOMAIN] } : {})
+  ...(env.SHOP_CUSTOM_DOMAIN && { customShopDomains: [env.SHOP_CUSTOM_DOMAIN] })
 })
 
 export default shopify
+
 export const apiVersion = ApiVersion.April26
 export const addDocumentResponseHeaders = shopify.addDocumentResponseHeaders
 export const authenticate = shopify.authenticate

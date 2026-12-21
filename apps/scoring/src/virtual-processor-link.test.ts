@@ -28,11 +28,13 @@ describe("virtual processor link", () => {
   it("delivers bounded immutable frames after virtual delay and preserves direction and sequence", () => {
     const clock = createVirtualClock()
     const received: VirtualLinkAttempt[] = []
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "delay", delayUs: 20 }],
       onDelivery: (attempt) => received.push(attempt)
     })
+
     const source = frame("stm32", 0x0102_0304)
     const original = source.slice()
 
@@ -82,6 +84,7 @@ describe("virtual processor link", () => {
 
   it("records loss and deterministic duplication without replaying payload meaning", () => {
     const clock = createVirtualClock()
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "loss" }, { kind: "duplication", copies: 3 }]
@@ -109,6 +112,7 @@ describe("virtual processor link", () => {
     const replay = () => {
       const clock = createVirtualClock()
       const delivered: number[] = []
+
       const link = createVirtualProcessorLink({
         clock,
         faultScript: [
@@ -121,6 +125,7 @@ describe("virtual processor link", () => {
       link.send("stm32", frame("stm32", 0))
       link.send("stm32", frame("stm32", 1))
       clock.runUntilIdle()
+
       return { attempts: link.attempts, delivered }
     }
 
@@ -135,11 +140,13 @@ describe("virtual processor link", () => {
   it("corrupts only the transmitted copy and leaves the original bytes intact", () => {
     const clock = createVirtualClock()
     const received: VirtualLinkAttempt[] = []
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "corruption", offset: 14, xor: 0xff }],
       onAttempt: (attempt) => received.push(attempt)
     })
+
     const source = frame("stm32", 7, [0x12])
     const original = source.slice()
 
@@ -158,6 +165,7 @@ describe("virtual processor link", () => {
     const clock = createVirtualClock()
     const faultScript: VirtualLinkFault[] = [{ kind: "delay", delayUs: 10 }]
     const callbacks: VirtualLinkAttempt[] = []
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript,
@@ -171,6 +179,7 @@ describe("virtual processor link", () => {
         attempt.wireBytes.fill(0)
       }
     })
+
     faultScript[0] = { kind: "loss" }
 
     const original = frame("stm32", 23)
@@ -216,6 +225,7 @@ describe("virtual processor link", () => {
 
   it("disconnect fault drops prior work and records the current send explicitly", () => {
     const clock = createVirtualClock()
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "delay", delayUs: 50 }, { kind: "disconnect" }]
@@ -232,11 +242,13 @@ describe("virtual processor link", () => {
   it("cancels pending work without invoking a receiver and reports cancellation", () => {
     const clock = createVirtualClock()
     const received: VirtualLinkAttempt[] = []
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "delay", delayUs: 50 }],
       onDelivery: (attempt) => received.push(attempt)
     })
+
     const receipt = link.send("esp32", frame("esp32", 22))
 
     expect(link.cancel(receipt.attemptIds[0]!)).toBe(true)
@@ -249,6 +261,7 @@ describe("virtual processor link", () => {
 
   it("applies bounded backpressure atomically, including duplicate capacity", () => {
     const clock = createVirtualClock()
+
     const link = createVirtualProcessorLink({
       clock,
       faultScript: [{ kind: "duplication", copies: 2 }],
@@ -284,8 +297,9 @@ describe("virtual processor link", () => {
     const link = createVirtualProcessorLink()
 
     for (const invalid of invalidValues) {
-      expect(() => link.send("stm32", invalid as Uint8Array)).toThrow()
+      expect(() => link.send("stm32", invalid as Uint8Array)).toThrow(Error)
     }
+
     expect(() => link.send("other" as "stm32", valid)).toThrow(
       new TypeError("Virtual processor link endpoint must be stm32 or esp32")
     )
@@ -295,16 +309,16 @@ describe("virtual processor link", () => {
     expect(() => createVirtualProcessorLink({ clock: {} as never })).toThrow(
       new TypeError("Virtual processor link clock must be a virtual clock")
     )
-    expect(() => createVirtualProcessorLink({ queueCapacity: -1 })).toThrow()
-    expect(() => createVirtualProcessorLink({ queueCapacity: MAX_VIRTUAL_LINK_QUEUE_CAPACITY + 1 })).toThrow()
-    expect(() => createVirtualProcessorLink({ faultScript: "bad" as never })).toThrow()
+    expect(() => createVirtualProcessorLink({ queueCapacity: -1 })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ queueCapacity: MAX_VIRTUAL_LINK_QUEUE_CAPACITY + 1 })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ faultScript: "bad" as never })).toThrow(Error)
     expect(() =>
       createVirtualProcessorLink({
         faultScript: Array.from({ length: MAX_VIRTUAL_LINK_FAULT_SCRIPT_ENTRIES + 1 }, () => ({ kind: "loss" }))
       })
-    ).toThrow()
-    expect(() => createVirtualProcessorLink({ onAttempt: "bad" as never })).toThrow()
-    expect(() => createVirtualProcessorLink({ onDelivery: "bad" as never })).toThrow()
+    ).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ onAttempt: "bad" as never })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ onDelivery: "bad" as never })).toThrow(Error)
 
     const invalidFaults: unknown[] = [
       null,
@@ -316,13 +330,15 @@ describe("virtual processor link", () => {
       { kind: "corruption", offset: 0, xor: 0 },
       { kind: "corruption", offset: 0, xor: 256 }
     ]
+
     for (const fault of invalidFaults) {
-      expect(() => createVirtualProcessorLink({ faultScript: [fault as VirtualLinkFault] })).toThrow()
+      expect(() => createVirtualProcessorLink({ faultScript: [fault as VirtualLinkFault] })).toThrow(Error)
     }
 
     const invalidOffset = createVirtualProcessorLink({
       faultScript: [{ kind: "corruption", offset: valid.length, xor: 1 }]
     })
+
     expect(() => invalidOffset.send("stm32", valid)).toThrow(
       new RangeError("Virtual link corruption offset must be inside the frame")
     )
@@ -332,6 +348,7 @@ describe("virtual processor link", () => {
       clock: createVirtualClock({ startAtUs: Number.MAX_SAFE_INTEGER - 1 }),
       faultScript: [{ kind: "delay", delayUs: 2 }]
     })
+
     expect(() => overflowing.send("stm32", valid)).toThrow(
       new RangeError("Virtual processor link delay exceeds the safe timestamp range")
     )

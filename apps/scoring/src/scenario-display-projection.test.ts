@@ -49,7 +49,7 @@ function displayCase(
       uncertainty: options.evaluationMarkers ? [{ atUs: 1_500, id: "expected-clock" }, { atUs: 1_500 }] : []
     },
     result: {
-      ...(options.omitActualStatus ? {} : { actualStatus: options.actualStatus ?? "accepted" }),
+      ...(!options.omitActualStatus && { actualStatus: options.actualStatus ?? "accepted" }),
       decisions: [
         ...(options.invalidDecisions ?? []),
         ...(options.sideLessDecision
@@ -149,6 +149,7 @@ describe("scenario report display projection", () => {
       actualStatus: "rejected",
       error: { atInputId: "qualified", code: "invalid-input" }
     })
+
     const timeline = createScenarioDisplayTimeline(rejected)
     expect(timeline.map(({ kind }) => kind)).toEqual(["input", "input", "rejection"])
     expect(projectScenarioDisplay(rejected, 2)).toMatchObject({ audibleRequested: false, rightLamp: "off" })
@@ -189,6 +190,7 @@ describe("scenario report display projection", () => {
       actualStatus: "rejected",
       error: { atInputId: "contact", code: "invalid-first-input" }
     })
+
     const timeline = createScenarioDisplayTimeline(report)
 
     expect(timeline.map(({ atUs, id, kind }) => [atUs, id, kind])).toEqual([
@@ -204,6 +206,7 @@ describe("scenario report display projection", () => {
     const scenario = JSON.parse(
       readFileSync(resolve(import.meta.dirname, "../docs/golden-scenarios/epee-non-monotonic-time.json"), "utf8")
     )
+
     const report: ScenarioDisplayCase = {
       expected: scenario.expect,
       result: {
@@ -214,6 +217,7 @@ describe("scenario report display projection", () => {
       },
       scenario
     }
+
     const timeline = createScenarioDisplayTimeline(report)
 
     expect(timeline.map(({ atUs, id, kind }) => [atUs, id, kind])).toEqual([
@@ -231,6 +235,7 @@ describe("scenario report display projection", () => {
 
   it("advances playback only when raw evidence catches up after a backward timestamp", () => {
     const base = displayCase({ actualStatus: "rejected", error: { atInputId: "qualified", code: "invalid-time" } })
+
     const report: ScenarioDisplayCase = {
       ...base,
       scenario: {
@@ -266,6 +271,7 @@ describe("scenario report display projection", () => {
 
   it("projects validated sabre diagnostics as side-local non-scoring output", () => {
     const base = displayCase({ omitValidDecision: true })
+
     const report: ScenarioDisplayCase = {
       ...base,
       result: {
@@ -302,6 +308,7 @@ describe("scenario report display projection", () => {
       },
       scenario: { ...base.scenario, weapon: "sabre" }
     }
+
     const timeline = createScenarioDisplayTimeline(report)
     const yellowOnIndex = timeline.findIndex(({ label }) => label === "yellow-on")
     const yellowOffIndex = timeline.findIndex(({ label }) => label === "yellow-off")
@@ -328,6 +335,7 @@ describe("scenario report display projection", () => {
 
   it("keeps primary, yellow, and white channels independent and clears only yellow", () => {
     const base = displayCase({ omitValidDecision: true })
+
     const report: ScenarioDisplayCase = {
       ...base,
       result: {
@@ -379,6 +387,7 @@ describe("scenario report display projection", () => {
         weapon: "sabre"
       }
     }
+
     const timeline = createScenarioDisplayTimeline(report)
     const whiteIndex = timeline.findIndex(({ label }) => label === "white-on")
     const yellowOffIndex = timeline.findIndex(({ label }) => label === "yellow-off")
@@ -397,6 +406,7 @@ describe("scenario report display projection", () => {
 
   it("contains an adversarial non-latched decision visual to its projection event", () => {
     const base = displayCase({ omitValidDecision: true })
+
     const report: ScenarioDisplayCase = {
       ...base,
       result: {
@@ -413,6 +423,7 @@ describe("scenario report display projection", () => {
       },
       scenario: { ...base.scenario, inputs: [{ ...base.scenario.inputs[0]!, atUs: 0 }] }
     }
+
     const timeline = createScenarioDisplayTimeline(report)
     const outputIndex = timeline.findIndex(({ kind }) => kind === "output")
     const laterIndex = timeline.findIndex(({ kind }) => kind === "uncertainty")
@@ -426,6 +437,7 @@ describe("scenario report display projection", () => {
 
   it("does not convert a strict diagnostic decision visual into a primary lamp", () => {
     const base = displayCase({ omitValidDecision: true })
+
     const report: ScenarioDisplayCase = {
       ...base,
       result: {
@@ -450,6 +462,7 @@ describe("scenario report display projection", () => {
 
   it("rejects malformed or incoherent sabre diagnostics", () => {
     const base = displayCase({ omitValidDecision: true })
+
     const report: ScenarioDisplayCase = {
       ...base,
       result: {
@@ -468,6 +481,7 @@ describe("scenario report display projection", () => {
       },
       scenario: { ...base.scenario, weapon: "sabre" }
     }
+
     expect(() => createScenarioDisplayTimeline(report)).toThrowError("Invalid scenario display projection")
 
     const validDiagnostic: ScenarioDisplayDiagnostic = {
@@ -479,10 +493,12 @@ describe("scenario report display projection", () => {
       side: "left",
       sourceInputIds: ["contact"]
     }
+
     const invalidSource: ScenarioDisplayCase = {
       ...report,
       result: { ...report.result, diagnostics: [{ ...validDiagnostic, sourceInputIds: ["undeclared"] }] }
     }
+
     expect(() => createScenarioDisplayTimeline(invalidSource)).toThrowError("Invalid scenario display projection")
 
     const unordered: ScenarioDisplayCase = {
@@ -492,6 +508,7 @@ describe("scenario report display projection", () => {
         diagnostics: [{ ...validDiagnostic, atUs: 200 }, validDiagnostic]
       }
     }
+
     expect(() => createScenarioDisplayTimeline(unordered)).toThrowError("Invalid scenario display projection")
 
     const wrongWeapon: ScenarioDisplayCase = {
@@ -499,6 +516,7 @@ describe("scenario report display projection", () => {
       result: { ...report.result, diagnostics: [validDiagnostic] },
       scenario: { ...report.scenario, weapon: "epee" }
     }
+
     expect(() => createScenarioDisplayTimeline(wrongWeapon)).toThrowError("Invalid scenario display projection")
   })
 
@@ -593,6 +611,7 @@ describe("scenario report display projection", () => {
       omitValidDecision: true,
       sideLessDecision: true
     })
+
     const timeline = createScenarioDisplayTimeline(testCase)
 
     expect(timeline.filter(({ kind }) => kind === "output")).toHaveLength(1)

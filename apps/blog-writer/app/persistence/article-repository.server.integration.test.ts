@@ -28,6 +28,7 @@ describePostgres.sequential("Article repository", () => {
       .insert(tenantStores)
       .values({ shopDomain, shopName: "Article tenant" })
       .returning({ tenantId: tenantStores.tenantId })
+
     tenantId = tenant!.tenantId
 
     const [idea] = await database
@@ -54,6 +55,7 @@ describePostgres.sequential("Article repository", () => {
         status: "review"
       })
       .returning({ draftId: blogDrafts.draftId })
+
     draftId = draft!.draftId
   })
 
@@ -73,11 +75,13 @@ describePostgres.sequential("Article repository", () => {
     expect(generated?.revision?.body).toBe("<p>Start with a stable surface.</p>")
 
     const firstRevisionId = generated!.revision!.revisionId
+
     const edited = await repository.createArticleRevision(tenantId, articleId, {
       origin: "edited",
       content: { title: "Camp cooking basics", excerpt: "Cook well anywhere.", body: "<p>Level the ground.</p>" },
       expectedRevisionId: firstRevisionId
     })
+
     expect(edited.revisionNumber).toBe(2)
 
     await expect(

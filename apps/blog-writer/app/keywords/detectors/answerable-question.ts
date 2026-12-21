@@ -23,6 +23,7 @@ export const answerableQuestion: Detector = {
       .filter((cluster) => clearsDemandFloor(cluster, calibration.demandFloor))
       .map((cluster) => {
         const asked = cluster.questionKeywords[0] ?? cluster.headKeyword
+
         return candidate("answerable_question", cluster, "new_article", [
           `"${asked}" is a question, and the answer on the first page isn't ours.`,
           cluster.ourBestPosition === null

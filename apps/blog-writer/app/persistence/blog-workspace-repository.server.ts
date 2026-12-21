@@ -14,11 +14,13 @@ import {
 } from "./schema.server"
 
 const IdentifierSchema = z.uuid()
+
 /** A plain calendar day, the unit the editorial calendar plans in. */
 const CalendarDaySchema = z.iso.date()
 const RecommendationDecisionSchema = z.enum(["accepted", "rejected"])
 const IdeaStatusSchema = z.enum(["proposed", "selected", "dismissed", "drafted"])
 const DraftStatusSchema = z.enum(["generating", "review", "approved", "published", "failed"])
+
 const ArticleStatusSchema = z.enum([
   "draft",
   "needs_review",
@@ -27,6 +29,7 @@ const ArticleStatusSchema = z.enum([
   "needs_attention",
   "failed"
 ])
+
 const RecommendationObjectiveSchema = z.enum(["commercial_crosslink", "further_reading"])
 const RecommendationStatusSchema = z.enum(["proposed", "accepted", "rejected", "stale", "applied"])
 const DestinationTypeSchema = z.enum(["product", "collection", "blog", "article", "page"])
@@ -116,6 +119,7 @@ function createEmptyLinkTypeCounts(): LinkTypeCounts {
 
 export async function getTenantIdForShop(shopDomain: string) {
   const { shopDomain: parsedShopDomain } = CreateTenantStoreSchema.parse({ shopDomain, shopName: "" })
+
   const [tenant] = await database
     .select({ tenantId: tenantStores.tenantId })
     .from(tenantStores)
@@ -128,6 +132,7 @@ export async function getTenantIdForShop(shopDomain: string) {
 /** The store as a reader sees it, for the parts of the editor that show what an address or a listing will look like. */
 export async function getStoreProfile(shopDomain: string): Promise<StoreProfile> {
   const { shopDomain: parsedShopDomain } = CreateTenantStoreSchema.parse({ shopDomain, shopName: "" })
+
   const [store] = await database
     .select({ name: tenantStores.shopName })
     .from(tenantStores)
@@ -142,6 +147,7 @@ export async function getStoreProfile(shopDomain: string): Promise<StoreProfile>
 
 export async function getBlogWorkspace(shopDomain: string): Promise<BlogWorkspace> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return { ideas: [], draft: null, recommendations: [] }
   }
@@ -162,6 +168,7 @@ export async function getBlogWorkspace(shopDomain: string): Promise<BlogWorkspac
     .leftJoin(articles, and(eq(articles.tenantId, blogIdeas.tenantId), eq(articles.ideaId, blogIdeas.ideaId)))
     .where(eq(blogIdeas.tenantId, tenantId))
     .orderBy(desc(blogIdeas.createdAt))
+
   const parsedIdeas = ideas.map((idea) => ({ ...idea, status: IdeaStatusSchema.parse(idea.status) }))
 
   const [draftRecord] = await database
@@ -205,6 +212,7 @@ export async function getBlogWorkspace(shopDomain: string): Promise<BlogWorkspac
     )
     .where(and(eq(blogRecommendations.tenantId, tenantId), eq(blogRecommendations.draftId, draftRecord.draftId)))
     .orderBy(blogRecommendations.objective, blogRecommendations.createdAt)
+
   const parsedRecommendations = recommendations.map((recommendation) => ({
     ...recommendation,
     destinationType: DestinationTypeSchema.parse(recommendation.destinationType),
@@ -225,14 +233,17 @@ export async function getBlogWorkspace(shopDomain: string): Promise<BlogWorkspac
 
 async function requireTenantId(shopDomain: string) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     throw new Error("Store content must be synchronized before writing")
   }
+
   return tenantId
 }
 
 export async function listArticles(shopDomain: string): Promise<ArticleSummary[]> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return []
   }
@@ -252,7 +263,9 @@ export async function listArticles(shopDomain: string): Promise<ArticleSummary[]
     )
     .where(eq(articles.tenantId, tenantId))
     .orderBy(desc(articles.updatedAt))
+
   const countsByArticle = new Map<string, LinkTypeCounts>()
+
   if (articleRecords.length > 0) {
     const linkRecords = await database
       .select({ articleId: blogRecommendations.articleId, destinationType: blogRecommendations.destinationType })
@@ -267,10 +280,12 @@ export async function listArticles(shopDomain: string): Promise<ArticleSummary[]
           notInArray(blogRecommendations.status, ["rejected", "stale"])
         )
       )
+
     for (const link of linkRecords) {
       if (link.articleId === null || link.destinationType === null) {
         continue
       }
+
       const destinationType = DestinationTypeSchema.parse(link.destinationType)
       const counts = countsByArticle.get(link.articleId) ?? createEmptyLinkTypeCounts()
       counts[destinationType] += 1
@@ -288,10 +303,13 @@ export async function listArticles(shopDomain: string): Promise<ArticleSummary[]
 
 export async function getArticleDetail(shopDomain: string, articleId: string): Promise<ArticleDetail | null> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return null
   }
+
   const parsedArticleId = IdentifierSchema.parse(articleId)
+
   const [article] = await database
     .select({
       articleId: articles.articleId,
@@ -320,6 +338,7 @@ export async function getArticleDetail(shopDomain: string, articleId: string): P
     )
     .where(and(eq(articles.tenantId, tenantId), eq(articles.articleId, parsedArticleId)))
     .limit(1)
+
   if (article === undefined) {
     return null
   }
@@ -353,11 +372,14 @@ export async function getArticleDetail(shopDomain: string, articleId: string): P
       )
     )
     .orderBy(blogRecommendations.objective, blogRecommendations.createdAt)
+
   const recommendations = recommendationRecords.map(({ resourceType, ...recommendation }) => {
     const destinationType = DestinationTypeSchema.parse(recommendation.destinationType)
+
     if (destinationType !== resourceType) {
       throw new Error("Recommendation destination type does not match its resource")
     }
+
     return {
       ...recommendation,
       destinationType,
@@ -377,9 +399,11 @@ export async function getArticleDetail(shopDomain: string, articleId: string): P
 /** Lists the synchronized blogs an article can publish to, so the merchant picks a destination the store already has. */
 export async function listDestinationBlogs(shopDomain: string): Promise<DestinationBlog[]> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return []
   }
+
   const blogRecords = await database
     .select({ blogGid: tenantResources.shopifyGid, title: tenantResources.title, handle: tenantResources.handle })
     .from(tenantResources)
@@ -391,6 +415,7 @@ export async function listDestinationBlogs(shopDomain: string): Promise<Destinat
       )
     )
     .orderBy(tenantResources.title)
+
   return blogRecords
 }
 
@@ -404,9 +429,11 @@ const AUTHOR_SUGGESTION_LIMIT = 50
  */
 export async function listAuthorSuggestions(shopDomain: string): Promise<string[]> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return []
   }
+
   const [storefrontAuthors, draftAuthors] = await Promise.all([
     database
       .selectDistinct({ name: sql<string | null>`${tenantResources.metadata}->>'authorName'` })
@@ -426,12 +453,15 @@ export async function listAuthorSuggestions(shopDomain: string): Promise<string[
 
   // The same person can be spelled with different capitalization across sources, so the first spelling seen wins.
   const namesByComparison = new Map<string, string>()
+
   for (const { name } of [...storefrontAuthors, ...draftAuthors]) {
     const trimmed = name?.trim() ?? ""
+
     if (trimmed !== "" && !namesByComparison.has(trimmed.toLowerCase())) {
       namesByComparison.set(trimmed.toLowerCase(), trimmed)
     }
   }
+
   return [...namesByComparison.values()]
     .sort((left, right) => left.localeCompare(right))
     .slice(0, AUTHOR_SUGGESTION_LIMIT)
@@ -458,14 +488,19 @@ function escapeLikeWildcards(term: string) {
  */
 export async function searchLinkableResources(shopDomain: string, term: string): Promise<LinkableResource[]> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return []
   }
+
   const parsedTerm = SearchTermSchema.safeParse(term)
+
   if (!parsedTerm.success) {
     return []
   }
+
   const pattern = `%${escapeLikeWildcards(parsedTerm.data)}%`
+
   const records = await database
     .select({
       resourceId: tenantResources.resourceId,
@@ -483,6 +518,7 @@ export async function searchLinkableResources(shopDomain: string, term: string):
     )
     .orderBy(tenantResources.resourceType, tenantResources.title)
     .limit(10)
+
   return records.map((record) => ({
     ...record,
     resourceType: DestinationTypeSchema.parse(record.resourceType)
@@ -496,9 +532,11 @@ export async function searchLinkableResources(shopDomain: string, term: string):
  */
 export async function countLinkableDestinations(shopDomain: string) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return { commercial: 0, reading: 0 }
   }
+
   const records = await database
     .select({ resourceType: tenantResources.resourceType, total: count() })
     .from(tenantResources)
@@ -512,25 +550,31 @@ export async function countLinkableDestinations(shopDomain: string) {
       )
     )
     .groupBy(tenantResources.resourceType)
+
   const totals = new Map(records.map(({ resourceType, total }) => [resourceType, total]))
   const tally = (resourceType: string) => totals.get(resourceType) ?? 0
+
   return { commercial: tally("product") + tally("collection"), reading: tally("article") }
 }
 
 export async function getArticleWorkflowIdentity(shopDomain: string, articleId: string) {
   const tenantId = await requireTenantId(shopDomain)
   const parsedArticleId = IdentifierSchema.parse(articleId)
+
   const [article] = await database
     .select({ draftId: articles.draftId })
     .from(articles)
     .where(and(eq(articles.tenantId, tenantId), eq(articles.articleId, parsedArticleId)))
     .limit(1)
+
   if (article === undefined) {
     throw new Error("Article could not be found")
   }
+
   if (article.draftId === null) {
     throw new Error("Article has no workflow draft")
   }
+
   return { tenantId, articleId: parsedArticleId, draftId: article.draftId }
 }
 
@@ -538,14 +582,17 @@ export async function getArticleWorkflowIdentity(shopDomain: string, articleId: 
 export async function getArticleIdeaIdentity(shopDomain: string, articleId: string) {
   const tenantId = await requireTenantId(shopDomain)
   const parsedArticleId = IdentifierSchema.parse(articleId)
+
   const [article] = await database
     .select({ ideaId: articles.ideaId })
     .from(articles)
     .where(and(eq(articles.tenantId, tenantId), eq(articles.articleId, parsedArticleId)))
     .limit(1)
+
   if (article === undefined) {
     throw new Error("Article could not be found")
   }
+
   return { tenantId, articleId: parsedArticleId, ideaId: article.ideaId }
 }
 
@@ -559,6 +606,7 @@ export async function attachDraftRecommendations(tenantId: string, articleId: st
       .from(articles)
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
       .limit(1)
+
     if (article?.draftId !== parsedDraftId) {
       throw new Error("Article does not own the workflow draft")
     }
@@ -583,6 +631,7 @@ export async function attachDraftRecommendations(tenantId: string, articleId: st
       if (recommendation.objective === "further_reading" && recommendation.destinationType !== "article") {
         throw new Error("Further-reading suggestions must point to articles")
       }
+
       await transaction
         .update(blogRecommendations)
         .set({ articleId: parsedArticleId, destinationType: recommendation.destinationType })
@@ -599,6 +648,7 @@ export async function attachDraftRecommendations(tenantId: string, articleId: st
 export async function setBlogIdeaStatus(shopDomain: string, ideaId: string, status: "selected" | "dismissed") {
   const tenantId = await requireTenantId(shopDomain)
   const parsedIdeaId = IdentifierSchema.parse(ideaId)
+
   const [updatedIdea] = await database
     .update(blogIdeas)
     .set({ status, updatedAt: new Date() })
@@ -626,6 +676,7 @@ export async function setBlogIdeaSchedule(shopDomain: string, ideaId: string, sc
   const parsedIdeaId = IdentifierSchema.parse(ideaId)
   const parsedDate = scheduledFor === null ? null : CalendarDaySchema.parse(scheduledFor)
   const plannedStatus = parsedDate === null ? "proposed" : "selected"
+
   const [updatedIdea] = await database
     .update(blogIdeas)
     .set({
@@ -651,6 +702,7 @@ export async function reviewBlogRecommendation(
   const parsedArticleId = IdentifierSchema.parse(articleId)
   const parsedRecommendationId = IdentifierSchema.parse(recommendationId)
   const parsedDecision = RecommendationDecisionSchema.parse(decision)
+
   const [updatedRecommendation] = await database
     .update(blogRecommendations)
     .set({ status: parsedDecision, reviewedAt: new Date(), updatedAt: new Date() })

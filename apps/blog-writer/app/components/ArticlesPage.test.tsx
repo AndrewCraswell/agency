@@ -8,6 +8,7 @@ afterEach(cleanup)
 describe("ArticlesPage", () => {
   function renderArticles(articles: React.ComponentProps<typeof ArticlesPage>["articles"] = []) {
     const router = createMemoryRouter([{ path: "/", element: <ArticlesPage articles={articles} /> }])
+
     return render(<RouterProvider router={router} />)
   }
 
@@ -32,10 +33,12 @@ describe("ArticlesPage", () => {
         linkTypeCounts: { product: 2, collection: 1, blog: 0, article: 3, page: 1 }
       }
     ]
+
     const router = createMemoryRouter([
       { path: "/", element: <ArticlesPage articles={articles} /> },
       { path: "/app/articles/:articleId", element: <p>Article detail</p> }
     ])
+
     const { container } = render(<RouterProvider router={router} />)
 
     const openCard = container.querySelector('s-clickable[accessibilitylabel="Open Wet-weather camping"]')

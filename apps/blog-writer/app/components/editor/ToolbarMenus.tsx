@@ -35,26 +35,32 @@ function activeTextStyle(editor: Editor) {
   if (editor.isActive(blockquoteValue)) {
     return blockquoteValue
   }
+
   const level = headingLevels.find((candidate) => editor.isActive("heading", { level: candidate }))
+
   return level === undefined ? paragraphValue : headingValue(level)
 }
 
 function applyTextStyle(editor: Editor, value: string) {
   const chain = editor.chain().focus()
+
   // Choosing anything else while inside a quote lifts the text out of it, so the menu stays a single choice.
   if (editor.isActive(blockquoteValue) && value !== blockquoteValue) {
     chain.toggleBlockquote()
   }
+
   if (value === blockquoteValue) {
     chain.toggleBlockquote()
   } else if (value === paragraphValue) {
     chain.setParagraph()
   } else {
     const level = headingLevels.find((candidate) => headingValue(candidate) === value)
+
     if (level !== undefined) {
       chain.setNode("heading", { level })
     }
   }
+
   chain.run()
 }
 
@@ -68,6 +74,7 @@ export function TextStyleDropdownMenu() {
     ...headingLevels.map((level) => ({ label: `Heading ${level}`, value: headingValue(level) })),
     { label: "Blockquote", value: blockquoteValue }
   ]
+
   const activeLabel = options.find((option) => option.value === activeValue)?.label ?? "Paragraph"
 
   return (

@@ -149,6 +149,7 @@ function advanceContact(
   contactBreakMinimumUs: number
 ): ContactAdvance {
   const observationStatus = toObservationStatus(contact)
+
   const nextState = {
     insulationDiagnostic: contact.insulationDiagnostic,
     isRegistered: state.isRegistered,
@@ -220,6 +221,7 @@ export function advanceFoilScoring(
     sample.atUs,
     resolvedTimingTable.foil.contactBreakMinimumUs
   )
+
   const rightAdvance = advanceContact(
     "right",
     state.right,
@@ -227,9 +229,11 @@ export function advanceFoilScoring(
     sample.atUs,
     resolvedTimingTable.foil.contactBreakMinimumUs
   )
+
   const newHits = [leftAdvance.hit, rightAdvance.hit].filter((hit): hit is FoilHit => hit !== null).sort(compareHits)
   const firstHit = newHits.at(0)
   const firstHitSignalledAtUs = state.firstHitSignalledAtUs ?? firstHit?.qualifiedAtUs ?? null
+
   const lockoutEndsAtUs =
     state.lockoutEndsAtUs ??
     (firstHitSignalledAtUs === null ? null : firstHitSignalledAtUs + resolvedTimingTable.foil.lockoutUs)

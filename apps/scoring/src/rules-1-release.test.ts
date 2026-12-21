@@ -9,6 +9,7 @@ function releaseCopy(): unknown {
 
 function digestAtReleaseRevision(sourceRevision: string, path: string): string {
   const source = execFileSync("git", ["show", `${sourceRevision}:${path}`])
+
   return `sha256:${createHash("sha256").update(source).digest("hex")}`
 }
 
@@ -50,6 +51,7 @@ describe("rules-1 release record", () => {
 
   it("fails closed for missing, duplicate, extra, and stale release identities", () => {
     const missing = releaseCopy()
+
     if (
       typeof missing === "object" &&
       missing !== null &&
@@ -58,9 +60,11 @@ describe("rules-1 release record", () => {
     ) {
       missing.traceabilityIds.pop()
     }
+
     expect(() => validateRulesOneRelease(missing)).toThrow(new RangeError("Invalid rules-1 traceability identities"))
 
     const duplicate = releaseCopy()
+
     if (
       typeof duplicate === "object" &&
       duplicate !== null &&
@@ -69,21 +73,28 @@ describe("rules-1 release record", () => {
     ) {
       duplicate.artifacts[1] = duplicate.artifacts[0]
     }
+
     expect(() => validateRulesOneRelease(duplicate)).toThrow(new RangeError("Invalid rules-1 artifact identities"))
 
     const extra = releaseCopy()
+
     if (typeof extra === "object" && extra !== null && "verification" in extra && Array.isArray(extra.verification)) {
       extra.verification.push({ command: "pnpm --filter scoring test", id: "extra", requiredResult: "pass" })
     }
+
     expect(() => validateRulesOneRelease(extra)).toThrow(new RangeError("Invalid rules-1 verification identities"))
 
     const stale = releaseCopy()
+
     if (typeof stale === "object" && stale !== null && "artifacts" in stale && Array.isArray(stale.artifacts)) {
       const first = stale.artifacts[0]
-      if (typeof first === "object" && first !== null && "sourceDigest" in first)
+
+      if (typeof first === "object" && first !== null && "sourceDigest" in first) {
         first.sourceDigest = `sha256:${"0".repeat(64)}`
+      }
     }
-    expect(() => validateRulesOneRelease(stale)).not.toThrow()
+
+    expect(() => validateRulesOneRelease(stale)).not.toThrow(Error)
     expect(() => verifyRulesOneReleaseSourceSnapshot(stale, digestAtReleaseRevision)).toThrow(
       new RangeError("Stale rules-1 source digest: apps/scoring/docs/fie-traceability-matrix.md")
     )
@@ -91,6 +102,7 @@ describe("rules-1 release record", () => {
 
   it("requires the root handoff and never embeds timing values", () => {
     const invalidHandoff = releaseCopy()
+
     if (
       typeof invalidHandoff === "object" &&
       invalidHandoff !== null &&
@@ -101,6 +113,7 @@ describe("rules-1 release record", () => {
     ) {
       invalidHandoff.review.reviewer = null
     }
+
     expect(() => validateRulesOneRelease(invalidHandoff)).toThrow(new RangeError("Invalid rules-1 review handoff"))
 
     expect(JSON.stringify(RULES_ONE_RELEASE)).not.toContain("timingValues")
@@ -109,9 +122,9 @@ describe("rules-1 release record", () => {
 })
 
 it("rejects malformed release arrays and unavailable source readers", () => {
-  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: null })).toThrow()
-  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: [] })).toThrow()
-  expect(() => Reflect.apply(verifyRulesOneReleaseSourceSnapshot, undefined, [RULES_ONE_RELEASE, null])).toThrow()
+  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: null })).toThrow(Error)
+  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: [] })).toThrow(Error)
+  expect(() => Reflect.apply(verifyRulesOneReleaseSourceSnapshot, undefined, [RULES_ONE_RELEASE, null])).toThrow(Error)
 })
 
 it("requires every milestone and consistent review status", () => {

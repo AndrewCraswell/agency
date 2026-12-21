@@ -135,6 +135,7 @@ const SABRE_READY = Object.freeze({
 
 const SABRE_NON_CONDUCTIVE = Object.freeze({ ...SABRE_READY, targetContact: "nonConductiveSurface" as const })
 const SABRE_BLADE_TARGET = Object.freeze({ ...SABRE_READY, bladeContact: "present" as const })
+
 const SABRE_BLADE_NON_CONDUCTIVE = Object.freeze({
   ...SABRE_NON_CONDUCTIVE,
   bladeContact: "present" as const
@@ -216,6 +217,7 @@ function makeEpeeFixture(vector: TimingBoundaryVector, table: TimingTable): Gold
   const firstSide = oppositeSide(vector.side)
   const firstHitAtUs = table.epee.contactMinimumUs
   const opposingStartUs = firstHitAtUs + vector.elapsedUs - table.epee.contactMinimumUs
+
   const samples =
     vector.boundary === "contact-minimum"
       ? [epeeSample(0, vector.side, EPEE_HIT), epeeSample(vector.elapsedUs, vector.side, EPEE_HIT)]
@@ -225,7 +227,9 @@ function makeEpeeFixture(vector: TimingBoundaryVector, table: TimingTable): Gold
           epeeSample(opposingStartUs, vector.side, EPEE_HIT),
           epeeSample(opposingStartUs + table.epee.contactMinimumUs, vector.side, EPEE_HIT)
         ]
+
   const state = replayEpee(samples, table)
+
   const hits = state.hits.map((hit) => ({
     classification: null,
     qualifiedAtUs: hit.qualifiedAtUs,
@@ -250,6 +254,7 @@ function makeFoilFixture(vector: TimingBoundaryVector, table: TimingTable): Gold
   const firstSide = oppositeSide(vector.side)
   const firstHitAtUs = table.foil.contactBreakMinimumUs
   const opposingStartUs = firstHitAtUs + vector.elapsedUs - table.foil.contactBreakMinimumUs
+
   const samples =
     vector.boundary === "contact-break-minimum"
       ? [foilSample(0, vector.side, FOIL_ON_TARGET), foilSample(vector.elapsedUs, vector.side, FOIL_ON_TARGET)]
@@ -259,7 +264,9 @@ function makeFoilFixture(vector: TimingBoundaryVector, table: TimingTable): Gold
           foilSample(opposingStartUs, vector.side, FOIL_ON_TARGET),
           foilSample(opposingStartUs + table.foil.contactBreakMinimumUs, vector.side, FOIL_ON_TARGET)
         ]
+
   const state = replayFoil(samples, table)
+
   const hits = state.hits.map((hit) => ({
     classification: hit.classification,
     qualifiedAtUs: hit.qualifiedAtUs,
@@ -318,14 +325,17 @@ function makeSabreFixture(vector: TimingBoundaryVector, table: TimingTable): Gol
   }
 
   const state = replaySabre(samples, table)
+
   const hits = state.hits.map((hit) => ({
     classification: null,
     qualifiedAtUs: hit.qualifiedAtUs,
     side: hit.side,
     startedAtUs: hit.startedAtUs
   }))
+
   const diagnostics = (["left", "right"] as const).flatMap((side) => {
     const sideState = state[side]
+
     return [{ code: "sabre-white" as const, side, value: sideState.whiteDiagnostic }]
   })
 
@@ -388,6 +398,7 @@ function digestFor(value: unknown): string {
 
 function withoutDigest(value: GoldenVectorExport): Omit<GoldenVectorExport, "digest"> {
   const { digest: _digest, ...unsigned } = value
+
   return unsigned
 }
 
@@ -445,9 +456,11 @@ function validateOptions(options: unknown): asserts options is GoldenVectorExpor
 export function createGoldenVectorExport(options: unknown = DEFAULT_OPTIONS): GoldenVectorExport {
   validateOptions(options)
   const table = loadTimingTable("timing-1")
+
   const vectors = generateTimingBoundaryVectors(table)
     .filter((vector) => vector.kind === "runtime")
     .map((vector) => makeFixture(vector, table))
+
   const unsigned = {
     format: GOLDEN_VECTOR_EXPORT_FORMAT,
     ordering: "m1-08-generation-order" as const,
@@ -459,6 +472,7 @@ export function createGoldenVectorExport(options: unknown = DEFAULT_OPTIONS): Go
     timingTableRevision: table.revision,
     vectors: Object.freeze(vectors)
   }
+
   const exported = { ...unsigned, digest: digestFor(unsigned) }
 
   return freezeDeep(exported)

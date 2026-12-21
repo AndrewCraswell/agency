@@ -6,32 +6,40 @@ const FocusSchema = z.string().trim().min(3).max(500)
 const IdeaTypeSchema = z.string().trim().min(1).max(40)
 const IdeaTypeBriefSchema = z.string().trim().min(1).max(500)
 const CountSchema = z.int().min(1).max(10)
+
 const IdeasResponseSchema = z.object({
   ideas: z.array(z.object({ idea_id: IdentifierSchema })).min(1)
 })
+
 const DraftResponseSchema = z.object({
   draft: z.array(z.object({ draft_id: IdentifierSchema })).length(1)
 })
+
 // Finding nothing worth linking is a real answer, not a failure, so an empty list parses like any other.
 const RecommendationsResponseSchema = z.object({
   recommendations: z.array(z.unknown())
 })
+
 const TitleResponseSchema = z.object({ title: z.string().trim().min(1).max(300) })
+
 const ShopDomainSchema = z
   .string()
   .trim()
   .toLowerCase()
   .regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/)
+
 const StoreSyncResponseSchema = z.object({
   tenant_id: IdentifierSchema,
   resource_count: z.int().nonnegative()
 })
+
 const InstructionSchema = z.string().trim().min(3).max(500)
 const TitleSchema = z.string().trim().min(1).max(300)
 const PassageSchema = z.string().trim().min(1).max(5000)
 const PassageResponseSchema = z.object({ text: z.string().trim().min(1).max(20_000) })
 const ImageAltTextSchema = z.string().trim().max(300).default("")
 const ImageMimeTypeSchema = z.enum(["image/jpeg", "image/png", "image/gif", "image/webp"])
+
 const imageExtensions: Record<z.infer<typeof ImageMimeTypeSchema>, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -42,15 +50,18 @@ const imageExtensions: Record<z.infer<typeof ImageMimeTypeSchema>, string> = {
 function getWebhookUrl(path: string) {
   const configuredBaseUrl = WebhookBaseUrlSchema.parse(process.env.N8N_WEBHOOK_BASE_URL)
   const baseUrl = configuredBaseUrl.endsWith("/") ? configuredBaseUrl : `${configuredBaseUrl}/`
+
   return new URL(path, baseUrl)
 }
 
 function getWebhookHeaders() {
   const headers = new Headers({ "Content-Type": "application/json" })
   const bearerToken = process.env.N8N_WEBHOOK_BEARER_TOKEN
+
   if (bearerToken !== undefined && bearerToken.length > 0) {
     headers.set("Authorization", `Bearer ${bearerToken}`)
   }
+
   return headers
 }
 
@@ -61,9 +72,11 @@ async function invokeWebhook<T>(path: string, payload: Record<string, string | n
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(180_000)
   })
+
   if (!response.ok) {
     throw new Error(`Blog workflow returned HTTP ${response.status}`)
   }
+
   return responseSchema.parse(await response.json())
 }
 
@@ -74,13 +87,16 @@ async function invokeImageWebhook(path: string, payload: Record<string, string>)
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(180_000)
   })
+
   if (!response.ok) {
     throw new Error(`Blog workflow returned HTTP ${response.status}`)
   }
+
   const mimeType = ImageMimeTypeSchema.parse(response.headers.get("Content-Type")?.split(";")[0]?.trim())
   const encodedAltText = response.headers.get("X-Image-Alt-Text") ?? ""
   const altText = ImageAltTextSchema.parse(decodeURIComponent(encodedAltText))
   const bytes = await response.arrayBuffer()
+
   return {
     altText,
     file: new File([bytes], `generated-image.${imageExtensions[mimeType]}`, { type: mimeType })
@@ -125,6 +141,7 @@ export async function generateBlogIdeas(
     },
     IdeasResponseSchema
   )
+
   return response.ideas.map(({ idea_id }) => idea_id)
 }
 
@@ -137,10 +154,13 @@ export async function generateBlogDraft(tenantId: string, ideaId: string) {
     },
     DraftResponseSchema
   )
+
   const [draft] = response.draft
+
   if (draft === undefined) {
     throw new Error("Blog workflow did not return a draft")
   }
+
   return draft.draft_id
 }
 
@@ -183,6 +203,7 @@ export async function rewriteArticleTitle(tenantId: string, title: string, instr
     },
     TitleResponseSchema
   )
+
   return response.title
 }
 
@@ -201,6 +222,7 @@ export async function rewriteArticleText(tenantId: string, text: string, instruc
     },
     PassageResponseSchema
   )
+
   return response.text
 }
 

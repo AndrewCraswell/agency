@@ -27,9 +27,11 @@ export type SourceSettings = {
 
 async function requireTenantId(shopDomain: string) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     throw new Error("Store content must be synchronized before configuring sources")
   }
+
   return tenantId
 }
 
@@ -56,6 +58,7 @@ function restampBlogEmbeddings(hostname: string) {
 
 export async function getSourceSettings(shopDomain: string): Promise<SourceSettings> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return { brandBrief: "", competitorDomains: [], subscribedBlogs: [] }
   }
@@ -64,11 +67,13 @@ export async function getSourceSettings(shopDomain: string): Promise<SourceSetti
     .select({ brandBrief: tenantStores.brandBrief })
     .from(tenantStores)
     .where(eq(tenantStores.tenantId, tenantId))
+
   const competitorRecords = await database
     .select({ hostname: tenantCompetitorDomains.hostname })
     .from(tenantCompetitorDomains)
     .where(eq(tenantCompetitorDomains.tenantId, tenantId))
     .orderBy(asc(tenantCompetitorDomains.hostname))
+
   const blogRecords = await database
     .select({
       hostname: blogs.hostname,
@@ -134,6 +139,7 @@ export async function subscribeToBlog(shopDomain: string, value: string, title: 
     .select({ ownedDomains: tenantStores.ownedDomains })
     .from(tenantStores)
     .where(eq(tenantStores.tenantId, tenantId))
+
   if (isOwnedDomain(blog.hostname, [shopDomain, ...(store?.ownedDomains ?? [])])) {
     throw new OwnDomainSubscriptionError(blog.hostname)
   }

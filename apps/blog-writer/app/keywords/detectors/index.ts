@@ -49,5 +49,6 @@ export function canRun(detector: Detector, calibration: Calibration) {
   if (!detector.requiresAuthority) {
     return true
   }
+
   return calibration.wonAuthorityCeiling !== null && calibration.authorityConfidence !== "none"
 }

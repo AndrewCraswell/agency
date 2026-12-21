@@ -27,6 +27,7 @@ type ShopSessionStorage = {
 export const deleteShopSessions = async (sessionStorage: ShopSessionStorage, shop: string) => {
   const sessions = await sessionStorage.findSessionsByShop(shop)
   const sessionIds = sessions.map(({ id }) => id)
+
   if (sessionIds.length > 0) {
     await sessionStorage.deleteSessions(sessionIds)
   }

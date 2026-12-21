@@ -34,14 +34,17 @@ const EnvelopeSchema = z.object({
 
 function authorizationHeader() {
   const credential = process.env.DATAFORSEO_API_KEY
+
   if (credential === undefined || credential.trim() === "") {
     throw new KeywordProviderError("credentialsMissing", "No keyword provider credential is configured")
   }
+
   return `Basic ${credential.trim()}`
 }
 
 async function send(path: string, init: RequestInit) {
   let response: Response
+
   try {
     response = await fetch(`${BASE_URL}/${path}`, {
       headers: { authorization: authorizationHeader(), "content-type": "application/json" },
@@ -55,16 +58,19 @@ async function send(path: string, init: RequestInit) {
   if (response.status === 401 || response.status === 402) {
     throw new KeywordProviderError("unauthorized", `The keyword provider rejected the credential (${response.status})`)
   }
+
   if (!response.ok) {
     throw new KeywordProviderError("httpError", `The keyword provider returned ${response.status}`)
   }
 
   const envelope = EnvelopeSchema.parse(await response.json())
+
   if (envelope.status_code !== PROVIDER_OK) {
     throw new KeywordProviderError("providerError", envelope.status_message)
   }
 
   const [task] = envelope.tasks ?? []
+
   if (task === undefined) {
     throw new KeywordProviderError("emptyResponse", "The keyword provider returned no task")
   }
@@ -72,6 +78,7 @@ async function send(path: string, init: RequestInit) {
   // Cost is read from the task rather than the envelope so that spend stays attributable to the request that caused
   // it. A task that failed still costs nothing, but it has to be reported before the caller can decide that.
   const cost = task.cost ?? envelope.cost ?? 0
+
   if (task.status_code !== PROVIDER_OK) {
     throw new KeywordProviderError("taskFailed", task.status_message)
   }
@@ -98,8 +105,10 @@ const SupportedMarketSchema = z.object({
  */
 export async function fetchSupportedMarkets() {
   const { results } = await send(LOCATIONS_ENDPOINT, { method: "GET" })
+
   return results.flatMap((entry) => {
     const location = SupportedMarketSchema.parse(entry)
+
     return location.available_languages.map((language) => ({
       countryCode: location.country_iso_code,
       languageCode: language.language_code,
@@ -134,7 +143,7 @@ export async function fetchRankedKeywords(request: RankedKeywordsRequest) {
       // about. Ordering by position instead would spend the whole budget on terms the domain already wins, which is
       // the one slice that can never contain an opportunity.
       order_by: ["keyword_data.keyword_info.search_volume,desc"],
-      ...(request.filters === undefined ? {} : { filters: request.filters }),
+      ...(request.filters !== undefined && { filters: request.filters }),
       ignore_synonyms: true,
       load_rank_absolute: true
     }

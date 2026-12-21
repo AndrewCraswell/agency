@@ -306,10 +306,12 @@ export type VirtualFrontEndCycleState = Readonly<{
 
 function profileFor(phaseId: VirtualFrontEndPhaseId): VirtualFrontEndPhaseProfile {
   const profile = VIRTUAL_FRONT_END_PHASE_PROFILES.find((candidate) => candidate.id === phaseId)
+
   /* v8 ignore start -- both callers first validate the phase ID against the complete registry. */
   if (profile === undefined) {
     throw new RangeError("Virtual front-end phases must use a declared M0-03 phase ID")
   }
+
   /* v8 ignore stop */
   return profile
 }
@@ -330,11 +332,15 @@ function resolveEndpointTemplate(
     if (endpoint === "piste") {
       return "piste"
     }
+
     const [owner, conductor] = endpoint.split(".") as ["own" | "opposing", "A" | "B" | "C"]
+
     return conductorFor(owner === "own" ? side : otherSide(side), conductor)
   }
+
   const first = resolve(template[0])
   const second = resolve(template[1])
+
   return first < second ? [first, second] : [second, first]
 }
 
@@ -348,6 +354,7 @@ function phaseAllowsEndpoints(
   endpoints: readonly [VirtualFrontEndConductorId, VirtualFrontEndConductorId]
 ): boolean {
   const key = endpointKey(endpoints)
+
   return profile.allowedEndpointTemplates.some(
     (template) => endpointKey(resolveEndpointTemplate(template, side)) === key
   )
@@ -361,10 +368,13 @@ function hasCompleteProfileRelationSet(
   if (relations.length !== profile.requiredRelationCount) {
     return false
   }
+
   const expected = new Set(
     profile.allowedEndpointTemplates.map((template) => endpointKey(resolveEndpointTemplate(template, side)))
   )
+
   const actual = new Set(relations.map((relation) => endpointKey(relation.endpoints)))
+
   return (
     expected.size === profile.requiredRelationCount &&
     actual.size === expected.size &&
@@ -444,6 +454,7 @@ function assertPhase(phase: VirtualFrontEndPhase): void {
   }
 
   const profile = profileFor(phase.id)
+
   if (phase.perspective !== profile.perspective) {
     throw new RangeError("Virtual front-end phases must use their declared M0-03 perspective")
   }
@@ -460,6 +471,7 @@ function assertPhase(phase: VirtualFrontEndPhase): void {
     if (!isConductorId(phase.excitation.owner)) {
       throw new RangeError("Active virtual front-end excitation requires one declared conductor owner")
     }
+
     if (phase.excitation.owner !== conductorFor(phase.side, profile.sourceConductor)) {
       throw new RangeError("Virtual front-end excitation owner is not authorized for its M0-03 phase")
     }
@@ -555,6 +567,7 @@ function normalizeRelation(input: VirtualFrontEndRelationInput): VirtualFrontEnd
   assertIdentifier(input.id, "Virtual front-end relation IDs")
 
   const [first, second] = input.endpoints
+
   if (!isConductorId(first) || !isConductorId(second) || first >= second) {
     throw new RangeError("Virtual front-end relation endpoints must be distinct canonical conductors in lexical order")
   }
@@ -580,6 +593,7 @@ function normalizeRelation(input: VirtualFrontEndRelationInput): VirtualFrontEnd
 
 function relationSignature(reading: VirtualFrontEndRelationReading): string {
   const interval = reading.resistance.intervalMilliOhms
+
   return [
     reading.endpoints[0],
     reading.endpoints[1],
@@ -595,6 +609,7 @@ function relationSignature(reading: VirtualFrontEndRelationReading): string {
 function compareRelations(left: VirtualFrontEndRelationReading, right: VirtualFrontEndRelationReading): number {
   const leftKey = `${left.endpoints[0]}\u0000${left.endpoints[1]}\u0000${left.id}`
   const rightKey = `${right.endpoints[0]}\u0000${right.endpoints[1]}\u0000${right.id}`
+
   if (leftKey < rightKey) {
     return -1
   }
@@ -609,6 +624,7 @@ function collectContradictions(relations: readonly VirtualFrontEndRelationReadin
   for (const relation of relations) {
     const key = `${relation.endpoints[0]}\u0000${relation.endpoints[1]}`
     const existing = byEndpoints.get(key)
+
     if (existing === undefined) {
       byEndpoints.set(key, [relation])
     } else {
@@ -617,6 +633,7 @@ function collectContradictions(relations: readonly VirtualFrontEndRelationReadin
   }
 
   const contradictoryIds: string[] = []
+
   for (const relationsWithEndpoints of byEndpoints.values()) {
     const observedStates = new Set(
       relationsWithEndpoints
@@ -668,6 +685,7 @@ function failClosedPhase(phase: VirtualFrontEndPhase, trust: VirtualFrontEndAvai
   if (trust === "available") {
     return clonePhase(phase)
   }
+
   return {
     excitation: { owner: null, state: "inactive" },
     id: phase.id,
@@ -707,6 +725,7 @@ function valuesAreEqual(left: unknown, right: unknown): boolean {
 
   const leftKeys = Reflect.ownKeys(left).sort()
   const rightKeys = Reflect.ownKeys(right).sort()
+
   return (
     leftKeys.length === rightKeys.length &&
     leftKeys.every(
@@ -736,6 +755,7 @@ function canonicalizeReading(
   throughUs: number
 ): VirtualFrontEndRelationReading {
   const canonical = normalizeRelation(toRelationInput(reading))
+
   if (canonical.provenance.observedAtUs > throughUs || !valuesAreEqual(reading, canonical)) {
     throw new RangeError("Virtual front-end snapshot relations must be canonical and observed by their snapshot")
   }
@@ -753,6 +773,7 @@ function assertCanonicalTransition(
   }
 
   const keys = Reflect.ownKeys(transition)
+
   if (
     keys.length !== 5 ||
     keys.some((key) => key !== "atUs" && key !== "id" && key !== "kind" && key !== "next" && key !== "previous")
@@ -765,21 +786,25 @@ function assertCanonicalTransition(
   }
 
   assertIdentifier(transition.id, "Virtual front-end transition IDs")
+
   if (transition.kind !== "added" && transition.kind !== "changed" && transition.kind !== "removed") {
     throw new RangeError("Virtual front-end snapshot transitions must use a declared kind")
   }
 
   const next = transition.next === null ? null : canonicalizeReading(transition.next, snapshotAtUs)
   const previous = transition.previous === null ? null : canonicalizeReading(transition.previous, snapshotAtUs)
+
   if ((next !== null && next.id !== transition.id) || (previous !== null && previous.id !== transition.id)) {
     throw new RangeError("Virtual front-end snapshot transitions must retain their relation identifier")
   }
 
   const current = currentRelations.get(transition.id)
+
   if (transition.kind === "added") {
     if (next === null || previous !== null || current === undefined || !valuesAreEqual(next, current)) {
       throw new RangeError("Added virtual front-end transitions must introduce the current relation")
     }
+
     return
   }
 
@@ -787,6 +812,7 @@ function assertCanonicalTransition(
     if (next === null || previous === null || current === undefined || !valuesAreEqual(next, current)) {
       throw new RangeError("Changed virtual front-end transitions must retain the prior and current relation")
     }
+
     return
   }
 
@@ -806,6 +832,7 @@ function collectTransitions(
 
   for (const [id, relation] of nextById) {
     const prior = previousById.get(id)
+
     if (prior === undefined) {
       transitions.push({ atUs, id, kind: "added", next: relation, previous: null })
     } else if (relationSignature(prior) !== relationSignature(relation)) {
@@ -842,8 +869,10 @@ function normalizeFrame(
   }
 
   const relationIds = new Set<string>()
+
   const relations = frame.relations.map((relation) => {
     const normalized = normalizeRelation(relation)
+
     if (normalized.provenance.observedAtUs > frame.atUs) {
       throw new RangeError("Virtual front-end provenance cannot be observed after its snapshot")
     }
@@ -853,6 +882,7 @@ function normalizeFrame(
     }
 
     relationIds.add(normalized.id)
+
     return normalized
   })
 
@@ -890,6 +920,7 @@ export function validateVirtualFrontEndSnapshot(snapshot: unknown): asserts snap
   }
 
   const snapshotKeys = Reflect.ownKeys(snapshot)
+
   if (
     snapshotKeys.length !== 6 ||
     snapshotKeys.some(
@@ -920,6 +951,7 @@ export function validateVirtualFrontEndSnapshot(snapshot: unknown): asserts snap
     null,
     DEFAULT_MAX_RELATIONS_PER_SNAPSHOT
   )
+
   if (
     !valuesAreEqual(snapshot.phase, canonical.phase) ||
     !valuesAreEqual(snapshot.relations, canonical.relations) ||
@@ -937,11 +969,14 @@ export function validateVirtualFrontEndSnapshot(snapshot: unknown): asserts snap
 
   const currentRelations = new Map(canonical.relations.map((relation) => [relation.id, relation]))
   let previousId: string | null = null
+
   for (const transition of snapshot.transitions) {
     assertCanonicalTransition(transition, canonical.atUs, currentRelations)
+
     if (previousId !== null && transition.id <= previousId) {
       throw new RangeError("Virtual front-end snapshot transitions must be ordered by unique identifier")
     }
+
     previousId = transition.id
   }
 }
@@ -989,18 +1024,25 @@ function plainDataRecord(value: unknown, expected: readonly string[], descriptio
   if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
+
   const keys = Reflect.ownKeys(value)
+
   if (keys.length !== expected.length || keys.some((key) => typeof key !== "string" || !expected.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
+
   const result: Record<string, unknown> = {}
+
   for (const key of expected) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
       throw new TypeError(`${description} must use own enumerable data properties`)
     }
+
     result[key] = descriptor.value
   }
+
   return result
 }
 
@@ -1008,25 +1050,34 @@ function plainDataArray(value: unknown, description: string, seen: WeakSet<objec
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || seen.has(value)) {
     throw new TypeError(`${description} must be an unaliased plain array`)
   }
+
   seen.add(value)
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length")
+
   if (lengthDescriptor === undefined || !("value" in lengthDescriptor) || typeof lengthDescriptor.value !== "number") {
     throw new TypeError(`${description} must have a data length`)
   }
+
   const length = lengthDescriptor.value
   const keys = Reflect.ownKeys(value)
   const expected = [...Array.from({ length }, (_, index) => String(index)), "length"]
+
   if (keys.length !== expected.length || expected.some((key) => !keys.includes(key))) {
     throw new TypeError(`${description} must be dense and have no extra properties`)
   }
+
   const copied: unknown[] = []
+
   for (let index = 0; index < length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
     if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
       throw new TypeError(`${description} must contain enumerable data elements`)
     }
+
     copied.push(descriptor.value)
   }
+
   return copied
 }
 
@@ -1034,25 +1085,37 @@ function cloneCycleRelation(value: unknown, seen: WeakSet<object>): VirtualFront
   if (typeof value === "object" && value !== null && seen.has(value)) {
     throw new TypeError("Virtual front-end cycle relations cannot alias another command value")
   }
-  if (typeof value === "object" && value !== null) seen.add(value)
+
+  if (typeof value === "object" && value !== null) {
+    seen.add(value)
+  }
+
   const relation = plainDataRecord(
     value,
     ["endpoints", "faultCode", "id", "provenance", "resistanceMilliOhms", "resistanceUncertaintyMilliOhms", "state"],
     "Virtual front-end cycle relations"
   )
+
   const endpoints = plainDataArray(relation.endpoints, "Virtual front-end cycle relation endpoints", seen)
+
   if (endpoints.length !== 2) {
     throw new TypeError("Virtual front-end cycle relation endpoints must contain exactly two values")
   }
+
   if (typeof relation.provenance === "object" && relation.provenance !== null && seen.has(relation.provenance)) {
     throw new TypeError("Virtual front-end cycle relation provenance cannot alias another command value")
   }
-  if (typeof relation.provenance === "object" && relation.provenance !== null) seen.add(relation.provenance)
+
+  if (typeof relation.provenance === "object" && relation.provenance !== null) {
+    seen.add(relation.provenance)
+  }
+
   const provenance = plainDataRecord(
     relation.provenance,
     ["observedAtUs", "sourceId"],
     "Virtual front-end cycle relation provenance"
   )
+
   return {
     endpoints: [endpoints[0] as VirtualFrontEndConductorId, endpoints[1] as VirtualFrontEndConductorId],
     faultCode: relation.faultCode as VirtualFrontEndFaultCode | null,
@@ -1070,14 +1133,19 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
     ["atUs", "cycleId", "phaseId", "relations", "side", "source", "stage"],
     "Virtual front-end cycle commands"
   )
+
   assertIntegerMicroseconds(values.atUs, "Virtual front-end cycle timestamps")
+
   if (typeof values.cycleId !== "string") {
     throw new TypeError("Virtual front-end cycle IDs must be strings")
   }
+
   assertIdentifier(values.cycleId, "Virtual front-end cycle IDs")
+
   if (!isPhaseId(values.phaseId) || (values.side !== "left" && values.side !== "right")) {
     throw new RangeError("Virtual front-end cycle commands must identify a declared phase and side")
   }
+
   if (
     values.stage !== "safe-inactive" &&
     values.stage !== "select-source" &&
@@ -1088,10 +1156,13 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
   ) {
     throw new RangeError("Virtual front-end cycle commands must use a declared acquisition stage")
   }
+
   const activeStage = values.stage === "select-source" || values.stage === "settle" || values.stage === "observe"
+
   if (activeStage ? !isConductorId(values.source) : values.source !== null) {
     throw new TypeError("Virtual front-end cycle source witnesses must match their acquisition stage")
   }
+
   if (values.stage === "observe") {
     if (!Array.isArray(values.relations)) {
       throw new TypeError("Observe cycle commands require a complete relation collection")
@@ -1099,16 +1170,19 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
   } else if (values.relations !== null) {
     throw new TypeError("Only observe cycle commands may carry relations")
   }
+
   const seen = new WeakSet<object>()
   // plainDataRecord has already established that command is a non-null object.
   seen.add(Object(command))
   const observedRelations = values.relations
+
   const relations =
     values.stage === "observe"
       ? plainDataArray(observedRelations, "Virtual front-end cycle relations", seen).map((relation) =>
           cloneCycleRelation(relation, seen)
         )
       : null
+
   return {
     atUs: values.atUs,
     cycleId: values.cycleId,
@@ -1140,8 +1214,14 @@ function cycleReceipt(
 }
 
 function deepFreezeCycleValue<Value>(value: Value): Value {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value
-  for (const child of Object.values(value)) deepFreezeCycleValue(child)
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+    return value
+  }
+
+  for (const child of Object.values(value)) {
+    deepFreezeCycleValue(child)
+  }
+
   return Object.freeze(value)
 }
 
@@ -1153,11 +1233,18 @@ function cycleResult(
 }
 
 function faultDiagnostic(snapshot: VirtualFrontEndSnapshot): VirtualFrontEndCycleDiagnostic {
-  if (snapshot.relations.some((relation) => relation.faultCode === "cross-line")) return "cross-line"
+  if (snapshot.relations.some((relation) => relation.faultCode === "cross-line")) {
+    return "cross-line"
+  }
+
   if (snapshot.relations.some((relation) => relation.faultCode === "out-of-range-resistance")) {
     return "out-of-range-resistance"
   }
-  if (snapshot.relations.some((relation) => relation.faultCode === "sample-overrun")) return "sample-overrun"
+
+  if (snapshot.relations.some((relation) => relation.faultCode === "sample-overrun")) {
+    return "sample-overrun"
+  }
+
   return "uncertain-evidence"
 }
 
@@ -1172,6 +1259,7 @@ export function advanceVirtualFrontEndCycle(
 ): Readonly<{ receipt: VirtualFrontEndCycleReceipt; state: VirtualFrontEndCycleState }> {
   const command = validateCycleCommand(input)
   const profile = profileFor(command.phaseId)
+
   const fault = (diagnostic: VirtualFrontEndCycleDiagnostic) =>
     cycleResult(cycleReceipt(profile, "fault", "fault", true, diagnostic, null), {
       ...state,
@@ -1182,11 +1270,22 @@ export function advanceVirtualFrontEndCycle(
       side: null
     })
 
-  if (state.lastAtUs !== null && command.atUs <= state.lastAtUs) return fault("stale-sample")
-  if (command.source !== null && command.source !== conductorFor(command.side, profile.sourceConductor))
+  if (state.lastAtUs !== null && command.atUs <= state.lastAtUs) {
+    return fault("stale-sample")
+  }
+
+  if (command.source !== null && command.source !== conductorFor(command.side, profile.sourceConductor)) {
     return fault("unauthorized-excitation")
-  if (command.stage === "fault") return fault("safe-state")
-  if (command.stage !== state.nextStage) return fault("cycle-incomplete")
+  }
+
+  if (command.stage === "fault") {
+    return fault("safe-state")
+  }
+
+  if (command.stage !== state.nextStage) {
+    return fault("cycle-incomplete")
+  }
+
   if (
     state.openCycleId !== null &&
     (command.cycleId !== state.openCycleId || command.phaseId !== state.phaseId || command.side !== state.side)
@@ -1204,6 +1303,7 @@ export function advanceVirtualFrontEndCycle(
       side: command.side
     })
   }
+
   if (command.stage === "select-source" || command.stage === "settle") {
     return cycleResult(
       cycleReceipt(
@@ -1217,6 +1317,7 @@ export function advanceVirtualFrontEndCycle(
       { ...state, lastAtUs: command.atUs, nextStage: command.stage === "select-source" ? "settle" : "observe" }
     )
   }
+
   if (command.stage === "release") {
     return cycleResult(cycleReceipt(profile, command.stage, "released", true, null, null), {
       ...state,
@@ -1229,10 +1330,12 @@ export function advanceVirtualFrontEndCycle(
   }
 
   const relations = command.relations
+
   /* v8 ignore start -- validateCycleCommand requires an array for observe; every other stage returns above. */
   if (relations === null) {
     throw new Error("Observe cycle commands require relations after validation")
   }
+
   /* v8 ignore stop */
   const snapshotState = advanceVirtualFrontEnd(state.frontEnd, {
     atUs: command.atUs,
@@ -1250,11 +1353,15 @@ export function advanceVirtualFrontEndCycle(
         : { ...relation, faultCode: "cross-line" as const, state: "crossLine" as const }
     )
   })
+
   const snapshot = snapshotState.current!
+
   if (!hasCompleteProfileRelationSet(profile, command.side, snapshot.relations) || snapshot.trust !== "available") {
     const failed = fault(snapshot.trust === "available" ? "cycle-incomplete" : faultDiagnostic(snapshot))
+
     return cycleResult(failed.receipt, { ...failed.state, frontEnd: snapshotState })
   }
+
   return cycleResult(cycleReceipt(profile, command.stage, "observed", false, null, snapshot), {
     ...state,
     frontEnd: snapshotState,

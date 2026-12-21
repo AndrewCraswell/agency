@@ -72,6 +72,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], description: string): void {
   const actualKeys = Reflect.ownKeys(value)
+
   if (actualKeys.length !== keys.length || actualKeys.some((key) => typeof key !== "string" || !keys.includes(key))) {
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
@@ -114,8 +115,10 @@ function deepFreeze<T>(value: T): T {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }
+
     Object.freeze(value)
   }
+
   return value
 }
 
@@ -123,9 +126,11 @@ function cloneSample(value: unknown): EventCaptureSample {
   if (!isRecord(value)) {
     throw new TypeError("Event capture samples must be objects")
   }
+
   assertExactKeys(value, ["sequence", "snapshot"], "Event capture samples")
   assertNonnegativeSafeInteger(value.sequence, "Event capture sample sequences")
   validateVirtualFrontEndSnapshot(value.snapshot)
+
   return deepFreeze({ sequence: value.sequence, snapshot: structuredClone(value.snapshot) })
 }
 
@@ -135,21 +140,27 @@ function cloneOutcome(
   if (!isRecord(value)) {
     throw new TypeError("Event capture outcomes must be STM32 authoritative outcomes")
   }
+
   assertExactKeys(value, ["atUs", "outcome", "source", "timingTableRevision", "weapon"], "Event capture outcomes")
   assertNonnegativeSafeInteger(value.atUs, "Event capture outcome timestamps")
+
   if (value.source !== "weapon-scorer") {
     throw new TypeError("Event capture only accepts weapon-scorer outcomes")
   }
+
   const suppliedOutcome = value.outcome as unknown
+
   if (
     isRecord(suppliedOutcome) &&
     (suppliedOutcome.disposition === "reset" || suppliedOutcome.disposition === "calibration")
   ) {
     throw new TypeError("Event capture defers reset and calibration lifecycle records to their owning layers")
   }
+
   if (value.weapon !== "epee" && value.weapon !== "foil" && value.weapon !== "sabre") {
     throw new TypeError("Event capture outcomes must identify an approved weapon")
   }
+
   assertBoundedIdentifier(value.timingTableRevision, "Event capture timing-table revisions")
 
   return deepFreeze(structuredClone(value) as VirtualStm32AuthoritativeOutcome<CapturableDecisionOutcome>)
@@ -159,6 +170,7 @@ function assertProvenance(value: unknown): asserts value is RecordProvenance {
   if (!isRecord(value) || !isRecord(value.firmware)) {
     throw new TypeError("Event capture provenance must be an M0-05 provenance object")
   }
+
   assertExactKeys(
     value,
     [
@@ -204,9 +216,11 @@ function assertAuthoritativeDecision(
   if (outcome.atUs !== sample.snapshot.atUs || decisionAtUs(outcome.outcome) !== outcome.atUs) {
     throw new RangeError("Event capture outcomes must match the current canonical evidence timestamp")
   }
+
   if (outcome.timingTableRevision !== provenance.timingTableRevision) {
     throw new RangeError("Event capture outcomes must preserve the configured timing-table revision")
   }
+
   if ("weapon" in outcome.outcome && outcome.outcome.weapon !== outcome.weapon) {
     throw new RangeError("Event capture outcomes must preserve the STM32-selected weapon")
   }
@@ -237,6 +251,7 @@ function createRecord(
   const samples = [...preSamples, ...postSamples]
   const first = samples[0]!
   const last = samples.at(-1)!
+
   const decision = parseDecisionRecord({
     captureWindow: {
       firstSequence: first.sequence,
@@ -251,6 +266,7 @@ function createRecord(
     recordId,
     schemaVersion: DECISION_RECORD_SCHEMA_VERSION
   })
+
   return deepFreeze({ decision, postSamples: [...postSamples], preSamples: [...preSamples] })
 }
 
@@ -263,6 +279,7 @@ export function createEventCapture(options: EventCaptureOptions): EventCapture {
   if (!isRecord(options)) {
     throw new TypeError("Event capture options must be an object")
   }
+
   assertAllowedKeys(
     options,
     ["maxPending", "maxRecords", "postSampleCount", "preSampleCount", "provenance", "recordIdPrefix"],
@@ -290,27 +307,34 @@ export function createEventCapture(options: EventCaptureOptions): EventCapture {
 
   function observe(value: EventCaptureSample): void {
     const sample = cloneSample(value)
+
     if (lastSequence !== null && sample.sequence <= lastSequence) {
       throw new RangeError("Event capture samples must use strictly increasing sequences")
     }
+
     if (lastAtUs !== null && sample.snapshot.atUs < lastAtUs) {
       throw new RangeError("Event capture samples must use monotonic timestamps")
     }
+
     lastSequence = sample.sequence
     lastAtUs = sample.snapshot.atUs
     history.push(sample)
+
     if (history.length > preSampleCount) {
       history.shift()
     }
 
     const remaining: PendingCapture[] = []
     const completedNow: CapturedDecisionRecord[] = []
+
     for (const capture of pending) {
       const postSamples = [...capture.postSamples, sample]
+
       if (postSamples.length < postSampleCount) {
         remaining.push({ ...capture, postSamples })
         continue
       }
+
       completedNow.push(
         createRecord(
           capture.outcome,
@@ -321,8 +345,10 @@ export function createEventCapture(options: EventCaptureOptions): EventCapture {
         )
       )
     }
+
     pending.splice(0, pending.length, ...remaining)
     completed.push(...completedNow)
+
     if (completed.length > maxRecords) {
       completed.splice(0, completed.length - maxRecords)
     }
@@ -332,9 +358,11 @@ export function createEventCapture(options: EventCaptureOptions): EventCapture {
     if (lastSequence === null || history.length === 0) {
       throw new RangeError("Event capture requires current canonical evidence before an outcome")
     }
+
     if (pending.length === maxPending) {
       throw new RangeError(`Event capture pending limit of ${maxPending} reached`)
     }
+
     const outcome = cloneOutcome(value)
     const current = history.at(-1)!
     assertAuthoritativeDecision(outcome, provenance, current)

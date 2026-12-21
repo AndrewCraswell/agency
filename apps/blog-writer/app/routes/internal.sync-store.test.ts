@@ -6,9 +6,11 @@ const synchronizeShopifyStore = vi.hoisted(() =>
     resources: [{}, {}, {}]
   }))
 )
+
 const admin = vi.hoisted(() => vi.fn<(shop: string) => Promise<{ admin: { graphql: () => Promise<Response> } }>>())
 
 vi.mock("../shopify-sync/synchronize.server", () => ({ synchronizeShopifyStore }))
+
 vi.mock("../shopify.server", () => ({ unauthenticated: { admin } }))
 
 const { action } = await import("./internal.sync-store")
@@ -35,9 +37,11 @@ function invoke(sent: Request) {
 
 async function statusOf(sent: Request) {
   const result = await invoke(sent)
+
   if (result instanceof Response) {
     return result.status
   }
+
   return "init" in result ? result.init?.status : 200
 }
 
@@ -100,6 +104,7 @@ describe("the single store sync endpoint", () => {
 
   it("does the work only for a POST", async () => {
     vi.stubEnv("INTERNAL_TASK_TOKEN", secret)
+
     const sent = new Request("https://example.test/internal/sync-store", {
       method: "PUT",
       headers: { Authorization: `Bearer ${secret}` }

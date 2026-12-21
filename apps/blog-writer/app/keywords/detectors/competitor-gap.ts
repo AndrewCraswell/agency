@@ -22,6 +22,7 @@ export const competitorGap: Detector = {
       .map((cluster) => {
         const domains = competitorDomains(cluster)
         const leader = bestCompetitor(cluster)
+
         return candidate("competitor_gap", cluster, "new_article", [
           `We don't rank anywhere for "${cluster.headKeyword}" or the ${String(cluster.keywords.length)} terms around it.`,
           leader === null

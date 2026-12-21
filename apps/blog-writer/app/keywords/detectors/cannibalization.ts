@@ -24,10 +24,13 @@ export const cannibalization: Detector = {
           ])
         ]
       }
+
       const misdirect = findMisdirect(cluster, context.articleTargets)
+
       if (misdirect === null) {
         return []
       }
+
       return [
         candidate("cannibalization", cluster, "no_action", [
           `"${misdirect.keyword}" was written for ${misdirect.intended ?? "another page"}.`,
@@ -41,14 +44,18 @@ export const cannibalization: Detector = {
 /** A term one of our articles was written for, where a different page of ours is the one ranking. */
 function findMisdirect(cluster: Cluster, articleTargets: DetectorContext["articleTargets"]) {
   const [actual] = cluster.ourRankingUrls
+
   if (actual === undefined) {
     return null
   }
+
   const target = articleTargets.find(
     (entry) => cluster.keywords.includes(entry.keyword) && entry.url !== null && entry.url !== actual
   )
+
   if (target === undefined) {
     return null
   }
+
   return { keyword: target.keyword, intended: target.url, actual }
 }

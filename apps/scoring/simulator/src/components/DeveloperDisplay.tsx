@@ -7,15 +7,26 @@ export type DeveloperDisplayProps = {
 }
 
 function lampClass(state: ScenarioDisplayProjection["leftLamp"], side: "left" | "right") {
-  if (state === "valid-hit")
+  if (state === "valid-hit") {
     return side === "left" ? "score-lamp score-lamp-left is-active" : "score-lamp score-lamp-right is-active"
-  if (state === "off-target") return "score-lamp score-lamp-off-target is-active"
+  }
+
+  if (state === "off-target") {
+    return "score-lamp score-lamp-off-target is-active"
+  }
+
   return "score-lamp"
 }
 
 function groundIndicatorClass(yellow: "off" | "on", white: "off" | "on", hasFault: boolean) {
-  if (yellow === "on") return "status-indicator is-warning"
-  if (white === "on" || hasFault) return "status-indicator is-active"
+  if (yellow === "on") {
+    return "status-indicator is-warning"
+  }
+
+  if (white === "on" || hasFault) {
+    return "status-indicator is-active"
+  }
+
   return "status-indicator"
 }
 
@@ -25,13 +36,21 @@ export function DeveloperDisplay({ projection }: DeveloperDisplayProps) {
 
   useEffect(() => {
     const viewport = viewportReference.current
-    if (viewport === null || typeof ResizeObserver === "undefined") return
-    const updateScale = () => {
-      if (viewport.clientWidth > 0) setScale(viewport.clientWidth / 960)
+
+    if (viewport === null || typeof ResizeObserver === "undefined") {
+      return
     }
+
+    const updateScale = () => {
+      if (viewport.clientWidth > 0) {
+        setScale(viewport.clientWidth / 960)
+      }
+    }
+
     updateScale()
     const observer = new ResizeObserver(updateScale)
     observer.observe(viewport)
+
     return () => observer.disconnect()
   }, [])
 

@@ -55,6 +55,7 @@ export function formatArticleHtml(html: string) {
     if (line === "") {
       lineDepth = depth
     }
+
     line += text
   }
 
@@ -67,17 +68,21 @@ export function formatArticleHtml(html: string) {
 
   const appendText = (raw: string) => {
     const text = raw.replace(/\s+/g, " ")
+
     if (text.trim() === "") {
       // A space between two inline tags is content, but the gaps around block tags are only layout.
       if (line !== "" && text !== "") {
         line += " "
       }
+
       return
     }
+
     append(line === "" ? text.trimStart() : text)
   }
 
   let index = 0
+
   for (const match of html.matchAll(tagPattern)) {
     const [tag, closing, name, , ending] = match
     const between = html.slice(index, match.index)
@@ -87,11 +92,13 @@ export function formatArticleHtml(html: string) {
     // Whitespace is content inside a code block, so the region is copied across exactly as it was written.
     if (isPreformatted) {
       line += between + tag
+
       if (lowercase === "pre" && closing === "/") {
         isPreformatted = false
         depth = Math.max(0, depth - 1)
         flush()
       }
+
       continue
     }
 
@@ -111,6 +118,7 @@ export function formatArticleHtml(html: string) {
 
     flush()
     append(tag)
+
     if (voidTags.has(lowercase) || ending.includes("/")) {
       flush()
     } else {
@@ -121,6 +129,7 @@ export function formatArticleHtml(html: string) {
 
   appendText(html.slice(index))
   flush()
+
   return lines.join("\n")
 }
 
@@ -135,6 +144,7 @@ export function tokenizeHtml(source: string): HtmlToken[] {
   }
 
   let index = 0
+
   for (const match of source.matchAll(tagPattern)) {
     const [tag, closing, name, attributes, ending] = match
     push("text", source.slice(index, match.index))
@@ -142,15 +152,18 @@ export function tokenizeHtml(source: string): HtmlToken[] {
 
     push("punctuation", `<${closing}`)
     push("tag", name)
+
     for (const attribute of attributes.matchAll(attributePattern)) {
       const [, space, attributeName, value] = attribute
       push("punctuation", space)
       push("attribute", attributeName)
       push("value", value)
     }
+
     push("punctuation", `${ending}>`)
   }
 
   push("text", source.slice(index))
+
   return tokens
 }

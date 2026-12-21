@@ -46,8 +46,11 @@ import {
 } from "../../src/scenario-display-projection"
 
 type RunState = "error" | "idle" | "replaying" | "running"
+
 type Theme = "dark" | "light"
+
 type SuiteReplay = Readonly<{ index: number; keys: readonly string[] }>
+
 type TestProgress = "not-run" | "replaying"
 
 type AppTooltipProps = {
@@ -65,52 +68,98 @@ function AppTooltip({ children, content }: AppTooltipProps) {
 }
 
 function runSuiteLabel(runState: RunState) {
-  if (runState === "running") return "Running suite"
-  if (runState === "replaying") return "Stop replay"
-  if (runState === "error") return "Retry suite"
+  if (runState === "running") {
+    return "Running suite"
+  }
+
+  if (runState === "replaying") {
+    return "Stop replay"
+  }
+
+  if (runState === "error") {
+    return "Retry suite"
+  }
+
   return "Run suite"
 }
 
 function runSuiteTooltip(runState: RunState) {
-  if (runState === "running") return "The runner is executing every scenario"
-  if (runState === "replaying") return "Stop automatic replay and show the completed results"
+  if (runState === "running") {
+    return "The runner is executing every scenario"
+  }
+
+  if (runState === "replaying") {
+    return "Stop automatic replay and show the completed results"
+  }
+
   return "Run every executable scenario. Planned requirements remain separate"
 }
 
 function runSuiteIcon(runState: RunState) {
-  if (runState === "running") return <LoaderCircle aria-hidden="true" className="animate-spin" />
-  if (runState === "replaying") return <Square aria-hidden="true" />
+  if (runState === "running") {
+    return <LoaderCircle aria-hidden="true" className="animate-spin" />
+  }
+
+  if (runState === "replaying") {
+    return <Square aria-hidden="true" />
+  }
+
   return <Play aria-hidden="true" />
 }
 
 function caseKey(testCase: SimulatorCase) {
   const identity = projectObservatoryIdentity(testCase)
+
   return `${identity.kind}:${identity.id}`
 }
 
 function titleFor(testCase: SimulatorCase) {
-  if (isExecutableCase(testCase))
+  if (isExecutableCase(testCase)) {
     return testCase.scenario.title ?? testCase.scenario.description ?? testCase.scenario.scenarioId
+  }
+
   return testCase.scenario.description ?? testCase.scenario.traceabilityId
 }
 
 function eventLabel(event: ScenarioDisplayEvent) {
-  if (event.kind === "input") return "Input"
-  if (event.kind === "expected") return "Expected assertion"
-  if (event.kind === "output") return "Authoritative output"
-  if (event.kind === "diagnostic") return "Diagnostic"
-  if (event.kind === "rejection") return "Rejection"
+  if (event.kind === "input") {
+    return "Input"
+  }
+
+  if (event.kind === "expected") {
+    return "Expected assertion"
+  }
+
+  if (event.kind === "output") {
+    return "Authoritative output"
+  }
+
+  if (event.kind === "diagnostic") {
+    return "Diagnostic"
+  }
+
+  if (event.kind === "rejection") {
+    return "Rejection"
+  }
+
   return "Uncertainty"
 }
 
 function eventEvidence(event: ScenarioDisplayEvent) {
-  if (event.kind === "input") return event.id
+  if (event.kind === "input") {
+    return event.id
+  }
+
   const value = event.value
+
   if (typeof value === "object" && value !== null && "sourceInputIds" in value) {
     const sourceInputIds = value.sourceInputIds
-    if (Array.isArray(sourceInputIds) && sourceInputIds.every((id) => typeof id === "string"))
+
+    if (Array.isArray(sourceInputIds) && sourceInputIds.every((id) => typeof id === "string")) {
       return sourceInputIds.join(", ")
+    }
   }
+
   return "—"
 }
 
@@ -120,13 +169,16 @@ function eventSide(event: ScenarioDisplayEvent) {
 
 function eventKindIcon(kind: ScenarioDisplayEvent["kind"]) {
   const baseClass = "grid size-6 place-items-center rounded-md border [&_svg]:size-3.5"
-  if (kind === "input")
+
+  if (kind === "input") {
     return (
       <span aria-hidden="true" className={`${baseClass} border-border bg-muted text-muted-foreground`}>
         <ScanLine />
       </span>
     )
-  if (kind === "expected")
+  }
+
+  if (kind === "expected") {
     return (
       <span
         aria-hidden="true"
@@ -135,7 +187,9 @@ function eventKindIcon(kind: ScenarioDisplayEvent["kind"]) {
         <ClipboardCheck />
       </span>
     )
-  if (kind === "output")
+  }
+
+  if (kind === "output") {
     return (
       <span
         aria-hidden="true"
@@ -144,13 +198,17 @@ function eventKindIcon(kind: ScenarioDisplayEvent["kind"]) {
         <Activity />
       </span>
     )
-  if (kind === "diagnostic")
+  }
+
+  if (kind === "diagnostic") {
     return (
       <span aria-hidden="true" className={`${baseClass} border-warning bg-warning-muted text-warning-foreground`}>
         <Wrench />
       </span>
     )
-  if (kind === "rejection")
+  }
+
+  if (kind === "rejection") {
     return (
       <span
         aria-hidden="true"
@@ -159,6 +217,8 @@ function eventKindIcon(kind: ScenarioDisplayEvent["kind"]) {
         <CircleX />
       </span>
     )
+  }
+
   return (
     <span
       aria-hidden="true"
@@ -173,47 +233,60 @@ function eventAccessibleName(event: ScenarioDisplayEvent) {
   const side = eventSide(event)
   const sideLabel = side === undefined ? "" : `, ${side}`
   const declared = formatTime(event.atUs)
-  if (event.atUs !== event.playbackAtUs)
+
+  if (event.atUs !== event.playbackAtUs) {
     return `${eventLabel(event)}: ${event.label}${sideLabel}. Declared ${declared}; playback ${formatTime(event.playbackAtUs)}.`
+  }
+
   return `${eventLabel(event)}: ${event.label}${sideLabel} at ${declared}.`
 }
 
 function evaluationStatus(testCase: SimulatorCase, progress?: TestProgress) {
-  if (progress === "replaying")
+  if (progress === "replaying") {
     return (
       <span className="inline-flex items-center gap-1 text-[var(--cp-link)]">
         <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />
         Replaying
       </span>
     )
-  if (progress === "not-run")
+  }
+
+  if (progress === "not-run") {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <CircleDashed aria-hidden="true" className="size-3" />
         Not run
       </span>
     )
-  if (testCase.status === "passed")
+  }
+
+  if (testCase.status === "passed") {
     return (
       <span className="inline-flex items-center gap-1 text-success-foreground">
         <CircleCheck aria-hidden="true" className="size-3" />
         Passed
       </span>
     )
-  if (testCase.status === "failed")
+  }
+
+  if (testCase.status === "failed") {
     return (
       <span className="inline-flex items-center gap-1 text-destructive-foreground">
         <CircleX aria-hidden="true" className="size-3" />
         Failed
       </span>
     )
-  if (testCase.status === "planned-requirement")
+  }
+
+  if (testCase.status === "planned-requirement") {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <CircleHelp aria-hidden="true" className="size-3" />
         Evidence pending
       </span>
     )
+  }
+
   return (
     <span className="inline-flex items-center gap-1 text-muted-foreground">
       <CircleDashed aria-hidden="true" className="size-3" />
@@ -221,16 +294,26 @@ function evaluationStatus(testCase: SimulatorCase, progress?: TestProgress) {
     </span>
   )
 }
+
 import { formatEventSpan } from "./format"
 
 function durationFor(testCase: SimulatorCase) {
-  if (!isExecutableCase(testCase) || testCase.scenario.inputs.length === 0) return "—"
+  if (!isExecutableCase(testCase) || testCase.scenario.inputs.length === 0) {
+    return "—"
+  }
+
   return formatEventSpan(Math.max(...testCase.scenario.inputs.map((input) => input.atUs)))
 }
 
 function suiteNotRunCount(runState: RunState, suiteReplay: SuiteReplay | null, executableCount: number) {
-  if (runState === "running") return executableCount
-  if (suiteReplay === null) return 0
+  if (runState === "running") {
+    return executableCount
+  }
+
+  if (suiteReplay === null) {
+    return 0
+  }
+
   return Math.max(0, suiteReplay.keys.length - suiteReplay.index - 1)
 }
 
@@ -244,22 +327,30 @@ export function App() {
   const [weapon, setWeapon] = useState("all")
   const [runState, setRunState] = useState<RunState>("idle")
   const [suiteReplay, setSuiteReplay] = useState<SuiteReplay | null>(null)
+
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
   )
+
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let isCurrent = true
     fetchSimulatorReport("/api/run")
       .then((nextReport) => {
-        if (!isCurrent) return
+        if (!isCurrent) {
+          return
+        }
+
         setReport(nextReport)
         setSelectedKey(nextReport.cases[0] === undefined ? null : caseKey(nextReport.cases[0]))
       })
       .catch(() => {
-        if (isCurrent) setError("Couldn’t load scenarios.")
+        if (isCurrent) {
+          setError("Couldn’t load scenarios.")
+        }
       })
+
     return () => {
       isCurrent = false
     }
@@ -270,10 +361,12 @@ export function App() {
   const timeline = executableCase === null ? [] : createScenarioDisplayTimeline(executableCase)
   const projection = executableCase === null ? null : projectScenarioDisplay(executableCase, eventIndex)
   const normalizedQuery = query.trim().toLocaleLowerCase()
+
   const visibleCases =
     report?.cases.filter((testCase) => {
       const identity = projectObservatoryIdentity(testCase)
       const matchesWeapon = weapon === "all" || testCase.scenario.weapon === weapon
+
       const matchesQuery =
         normalizedQuery.length === 0 ||
         [
@@ -284,38 +377,63 @@ export function App() {
         ]
           .filter((value) => value !== undefined)
           .some((value) => value.toLocaleLowerCase().includes(normalizedQuery))
+
       return matchesWeapon && matchesQuery
     }) ?? []
+
   const activeReplayKey = suiteReplay?.keys[suiteReplay.index]
   const executableCount = report?.cases.filter(isExecutableCase).length ?? 0
   const notRunCount = suiteNotRunCount(runState, suiteReplay, executableCount)
 
   function testProgress(testCase: SimulatorCase): TestProgress | undefined {
-    if (!isExecutableCase(testCase)) return undefined
-    if (runState === "running") return "not-run"
-    if (suiteReplay === null) return undefined
+    if (!isExecutableCase(testCase)) {
+      return undefined
+    }
+
+    if (runState === "running") {
+      return "not-run"
+    }
+
+    if (suiteReplay === null) {
+      return undefined
+    }
+
     const replayIndex = suiteReplay.keys.indexOf(caseKey(testCase))
-    if (replayIndex === suiteReplay.index) return "replaying"
+
+    if (replayIndex === suiteReplay.index) {
+      return "replaying"
+    }
+
     return replayIndex > suiteReplay.index ? "not-run" : undefined
   }
 
   useEffect(() => {
-    if (!isPlaying || timeline.length === 0) return
+    if (!isPlaying || timeline.length === 0) {
+      return
+    }
+
     const timer = window.setInterval(
       () => setEventIndex((current) => Math.min(current + 1, timeline.length - 1)),
       650 / playbackSpeed
     )
+
     return () => window.clearInterval(timer)
   }, [isPlaying, playbackSpeed, timeline.length])
 
   useEffect(() => {
-    if (!isPlaying || eventIndex < timeline.length - 1) return
+    if (!isPlaying || eventIndex < timeline.length - 1) {
+      return
+    }
+
     if (suiteReplay !== null && suiteReplay.index + 1 < suiteReplay.keys.length) {
       setIsPlaying(false)
       setSuiteReplay({ ...suiteReplay, index: suiteReplay.index + 1 })
+
       return
     }
+
     setIsPlaying(false)
+
     if (suiteReplay !== null) {
       setSuiteReplay(null)
       setRunState("idle")
@@ -323,13 +441,19 @@ export function App() {
   }, [eventIndex, isPlaying, suiteReplay, timeline.length])
 
   useEffect(() => {
-    if (suiteReplay === null) return
+    if (suiteReplay === null) {
+      return
+    }
+
     const targetKey = suiteReplay.keys[suiteReplay.index]
+
     if (targetKey === undefined) {
       setSuiteReplay(null)
       setRunState("idle")
+
       return
     }
+
     setSelectedKey(targetKey)
     setEventIndex(-1)
     setIsPlaying(true)
@@ -341,14 +465,18 @@ export function App() {
     setEventIndex(-1)
     setRunState("running")
     setError(null)
+
     try {
       const nextReport = await fetchSimulatorReport("/api/run", { method: "POST" })
       setReport(nextReport)
       const keys = nextReport.cases.filter(isExecutableCase).map(caseKey)
+
       if (keys.length === 0) {
         setRunState("idle")
+
         return
       }
+
       setRunState("replaying")
       setSuiteReplay({ index: 0, keys })
     } catch {
@@ -364,7 +492,10 @@ export function App() {
   }
 
   function exportTrace() {
-    if (report === null) return
+    if (report === null) {
+      return
+    }
+
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }))
     const link = document.createElement("a")
     link.download = `scoring-report-${report.reportId.slice("sha256:".length)}.json`
@@ -380,13 +511,19 @@ export function App() {
   }
 
   function selectEvent(index: number) {
-    if (suiteReplay !== null) stopSuiteReplay()
+    if (suiteReplay !== null) {
+      stopSuiteReplay()
+    }
+
     setIsPlaying(false)
     setEventIndex(index)
   }
 
   function selectCase(key: string) {
-    if (suiteReplay !== null) stopSuiteReplay()
+    if (suiteReplay !== null) {
+      stopSuiteReplay()
+    }
+
     setSelectedKey(key)
     setEventIndex(-1)
     setIsPlaying(false)
@@ -706,6 +843,7 @@ export function App() {
                   {visibleCases.map((testCase) => {
                     const identity = projectObservatoryIdentity(testCase)
                     const isSelected = caseKey(testCase) === selectedKey
+
                     return (
                       <tr
                         className={`h-[34px] border-t border-border ${isSelected ? "border-l-2 border-l-primary bg-foreground/[.05]" : "hover:bg-muted"}`}

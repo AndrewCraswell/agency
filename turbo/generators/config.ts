@@ -23,8 +23,10 @@ async function replaceTokens(directory: string, packageName: string, displayName
   await Promise.all(
     entries.map(async (entry) => {
       const path = join(directory, entry.name)
+
       if (entry.isDirectory()) {
         await replaceTokens(path, packageName, displayName)
+
         return
       }
 

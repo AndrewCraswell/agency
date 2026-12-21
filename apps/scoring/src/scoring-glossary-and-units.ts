@@ -362,11 +362,13 @@ function requirePlainObject(value: unknown, path: string): Record<string, unknow
   if (!isRecord(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${path} must be a plain object`)
   }
+
   return value
 }
 
 function requireExactKeys(value: Record<string, unknown>, keys: readonly string[], path: string): void {
   const actualKeys = Reflect.ownKeys(value)
+
   if (
     actualKeys.length !== keys.length ||
     actualKeys.some((key) => typeof key !== "string" || !keys.includes(key)) ||
@@ -374,8 +376,10 @@ function requireExactKeys(value: Record<string, unknown>, keys: readonly string[
   ) {
     throw new TypeError(`${path} has an unknown or missing property`)
   }
+
   for (const key of actualKeys) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${path} properties must be enumerable data values`)
     }
@@ -398,6 +402,7 @@ function parseNonemptyLabel(value: unknown, path: string): string {
   if (typeof value !== "string" || value.length === 0 || value !== value.trim()) {
     throw new TypeError(`${path} must be a non-empty trimmed string`)
   }
+
   return value
 }
 
@@ -405,6 +410,7 @@ function parseDescription(value: unknown, path: string): string {
   if (typeof value !== "string" || value.length === 0 || value !== value.trim()) {
     throw new TypeError(`${path} must be a non-empty trimmed description`)
   }
+
   return value
 }
 
@@ -412,6 +418,7 @@ function parseAliases(value: unknown, path: string): readonly string[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${path} must be an array`)
   }
+
   return value.map((alias, index) => parseNonemptyLabel(alias, `${path}[${index}]`))
 }
 
@@ -430,18 +437,23 @@ function parseUnit(value: unknown, index: number): GlossaryUnit {
   if (!isUnitCode(unit.code)) {
     throw new RangeError(`Unknown glossary unit code at glossary.units[${index}]`)
   }
+
   if (!isUnitDimension(unit.dimension)) {
     throw new RangeError(`Unknown glossary unit dimension at glossary.units[${index}]`)
   }
+
   if (unit.fieldSuffix !== null && (typeof unit.fieldSuffix !== "string" || unit.fieldSuffix.length === 0)) {
     throw new TypeError(`glossary.units[${index}].fieldSuffix must be a string or null`)
   }
+
   if (typeof unit.integerOnly !== "boolean" || typeof unit.nonNegative !== "boolean") {
     throw new TypeError(`glossary.units[${index}] integer constraints must be boolean`)
   }
+
   if (typeof unit.symbol !== "string" || unit.symbol.length === 0) {
     throw new TypeError(`glossary.units[${index}].symbol must be a non-empty string`)
   }
+
   if (
     unit.toSiFactor !== null &&
     (typeof unit.toSiFactor !== "number" || !Number.isFinite(unit.toSiFactor) || unit.toSiFactor <= 0)
@@ -465,23 +477,29 @@ function parseTerm(value: unknown, index: number): GlossaryTerm {
   requireExactKeys(term, ["aliases", "canonical", "definition", "kind", "unit"], `glossary.terms[${index}]`)
   const canonical = parseNonemptyLabel(term.canonical, `glossary.terms[${index}].canonical`)
   const definition = parseDescription(term.definition, `glossary.terms[${index}].definition`)
+
   if (PROHIBITED_LABELS.has(normalizeLabel(canonical))) {
     throw new RangeError(`Overloaded glossary name is prohibited: ${canonical}`)
   }
+
   if (!isTermKind(term.kind)) {
     throw new RangeError(`Unknown glossary term kind at glossary.terms[${index}]`)
   }
+
   if (term.unit !== null && !isUnitCode(term.unit)) {
     throw new RangeError(`Unknown glossary unit reference at glossary.terms[${index}]`)
   }
+
   if (term.kind === "quantity" && term.unit === null) {
     throw new TypeError(`Quantity term ${canonical} must declare a unit`)
   }
+
   if (term.kind !== "quantity" && term.unit !== null) {
     throw new TypeError(`Non-quantity term ${canonical} must not declare a unit`)
   }
 
   const aliases = parseAliases(term.aliases, `glossary.terms[${index}].aliases`)
+
   for (const alias of aliases) {
     if (PROHIBITED_LABELS.has(normalizeLabel(alias))) {
       throw new RangeError(`Overloaded glossary alias is prohibited: ${alias}`)
@@ -502,8 +520,10 @@ function deepFreeze<const Value>(value: Value): Value {
     for (const nestedValue of Object.values(value)) {
       deepFreeze(nestedValue)
     }
+
     Object.freeze(value)
   }
+
   return value
 }
 
@@ -514,33 +534,41 @@ function deepFreeze<const Value>(value: Value): Value {
 export function validateScoringGlossary(value: unknown): ScoringGlossary {
   const glossary = requirePlainObject(value, "glossary")
   requireExactKeys(glossary, ["revision", "terms", "units"], "glossary")
+
   if (glossary.revision !== SCORING_GLOSSARY_REVISION) {
     throw new RangeError(`Unsupported scoring glossary revision: ${String(glossary.revision)}`)
   }
+
   if (!Array.isArray(glossary.units) || glossary.units.length === 0) {
     throw new TypeError("glossary.units must be a non-empty array")
   }
+
   if (!Array.isArray(glossary.terms) || glossary.terms.length === 0) {
     throw new TypeError("glossary.terms must be a non-empty array")
   }
 
   const units = glossary.units.map(parseUnit)
   const unitCodes = new Set<GlossaryUnitCode>()
+
   for (const unit of units) {
     if (unitCodes.has(unit.code)) {
       throw new RangeError(`Duplicate glossary unit: ${unit.code}`)
     }
+
     unitCodes.add(unit.code)
   }
 
   const terms = glossary.terms.map(parseTerm)
   const labels = new Map<string, string>()
+
   for (const term of terms) {
     const canonicalKey = normalizeLabel(term.canonical)
     const previousCanonical = labels.get(canonicalKey)
+
     if (previousCanonical !== undefined) {
       throw new RangeError(`Duplicate glossary canonical name: ${term.canonical}`)
     }
+
     labels.set(canonicalKey, term.canonical)
   }
 
@@ -548,9 +576,11 @@ export function validateScoringGlossary(value: unknown): ScoringGlossary {
     for (const alias of term.aliases) {
       const aliasKey = normalizeLabel(alias)
       const previous = labels.get(aliasKey)
+
       if (previous !== undefined) {
         throw new RangeError(`Ambiguous glossary alias ${alias}: already names ${previous}`)
       }
+
       labels.set(aliasKey, term.canonical)
     }
   }
@@ -575,16 +605,20 @@ export function resolveScoringGlossaryTerm(label: unknown, glossary: ScoringGlos
   if (typeof label !== "string" || label.trim().length === 0) {
     throw new TypeError("Glossary term lookup requires a non-empty string")
   }
+
   const checkedGlossary = validateScoringGlossary(glossary)
   const normalized = normalizeLabel(label)
+
   const term = checkedGlossary.terms.find(
     (candidate) =>
       normalizeLabel(candidate.canonical) === normalized ||
       candidate.aliases.some((alias) => normalizeLabel(alias) === normalized)
   )
+
   if (term === undefined) {
     throw new RangeError(`Unknown scoring glossary term: ${label}`)
   }
+
   return term
 }
 
@@ -593,11 +627,14 @@ export function resolveScoringGlossaryUnit(code: unknown, glossary: ScoringGloss
   if (!isUnitCode(code)) {
     throw new RangeError(`Unknown scoring glossary unit: ${String(code)}`)
   }
+
   const checkedGlossary = validateScoringGlossary(glossary)
   const unit = checkedGlossary.units.find((candidate) => candidate.code === code)
+
   if (unit === undefined) {
     throw new RangeError(`Unknown scoring glossary unit: ${code}`)
   }
+
   return unit
 }
 
@@ -617,30 +654,39 @@ export function validateGlossaryMeasurement(value: unknown): GlossaryMeasurement
   const measurement = requirePlainObject(value, "measurement")
   requireExactKeys(measurement, ["unit", "value"], "measurement")
   const unit = resolveScoringGlossaryUnit(measurement.unit)
+
   if (typeof measurement.value !== "number" || !Number.isSafeInteger(measurement.value)) {
     throw new RangeError(`Measurement in ${unit.code} must be an integer safe number`)
   }
+
   if (unit.nonNegative && measurement.value < 0) {
     throw new RangeError(`Measurement in ${unit.code} must be non-negative`)
   }
+
   return deepFreeze({ unit: unit.code, value: measurement.value })
 }
 
 /** Validates a named quantity field against its glossary unit and integer policy. */
 export function validateScoringQuantity(fieldName: unknown, value: unknown): number {
   const term = resolveScoringGlossaryTerm(fieldName)
+
   if (term.kind !== "quantity" || term.unit === null) {
     throw new TypeError(`${String(fieldName)} is not a measurable glossary field`)
   }
+
   if (term.unit === "us") {
     if (term.canonical === "wallAtUs") {
       if (typeof value !== "number" || !Number.isSafeInteger(value)) {
         throw new RangeError(`${term.canonical} must be a safe integer Unix-epoch microsecond value`)
       }
+
       return value
     }
+
     assertIntegerMicroseconds(value, term.canonical)
+
     return value
   }
+
   return validateGlossaryMeasurement({ unit: term.unit, value }).value
 }

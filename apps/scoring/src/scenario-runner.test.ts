@@ -38,6 +38,7 @@ function readFixture(name: string): Record<string, unknown> {
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), "scoring-scenario-runner-"))
   temporaryDirectories.push(directory)
+
   return directory
 }
 
@@ -57,6 +58,7 @@ function reportBytes(report: ScenarioRunReport): string {
 
 function invalidMutations(value: unknown): unknown[] {
   const mutations: unknown[] = []
+
   if (Array.isArray(value)) {
     mutations.push({})
     value.forEach((child, index) => {
@@ -68,6 +70,7 @@ function invalidMutations(value: unknown): unknown[] {
     })
   } else if (value !== null && typeof value === "object") {
     mutations.push(null)
+
     for (const [key, child] of Object.entries(value)) {
       for (const mutation of invalidMutations(child)) {
         const copy = structuredClone(value) as Record<string, unknown>
@@ -84,11 +87,14 @@ function invalidMutations(value: unknown): unknown[] {
   } else {
     mutations.push([])
   }
+
   return mutations
 }
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { force: true, recursive: true })
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { force: true, recursive: true })
+  }
 })
 
 describe("golden scenario runner", () => {
@@ -235,6 +241,7 @@ describe("golden scenario runner", () => {
     writeJson(path, scenario)
 
     const run = runScenario(path)
+
     const expected = ((scenario.expect as Record<string, unknown>).diagnostics as Record<string, unknown>[]).map(
       ({ id: _id, ...diagnostic }) => diagnostic
     )
@@ -272,7 +279,11 @@ describe("golden scenario runner", () => {
     const classifications = expectation.classifications as Record<string, unknown>[]
     const inputs = scenario.inputs as Record<string, unknown>[]
     const secondKindInput = inputs[5]
-    if (secondKindInput === undefined) throw new Error("foil resistance fixture is incomplete")
+
+    if (secondKindInput === undefined) {
+      throw new Error("foil resistance fixture is incomplete")
+    }
+
     const cases = [
       {
         ...scenario,
@@ -361,6 +372,7 @@ describe("golden scenario runner", () => {
 
     const logicalScenario = readFixture("foil-host-logical-contexts.json")
     const logicalInputs = logicalScenario.inputs as Record<string, unknown>[]
+
     const logicalCases = [
       {
         ...logicalScenario,
@@ -388,6 +400,7 @@ describe("golden scenario runner", () => {
         )
       }
     ]
+
     for (const [index, value] of logicalCases.entries()) {
       const path = join(directory, `invalid-logical-classification-${index}.json`)
       writeJson(path, value)
@@ -784,6 +797,7 @@ describe("golden scenario runner", () => {
     const golden = join(directory, "golden-scenarios")
     mkdirSync(golden)
     const manifest = join(directory, "planned.json")
+
     const base = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
@@ -793,6 +807,7 @@ describe("golden scenario runner", () => {
       ordering: "scenarioId-ascending",
       coverage: []
     }
+
     writeJson(manifest, {
       ...base,
       scenarios: [
@@ -948,6 +963,7 @@ describe("golden scenario runner", () => {
   ])("enforces the %s bound", (_name, limit, kind) => {
     const directory = temporaryDirectory()
     const path = join(directory, "manifest.json")
+
     const base = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
@@ -958,7 +974,8 @@ describe("golden scenario runner", () => {
       scenarios: [],
       coverage: []
     } as Record<string, unknown>
-    if (kind === "scenarios")
+
+    if (kind === "scenarios") {
       base.scenarios = Array.from({ length: limit + 1 }, (_, i) => ({
         scenarioId: `s-${i}`,
         path: `golden-scenarios/s-${i}.json`,
@@ -967,13 +984,17 @@ describe("golden scenario runner", () => {
         sourceIds: [],
         contentDigest: null
       }))
-    if (kind === "coverage")
+    }
+
+    if (kind === "coverage") {
       base.coverage = Array.from({ length: limit + 1 }, (_, i) => ({
         traceabilityId: `TRACE-${i}`,
         status: "planned",
         scenarioIds: []
       }))
-    if (kind === "coverageIds")
+    }
+
+    if (kind === "coverageIds") {
       base.coverage = [
         {
           traceabilityId: "TRACE-1",
@@ -981,7 +1002,9 @@ describe("golden scenario runner", () => {
           scenarioIds: Array.from({ length: limit + 1 }, (_, i) => `s-${i}`)
         }
       ]
-    if (kind === "sourceIds")
+    }
+
+    if (kind === "sourceIds") {
       base.scenarios = [
         {
           scenarioId: "s",
@@ -992,6 +1015,8 @@ describe("golden scenario runner", () => {
           contentDigest: null
         }
       ]
+    }
+
     writeJson(path, base)
     expect(runScenario(path)).toMatchObject({ exitCode: 2, report: { error: { code: "invalid-schema" } } })
   })
@@ -1154,13 +1179,19 @@ describe("golden scenario runner", () => {
     const scenario = readFixture("sabre-yellow-onset-clear.json")
     const expectation = scenario.expect as Record<string, unknown>
     const inputs = scenario.inputs as Record<string, unknown>[]
+
     const withRightFault = inputs.map((input, index) => {
-      if (index < 1) return input
+      if (index < 1) {
+        return input
+      }
+
       const lines = (input.lines as Record<string, unknown>[]).map((line) =>
         line.line === "right.fault" ? { ...line, state: index === inputs.length - 1 ? "open" : "closed" } : line
       )
+
       return { ...input, lines }
     })
+
     writeJson(path, {
       ...scenario,
       inputs: withRightFault,
@@ -1358,6 +1389,7 @@ describe("golden scenario runner", () => {
 
   it("rejects duplicate, unordered, unsafe, unlisted, and unreadable manifest paths", () => {
     const directory = temporaryDirectory()
+
     const base = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
@@ -1368,6 +1400,7 @@ describe("golden scenario runner", () => {
       scenarios: [],
       coverage: []
     }
+
     const planned = (scenarioId: string, path: string) => ({
       scenarioId,
       path,
@@ -1376,6 +1409,7 @@ describe("golden scenario runner", () => {
       sourceIds: [],
       contentDigest: null
     })
+
     const cases = [
       [
         "duplicate-id",
@@ -1394,6 +1428,7 @@ describe("golden scenario runner", () => {
         "manifest-duplicate"
       ]
     ] as const
+
     for (const [name, scenarios, code] of cases) {
       const path = join(directory, `${name}.json`)
       writeJson(path, { ...base, scenarios })
@@ -1443,6 +1478,7 @@ describe("golden scenario runner", () => {
     const scenario = readFixture("epee-contact-boundaries.json")
     const scenarioPath = join(goldenDirectory, "contact.json")
     writeJson(scenarioPath, scenario)
+
     const base = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       format: "scoring-golden-corpus",
@@ -1452,6 +1488,7 @@ describe("golden scenario runner", () => {
       ordering: "scenarioId-ascending",
       coverage: []
     }
+
     const entry = (overrides: Record<string, unknown> = {}) => ({
       scenarioId: scenario.scenarioId,
       path: "golden-scenarios/contact.json",
@@ -1461,9 +1498,11 @@ describe("golden scenario runner", () => {
       contentDigest: contentDigest(scenario),
       ...overrides
     })
+
     const writeManifest = (name: string, value: Record<string, unknown>) => {
       const path = join(directory, `${name}.json`)
       writeJson(path, value)
+
       return runScenario(path)
     }
 
@@ -1511,6 +1550,7 @@ describe("golden scenario runner", () => {
     const fixture = readFixture("epee-contact-boundaries.json")
     const expectation = fixture.expect as Record<string, unknown>
     const decision = (expectation.decisions as Record<string, unknown>[])[0]
+
     const cases = [
       {
         name: "duplicate-expectation",
@@ -1530,6 +1570,7 @@ describe("golden scenario runner", () => {
         }
       }
     ]
+
     for (const { name, scenario } of cases) {
       const path = join(directory, `${name}.json`)
       writeJson(path, scenario)
@@ -1577,11 +1618,14 @@ describe("golden scenario runner", () => {
       "sabre.white-abnormal-change-latch",
       "sabre.yellow-onset-clear"
     ])
+
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
       coverage: { scenarioIds: string[]; status: string; traceabilityId: string }[]
     }
+
     const coverage = (traceabilityId: string) =>
       manifest.coverage.find((entry) => entry.traceabilityId === traceabilityId)
+
     expect(coverage("SABRE-02")).toMatchObject({
       status: "planned",
       scenarioIds: ["sabre.white-abnormal-change-latch", "sabre.yellow-onset-clear"]
@@ -1693,9 +1737,8 @@ describe("golden scenario runner", () => {
         lines: names.map((line, lineIndex) => ({
           line,
           state: states[(index + lineIndex) % states.length],
-          ...(states[(index + lineIndex) % states.length] === "shorted" && line.startsWith("right.")
-            ? { faultCode: "out-of-range" }
-            : {}),
+          ...(states[(index + lineIndex) % states.length] === "shorted" &&
+            line.startsWith("right.") && { faultCode: "out-of-range" }),
           resistanceMilliOhms: null,
           resistanceUncertaintyMilliOhms: null
         }))
@@ -1808,6 +1851,7 @@ describe("golden scenario runner", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "foil-off-target.json")
     const fixture = readFixture("epee-grounded-rejection.json")
+
     const names = [
       "left.weapon-circuit",
       "left.target",
@@ -1816,7 +1860,9 @@ describe("golden scenario runner", () => {
       "right.target",
       "right.insulation"
     ]
+
     const baseInput = (fixture.inputs as Record<string, unknown>[])[0]
+
     const inputs = [0, 13_000].map((atUs, index) => ({
       ...baseInput,
       id: `foil-off-target-${index}`,
@@ -1828,6 +1874,7 @@ describe("golden scenario runner", () => {
         resistanceUncertaintyMilliOhms: null
       }))
     }))
+
     writeJson(path, {
       ...fixture,
       weapon: "foil",
@@ -1871,7 +1918,11 @@ describe("golden scenario runner", () => {
     const lines = input.lines as Record<string, unknown>[]
     const leftGround = lines.find((line) => line.line === "left.ground-reference")
     const rightTip = lines.find((line) => line.line === "right.tip-loop")
-    if (leftGround === undefined || rightTip === undefined) throw new Error("uncertainty fixture lines are incomplete")
+
+    if (leftGround === undefined || rightTip === undefined) {
+      throw new Error("uncertainty fixture lines are incomplete")
+    }
+
     Object.assign(leftGround, {
       state: "indeterminate",
       resistanceMilliOhms: null,
@@ -1925,9 +1976,11 @@ it("reports acceptance mismatches and identifies failed Sabre adapter input", ()
     }
   })
   writeJson(path, { ...readFixture("epee-grounded-rejection.json"), weapon: "sabre" })
+
   const spy = vi.spyOn(sabreEvidence, "projectSabreScenarioInput").mockImplementationOnce(() => {
     throw new Error("invalid sample")
   })
+
   try {
     expect(runScenario(path)).toMatchObject({ exitCode: 1, report: { scenarios: [{ actualStatus: "rejected" }] } })
   } finally {

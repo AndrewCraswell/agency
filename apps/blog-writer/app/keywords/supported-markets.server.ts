@@ -28,18 +28,22 @@ export async function listSupportedKeywordMarkets(now = Date.now()): Promise<Sup
   }
 
   const pairs = await fetchSupportedMarkets()
+
   const markets = pairs.flatMap((pair) => {
     const market = describeKeywordMarket(pair.countryCode, pair.languageCode)
+
     // A country we cannot name is one a merchant cannot recognise in a list, so it is dropped rather than offered
     // under its own code.
     if (market === null) {
       return []
     }
+
     return [{ ...market, providerLocationName: pair.providerLocationName }]
   })
 
   markets.sort((left, right) => left.locationName.localeCompare(right.locationName))
   cache = { markets, readAt: now }
+
   return markets
 }
 
@@ -51,8 +55,10 @@ export async function listSupportedKeywordMarkets(now = Date.now()): Promise<Sup
  */
 export async function findProviderLocationName(market: KeywordMarket): Promise<string | null> {
   const markets = await listSupportedKeywordMarkets()
+
   const match = markets.find(
     (candidate) => candidate.countryCode === market.countryCode && candidate.languageCode === market.languageCode
   )
+
   return match?.providerLocationName ?? null
 }

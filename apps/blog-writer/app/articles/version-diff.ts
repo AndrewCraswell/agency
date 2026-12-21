@@ -25,21 +25,26 @@ export type ArticleVersion = VersionContent & {
 }
 
 export type DiffChange = "added" | "removed" | "unchanged"
+
 export type DiffPart = { value: string; change: DiffChange }
+
 export type FieldDiff = { field: string; parts: DiffPart[]; hasChanges: boolean }
 
 function toChange(change: Change): DiffChange {
   if (change.added === true) {
     return "added"
   }
+
   if (change.removed === true) {
     return "removed"
   }
+
   return "unchanged"
 }
 
 function toFieldDiff(field: string, changes: Change[]): FieldDiff {
   const parts = changes.map((change) => ({ value: change.value, change: toChange(change) }))
+
   return { field, parts, hasChanges: parts.some((part) => part.change !== "unchanged") }
 }
 

@@ -31,14 +31,17 @@ const NO_MEASUREMENT = Object.freeze({
   resistanceMilliOhms: null,
   resistanceUncertaintyMilliOhms: null
 })
+
 const NORMAL_10_OHM = Object.freeze({
   resistanceMilliOhms: 10_000,
   resistanceUncertaintyMilliOhms: 0
 })
+
 const EXCEPTIONAL_100_OHM = Object.freeze({
   resistanceMilliOhms: 100_000,
   resistanceUncertaintyMilliOhms: 0
 })
+
 const UNCERTAIN_10_OHM = Object.freeze({
   resistanceMilliOhms: 10_000,
   resistanceUncertaintyMilliOhms: 1
@@ -51,6 +54,7 @@ const EPEE_OPEN: EpeeResistanceContact = Object.freeze({
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 })
+
 const EPEE_NORMAL: EpeeResistanceContact = Object.freeze({
   circuitComplete: "closed",
   contactResistance: NORMAL_10_OHM,
@@ -58,6 +62,7 @@ const EPEE_NORMAL: EpeeResistanceContact = Object.freeze({
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 })
+
 const EPEE_EXCEPTIONAL: EpeeResistanceContact = Object.freeze({
   circuitComplete: "closed",
   contactResistance: EXCEPTIONAL_100_OHM,
@@ -65,6 +70,7 @@ const EPEE_EXCEPTIONAL: EpeeResistanceContact = Object.freeze({
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 })
+
 const EPEE_GROUNDED: EpeeResistanceContact = Object.freeze({
   circuitComplete: "closed",
   contactResistance: EXCEPTIONAL_100_OHM,
@@ -72,6 +78,7 @@ const EPEE_GROUNDED: EpeeResistanceContact = Object.freeze({
   groundedMaterial: "grounded",
   lineIntegrity: "intact"
 })
+
 const EPEE_UNCERTAIN: EpeeResistanceContact = Object.freeze({
   circuitComplete: "closed",
   contactResistance: UNCERTAIN_10_OHM,
@@ -79,6 +86,7 @@ const EPEE_UNCERTAIN: EpeeResistanceContact = Object.freeze({
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 })
+
 const EPEE_UNSAFE: readonly EpeeResistanceContact[] = [
   { ...EPEE_NORMAL, lineIntegrity: "cross-line" },
   { ...EPEE_NORMAL, lineIntegrity: "out-of-range" },
@@ -92,6 +100,7 @@ const EPEE_UNSAFE: readonly EpeeResistanceContact[] = [
   EPEE_GROUNDED,
   { ...EPEE_NORMAL, contactResistance: NO_MEASUREMENT }
 ]
+
 const EPEE_CONTACTS: readonly EpeeResistanceContact[] = [
   EPEE_OPEN,
   EPEE_NORMAL,
@@ -107,8 +116,10 @@ const FOIL_CLOSED: FoilContact = Object.freeze({
   integrity: "intact",
   targetContext: "target"
 })
+
 const FOIL_ON_TARGET: FoilContact = Object.freeze({ ...FOIL_CLOSED, circuitBreak: "open" })
 const FOIL_OFF_TARGET: FoilContact = Object.freeze({ ...FOIL_ON_TARGET, targetContext: "nonTarget" })
+
 const FOIL_CONTACTS: readonly FoilContact[] = [
   FOIL_CLOSED,
   FOIL_ON_TARGET,
@@ -131,10 +142,12 @@ const SABRE_READY: SabreContact = Object.freeze({
   ownEquipmentFault: "absent",
   targetContact: "target"
 })
+
 const SABRE_NON_CONDUCTIVE: SabreContact = Object.freeze({
   ...SABRE_READY,
   targetContact: "nonConductiveSurface"
 })
+
 const SABRE_CONTACTS: readonly SabreContact[] = [
   SABRE_READY,
   SABRE_NON_CONDUCTIVE,
@@ -156,11 +169,12 @@ type SeededRandom = {
 }
 
 function createSeededRandom(seed: number): SeededRandom {
-  let state = seed >>> 0
+  let state = seed
 
   return {
     nextInt(maxExclusive) {
-      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
+      state = (state * 1_664_525 + 1_013_904_223) % 0x1_0000_0000
+
       return state % maxExclusive
     },
     pick<Value>(values: readonly Value[]): Value {
@@ -309,6 +323,7 @@ export function generateNoHitSafetyCorpus(seed: number = DEFAULT_PROPERTY_SEED):
 /** Returns the stable hexadecimal seed included in failure diagnostics. */
 export function formatPropertySeed(seed: number): string {
   assertSeed(seed)
+
   return `0x${seed.toString(16).padStart(8, "0")}`
 }
 

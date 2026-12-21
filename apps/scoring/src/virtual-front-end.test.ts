@@ -172,6 +172,7 @@ describe("virtual front-end", () => {
         ]
       })
     )
+
     const crossLine = advanceVirtualFrontEnd(
       createVirtualFrontEndState(),
       frame({
@@ -197,6 +198,7 @@ describe("virtual front-end", () => {
       safeInactive: true,
       status: "unavailable"
     }
+
     const unavailable = advanceVirtualFrontEnd(
       createVirtualFrontEndState(),
       frame({
@@ -232,6 +234,7 @@ describe("virtual front-end", () => {
       safeInactive: true,
       status: "indeterminate"
     }
+
     const state = advanceVirtualFrontEnd(
       createVirtualFrontEndState(),
       frame({
@@ -247,6 +250,7 @@ describe("virtual front-end", () => {
 
   it("emits stable transitions from explicit scoring-clock timestamps", () => {
     const first = advanceVirtualFrontEnd(createVirtualFrontEndState(), frame())
+
     const second = advanceVirtualFrontEnd(
       first,
       frame({
@@ -257,6 +261,7 @@ describe("virtual front-end", () => {
         ]
       })
     )
+
     const third = advanceVirtualFrontEnd(second, frame({ atUs: 12, relations: [] }))
 
     expect(first.current?.transitions.map((transition) => [transition.id, transition.kind])).toEqual([
@@ -300,6 +305,7 @@ describe("virtual front-end", () => {
     const added = first.current!
     const changed = second.current!
     const removed = third.current!
+
     for (const invalidSnapshot of [
       null,
       {},
@@ -327,12 +333,13 @@ describe("virtual front-end", () => {
       { ...removed, transitions: [{ ...removed.transitions[0]!, next: removed.transitions[0]!.previous }] },
       { ...removed, transitions: [...removed.transitions].reverse() }
     ]) {
-      expect(() => validateVirtualFrontEndSnapshot(invalidSnapshot)).toThrow()
+      expect(() => validateVirtualFrontEndSnapshot(invalidSnapshot)).toThrow(Error)
     }
   })
 
   it("contains history and relation collections without mutating retained snapshots", () => {
     let state = createVirtualFrontEndState()
+
     for (const atUs of [10, 11, 12]) {
       state = advanceVirtualFrontEnd(state, frame({ atUs }), { historyLimit: 2, maxRelationsPerSnapshot: 2 })
     }
@@ -444,6 +451,7 @@ describe("virtual front-end", () => {
       safeInactive: true,
       status: "unavailable"
     }
+
     expect(() =>
       advanceVirtualFrontEnd(
         createVirtualFrontEndState(),
@@ -508,6 +516,7 @@ describe("virtual front-end", () => {
 
   it("treats a changed resistance bucket as a transition without inventing a threshold", () => {
     const first = advanceVirtualFrontEnd(createVirtualFrontEndState(), frame())
+
     const next = advanceVirtualFrontEnd(
       first,
       frame({
@@ -530,6 +539,7 @@ describe("virtual front-end", () => {
     const mirror = (side: "left" | "right") => {
       const endpoint: readonly ["left.A", "left.B"] | readonly ["right.A", "right.B"] =
         side === "left" ? ["left.A", "left.B"] : ["right.A", "right.B"]
+
       return advanceVirtualFrontEnd(
         createVirtualFrontEndState(),
         frame({
@@ -585,7 +595,9 @@ describe("virtual front-end", () => {
       source: stage === "safe-inactive" || stage === "release" ? null : ("left.A" as const),
       stage
     })
+
     let state = createVirtualFrontEndCycleState()
+
     for (const [stage, atUs, status] of [
       ["safe-inactive", 1, "safe-inactive"],
       ["select-source", 2, "selected"],
@@ -617,10 +629,12 @@ describe("virtual front-end", () => {
       source: stage === "safe-inactive" ? null : ("left.A" as const),
       stage
     })
+
     expect(
       advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), cycle("observe", 1, [])).receipt
     ).toMatchObject({ diagnostic: "cycle-incomplete", safeInactive: true, status: "fault" })
     let state = createVirtualFrontEndCycleState()
+
     for (const [stage, atUs] of [
       ["safe-inactive", 1],
       ["select-source", 2],
@@ -628,8 +642,10 @@ describe("virtual front-end", () => {
     ] as const) {
       state = advanceVirtualFrontEndCycle(state, cycle(stage, atUs)).state
     }
+
     const beforeObserve = () => {
       let prepared = createVirtualFrontEndCycleState()
+
       for (const [stage, atUs] of [
         ["safe-inactive", 10],
         ["select-source", 11],
@@ -637,8 +653,10 @@ describe("virtual front-end", () => {
       ] as const) {
         prepared = advanceVirtualFrontEndCycle(prepared, cycle(stage, atUs)).state
       }
+
       return prepared
     }
+
     const crossLine = advanceVirtualFrontEndCycle(
       state,
       cycle("observe", 4, [
@@ -649,6 +667,7 @@ describe("virtual front-end", () => {
         })
       ])
     )
+
     expect(crossLine.receipt).toMatchObject({ diagnostic: "cross-line", safeInactive: true, status: "fault" })
     expect(advanceVirtualFrontEndCycle(crossLine.state, cycle("safe-inactive", 4)).receipt).toMatchObject({
       diagnostic: "stale-sample",
@@ -709,12 +728,14 @@ describe("virtual front-end", () => {
       source: null,
       stage: "safe-inactive" as const
     }
+
     let getterRead = false
     const getterCommand = { ...base }
     Object.defineProperty(getterCommand, "atUs", {
       enumerable: true,
       get: () => {
         getterRead = true
+
         return 1
       }
     })
@@ -723,12 +744,14 @@ describe("virtual front-end", () => {
     expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), Object.create(base))).toThrow(TypeError)
 
     const active = advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), base).state
+
     const selected = advanceVirtualFrontEndCycle(active, {
       ...base,
       atUs: 2,
       source: "left.A",
       stage: "select-source"
     }).state
+
     const settled = advanceVirtualFrontEndCycle(selected, { ...base, atUs: 3, source: "left.A", stage: "settle" }).state
     const reading = relation({ id: "tip", provenance: { observedAtUs: 4, sourceId: "fixture" } })
     const sparse = [] as VirtualFrontEndRelationInput[]
@@ -736,7 +759,9 @@ describe("virtual front-end", () => {
     expect(() =>
       advanceVirtualFrontEndCycle(settled, { ...base, atUs: 4, relations: sparse, source: "left.A", stage: "observe" })
     ).toThrow(TypeError)
+
     class RelationArray extends Array<VirtualFrontEndRelationInput> {}
+
     expect(() =>
       advanceVirtualFrontEndCycle(settled, {
         ...base,
@@ -772,6 +797,7 @@ describe("virtual front-end", () => {
       source,
       stage
     })
+
     const safe = advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), command(1, "safe-inactive", null))
     expect(advanceVirtualFrontEndCycle(safe.state, command(2, "select-source", "right.A")).receipt).toMatchObject({
       diagnostic: "unauthorized-excitation",
@@ -779,12 +805,15 @@ describe("virtual front-end", () => {
       status: "fault"
     })
     let state = safe.state
+
     for (const [atUs, stage, source] of [
       [2, "select-source", "left.A"],
       [3, "settle", "left.A"],
       [4, "observe", "left.A"]
-    ] as const)
+    ] as const) {
       state = advanceVirtualFrontEndCycle(state, command(atUs, stage, source)).state
+    }
+
     expect(Object.isFrozen(state)).toBe(true)
     expect(Object.isFrozen(state.frontEnd)).toBe(true)
     expect(Object.isFrozen(state.frontEnd.snapshots)).toBe(true)
@@ -804,6 +833,7 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
     source: null,
     stage: "safe-inactive"
   }
+
   for (const change of [
     { cycleId: 1 },
     { side: "none" },
@@ -811,27 +841,33 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
     { source: "left.A" },
     { relations: [] }
   ]) {
-    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...command, ...change })).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...command, ...change })).toThrow(
+      Error
+    )
   }
+
   const observation = { ...command, stage: "observe", source: "left.A", relations: [relation({ id: "relation" })] }
+
   for (const relations of [
     null,
     [null],
     [{ ...relation({ id: "relation" }), endpoints: [] }],
     [{ ...relation({ id: "relation" }), provenance: null }]
   ]) {
-    expect(() =>
-      advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })
-    ).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })).toThrow(
+      Error
+    )
   }
+
   for (const key of ["relations", "endpoints"] as const) {
     const relations = [relation({ id: "relation" })]
     const values = key === "relations" ? relations : relations[0]!.endpoints
     Object.defineProperty(values, "0", { enumerable: false })
-    expect(() =>
-      advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })
-    ).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })).toThrow(
+      Error
+    )
   }
+
   const shared = relation({ id: "shared" })
   expect(() =>
     advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations: [shared, shared] })
@@ -864,8 +900,10 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
 it("resolves opposing conductors and piste paths from the right-hand perspective", () => {
   const profile = VIRTUAL_FRONT_END_PHASE_PROFILES.find((value) => value.id === "foil-target-context")!
   let current = createVirtualFrontEndCycleState()
+
   for (const [index, stage] of ["safe-inactive", "select-source", "settle", "observe"].entries()) {
     const atUs = index + 1
+
     const result = advanceVirtualFrontEndCycle(current, {
       atUs,
       cycleId: "right-cycle",
@@ -889,15 +927,22 @@ it("resolves opposing conductors and piste paths from the right-hand perspective
             ]
           : null
     })
+
     current = result.state
-    if (stage === "observe") expect(result.receipt.status).toBe("observed")
+
+    if (stage === "observe") {
+      expect(result.receipt.status).toBe("observed")
+    }
   }
 })
+
 it("resolves opposing conductors and piste paths from the left-hand perspective", () => {
   const profile = VIRTUAL_FRONT_END_PHASE_PROFILES.find((value) => value.id === "foil-target-context")!
   let current = createVirtualFrontEndCycleState()
+
   for (const [index, stage] of ["safe-inactive", "select-source", "settle", "observe"].entries()) {
     const atUs = index + 1
+
     const result = advanceVirtualFrontEndCycle(current, {
       atUs,
       cycleId: "left-cycle",
@@ -921,8 +966,12 @@ it("resolves opposing conductors and piste paths from the left-hand perspective"
             ]
           : null
     })
+
     current = result.state
-    if (stage === "observe") expect(result.receipt.status).toBe("observed")
+
+    if (stage === "observe") {
+      expect(result.receipt.status).toBe("observed")
+    }
   }
 })
 
@@ -941,9 +990,11 @@ it("rejects exotic relation lengths and incomplete observed phase relations", ()
   const relations = new Proxy([], {
     getOwnPropertyDescriptor(target, key) {
       const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
+
       return key === "length" ? { ...descriptor, value: "invalid" } : descriptor
     }
   })
+
   const base = { cycleId: "incomplete", phaseId: "epee-tip-loop", side: "left" }
   expect(() =>
     advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), {
@@ -953,8 +1004,9 @@ it("rejects exotic relation lengths and incomplete observed phase relations", ()
       source: "left.A",
       relations
     })
-  ).toThrow()
+  ).toThrow(Error)
   let state = createVirtualFrontEndCycleState()
+
   for (const [index, stage] of ["safe-inactive", "select-source", "settle"].entries()) {
     state = advanceVirtualFrontEndCycle(state, {
       ...base,
@@ -964,6 +1016,7 @@ it("rejects exotic relation lengths and incomplete observed phase relations", ()
       relations: null
     }).state
   }
+
   expect(
     advanceVirtualFrontEndCycle(state, { ...base, atUs: 4, stage: "observe", source: "left.A", relations: [] }).receipt
   ).toMatchObject({ diagnostic: "cycle-incomplete" })

@@ -350,6 +350,7 @@ function advanceContact(
   hitRegistrationBlocked: boolean
 ): ContactAdvance {
   const bladeMediated = advanceBladeMediatedHistory(state, contact, atUs, bladeRecoveryUs)
+
   const observationStatus = toObservationStatus(
     contact,
     bladeMediated,
@@ -357,16 +358,20 @@ function advanceContact(
     bladeRegistrationLatestUs,
     maximumBladeContactInterruptions
   )
+
   const yellowDiagnostic = toYellowDiagnostic(contact.ownEquipmentFault)
   const controlBreakSinceUs = contact.circuitBCFault === "controlBreak" ? (state.controlBreakSinceUs ?? atUs) : null
   const controlBreakQualified = controlBreakSinceUs !== null && atUs - controlBreakSinceUs >= controlBreakUs
+
   const hasWhiteDiagnostic =
     state.whiteDiagnostic === "white-on" || contact.circuitBCFault === "abnormalChange" || controlBreakQualified
+
   const whiteDiagnostic: SabreWhiteDiagnostic = hasWhiteDiagnostic
     ? "white-on"
     : contact.circuitBCFault === "indeterminate" || contact.circuitBCFault === "unavailable"
       ? contact.circuitBCFault
       : "white-off"
+
   const diagnostics = collectDiagnosticDecisions(side, state, contact, yellowDiagnostic, whiteDiagnostic, atUs)
 
   const nextState = {
@@ -383,6 +388,7 @@ function advanceContact(
   }
 
   const releasedCandidateSinceUs = state.candidateSinceUs
+
   if (
     releasedCandidateSinceUs !== null &&
     isKnownTargetRelease(observationStatus) &&
@@ -469,6 +475,7 @@ export function advanceSabreScoring(
     resolvedTimingTable.sabre.controlBreakUs,
     hitRegistrationBlocked
   )
+
   const rightAdvance = advanceContact(
     "right",
     state.right,
@@ -481,6 +488,7 @@ export function advanceSabreScoring(
     resolvedTimingTable.sabre.controlBreakUs,
     hitRegistrationBlocked
   )
+
   const newDiagnostics = [...leftAdvance.diagnostics, ...rightAdvance.diagnostics]
 
   if (hitRegistrationBlocked) {
@@ -497,6 +505,7 @@ export function advanceSabreScoring(
   const newHits = [leftAdvance.hit, rightAdvance.hit].filter((hit): hit is SabreHit => hit !== null).sort(compareHits)
   const firstHit = newHits.at(0)
   const firstHitSignalledAtUs = state.firstHitSignalledAtUs ?? firstHit?.qualifiedAtUs ?? null
+
   const lockoutEndsAtUs =
     state.lockoutEndsAtUs ??
     (firstHitSignalledAtUs === null ? null : firstHitSignalledAtUs + resolvedTimingTable.sabre.lockoutUs)

@@ -23,16 +23,21 @@ export function InsertImageButton({ pickImage }: { pickImage: PickEditorImage })
     if (editor === null) {
       return
     }
+
     setIsPicking(true)
     const picked = await pickImage()
     setIsPicking(false)
+
     if (picked === null) {
       return
     }
+
     if ("error" in picked) {
       shopify.toast.show(picked.error, { isError: true })
+
       return
     }
+
     editor.chain().focus().setImage({ src: picked.url, alt: picked.altText }).run()
   }
 
@@ -62,19 +67,25 @@ export function InsertEmbedModal() {
     if (editor === null) {
       return
     }
+
     const inserted = editor
       .chain()
       .focus()
       .setEmbed(sourceRef.current?.value ?? "")
       .run()
+
     if (!inserted) {
       setError("That snippet has no video address in it. Paste the whole embed code.")
+
       return
     }
+
     setError(null)
+
     if (sourceRef.current !== null) {
       sourceRef.current.value = ""
     }
+
     modalRef.current?.hideOverlay()
   }
 

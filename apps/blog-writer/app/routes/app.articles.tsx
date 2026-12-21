@@ -7,11 +7,13 @@ import { authenticate } from "../shopify.server"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request)
+
   return { articles: await listArticles(session.shop) }
 }
 
 export default function Articles() {
   const loaderData = useLoaderData<typeof loader>()
+
   return <ArticlesPage {...loaderData} />
 }
 

@@ -28,9 +28,11 @@ export const AiText = Extension.create({
             // Mapping first keeps an existing mark over its own words as the merchant edits around them.
             const moved = marked.map(transaction.mapping, transaction.doc)
             const range = transaction.getMeta(aiTextKey) as AiRange | undefined
+
             if (range === undefined) {
               return moved
             }
+
             return moved.add(transaction.doc, [
               Decoration.inline(range.from, range.to, { class: "article-editor__ai-text" })
             ])

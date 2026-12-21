@@ -153,6 +153,7 @@ function toDateKey(year: number, month: number, day: number) {
 // Read at render time rather than at import, so a tab left open overnight still knows which days are closed.
 function getTodayKey() {
   const now = new Date()
+
   return toDateKey(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
@@ -160,7 +161,9 @@ function formatScheduledDate(dateKey: string | null) {
   if (dateKey === null) {
     return "Not scheduled"
   }
+
   const [year, month, day] = dateKey.split("-").map(Number)
+
   return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date(year!, month! - 1, day!))
 }
 
@@ -178,6 +181,7 @@ function toSlug(value: string) {
 function PlanLinkChip({ ideaId, link }: { ideaId: string; link: PlanLink }) {
   const tooltipId = `link-${ideaId}-${toSlug(link.title)}`
   const label = `${link.title} (${RESOURCE_TYPE_LABELS[link.resourceType]})`
+
   return (
     <Fragment>
       <s-clickable-chip href={link.url} accessibilityLabel={label} interestFor={tooltipId}>
@@ -200,6 +204,7 @@ const CLOSED_DAY_WARNING = {
 // Pointer collisions keep small day cells reachable; the closest centre covers gaps between them.
 const detectCollisions: CollisionDetection = (args) => {
   const pointerCollisions = pointerWithin(args)
+
   return pointerCollisions.length > 0 ? pointerCollisions : closestCenter(args)
 }
 
@@ -223,6 +228,7 @@ function getMonthDays(year: number, month: number) {
     label: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(firstOfMonth),
     days: Array.from({ length: leadingCount + lastOfMonth.getDate() + trailingCount }, (_, cellOffset) => {
       const date = new Date(year, month, cellOffset + 1 - leadingCount)
+
       return {
         day: date.getDate(),
         dateKey: toDateKey(date.getFullYear(), date.getMonth(), date.getDate()),
@@ -250,6 +256,7 @@ function IdeaModal({ idea, isEditing, onEditingChange, onSave }: IdeaModalProps)
   // Editing can start from the backlog card, so refresh the drafts whenever it turns on.
   if (isEditing !== wasEditing) {
     setWasEditing(isEditing)
+
     if (isEditing) {
       setBriefDraft(idea.brief)
       setDateDraft(idea.date)
@@ -260,9 +267,11 @@ function IdeaModal({ idea, isEditing, onEditingChange, onSave }: IdeaModalProps)
 
   function addKeyword() {
     const keyword = keywordInput.trim()
+
     if (keyword.length > 0 && !keywordDrafts.includes(keyword)) {
       setKeywordDrafts((currentKeywords) => [...currentKeywords, keyword])
     }
+
     setKeywordInput("")
   }
 
@@ -407,20 +416,25 @@ function CalendarDay({ day, ideas, isBlocked, isClosed, isToday }: CalendarDayPr
     if (!isOver) {
       return null
     }
+
     if (isBlocked) {
       return "editorial-calendar__day--blocked"
     }
+
     return "editorial-calendar__day--over"
   }
 
   function getLabel() {
     const parts = [day.label]
+
     if (isToday) {
       parts.push("today")
     }
+
     if (isClosed) {
       parts.push("closed for planning")
     }
+
     return parts.join(", ")
   }
 
@@ -429,6 +443,7 @@ function CalendarDay({ day, ideas, isBlocked, isClosed, isToday }: CalendarDayPr
     isClosed ? "editorial-calendar__day--closed" : null,
     getDropModifier()
   ].filter((modifier) => modifier !== null)
+
   const numberClass = isToday
     ? "editorial-calendar__day-number editorial-calendar__day-number--today"
     : "editorial-calendar__day-number"
@@ -482,6 +497,7 @@ function BacklogCard({ idea, isBusy, onEdit }: BacklogCardProps) {
   const workspaceIdea = idea.workspaceIdea
   const isDrafted = workspaceIdea.status === "drafted"
   const statusLabel = isDrafted ? "Drafted" : "Ready to write"
+
   const statusClass = isDrafted
     ? "plan-backlog__status plan-backlog__status--drafted"
     : "plan-backlog__status plan-backlog__status--ready"
@@ -584,10 +600,12 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
   const [activeIdeaId, setActiveIdeaId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const [dropWarning, setDropWarning] = useState<{ heading: string; body: string } | null>(null)
+
   const [dragSnapshot, setDragSnapshot] = useState<{
     schedule: Record<string, string | null>
     backlogOrder: string[]
   } | null>(null)
+
   const [visibleMonth, setVisibleMonth] = useState({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   const month = getMonthDays(visibleMonth.year, visibleMonth.month)
@@ -610,10 +628,12 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
     .map((idea) => ({ ...idea, ...ideaEdits[idea.id] }))
 
   const backlogEntries = ideas.filter((idea) => idea.date === null)
+
   const orderedBacklog = [
     ...backlogOrder.flatMap((ideaId) => backlogEntries.filter((idea) => idea.id === ideaId)),
     ...backlogEntries.filter((idea) => !backlogOrder.includes(idea.id))
   ]
+
   const backlogIds = orderedBacklog.map((idea) => idea.id)
   const activeIdea = ideas.find((idea) => idea.id === activeIdeaId) ?? null
 
@@ -632,13 +652,17 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
     if (activeIdeaId === null || overId === null || !overId.startsWith(DAY_DROPPABLE_PREFIX)) {
       return null
     }
+
     const dateKey = overId.slice(DAY_DROPPABLE_PREFIX.length)
+
     if (!isPlannableDay(dateKey)) {
       return dateKey
     }
+
     if (findDayHolder(dateKey, activeIdeaId) === null) {
       return null
     }
+
     return dateKey
   }
 
@@ -646,12 +670,13 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
 
   function scheduleIdea(ideaId: string, date: string | null) {
     setPendingSchedule((current) => ({ ...current, [ideaId]: date }))
-    submit({ intent: "scheduleIdea", ideaId, scheduledFor: date ?? "" }, { method: "post" })
+    void submit({ intent: "scheduleIdea", ideaId, scheduledFor: date ?? "" }, { method: "post" })
   }
 
   function shiftMonth(monthOffset: number) {
     setVisibleMonth((current) => {
       const shifted = new Date(current.year, current.month + monthOffset, 1)
+
       return { year: shifted.getFullYear(), month: shifted.getMonth() }
     })
   }
@@ -673,12 +698,14 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
   function handleDragOver(event: DragOverEvent) {
     const { active, over } = event
     setOverId(over === null ? null : String(over.id))
+
     if (over === null) {
       return
     }
 
     const activeId = String(active.id)
     const insertion = planBacklogInsertion(activeId, String(over.id), backlogIds)
+
     if (insertion === null) {
       return
     }
@@ -695,28 +722,36 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
 
     if (over === null) {
       restoreSnapshot()
+
       return
     }
 
     const activeId = String(active.id)
     const drop = planDrop(activeId, String(over.id), backlogIds)
+
     if (drop.kind === "schedule") {
       if (!isPlannableDay(drop.date)) {
         restoreSnapshot()
         setDropWarning(CLOSED_DAY_WARNING)
+
         return
       }
+
       const holder = findDayHolder(drop.date, activeId)
+
       if (holder !== null) {
         restoreSnapshot()
         setDropWarning({
           heading: "That day is taken",
           body: `${formatScheduledDate(drop.date)} already has ${holder.title}. Pick another day, or move that post first.`
         })
+
         return
       }
+
       setBacklogOrder(drop.backlogOrder)
       scheduleIdea(activeId, drop.date)
+
       return
     }
 
@@ -726,6 +761,7 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
 
     // Anything that lands outside a day sits in the backlog, so a saved day has to be given up.
     const savedDate = backlogIdeas.find((workspaceIdea) => workspaceIdea.ideaId === activeId)?.scheduledFor ?? null
+
     if (savedDate !== null) {
       scheduleIdea(activeId, null)
     }
@@ -740,18 +776,24 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
 
   function handleSave(ideaId: string, edits: IdeaEdits) {
     setIdeaEdits((current) => ({ ...current, [ideaId]: { brief: edits.brief, keywords: edits.keywords } }))
+
     if (edits.date !== null && !isPlannableDay(edits.date)) {
       setDropWarning(CLOSED_DAY_WARNING)
+
       return
     }
+
     const holder = edits.date === null ? null : findDayHolder(edits.date, ideaId)
+
     if (holder !== null) {
       setDropWarning({
         heading: "That day is taken",
         body: `${formatScheduledDate(edits.date)} already has ${holder.title}. Pick another day, or move that post first.`
       })
+
       return
     }
+
     setDropWarning(null)
     scheduleIdea(ideaId, edits.date)
   }
@@ -865,6 +907,7 @@ function getActionMessage(actionResult: ActionResult) {
   if (actionResult === null) {
     return null
   }
+
   if (!actionResult.ok) {
     return "That action didn't finish. Try again."
   }
@@ -875,6 +918,7 @@ function getActionMessage(actionResult: ActionResult) {
     dismissIdea: "Idea removed.",
     generateDraft: "Draft is ready for review."
   }
+
   return messages[actionResult.intent] ?? "Action completed."
 }
 

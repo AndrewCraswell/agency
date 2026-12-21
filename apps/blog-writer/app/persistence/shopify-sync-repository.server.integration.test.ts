@@ -87,6 +87,7 @@ describePostgres.sequential("Shopify sync repository", () => {
       .from(tenantResources)
       .where(eq(tenantResources.tenantId, initialSync.tenantId))
       .orderBy(tenantResources.shopifyGid)
+
     expect(rows).toHaveLength(2)
     expect(rows[0]).toMatchObject({
       shopifyGid: "gid://shopify/Product/one",
