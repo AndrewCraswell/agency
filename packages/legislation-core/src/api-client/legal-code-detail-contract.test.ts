@@ -5,6 +5,7 @@ import { validateLegalCodeResponse } from "./legal-codes-contract"
 const id = "00000000-0000-4000-8000-000000000001"
 const other = "00000000-0000-4000-8000-000000000002"
 const current = { id: other, codeId: id, sourceId: "ecfr", issueDate: "2026-09-10", sourceCurrencyDate: "2026-09-11" }
+
 const envelope = {
   data: {
     id,
@@ -20,6 +21,7 @@ const envelope = {
   links: { self: `/api/legal/codes/${id}` },
   meta: { correlationId: "test", warnings: [] }
 }
+
 it("preserves current edition identity and distinct issue/currency dates", () => {
   expect(validateLegalCodeResponse(envelope, id).data.editions.current).toEqual(current)
   expect(
@@ -29,6 +31,7 @@ it("preserves current edition identity and distinct issue/currency dates", () =>
     ).data.editions.current
   ).toBeNull()
 })
+
 it("rejects cross-code heads, unpublished counts and annual volumes presented as current eCFR", () => {
   expect(() =>
     validateLegalCodeResponse(
@@ -39,6 +42,7 @@ it("rejects cross-code heads, unpublished counts and annual volumes presented as
       id
     )
   ).toThrow("legal_code_response_mismatch")
+
   for (const editions of [
     { publishedComponents: 0, current },
     { publishedComponents: 1, current: { ...current, sourceId: "govinfo-cfr" } }

@@ -8,8 +8,10 @@ import { prepareResultPage, researchResultByteLimit } from "./result-pages"
 import { createLegislationResearchTools, type LegislationQueryApi } from "./tools"
 
 const logger = createLogger({ level: "error", service: "research-test", write: () => undefined })
+
 function service(): LegislationQueryApi {
   const empty = async () => ({ items: [] })
+
   return {
     compareBillVersions: empty,
     findRelatedBills: empty,
@@ -34,15 +36,18 @@ function service(): LegislationQueryApi {
     searchVotes: vi.fn(empty)
   }
 }
+
 function definition(api: LegislationQueryApi, name: string) {
   const tool = createLegislationResearchTools(api, logger).find((item) => item.name === name)
   assert.ok(tool)
+
   return tool
 }
 
 describe("shared research definitions", () => {
   it("lets dependency-owned deadlines govern work beyond the former registry timer", async () => {
     vi.useFakeTimers()
+
     try {
       const pending = Promise.withResolvers<{ items: [] }>()
       const api = { ...service(), searchBills: () => pending.promise }
@@ -74,6 +79,7 @@ describe("shared research definitions", () => {
     const searchSupportingMaterials = vi.fn<LegislationQueryApi["searchSupportingMaterials"]>(async () => ({
       items: []
     }))
+
     const input = {
       query: "report",
       organizationId: "organization:us:one",
@@ -81,6 +87,7 @@ describe("shared research definitions", () => {
       documentFrom: "2019-01-01",
       documentTo: "2020-12-31"
     }
+
     await definition({ ...service(), searchSupportingMaterials }, "search_supporting_materials").execute(input)
     expect(searchSupportingMaterials).toHaveBeenCalledWith({ ...input, mode: "lexical" })
   })
@@ -125,34 +132,41 @@ describe("shared research definitions", () => {
   })
   it("registers analytical discovery and executes validated analytical plans", async () => {
     const analyzeLegislation = vi.fn(async () => ({ rows: [{ total: 3 }] }))
+
     const api = {
       ...service(),
       analyzeLegislation,
       describeAnalytics: async (datasets?: string[]) => describeAnalytics(datasets)
     }
+
     const catalog = await definition(api, "describe_analytics").execute({ datasets: ["bills"] })
     expect(catalog).toHaveProperty("structuredContent.data.details.0.name", "bills")
+
     const result = await definition(api, "analyze_legislation").execute({
       dataset: "bills",
       metrics: [{ name: "total", operation: "countDistinct", field: "id" }]
     })
+
     expect(result).toHaveProperty("structuredContent.data.rows.0.total", 3)
     expect(analyzeLegislation).toHaveBeenCalledWith(expect.objectContaining({ dataset: "bills", limit: 20 }))
     expect(definition(api, "analyze_legislation").annotations?.readOnlyHint).toBe(true)
   })
   it("reports validation, execution, and handled batch failures", async () => {
     const reportFailure = vi.fn<NonNullable<Telemetry["reportFailure"]>>()
+
     const telemetry: Telemetry = {
       reportFailure,
       observe: async (_name, _metadata, operation) => await operation(),
       shutdown: async () => undefined
     }
+
     const api = {
       ...service(),
       getBill: async () => {
         throw new LegislationError("not_found", "Missing record")
       }
     }
+
     const tools = createLegislationResearchTools(api, logger, telemetry)
     await tools.find((tool) => tool.name === "get_bill")!.execute({ id: "invalid" })
     await tools.find((tool) => tool.name === "get_bill")!.execute({ id: "bill:us:116:hr:1" })
@@ -163,17 +177,21 @@ describe("shared research definitions", () => {
     const read = vi.fn<(input: Readonly<Record<string, unknown>>) => Promise<{ items: unknown[] }>>(async () => ({
       items: []
     }))
+
     const api = { ...service(), listSessions: read, getMemberships: read, getSupportingMaterial: read }
+
     const cases = [
       { name: "list_sessions", selection: { jurisdictionId: "jurisdiction:us", limit: 2 }, cursor: "page" },
       { name: "get_memberships", selection: { personId: "person:congress:one", limit: 3 }, cursor: "members" },
       { name: "get_supporting_material", selection: { id: "material:congress:one", limit: 4 }, cursor: "sections" }
     ]
+
     for (const { name, selection, cursor } of cases) {
       const page = prepareResultPage(name, selection, { items: [], nextCursor: cursor }, 0)
       assert.ok(page && typeof page === "object" && !Array.isArray(page))
       await definition(api, name).execute({ ...selection, cursor: page.nextCursor })
     }
+
     expect(read.mock.calls.map((call) => call[0])).toEqual([
       { jurisdictionId: "jurisdiction:us", cursor: "page", limit: 2 },
       { personId: "person:congress:one", cursor: "members", limit: 3 },
@@ -183,6 +201,7 @@ describe("shared research definitions", () => {
   it("reports wrapped SQL timeouts without exposing database internals", async () => {
     const api = service()
     const error = new Error("private SQL", { cause: Object.assign(new Error("private SQL"), { code: "57014" }) })
+
     const tool = definition(
       {
         ...api,
@@ -192,6 +211,7 @@ describe("shared research definitions", () => {
       },
       "search_bills"
     )
+
     const result = await tool.execute({ query: "HR 1" })
     expect(result).toHaveProperty("isError", true)
     const failure = JSON.parse(result.content[0]!.text)
@@ -220,19 +240,30 @@ describe("shared research definitions", () => {
       person: { id: `person:us:${index}`, name: `Member ${index}`, biography: "x".repeat(900) },
       position: { sourceIdentity: String(index), option: index === 0 ? "no" : "yes" }
     }))
+
     const detail = { vote: { id: "vote:us:roll-1", yesCount: 429, noCount: 1 }, positions }
+
     const api = {
       ...service(),
       getVote: vi.fn(async () => detail),
       getBillVotes: vi.fn(async () => ({ items: [detail], truncated: false }))
     }
+
     const tool = definition(api, name)
     let selection: Record<string, unknown> = { billId: "bill:us:115:hr:699", limit: 25 }
-    if (name === "get_vote") selection = { id: "vote:us:roll-1" }
-    if (name === "get_votes") selection = { ids: ["vote:us:roll-1"] }
+
+    if (name === "get_vote") {
+      selection = { id: "vote:us:roll-1" }
+    }
+
+    if (name === "get_votes") {
+      selection = { ids: ["vote:us:roll-1"] }
+    }
+
     let cursor: unknown
     const collected: unknown[] = []
     let pages = 0
+
     do {
       const result = await tool.execute({ ...selection, cursor })
       assert.ok("structuredContent" in result)
@@ -240,6 +271,7 @@ describe("shared research definitions", () => {
       assert.ok(data && typeof data === "object" && !Array.isArray(data))
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(180000)
       let page = data
+
       if (name !== "get_vote") {
         assert.ok(Array.isArray(data.items))
         const entry = data.items[0]
@@ -248,6 +280,7 @@ describe("shared research definitions", () => {
         assert.ok(nested && typeof nested === "object" && !Array.isArray(nested))
         page = nested
       }
+
       assert.ok(Array.isArray(page.positions))
       expect(page.positionOffset).toBe(collected.length)
       expect(page.vote).toEqual(detail.vote)
@@ -256,6 +289,7 @@ describe("shared research definitions", () => {
       pages++
       assert.ok(pages < 10)
     } while (cursor)
+
     expect(pages).toBeGreaterThan(1)
     expect(collected).toEqual(positions)
   })
@@ -263,13 +297,16 @@ describe("shared research definitions", () => {
   it("bounds person previews while preserving identity, coverage and usable collection handoffs", async () => {
     const person = { id: "person:congress:d000617", name: "Suzan DelBene", sourceUrl: "https://example.gov/person" }
     const terms = Array.from({ length: 20 }, (_, index) => ({ id: `term:${index}`, officeTitle: "Representative" }))
+
     const memberships = Array.from({ length: 20 }, (_, index) => ({
       membership: { id: `membership:${index}`, sourceUrl: "https://example.gov/membership" },
       organization: { id: `organization:congress:${index}`, description: "x".repeat(12000) }
     }))
+
     const sponsoredBills = Array.from({ length: 20 }, (_, index) => ({
       bill: { id: `bill:us:119:hr:${index + 1}`, title: `Bill ${index}`, summary: "x".repeat(10000) }
     }))
+
     const data = {
       person,
       terms,
@@ -278,12 +315,15 @@ describe("shared research definitions", () => {
       sponsoredBills: { items: sponsoredBills, nextCursor: "bills-page", truncated: true },
       truncated: true
     }
+
     const getPerson = vi.fn<LegislationQueryApi["getPerson"]>(async () => data)
     const getMemberships = vi.fn<NonNullable<LegislationQueryApi["getMemberships"]>>(async () => ({ items: [] }))
     const getSponsoredBills = vi.fn<NonNullable<LegislationQueryApi["getSponsoredBills"]>>(async () => ({ items: [] }))
+
     const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
       items: []
     }))
+
     const api = { ...service(), getPerson, getMemberships, getSponsoredBills, readRecordCollection }
     const result = await definition(api, "get_person").execute({ id: person.id })
     assert.ok("structuredContent" in result)
@@ -300,11 +340,13 @@ describe("shared research definitions", () => {
     expect(preview.sponsoredBills).not.toHaveProperty("nextCursor")
     const handoffs = preview.continuations
     assert.ok(handoffs && typeof handoffs === "object" && !Array.isArray(handoffs))
+
     for (const handoff of Object.values(handoffs)) {
       assert.ok(handoff && typeof handoff === "object" && !Array.isArray(handoff))
       assert.ok(typeof handoff.tool === "string")
       await definition(api, handoff.tool).execute(handoff.input)
     }
+
     expect(getPerson).toHaveBeenCalledExactlyOnceWith({ id: person.id })
     expect(getMemberships).toHaveBeenCalledExactlyOnceWith({ personId: person.id })
     expect(getSponsoredBills).toHaveBeenCalledExactlyOnceWith({ id: person.id })
@@ -315,6 +357,7 @@ describe("shared research definitions", () => {
 
   it("permits an identity-only preview and losslessly continues oversized person identity", async () => {
     const person = { id: "person:congress:m001111", name: "Patty Murray", sourceUrl: "https://example.gov/person" }
+
     const data = {
       person,
       terms: [{ id: "term:one", sourceText: "x".repeat(researchResultByteLimit) }],
@@ -322,13 +365,16 @@ describe("shared research definitions", () => {
       sponsoredBills: { items: [], truncated: false },
       truncated: false
     }
+
     const result = await definition({ ...service(), getPerson: async () => data }, "get_person").execute({
       id: person.id
     })
+
     expect(result).toHaveProperty("structuredContent.data.terms", [])
     expect(result).toHaveProperty("structuredContent.data.termsTruncated", true)
     expect(result).toHaveProperty("structuredContent.data.truncated", true)
     expect(result).toHaveProperty("structuredContent.data.person", person)
+
     const oversizedTool = definition(
       {
         ...service(),
@@ -336,6 +382,7 @@ describe("shared research definitions", () => {
       },
       "get_person"
     )
+
     const oversized = await oversizedTool.execute({ id: person.id })
     expect(oversized).toHaveProperty("structuredContent.data.partialResult.textOffset", 0)
     assert.ok("structuredContent" in oversized)
@@ -347,6 +394,7 @@ describe("shared research definitions", () => {
 
   it("reconstructs an oversized singleton through registry cursors without passing them to its query", async () => {
     const id = "amendment:us:one"
+
     const source = {
       amendment: {
         id,
@@ -355,11 +403,13 @@ describe("shared research definitions", () => {
         description: "Exact 🙂 source text.\n".repeat(12000)
       }
     }
+
     const getAmendment = vi.fn<LegislationQueryApi["getAmendment"]>(async () => source)
     const tool = definition({ ...service(), getAmendment }, "get_amendment")
     let cursor: unknown
     let text = ""
     let pages = 0
+
     do {
       const result = await tool.execute({ id, cursor })
       assert.ok("structuredContent" in result)
@@ -375,6 +425,7 @@ describe("shared research definitions", () => {
       expect(fragment.nextTextOffset).toBe(cursor ? text.length : null)
       expect(++pages).toBeLessThan(100)
     } while (cursor)
+
     expect(JSON.parse(text)).toEqual(source)
     expect(pages).toBeGreaterThan(1)
     expect(getAmendment.mock.calls).toEqual(Array.from({ length: pages }, () => [{ id }]))
@@ -385,6 +436,7 @@ describe("shared research definitions", () => {
       vote: { id: "vote:us:roll-1" },
       positions: Array.from({ length: 30 }, (_, index) => ({ sourceIdentity: String(index), text: "x".repeat(1000) }))
     }
+
     const api = { ...service(), getVote: vi.fn(async () => detail) }
     const tool = definition(api, "get_vote")
     const measure = (data: unknown) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
@@ -420,14 +472,17 @@ describe("shared research definitions", () => {
   ])("applies consumer sizing to $name without losing records", async ({ name, collection, selection }) => {
     const records = Array.from({ length: 5 }, (_, index) => ({ id: String(index), text: "x".repeat(10000) }))
     const read = vi.fn(async () => ({ [collection]: records, nextCursor: null, truncated: false }))
+
     const tool = definition(
       { ...service(), searchBills: read, getBillText: read, getBillTimeline: read, getSupportingMaterial: read },
       name
     )
+
     const measure = (data: unknown) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
     const collected: unknown[] = []
     let cursor: unknown
     let pages = 0
+
     do {
       const result = await tool.execute({ ...selection, cursor }, measure)
       assert.ok("structuredContent" in result)
@@ -440,6 +495,7 @@ describe("shared research definitions", () => {
       cursor = data.nextCursor
       expect(++pages).toBeLessThanOrEqual(records.length)
     } while (cursor)
+
     expect(collected).toEqual(records)
     expect(pages).toBeGreaterThan(1)
     expect(read).toHaveBeenCalledTimes(pages)
@@ -453,17 +509,21 @@ describe("shared research definitions", () => {
       text: "x".repeat(100000),
       sourceUrl: "https://example.gov"
     }))
+
     const metadata = { billId: "bill:us:119:hr:1", warnings: ["Source coverage"] }
+
     const read = vi.fn(async (input: { cursor?: string }) => ({
       ...metadata,
       [collection]: input.cursor === "upstream" ? records.slice(2) : records.slice(0, 2),
       ...(input.cursor === "upstream" ? { truncated: false } : { nextCursor: "upstream", truncated: true })
     }))
+
     const api = { ...service(), getBillTimeline: read, getSupportingMaterial: read }
     const tool = definition(api, name)
     const collected: unknown[] = []
     let cursor: unknown
     let pages = 0
+
     do {
       const result = await tool.execute({ id, limit: 2, cursor })
       assert.ok("structuredContent" in result)
@@ -475,6 +535,7 @@ describe("shared research definitions", () => {
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(researchResultByteLimit)
       collected.push(...records)
       cursor = data.nextCursor
+
       if (pages === 0) {
         expect(await tool.execute({ id, limit: 1, cursor })).toHaveProperty("isError", true)
         const other = name === "get_bill_timeline" ? "get_supporting_material" : "get_bill_timeline"
@@ -486,16 +547,20 @@ describe("shared research definitions", () => {
           })
         ).toHaveProperty("isError", true)
       }
+
       expect(++pages).toBeLessThanOrEqual(3)
     } while (cursor)
+
     expect(collected).toEqual(records)
     expect(read).toHaveBeenCalledTimes(3)
     expect(read).toHaveBeenLastCalledWith({ id, limit: 2, cursor: "upstream" })
     const oversized = vi.fn(async () => ({ [collection]: [{ text: "x".repeat(researchResultByteLimit) }] }))
+
     const partial = await definition(
       { ...service(), getBillTimeline: oversized, getSupportingMaterial: oversized },
       name
     ).execute({ id })
+
     expect(partial).toHaveProperty("structuredContent.data.partial", true)
     expect(partial).toHaveProperty("structuredContent.data.nextCursor")
   })
@@ -521,9 +586,11 @@ describe("shared research definitions", () => {
     const records = [0, 1].map((index) => ({ id: String(index), text: "x".repeat(100000) }))
     const data = { [root]: identity, [key]: records, warnings: ["Partial upstream coverage"], truncated: false }
     const read = vi.fn(async () => data)
+
     const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
       items: []
     }))
+
     const api = {
       ...service(),
       getOrganization: read,
@@ -531,6 +598,7 @@ describe("shared research definitions", () => {
       getSupportingMaterial: read,
       readRecordCollection
     }
+
     const tool = definition(api, name)
     const result = await tool.execute({ id })
     assert.ok("structuredContent" in result)
@@ -549,9 +617,11 @@ describe("shared research definitions", () => {
     await definition(api, handoff.tool).execute(handoff.input)
     expect(readRecordCollection).toHaveBeenCalledExactlyOnceWith({ collection, recordId: id })
     expect(data[key]).toEqual(records)
+
     const identityOnly = await tool.execute({ id }, (value) =>
       Buffer.byteLength(JSON.stringify({ data: value, attribution: "x".repeat(170000) }))
     )
+
     expect(identityOnly).toHaveProperty(`structuredContent.data.${key}`, [])
     const failure = await tool.execute({ id }, () => researchResultByteLimit + 1)
     expect(failure).toHaveProperty("isError", true)
@@ -568,6 +638,7 @@ describe("shared research definitions", () => {
     const collected: unknown[] = []
     let cursor: unknown
     let pages = 0
+
     do {
       const result = await tool.execute({ id: material.id, cursor })
       assert.ok("structuredContent" in result)
@@ -584,6 +655,7 @@ describe("shared research definitions", () => {
       cursor = page.nextCursor
       expect(++pages).toBeLessThanOrEqual(2)
     } while (cursor)
+
     expect(collected).toEqual(sections)
     expect(data.links).toEqual(links)
     expect(data.sections).toEqual(sections)
@@ -591,6 +663,7 @@ describe("shared research definitions", () => {
 
   it("keeps organization page metadata but replaces preview cursors with the correct collection tools", async () => {
     const id = "organization:us:one"
+
     const data = {
       organization: { id, name: "Committee" },
       children: [],
@@ -603,10 +676,13 @@ describe("shared research definitions", () => {
       nextMeeting: null,
       truncated: true
     }
+
     const getMemberships = vi.fn<NonNullable<LegislationQueryApi["getMemberships"]>>(async () => ({ items: [] }))
+
     const getCommitteeBillActivity = vi.fn<NonNullable<LegislationQueryApi["getCommitteeBillActivity"]>>(async () => ({
       items: []
     }))
+
     const api = { ...service(), getOrganization: async () => data, getMemberships, getCommitteeBillActivity }
     const result = await definition(api, "get_organization").execute({ id })
     assert.ok("structuredContent" in result)
@@ -622,11 +698,13 @@ describe("shared research definitions", () => {
     expect(preview.nextMeeting).toBeNull()
     const continuations = preview.continuations
     assert.ok(continuations && typeof continuations === "object" && !Array.isArray(continuations))
+
     for (const key of ["memberships", "billActivity"]) {
       const handoff = continuations[key]
       assert.ok(handoff && typeof handoff === "object" && !Array.isArray(handoff) && typeof handoff.tool === "string")
       await definition(api, handoff.tool).execute(handoff.input)
     }
+
     expect(getMemberships).toHaveBeenCalledExactlyOnceWith({ organizationId: id })
     expect(getCommitteeBillActivity).toHaveBeenCalledExactlyOnceWith({ id })
     expect(data.memberships.nextCursor).toBe("members")
@@ -634,10 +712,12 @@ describe("shared research definitions", () => {
   })
   it("returns a non-retryable failure when a single position cannot fit the consumer budget", async () => {
     const getVote = vi.fn(async () => ({ vote: { id: "vote:us:one" }, positions: [{ sourceIdentity: "one" }] }))
+
     const result = await definition({ ...service(), getVote }, "get_vote").execute(
       { id: "vote:us:one" },
       () => researchResultByteLimit + 1
     )
+
     expect(result).toHaveProperty("isError", true)
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({
       error: "payload_too_large",
@@ -651,37 +731,47 @@ describe("shared research definitions", () => {
       sourceIdentity: String(index),
       text: "x".repeat(1000)
     }))
+
     const firstVote = { vote: { id: "vote:us:first" }, positions }
     const emptyVote = { vote: { id: "vote:us:empty" }, positions: [] }
     const lastVote = { vote: { id: "vote:us:last" }, positions: [{ sourceIdentity: "last" }] }
+
     const api = {
       ...service(),
       getBillVotes: vi.fn(async (input: { billId: string; cursor?: string; limit?: number }) => {
-        if (input.cursor === "upstream-page") return { items: [lastVote], truncated: false }
+        if (input.cursor === "upstream-page") {
+          return { items: [lastVote], truncated: false }
+        }
+
         return { items: [firstVote, emptyVote], nextCursor: "upstream-page", truncated: true }
       })
     }
+
     const tool = definition(api, "get_bill_votes")
     const allPositions: unknown[] = []
     const voteIds = new Set<unknown>()
     let cursor: unknown
     let pageCount = 0
+
     do {
       const result = await tool.execute({ billId: "bill:us:115:hr:699", limit: 2, cursor })
       assert.ok("structuredContent" in result)
       const data = result.structuredContent.data
       assert.ok(data && typeof data === "object" && !Array.isArray(data) && Array.isArray(data.items))
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent))).toBeLessThanOrEqual(180000)
+
       for (const item of data.items) {
         assert.ok(item && typeof item === "object" && !Array.isArray(item) && Array.isArray(item.positions))
         assert.ok(item.vote && typeof item.vote === "object" && !Array.isArray(item.vote))
         voteIds.add(item.vote.id)
         allPositions.push(...item.positions)
       }
+
       cursor = data.nextCursor
       pageCount++
       assert.ok(pageCount < 10)
     } while (cursor)
+
     expect([...voteIds]).toEqual(["vote:us:first", "vote:us:empty", "vote:us:last"])
     expect(allPositions).toEqual([...positions, ...lastVote.positions])
     expect(api.getBillVotes).toHaveBeenLastCalledWith({
@@ -693,6 +783,7 @@ describe("shared research definitions", () => {
   it("keeps dates wire-safe through repeated schema validation and converts only at execution", async () => {
     const api = service()
     const timestamp = "2025-01-01T00:00:00Z"
+
     for (const [name, input] of [
       ["search_events", { from: timestamp, to: timestamp }],
       ["search_votes", { from: timestamp }],
@@ -703,6 +794,7 @@ describe("shared research definitions", () => {
       expect(parsed).toMatchObject(input)
       expect(await tool.execute(parsed)).not.toHaveProperty("isError", true)
     }
+
     expect(api.searchEvents).toHaveBeenCalledWith({ from: new Date(timestamp), to: new Date(timestamp) })
     expect(api.searchVotes).toHaveBeenCalledWith({ from: timestamp })
     expect(api.searchChanges).toHaveBeenCalledWith({

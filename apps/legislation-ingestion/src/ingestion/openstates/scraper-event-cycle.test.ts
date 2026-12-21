@@ -17,22 +17,32 @@ class Store implements ArtifactStore {
     return this.values.has(path)
   }
   async put(path: string, bytes: Uint8Array) {
-    if (this.values.has(path)) return false
+    if (this.values.has(path)) {
+      return false
+    }
+
     this.values.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const value = this.values.get(path)
-    if (!value) throw new Error("missing")
+
+    if (!value) {
+      throw new Error("missing")
+    }
+
     return value
   }
 }
 
 const key = "H:L&C:2025-01-22T13:30:00-09:00"
 const source = "a".repeat(64)
+
 const batchId = createHash("sha256")
   .update(JSON.stringify([source, [key]]))
   .digest("hex")
+
 const plan = (): AlaskaEventPlan => ({
   jurisdiction: "ak",
   session: "34",
@@ -41,6 +51,7 @@ const plan = (): AlaskaEventPlan => ({
   batches: [{ id: batchId, event_keys: [key] }],
   complete_snapshot: false
 })
+
 const snapshot = () =>
   normalizeAlaskaScraperEvent(
     {
@@ -71,6 +82,7 @@ describe("Alaska event cloud cycle", () => {
     const claim = vi.fn(async () => true)
     const release = vi.fn(async () => true)
     const promote = vi.fn(async () => undefined)
+
     const result = await executeAlaskaEventCloudBatch(
       {} as LegislationDatabase,
       {
@@ -92,6 +104,7 @@ describe("Alaska event cloud cycle", () => {
         now: () => new Date("2025-01-22T22:30:00Z")
       }
     )
+
     expect(result).toMatchObject({ status: "promoted", events: 1, batchId, runId: "run-1" })
     expect(promote).toHaveBeenCalledOnce()
     expect(release).toHaveBeenCalledOnce()
@@ -129,6 +142,7 @@ describe("Alaska event cloud cycle", () => {
 
   it("replays the exact promoted archive when organization foundations change", async () => {
     const reconcile = vi.fn(async () => ({ events: 1, billLinks: 0, organizationLinks: 1 }))
+
     const result = await reconcileAlaskaEventCycleBatch(
       {} as LegislationDatabase,
       {
@@ -150,6 +164,7 @@ describe("Alaska event cloud cycle", () => {
         reconcile
       }
     )
+
     expect(result).toMatchObject({ status: "reconciled", batchIndex: 0, totalBatches: 1, organizationLinks: 1 })
     expect(reconcile).toHaveBeenCalledWith({}, [snapshot()], { refreshReadiness: true })
   })

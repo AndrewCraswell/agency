@@ -120,9 +120,11 @@ export function buildPersonTermQuery(database: LegislationDatabase, input: Perso
 
 export async function getPersonTerm(database: LegislationDatabase, input: PersonTermLookup): Promise<PersonTermRead> {
   const row = (await buildPersonTermQuery(database, input))[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Term ${input.termId} was not found for person ${input.personId}`)
   }
+
   return row
 }
 
@@ -147,19 +149,23 @@ export async function getOrganizationMembership(
   input: OrganizationMembershipLookup
 ): Promise<OrganizationMembershipRead> {
   const row = (await buildOrganizationMembershipQuery(database, input))[0]
+
   if (row === undefined) {
     throw new LegislationError(
       "not_found",
       `Membership ${input.membershipId} was not found for organization ${input.organizationId}`
     )
   }
+
   return row
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0) {
     throw new LegislationError("invalid_request", `${name} must not be empty`)
   }
+
   return normalized
 }

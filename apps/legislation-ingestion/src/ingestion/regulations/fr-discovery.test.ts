@@ -23,6 +23,7 @@ function response(
       packageLink: `https://api.govinfo.gov/packages/${item.packageId}/summary`
     }))
   })
+
   return {
     evidence: {
       sourceId: "govinfo-fr",
@@ -40,6 +41,7 @@ function response(
 
 it("maps modified issues to immutable current acquisition units and advances pagination", () => {
   const cursor = initializeFrDiscoveryCursor({ committedCursor: null, bootstrapStart: start, through: end })
+
   const result = planFrDiscoveryPage(
     cursor,
     response(
@@ -50,6 +52,7 @@ it("maps modified issues to immutable current acquisition units and advances pag
       { count: 102, nextOffsetMark: "next+page" }
     )
   )
+
   expect(result.split).toBe(false)
   expect(result.cursor.active).toEqual({ start, end, offsetMark: "next+page" })
   expect(result.units.map((unit) => unit.nativeId)).toEqual(["FR-2000-01-18", "FR-2026-09-17"])
@@ -84,6 +87,7 @@ it("starts completed cycles with a 24-hour overlap and rejects changed active wi
     pending: [],
     latestWindowEnd: "2026-09-17T00:00:00.000Z"
   }
+
   expect(
     initializeFrDiscoveryCursor({ committedCursor: complete, bootstrapStart: start, through: end }).active
   ).toEqual({
@@ -108,10 +112,12 @@ it("rejects duplicate and out-of-window packages", () => {
 
 it("requests one authenticated GovInfo page without putting the credential in its evidence", async () => {
   let request: { headers: Headers; url: URL } | undefined
+
   const client = new GovInfoFrDiscoveryClient({
     apiKey: "secret-key",
     fetch: async (input, init) => {
       request = { headers: new Headers(init?.headers), url: new URL(String(input)) }
+
       return new Response(
         JSON.stringify({
           count: 101,
@@ -129,6 +135,7 @@ it("requests one authenticated GovInfo page without putting the credential in it
       )
     }
   })
+
   const result = await client.fetchPage({ start, end }, "*")
   expect(request?.url.href).toBe(
     "https://api.govinfo.gov/collections/FR/2026-09-16T00:00:00Z/2026-09-18T00:00:00Z?offsetMark=*&pageSize=100"
@@ -140,10 +147,12 @@ it("requests one authenticated GovInfo page without putting the credential in it
 
 it("projects the fixed provider window from an active discovery cursor", async () => {
   let requestedUrl: URL | undefined
+
   const client = new GovInfoFrDiscoveryClient({
     apiKey: "secret-key",
     fetch: async (input) => {
       requestedUrl = new URL(String(input))
+
       return new Response(JSON.stringify({ count: 0, nextPage: null, packages: [] }), {
         headers: { "content-type": "application/json" }
       })
@@ -155,6 +164,7 @@ it("projects the fixed provider window from an active discovery cursor", async (
     bootstrapStart: start,
     through: end
   }).active!
+
   await expect(client.fetchPage(activeCursor, "provider-cursor")).resolves.toMatchObject({ nextOffsetMark: null })
   expect(requestedUrl?.searchParams.get("offsetMark")).toBe("provider-cursor")
 })
@@ -172,6 +182,7 @@ it("rejects a pagination link that escapes the fixed GovInfo collection window",
         { headers: { "content-type": "application/json" } }
       )
   })
+
   await expect(client.fetchPage({ start, end }, "*")).rejects.toThrow(
     "GovInfo FR discovery returned an invalid next-page URL"
   )

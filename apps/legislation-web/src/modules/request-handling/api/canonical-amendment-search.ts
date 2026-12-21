@@ -47,10 +47,12 @@ export function projectAmendmentSearchHit(
   explain = false
 ): AmendmentSearchHit {
   validateCandidate(candidate, mode, rank)
+
   const record =
     candidate.recordType === "structured"
       ? projectStructuredAmendment(candidate.amendment, apiBaseUrl)
       : projectDocumentAmendment(candidate.document, candidate.jurisdictionId, apiBaseUrl)
+
   return {
     match: {
       explanation: explain ? explanation(candidate, mode) : null,
@@ -74,34 +76,42 @@ function validateCandidate(candidate: AmendmentSearchCandidate, mode: AmendmentS
   if (!Number.isSafeInteger(rank) || rank < 1 || !Number.isFinite(candidate.score)) {
     throw new CanonicalProjectionError("amendment search rank or score is invalid")
   }
+
   if (
     candidate.matchedFields.length === 0 ||
     new Set(candidate.matchedFields).size !== candidate.matchedFields.length
   ) {
     throw new CanonicalProjectionError("amendment search matched fields must be a non-empty unique list")
   }
+
   if (candidate.matchedFields.some((field) => !isMatchedField(field))) {
     throw new CanonicalProjectionError("amendment search matched field is unsupported")
   }
+
   if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
     throw new CanonicalProjectionError("amendment search snippet must be a string or null")
   }
+
   if (candidate.rerankScore !== null) {
     throw new CanonicalProjectionError("amendment search does not rerank candidates")
   }
+
   switch (mode) {
     case "lexical":
       finite(candidate.lexicalScore, "lexical score")
       nil(candidate.semanticScore, "semantic score")
+
       return
     case "semantic":
       nil(candidate.lexicalScore, "lexical score")
       finite(candidate.semanticScore, "semantic score")
+
       return
     case "hybrid":
       if (candidate.lexicalScore === null && candidate.semanticScore === null) {
         throw new CanonicalProjectionError("hybrid amendment search candidate must have a lexical or semantic score")
       }
+
       optionalFinite(candidate.lexicalScore, "lexical score")
       optionalFinite(candidate.semanticScore, "semantic score")
   }

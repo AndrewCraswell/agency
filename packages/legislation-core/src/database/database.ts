@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import type { PgTransactionConfig } from "drizzle-orm/pg-core"
 import pg from "pg"
+
 const connectionQueues = new WeakMap<pg.Pool, ConnectionQueue>()
 
 export type DatabaseConfig = Readonly<{
@@ -30,6 +31,7 @@ export type DatabaseConnectionObservation = Readonly<{
 export function createDatabase(config: DatabaseConfig, session: DatabaseSessionOptions = {}) {
   assertStatementTimeout(session.statementTimeoutMs)
   const queue = session.waitForConnection ? new ConnectionQueue(config.maxConnections) : undefined
+
   const pool = new pg.Pool({
     connectionString: config.url,
     connectionTimeoutMillis: config.connectionTimeoutMs,
@@ -38,7 +40,10 @@ export function createDatabase(config: DatabaseConfig, session: DatabaseSessionO
     options: session.synchronousCommit === "off" ? "-c synchronous_commit=off" : undefined,
     statement_timeout: session.statementTimeoutMs
   })
-  if (queue !== undefined) connectionQueues.set(pool, queue)
+
+  if (queue !== undefined) {
+    connectionQueues.set(pool, queue)
+  }
 
   return {
     database: drizzle(pool, { schema }),
@@ -50,12 +55,14 @@ function assertStatementTimeout(value: number | undefined): void {
   if (value === undefined) {
     return
   }
+
   if (!Number.isSafeInteger(value) || value < 1_000 || value > 60_000) {
     throw new RangeError("statementTimeoutMs must be a safe integer from 1000 through 60000")
   }
 }
 
 export type LegislationDatabase = Omit<ReturnType<typeof createDatabase>["database"], "$client">
+
 type ReadOnlyTransaction = Parameters<Parameters<LegislationDatabase["transaction"]>[0]>[0]
 
 export async function withReadOnlyDatabase<Result>(
@@ -70,17 +77,22 @@ export async function withReadOnlyDatabase<Result>(
   const connectionStartedAt = performance.now()
   signal?.throwIfAborted()
   const releaseCapacity = await connectionQueues.get(pool)?.acquire(signal)
+
   if (signal?.aborted) {
     releaseCapacity?.()
     signal.throwIfAborted()
   }
+
   const connecting = pool.connect()
   let abort: (() => void) | undefined
+
   const cancelled = new Promise<never>((_resolve, reject) => {
     abort = () => reject(signal?.reason)
     signal?.addEventListener("abort", abort, { once: true })
   })
+
   let client: pg.PoolClient
+
   try {
     client = await Promise.race([connecting, cancelled])
     onConnectionAcquired?.({
@@ -96,6 +108,7 @@ export async function withReadOnlyDatabase<Result>(
       () => releaseCapacity?.()
     )
     signal?.throwIfAborted()
+
     // pg-pool exposes these acquisition timeouts without a structured error code.
     if (
       error instanceof Error &&
@@ -108,19 +121,27 @@ export async function withReadOnlyDatabase<Result>(
         details: { reason: "timeout", retryable: true }
       })
     }
+
     throw error
   } finally {
-    if (abort) signal?.removeEventListener("abort", abort)
+    if (abort) {
+      signal?.removeEventListener("abort", abort)
+    }
   }
+
   let released = false
   let discard = false
+
   const cancel = () => {
     released = true
     client.release(true)
   }
+
   signal?.addEventListener("abort", cancel, { once: true })
+
   try {
     signal?.throwIfAborted()
+
     return await drizzle(client, { schema }).transaction(
       async (transaction) => {
         await transaction.execute(
@@ -129,6 +150,7 @@ export async function withReadOnlyDatabase<Result>(
         )
         const result = await operation(transaction)
         signal?.throwIfAborted()
+
         return result
       },
       { ...transactionConfig, accessMode: "read only" }
@@ -136,11 +158,19 @@ export async function withReadOnlyDatabase<Result>(
   } catch (error) {
     discard = true
     signal?.throwIfAborted()
-    if (postgresErrorCode(error) === "57014") throw normalizeLegislationError(error)
+
+    if (postgresErrorCode(error) === "57014") {
+      throw normalizeLegislationError(error)
+    }
+
     throw error
   } finally {
     signal?.removeEventListener("abort", cancel)
-    if (!released) client.release(discard)
+
+    if (!released) {
+      client.release(discard)
+    }
+
     releaseCapacity?.()
   }
 }
@@ -148,6 +178,7 @@ export async function withReadOnlyDatabase<Result>(
 export function databasePoolSnapshot(pool: pg.Pool) {
   const maximum = pool.options.max
   const active = Math.max(pool.totalCount - pool.idleCount, 0)
+
   return {
     active,
     idle: pool.idleCount,

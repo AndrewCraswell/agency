@@ -36,7 +36,7 @@ function searchResponse(groups?: unknown[]): Response {
     links: { next: null, self: "/api/search" },
     meta: {
       correlationId,
-      ...(groups === undefined ? {} : { groups }),
+      ...(groups !== undefined && { groups }),
       isReranked: false,
       limit: 20,
       mode: "lexical",
@@ -75,6 +75,7 @@ describe("LegislationApiClient", () => {
         409
       )
     )
+
     await expect(
       client(fetch).listLegalProvisions(
         "00000000-0000-4000-8000-000000000001",
@@ -135,10 +136,13 @@ describe("LegislationApiClient", () => {
         meta: { correlationId, requested: 1, returned: 1, warnings: [] }
       })
     ]
+
     const fetch = vi.fn<FetchLike>()
+
     for (const response of invalid) {
       fetch.mockResolvedValueOnce(response)
     }
+
     const api = client(fetch)
 
     await expect(api.getBill("bill:ca:2025:ab:1", undefined, { correlationId })).rejects.toBeInstanceOf(
@@ -159,11 +163,13 @@ describe("LegislationApiClient", () => {
       links: { self: "/api/bills/batch" },
       meta: { correlationId, requested: 2, returned: 2, warnings: [] }
     })
+
     const impossibleCount = jsonResponse({
       data: [{ id: "bill:ca:2025:ab:1" }, { id: "bill:ca:2025:ab:2" }],
       links: { self: "/api/bills/batch" },
       meta: { correlationId, requested: 1, returned: 2, warnings: [] }
     })
+
     const fetch = vi.fn<FetchLike>().mockResolvedValueOnce(mismatchedLength).mockResolvedValueOnce(impossibleCount)
     const api = client(fetch)
 
@@ -190,11 +196,13 @@ describe("LegislationApiClient", () => {
         warnings: []
       }
     })
+
     const diff = jsonResponse({
       data: { id: "diff:1" },
       links: { self: "/api/document-diffs" },
       meta: { correlationId, warnings: [] }
     })
+
     const fetch = vi.fn<FetchLike>().mockResolvedValueOnce(search).mockResolvedValueOnce(diff)
     const api = client(fetch)
 
@@ -252,6 +260,7 @@ describe("LegislationApiClient", () => {
       .mockResolvedValueOnce(batchResponse())
       .mockResolvedValueOnce(resourceResponse())
       .mockResolvedValueOnce(resourceResponse())
+
     const api = client(fetch)
 
     await api.searchAll({ query: "housing" }, { correlationId })
@@ -279,6 +288,7 @@ describe("LegislationApiClient", () => {
       .mockResolvedValueOnce(resourceResponse())
       .mockResolvedValueOnce(resourceResponse())
       .mockResolvedValueOnce(resourceResponse())
+
     const api = client(fetch)
     const mutation = { correlationId, idempotencyKey: "mutation-key" }
     const revisioned = { ...mutation, ifMatch: '"revision:1"' }
@@ -348,6 +358,7 @@ describe("LegislationApiClient", () => {
 
   it("rejects malformed error bodies and mismatched correlation IDs", async () => {
     const malformedError = vi.fn<FetchLike>().mockResolvedValue(jsonResponse({ error: "not found" }, 404))
+
     const mismatchedCorrelation = vi.fn<FetchLike>().mockResolvedValue(
       new Response(
         JSON.stringify({

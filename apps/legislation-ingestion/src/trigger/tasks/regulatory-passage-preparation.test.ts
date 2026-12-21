@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
   trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -24,11 +25,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../ingestion/regulations/passage-preparation.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ingestion/regulations/passage-preparation.js")>()),
   runLegalPassagePreparationBatch: mocks.prepare
@@ -39,6 +42,7 @@ const payload = {
   model: "voyageai/voyage-4",
   limit: 10
 }
+
 const pending = {
   preparationId: "a".repeat(64),
   state: "pending" as const,
@@ -47,6 +51,7 @@ const pending = {
   blocked: 0,
   total: 25
 }
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv("DATABASE_URL", "postgresql://source/canonical")
@@ -55,6 +60,7 @@ beforeEach(() => {
   mocks.key.mockResolvedValue("global-copy-key")
   mocks.trigger.mockResolvedValue({ id: "child" })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it.each([
@@ -84,6 +90,7 @@ it("rejects search targets and non-PostgreSQL URLs, including an actual database
     vi.stubEnv("DATABASE_URL", url)
     await expect(runRegulatoryPassagePreparation(payload)).rejects.toThrow("canonical PostgreSQL")
   }
+
   expect(mocks.pool).not.toHaveBeenCalled()
   vi.stubEnv("DATABASE_URL", "postgresql://source/canonical")
   mocks.query.mockResolvedValueOnce({ rows: [{ name: "legislation_passage_search" }] })
@@ -95,6 +102,7 @@ it("rejects search targets and non-PostgreSQL URLs, including an actual database
 it("closes its bounded pool before enqueuing the same scope and tokenizer for continuation", async () => {
   mocks.trigger.mockImplementation(async () => {
     expect(mocks.end).toHaveBeenCalledOnce()
+
     return { id: "child" }
   })
   expect(await continueRegulatoryPassagePreparation(payload, "parent")).toMatchObject({ continuationRunId: "child" })
@@ -138,6 +146,7 @@ it("keeps failures retryable without starting successor work", async () => {
     mocks.prepare.mockRejectedValueOnce(new Error(reason))
     await expect(continueRegulatoryPassagePreparation(payload, "parent")).rejects.toThrow(reason)
   }
+
   expect(mocks.end).toHaveBeenCalledTimes(3)
   expect(mocks.trigger).not.toHaveBeenCalled()
 })
@@ -165,6 +174,7 @@ it("stops a fully accounted blocked scope without automatically retrying its sou
       continuationRunId: null
     })
   }
+
   expect(mocks.trigger).not.toHaveBeenCalled()
 })
 
@@ -178,9 +188,11 @@ it("refuses nonprogress and inconsistent completion receipts", async () => {
     { ...pending, state: "prepared" as const },
     { ...pending, processed: 11, complete: 11 }
   ]
+
   for (const result of invalid) {
     mocks.prepare.mockResolvedValueOnce(result)
     await expect(continueRegulatoryPassagePreparation(payload, "parent")).rejects.toThrow(/regulatory_preparation_/)
   }
+
   expect(mocks.trigger).not.toHaveBeenCalled()
 })

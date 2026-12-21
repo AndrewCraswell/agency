@@ -84,6 +84,7 @@ describe("canonical supporting material search projection", () => {
       semanticScore: 0.88,
       snippet: null
     }
+
     expect(projectSupportingMaterialSearchHit(semantic, "semantic", 1, "https://api.example.test").match).toMatchObject(
       {
         rerankScore: null,

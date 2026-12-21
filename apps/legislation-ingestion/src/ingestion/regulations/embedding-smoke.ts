@@ -18,6 +18,7 @@ const text = z
   .min(1)
   .max(MAX_EMBEDDING_INPUT_CHARACTERS)
   .refine((value) => value.trim().length > 0 && value.isWellFormed())
+
 export const regulatoryEmbeddingSmokeSchema = z.strictObject({
   records: z
     .array(z.strictObject({ id: z.string().min(1), versionId: z.string().min(1), input: text }))
@@ -61,22 +62,28 @@ export async function compareRegulatoryEmbeddingSmoke(
     ),
     "embedding_smoke_invalid_judgments"
   )
+
   const configurations: EmbeddingRoute[] = [
     regulatoryEmbeddingRouteForModel("openai/text-embedding-3-small"),
     regulatoryEmbeddingRouteForModel("voyageai/voyage-4")
   ]
+
   const qualification = []
+
   // Qualify the same complete manifest for both routes before cache writes or any provider request.
   // Batching matches execution, so aggregate token limits are checked as well as individual inputs.
   for (const route of configurations) {
     const records = []
     let tokenizerId = ""
+
     for (let offset = 0; offset < manifest.records.length; offset += 64) {
       const batch = manifest.records.slice(offset, offset + 64)
+
       const checked = await validateEmbeddingTokenBudget(
         route.model,
         batch.map((record) => record.input)
       )
+
       tokenizerId = checked.tokenizerId
       records.push(
         ...batch.map((record, index) => ({
@@ -87,10 +94,12 @@ export async function compareRegulatoryEmbeddingSmoke(
         }))
       )
     }
+
     const checkedQueries = await validateEmbeddingTokenBudget(
       route.model,
       manifest.queries.map((query) => query.input)
     )
+
     invariant(checkedQueries.tokenizerId === tokenizerId, "embedding_smoke_tokenizer_changed")
     qualification.push({
       model: route.model,
@@ -103,7 +112,9 @@ export async function compareRegulatoryEmbeddingSmoke(
       }))
     })
   }
+
   const results = []
+
   for (const route of configurations) {
     const client = new OpenRouterEmbeddingClient({
       apiKey: options.apiKey,
@@ -111,10 +122,12 @@ export async function compareRegulatoryEmbeddingSmoke(
       route,
       maximumAttempts: 1
     })
+
     const started = performance.now()
     // Shared-client validation remains in place; the single attempt keeps this diagnostic's retry cost bounded.
     const documents: { embeddings: number[][]; totalTokens: number | undefined } = { embeddings: [], totalTokens: 0 }
     let cacheHits = 0
+
     for (let offset = 0; offset < manifest.records.length; offset += 64) {
       const batch = await embedCachedRegulatoryInputs({
         client,
@@ -123,6 +136,7 @@ export async function compareRegulatoryEmbeddingSmoke(
         texts: manifest.records.slice(offset, offset + 64).map((record) => record.input),
         inputType: "document"
       })
+
       cacheHits += batch.cacheHits
       documents.embeddings.push(...batch.embeddings)
       documents.totalTokens =
@@ -130,6 +144,7 @@ export async function compareRegulatoryEmbeddingSmoke(
           ? documents.totalTokens + batch.totalTokens
           : undefined
     }
+
     const queries = await embedCachedRegulatoryInputs({
       client,
       route,
@@ -137,23 +152,30 @@ export async function compareRegulatoryEmbeddingSmoke(
       texts: manifest.queries.map((query) => query.input),
       inputType: "query"
     })
+
     cacheHits += queries.cacheHits
+
     const normalize = (vectors: number[][]) =>
       vectors.map((vector) => {
         invariant(vector.length === route.dimensions && vector.every(Number.isFinite), "embedding_smoke_invalid_vector")
         const norm = Math.hypot(...vector)
         invariant(Number.isFinite(norm) && norm > 0, "embedding_smoke_zero_vector")
+
         return vector.map((value) => value / norm)
       })
+
     const documentVectors = normalize(documents.embeddings)
     const queryVectors = normalize(queries.embeddings)
+
     const scores = manifest.queries.map((query, index) => {
       const vector = queryVectors[index]
       invariant(vector, "embedding_smoke_missing_query")
+
       const ranked = documentVectors
         .map((candidate, candidateIndex) => {
           const record = manifest.records[candidateIndex]
           invariant(record, "embedding_smoke_missing_document")
+
           return {
             id: record.id,
             versionId: record.versionId,
@@ -161,6 +183,7 @@ export async function compareRegulatoryEmbeddingSmoke(
           }
         })
         .sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
+
       return {
         queryId: query.id,
         ranked,
@@ -174,6 +197,7 @@ export async function compareRegulatoryEmbeddingSmoke(
               )
       }
     })
+
     results.push({
       model: route.model,
       dimensions: route.dimensions,
@@ -189,6 +213,7 @@ export async function compareRegulatoryEmbeddingSmoke(
       queries: scores
     })
   }
+
   return {
     manifestHash: digest(JSON.stringify(manifest)),
     qualification,

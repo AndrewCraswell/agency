@@ -62,32 +62,40 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
     markInterrupted,
     clarificationAnswers
   } = useConversationSession()
+
   const hasSession = conversationId === chat.id
   const [isReferencePickerOpen, setReferencePickerOpen] = useState(false)
   const [selectedCitation, setSelectedCitation] = useState<CitationSelection>()
   const [exportStatus, setExportStatus] = useState<string>()
   const [exportTurns, setExportTurns] = useState<ConversationExportTurn[]>([])
   const evidenceTrigger = useRef<HTMLElement | null>(null)
+
   function handleEvidence(selection: CitationSelection) {
     evidenceTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelectedCitation(selection)
   }
+
   const { messages, sendMessage, status, stop, regenerate } = useChat({ chat, throttle: 50 })
   const visibleMessages = messages.filter((message) => !isClarificationSubmission(message))
   const isRunning = status === "submitted" || status === "streaming"
   const isBusy = isRunning || isConfirmingClarification || isRestoringConversation
   const lastMessage = messages.at(-1)
+
   const messageHistory = messages
     .filter((message) => message.role === "user" && !isClarificationSubmission(message))
     .map(messageComposerDraft)
     .filter((previous) => composerDraftText(previous).trim().length > 0)
+
   const hasInterruptedResponse = interruptedMessageId !== undefined && interruptedMessageId === lastMessage?.id
+
   const lastOutcome =
     lastMessage && (lastMessage.role === "assistant" || hasInterruptedResponse)
       ? messageResponseOutcome(lastMessage)
       : undefined
+
   const hasIncompleteResponse =
     !isRunning && (lastOutcome ? responseIsIncomplete(lastOutcome) : status === "error" || hasInterruptedResponse)
+
   const outcomeNotices = {
     cancelled: "Response stopped. Any research received is still available.",
     exhausted: "Research reached its response limit. The answer may be incomplete.",
@@ -97,9 +105,11 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
     completed: "",
     clarification: ""
   }
+
   const outcomeNotice = outcomeNotices[lastOutcome?.status ?? "unknown"]
   const composer = useRef<ComposerHandle>(null)
   const isExportCommand = composerDraftText(draft).trim() === "/export"
+
   const submissionBlockedReason = composerSubmissionBlockedReason({
     draft,
     references,
@@ -113,17 +123,23 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
     if (isExportCommand) {
       if (!hasSession || chat.messages.length === 0) {
         setExportStatus("Start a conversation before exporting.")
+
         return
       }
+
       if (isRestoringConversation) {
         return
       }
+
       try {
         const afterMessageId = visibleMessages.at(-1)?.id
+
         if (!afterMessageId) {
           setExportStatus("Start a conversation before exporting.")
+
           return
         }
+
         const json = JSON.stringify(
           createConversationExport({
             conversationId: chat.id,
@@ -136,6 +152,7 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
           null,
           2
         )
+
         setExportTurns([{ id: crypto.randomUUID(), afterMessageId, json }])
         setExportStatus(undefined)
         setDraft([])
@@ -143,18 +160,26 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
         captureException(error, { tags: { operation: "conversation_export", sessionId: chat.id } })
         setExportStatus("The conversation could not be exported. Try again.")
       }
+
       composer.current?.focus()
+
       return
     }
+
     setExportStatus(undefined)
+
     if (submissionBlockedReason !== undefined) {
       diagnosticBreadcrumb("composer.submit_blocked", { reason: submissionBlockedReason, origin: "browser" })
+
       return
     }
+
     if (!hasSession) {
       diagnosticBreadcrumb("composer.submit_blocked", { reason: "session_mismatch", origin: "browser" })
+
       return
     }
+
     void sendMessage({
       text: composerDraftText(draft),
       metadata: composerMessageMetadata(draft, references)
@@ -173,6 +198,7 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
   const connectionStatus = exportStatus ?? (isAvailable ? undefined : "Research is not connected yet.")
 
   const availableReferences = new Map<string, StagedReference>()
+
   for (const message of messages) {
     for (const part of message.parts) {
       if (
@@ -184,7 +210,9 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
       ) {
         continue
       }
+
       const result = entityPageSchema.safeParse(part.output.resultSet)
+
       if (result.success) {
         for (const record of result.data.items) {
           availableReferences.set(`${record.kind}:${record.id}`, {
@@ -196,6 +224,7 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
       }
     }
   }
+
   const referenceProps = {
     references,
     onReferenceRequested: () => setReferencePickerOpen(true),
@@ -203,6 +232,7 @@ export function ChatWorkspace({ isAvailable = false, conversationId }: ChatWorks
     onRemoveReference: (recordId: string) =>
       setReferences(references.filter((reference) => reference.recordId !== recordId))
   }
+
   return (
     <AppShell isResearch className={cn(styles.layout, selectedCitation && styles.withEvidence)}>
       <Conversation aria-label="Conversation" aria-live="off" className="min-h-0" initial="instant" resize="instant">

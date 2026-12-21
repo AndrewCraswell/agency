@@ -48,6 +48,7 @@ describe("supporting material detail link preview", () => {
       null,
       sourceUrl
     ])
+
     const material: Record<string, unknown> = {
       id: materialId,
       title: "Report",
@@ -58,6 +59,7 @@ describe("supporting material detail link preview", () => {
       processingStatus: "processed",
       processingAttempts: 0
     }
+
     const sections = Array.from({ length: fixture.sectionCount }, (_, ordinal) => {
       const section: Record<string, unknown> = {
         id: `section:${ordinal}`,
@@ -67,11 +69,14 @@ describe("supporting material detail link preview", () => {
         sourceStartOffset: ordinal * 4,
         sourceEndOffset: (ordinal + 1) * 4
       }
+
       return Object.keys(getTableColumns(schema.supportingMaterialSections)).map((key) => section[key] ?? null)
     })
+
     const query = vi.spyOn(pool, "query").mockImplementation(async (...args) => {
       const statement = z.object({ text: z.string() }).parse(args[0]).text
       let rows: unknown[][]
+
       if (statement.includes('from "legislation"."supporting_material_links"')) {
         rows = linkRows
       } else if (statement.includes("count(*)")) {
@@ -87,14 +92,17 @@ describe("supporting material detail link preview", () => {
       } else {
         throw new Error(`Unexpected SQL query: ${statement}`)
       }
+
       return { rows, fields: [], command: "SELECT", rowCount: rows.length, oid: 0 }
     })
+
     try {
       const result = await new LegislationQueryService(database).getSupportingMaterial({
         id: materialId,
         limit: 1,
         cursor: fixture.cursor
       })
+
       const sectionsTruncated = fixture.sectionCount > fixture.sectionOffset + 1
       expect(result.links).toHaveLength(Math.min(fixture.linkCount, 25))
       expect(result.linksTruncated).toBe(fixture.linkCount > 25)
@@ -111,14 +119,18 @@ describe("supporting material detail link preview", () => {
         Array.from({ length: Math.min(fixture.linkCount, 25) }, (_, index) => `bill:us:119:hr:${index + 1}`).sort()
       )
       expect(result.material.linksTruncated).toBe(result.linksTruncated)
+
       for (const link of result.links) {
         expect(link).toMatchObject({ materialId, sourceUrl, billIdentifier: expect.any(String) })
       }
+
       expect(query).toHaveBeenCalledTimes(4)
+
       const calls = query.mock.calls.map(([statement, parameters]) => ({
         statement: z.object({ text: z.string() }).parse(statement).text,
         parameters
       }))
+
       expect(
         calls.find((call) => call.statement.includes('from "legislation"."supporting_material_links"'))?.parameters
       ).toEqual([materialId, 26])

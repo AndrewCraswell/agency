@@ -22,6 +22,7 @@ describe("reviewed historical first observations", () => {
           members: [{ name: identity.printedName, state: identity.state, chamber: identity.chamber }]
         }))
       )
+
       const directory: GovInfoDirectoryPackage = {
         packageId: review.packageId,
         congress: review.congress,
@@ -30,7 +31,9 @@ describe("reviewed historical first observations", () => {
         sourceUrl: new URL(`https://www.govinfo.gov/app/details/${review.packageId}`),
         textUrl: new URL(`https://www.govinfo.gov/content/pkg/${review.packageId}/text/${review.packageId}.txt`)
       }
+
       const identities = [...new Map(review.identities.map((identity) => [identity.personId, identity])).values()]
+
       const catalog: GovInfoPersonCatalog = {
         people: identities.map((identity) => ({
           id: identity.personId,
@@ -49,12 +52,14 @@ describe("reviewed historical first observations", () => {
           }))
         )
       }
+
       const fixtureReview = {
         ...review,
         organizations: records.length,
         entries: records.length,
         fingerprint: createHash("sha256").update(JSON.stringify(records)).digest("hex")
       }
+
       const validated = validateGovInfoIdentityReview(fixtureReview, records, directory, catalog)
       expect(validated.size).toBe(4)
       expect(() => reviewedHistoricalAssignments(records, directory, catalog)).toThrow("re-review required")
@@ -71,6 +76,7 @@ describe("reviewed historical first observations", () => {
       const normalized = normalizeGovInfoCommitteeDirectory(records, directory, catalog, new Date())
       expect(normalized.unmatched).toEqual([])
       expect(normalized.snapshot.memberships).toHaveLength(4)
+
       for (const membership of normalized.snapshot.memberships) {
         expect(membership).toMatchObject({
           personId: identities[0]!.personId,

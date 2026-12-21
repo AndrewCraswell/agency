@@ -13,12 +13,13 @@ describe("Open States person reconciliation task", () => {
       inventoryId: "a".repeat(64),
       planPath: "openstates/scraper-plans/wa/2025-2026/wa-bills-cycle/plan.json"
     })
+
     expect(() =>
       assertCompletedPersonReconciliationCycle(payload, {
         inventoryId: payload.inventoryId,
         promotionComplete: true
       })
-    ).not.toThrow()
+    ).not.toThrow(Error)
     expect(() =>
       assertCompletedPersonReconciliationCycle(
         { ...payload, session: "2023-2024" },
@@ -50,7 +51,7 @@ describe("Open States person reconciliation task", () => {
         inventoryId: "not-a-digest",
         planPath: "openstates/scraper-plans/ak/34/ak-bills-cycle/plan.json"
       })
-    ).toThrow()
+    ).toThrow(Error)
     expect(() =>
       openStatesPersonReconciliationPayload.parse({
         state: "ca",
@@ -58,7 +59,7 @@ describe("Open States person reconciliation task", () => {
         inventoryId: "a".repeat(64),
         planPath: "openstates/scraper-plans/nc/2025/nc-bills-cycle/plan.json"
       })
-    ).toThrow()
+    ).toThrow(Error)
   })
 
   it("requires receipt-ledger completion for the exact frozen plan", () => {
@@ -68,6 +69,7 @@ describe("Open States person reconciliation task", () => {
       inventoryId: "a".repeat(64),
       planPath: "openstates/scraper-plans/nc/2025/nc-bills-cycle/plan.json"
     })
+
     expect(() =>
       assertCompletedPersonReconciliationCycle(payload, {
         inventoryId: payload.inventoryId,
@@ -91,7 +93,7 @@ describe("Open States person reconciliation task", () => {
         inventoryId: payload.inventoryId,
         promotionComplete: true
       })
-    ).not.toThrow()
+    ).not.toThrow(Error)
   })
 
   it("applies the deterministic null-only plan before dispatching content", async () => {

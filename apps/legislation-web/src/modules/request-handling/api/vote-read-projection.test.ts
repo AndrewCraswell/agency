@@ -46,6 +46,7 @@ function vote(): VoteRead {
 
 function activity(): PersonVotePositionRead {
   const row = vote()
+
   return {
     bill: null,
     person: null,
@@ -67,6 +68,7 @@ describe("vote read projection", () => {
   it("preserves unresolved people, absent bills, source precision and bounded position continuation", () => {
     const value = activity()
     const result = projectPersonVoteActivity(value, baseUrl)
+
     const detail = projectVoteDetailRead(
       value.vote,
       { items: [value], nextCursor: "next-position", truncated: true },

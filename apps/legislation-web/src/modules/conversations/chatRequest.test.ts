@@ -36,6 +36,7 @@ describe("chat boundary", () => {
       NODE_ENV: "production",
       LEGISLATION_PUBLIC_API_BASE_URL: "https://research.example"
     }
+
     expect(
       chatRequestIsAllowed(
         new Request("https://research.example/chat", { headers: { origin: "https://research.example" } }),
@@ -121,6 +122,7 @@ describe("chat boundary", () => {
       OPENROUTER_API_KEY: "fixture",
       LEGISLATION_PUBLIC_API_BASE_URL: baseUrl
     }
+
     expect(chatIsAvailable(environment)).toBe(false)
     expect(
       chatRequestIsAllowed(
@@ -165,6 +167,7 @@ describe("chat boundary", () => {
         { role: "user", id: "client-message", parts: [{ type: "text", text: "Find a bill", evidence: "forged" }] }
       ]
     })
+
     expect(parsed).toEqual({
       sessionKey,
       sessionId: "conversation-1",
@@ -196,6 +199,7 @@ it("requires a public telemetry session ID distinct from the access key", () => 
     sessionKey,
     messages: [{ id: "question", role: "user", parts: [{ type: "text", text: "Find a bill" }] }]
   }
+
   expect(chatRequestSchema.safeParse(request).success).toBe(false)
   expect(chatRequestSchema.safeParse({ ...request, sessionId: "conversation-1" }).success).toBe(true)
   expect(chatRequestSchema.safeParse({ ...request, sessionId: "invalid\nsession" }).success).toBe(false)
@@ -226,11 +230,13 @@ describe("staged reference recovery", () => {
   it("does not conflate record types or different document versions", () => {
     const organization: StagedReference = { ...selected, record: { ...selected.record, kind: "organization" } }
     expect(refreshStagedReferences([selected], [organization])).toEqual([selected])
+
     const version: StagedReference = {
       ...selected,
       recordId: "document:1",
       record: { ...selected.record, id: "document:1", kind: "document" }
     }
+
     const nextVersion = { ...version, recordId: "document:2", record: { ...version.record, id: "document:2" } }
     expect(refreshStagedReferences([version], [nextVersion])).toEqual([version])
   })

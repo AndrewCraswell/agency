@@ -21,20 +21,27 @@ export function createLegalSearchApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (request.method !== "POST" || url.pathname !== "/api/search/legal") {
       return false
     }
+
     response.setHeader("cache-control", "private, no-store")
+
     try {
       assertAllowedQueryParameters(url, [])
       const parsed = legalSearchRequestSchema.safeParse(await readJsonBody(request, 32768))
+
       if (!parsed.success) {
         throw new LegislationError("invalid_request", "Invalid legal search request")
       }
+
       const page = await search(parsed.data, origin)
+
       const envelope = searchPageSchema.parse(
         apiSearchPage(request, page, parsed.data.limit, { mode: parsed.data.mode, isReranked: false, models: [] })
       )
+
       // POST continuation reuses this endpoint and places nextCursor in the JSON body.
       const links = { self: url.pathname, next: page.nextCursor === undefined ? null : url.pathname }
       sendApiJson(
@@ -45,6 +52,7 @@ export function createLegalSearchApiHandler(
     } catch (error) {
       sendApiError(request, response, error)
     }
+
     return true
   }
 }

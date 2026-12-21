@@ -8,9 +8,11 @@ export type ChatModelOptions = {
 
 export function createChatModel(apiKey: string | undefined, modelId: string, options: ChatModelOptions): LanguageModel {
   const reasoning = options.reasoning
+
   const settings: OpenRouterChatSettings = {
     provider: { ...options.provider, allow_fallbacks: false, data_collection: "deny" }
   }
+
   if (reasoning !== null && reasoning !== undefined) {
     if ("effort" in reasoning && reasoning.effort === "max") {
       settings.extraBody = { reasoning }
@@ -18,5 +20,6 @@ export function createChatModel(apiKey: string | undefined, modelId: string, opt
       settings.reasoning = reasoning
     }
   }
+
   return createOpenRouter({ apiKey }).chat(modelId, settings)
 }

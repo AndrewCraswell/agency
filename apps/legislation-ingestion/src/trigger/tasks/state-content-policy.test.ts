@@ -14,12 +14,14 @@ describe("state content hosted boundaries", () => {
     expect(() => requireStateContentActivation("wa", undefined)).toThrow("not approved")
     expect(() => requireStateContentActivation("wa", "nc,ak")).toThrow("not approved")
     expect(stateContentSchedulePlan("wa:2025-2026", "wa").payload).toMatchObject({ state: "wa", session: "2025-2026" })
+
     const predecessor = {
       taskIdentifier: "openstates-content-controller",
       status: "COMPLETED",
       isCompleted: true,
       payload: { state: "wa" }
     }
+
     expect(stateContentPredecessorReady(predecessor, "wa", "2025-2026")).toBe(true)
     expect(() => stateContentPredecessorReady(predecessor, "wa", "34")).toThrow("scope mismatch")
   })
@@ -30,6 +32,7 @@ describe("state content hosted boundaries", () => {
       isCompleted: false,
       payload: { state: "nc", session: "2003E3" }
     }
+
     expect(stateContentPredecessorReady(prior, "nc", "2003e3")).toBe(false)
     expect(stateContentPredecessorReady({ ...prior, status: "COMPLETED", isCompleted: true }, "nc", "2003e3")).toBe(
       true
@@ -38,7 +41,7 @@ describe("state content hosted boundaries", () => {
       stateContentPredecessorReady({ ...prior, status: "FAILED", isCompleted: true }, "nc", "2003e3")
     ).toThrow("investigate")
     expect(() => stateContentPredecessorReady(prior, "nc", "2005")).toThrow("scope mismatch")
-    expect(() => stateContentPredecessorReady({ ...prior, taskIdentifier: "other" }, "nc", "2003e3")).toThrow()
+    expect(() => stateContentPredecessorReady({ ...prior, taskIdentifier: "other" }, "nc", "2003e3")).toThrow(Error)
   })
   it("keeps extraction repairs inside the exact approved session", () => {
     const repair = {
@@ -48,7 +51,8 @@ describe("state content hosted boundaries", () => {
       sourceSha256: "a".repeat(64),
       previousTextHash: "b".repeat(32)
     }
-    expect(() => requireStateRepairScope("nc", "2017E1", [repair])).not.toThrow()
+
+    expect(() => requireStateRepairScope("nc", "2017E1", [repair])).not.toThrow(Error)
     expect(() => requireStateRepairScope("ak", "34", [repair])).toThrow("outside")
     expect(() => requireStateRepairScope("nc", undefined, [repair])).toThrow("exact session")
     expect(() => requireStateRepairScope("nc", "2017E1", [repair, repair])).toThrow("Duplicate")
@@ -62,9 +66,11 @@ describe("state content hosted boundaries", () => {
       payload: { state: "nc", session: "2017E1", maxContinuations: 1 }
     })
     expect(stateContentSchedulePlan("ak:34", "ak").payload.session).toBe("34")
+
     for (const invalid of [undefined, "nc", "ca:2025", "ak:34:extra", "nc:../2025"]) {
       expect(() => stateContentSchedulePlan(invalid, "nc,ak")).toThrow(/Invalid/)
     }
+
     expect(() => stateContentSchedulePlan("ak:34", "nc")).toThrow("not approved")
   })
   it("throws recorded failures at the worker boundary and retains successful batch evidence", () => {
@@ -73,10 +79,13 @@ describe("state content hosted boundaries", () => {
       checkpoint: { scanRoundComplete: false, ingestionComplete: false, nextWork: { kind: "continue" } },
       counts: { updated: 2 }
     }
+
     expect(requireSuccessfulStateContentResult(result)).toBe(result)
+
     for (const status of ["failed", "partial", "running"]) {
       expect(() => requireSuccessfulStateContentResult({ ...result, status })).toThrow(/Invalid/)
     }
+
     expect(() =>
       requireSuccessfulStateContentResult({ ...result, checkpoint: { ...result.checkpoint, ingestionComplete: true } })
     ).toThrow(/Invalid/)
@@ -84,11 +93,11 @@ describe("state content hosted boundaries", () => {
   it("requires explicit activation and rejects other jurisdictions or extra payload fields", () => {
     expect(() => requireStateContentActivation("nc", undefined)).toThrow("not approved")
     expect(() => requireStateContentActivation("ak", "nc")).toThrow("not approved")
-    expect(() => requireStateContentActivation("nc", "nc,ca")).not.toThrow()
+    expect(() => requireStateContentActivation("nc", "nc,ca")).not.toThrow(Error)
     expect(() => requireStateContentActivation("nc", "ca")).toThrow("not approved")
-    expect(() => requireStateContentActivation("nc", "nc,invalid")).toThrow()
+    expect(() => requireStateContentActivation("nc", "nc,invalid")).toThrow(Error)
     expect(() => stateContentPayload.parse({ state: "ca" })).toThrow(/Invalid option/)
-    expect(() => requireStateContentActivation("ak", "nc, ak")).not.toThrow()
+    expect(() => requireStateContentActivation("ak", "nc, ak")).not.toThrow(Error)
     expect(() => stateContentPayload.parse({ state: "nc", databaseUrl: "override" })).toThrow(/Unrecognized key/)
   })
   it("uses bounded sequential children without calling a scan round ingestion complete", async () => {
@@ -99,6 +108,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: true, ingestionComplete: false, nextWork: { kind: "continue" } }
       }
     })
+
     expect(await runStateContentContinuations(2, run)).toEqual({
       reason: "continuation_budget",
       continuations: 2,
@@ -120,6 +130,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: true, ingestionComplete: false, nextWork }
       }
     })
+
     expect(await runStateContentContinuations(100, run)).toMatchObject({
       reason: nextWork.kind,
       continuations: 1,
@@ -130,6 +141,7 @@ describe("state content hosted boundaries", () => {
   })
   it("yields at a time budget instead of starting another potentially long child", async () => {
     const clock = vi.fn().mockReturnValueOnce(0).mockReturnValue(600_000)
+
     const run = vi.fn().mockResolvedValue({
       ok: true,
       output: {
@@ -137,6 +149,7 @@ describe("state content hosted boundaries", () => {
         checkpoint: { scanRoundComplete: false, ingestionComplete: false, nextWork: { kind: "continue" } }
       }
     })
+
     expect(await runStateContentContinuations(100, run, clock)).toMatchObject({
       reason: "time_budget",
       continuations: 1,

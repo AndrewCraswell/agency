@@ -38,6 +38,7 @@ describe("webhook security", () => {
     ]) {
       expect(isPublicWebhookAddress(address)).toBe(false)
     }
+
     expect(isPublicWebhookAddress("8.8.8.8")).toBe(true)
     expect(isPublicWebhookAddress("2606:4700:4700::1111")).toBe(true)
   })
@@ -65,8 +66,10 @@ describe("webhook security", () => {
 
   it("requires an explicit DNS revalidation boundary before connection retries", async () => {
     let resolutions = 0
+
     const destination = await resolvePublicWebhookUrl("https://hooks.example.test/legislation", async () => {
       resolutions += 1
+
       return [{ address: "8.8.8.8", family: 4 }]
     })
 

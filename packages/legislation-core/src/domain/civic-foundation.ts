@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 export const canonicalChamberSchema = z.enum(["lower", "upper", "unicameral", "legislature"])
+
 export const canonicalOrganizationClassificationSchema = z.enum([
   "legislature",
   "chamber",
@@ -13,6 +14,7 @@ export const canonicalOrganizationClassificationSchema = z.enum([
 
 const identifierSchema = z.string().trim().min(1).max(200)
 const canonicalOrganizationIdSchema = identifierSchema.regex(/^organization:/, "organization ID must be canonical")
+
 const sourceSchema = z
   .object({
     isOfficial: z.boolean(),
@@ -135,6 +137,7 @@ export function isOrganizationCivicFoundationComplete(
     typeof row.upstreamIds.openstatesParent === "string" &&
     row.upstreamIds.openstatesParent.trim().length > 0 &&
     row.parentOrganizationId === null
+
   return (
     hasCompleteProvenance(row) &&
     row.isActive !== null &&

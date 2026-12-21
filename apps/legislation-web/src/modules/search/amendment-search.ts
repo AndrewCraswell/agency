@@ -3,7 +3,9 @@ import type { amendments } from "@repo/legislation-core/database/schema/schema"
 import type { DocumentAmendmentSummaryRow } from "../legislation/persistence/queries/amendment-reads"
 
 export type AmendmentSearchMode = "hybrid" | "lexical" | "semantic"
+
 export type AmendmentSearchRecordType = "document" | "structured"
+
 export type AmendmentSearchMatchedField = "identifier" | "metadata" | "semantic" | "text"
 
 export interface AmendmentSearchInput {
@@ -74,11 +76,14 @@ export function decodeAmendmentSearchCursor(cursor: string | undefined, input: A
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (!isCursorPayload(value) || value.scope !== amendmentSearchScope(input)) {
       throw new Error("cursor scope mismatch")
     }
+
     return value.offset
   } catch {
     throw new Error("invalid amendment search cursor")
@@ -89,7 +94,9 @@ export function encodeAmendmentSearchCursor(offset: number, input: AmendmentSear
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new Error("amendment search cursor offset must be a non-negative safe integer")
   }
+
   const payload: CursorPayload = { offset, scope: amendmentSearchScope(input), version: 1 }
+
   return Buffer.from(JSON.stringify(payload)).toString("base64url")
 }
 
@@ -103,6 +110,7 @@ export function fuseAmendmentSearchCandidates(
   limit: number
 ): AmendmentSearchCandidate[] {
   const fused = new Map<string, { candidate: AmendmentSearchCandidate; score: number }>()
+
   for (const candidates of candidateLists) {
     candidates.forEach((candidate, index) => {
       const key = amendmentCandidateId(candidate)
@@ -111,6 +119,7 @@ export function fuseAmendmentSearchCandidates(
       fused.set(key, { candidate: mergeCandidate(previous?.candidate, candidate), score })
     })
   }
+
   return [...fused.values()]
     .sort(
       (left, right) =>
@@ -128,12 +137,14 @@ function mergeCandidate(
   if (previous === undefined) {
     return candidate
   }
+
   if (
     previous.recordType !== candidate.recordType ||
     amendmentCandidateId(previous) !== amendmentCandidateId(candidate)
   ) {
     throw new Error("Amendment search fusion cannot merge distinct candidate identities")
   }
+
   if (candidate.recordType === "structured" && previous.recordType === "structured") {
     return {
       ...candidate,
@@ -143,6 +154,7 @@ function mergeCandidate(
       snippet: candidate.snippet ?? previous.snippet
     }
   }
+
   if (candidate.recordType === "document" && previous.recordType === "document") {
     return {
       ...candidate,
@@ -152,6 +164,7 @@ function mergeCandidate(
       snippet: candidate.snippet ?? previous.snippet
     }
   }
+
   throw new Error("Amendment search fusion candidate type is unsupported")
 }
 
@@ -176,6 +189,7 @@ function amendmentSearchScope(input: AmendmentSearchInput): string {
     updatedTo: input.updatedTo?.toISOString() ?? null,
     updatedToExclusive: input.updatedToExclusive?.toISOString() ?? null
   }
+
   return createHash("sha256").update(JSON.stringify(canonical)).digest("base64url")
 }
 
@@ -187,9 +201,11 @@ function isCursorPayload(value: unknown): value is CursorPayload {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
+
   const version = ownValue(value, "version")
   const scope = ownValue(value, "scope")
   const offset = ownValue(value, "offset")
+
   return (
     version === 1 &&
     typeof scope === "string" &&

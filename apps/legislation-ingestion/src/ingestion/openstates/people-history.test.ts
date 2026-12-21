@@ -3,15 +3,18 @@ import { inventoryPeopleHistory } from "./people-history.js"
 import { northCarolinaPeopleSource } from "./people-repository.js"
 
 const role = { type: "upper", jurisdiction: northCarolinaPeopleSource.jurisdiction, district: "1" }
+
 function file(roles: unknown[]) {
   return { path: "data/nc/retired/person.yml", content: JSON.stringify({ id: "ocd-person/test", name: "Test", roles }) }
 }
+
 describe("historical people inventory", () => {
   it("includes previous terms of current legislators without flagging their open role as retired", () => {
     const current = file([
       { ...role, start_date: "2010-01-01", end_date: "2012-01-01" },
       { ...role, start_date: "2020-01-01" }
     ])
+
     current.path = "data/nc/legislature/person.yml"
     const result = inventoryPeopleHistory([current])
     expect(result.roles).toBe(2)
@@ -30,6 +33,7 @@ describe("historical people inventory", () => {
     for (const start_date of ["2025-02-29", "2024-02-30", "2024-13", "2024-00"]) {
       expect(() => inventoryPeopleHistory([file([{ ...role, start_date }])])).toThrow(/Invalid/)
     }
+
     expect(
       inventoryPeopleHistory([file([{ ...role, start_date: "2024-02-29", end_date: "2024-03-01" }])]).issues
     ).toEqual([])
@@ -41,6 +45,7 @@ describe("historical people inventory", () => {
         { ...role, start_date: "2013-01-01", end_date: "2016-01-01" }
       ])
     ])
+
     expect(result.issues[0]?.reason).toBe("overlapping_source_roles")
     expect(result.sourceRoles).toHaveLength(2)
   })
@@ -52,6 +57,7 @@ describe("historical people inventory", () => {
         { ...role, end_date: "2017-01-01" }
       ])
     ])
+
     expect(result.issues).toEqual([])
   })
   it("rejects an empty snapshot", () => {
@@ -64,6 +70,7 @@ describe("historical people inventory", () => {
         { ...role, start_date: "2015-01-01", end_date: "2016-12-31" }
       ])
     ])
+
     expect(result.roles).toBe(2)
     expect(result.missingStarts).toBe(1)
     expect(result.sourceRoles[0]?.start).toBeNull()
@@ -82,6 +89,7 @@ describe("historical people inventory", () => {
         { ...role, type: "governor" }
       ])
     ])
+
     expect(result.roles).toBe(1)
     expect(result.issues[0]?.reason).toBe("reversed_source_dates")
   })

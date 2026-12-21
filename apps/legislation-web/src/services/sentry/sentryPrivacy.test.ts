@@ -200,6 +200,7 @@ function logFixture(): Log {
 describe("allowlisted Sentry payloads", () => {
   it("keeps validated cross-vendor references in errors, spans and logs but never metric dimensions", () => {
     const privacy = createSentryPrivacy(policy)
+
     const correlation = {
       request_id: id,
       browser_request_id: id,
@@ -208,14 +209,17 @@ describe("allowlisted Sentry payloads", () => {
       langfuse_trace_id: "c".repeat(32),
       parent_request_trace_id: "d".repeat(32)
     }
+
     const event = privacy.beforeSend({
       ...errorFixture(),
       contexts: { correlation: { ...correlation, sessionKey: privateText, raw_provider_id: privateText } }
     })
+
     expect(event?.contexts?.correlation).toEqual(correlation)
     const log = logFixture()
     const projected = privacy.beforeSendLog({ ...log, attributes: { ...log.attributes, ...correlation } })
     expect(projected?.attributes).toMatchObject(correlation)
+
     const span = projectSentrySpan(
       {
         trace_id: traceId,
@@ -226,7 +230,9 @@ describe("allowlisted Sentry payloads", () => {
       },
       policy
     )
+
     expect(span?.data).toEqual(correlation)
+
     const metric = privacy.beforeSendMetric({
       name: "rostra.web_vital.cls",
       type: "distribution",
@@ -241,10 +247,13 @@ describe("allowlisted Sentry payloads", () => {
         ...correlation
       }
     })
+
     expect(metric).not.toBeNull()
+
     for (const key of Object.keys(correlation)) {
       expect(metric?.attributes).not.toHaveProperty(key)
     }
+
     expect(JSON.stringify([event, projected, span, metric])).not.toContain(privateText)
   })
   it("retains actual Turbopack chunk hashes without retaining arbitrary source paths", () => {
@@ -262,6 +271,7 @@ describe("allowlisted Sentry payloads", () => {
   })
   it("preserves only known diagnostic trace names", () => {
     const privacy = createSentryPrivacy()
+
     for (const [name, expected] of [
       ["legislative-research-conversation", "legislative-research-conversation"],
       ["research.tool", "research.tool"],
@@ -276,9 +286,11 @@ describe("allowlisted Sentry payloads", () => {
   it("rejects malformed event roots instead of fabricating error events", () => {
     const onDiagnostic = spy()
     const privacy = createSentryPrivacy({ onDiagnostic })
+
     for (const value of [null, undefined, "invalid", 1, ["invalid"]]) {
       expect(Reflect.apply(privacy.beforeSend, undefined, [value])).toBeNull()
     }
+
     expect(onDiagnostic).toHaveBeenCalledTimes(5)
   })
   it("preserves error locations and operational context, not messages, causes or SDK-private data", () => {
@@ -323,12 +335,14 @@ describe("allowlisted Sentry payloads", () => {
     expect(
       privacy.beforeSend({ type: undefined, fingerprint: ["citation_resolution", "unmatched_reference"] })?.fingerprint
     ).toEqual(["citation_resolution", "unmatched_reference"])
+
     const output = privacy.beforeSend({
       type: undefined,
       message: privateText,
       fingerprint: [privateText],
       tags: { model: "approved/model", provider: "approved" }
     })
+
     expect(output?.tags).toEqual({})
     expect(output?.message).toBe("Application error (message omitted)")
     expect(output?.fingerprint).toBeUndefined()
@@ -350,6 +364,7 @@ describe("allowlisted Sentry payloads", () => {
       },
       links: [{ trace_id: traceId, span_id: spanId, attributes: { secret: privateText } }]
     }
+
     const event: TransactionEvent = {
       type: "transaction",
       transaction: "POST /conversations/private-user-id?token=PRIVATE_RESEARCH",
@@ -359,6 +374,7 @@ describe("allowlisted Sentry payloads", () => {
       request: { data: privateText },
       measurements: { [privateText]: { value: 1, unit: "none" } }
     }
+
     const output = createSentryPrivacy(policy).beforeSendTransaction(event)
     expect(output?.transaction).toBe("/conversations/[conversationId]")
     expect(output?.spans?.[0]).toMatchObject({
@@ -390,9 +406,11 @@ describe("allowlisted Sentry payloads", () => {
     const privacy = createSentryPrivacy({ onDiagnostic })
     expect(privacy.beforeSendLog({ level: "error", message: privateText })).toBeNull()
     expect(privacy.beforeSendLog({ level: "info", message: "page.viewed", attributes: {} })).toBeNull()
+
     for (let index = 0; index < 20; index++) {
       privacy.beforeSendLog({ level: "error", message: privateText })
     }
+
     expect(onDiagnostic).toHaveBeenCalledTimes(10)
     expect(JSON.stringify(onDiagnostic.mock.calls)).not.toContain("PRIVATE_RESEARCH")
   })
@@ -400,6 +418,7 @@ describe("allowlisted Sentry payloads", () => {
   it("projects registered metrics and rejects wrong type, unit, identity and model labels", () => {
     const onDiagnostic = spy()
     const privacy = createSentryPrivacy({ ...policy, onDiagnostic })
+
     const metric = {
       name: "rostra.ai.tokens",
       type: "counter" as const,
@@ -415,6 +434,7 @@ describe("allowlisted Sentry payloads", () => {
         prompt: privateText
       }
     }
+
     const output = privacy.beforeSendMetric(metric)
     expect(output).toMatchObject({
       name: metric.name,

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { isIsoDate, isRfc3339Timestamp } from "./canonical-projection"
 
 export type SmokeCheckStatus = "blocked" | "failed" | "passed" | "skipped"
+
 export type SmokeProfile = "full" | "scoped-bills" | "vote-change" | "subscription-lifecycle" | "webhook-lifecycle"
 
 export type SmokeFixture = Readonly<{
@@ -396,6 +397,7 @@ function encoded(id: string): string {
 
 function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
   const checks = [...scopedBillChecks(fixture)]
+
   if (fixture.billId !== undefined) {
     checks.push({
       expected: "document-page",
@@ -404,6 +406,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/bills/${encoded(fixture.billId)}/documents?limit=1`
     })
   }
+
   if (fixture.documentId !== undefined) {
     checks.push({
       expected: "document-resource",
@@ -418,6 +421,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/documents/${encoded(fixture.documentId)}/sections?limit=1`
     })
   }
+
   if (fixture.materialId !== undefined) {
     checks.push({
       expected: "material-resource",
@@ -426,6 +430,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/supporting-materials/${encoded(fixture.materialId)}`
     })
   }
+
   if (fixture.documentId !== undefined && fixture.documentSectionId !== undefined) {
     checks.push({
       expected: "document-section-resource",
@@ -435,6 +440,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/documents/${encoded(fixture.documentId)}/sections/${encoded(fixture.documentSectionId)}`
     })
   }
+
   if (fixture.materialId !== undefined && fixture.materialSectionId !== undefined) {
     checks.push({
       expected: "material-section-resource",
@@ -444,6 +450,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/supporting-materials/${encoded(fixture.materialId)}/sections/${encoded(fixture.materialSectionId)}`
     })
   }
+
   if (fixture.billSearchQuery !== undefined) {
     checks.push({
       body: { limit: 1, mode: "lexical", query: fixture.billSearchQuery },
@@ -454,6 +461,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       requireNonEmptySearch: true
     })
   }
+
   if (fixture.materialSearchQuery !== undefined) {
     checks.push({
       body: { limit: 1, mode: "lexical", query: fixture.materialSearchQuery },
@@ -464,6 +472,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       requireNonEmptySearch: true
     })
   }
+
   if (fixture.subscriptionId !== undefined) {
     checks.push({
       expected: "subscription-resource",
@@ -485,6 +494,7 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/subscriptions/${encoded(fixture.subscriptionId)}/deliveries?limit=1`
     })
   }
+
   if (fixture.webhookId !== undefined) {
     checks.push({
       expected: "webhook-resource",
@@ -494,12 +504,15 @@ function fixtureChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       requiresRevisionEtag: true
     })
   }
+
   if (fixture.voteId !== undefined) {
     checks.push(...voteChecks(fixture.voteId))
   }
+
   if (fixture.changeId !== undefined) {
     checks.push(...changeChecks(fixture.changeId))
   }
+
   return checks
 }
 
@@ -547,11 +560,13 @@ function voteChangeChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
   if (fixture.voteId === undefined || fixture.changeId === undefined) {
     return []
   }
+
   return [...voteChecks(fixture.voteId), ...changeChecks(fixture.changeId)]
 }
 
 function scopedBillChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
   const checks: CheckDefinition[] = []
+
   if (fixture.jurisdictionId !== undefined) {
     checks.push({
       expected: "bill-page",
@@ -559,6 +574,7 @@ function scopedBillChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/jurisdictions/${encoded(fixture.jurisdictionId)}/bills?sort=introduced-desc&limit=1`
     })
   }
+
   if (fixture.sessionId !== undefined) {
     checks.push({
       expected: "bill-page",
@@ -566,11 +582,13 @@ function scopedBillChecks(fixture: SmokeFixture): readonly CheckDefinition[] {
       path: `/api/sessions/${encoded(fixture.sessionId)}/bills?sort=introduced-desc&limit=1`
     })
   }
+
   return checks
 }
 
 function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string>): readonly SmokeCheck[] {
   const skipped: SmokeCheck[] = []
+
   if (!present.has("list-jurisdiction-bills") && fixture.jurisdictionId === undefined) {
     skipped.push(
       skippedCheck(
@@ -579,6 +597,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (!present.has("list-session-bills") && fixture.sessionId === undefined) {
     skipped.push(
       skippedCheck(
@@ -587,6 +606,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.materialId === undefined) {
     skipped.push(
       skippedCheck(
@@ -599,6 +619,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.documentId === undefined || fixture.documentSectionId === undefined) {
     skipped.push(
       skippedCheck(
@@ -611,6 +632,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.materialId === undefined || fixture.materialSectionId === undefined) {
     skipped.push(
       skippedCheck(
@@ -623,6 +645,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.billId === undefined) {
     skipped.push(
       skippedCheck(
@@ -631,6 +654,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.documentId === undefined) {
     skipped.push(
       skippedCheck(
@@ -649,6 +673,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.subscriptionId === undefined) {
     skipped.push(
       skippedCheck(
@@ -677,6 +702,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.webhookId === undefined) {
     skipped.push(
       skippedCheck(
@@ -685,6 +711,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.voteId === undefined) {
     skipped.push(
       skippedCheck(
@@ -705,6 +732,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.changeId === undefined) {
     skipped.push(
       skippedCheck(
@@ -719,6 +747,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.billSearchQuery === undefined) {
     skipped.push(
       skippedCheck(
@@ -727,6 +756,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   if (fixture.materialSearchQuery === undefined) {
     skipped.push(
       skippedCheck(
@@ -740,6 +770,7 @@ function missingFixtureChecks(fixture: SmokeFixture, present: ReadonlySet<string
       )
     )
   }
+
   return skipped
 }
 
@@ -751,18 +782,23 @@ function responseDetail(body: unknown, secret: string | undefined): string | und
   if (typeof body !== "object" || body === null) {
     return undefined
   }
+
   const error = "error" in body ? body.error : undefined
+
   if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
     if (secret === undefined || secret === "") {
       return error.message
     }
+
     return error.message.split(secret).join("[REDACTED]")
   }
+
   return undefined
 }
 
 function expectedSelfPath(path: string): string {
   const url = new URL(path, "http://smoke.invalid")
+
   return `${url.pathname}${url.search}`
 }
 
@@ -778,8 +814,10 @@ function isAbsoluteHttpUrl(value: unknown): value is string {
   if (typeof value !== "string" || value.trim() === "") {
     return false
   }
+
   try {
     const url = new URL(value)
+
     return url.protocol === "http:" || url.protocol === "https:"
   } catch {
     return false
@@ -809,6 +847,7 @@ function hasSourceReference(value: unknown): boolean {
   ) {
     return false
   }
+
   return value.sourceUpdatedAt === null || isRfc3339(value.sourceUpdatedAt)
 }
 
@@ -816,6 +855,7 @@ function hasCanonicalRecord(value: unknown): boolean {
   if (!isRecord(value)) {
     return false
   }
+
   if (
     typeof value.id !== "string" ||
     value.id.trim() === "" ||
@@ -826,12 +866,14 @@ function hasCanonicalRecord(value: unknown): boolean {
   ) {
     return false
   }
+
   return value.sources.every(hasSourceReference)
 }
 
 function hasPageEnvelope(body: Record<string, unknown>, itemsMustBeCanonical: boolean, expectedSelf?: string): boolean {
   const links = body.links
   const meta = body.meta
+
   if (
     !isRecord(links) ||
     typeof links.self !== "string" ||
@@ -847,6 +889,7 @@ function hasPageEnvelope(body: Record<string, unknown>, itemsMustBeCanonical: bo
   ) {
     return false
   }
+
   return !itemsMustBeCanonical || body.data.every((item) => hasCanonicalRecord(item))
 }
 
@@ -854,6 +897,7 @@ function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   if (!hasCanonicalRecord(value) || !isRecord(value)) {
     return false
   }
+
   if (
     value.type !== "bill" ||
     typeof value.jurisdictionId !== "string" ||
@@ -868,9 +912,11 @@ function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   ) {
     return false
   }
+
   if (canonicalApiBaseUrl === undefined) {
     return true
   }
+
   return (
     typeof value.id === "string" &&
     value.canonicalUrl === new URL(`/api/bills/${encoded(value.id)}`, canonicalApiBaseUrl).toString()
@@ -887,6 +933,7 @@ function hasBillPageEnvelope(body: Record<string, unknown>, canonicalApiBaseUrl:
 
 export function canonicalSmokeApiBaseUrl(value: string | URL): URL {
   let url: URL
+
   try {
     url = new URL(value)
   } catch {
@@ -894,6 +941,7 @@ export function canonicalSmokeApiBaseUrl(value: string | URL): URL {
       "canonicalApiBaseUrl must be a credential-free http or https origin with a root path and no query or hash"
     )
   }
+
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     url.username !== "" ||
@@ -906,6 +954,7 @@ export function canonicalSmokeApiBaseUrl(value: string | URL): URL {
       "canonicalApiBaseUrl must be a credential-free http or https origin with a root path and no query or hash"
     )
   }
+
   return url
 }
 
@@ -925,35 +974,45 @@ function hasSearchMatch(
   ) {
     return false
   }
+
   const allowedFields =
     recordType === "bill"
       ? new Set(["abstract", "identifier", "semantic", "sponsorNames", "subjects", "title", "versionText"])
       : new Set(["sectionText", "semantic", "title"])
+
   if (value.matchedFields.some((field) => !allowedFields.has(field))) {
     return false
   }
+
   const lexical = value.lexicalScore
   const semantic = value.semanticScore
   const rerank = value.rerankScore
   const finite = (score: unknown): score is number => typeof score === "number" && Number.isFinite(score)
+
   if (recordType === "bill") {
     if (value.mode === "lexical") {
       return finite(lexical) && semantic === null && rerank === null
     }
+
     if (value.mode === "semantic") {
       return lexical === null && finite(semantic) && finite(rerank)
     }
+
     return (finite(lexical) || finite(semantic)) && finite(rerank)
   }
+
   if (rerank !== null) {
     return false
   }
+
   if (value.mode === "lexical") {
     return finite(lexical) && semantic === null
   }
+
   if (value.mode === "semantic") {
     return lexical === null && finite(semantic)
   }
+
   return finite(lexical) || finite(semantic)
 }
 
@@ -983,6 +1042,7 @@ function hasSupportingMaterialSummary(value: unknown, canonicalApiBaseUrl: URL |
   ) {
     return false
   }
+
   return (
     canonicalApiBaseUrl === undefined ||
     value.canonicalUrl ===
@@ -1005,7 +1065,9 @@ function hasVoteCounts(value: unknown): boolean {
   if (!isRecord(value)) {
     return false
   }
+
   const names = ["yes", "no", "absent", "abstain", "notVoting", "present", "proxy", "paired", "other"]
+
   return Object.keys(value).length === names.length && names.every((name) => isNonnegativeInteger(value[name]))
 }
 
@@ -1028,6 +1090,7 @@ function hasVoteSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/votes", canonicalApiBaseUrl)
 }
 
@@ -1050,11 +1113,13 @@ function hasVotePositionPerson(value: unknown, canonicalApiBaseUrl: URL | undefi
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/people", canonicalApiBaseUrl)
 }
 
 function hasVotePosition(value: unknown, voteId: string, canonicalApiBaseUrl: URL | undefined): boolean {
   const options = new Set(["yes", "no", "absent", "abstain", "not-voting", "present", "proxy", "paired", "other"])
+
   return (
     isRecord(value) &&
     hasCanonicalRecord(value) &&
@@ -1073,7 +1138,9 @@ function hasVoteDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): bo
   if (!hasVoteSummary(value, canonicalApiBaseUrl) || !isRecord(value) || !Array.isArray(value.positions)) {
     return false
   }
+
   const page = value.positionsPageInfo
+
   return (
     value.positions.every((position) => hasVotePosition(position, value.id as string, canonicalApiBaseUrl)) &&
     isRecord(page) &&
@@ -1099,6 +1166,7 @@ function hasVotePageEnvelope(
 
 function hasChangeEvent(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
   const classifications = new Set(["create", "update", "delete", "cancel", "reschedule", "relationship-change"])
+
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1121,6 +1189,7 @@ function hasChangeEvent(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/changes", canonicalApiBaseUrl)
 }
 
@@ -1149,6 +1218,7 @@ function hasSupportingMaterialDetail(value: unknown, canonicalApiBaseUrl: URL | 
   ) {
     return false
   }
+
   return true
 }
 
@@ -1161,9 +1231,11 @@ function hasCanonicalPath(
   if (!isAbsoluteHttpUrl(value)) {
     return false
   }
+
   if (canonicalApiBaseUrl === undefined) {
     return true
   }
+
   return value === new URL(`${pathPrefix}/${encoded(id)}`, canonicalApiBaseUrl).toString()
 }
 
@@ -1192,6 +1264,7 @@ function hasDocumentSummary(value: unknown, canonicalApiBaseUrl: URL | undefined
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/documents", canonicalApiBaseUrl)
 }
 
@@ -1207,6 +1280,7 @@ function hasDocumentDetail(value: unknown, canonicalApiBaseUrl: URL | undefined)
   ) {
     return false
   }
+
   return true
 }
 
@@ -1232,9 +1306,11 @@ function hasDocumentSection(value: unknown, canonicalApiBaseUrl: URL | undefined
   ) {
     return false
   }
+
   if (canonicalApiBaseUrl === undefined) {
     return true
   }
+
   return (
     value.canonicalUrl ===
     new URL(
@@ -1297,6 +1373,7 @@ function hasSubscriptionTarget(value: unknown): boolean {
   if (!isRecord(value) || (value.type !== "record" && value.type !== "query")) {
     return false
   }
+
   if (value.type === "record") {
     return (
       typeof value.recordId === "string" &&
@@ -1305,6 +1382,7 @@ function hasSubscriptionTarget(value: unknown): boolean {
       value.recordType.trim() !== ""
     )
   }
+
   return (
     (value.searchType === "all" ||
       value.searchType === "amendments" ||
@@ -1341,6 +1419,7 @@ function hasSubscription(value: unknown, canonicalApiBaseUrl: URL | undefined): 
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id, "/api/subscriptions", canonicalApiBaseUrl)
 }
 
@@ -1348,12 +1427,15 @@ function hasDeliveryPreference(value: unknown): boolean {
   if (!isRecord(value) || typeof value.isEnabled !== "boolean") {
     return false
   }
+
   if (value.channel === "in-app") {
     return value.destinationId === null
   }
+
   if (value.channel === "email") {
     return value.destinationId === null || typeof value.destinationId === "string"
   }
+
   return value.channel === "webhook" && typeof value.destinationId === "string" && value.destinationId.trim() !== ""
 }
 
@@ -1438,6 +1520,7 @@ function hasWebhook(value: unknown, canonicalApiBaseUrl: URL | undefined): boole
   ) {
     return false
   }
+
   return hasCanonicalPath(value.canonicalUrl, value.id, "/api/webhooks", canonicalApiBaseUrl)
 }
 
@@ -1462,6 +1545,7 @@ function hasSupportingMaterialSection(
   ) {
     return false
   }
+
   return (
     canonicalApiBaseUrl === undefined ||
     value.canonicalUrl ===
@@ -1476,6 +1560,7 @@ function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefi
   if (!isRecord(value) || typeof value.recordId !== "string" || value.recordId.trim() === "") {
     return false
   }
+
   if (
     !isNonnegativeInteger(value.rank) ||
     value.rank < 1 ||
@@ -1484,14 +1569,18 @@ function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefi
   ) {
     return false
   }
+
   if (!Array.isArray(value.sources) || value.sources.length === 0 || !value.sources.every(hasSourceReference)) {
     return false
   }
+
   if (value.recordType === "bill") {
     const record = value.record
+
     if (!hasSearchMatch(value.match, "bill")) {
       return false
     }
+
     return (
       isRecord(record) &&
       hasBillSummary(record, canonicalApiBaseUrl) &&
@@ -1500,17 +1589,22 @@ function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefi
       value.score === (value.match.mode === "lexical" ? value.match.lexicalScore : value.match.rerankScore)
     )
   }
+
   if (value.recordType !== "supporting-material" || !isRecord(value.record)) {
     return false
   }
+
   const material = value.record.material
+
   if (!hasSearchMatch(value.match, "supporting-material")) {
     return false
   }
+
   const scoreMatchesMode =
     value.match.mode === "hybrid" ||
     (value.match.mode === "lexical" && value.score === value.match.lexicalScore) ||
     (value.match.mode === "semantic" && value.score === value.match.semanticScore)
+
   return (
     isRecord(material) &&
     hasSupportingMaterialSummary(material, canonicalApiBaseUrl) &&
@@ -1531,6 +1625,7 @@ function hasSearchEnvelope(
   if (!hasPageEnvelope(body, false, expectedSelf)) {
     return false
   }
+
   if (
     requireNonEmptySearch &&
     (!Array.isArray(body.data) ||
@@ -1539,16 +1634,21 @@ function hasSearchEnvelope(
   ) {
     return false
   }
+
   const meta = body.meta
+
   if (!isRecord(meta)) {
     return false
   }
+
   if (meta.mode !== "lexical" && meta.mode !== "semantic" && meta.mode !== "hybrid") {
     return false
   }
+
   if (typeof meta.isReranked !== "boolean" || !Array.isArray(meta.models)) {
     return false
   }
+
   return meta.models.every((model) => {
     if (
       !isRecord(model) ||
@@ -1560,6 +1660,7 @@ function hasSearchEnvelope(
     ) {
       return false
     }
+
     return true
   })
 }
@@ -1568,6 +1669,7 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
   const data = body.data
   const links = body.links
   const meta = body.meta
+
   if (
     !isRecord(links) ||
     links.self !== expectedSelf ||
@@ -1580,26 +1682,34 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
   ) {
     return false
   }
+
   if (meta.returned !== data.length || meta.returned > meta.requested) {
     return false
   }
+
   return data.every((item) => {
     if (!isRecord(item)) {
       return false
     }
+
     const itemId = item.id ?? item.billId
+
     if (typeof itemId !== "string" || itemId.trim() === "") {
       return false
     }
+
     if (item.status === "ok") {
       if ("data" in item) {
         return hasCanonicalRecord(item.data)
       }
+
       return isRecord(item.page) && hasPageEnvelope(item.page, true)
     }
+
     if (item.status !== "error" || !isRecord(item.error)) {
       return false
     }
+
     return (
       (item.error.category === "not_found" ||
         item.error.category === "forbidden" ||
@@ -1619,6 +1729,7 @@ function hasVoteBatchEnvelope(
   if (!hasBatchEnvelope(body, expectedSelf) || !Array.isArray(body.data)) {
     return false
   }
+
   return body.data.every(
     (item) =>
       isRecord(item) &&
@@ -1647,6 +1758,7 @@ function hasErrorEnvelope(body: unknown, header: string | null, category: string
   if (header === null || header.trim() === "" || !isRecord(body) || !("error" in body) || !isRecord(body.error)) {
     return false
   }
+
   return (
     typeof body.error.category === "string" &&
     SMOKE_ERROR_CATEGORIES.has(body.error.category) &&
@@ -1662,6 +1774,7 @@ function hasRevisionEtag(body: unknown, etag: string | null): boolean {
   if (!isRecord(body) || !isRecord(body.data) || typeof body.data.revision !== "string") {
     return false
   }
+
   return etag !== null && etag === body.data.revision
 }
 
@@ -1673,14 +1786,18 @@ function hasExpectedResponseIdentity(
   if (expectedId === undefined && expectedParent === undefined) {
     return true
   }
+
   if (!isRecord(body)) {
     return false
   }
+
   const values = Array.isArray(body.data) ? body.data : [body.data]
+
   return values.every((value) => {
     if (!isRecord(value)) {
       return false
     }
+
     return (
       (expectedId === undefined || value.id === expectedId) &&
       (expectedParent === undefined || value[expectedParent.field] === expectedParent.id)
@@ -1699,30 +1816,39 @@ function hasExpectedEnvelope(
   if (expected === "health") {
     return isRecord(body) && body.status === healthStatus
   }
+
   if (!isRecord(body)) {
     return false
   }
+
   if (expected === "page") {
     return hasPageEnvelope(body, true, expectedSelf)
   }
+
   if (expected === "resource") {
     return hasCanonicalRecord(body.data) && hasResourceLinks(body.links, expectedSelf)
   }
+
   if (expected === "bill-page") {
     return hasBillPageEnvelope(body, canonicalApiBaseUrl) && hasPageLinks(body.links, expectedSelf)
   }
+
   if (expected === "calculation") {
     return isRecord(body.data)
   }
+
   if (expected === "search") {
     return hasSearchEnvelope(body, requireNonEmptySearch, canonicalApiBaseUrl, expectedSelf)
   }
+
   if (expected === "material-page") {
     return hasSupportingMaterialPageEnvelope(body, canonicalApiBaseUrl) && hasPageLinks(body.links, expectedSelf)
   }
+
   if (expected === "material-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasSupportingMaterialDetail(body.data, canonicalApiBaseUrl)
   }
+
   if (expected === "material-section-resource") {
     return (
       hasResourceLinks(body.links, expectedSelf) &&
@@ -1730,24 +1856,31 @@ function hasExpectedEnvelope(
       hasSupportingMaterialSection(body.data, String(body.data.materialId ?? ""), canonicalApiBaseUrl)
     )
   }
+
   if (expected === "batch") {
     return hasBatchEnvelope(body, expectedSelf)
   }
+
   if (expected === "vote-page") {
     return hasVotePageEnvelope(body, canonicalApiBaseUrl, expectedSelf)
   }
+
   if (expected === "vote-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasVoteDetail(body.data, canonicalApiBaseUrl)
   }
+
   if (expected === "vote-batch") {
     return hasVoteBatchEnvelope(body, canonicalApiBaseUrl, expectedSelf)
   }
+
   if (expected === "change-page") {
     return hasChangePageEnvelope(body, canonicalApiBaseUrl, expectedSelf)
   }
+
   if (expected === "change-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasChangeEvent(body.data, canonicalApiBaseUrl)
   }
+
   if (expected === "document-page") {
     return (
       hasPageEnvelope(body, false, expectedSelf) &&
@@ -1755,6 +1888,7 @@ function hasExpectedEnvelope(
       body.data.every((item) => hasDocumentSummary(item, canonicalApiBaseUrl))
     )
   }
+
   if (expected === "document-section-page") {
     return (
       hasPageEnvelope(body, false, expectedSelf) &&
@@ -1762,9 +1896,11 @@ function hasExpectedEnvelope(
       body.data.every((item) => hasDocumentSection(item, canonicalApiBaseUrl))
     )
   }
+
   if (expected === "document-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasDocumentDetail(body.data, canonicalApiBaseUrl)
   }
+
   if (expected === "document-section-resource") {
     return (
       hasResourceLinks(body.links, expectedSelf) &&
@@ -1772,6 +1908,7 @@ function hasExpectedEnvelope(
       hasDocumentSection(body.data, canonicalApiBaseUrl)
     )
   }
+
   if (expected === "subscription-page") {
     return (
       hasPageEnvelope(body, false, expectedSelf) &&
@@ -1779,17 +1916,21 @@ function hasExpectedEnvelope(
       body.data.every((item) => hasSubscription(item, canonicalApiBaseUrl))
     )
   }
+
   if (expected === "subscription-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasSubscription(body.data, canonicalApiBaseUrl)
   }
+
   if (expected === "subscription-event-page") {
     return (
       hasPageEnvelope(body, false, expectedSelf) && Array.isArray(body.data) && body.data.every(hasSubscriptionEvent)
     )
   }
+
   if (expected === "delivery-page") {
     return hasPageEnvelope(body, false, expectedSelf) && Array.isArray(body.data) && body.data.every(hasDelivery)
   }
+
   if (expected === "webhook-page") {
     return (
       hasPageEnvelope(body, false, expectedSelf) &&
@@ -1797,9 +1938,11 @@ function hasExpectedEnvelope(
       body.data.every((item) => hasWebhook(item, canonicalApiBaseUrl))
     )
   }
+
   if (expected === "webhook-resource") {
     return hasResourceLinks(body.links, expectedSelf) && hasWebhook(body.data, canonicalApiBaseUrl)
   }
+
   return hasPageEnvelope(body, true)
 }
 
@@ -1815,7 +1958,9 @@ function hasApiCorrelation(body: unknown, header: string | null): boolean {
   if (header === null || header.trim() === "" || !isRecord(body)) {
     return false
   }
+
   const meta = "meta" in body ? body.meta : undefined
+
   return isRecord(meta) && meta.correlationId === header
 }
 
@@ -1829,19 +1974,25 @@ async function execute(
   canonicalApiBaseUrl: URL | undefined
 ): Promise<SmokeCheck> {
   const headers: Record<string, string> = { accept: "application/json", "x-correlation-id": `smoke-${definition.id}` }
+
   if (definition.body !== undefined) {
     headers["content-type"] = "application/json"
   }
+
   if (token !== undefined) {
     headers.authorization = `Bearer ${token}`
   }
+
   const timeoutController = new AbortController()
   const timeout = setTimeout(() => timeoutController.abort(), requestTimeoutMs)
+
   const signal = AbortSignal.any(
     callerSignal === undefined ? [timeoutController.signal] : [callerSignal, timeoutController.signal]
   )
+
   let response: Response
   let body: unknown
+
   try {
     response = await fetchImpl(new URL(definition.path, baseUrl), {
       body: definition.body === undefined ? undefined : JSON.stringify(definition.body),
@@ -1852,11 +2003,13 @@ async function execute(
     body = await parseJson(response)
   } catch {
     let detail = "request failed before a response was received"
+
     if (timeoutController.signal.aborted) {
       detail = `request timed out after ${requestTimeoutMs} ms`
     } else if (callerSignal?.aborted === true) {
       detail = "request was cancelled"
     }
+
     return {
       detail,
       id: definition.id,
@@ -1867,6 +2020,7 @@ async function execute(
   } finally {
     clearTimeout(timeout)
   }
+
   if (!response.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return {
       detail: "response did not use the documented application/json content type",
@@ -1877,6 +2031,7 @@ async function execute(
       statusCode: response.status
     }
   }
+
   if (definition.allowNotFound && response.status === 404) {
     if (!hasErrorEnvelope(body, response.headers.get("x-correlation-id"), "not_found")) {
       return {
@@ -1888,6 +2043,7 @@ async function execute(
         statusCode: response.status
       }
     }
+
     return {
       detail: "HTTP 404 (documented collection absence)",
       id: definition.id,
@@ -1897,10 +2053,12 @@ async function execute(
       statusCode: response.status
     }
   }
+
   if (definition.expected === "error") {
     if (response.status !== definition.statusCode) {
       const blockedWithoutAuth =
         definition.protected !== false && token === undefined && (response.status === 401 || response.status === 403)
+
       return {
         detail: blockedWithoutAuth
           ? "blocked: authentication is required before this error contract can be checked"
@@ -1914,6 +2072,7 @@ async function execute(
         statusCode: response.status
       }
     }
+
     if (!hasErrorEnvelope(body, response.headers.get("x-correlation-id"), definition.errorCategory)) {
       return {
         detail: "error response did not contain the documented category and matching correlation ID",
@@ -1924,6 +2083,7 @@ async function execute(
         statusCode: response.status
       }
     }
+
     if (definition.requiresAuthHeader && !response.headers.get("www-authenticate")?.includes("invalid_token")) {
       return {
         detail: "authentication error omitted the documented WWW-Authenticate invalid_token challenge",
@@ -1942,6 +2102,7 @@ async function execute(
       (token === undefined && (response.status === 401 || response.status === 403))
         ? "blocked"
         : "failed"
+
     return {
       detail: `HTTP ${response.status}${
         responseDetail(body, token) === undefined ? "" : `: ${responseDetail(body, token)}`
@@ -1977,7 +2138,9 @@ async function execute(
       statusCode: response.status
     }
   }
+
   const detail = response.status !== 200 ? `HTTP ${response.status}` : undefined
+
   return {
     detail,
     id: definition.id,
@@ -2014,22 +2177,28 @@ async function executeLifecycleRequest(
   callerSignal: AbortSignal | undefined
 ): Promise<LifecycleRequestResult> {
   const reportPath = request.reportPath ?? request.path
+
   const headers: Record<string, string> = {
     accept: "application/json",
     authorization: `Bearer ${token}`,
     "x-correlation-id": `smoke-${request.id}`,
     ...request.headers
   }
+
   if (request.body !== undefined && headers["content-type"] === undefined) {
     headers["content-type"] = "application/json"
   }
+
   const timeoutController = new AbortController()
   const timeout = setTimeout(() => timeoutController.abort(), requestTimeoutMs)
+
   const signal = AbortSignal.any(
     callerSignal === undefined ? [timeoutController.signal] : [callerSignal, timeoutController.signal]
   )
+
   let response: Response
   let body: unknown
+
   try {
     response = await fetchImpl(new URL(request.path, baseUrl), {
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -2041,11 +2210,13 @@ async function executeLifecycleRequest(
   } catch {
     clearTimeout(timeout)
     let detail = "request failed before a response was received"
+
     if (timeoutController.signal.aborted) {
       detail = `request timed out after ${requestTimeoutMs} ms`
     } else if (callerSignal?.aborted === true) {
       detail = "request was cancelled"
     }
+
     return {
       body: undefined,
       check: {
@@ -2058,17 +2229,22 @@ async function executeLifecycleRequest(
       response: undefined
     }
   }
+
   clearTimeout(timeout)
+
   const valid =
     response.status === request.expectedStatus &&
     response.headers.get("content-type")?.toLowerCase().startsWith("application/json") === true &&
     request.validate(body, response)
+
   let detail: string | undefined = "response violated the lifecycle contract"
+
   if (valid && response.status !== 200) {
     detail = `HTTP ${response.status}`
   } else if (valid) {
     detail = undefined
   }
+
   return {
     body,
     check: {
@@ -2120,6 +2296,7 @@ function subscriptionData(body: unknown): Record<string, unknown> | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
+
   return body.data
 }
 
@@ -2127,6 +2304,7 @@ function webhookData(body: unknown): Record<string, unknown> | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
+
   return body.data
 }
 
@@ -2135,6 +2313,7 @@ function webhookWithSecretData(
   canonicalApiBaseUrl: URL | undefined
 ): Readonly<{ keyId: string; secret: string; webhook: Record<string, unknown> }> | undefined {
   const data = webhookData(body)
+
   if (
     data === undefined ||
     typeof data.keyId !== "string" ||
@@ -2146,17 +2325,21 @@ function webhookWithSecretData(
   ) {
     return undefined
   }
+
   return { keyId: data.keyId, secret: data.secret, webhook: data.webhook }
 }
 
 function webhookFixtureIdentity(body: unknown): Readonly<{ id: string; revision: string }> | undefined {
   const data = webhookData(body)
+
   if (!isRecord(data?.webhook) || typeof data.webhook.id !== "string" || typeof data.webhook.revision !== "string") {
     return undefined
   }
+
   if (data.webhook.id.trim() === "" || data.webhook.revision.trim() === "") {
     return undefined
   }
+
   return { id: data.webhook.id, revision: data.webhook.revision }
 }
 
@@ -2197,7 +2380,9 @@ async function cancelLifecycleSubscription(
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   const subscription = subscriptionData(read.body)
+
   if (read.check.status !== "passed" || subscription === undefined || typeof subscription.revision !== "string") {
     return [
       read.check,
@@ -2207,10 +2392,13 @@ async function cancelLifecycleSubscription(
       )
     ]
   }
+
   if (subscription.status === "cancelled") {
     return [read.check]
   }
+
   const revision = subscription.revision
+
   const cancellation = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2222,6 +2410,7 @@ async function cancelLifecycleSubscription(
       path,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-cleanup", path, (value) =>
@@ -2234,6 +2423,7 @@ async function cancelLifecycleSubscription(
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   return [read.check, cancellation.check]
 }
 
@@ -2251,6 +2441,7 @@ async function runSubscriptionLifecycleSmoke(input: {
   const staleKey = randomUUID()
   const deleteKey = randomUUID()
   const subscriptionName = `API lifecycle smoke ${randomUUID()}`
+
   const createBody = {
     delivery: [{ channel: "in-app", destinationId: null, isEnabled: true }],
     eventTypes: ["query-match"],
@@ -2259,6 +2450,7 @@ async function runSubscriptionLifecycleSmoke(input: {
     target: { request: { mode: "lexical", query: "smoke lifecycle" }, searchType: "bills", type: "query" },
     timezone: "Etc/UTC"
   }
+
   const list = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2276,7 +2468,9 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(list.check)
+
   const created = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2289,6 +2483,7 @@ async function runSubscriptionLifecycleSmoke(input: {
       path: "/api/subscriptions",
       validate: (body, response) => {
         const data = subscriptionData(body)
+
         return (
           lifecycleResource(body, response, "smoke-subscription-lifecycle-create", "/api/subscriptions", (value) =>
             hasSubscription(value, input.canonicalApiBaseUrl)
@@ -2303,9 +2498,11 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(created.check)
   const postCreateCheckStart = checks.length
   const createdData = subscriptionData(created.body)
+
   if (createdData === undefined || typeof createdData.id !== "string" || typeof createdData.revision !== "string") {
     checks.push(
       lifecycleCheckBlocked(
@@ -2313,14 +2510,19 @@ async function runSubscriptionLifecycleSmoke(input: {
         "blocked: subscription creation did not produce a usable fixture"
       )
     )
+
     return checks
   }
+
   const id = createdData.id
   const path = `/api/subscriptions/${encoded(id)}`
+
   if (created.check.status !== "passed") {
     checks.push(...(await cancelLifecycleSubscription(input, id, path)))
+
     return checks
   }
+
   const createReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2333,6 +2535,7 @@ async function runSubscriptionLifecycleSmoke(input: {
       path: "/api/subscriptions",
       validate: (body, response) => {
         const data = subscriptionData(body)
+
         return (
           lifecycleResource(
             body,
@@ -2350,9 +2553,12 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(createReplay.check)
+
   const filteredPath =
     "/api/subscriptions?targetType=query&eventType=query-match&channel=in-app&status=active&limit=100"
+
   const filtered = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2373,7 +2579,9 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(filtered.check)
+
   const detail = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2393,7 +2601,9 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(detail.check)
+
   const patch = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2410,6 +2620,7 @@ async function runSubscriptionLifecycleSmoke(input: {
       path,
       validate: (body, response) => {
         const data = subscriptionData(body)
+
         return (
           lifecycleResource(body, response, "smoke-subscription-lifecycle-patch", path, (value) =>
             hasSubscription(value, input.canonicalApiBaseUrl)
@@ -2426,13 +2637,17 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(patch.check)
   const patchedData = subscriptionData(patch.body)
   const patchedRevision = patchedData?.revision
+
   if (patch.check.status !== "passed" || typeof patchedRevision !== "string") {
     checks.push(...(await cancelLifecycleSubscription(input, id, path)))
+
     return checks
   }
+
   const stale = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2455,10 +2670,13 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(stale.check)
+
   for (const child of ["events", "deliveries"] as const) {
     const childPath = `${path}/${child}?limit=1`
     const expected = child === "events" ? hasSubscriptionEvent : hasDelivery
+
     const childResult = await executeLifecycleRequest(
       input.baseUrl,
       input.fetchImpl,
@@ -2477,8 +2695,10 @@ async function runSubscriptionLifecycleSmoke(input: {
       input.requestTimeoutMs,
       input.callerSignal
     )
+
     checks.push(childResult.check)
   }
+
   const cancellation = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2490,6 +2710,7 @@ async function runSubscriptionLifecycleSmoke(input: {
       path,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-delete", path, (value) =>
@@ -2502,7 +2723,9 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancellation.check)
+
   const cancellationReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2514,6 +2737,7 @@ async function runSubscriptionLifecycleSmoke(input: {
       path,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-subscription-lifecycle-delete-replay", path, (value) =>
@@ -2526,7 +2750,9 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancellationReplay.check)
+
   const cancelled = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2547,10 +2773,13 @@ async function runSubscriptionLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancelled.check)
+
   if (checks.slice(postCreateCheckStart).some((check) => check.status !== "passed")) {
     checks.push(...(await cancelLifecycleSubscription(input, id, path)))
   }
+
   return checks
 }
 
@@ -2600,7 +2829,9 @@ async function cancelLifecycleWebhook(
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   const webhook = webhookData(read.body)
+
   if (
     read.check.status !== "passed" ||
     webhook === undefined ||
@@ -2615,10 +2846,13 @@ async function cancelLifecycleWebhook(
       )
     ]
   }
+
   if (webhook.status === "cancelled") {
     return [read.check]
   }
+
   const revision = webhook.revision
+
   const cancellation = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2631,6 +2865,7 @@ async function cancelLifecycleWebhook(
       reportPath: WEBHOOK_LIFECYCLE_DETAIL_PATH,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-cleanup", path, (value) =>
@@ -2643,6 +2878,7 @@ async function cancelLifecycleWebhook(
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   return [read.check, cancellation.check]
 }
 
@@ -2662,6 +2898,7 @@ async function runWebhookLifecycleSmoke(input: {
       )
     ]
   }
+
   const checks: SmokeCheck[] = []
   const targetUrl = new URL("/health", input.canonicalApiBaseUrl).toString()
   const createKey = randomUUID()
@@ -2671,6 +2908,7 @@ async function runWebhookLifecycleSmoke(input: {
   const deleteKey = randomUUID()
   const name = `API webhook lifecycle smoke ${randomUUID()}`
   const createBody = { eventTypes: ["query-match"], name, url: targetUrl }
+
   const list = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2688,7 +2926,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(list.check)
+
   const created = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2701,6 +2941,7 @@ async function runWebhookLifecycleSmoke(input: {
       path: "/api/webhooks",
       validate: (body, response) => {
         const data = webhookWithSecretData(body, input.canonicalApiBaseUrl)
+
         return (
           hasWebhookWithSecretResource(
             body,
@@ -2719,9 +2960,11 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(created.check)
   let createdData = webhookWithSecretData(created.body, input.canonicalApiBaseUrl)
   let fixtureIdentity = webhookFixtureIdentity(created.body)
+
   if (fixtureIdentity === undefined) {
     const recoveryReplay = await executeLifecycleRequest(
       input.baseUrl,
@@ -2746,10 +2989,12 @@ async function runWebhookLifecycleSmoke(input: {
       input.requestTimeoutMs,
       input.callerSignal
     )
+
     checks.push(recoveryReplay.check)
     fixtureIdentity = webhookFixtureIdentity(recoveryReplay.body)
     createdData = webhookWithSecretData(recoveryReplay.body, input.canonicalApiBaseUrl)
   }
+
   if (fixtureIdentity === undefined) {
     checks.push(
       lifecycleCheckBlocked(
@@ -2757,19 +3002,25 @@ async function runWebhookLifecycleSmoke(input: {
         "blocked: webhook creation did not produce a usable fixture"
       )
     )
+
     return checks
   }
+
   const id = fixtureIdentity.id
   const path = `/api/webhooks/${encoded(id)}`
+
   if (
     created.check.status !== "passed" ||
     createdData === undefined ||
     typeof createdData.webhook.revision !== "string"
   ) {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
+
     return checks
   }
+
   const createdRevision = createdData.webhook.revision
+
   const createReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2782,6 +3033,7 @@ async function runWebhookLifecycleSmoke(input: {
       path: "/api/webhooks",
       validate: (body, response) => {
         const data = webhookWithSecretData(body, input.canonicalApiBaseUrl)
+
         return (
           hasWebhookWithSecretResource(
             body,
@@ -2801,8 +3053,10 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(createReplay.check)
   const filteredPath = "/api/webhooks?status=pending-verification&eventType=query-match&limit=100"
+
   const filtered = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2823,7 +3077,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(filtered.check)
+
   const detail = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2844,8 +3100,10 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(detail.check)
   const updatedName = `${name} updated`
+
   const patch = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2863,6 +3121,7 @@ async function runWebhookLifecycleSmoke(input: {
       reportPath: WEBHOOK_LIFECYCLE_DETAIL_PATH,
       validate: (body, response) => {
         const data = webhookData(body)
+
         return (
           lifecycleResource(body, response, "smoke-webhook-lifecycle-patch", path, (value) =>
             hasWebhook(value, input.canonicalApiBaseUrl)
@@ -2879,13 +3138,17 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(patch.check)
   const patchedData = webhookData(patch.body)
   const patchedRevision = patchedData?.revision
+
   if (patch.check.status !== "passed" || typeof patchedRevision !== "string") {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
+
     return checks
   }
+
   const patchReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2913,7 +3176,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(patchReplay.check)
+
   const stale = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2937,8 +3202,10 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(stale.check)
   const rotatePath = `${path}/rotate-secret`
+
   const rotate = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2952,6 +3219,7 @@ async function runWebhookLifecycleSmoke(input: {
       reportPath: WEBHOOK_LIFECYCLE_ROTATE_PATH,
       validate: (body, response) => {
         const data = webhookWithSecretData(body, input.canonicalApiBaseUrl)
+
         return (
           hasWebhookWithSecretResource(
             body,
@@ -2976,13 +3244,17 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(rotate.check)
   const rotatedData = webhookWithSecretData(rotate.body, input.canonicalApiBaseUrl)
   const rotatedRevision = rotatedData?.webhook.revision
+
   if (rotate.check.status !== "passed" || rotatedData === undefined || typeof rotatedRevision !== "string") {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
+
     return checks
   }
+
   const rotateReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -2996,6 +3268,7 @@ async function runWebhookLifecycleSmoke(input: {
       reportPath: WEBHOOK_LIFECYCLE_ROTATE_PATH,
       validate: (body, response) => {
         const data = webhookWithSecretData(body, input.canonicalApiBaseUrl)
+
         return (
           hasWebhookWithSecretResource(
             body,
@@ -3015,7 +3288,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(rotateReplay.check)
+
   const postRotateDetail = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -3037,7 +3312,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(postRotateDetail.check)
+
   const cancellation = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -3050,6 +3327,7 @@ async function runWebhookLifecycleSmoke(input: {
       reportPath: WEBHOOK_LIFECYCLE_DETAIL_PATH,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-delete", path, (value) =>
@@ -3062,7 +3340,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancellation.check)
+
   const cancellationReplay = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -3075,6 +3355,7 @@ async function runWebhookLifecycleSmoke(input: {
       reportPath: WEBHOOK_LIFECYCLE_DETAIL_PATH,
       validate: (body, response) => {
         const finalRevision = response.headers.get("etag")
+
         return (
           typeof finalRevision === "string" &&
           lifecycleResource(body, response, "smoke-webhook-lifecycle-delete-replay", path, (value) =>
@@ -3087,7 +3368,9 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancellationReplay.check)
+
   const cancelled = await executeLifecycleRequest(
     input.baseUrl,
     input.fetchImpl,
@@ -3109,10 +3392,13 @@ async function runWebhookLifecycleSmoke(input: {
     input.requestTimeoutMs,
     input.callerSignal
   )
+
   checks.push(cancelled.check)
+
   if (checks.slice(1).some((check) => check.status !== "passed")) {
     checks.push(...(await cancelLifecycleWebhook(input, id, path)))
   }
+
   return checks
 }
 
@@ -3129,6 +3415,7 @@ export async function runApiSmoke(options: {
 }): Promise<SmokeReport> {
   const baseUrl = canonicalSmokeApiBaseUrl(options.baseUrl)
   const profile = options.profile ?? "full"
+
   if (
     (profile === "scoped-bills" ||
       profile === "vote-change" ||
@@ -3138,21 +3425,27 @@ export async function runApiSmoke(options: {
   ) {
     throw new TypeError(`canonicalApiBaseUrl is required for the ${profile} smoke profile`)
   }
+
   const canonicalApiBaseUrl =
     options.canonicalApiBaseUrl === undefined ? undefined : canonicalSmokeApiBaseUrl(options.canonicalApiBaseUrl)
+
   const fetchImpl = options.fetchImpl ?? fetch
   const requireAuth = options.requireAuth ?? false
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000
+
   if (!Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 60_000) {
     throw new RangeError("requestTimeoutMs must be an integer between 1 and 60000")
   }
+
   if (profile === "vote-change" && (!requireAuth || options.token === undefined)) {
     throw new Error("vote-change smoke requires authenticated mode and an explicit token")
   }
+
   if (profile === "subscription-lifecycle" || profile === "webhook-lifecycle") {
     if (!requireAuth || options.token === undefined) {
       throw new Error(`${profile} smoke requires authenticated mode and an explicit token`)
     }
+
     const checks = await (
       profile === "subscription-lifecycle" ? runSubscriptionLifecycleSmoke : runWebhookLifecycleSmoke
     )({
@@ -3163,16 +3456,19 @@ export async function runApiSmoke(options: {
       requestTimeoutMs,
       token: options.token
     })
+
     const passed = checks.filter((check) => check.status === "passed")
     const skipped = checks.filter((check) => check.status === "skipped")
     const blocked = checks.filter((check) => check.status === "blocked")
     const failed = checks.filter((check) => check.status === "failed")
     let status: SmokeReport["status"] = "passed"
+
     if (failed.length > 0) {
       status = "failed"
     } else if (blocked.length > 0) {
       status = "blocked"
     }
+
     return {
       blocked,
       checks,
@@ -3182,8 +3478,10 @@ export async function runApiSmoke(options: {
       status
     }
   }
+
   const fixtures = options.fixtures ?? {}
   let fixtureDefinitions: readonly CheckDefinition[]
+
   if (profile === "full") {
     fixtureDefinitions = fixtureChecks(fixtures)
   } else if (profile === "vote-change") {
@@ -3191,6 +3489,7 @@ export async function runApiSmoke(options: {
   } else {
     fixtureDefinitions = scopedBillChecks(fixtures)
   }
+
   const definitions =
     profile === "full"
       ? [
@@ -3201,7 +3500,9 @@ export async function runApiSmoke(options: {
           ...fixtureDefinitions
         ]
       : [...ALWAYS_CHECKS, ...fixtureDefinitions]
+
   const checks: SmokeCheck[] = []
+
   if (profile === "full") {
     checks.push(...missingFixtureChecks(fixtures, new Set(fixtureDefinitions.map((definition) => definition.id))))
   } else if (profile === "vote-change" && (fixtures.voteId === undefined || fixtures.changeId === undefined)) {
@@ -3220,6 +3521,7 @@ export async function runApiSmoke(options: {
       status: "blocked"
     })
   }
+
   for (const definition of definitions) {
     if (definition.protected !== false && requireAuth && options.token === undefined) {
       checks.push(
@@ -3231,6 +3533,7 @@ export async function runApiSmoke(options: {
       )
       continue
     }
+
     checks.push(
       await execute(
         baseUrl,
@@ -3252,6 +3555,7 @@ export async function runApiSmoke(options: {
     requiresAuthHeader: true,
     statusCode: 401
   }
+
   if (requireAuth) {
     checks.push(
       await execute(
@@ -3273,11 +3577,13 @@ export async function runApiSmoke(options: {
   const blocked = checks.filter((check) => check.status === "blocked")
   const failed = checks.filter((check) => check.status === "failed")
   let status: SmokeReport["status"] = "passed"
+
   if (failed.length > 0) {
     status = "failed"
   } else if (blocked.length > 0) {
     status = "blocked"
   }
+
   return {
     blocked,
     checks,

@@ -12,6 +12,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 type Scope = z.infer<typeof legalPassageScopeSchema>
 
 /** Atomic immutable-generation copy only. No head changes, outbox acknowledgements or public search exposure. */
@@ -28,6 +29,7 @@ export async function replicateLegalPassageGeneration(
   const scopeId = z.uuid().parse(input.scope.kind === "provision" ? input.scope.editionId : input.scope.observationId)
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const target = await targetPool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await target.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -41,6 +43,7 @@ export async function replicateLegalPassageGeneration(
     ])
     await target.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [id])
     const source = await sourcePool.connect()
+
     try {
       invariant(
         !isLegalSearchDatabaseName((await source.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -49,6 +52,7 @@ export async function replicateLegalPassageGeneration(
       await source.query("BEGIN")
       await source.query("SET LOCAL lock_timeout='5s'")
       await source.query("SET LOCAL statement_timeout='60s'")
+
       const membership =
         kind === "provision"
           ? await source.query(
@@ -62,16 +66,19 @@ export async function replicateLegalPassageGeneration(
           WHERE id=$1 AND version_id=$2 FOR SHARE`,
               [scopeId, versionId]
             )
+
       invariant(membership.rows.length === 1, "legal_search_source_unavailable")
       const rightsId = z.string().parse(membership.rows[0].rights_profile_id)
       await requireRights(source, rightsId, "displayText")
       await requireRights(source, rightsId, "localSearch")
+
       const found = await source.query(
         `SELECT id,provision_version_id,document_version_id,contract,body_hash,
         tokenizer_id,context,manifest_hash,passage_count,eligibility FROM legislation.legal_passage_generations
         WHERE id=$1 FOR SHARE`,
         [id]
       )
+
       const metadata = legalTransferGenerationSchema.parse(found.rows[0])
       invariant(
         metadata.provision_version_id === (kind === "provision" ? versionId : null) &&
@@ -80,8 +87,10 @@ export async function replicateLegalPassageGeneration(
       )
       const rows: z.infer<typeof legalTransferRowSchema>[] = []
       let bytes = 0
+
       while (true) {
         checkDeadline()
+
         const page = z.array(legalTransferRowSchema).parse(
           (
             await source.query(
@@ -91,14 +100,17 @@ export async function replicateLegalPassageGeneration(
             )
           ).rows
         )
+
         if (page.length === 0) {
           break
         }
+
         bytes += Buffer.byteLength(JSON.stringify(page))
         invariant(
           bytes <= 64 * 1024 * 1024 && rows.length + page.length <= metadata.passage_count,
           "legal_search_generation_limit"
         )
+
         for (const item of page) {
           invariant(
             item.ordinal === rows.length &&
@@ -113,16 +125,19 @@ export async function replicateLegalPassageGeneration(
           rows.push(item)
         }
       }
+
       invariant(
         rows.length === metadata.passage_count &&
           digest(JSON.stringify(rows.map((item) => item.data))) === metadata.manifest_hash,
         "legal_search_manifest_mismatch"
       )
+
       const inserted = await target.query(
         `INSERT INTO legislation.legal_search_generations(id,metadata)
         VALUES($1,$2::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id`,
         [id, JSON.stringify(metadata)]
       )
+
       if (inserted.rowCount === 0) {
         const prior = await target.query("SELECT metadata FROM legislation.legal_search_generations WHERE id=$1", [id])
         invariant(isDeepStrictEqual(prior.rows[0]?.metadata, metadata), "legal_search_generation_conflict")
@@ -139,10 +154,13 @@ export async function replicateLegalPassageGeneration(
           )
         }
       }
+
       // Verify the retained target even on replay; a prior commit alone does not establish a complete copy.
       let checked = 0
+
       while (true) {
         checkDeadline()
+
         const page = z.array(legalTransferRowSchema).parse(
           (
             await target.query(
@@ -152,12 +170,15 @@ export async function replicateLegalPassageGeneration(
             )
           ).rows
         )
+
         invariant(isDeepStrictEqual(page, rows.slice(checked, checked + 100)), "legal_search_copy_mismatch")
         checked += page.length
+
         if (page.length < 100) {
           break
         }
       }
+
       invariant(checked === rows.length, "legal_search_copy_mismatch")
       // Source rights and membership locks remain held through target commit.
       checkDeadline()
@@ -168,6 +189,7 @@ export async function replicateLegalPassageGeneration(
       )
       await target.query("COMMIT")
       await source.query("COMMIT")
+
       return { generationId: id, passages: rows.length, reused: inserted.rowCount === 0 }
     } catch (error) {
       await source.query("ROLLBACK")

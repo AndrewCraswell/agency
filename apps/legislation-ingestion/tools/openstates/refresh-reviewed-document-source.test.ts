@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   requeue: vi.fn<() => Promise<{ requeued: boolean }>>(),
   end: vi.fn<() => Promise<void>>()
 }))
+
 vi.mock("node:fs/promises", () => ({ readFile: async () => Buffer.from(mocks.evidence) }))
+
 vi.mock("commander", () => ({
   Command: class {
     requiredOption() {
@@ -28,9 +30,11 @@ vi.mock("commander", () => ({
     }
   }
 }))
+
 vi.mock("../../src/config/config.js", () => ({
   loadConfig: () => ({ database: {}, azure: { storageAccount: "test", normalizedDocumentContainer: "docs" } })
 }))
+
 vi.mock("../../src/ingestion/documents/artifact-store.js", () => ({
   artifactPath: () => "documents/reviewed.pdf",
   AzureBlobArtifactStore: class {
@@ -42,13 +46,17 @@ vi.mock("../../src/ingestion/documents/artifact-store.js", () => ({
     }
   }
 }))
+
 vi.mock("@repo/legislation-core/database/database", () => ({
   createDatabase: () => ({ database: {}, pool: { end: mocks.end } })
 }))
+
 vi.mock("../../src/ingestion/documents/download.js", () => ({ downloadDocument: mocks.download }))
+
 vi.mock("../../src/ingestion/documents/requeue-verified-extraction.js", () => ({
   requeueVerifiedExtraction: mocks.requeue
 }))
+
 vi.mock("../../src/ingestion/documents/extract.js", () => ({
   extractDocument: mocks.extract,
   DocumentExtractionError: class extends Error {
@@ -59,6 +67,7 @@ vi.mock("../../src/ingestion/documents/extract.js", () => ({
     }
   }
 }))
+
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
@@ -86,25 +95,30 @@ beforeEach(() => {
   mocks.extract.mockResolvedValue({ text: "Valid content" })
   mocks.requeue.mockResolvedValue({ requeued: true })
 })
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
 })
+
 it("defaults to validation without queue changes", async () => {
   await import("./refresh-reviewed-document-source.js")
   expect(mocks.requeue).not.toHaveBeenCalled()
 })
+
 it("rejects tampered evidence before downloading", async () => {
   mocks.digest = "0".repeat(64)
   await expect(import("./refresh-reviewed-document-source.js")).rejects.toThrow("checksum mismatch")
   expect(mocks.download).not.toHaveBeenCalled()
 })
+
 it("rejects a publisher revision that changed after review", async () => {
   mocks.apply = true
   mocks.download.mockResolvedValue({ bytes: new Uint8Array([2]), contentType: "application/pdf" })
   await expect(import("./refresh-reviewed-document-source.js")).rejects.toThrow("differ from the reviewed")
   expect(mocks.requeue).not.toHaveBeenCalled()
 })
+
 it("queues reviewed OCR content through the existing stored-version guard", async () => {
   mocks.apply = true
   const { DocumentExtractionError } = await import("../../src/ingestion/documents/extract.js")
@@ -116,6 +130,7 @@ it("queues reviewed OCR content through the existing stored-version guard", asyn
   })
   expect(mocks.end).toHaveBeenCalled()
 })
+
 it("rejects unsupported current content", async () => {
   mocks.apply = true
   const { DocumentExtractionError } = await import("../../src/ingestion/documents/extract.js")
@@ -123,12 +138,14 @@ it("rejects unsupported current content", async () => {
   await expect(import("./refresh-reviewed-document-source.js")).rejects.toThrow("Invalid source")
   expect(mocks.requeue).not.toHaveBeenCalled()
 })
+
 it("reports concurrent or active document guards as incomplete", async () => {
   mocks.apply = true
   mocks.requeue.mockResolvedValue({ requeued: false })
   await expect(import("./refresh-reviewed-document-source.js")).rejects.toThrow("Stored document changed or is active")
   expect(mocks.end).toHaveBeenCalled()
 })
+
 it("does not queue a corrupt retained replacement artifact", async () => {
   mocks.apply = true
   mocks.corruptArtifact = true

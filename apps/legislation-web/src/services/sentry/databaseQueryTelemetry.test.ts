@@ -25,6 +25,7 @@ it("records a stable query identity and bounded pool measurements", async () => 
     totalCount: 3,
     waitingCount: 1
   } as pg.Pool
+
   const observe = createDatabaseQueryObserver({ canonical: pool })
 
   await expect(

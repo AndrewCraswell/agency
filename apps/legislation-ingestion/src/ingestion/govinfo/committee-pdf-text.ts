@@ -4,14 +4,18 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
 export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise<string> {
   const task = getDocument({ data: bytes, useSystemFonts: true })
   const document = await task.promise
+
   try {
     if (document.numPages > 2000) {
       throw new Error("GovInfo directory exceeds the PDF page safety bound")
     }
+
     const pages: string[] = []
+
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber)
       const content = await page.getTextContent()
+
       const items = content.items
         // A separately positioned acute is a glyph overlay, not a text-column boundary.
         // Keep every base letter; inline/composed diacritics remain unchanged.
@@ -20,6 +24,7 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
           if (!("str" in item)) {
             throw new Error("Unexpected PDF marked content")
           }
+
           return {
             text: item.str,
             x: item.transform[4] ?? 0,
@@ -29,19 +34,24 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
           }
         })
         .sort((a, b) => (Math.abs(a.y - b.y) > 2 ? b.y - a.y : a.x - b.x))
+
       const rows: { y: number; height: number; text: string; right: number }[] = []
       const leftMargin = Math.min(...items.map((item) => item.x))
       const pageMiddle = (page.view[2] ?? 612) / 2
       const columnStarts = new Map<number, number>()
+
       for (const item of items) {
         if (item.x >= pageMiddle - 16 && item.x < pageMiddle + 48 && /^[A-Z]/.test(item.text)) {
           const position = Math.round(item.x)
           columnStarts.set(position, (columnStarts.get(position) ?? 0) + 1)
         }
       }
+
       const rightColumnStart = [...columnStarts].sort((left, right) => right[1] - left[1])[0]?.[0]
+
       for (const item of items) {
         let row = rows.at(-1)
+
         if (!row || Math.abs(row.y - item.y) > 2) {
           row = {
             y: item.y,
@@ -51,11 +61,14 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
           }
           rows.push(row)
         }
+
         const gap = item.x - row.right
         let spaces = 0
+
         if (row.text && gap > 1) {
           spaces = gap > 15 ? 4 : 1
         }
+
         if (
           /, (?:of )?[A-Za-z]/.test(row.text) &&
           /^[A-Z]/.test(item.text) &&
@@ -65,24 +78,29 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
         ) {
           spaces = 4
         }
+
         row.text += `${" ".repeat(spaces)}${item.text}`
         row.right = item.x + item.width
       }
+
       let previousY: number | undefined
       let previousHeight: number | undefined
       pages.push(
         rows
           .map((row) => {
             const distance = previousY === undefined ? 0 : previousY - row.y
+
             const isWrappedHeading =
               previousHeight !== undefined &&
               previousHeight > 9 &&
               row.height > 9 &&
               Math.abs(previousHeight - row.height) < 1 &&
               distance <= previousHeight * 1.5
+
             const blank = distance > 12 && !isWrappedHeading ? "\n" : ""
             previousY = row.y
             previousHeight = row.height
+
             return blank + row.text
           })
           .filter((line) => !/VerDate|with \$\$_JOB|LOCATORS/.test(line) && !/^\s*\d+\s*$/.test(line))
@@ -94,6 +112,7 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
       )
       page.cleanup()
     }
+
     return pages.join("\n\n")
   } finally {
     await task.destroy()

@@ -9,25 +9,31 @@ const supportedExtensions = new Set([".mjs", ".ts"])
 
 function isRunnableTool(path) {
   const name = path.slice(0, -extname(path).length)
+
   return !name.endsWith(".test") && !name.endsWith("-worker")
 }
 
 async function collectTools(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
+
   const tools = await Promise.all(
     entries.map(async (entry) => {
       const path = resolve(directory, entry.name)
+
       if (entry.isDirectory()) {
         return collectTools(path)
       }
+
       return supportedExtensions.has(extname(entry.name)) && isRunnableTool(path) ? [path] : []
     })
   )
+
   return tools.flat()
 }
 
 function toolName(path) {
   const extension = extname(path)
+
   return relative(toolsDirectory, path).slice(0, -extension.length).split(sep).join("/")
 }
 
@@ -38,6 +44,7 @@ async function discoverTools() {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return []
     }
+
     throw error
   }
 }
@@ -59,13 +66,17 @@ if (requestedTool === undefined || requestedTool === "--help" || requestedTool =
   process.exitCode = 1
 } else {
   const toolPath = toolPaths.find((candidate) => toolName(candidate) === requestedTool)
+
   if (toolPath === undefined) {
     throw new Error(`Tool disappeared during discovery: ${requestedTool}`)
   }
+
   const runtimeArguments = ["--env-file-if-exists=.env"]
+
   if (extname(toolPath) === ".ts") {
     runtimeArguments.push("--import", "tsx")
   }
+
   runtimeArguments.push(toolPath, ...toolArguments)
 
   const child = spawn(process.execPath, runtimeArguments, {
@@ -73,10 +84,12 @@ if (requestedTool === undefined || requestedTool === "--help" || requestedTool =
     env: process.env,
     stdio: "inherit"
   })
+
   child.once("exit", (code, signal) => {
     if (signal !== null) {
       process.kill(process.pid, signal)
     }
+
     process.exitCode = code ?? 1
   })
 }

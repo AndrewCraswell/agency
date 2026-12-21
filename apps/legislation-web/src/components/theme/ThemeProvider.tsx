@@ -20,6 +20,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     deserialize: parseThemeOverride,
     serialize: (value) => value ?? ""
   })
+
   const systemTheme = useColorScheme("light")
   const isMounted = useMounted()
   const resolvedTheme = override ?? systemTheme
@@ -45,5 +46,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 export function useThemePreference() {
   const context = useContext(ThemeContext)
   invariant(context, "Theme controls require ThemeProvider")
+
   return context
 }

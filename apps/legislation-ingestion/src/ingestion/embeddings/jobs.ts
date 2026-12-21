@@ -69,26 +69,33 @@ export function selectEmbeddingCandidates<Record extends ScannedEmbeddingRecord>
   const candidates: EmbeddingCandidate<Record>[] = []
   let cursor = options.afterId
   let scanned = 0
+
   for (const record of records) {
     const input = createInput(record)
     const recordInputHash = embeddingInputHash(options.route, input)
     cursor = record.id
     scanned += 1
+
     if (!needsEmbeddingRefresh(recordInputHash, record, options.route)) {
       continue
     }
+
     candidates.push({ ...record, input, inputHash: recordInputHash })
+
     if (candidates.length === options.limit) {
       break
     }
   }
+
   const complete = records.length < options.scanLimit && scanned === records.length
+
   return { candidates, complete, cursor: complete ? "" : cursor, scanned }
 }
 
 function shard(column: SQLWrapper, options: EmbeddingSelection) {
   const count = options.shardCount ?? 1
   const index = options.shardIndex ?? 0
+
   return count === 1 ? undefined : sql`((hashtextextended(${column}, 0) % ${count}) + ${count}) % ${count} = ${index}`
 }
 
@@ -112,6 +119,7 @@ export function searchableAmendmentText(amendment: {
   const prose = [amendment.purpose, amendment.description].filter(
     (value): value is string => value !== null && value.trim().length > 0
   )
+
   return limitEmbeddingInput((prose.length === 0 ? [amendment.printedIdentifier] : prose).join("\n"))
 }
 
@@ -125,16 +133,19 @@ export function legacyEmbeddingInputHash(model: string, input: string): string {
 
 export function billEmbeddingInputHash(bill: { subjects: string[]; summary: null | string; title: string }): string {
   const route = embeddingRouteFor("bill")
+
   return embeddingInputHash(route, searchableBillText(bill))
 }
 
 export function sectionEmbeddingInputHash(section: { heading: null | string; text: string }): string {
   const route = embeddingRouteFor("document-section")
+
   return embeddingInputHash(route, searchableSectionText(section))
 }
 
 export function materialSectionEmbeddingInputHash(section: { heading: null | string; text: string }): string {
   const route = embeddingRouteFor("supporting-material-section")
+
   return embeddingInputHash(route, searchableSectionText(section))
 }
 
@@ -144,6 +155,7 @@ export function amendmentEmbeddingInputHash(amendment: {
   purpose: null | string
 }): string {
   const route = embeddingRouteFor("structured-amendment")
+
   return embeddingInputHash(route, searchableAmendmentText(amendment))
 }
 
@@ -169,16 +181,19 @@ interface CommonEmbeddingOptions extends EmbeddingSelection {
 
 function selectionOptions(route: EmbeddingRoute, options: CommonEmbeddingOptions) {
   const limit = positiveBatchSize(options.limit ?? MAXIMUM_PROVIDER_BATCH_SIZE, "embedding selection batch size")
+
   const providerBatchSize = positiveBatchSize(
     options.providerBatchSize ?? Math.min(limit, MAXIMUM_PROVIDER_BATCH_SIZE),
     "embedding provider batch size",
     MAXIMUM_PROVIDER_BATCH_SIZE
   )
+
   const persistenceBatchSize = positiveBatchSize(
     options.persistenceBatchSize ?? providerBatchSize,
     "embedding persistence batch size",
     MAXIMUM_PERSISTENCE_BATCH_SIZE
   )
+
   return {
     afterId: options.afterId ?? "",
     limit,
@@ -193,6 +208,7 @@ function positiveBatchSize(value: number, name: string, maximum?: number): numbe
   if (!Number.isSafeInteger(value) || value < 1 || (maximum !== undefined && value > maximum)) {
     throw new Error(`${name} must be a positive integer${maximum === undefined ? "" : ` no greater than ${maximum}`}`)
   }
+
   return value
 }
 
@@ -229,41 +245,52 @@ export async function embedSelected<Record extends ScannedEmbeddingRecord>(
   if (selection.candidates.length === 0) {
     return resultFromSelection(selection, 0)
   }
+
   const providerBatchSize = positiveBatchSize(
     options.providerBatchSize ?? MAXIMUM_PROVIDER_BATCH_SIZE,
     "embedding provider batch size",
     MAXIMUM_PROVIDER_BATCH_SIZE
   )
+
   const persistenceBatchSize = positiveBatchSize(
     options.persistenceBatchSize ?? providerBatchSize,
     "embedding persistence batch size",
     MAXIMUM_PERSISTENCE_BATCH_SIZE
   )
+
   let pending: Array<{ candidate: EmbeddingCandidate<Record>; embedding: number[] }> = []
+
   for (let offset = 0; offset < selection.candidates.length; offset += providerBatchSize) {
     const candidates = selection.candidates.slice(offset, offset + providerBatchSize)
+
     const response = await client.embed(
       candidates.map((candidate) => candidate.input),
       "document"
     )
+
     assertCompatibleResponse(response, route, candidates.length)
     pending.push(
       ...candidates.map((candidate, index) => {
         const embedding = response.embeddings[index]
+
         if (embedding === undefined) {
           throw new Error(`Embedding response omitted ${route.product} candidate ${candidate.id}`)
         }
+
         return { candidate, embedding }
       })
     )
+
     if (pending.length >= persistenceBatchSize) {
       await persist(pending)
       pending = []
     }
   }
+
   if (pending.length > 0) {
     await persist(pending)
   }
+
   return resultFromSelection(selection, selection.candidates.length)
 }
 
@@ -284,6 +311,7 @@ export async function embedBills(
 ): Promise<EmbeddingJobResult> {
   const route = embeddingRouteFor("bill")
   const selected = selectionOptions(route, options)
+
   const records = await database
     .select({
       embedding: embeddingPresence(billEmbeddings.embedding),
@@ -312,7 +340,9 @@ export async function embedBills(
     )
     .orderBy(asc(bills.id))
     .limit(selected.scanLimit)
+
   const selection = selectEmbeddingCandidates(records, selected, searchableBillText)
+
   return embedSelected(
     client,
     route,
@@ -354,6 +384,7 @@ export async function embedDocumentSections(
 ): Promise<EmbeddingJobResult> {
   const route = embeddingRouteFor("document-section")
   const selected = selectionOptions(route, options)
+
   const records = await database
     .select({
       documentId: documentSections.documentId,
@@ -392,7 +423,9 @@ export async function embedDocumentSections(
     )
     .orderBy(asc(documentSections.id))
     .limit(selected.scanLimit)
+
   const selection = selectEmbeddingCandidates(records, selected, searchableSectionText)
+
   const persist = async (
     embeddedRecords: Array<{
       candidate: EmbeddingCandidate<(typeof records)[number]>
@@ -430,12 +463,14 @@ export async function embedDocumentSections(
         ]
       })
   }
+
   const reusableCandidates = selection.candidates.filter(
     (candidate) =>
       candidate.legacyEmbeddingAvailable &&
       candidate.legacyEmbeddingModel === route.model &&
       candidate.legacyEmbeddingInputHash?.trim() === legacyEmbeddingInputHash(route.model, candidate.input)
   )
+
   const reusableRows =
     reusableCandidates.length === 0
       ? []
@@ -451,17 +486,23 @@ export async function embedDocumentSections(
               isNotNull(documentSections.embedding)
             )
           )
+
   const reusableCandidatesById = new Map(reusableCandidates.map((candidate) => [candidate.id, candidate]))
+
   const reusable = reusableRows.flatMap(({ embedding, id }) => {
     const candidate = reusableCandidatesById.get(id)
+
     return candidate === undefined || embedding === null || embedding.length !== route.dimensions
       ? []
       : [{ candidate, embedding }]
   })
+
   if (reusable.length > 0) {
     await persistInBatches(reusable, selected.persistenceBatchSize, persist)
   }
+
   const reusableIds = new Set(reusable.map(({ candidate }) => candidate.id))
+
   const generated = await embedSelected(
     client,
     route,
@@ -469,7 +510,9 @@ export async function embedDocumentSections(
     persist,
     selected
   )
+
   const embedded = generated.embedded + reusable.length
+
   return { ...generated, embedded, skipped: selection.scanned - embedded }
 }
 
@@ -480,6 +523,7 @@ export async function embedAmendments(
 ): Promise<EmbeddingJobResult> {
   const route = embeddingRouteFor("structured-amendment")
   const selected = selectionOptions(route, options)
+
   const records = await database
     .select({
       description: amendments.description,
@@ -510,7 +554,9 @@ export async function embedAmendments(
     )
     .orderBy(asc(amendments.id))
     .limit(selected.scanLimit)
+
   const selection = selectEmbeddingCandidates(records, selected, searchableAmendmentText)
+
   return embedSelected(
     client,
     route,
@@ -552,6 +598,7 @@ export async function embedSupportingMaterialSections(
 ): Promise<EmbeddingJobResult> {
   const route = embeddingRouteFor("supporting-material-section")
   const selected = selectionOptions(route, options)
+
   const records = await database
     .select({
       embedding: embeddingPresence(supportingMaterialSectionEmbeddings.embedding),
@@ -581,7 +628,9 @@ export async function embedSupportingMaterialSections(
     )
     .orderBy(asc(supportingMaterialSections.id))
     .limit(selected.scanLimit)
+
   const selection = selectEmbeddingCandidates(records, selected, searchableSectionText)
+
   return embedSelected(
     client,
     route,

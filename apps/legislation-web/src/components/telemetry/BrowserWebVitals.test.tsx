@@ -9,9 +9,11 @@ import { BrowserWebVitals } from "./BrowserWebVitals"
 vi.mock("next/web-vitals", () => ({
   useReportWebVitals: vi.fn<typeof useReportWebVitals>()
 }))
+
 vi.mock("../../services/sentry/browserTelemetry", () => ({
   reportBrowserWebVital: vi.fn<typeof reportBrowserWebVital>()
 }))
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -23,6 +25,7 @@ it("uses one stable callback without adding UI or creating a hook per route chan
       <BrowserWebVitals />
     </StrictMode>
   )
+
   view.rerender(
     <StrictMode>
       <BrowserWebVitals />

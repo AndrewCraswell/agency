@@ -11,10 +11,13 @@ import { z } from "zod"
 
 const sourceSchema = z.enum(["ecfr", "govinfo-fr", "govinfo-cfr"])
 const jsonObjectSchema = z.record(z.string(), z.json())
+
 export const legalDiscoveryUnitSchema = acquisitionUnitSchema
   .omit({ historical: true })
   .extend({ historical: z.literal(false) })
+
 export type LegalDiscoveryUnit = z.infer<typeof legalDiscoveryUnitSchema>
+
 const checkpointSchema = z.strictObject({
   sourceId: sourceSchema,
   scopeKey: z.string().regex(/^[a-f0-9]{64}$/),
@@ -33,7 +36,9 @@ const checkpointSchema = z.strictObject({
     .nullable(),
   revision: z.int().nonnegative()
 })
+
 const attemptSchema = z.strictObject({ sourceId: sourceSchema, query: jsonObjectSchema })
+
 const pageSchema = z
   .strictObject({
     sourceId: sourceSchema,
@@ -51,17 +56,21 @@ const pageSchema = z
     if (value.windowStartedAt > value.windowEndedAt || value.overlapStartedAt > value.windowStartedAt) {
       ctx.addIssue({ code: "custom", message: "Invalid discovery window" })
     }
+
     if (new Set(value.units.map((unit) => unit.key)).size !== value.units.length) {
       ctx.addIssue({ code: "custom", message: "Duplicate discovery unit" })
     }
   })
 
 type Json = z.infer<ReturnType<typeof z.json>>
+
 function normalizedJson(value: unknown): Json {
   const parsed = z.json().parse(value)
+
   if (Array.isArray(parsed)) {
     return parsed.map(normalizedJson)
   }
+
   if (typeof parsed === "object" && parsed !== null) {
     return Object.fromEntries(
       Object.entries(parsed)
@@ -69,8 +78,10 @@ function normalizedJson(value: unknown): Json {
         .map(([key, item]) => [key, normalizedJson(item)])
     )
   }
+
   return parsed
 }
+
 function encoded(value: unknown) {
   return JSON.stringify(normalizedJson(value))
 }
@@ -83,6 +94,7 @@ export function legalDiscoveryScope(sourceId: AcquisitionUnit["sourceId"], query
   const source = sourceSchema.parse(sourceId)
   const parsed = jsonObjectSchema.parse(query)
   const queryHash = digest(encoded(parsed))
+
   return { sourceId: source, query: parsed, queryHash, scopeKey: digest(encoded([source, parsed])) }
 }
 
@@ -104,12 +116,14 @@ export const legalDiscoverySourceMetadata = {
 
 async function transaction<T>(pool: pg.Pool, operation: (client: pg.PoolClient) => Promise<T>) {
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
     const result = await operation(client)
     await client.query("COMMIT")
+
     return result
   } catch (error) {
     await client.query("ROLLBACK")
@@ -123,6 +137,7 @@ async function transaction<T>(pool: pg.Pool, operation: (client: pg.PoolClient) 
 export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: unknown) {
   const input = attemptSchema.parse(value)
   const scope = legalDiscoveryScope(input.sourceId, input.query)
+
   return transaction(pool, async (client) => {
     const [publisher, authority] = legalDiscoverySourceMetadata[scope.sourceId]
     await client.query(
@@ -131,10 +146,12 @@ export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: unknown) 
        WHERE legal_sources.publisher=$2 AND legal_sources.authority=$3`,
       [scope.sourceId, publisher, authority]
     )
+
     const source = await client.query(
       "SELECT publisher,authority FROM legislation.legal_sources WHERE id=$1 FOR SHARE",
       [scope.sourceId]
     )
+
     invariant(
       source.rows.length === 1 && source.rows[0]?.publisher === publisher && source.rows[0]?.authority === authority,
       "legal_discovery_source_identity_conflict"
@@ -144,22 +161,26 @@ export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: unknown) 
        VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING`,
       [scope.sourceId, scope.scopeKey, scope.queryHash, encoded(scope.query)]
     )
+
     const locked = await client.query(
       `SELECT ${checkpointColumns} FROM legislation.legal_discovery_checkpoints
        WHERE source_id=$1 AND scope_key=$2 FOR UPDATE`,
       [scope.sourceId, scope.scopeKey]
     )
+
     invariant(locked.rows.length === 1, "legal_discovery_checkpoint_missing")
     const checkpoint = checkpointSchema.parse(locked.rows[0])
     invariant(
       checkpoint.queryHash === scope.queryHash && encoded(checkpoint.query) === encoded(scope.query),
       "legal_discovery_scope_collision"
     )
+
     const updated = await client.query(
       `UPDATE legislation.legal_discovery_checkpoints SET last_attempt_at=clock_timestamp(),updated_at=clock_timestamp()
        WHERE source_id=$1 AND scope_key=$2 RETURNING ${checkpointColumns}`,
       [scope.sourceId, scope.scopeKey]
     )
+
     return checkpointSchema.parse(updated.rows[0])
   })
 }
@@ -168,13 +189,16 @@ export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: unknown) 
 export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
   const input = pageSchema.parse(value)
   const scope = legalDiscoveryScope(input.sourceId, input.query)
+
   const units = input.units
     .map((unit) => {
       invariant(unit.sourceId === scope.sourceId, "legal_discovery_source_mismatch")
       invariant(unit.key === unitIdentity(unit), "legal_discovery_unit_identity_mismatch")
+
       return { unit, payloadHash: legalDiscoveryPayloadHash(unit) }
     })
     .sort((left, right) => left.unit.key.localeCompare(right.unit.key))
+
   const pageId = digest(
     encoded({
       contract: "legal-discovery-page-2026-09-16",
@@ -190,18 +214,21 @@ export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
       units: units.map(({ payloadHash, unit }) => ({ key: unit.key, payloadHash }))
     })
   )
+
   return transaction(pool, async (client) => {
     const selected = await client.query(
       `SELECT ${checkpointColumns} FROM legislation.legal_discovery_checkpoints
        WHERE source_id=$1 AND scope_key=$2 FOR UPDATE`,
       [scope.sourceId, scope.scopeKey]
     )
+
     invariant(selected.rows.length === 1, "legal_discovery_checkpoint_missing")
     const checkpoint = checkpointSchema.parse(selected.rows[0])
     invariant(
       checkpoint.queryHash === scope.queryHash && encoded(checkpoint.query) === encoded(scope.query),
       "legal_discovery_scope_collision"
     )
+
     if (
       checkpoint.revision !== input.expectedRevision ||
       !isDeepStrictEqual(normalizedJson(checkpoint.committedCursor), normalizedJson(input.expectedCursor))
@@ -209,27 +236,34 @@ export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
       if (checkpoint.lastPageId === pageId) {
         return { checkpoint, newUnits: 0, pageId, registeredUnits: units.length, reused: true }
       }
+
       throw new Error("legal_discovery_checkpoint_changed")
     }
+
     let newUnits = 0
+
     for (const item of units) {
       const inserted = await client.query(
         `INSERT INTO legislation.legal_discovery_units(source_id,scope_key,unit_key,payload_hash,unit)
          VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT DO NOTHING`,
         [scope.sourceId, scope.scopeKey, item.unit.key, item.payloadHash, encoded(item.unit)]
       )
+
       newUnits += inserted.rowCount ?? 0
+
       const stored = await client.query(
         `SELECT payload_hash,unit FROM legislation.legal_discovery_units
          WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3 FOR SHARE`,
         [scope.sourceId, scope.scopeKey, item.unit.key]
       )
+
       const row = z.object({ payload_hash: z.string(), unit: legalDiscoveryUnitSchema }).parse(stored.rows[0])
       invariant(
         row.payload_hash === item.payloadHash && encoded(row.unit) === encoded(item.unit),
         "legal_discovery_unit_conflict"
       )
     }
+
     await client.query(
       `INSERT INTO legislation.legal_discovery_pages
        (id,source_id,scope_key,expected_revision,expected_cursor,next_cursor,unit_count)
@@ -244,6 +278,7 @@ export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
         units.length
       ]
     )
+
     const updated = await client.query(
       `UPDATE legislation.legal_discovery_checkpoints SET committed_cursor=$3::jsonb,
        window_started_at=$4,window_ended_at=$5,overlap_started_at=$6,source_cutoff=$7::jsonb,
@@ -261,7 +296,9 @@ export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
         input.expectedRevision
       ]
     )
+
     invariant(updated.rowCount === 1, "legal_discovery_checkpoint_lost")
+
     return {
       checkpoint: checkpointSchema.parse(updated.rows[0]),
       newUnits,

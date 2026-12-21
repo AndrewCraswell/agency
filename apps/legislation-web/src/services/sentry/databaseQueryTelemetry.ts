@@ -7,7 +7,9 @@ import type pg from "pg"
 import type { DatabasePoolName, DatabaseQueryName } from "./databaseQueryNames"
 
 export type { DatabasePoolName, DatabaseQueryName } from "./databaseQueryNames"
+
 const activeDatabaseQuerySpan = new AsyncLocalStorage<Sentry.Span>()
+
 export type DatabaseQueryObserver = <Result>(
   input: Readonly<{ name: DatabaseQueryName; pool: DatabasePoolName; revision: number }>,
   operation: () => Promise<Result>
@@ -21,10 +23,13 @@ export function createDatabaseQueryObserver(
 ): DatabaseQueryObserver {
   return async (input, operation) => {
     const pool = input.pool === "canonical" ? pools.canonical : pools.passageSearch
+
     if (pool === undefined) {
       throw new Error(`Database telemetry pool is unavailable: ${input.pool}`)
     }
+
     const before = databasePoolSnapshot(pool)
+
     return await Sentry.startSpan(
       {
         name: input.name,
@@ -43,20 +48,25 @@ export function createDatabaseQueryObserver(
       },
       async (span) => {
         const startedAt = performance.now()
+
         try {
           const result = await activeDatabaseQuerySpan.run(span, operation)
           span.setStatus({ code: 1 })
           const resultCount = databaseResultCount(result)
+
           if (resultCount !== undefined) {
             span.setAttribute("db.result_count", resultCount)
           }
+
           return result
         } catch (error) {
           span.setStatus({ code: 2, message: "database_query_failed" })
           const code = postgresErrorCode(error)
+
           if (code !== undefined) {
             span.setAttribute("db.error_code", code)
           }
+
           throw error
         } finally {
           const after = databasePoolSnapshot(pool)
@@ -79,6 +89,7 @@ export function recordDatabaseConnectionAcquired(
   observation: DatabaseConnectionObservation
 ): void {
   const span = activeDatabaseQuerySpan.getStore()
+
   if (pool === "canonical") {
     span?.setAttribute("db.connection_wait.canonical_ms", observation.durationMs)
   } else {
@@ -90,14 +101,18 @@ function databaseResultCount(result: unknown): number | undefined {
   if (Array.isArray(result)) {
     return result.length
   }
+
   if (typeof result !== "object" || result === null) {
     return undefined
   }
+
   for (const field of ["items", "events", "rows"] as const) {
     const value = Reflect.get(result, field)
+
     if (Array.isArray(value)) {
       return value.length
     }
   }
+
   return undefined
 }

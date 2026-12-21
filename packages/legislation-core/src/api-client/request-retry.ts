@@ -14,18 +14,22 @@ const transientConnectionCodes = new Set([
 
 export function isTransientRequestFailure(error: unknown): boolean {
   let current = error
+
   for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
     if (current.name === "AbortError") {
       return false
     }
+
     if (
       current.name === "TimeoutError" ||
       ("code" in current && typeof current.code === "string" && transientConnectionCodes.has(current.code))
     ) {
       return true
     }
+
     current = current.cause
   }
+
   return false
 }
 

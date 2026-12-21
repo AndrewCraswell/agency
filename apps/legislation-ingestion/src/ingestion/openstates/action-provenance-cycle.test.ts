@@ -40,6 +40,7 @@ describe("session action provenance reconciliation", () => {
       state: "ak",
       session: "34"
     })
+
     expect(selectActionProvenanceBatch(evidence, { limit: 2 })).toMatchObject({
       complete: false,
       nextAfterBillId: "bill:ak:34:hb:2",

@@ -6,6 +6,7 @@ import { importCommitteeRepository, prepareCommitteeRepositoryImport } from "./c
 import { peopleSourceProfiles } from "./people-repository.js"
 
 const now = new Date("2026-09-15T00:00:00Z")
+
 function files(state: "ak" | "nc") {
   return [
     {
@@ -31,6 +32,7 @@ function files(state: "ak" | "nc") {
     }))
   ]
 }
+
 describe("committee repository observation import", () => {
   it.each(["ak", "nc"] as const)(
     "reuses canonical normalization without inferred dates or people writes for %s",
@@ -106,6 +108,7 @@ describe("committee repository observation import", () => {
         })
       }))
     )
+
     const committee = {
       path: "data/nc/committees/current.yml",
       content: JSON.stringify({
@@ -117,6 +120,7 @@ describe("committee repository observation import", () => {
         members: [{ person_id: "ocd-person/lower-0", name: "Person lower 0", role: "member" }]
       })
     }
+
     const result = prepareCommitteeRepositoryImport([...people, committee], [], now, "nc")
     expect(result.plan.held).toEqual([])
     expect(result.plan.eligible).toHaveLength(1)

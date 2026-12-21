@@ -57,6 +57,7 @@ describe("organization collection repository", () => {
       query: "rule",
       sort: "updated-desc"
     })
+
     const input: OrganizationListInput = {
       chamber: "lower",
       classification: "committee",
@@ -68,6 +69,7 @@ describe("organization collection repository", () => {
       query: "rule",
       sort: "updated-desc"
     }
+
     const generated = buildOrganizationListQuery(database, input).toSQL().sql
 
     expect(generated).toContain('"organizations"."jurisdiction_id" =')
@@ -86,9 +88,11 @@ describe("organization collection repository", () => {
   it("delegates list reads without filtering incomplete rows in the repository", async () => {
     let received: OrganizationListInput | undefined
     const page: OrganizationPage<typeof row> = { items: [row], truncated: false }
+
     const repository = new OrganizationRepository({
       listOrganizations: async (input) => {
         received = input
+
         return page
       }
     })

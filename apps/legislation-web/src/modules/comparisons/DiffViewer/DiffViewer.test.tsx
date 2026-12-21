@@ -110,6 +110,7 @@ describe("library diff viewer", () => {
         }}
       />
     )
+
     expect(container.querySelector("script")).toBeNull()
     expect(container.querySelector("b")).toBeNull()
     expect(container.querySelector(".diff-code-edit")).toBeTruthy()

@@ -7,8 +7,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { digest } from "../legal-text/contracts"
 
 const databaseUrl = process.env.LEGISLATION_CORE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/legislation_core_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("LEGISLATION_CORE_TEST_DATABASE_URL must target a local disposable legislation_core_test database")
   }
@@ -34,6 +36,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal storage c
     const codeId = randomUUID()
     const otherCodeId = randomUUID()
     const editionId = randomUUID()
+
     try {
       await client.query("BEGIN")
       await client.query(`INSERT INTO legislation.jurisdictions(id,name,classification,country_code)
@@ -68,6 +71,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal storage c
         [editionId, codeId, identity, hash]
       )
       const parentId = randomUUID()
+
       for (const ordinal of [0, 1, 2]) {
         const provisionId = ordinal === 0 ? parentId : randomUUID()
         const versionId = randomUUID()
@@ -88,6 +92,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal storage c
           [editionId, codeId, provisionId, versionId, ordinal === 0 ? null : parentId, ordinal, String(ordinal)]
         )
       }
+
       await client.query("SAVEPOINT constraints")
       await expect(
         client.query("UPDATE legislation.legal_edition_provisions SET code_id=$1 WHERE edition_id=$2", [

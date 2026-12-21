@@ -65,11 +65,15 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
       .from(schema.webhooks)
       .where(and(eq(schema.webhooks.id, input.id), ownerScope(input.owner)))
       .limit(1)
+
     const row = rows[0]
+
     if (row === undefined) {
       return undefined
     }
+
     const activeKeyIds = await this.#activeKeyIds([row.id])
+
     return toWebhook(row, parseWebhookEventTypes(row), activeKeyIds.get(row.id) ?? [])
   }
 
@@ -77,6 +81,7 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
     const limit = pageLimit(input.limit)
     const filterFingerprint = fingerprint(input)
     const cursor = decodeCursor(input.cursor, input.owner, filterFingerprint)
+
     const rows = await this.#database
       .select()
       .from(schema.webhooks)
@@ -97,24 +102,25 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
       )
       .orderBy(desc(schema.webhooks.updatedAt), desc(schema.webhooks.id))
       .limit(limit + 1)
+
     const visibleRows = rows.slice(0, limit)
     const activeKeyIds = await this.#activeKeyIds(visibleRows.map((row) => row.id))
     const items = visibleRows.map((row) => toWebhook(row, parseWebhookEventTypes(row), activeKeyIds.get(row.id) ?? []))
     const last = visibleRows.at(-1)
     const truncated = rows.length > limit
+
     return {
       items,
-      ...(truncated && last !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: last.id,
-              owner: input.owner,
-              timestamp: last.updatedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(truncated &&
+        last !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: last.id,
+            owner: input.owner,
+            timestamp: last.updatedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated
     }
   }
@@ -123,6 +129,7 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
     if (webhookIds.length === 0) {
       return new Map()
     }
+
     const rows = await this.#database
       .select({ id: schema.webhookSigningKeys.id, webhookId: schema.webhookSigningKeys.webhookId })
       .from(schema.webhookSigningKeys)
@@ -134,12 +141,15 @@ export class PostgresWebhookReadRepository implements WebhookReadRepository {
         )
       )
       .orderBy(asc(schema.webhookSigningKeys.createdAt), asc(schema.webhookSigningKeys.id))
+
     const result = new Map<string, string[]>()
+
     for (const row of rows) {
       const ids = result.get(row.webhookId) ?? []
       ids.push(row.id)
       result.set(row.webhookId, ids)
     }
+
     return result
   }
 }
@@ -175,7 +185,9 @@ function toWebhook(
     updatedAt: row.updatedAt,
     url: row.url
   }
+
   assertWebhookReadModel(webhook)
+
   return webhook
 }
 
@@ -183,37 +195,48 @@ export function assertWebhookReadModel(webhook: Webhook): void {
   if (webhook.id.length === 0 || webhook.id.trim() !== webhook.id || [...webhook.id].length > 256) {
     throw invalidWebhook(webhook.id, "identifier")
   }
+
   if (webhook.owner.userId.length === 0 || webhook.owner.userId.trim() !== webhook.owner.userId) {
     throw invalidWebhook(webhook.id, "owner")
   }
+
   if (
     webhook.owner.organizationId !== null &&
     (webhook.owner.organizationId.length === 0 || webhook.owner.organizationId.trim() !== webhook.owner.organizationId)
   ) {
     throw invalidWebhook(webhook.id, "owner")
   }
+
   if (webhook.name.length === 0 || webhook.name.trim() !== webhook.name || [...webhook.name].length > 120) {
     throw invalidWebhook(webhook.id, "name")
   }
+
   validateWebhookUrl(webhook)
+
   if (new Set(webhook.eventTypes).size !== webhook.eventTypes.length) {
     throw invalidWebhook(webhook.id, "event types")
   }
+
   for (const eventType of webhook.eventTypes) {
     parseEventType(eventType, webhook.id)
   }
+
   if (!statuses.has(webhook.status) || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(webhook.revision)) {
     throw invalidWebhook(webhook.id, "status or revision")
   }
+
   if (!/^[A-Za-z0-9_-]{4}$/.test(webhook.secretLastFour)) {
     throw invalidWebhook(webhook.id, "secret suffix")
   }
+
   if (new Set(webhook.activeKeyIds).size !== webhook.activeKeyIds.length || webhook.activeKeyIds.some(isBlank)) {
     throw invalidWebhook(webhook.id, "active signing keys")
   }
+
   if ((webhook.status === "active" || webhook.status === "paused") && webhook.activeKeyIds.length === 0) {
     throw invalidWebhook(webhook.id, "active signing keys")
   }
+
   for (const timestamp of [
     webhook.cancelledAt,
     webhook.createdAt,
@@ -226,9 +249,11 @@ export function assertWebhookReadModel(webhook: Webhook): void {
       throw invalidWebhook(webhook.id, "timestamps")
     }
   }
+
   if (webhook.createdAt > webhook.updatedAt) {
     throw invalidWebhook(webhook.id, "timestamps")
   }
+
   if ((webhook.status === "cancelled") !== (webhook.cancelledAt !== null)) {
     throw invalidWebhook(webhook.id, "cancellation state")
   }
@@ -236,11 +261,13 @@ export function assertWebhookReadModel(webhook: Webhook): void {
 
 function validateWebhookUrl(webhook: Webhook): void {
   let url: URL
+
   try {
     url = new URL(webhook.url)
   } catch {
     throw invalidWebhook(webhook.id, "URL")
   }
+
   if (
     webhook.url.length > 2048 ||
     webhook.url.trim() !== webhook.url ||
@@ -269,6 +296,7 @@ function parseWebhookEventTypes(row: WebhookRow): readonly SubscriptionEventType
   if (!statuses.has(row.status as WebhookStatus)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Webhook ${row.id} has an invalid status.`)
   }
+
   return row.eventTypes.map((eventType) => parseEventType(eventType, row.id))
 }
 
@@ -279,6 +307,7 @@ function parseEventType(value: string, webhookId: string): SubscriptionEventType
       `Webhook ${webhookId} contains an unsupported event type.`
     )
   }
+
   return value as SubscriptionEventType
 }
 
@@ -286,6 +315,7 @@ function pageLimit(limit: number): number {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Page limit must be an integer from 1 through 100.")
   }
+
   return limit
 }
 
@@ -313,12 +343,15 @@ function decodeCursor(
   if (value === undefined) {
     return undefined
   }
+
   let parsed: unknown
+
   try {
     parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
   } catch {
     throw new SubscriptionRepositoryError("invalid_cursor", "Cursor is not valid base64url JSON.")
   }
+
   if (
     !isWebhookCursor(parsed) ||
     parsed.filterFingerprint !== filterFingerprint ||
@@ -328,6 +361,7 @@ function decodeCursor(
   ) {
     throw new SubscriptionRepositoryError("invalid_cursor", "Cursor does not match this request scope.")
   }
+
   return parsed
 }
 
@@ -335,9 +369,11 @@ function isWebhookCursor(value: unknown): value is WebhookCursor {
   if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string" || typeof value.timestamp !== "string") {
     return false
   }
+
   if (typeof value.filterFingerprint !== "string" || !isRecord(value.owner)) {
     return false
   }
+
   return (
     typeof value.owner.userId === "string" &&
     (typeof value.owner.organizationId === "string" || value.owner.organizationId === null)

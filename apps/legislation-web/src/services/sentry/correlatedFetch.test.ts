@@ -36,6 +36,7 @@ it("keeps a valid request ID stable and strips all telemetry headers for other o
   const id = crypto.randomUUID()
   await fetcher("/chat", { headers: { "x-rostra-request-id": id } })
   expect(new Headers(sender.mock.calls[0]?.[1]?.headers).get("x-rostra-request-id")).toBe(id)
+
   for (const url of ["https://model.example.test/", "//webhook.example.test/", "/\\source.example.test/"]) {
     await fetcher(url, {
       headers: {

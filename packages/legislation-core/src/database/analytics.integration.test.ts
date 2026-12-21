@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const url = process.env.LEGISLATION_ANALYTICS_TEST_DATABASE_URL
 const suite = url ? describe : describe.skip
 const pool = new pg.Pool({ connectionString: url, max: 1, connectionTimeoutMillis: 10000 })
+
 const fixtures = `with
 test_bills(id,title,session_id,jurisdiction_id) as (values
  ('bill:us:119:hr:1','First','session:us:119','jurisdiction:us'),
@@ -33,6 +34,7 @@ test_vote_positions(vote_id,source_identity,person_id,option) as (values
 async function execute(input: unknown) {
   const query = new PgDialect().sqlToQuery(compileAnalytics(input).statement)
   let text = query.sql
+
   for (const table of [
     "bills",
     "people",
@@ -46,12 +48,15 @@ async function execute(input: unknown) {
   ]) {
     text = text.replaceAll(`"legislation"."${table}"`, `"test_${table}"`)
   }
+
   const client = await pool.connect()
+
   try {
     await client.query("begin read only")
     await client.query("set local statement_timeout = '5000'")
     const result = await client.query(`${fixtures} ${text}`, query.params)
     await client.query("rollback")
+
     return result.rows
   } finally {
     await client.query("rollback")
@@ -62,6 +67,7 @@ async function execute(input: unknown) {
 beforeAll(() => {
   pg.types.setTypeParser(1700, Number)
 })
+
 afterAll(async () => {
   await pool.end()
 })
@@ -83,6 +89,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       orderBy: [{ field: "yesVotes", direction: "desc" }],
       limit: 20
     }
+
     expect(await execute(query)).toEqual([
       { "person.id": "person:one", "person.name": "One", "person.party": "A", yesVotes: 1 },
       { "person.id": "person:two", "person.name": "Two", "person.party": null, yesVotes: 0 },
@@ -124,6 +131,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       select: ["documents.classification"],
       metrics: [{ name: "total", operation: "countDistinct", field: "documents.id" }]
     }
+
     expect(await execute(query)).toEqual([
       { "documents.classification": "version", total: 1 },
       { "documents.classification": null, total: 1 }
@@ -144,6 +152,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
         { name: "bills", operation: "countDistinct", field: "id" }
       ]
     }
+
     expect(await execute(query)).toEqual([{ "documents.classification": null, documents: 0, bills: 1 }])
     expect(
       await execute({
@@ -159,6 +168,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       metrics: [{ name: "total", operation: "countDistinct", field: "meetingBills.eventId" }],
       filters: [{ field: "id", op: "eq", values: ["bill:us:119:hr:1"] }]
     })
+
     expect(rows).toEqual([{ id: "bill:us:119:hr:1", total: 1 }])
   })
   it("deduplicates independent one-to-many metrics and retains zero-child groups", async () => {
@@ -171,6 +181,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       ],
       orderBy: [{ field: "id", direction: "asc" }]
     })
+
     expect(rows).toEqual([
       { id: "bill:us:119:hr:1", amendments: 2, sponsors: 2 },
       { id: "bill:us:119:hr:2", amendments: 1, sponsors: 1 },
@@ -188,6 +199,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       ],
       orderBy: [{ field: "personId", direction: "asc" }]
     })
+
     expect(rows).toEqual([
       { personId: "person:one", votes: 2, positions: 3 },
       { personId: "person:two", votes: 1, positions: 1 },
@@ -211,6 +223,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       rates: [{ name: "percent", numerator: "matching", denominator: "total" }],
       orderBy: [{ field: "personId", direction: "asc" }]
     })
+
     expect(rows).toEqual([
       { personId: "person:one", matching: 1, total: 2, percent: 50 },
       { personId: "person:two", matching: 0, total: 1, percent: 0 },
@@ -233,6 +246,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       ],
       rates: [{ name: "percent", numerator: "matching", denominator: "total" }]
     })
+
     expect(rows).toEqual([{ matching: 0, total: 0, percent: null }])
   })
 
@@ -246,6 +260,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       limit: 1,
       offset: 1
     })
+
     expect(rows).toEqual([{ id: "bill:us:119:hr:2", total: 1 }])
   })
 
@@ -263,6 +278,7 @@ suite("analytics SQL against isolated read-only fixtures", () => {
       ],
       having: [{ field: "total", op: "gte", value: 1 }]
     }
+
     expect(await execute(query)).toEqual([{ id: "person:one", total: 1 }])
     const compiled = new PgDialect().sqlToQuery(compileAnalytics(query).statement)
     expect(compiled.sql).toContain('where "join1"."option" =')

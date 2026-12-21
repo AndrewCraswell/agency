@@ -87,6 +87,7 @@ export function buildMeetingAgendaListQuery(database: LegislationDatabase, input
   const limit = parseLimit(input.limit)
   const scope = cursorScope(input)
   const cursor = decodeCursor(input.cursor, scope)
+
   return agendaBaseQuery(database)
     .where(and(...agendaVisibility(scope.meetingId), cursorPredicate(cursor)))
     .orderBy(asc(eventAgendaItems.ordinal), asc(eventAgendaItems.id))
@@ -128,11 +129,14 @@ export async function listMeetingAgenda(
   const limit = parseLimit(input.limit)
   const rows = await buildMeetingAgendaListQuery(database, input)
   const items = rows.slice(0, limit)
+
   const relations = await agendaRelationIds(
     database,
     items.map((item) => item.agendaItem.id)
   )
+
   const last = items.at(-1)
+
   return {
     items: items.map((item) => meetingAgendaReadFromPersistence(item, relations.get(item.agendaItem.id))),
     nextCursor:
@@ -146,10 +150,13 @@ export async function getMeetingAgendaItemRead(
   input: MeetingAgendaItemLookup
 ): Promise<MeetingAgendaItemRead> {
   const row = (await buildMeetingAgendaItemReadQuery(database, input))[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Agenda item ${input.agendaItemId} was not found`)
   }
+
   const relations = await agendaRelationIds(database, [row.agendaItem.id])
+
   return meetingAgendaReadFromPersistence(row, relations.get(row.agendaItem.id))
 }
 
@@ -160,6 +167,7 @@ export function meetingAgendaReadFromPersistence(
   if (relations === undefined) {
     throw new LegislationError("not_found", `Agenda item ${value.agendaItem.id} was not found`)
   }
+
   return {
     amendmentIds: value.agendaItem.amendmentRelationsComplete ? relations.amendmentIds : null,
     billIds: value.agendaItem.billRelationsComplete ? relations.billIds : null,
@@ -222,9 +230,11 @@ async function agendaRelationIds(database: LegislationDatabase, agendaItemIds: r
   const relations = new Map<string, AgendaRelationIds>(
     agendaItemIds.map((agendaItemId) => [agendaItemId, { amendmentIds: [], billIds: [], materialIds: [] }])
   )
+
   if (agendaItemIds.length === 0) {
     return relations
   }
+
   const [billRows, amendmentRows, materialRows] = await Promise.all([
     database
       .select({ agendaItemId: eventAgendaItemBills.agendaItemId, id: eventAgendaItemBills.billId })
@@ -245,15 +255,19 @@ async function agendaRelationIds(database: LegislationDatabase, agendaItemIds: r
       .where(inArray(eventAgendaItemSupportingMaterials.agendaItemId, agendaItemIds))
       .orderBy(asc(eventAgendaItemSupportingMaterials.materialId))
   ])
+
   for (const row of billRows) {
     relations.get(row.agendaItemId)?.billIds.push(row.id)
   }
+
   for (const row of amendmentRows) {
     relations.get(row.agendaItemId)?.amendmentIds.push(row.id)
   }
+
   for (const row of materialRows) {
     relations.get(row.agendaItemId)?.materialIds.push(row.id)
   }
+
   return relations
 }
 
@@ -288,11 +302,14 @@ function decodeCursor(value: string | undefined, scope: AgendaCursor["scope"]): 
   if (value === undefined) {
     return undefined
   }
+
   if (value.length > 4096) {
     throw invalidCursor()
   }
+
   try {
     const candidate: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (
       !isRecord(candidate) ||
       candidate.version !== 1 ||
@@ -303,28 +320,34 @@ function decodeCursor(value: string | undefined, scope: AgendaCursor["scope"]): 
     ) {
       throw invalidCursor()
     }
+
     return { id: candidate.id, ordinal: candidate.ordinal, scope, version: 1 }
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw invalidCursor()
   }
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 
@@ -332,6 +355,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must not be empty`)
   }
+
   return value
 }
 
@@ -343,6 +367,7 @@ function nonnegativeInteger(value: number, name: string): number {
   if (!isNonnegativeInteger(value)) {
     throw new LegislationError("unprocessable", `${name} must be a nonnegative integer`)
   }
+
   return value
 }
 

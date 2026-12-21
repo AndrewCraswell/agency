@@ -5,6 +5,7 @@ import { DeferredHttpRequestError, type HttpRequestTelemetry } from "./http-clie
 const providerSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const intervalSchema = z.number().int().min(1).max(60_000)
 const cooldownSchema = z.number().int().min(1).max(3_600_000)
+
 const checkpointSchema = z.object({
   contract: z.literal("provider-request-admission-2026-09-18"),
   nextRequestAt: z.iso.datetime({ offset: true }),
@@ -45,13 +46,20 @@ export class ProviderRequestAdmission {
   async beforeAttempt(): Promise<void> {
     for (;;) {
       const decision = await this.#store.admit(this.#provider, this.#minimumIntervalMs)
-      if (decision.admitted) return
+
+      if (decision.admitted) {
+        return
+      }
+
       await this.#delay(Math.max(1, decision.waitMs))
     }
   }
 
   async afterAttempt(telemetry: HttpRequestTelemetry): Promise<void> {
-    if (telemetry.status !== 429) return
+    if (telemetry.status !== 429) {
+      return
+    }
+
     const cooldownMs = cooldownSchema.parse(telemetry.retryAfterMs ?? this.#cooldownMs)
     await this.#store.extendCooldown(this.#provider, cooldownMs)
     throw new DeferredHttpRequestError(
@@ -74,6 +82,7 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
     providerSchema.parse(provider)
     intervalSchema.parse(minimumIntervalMs)
     const client = await this.#pool.connect()
+
     try {
       await client.query("BEGIN")
       await client.query("SET LOCAL lock_timeout='10s'")
@@ -91,6 +100,7 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
          ON CONFLICT(source,stream) DO NOTHING`,
         [provider]
       )
+
       const selected = await client.query<{ cursor: unknown; wait_ms: number }>(
         `SELECT cursor,
            least(3600000,greatest(0,ceil(extract(epoch FROM (
@@ -102,13 +112,20 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
          FOR UPDATE`,
         [provider]
       )
-      if (selected.rowCount !== 1) throw new Error("provider_admission_checkpoint_missing")
+
+      if (selected.rowCount !== 1) {
+        throw new Error("provider_admission_checkpoint_missing")
+      }
+
       checkpointSchema.parse(selected.rows[0]?.cursor)
       const waitMs = z.number().int().nonnegative().parse(selected.rows[0]?.wait_ms)
+
       if (waitMs > 0) {
         await client.query("COMMIT")
+
         return { admitted: false, waitMs }
       }
+
       const updated = await client.query(
         `UPDATE legislation.sync_checkpoints
          SET cursor=jsonb_set(cursor,'{nextRequestAt}',to_jsonb(clock_timestamp()+($2::integer*interval '1 millisecond'))),
@@ -116,8 +133,13 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
          WHERE source='provider-request-admission' AND stream=$1`,
         [provider, minimumIntervalMs]
       )
-      if (updated.rowCount !== 1) throw new Error("provider_admission_checkpoint_lost")
+
+      if (updated.rowCount !== 1) {
+        throw new Error("provider_admission_checkpoint_lost")
+      }
+
       await client.query("COMMIT")
+
       return { admitted: true, waitMs: 0 }
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined)
@@ -131,12 +153,14 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
     providerSchema.parse(provider)
     cooldownSchema.parse(cooldownMs)
     const client = await this.#pool.connect()
+
     try {
       await client.query("BEGIN")
       await client.query("SET LOCAL lock_timeout='10s'")
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
         `provider-request-admission:${provider}`
       ])
+
       const updated = await client.query(
         `UPDATE legislation.sync_checkpoints
          SET cursor=jsonb_set(
@@ -153,7 +177,11 @@ export class PostgresProviderRequestAdmissionStore implements ProviderRequestAdm
          WHERE source='provider-request-admission' AND stream=$1`,
         [provider, cooldownMs]
       )
-      if (updated.rowCount !== 1) throw new Error("provider_admission_checkpoint_missing")
+
+      if (updated.rowCount !== 1) {
+        throw new Error("provider_admission_checkpoint_missing")
+      }
+
       await client.query("COMMIT")
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined)

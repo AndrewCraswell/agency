@@ -53,20 +53,25 @@ export function createNextLegislationApplication(config: LegislationConfig = loa
     { ...config.database, url: config.database.directUrl ?? config.database.url },
     { statementTimeoutMs: config.database.apiStatementTimeoutMs }
   )
+
   const retrievalClient = createRetrievalClient(config)
+
   const passageSearchDatabase =
     config.passageSearch.enabled === true
       ? createDatabase(config.passageSearch.database, {
           statementTimeoutMs: config.passageSearch.database.apiStatementTimeoutMs
         })
       : undefined
+
   const observeDatabaseQuery = createDatabaseQueryObserver({
     canonical: pool,
     passageSearch: passageSearchDatabase?.pool
   })
+
   const queryDatabase = createReadOnlyDatabase(pool, config.database.apiStatementTimeoutMs, undefined, (observation) =>
     recordDatabaseConnectionAcquired("canonical", observation)
   )
+
   const queryPassageDatabase =
     passageSearchDatabase === undefined || config.passageSearch.enabled === false
       ? undefined
@@ -76,6 +81,7 @@ export function createNextLegislationApplication(config: LegislationConfig = loa
           undefined,
           (observation) => recordDatabaseConnectionAcquired("passage_search", observation)
         )
+
   const rankedPassageSearch =
     queryPassageDatabase === undefined || config.passageSearch.enabled === false
       ? undefined

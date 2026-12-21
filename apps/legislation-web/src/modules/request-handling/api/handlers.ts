@@ -127,9 +127,11 @@ export function createLegislationApiHandler(
   }>
 ): HttpApiHandler {
   const documentDatabase = options.documentDatabase
+
   if (options.documentReadApi !== undefined && documentDatabase !== undefined) {
     throw new Error("documentDatabase and documentReadApi cannot both be configured")
   }
+
   const documentReadApi =
     options.documentReadApi ??
     (documentDatabase === undefined
@@ -141,11 +143,13 @@ export function createLegislationApiHandler(
           listBillDocuments: async (input) => await listBillDocuments(documentDatabase, input),
           listDocumentSections: async (input) => await listDocumentSections(documentDatabase, input)
         })
+
   const resourceBatchReadRepository = createResourceBatchReadRepositoryFromCanonicalReads({
     apiBaseUrl: options.apiBaseUrl,
     coreReadApi: queryService,
-    ...(documentReadApi === undefined ? {} : { documentReadApi })
+    ...(documentReadApi !== undefined && { documentReadApi })
   })
+
   return createCompositeHttpApiHandler([
     createResourceBatchReadApiHandler(resourceBatchReadRepository),
     ...(documentReadApi === undefined ? [] : [createDocumentReadApiHandler(documentReadApi, options)]),
@@ -315,6 +319,7 @@ export function createLegislationApiHandler(
                 throw new Error("Webhook secret protection is not configured for this deployment.")
               })
           )
+
           return [
             createSubscriptionReadApiHandler(subscriptionService, options),
             ...(options.subscriptionMutationExecutor === undefined

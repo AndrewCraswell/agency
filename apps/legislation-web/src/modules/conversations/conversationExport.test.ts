@@ -6,6 +6,7 @@ import { incompleteAnswerText } from "./responseOutcome"
 describe("conversation export", () => {
   it.each(["success", "error"])("exports matching %s measurements and leaves unknown metrics null", (outcome) => {
     const runId = "22222222-2222-4222-8222-222222222222"
+
     const measurement = {
       toolCallId: "measured",
       toolName: "search_bills",
@@ -25,6 +26,7 @@ describe("conversation export", () => {
       internalRetryCount: null,
       retryOfToolCallId: null
     }
+
     const exported = createConversationExport({
       conversationId: "session",
       status: "ready",
@@ -63,6 +65,7 @@ describe("conversation export", () => {
         }
       ]
     })
+
     expect(exported).toMatchObject({
       toolCalls: [
         { toolCallId: "measured", durationMs: 25, resultBytes: measurement.enrichedResultBytes, measurement },
@@ -92,6 +95,7 @@ describe("conversation export", () => {
           }
         ]
       })
+
       expect(exported).toMatchObject({
         interactionStatus: "ready",
         responseOutcomes: [{ messageId: "answer", status: expected, hasAnswer, finishReason }]
@@ -124,6 +128,7 @@ describe("conversation export", () => {
         }
       ]
     })
+
     expect(exported).toMatchObject({
       responseOutcomes: [{ status: "completed", hasAnswer: true, finishReason: "stop" }],
       messages: [
@@ -155,6 +160,7 @@ describe("conversation export", () => {
         }
       ]
     })
+
     expect(exported).toMatchObject({
       responseOutcomes: [
         {
@@ -248,12 +254,14 @@ describe("conversation export", () => {
         ]
       }
     ]
+
     const exported = createConversationExport({
       conversationId: "conversation-1",
       status: "ready",
       messages,
       clarificationAnswers: { source: text }
     })
+
     expect(exported).toMatchObject({
       messages: [
         {
@@ -294,6 +302,7 @@ describe("conversation export", () => {
         }
       ]
     })
+
     expect(JSON.stringify(exported)).not.toContain("private")
     expect(JSON.stringify(exported)).not.toContain("reasoning_details")
     expect(JSON.stringify(exported)).toContain("response-1")
@@ -307,6 +316,7 @@ describe("conversation export", () => {
         { id: "answer", role: "assistant", parts: [{ type: "text", text: "Basic Grant rules. Basic dXNlcjpwYXNz" }] }
       ]
     })
+
     expect(JSON.stringify(exported)).toContain("Basic Grant rules. [REDACTED]")
     expect(JSON.stringify(exported)).not.toContain("dXNlcjpwYXNz")
   })
@@ -347,6 +357,7 @@ describe("conversation export", () => {
         ]
       }
     ]
+
     expect(createConversationExport({ conversationId: "conversation-1", messages, status: "error" })).toMatchObject({
       conversationId: "conversation-1",
       sessionId: "conversation-1",
@@ -370,6 +381,7 @@ describe("conversation export", () => {
 
   it("omits large result and presentation bodies while retaining diagnostic identities", () => {
     const body = "Large source passage ".repeat(100_000)
+
     const messages: UIMessage[] = [
       {
         id: "answer",
@@ -396,6 +408,7 @@ describe("conversation export", () => {
         ]
       }
     ]
+
     const exported = createConversationExport({ conversationId: "session", messages, status: "ready" })
     expect(exported).toMatchObject({
       messages: [
@@ -434,6 +447,7 @@ describe("conversation export", () => {
       sourceUrl: "https://example.org/bill?token=private",
       content: { state: "available", quote: "Large passage that should not be exported", truncated: true }
     }
+
     const exported = createConversationExport({
       conversationId: "session",
       status: "ready",
@@ -459,6 +473,7 @@ describe("conversation export", () => {
         }
       ]
     })
+
     expect(exported).toMatchObject({
       evidence: [
         {
@@ -501,12 +516,14 @@ describe("conversation export", () => {
         ]
       }
     ]
+
     const exported = createConversationExport({
       conversationId: "conversation-1",
       messages,
       status: "ready",
       replayId: "replay-1"
     })
+
     const serialized = JSON.stringify(exported)
     expect(serialized).not.toContain("private")
     expect(serialized).not.toContain("password")

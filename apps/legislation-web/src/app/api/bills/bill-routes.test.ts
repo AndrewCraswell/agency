@@ -30,6 +30,7 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
+
 type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const routes: readonly [string, RouteModule, string][] = [
@@ -79,6 +80,7 @@ describe("bill, amendment, and vote bill route handlers", () => {
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
         expect(response.headers.get("cache-control")).toBe("private, no-store")
         expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
         const expectedBody =
           method === "HEAD"
             ? ""
@@ -90,8 +92,10 @@ describe("bill, amendment, and vote bill route handlers", () => {
                   retryable: false
                 }
               })
+
         await expect(response.text()).resolves.toBe(expectedBody)
       }
+
       expect(handleBillAmendmentVoteRequest).not.toHaveBeenCalled()
     }
   )

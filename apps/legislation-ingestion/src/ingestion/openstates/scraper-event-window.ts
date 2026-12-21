@@ -5,6 +5,7 @@ export const scraperEventWindow = z
   .strictObject({ start: z.iso.date(), end: z.iso.date() })
   .refine(({ start, end }) => {
     const days = (Date.parse(end) - Date.parse(start)) / 86_400_000
+
     return days >= 0 && days <= 6
   }, "Meeting windows must contain one to seven days")
 

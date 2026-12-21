@@ -13,6 +13,7 @@ import {
 } from "./requestTelemetry"
 
 let runtime: ReturnType<typeof startNodeTelemetry>
+
 beforeAll(() => {
   runtime = startNodeTelemetry({
     sentry: {
@@ -22,20 +23,24 @@ beforeAll(() => {
     }
   })
 })
+
 afterAll(async () => {
   await runtime.shutdown()
 })
 
 it("records safe HTTP diagnostics without treating client rejection as a server failure", async () => {
   let span: ReturnType<typeof getActiveSpan>
+
   const response = await withRequestTelemetry(
     new Request("https://app.example.test/chat?private=PRIVATE"),
     async () => {
       span = getActiveSpan()
       setRequestOperation("reference_search")
+
       return new Response("rejected", { status: 400 })
     }
   )
+
   invariant(span)
   expect(response.status).toBe(400)
   expect(spanToJSON(span).data).toMatchObject({
@@ -48,10 +53,12 @@ it("records safe HTTP diagnostics without treating client rejection as a server 
   })
   expect(JSON.stringify(spanToJSON(span))).not.toContain("PRIVATE")
 })
+
 it("isolates concurrent requests, preserves application correlation and exposes only safe IDs", async () => {
   const calls = await Promise.all(
     ["a", "b"].map(async (name) => {
       const browserId = crypto.randomUUID()
+
       const request = new Request(`https://app.example.test/chat`, {
         method: "POST",
         headers: {
@@ -62,7 +69,9 @@ it("isolates concurrent requests, preserves application correlation and exposes 
         },
         body: JSON.stringify({ sessionKey: "PRIVATE" })
       })
+
       let requestId: string | undefined
+
       const response = await withRequestTelemetry(request, async (safe) => {
         const initial = currentTelemetryCorrelation()
         requestId = initial.request_id
@@ -74,14 +83,18 @@ it("isolates concurrent requests, preserves application correlation and exposes 
         expect(safe.headers.get("x-correlation-id")).toBe(`public-${name}`)
         expect(safe.headers.get("baggage")).toBeNull()
         expect(await safe.json()).toEqual({ sessionKey: "PRIVATE" })
+
         return Response.json({ ok: true }, { status: 201 })
       })
+
       expect(response.status).toBe(201)
       expect(response.headers.get("x-rostra-request-id")).toBe(requestId)
       expect(await response.json()).toEqual({ ok: true })
+
       return requestId
     })
   )
+
   expect(new Set(calls).size).toBe(2)
   expect(currentTelemetryCorrelation()).toEqual({})
 })
@@ -89,8 +102,10 @@ it("isolates concurrent requests, preserves application correlation and exposes 
 it("keeps one request identity through nested boundaries and does not consume streaming responses", async () => {
   const response = await withRequestTelemetry(new Request("https://app.example.test/chat"), async (request) => {
     const initial = currentTelemetryCorrelation().request_id
+
     return withRequestTelemetry(request, async () => {
       expect(currentTelemetryCorrelation().request_id).toBe(initial)
+
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -101,6 +116,7 @@ it("keeps one request identity through nested boundaries and does not consume st
       )
     })
   })
+
   expect(await response.text()).toBe("stream")
 })
 
@@ -110,6 +126,7 @@ it("links an asynchronous research run without keeping the response request span
   let requestTrace: string | undefined
   let requestSpan: ReturnType<typeof getActiveSpan>
   let hasCompleted = false
+
   const response = await withRequestTelemetry(new Request("https://app.example.test/chat"), async () => {
     requestTrace = currentTelemetryCorrelation().sentry_trace_id
     requestSpan = getActiveSpan()
@@ -129,11 +146,14 @@ it("links an asynchronous research run without keeping the response request span
       hasCompleted = true
     })
     await captured.stream
+
     return new Response("headers-ready")
   })
+
   expect(await response.text()).toBe("headers-ready")
   invariant(captured)
   invariant(streamController)
+
   try {
     invariant(requestSpan)
     expect(spanToJSON(requestSpan).timestamp).toBeDefined()
@@ -147,6 +167,7 @@ it("links an asynchronous research run without keeping the response request span
   } finally {
     streamController.close()
   }
+
   await captured.completed
   expect(currentTelemetryCorrelation()).toEqual({})
 })
@@ -161,6 +182,7 @@ it("retains independently supplied vendor references and omits invalid reference
     const invalid = linkTelemetryTraces("PRIVATE")
     expect(invalid.langfuse_trace_id).toBeUndefined()
     expect(invalid.sentry_trace_id).toBe(sentryTrace)
+
     return new Response("ok")
   })
 })
@@ -178,6 +200,7 @@ it("restores request isolation after application failures", async () => {
 
 it("accepts framework-proxied requests without losing body, abort or fetch options", async () => {
   const controller = new AbortController()
+
   const original = new Request("https://app.example.test/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -187,9 +210,11 @@ it("accepts framework-proxied requests without losing body, abort or fetch optio
     cache: "no-store",
     redirect: "manual"
   })
+
   const proxied = new Proxy(original, {
     get: (target, property) => Reflect.get(target, property, target)
   })
+
   const response = await withRequestTelemetry(proxied, async (request) => {
     expect(request.method).toBe("POST")
     expect(request.credentials).toBe("include")
@@ -199,7 +224,9 @@ it("accepts framework-proxied requests without losing body, abort or fetch optio
     expect(await request.json()).toEqual({ sessionKey: "PRIVATE" })
     controller.abort()
     expect(request.signal.aborted).toBe(true)
+
     return new Response("ok")
   })
+
   expect(response.headers.get("x-rostra-request-id")).toMatch(/^[a-f0-9-]{36}$/u)
 })

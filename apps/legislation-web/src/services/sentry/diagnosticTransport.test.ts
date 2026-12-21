@@ -7,6 +7,7 @@ import { sentryOptions } from "./sentryOptions"
 afterEach(() => vi.restoreAllMocks())
 
 const eventId = "a".repeat(32)
+
 const envelope: Envelope = [
   { event_id: eventId, sent_at: "2026-09-19T00:00:00.000Z" },
   [[{ type: "event" }, { event_id: eventId }]]
@@ -17,11 +18,13 @@ it("uses the native bounded queue without blocking the caller or leaking failed 
   const dropped = vi.fn<BaseTransportOptions["recordDroppedEvent"]>()
   const pending = Promise.withResolvers<{ statusCode: number }>()
   const sender = vi.fn<TransportRequestExecutor>(() => pending.promise)
+
   const transport = diagnosticTransport((options: BaseTransportOptions) => createTransport(options, sender))({
     url: "https://synthetic.invalid/",
     ...sentryOptions.transportOptions,
     recordDroppedEvent: dropped
   })
+
   const sends = Array.from({ length: 60 }, () => transport.send(envelope))
   expect(sender).toHaveBeenCalledTimes(32)
   expect(dropped).toHaveBeenCalledWith("queue_overflow", "error")
@@ -35,21 +38,27 @@ it("uses the native bounded queue without blocking the caller or leaking failed 
 
 it("respects SDK rate-limit backoff and reports network failures without retry machinery", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+
   const sender = vi
     .fn<TransportRequestExecutor>()
     .mockResolvedValueOnce({ statusCode: 429, headers: { "retry-after": "60", "x-sentry-rate-limits": null } })
+
   const dropped = vi.fn<BaseTransportOptions["recordDroppedEvent"]>()
+
   const transport = diagnosticTransport((options: BaseTransportOptions) => createTransport(options, sender))({
     url: "https://synthetic.invalid/",
     recordDroppedEvent: dropped
   })
+
   await transport.send(envelope)
   await transport.send(envelope)
   expect(sender).toHaveBeenCalledOnce()
   expect(dropped).toHaveBeenCalledWith("ratelimit_backoff", "error")
+
   const offline = diagnosticTransport((options: BaseTransportOptions) =>
     createTransport(options, () => Promise.reject(new Error("PRIVATE_NETWORK_DETAIL")))
   )({ url: "https://synthetic.invalid/", recordDroppedEvent: dropped })
+
   await expect(Promise.resolve(offline.send(envelope))).rejects.toThrow("PRIVATE_NETWORK_DETAIL")
   expect(dropped).toHaveBeenCalledWith("network_error", "error")
   expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE_NETWORK_DETAIL")

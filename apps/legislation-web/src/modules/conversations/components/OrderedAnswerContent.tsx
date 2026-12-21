@@ -16,6 +16,7 @@ function textAnimations(element: HTMLElement) {
   return (
     element.getAnimations?.({ subtree: true }).filter((animation) => {
       const effect = animation.effect
+
       return (
         effect instanceof KeyframeEffect &&
         effect.target instanceof Element &&
@@ -44,38 +45,51 @@ export function OrderedAnswerContent({ parts, isRunning, renderPart, children }:
     if (!content.current) {
       return
     }
+
     if (!bypass && nextKey === undefined) {
       return
     }
+
     const animations = textAnimations(content.current)
+
     if (bypass) {
       if (!animate && !motionSuppressed && parts.some((part) => part.type === "presentation" || part.text.length > 0)) {
         setMotionSuppressed(true)
       }
+
       deadline.current = undefined
       animations.forEach((animation) => animation.finish())
       const keys = parts.filter((part) => part.type === "presentation").map((part) => part.key)
+
       if (keys.some((key) => !released.has(key))) {
         setReleased(new Set([...released, ...keys]))
       }
+
       return
     }
+
     if (nextKey === undefined) {
       return
     }
+
     if (deadline.current?.key !== nextKey) {
       deadline.current = { key: nextKey, at: performance.now() + 500 }
     }
+
     let active = true
+
     const release = () => {
       if (active) {
         setReleased((current) => new Set([...current, nextKey]))
       }
     }
+
     if (animations.length === 0) {
       release()
+
       return
     }
+
     const timeout = window.setTimeout(
       () => {
         animations.forEach((animation) => {
@@ -87,10 +101,12 @@ export function OrderedAnswerContent({ parts, isRunning, renderPart, children }:
       },
       Math.max(0, deadline.current.at - performance.now())
     )
+
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
       window.clearTimeout(timeout)
       release()
     })
+
     return () => {
       active = false
       window.clearTimeout(timeout)

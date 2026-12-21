@@ -43,6 +43,7 @@ async function run(options: {
     "legal_discovery_start_wrong_database"
   )
   const pool = new pg.Pool({ connectionString: url.href, max: 1, connectionTimeoutMillis: 10_000 })
+
   try {
     const report = await inspectLegalDiscoveryStart(pool, {
       environment: options.environment,
@@ -51,10 +52,13 @@ async function run(options: {
       limit: z.coerce.number().int().parse(options.limit),
       submissionConcurrency: z.coerce.number().int().parse(options.submissionConcurrency)
     })
+
     if (options.apply !== true) {
       process.stdout.write(`${JSON.stringify({ status: "planned", ...report }, null, 2)}\n`)
+
       return
     }
+
     invariant(report.canApply, "legal_discovery_start_no_runnable_units")
     invariant(options.plan === report.planId, "legal_discovery_start_plan_changed")
     invariant(
@@ -64,9 +68,11 @@ async function run(options: {
     const accessToken = process.env.TRIGGER_DEV_API_KEY?.trim() || process.env.TRIGGER_SECRET_KEY?.trim()
     invariant(accessToken !== undefined, "legal_discovery_start_trigger_key_missing")
     configure({ accessToken })
+
     const handle = await tasks.trigger("regulatory-discovery-controller", report.payload, {
       idempotencyKey: `regulatory-discovery-operator:${report.planId}`
     })
+
     process.stdout.write(
       `${JSON.stringify({ status: "triggered", planId: report.planId, runId: handle.id, payload: report.payload }, null, 2)}\n`
     )
@@ -79,6 +85,8 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error
+    }
   }
 }

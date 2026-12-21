@@ -37,8 +37,10 @@ function assertRequest(request: CopyRequest) {
   ) {
     throw new Error("Invalid refresh copy request")
   }
+
   const source = new URL(request.sourceEndpoint)
   const target = new URL(request.targetEndpoint)
+
   if (
     !["postgres:", "postgresql:"].includes(source.protocol) ||
     !["postgres:", "postgresql:"].includes(target.protocol) ||
@@ -52,6 +54,7 @@ function assertRequest(request: CopyRequest) {
 
 function bulkLoadStatements(table: string) {
   const qualified = `legislation."${table}"`
+
   return [
     "begin",
     `lock table ${qualified} in access exclusive mode`,
@@ -114,12 +117,14 @@ async function copyTable(
   let output = ""
   let count: string | undefined
   let failed = false
+
   const fail = (message: string) => {
     failed = true
     errors = `${errors}\n${message}`.slice(-16_384)
     left.kill()
     right.kill()
   }
+
   const wait = (child: ChildProcessWithoutNullStreams) =>
     new Promise<number>((resolve) => {
       child.once("error", (error) => {
@@ -127,13 +132,17 @@ async function copyTable(
         resolve(1)
       })
       child.once("close", (code) => {
-        if (code !== 0) fail(`Copy subprocess exited with ${code}`)
+        if (code !== 0) {
+          fail(`Copy subprocess exited with ${code}`)
+        }
+
         resolve(code ?? 1)
       })
       child.stderr.on("data", (chunk: Buffer) => {
         errors = (errors + chunk.toString()).slice(-16_384)
       })
     })
+
   const completion = Promise.all([wait(left), wait(right)])
   left.stdout.on("data", (chunk: Buffer) => {
     bytes += chunk.length
@@ -144,14 +153,17 @@ async function copyTable(
     output += chunk.toString()
     const lines = output.split(/\r?\n/u)
     output = lines.pop() ?? ""
+
     for (const line of lines) {
       const match = /^COPY (\d+)$/u.exec(line)
+
       if (match?.[1] !== undefined) {
         count = match[1]
         log("refresh.copy.indexes", { table, rows: count, elapsedMs: Date.now() - started })
       }
     }
   })
+
   const timer = setInterval(() => {
     log("refresh.copy.progress", {
       table,
@@ -160,18 +172,23 @@ async function copyTable(
       elapsedMs: Date.now() - started
     })
   }, 30_000)
+
   const cancel = () => fail("Bulk copy interrupted")
   process.once("SIGTERM", cancel)
   process.once("SIGINT", cancel)
   left.stdout.pipe(right.stdin)
+
   try {
     const codes = await completion
+
     if (failed || codes.some((code) => code !== 0) || count === undefined) {
       throw new Error(
         `Bulk copy of legislation.${table} failed: ${ingestionErrorSummary(errors || "Missing COPY row count")}`
       )
     }
+
     log("refresh.copy.complete", { table, rows: count, bytes, elapsedMs: Date.now() - started })
+
     return count
   } finally {
     clearInterval(timer)
@@ -191,6 +208,7 @@ function defaultSpawn(command: string, arguments_: readonly string[], environmen
 
 function postgresEnvironment(endpoint: string, applicationName: string): NodeJS.ProcessEnv {
   const url = new URL(endpoint)
+
   return {
     ...process.env,
     PGAPPNAME: applicationName,
@@ -214,6 +232,7 @@ export function createBulkCopyEngine(
     async copy(request) {
       assertRequest(request)
       const counts: Record<string, string> = {}
+
       for (const [index, table] of request.tables.entries()) {
         log("refresh.copy.start", { table, ordinal: index + 1, total: request.tables.length })
         const sourceSql = `begin isolation level repeatable read read only; set transaction snapshot '${request.snapshot}'; copy legislation."${table}" to stdout with (format binary)`
@@ -232,6 +251,7 @@ export function createBulkCopyEngine(
           log
         )
       }
+
       return { engine: "bulk", tables: request.tables, counts }
     }
   }

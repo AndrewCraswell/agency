@@ -71,14 +71,17 @@ export function normalizeBillTextSectionListInput(input: BillTextSectionListInpu
     pageTo: input.pageTo,
     versionCodes: normalizeFilterSet(input.versionCodes, "versionCode")
   }
+
   validatePageRange(normalized.pageFrom, normalized.pageTo)
   decodeBillTextCursor(normalized.cursor, billTextCursorScope(normalized))
+
   return normalized
 }
 
 export function buildBillTextSectionListQuery(database: LegislationDatabase, input: BillTextSectionListInput) {
   const normalized = normalizeBillTextSectionListInput(input)
   const cursor = decodeBillTextCursor(normalized.cursor, billTextCursorScope(normalized))
+
   return database
     .select({
       document: {
@@ -134,10 +137,13 @@ export async function listBillTextSections(
   const normalized = normalizeBillTextSectionListInput(input)
   const rows = await buildBillTextSectionListQuery(database, normalized)
   const truncated = rows.length > normalized.limit
+
   const items = rows
     .slice(0, normalized.limit)
     .map((row) => documentSectionReadFromPersistence(row.document, row.section))
+
   const last = rows.at(Math.min(rows.length, normalized.limit) - 1)
+
   return {
     items,
     nextCursor:
@@ -163,6 +169,7 @@ function billTextCursorPredicate(cursor: BillTextCursor | undefined): SQL | unde
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     greaterAfterNullable(billDocuments.documentDate, cursor.documentDate),
     and(
@@ -221,7 +228,9 @@ function decodeBillTextCursor(cursor: string | undefined, scope: BillTextCursorS
   if (cursor === undefined) {
     return undefined
   }
+
   const value = decodeCursor(cursor)
+
   if (
     value === undefined ||
     value.version !== 1 ||
@@ -234,6 +243,7 @@ function decodeBillTextCursor(cursor: string | undefined, scope: BillTextCursorS
   ) {
     throw new LegislationError("invalid_request", "Invalid bill text pagination cursor")
   }
+
   return {
     documentDate: value.documentDate,
     documentId: value.documentId,
@@ -249,21 +259,27 @@ function normalizeFilterSet(values: readonly string[] | undefined, name: string)
   if (values === undefined) {
     return undefined
   }
+
   if (values.length < 1 || values.length > 25) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 values`)
   }
+
   const normalized = values.map((value) => requiredInputText(value, name))
+
   if (new Set(normalized).size !== normalized.length) {
     throw new LegislationError("invalid_request", `${name} values must be unique`)
   }
+
   return [...normalized].sort()
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be an integer between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
@@ -271,9 +287,11 @@ function validatePageRange(pageFrom: number | undefined, pageTo: number | undefi
   if (pageFrom !== undefined && (!Number.isSafeInteger(pageFrom) || pageFrom < 1)) {
     throw new LegislationError("invalid_request", "pageFrom must be a positive integer")
   }
+
   if (pageTo !== undefined && (!Number.isSafeInteger(pageTo) || pageTo < 1)) {
     throw new LegislationError("invalid_request", "pageTo must be a positive integer")
   }
+
   if (pageFrom !== undefined && pageTo !== undefined && pageFrom > pageTo) {
     throw new LegislationError("invalid_request", "pageFrom must not be greater than pageTo")
   }
@@ -289,9 +307,11 @@ function equalNullable(column: PgColumn, value: string | null): SQL {
 
 function requiredInputText(value: string, field: string, maximumLength = 256): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > maximumLength) {
     throw new LegislationError("invalid_request", `${field} must be between 1 and ${maximumLength} characters`)
   }
+
   return normalized
 }
 
@@ -302,6 +322,7 @@ function encodeCursor(value: object): string {
 function decodeCursor(cursor: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     return isRecord(value) ? value : undefined
   } catch {
     return undefined

@@ -12,12 +12,16 @@ export function reviewedHistoricalAssignments(
   const review = historicalAssignmentReviews.find(
     (entry) => entry.packageId === directory.packageId && entry.congress === directory.congress
   )
+
   if (!review) {
     return new Map<GovInfoCommitteeMember, string>()
   }
+
   const matches = validateGovInfoIdentityReview(review, records, directory, catalog)
+
   if (matches.size !== review.identities.reduce((count, identity) => count + identity.contexts.length, 0)) {
     throw new Error(`GovInfo historical assignment evidence changed for ${directory.packageId}; re-review required`)
   }
+
   return matches
 }

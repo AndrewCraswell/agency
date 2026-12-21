@@ -8,16 +8,20 @@ import { voteOccurrence, voteSortTimestamp } from "./vote-occurrence"
 import { listVoteReads } from "./vote-reads"
 
 const url = process.env.VOTE_DATE_TEST_DATABASE_URL
+
 // This suite inserts only inside rolled-back transactions in an explicitly isolated local database.
 if (url) {
   const target = new URL(url)
+
   if (target.hostname !== "127.0.0.1" || !target.pathname.startsWith("/legislation_vote_date_")) {
     throw new Error("Vote date integration requires an isolated local vote-date database")
   }
 }
+
 const connection = url
   ? createDatabase({ url, maxConnections: 1, connectionTimeoutMs: 5000, idleTimeoutMs: 1000 })
   : undefined
+
 afterAll(async () => {
   await connection?.pool.end()
 })
@@ -27,19 +31,23 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
     if (!connection) {
       throw new Error("Missing isolated test database")
     }
+
     const baseline = await readFile(
       new URL(import.meta.resolve("@repo/legislation-core/database/migrations/0000_melted_captain_america.sql")),
       "utf8"
     )
+
     const definitions = baseline.match(/CREATE INDEX votes_occurrence_(?:asc|desc)_idx[^;]+;/g)
     expect(definitions).toHaveLength(2)
     const rollback = new Error("verified rollback")
     await expect(
       connection.database.transaction(async (database) => {
         await database.execute(sql`set local statement_timeout='20s'`)
+
         for (const definition of definitions ?? []) {
           await database.execute(sql.raw(definition.replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS")))
         }
+
         const scope = randomUUID()
         await database.execute(sql`
         insert into legislation.votes
@@ -54,6 +62,7 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
         from generate_series(1,100000) n
       `)
         await database.execute(sql`analyze legislation.votes`)
+
         for (const direction of ["asc", "desc"] as const) {
           const query = database
             .select({ id: votes.id })
@@ -61,6 +70,7 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
             .where(eq(votes.timelineComplete, true))
             .orderBy(direction === "asc" ? asc(voteSortTimestamp()) : desc(voteSortTimestamp()), asc(votes.id))
             .limit(21)
+
           const plan = await database.execute(sql`explain (analyze, buffers, format json) ${query}`)
           const rendered = JSON.stringify(plan.rows)
           expect(rendered).toContain(`votes_occurrence_${direction}_idx`)
@@ -68,6 +78,7 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
           expect(rendered).not.toContain('"Node Type":"Seq Scan"')
           expect(await query).toHaveLength(21)
         }
+
         throw rollback
       })
     ).rejects.toBe(rollback)
@@ -77,16 +88,19 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
     if (!connection) {
       throw new Error("Missing isolated test database")
     }
+
     const rollback = new Error("verified rollback")
     await expect(
       connection.database.transaction(async (database) => {
         const scope = randomUUID()
+
         const rows = [
           { id: `${scope}:day`, heldDate: "2026-05-07" },
           { id: `${scope}:early`, heldAt: new Date("2026-05-07T06:00:00Z") },
           { id: `${scope}:late`, heldAt: new Date("2026-05-07T18:00:00Z") },
           { id: `${scope}:next`, heldDate: "2026-05-08" }
         ]
+
         await database.insert(votes).values(
           rows.map((row, sourceSequence) => ({
             ...row,
@@ -111,24 +125,30 @@ describe.skipIf(!connection)("mixed-precision vote reads in PostgreSQL", () => {
             timelineComplete: true
           }))
         )
+
         for (const sort of ["held-asc", "held-desc"] as const) {
           const ids: string[] = []
           let cursor: string | undefined
+
           for (let page = 0; page < 5; page += 1) {
             const result = await listVoteReads(database, { classification: scope, sort, limit: 1, cursor })
             ids.push(...result.items.map((vote) => vote.id))
             cursor = result.nextCursor
+
             if (!cursor) {
               break
             }
           }
+
           expect(ids).toEqual((sort === "held-asc" ? rows : [...rows].reverse()).map((row) => row.id))
         }
+
         const midday = await listVoteReads(database, {
           classification: scope,
           from: "2026-05-07T12:00:00Z",
           to: "2026-05-07T13:00:00Z"
         })
+
         expect(midday.items.map((row) => row.id)).toEqual([`${scope}:day`])
         expect(midday.items.map(voteOccurrence)).toEqual([{ date: "2026-05-07", heldAt: null }])
         const wholeDay = await listVoteReads(database, { classification: scope, from: "2026-05-07", to: "2026-05-07" })

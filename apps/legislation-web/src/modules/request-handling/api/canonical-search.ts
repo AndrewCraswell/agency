@@ -75,6 +75,7 @@ export function projectBillSearchHit(
 ): BillSearchHit {
   validateSearchCandidate(candidate, mode, rank)
   const record = projectBillSummaryRead(candidate, apiBaseUrl)
+
   return {
     match: {
       explanation: explain ? deterministicExplanation(candidate, mode) : null,
@@ -112,36 +113,44 @@ function validateSearchCandidate(
   if (!Number.isSafeInteger(rank) || rank < 1) {
     throw new CanonicalProjectionError("search rank must be a positive safe integer")
   }
+
   finiteScore(candidate.score, "search score")
+
   if (candidate.snippet !== null && typeof candidate.snippet !== "string") {
     throw new CanonicalProjectionError("search snippet must be a string or null")
   }
+
   if (
     candidate.matchedFields.length === 0 ||
     new Set(candidate.matchedFields).size !== candidate.matchedFields.length
   ) {
     throw new CanonicalProjectionError("search matched fields must be a non-empty unique list")
   }
+
   if (candidate.matchedFields.some((field) => !isBillSearchMatchedField(field))) {
     throw new CanonicalProjectionError("search matched field is unsupported")
   }
+
   switch (mode) {
     case "lexical":
       finiteScore(candidate.lexicalScore, "lexical score")
       nullScore(candidate.semanticScore, "semantic score")
       nullScore(candidate.rerankScore, "rerank score")
       equalScore(candidate.score, candidate.lexicalScore, "lexical search score")
+
       return
     case "semantic":
       nullScore(candidate.lexicalScore, "lexical score")
       finiteScore(candidate.semanticScore, "semantic score")
       finiteScore(candidate.rerankScore, "rerank score")
       equalScore(candidate.score, candidate.rerankScore, "semantic search score")
+
       return
     case "hybrid":
       if (candidate.lexicalScore === null && candidate.semanticScore === null) {
         throw new CanonicalProjectionError("hybrid search candidate must have a lexical or semantic score")
       }
+
       optionalFiniteScore(candidate.lexicalScore, "lexical score")
       optionalFiniteScore(candidate.semanticScore, "semantic score")
       finiteScore(candidate.rerankScore, "rerank score")

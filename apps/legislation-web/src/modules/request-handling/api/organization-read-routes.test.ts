@@ -21,12 +21,15 @@ async function startServer(service: OrganizationReadApi) {
     apiHandler: createOrganizationReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -65,14 +68,18 @@ function organization(overrides: Partial<OrganizationRow> = {}): OrganizationRow
 describe("organization collection API handler", () => {
   it("returns a canonical Page<OrganizationSummary> for the complete filter and sort contract", async () => {
     let received: OrganizationListInput | undefined
+
     const baseUrl = await startServer({
       listOrganizations: async (input) => {
         received = input
+
         return { items: [organization()], nextCursor: "organization-next", truncated: true }
       }
     })
+
     const path =
       "/api/organizations?chamber=lower&classification=committee&cursor=bound&isActive=true&jurisdictionId=jurisdiction%3Aca&limit=2&parentOrganizationId=organization%3Aca%3Ahouse&q=rules&sort=updated-desc"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "organization-page" } })
 
     expect(response.status).toBe(200)
@@ -117,12 +124,15 @@ describe("organization collection API handler", () => {
 
   it("uses the documented default sort when sort is absent", async () => {
     let received: OrganizationListInput | undefined
+
     const baseUrl = await startServer({
       listOrganizations: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations`)
 
     expect(response.status).toBe(200)
@@ -141,6 +151,7 @@ describe("organization collection API handler", () => {
 
   it("rejects unsupported route shapes and query controls", async () => {
     const baseUrl = await startServer({ listOrganizations: async () => ({ items: [], truncated: false }) })
+
     const [extraPath, wrongMethod, unsupported, duplicate, invalidBoolean, invalidSort, invalidClassification, limit] =
       await Promise.all([
         fetch(`${baseUrl}/api/organizations/organization%3Aca%3Ahouse`),
@@ -177,6 +188,7 @@ describe("organization collection API handler", () => {
     const baseUrl = await startServer({
       listOrganizations: async () => ({ items: [organization(overrides)], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/organizations`)
 
     expect(response.status).toBe(422)
@@ -189,6 +201,7 @@ describe("organization collection API handler", () => {
         throw new LegislationError("dependency_unavailable", "Organization store unavailable")
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations`, {
       headers: { "x-correlation-id": "organization-error" }
     })

@@ -7,6 +7,7 @@ export function createLegislationMcpHandler(service: LegislationQueryApi, logger
   return createMcpHandler(
     () => {
       const server = new McpServer({ name: "legislation", version: "0.1.0" }, { capabilities: { tools: {} } })
+
       for (const definition of createLegislationResearchTools(service, logger, telemetry)) {
         server.registerTool(
           definition.name,
@@ -14,11 +15,12 @@ export function createLegislationMcpHandler(service: LegislationQueryApi, logger
             description: definition.description,
             inputSchema: definition.inputSchema,
             outputSchema: definition.outputSchema,
-            ...(definition.annotations ? { annotations: definition.annotations } : {})
+            ...(definition.annotations && { annotations: definition.annotations })
           },
           (input) => definition.execute(input)
         )
       }
+
       return server
     },
     {

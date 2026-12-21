@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config"
 
 const databaseTests = ["src/**/*.integration.test.ts", "src/search/passage-search-database.test.ts"]
+
 const parsingTests = [
   "src/ingestion/regulations/{parser-*,fr-pdf*,fr-html,passage*,table-passages}.test.ts",
   "src/ingestion/documents/{extract,pdf-page-cleanup,ocr-page-mapping}.test.ts",

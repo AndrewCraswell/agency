@@ -14,11 +14,14 @@ export async function upsertCongressCommitteeReportSnapshot(
 ): Promise<void> {
   const materials = [...new Map(snapshot.materials.map((item) => [item.material.id, item])).values()]
   const materialIds = materials.map((item) => item.material.id)
+
   if (materialIds.length === 0) {
     return
   }
+
   const proposedBillIds = materials.flatMap((item) => item.links.flatMap((link) => link.billId ?? []))
   const proposedOrganizationIds = materials.flatMap((item) => item.links.flatMap((link) => link.organizationId ?? []))
+
   const [knownBills, knownOrganizations] = await Promise.all([
     proposedBillIds.length === 0
       ? []
@@ -30,8 +33,10 @@ export async function upsertCongressCommitteeReportSnapshot(
           .from(organizations)
           .where(inArray(organizations.id, proposedOrganizationIds))
   ])
+
   const knownBillIds = new Set(knownBills.map((bill) => bill.id))
   const knownOrganizationIds = new Set(knownOrganizations.map((organization) => organization.id))
+
   const links = [
     ...new Map(
       materials
@@ -67,6 +72,7 @@ export async function upsertCongressCommitteeReportSnapshot(
         target: supportingMaterials.id
       })
     await transaction.delete(supportingMaterialLinks).where(inArray(supportingMaterialLinks.materialId, materialIds))
+
     if (links.length > 0) {
       await transaction.insert(supportingMaterialLinks).values(links)
     }

@@ -18,7 +18,7 @@ export function createNextDatabaseReadiness(pool: pg.Pool, passageSearchPool?: p
         : (await Promise.all([isDatabaseReady(pool), isDatabaseReady(passageSearchPool)])).every(Boolean),
     details: () => ({
       databasePool: databasePoolSnapshot(pool),
-      ...(passageSearchPool === undefined ? {} : { passageSearchPool: databasePoolSnapshot(passageSearchPool) })
+      ...(passageSearchPool !== undefined && { passageSearchPool: databasePoolSnapshot(passageSearchPool) })
     })
   }
 }

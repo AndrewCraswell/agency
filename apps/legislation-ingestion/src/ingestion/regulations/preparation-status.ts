@@ -14,6 +14,7 @@ export const legalPreparationStatusRequestSchema = z.strictObject({
 export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unknown) {
   const input = legalPreparationStatusRequestSchema.parse(unparsed)
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -22,6 +23,7 @@ export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unk
       !isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
       "legal_preparation_wrong_database"
     )
+
     const result = await client.query(
       `SELECT edition_id,observation_id,state,expected_count,left(tokenizer_id,257) AS tokenizer_id,
       inventory_hash,fence,left(last_error,129) AS last_error,
@@ -31,7 +33,9 @@ export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unk
       FROM legislation.legal_passage_preparations WHERE id=$1 FOR SHARE`,
       [input.preparationId]
     )
+
     invariant(result.rows.length === 1, "legal_preparation_not_found")
+
     const job = z
       .object({
         edition_id: z.uuid().nullable(),
@@ -53,13 +57,17 @@ export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unk
         inspected_at: z.date()
       })
       .parse(result.rows[0])
+
     invariant((job.edition_id === null) !== (job.observation_id === null), "legal_preparation_scope_mismatch")
+
     const scope = legalPreparationScopeSchema.parse(
       job.edition_id === null
         ? { kind: "publication", id: job.observation_id }
         : { kind: "edition", id: job.edition_id }
     )
+
     await requireLegalPreparationRights(client, scope)
+
     // Rights are held before reading counts or failure identities. No source bodies or lease tokens are returned.
     const counts = z
       .object({ present: z.int().nonnegative(), prepared: z.int().nonnegative(), blocked: z.int().nonnegative() })
@@ -72,6 +80,7 @@ export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unk
           )
         ).rows[0]
       )
+
     const failures = z
       .array(
         z.object({
@@ -94,12 +103,14 @@ export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unk
           )
         ).rows
       )
+
     const page = failures.slice(0, input.limit)
     const missing = Math.max(0, job.expected_count - counts.present)
     const unexpected = Math.max(0, counts.present - job.expected_count)
     const unattempted = counts.present - counts.prepared - counts.blocked
     invariant(unattempted >= 0, "legal_preparation_invalid_counts")
     await client.query("COMMIT")
+
     return {
       preparationId: input.preparationId,
       scope,

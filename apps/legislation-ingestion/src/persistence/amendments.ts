@@ -17,20 +17,24 @@ export async function upsertCongressAmendmentSnapshot(
 ): Promise<void> {
   const billId = snapshot.amendment.billId ?? undefined
   const sponsorPersonId = snapshot.amendment.sponsorPersonId ?? undefined
+
   const bill =
     billId === undefined
       ? undefined
       : await database.select({ id: bills.id }).from(bills).where(eq(bills.id, billId)).limit(1)
+
   const sponsor =
     sponsorPersonId === undefined
       ? undefined
       : await database.select({ id: people.id }).from(people).where(eq(people.id, sponsorPersonId)).limit(1)
+
   await database.transaction(async (transaction) => {
     const persistedAmendment = {
       ...snapshot.amendment,
       billId: bill?.[0]?.id,
       sponsorPersonId: sponsor?.[0]?.id
     }
+
     await transaction
       .insert(amendments)
       .values(persistedAmendment)
@@ -57,16 +61,20 @@ export async function upsertCongressAmendmentSnapshot(
         target: amendments.id
       })
     await transaction.delete(amendmentActions).where(eq(amendmentActions.amendmentId, snapshot.amendment.id))
+
     if (snapshot.actions.length > 0) {
       await transaction.insert(amendmentActions).values(snapshot.actions)
     }
+
     const previousMaterials = await transaction
       .select({ materialId: supportingMaterialLinks.materialId })
       .from(supportingMaterialLinks)
       .where(eq(supportingMaterialLinks.amendmentId, snapshot.amendment.id))
+
     await transaction
       .delete(supportingMaterialLinks)
       .where(eq(supportingMaterialLinks.amendmentId, snapshot.amendment.id))
+
     if (previousMaterials.length > 0) {
       await transaction.delete(supportingMaterials).where(
         inArray(
@@ -75,7 +83,9 @@ export async function upsertCongressAmendmentSnapshot(
         )
       )
     }
+
     const materialIds = snapshot.materials.map((item) => item.material.id)
+
     if (materialIds.length > 0) {
       await transaction
         .insert(supportingMaterials)
@@ -98,6 +108,7 @@ export async function upsertCongressAmendmentSnapshot(
         }))
       )
     }
+
     await observeCanonicalRecord(transaction, {
       fields: {
         billId: persistedAmendment.billId,

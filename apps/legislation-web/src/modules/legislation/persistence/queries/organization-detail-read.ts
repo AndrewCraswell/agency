@@ -24,20 +24,25 @@ export async function getOrganizationDetailRead(
 ): Promise<OrganizationDetailRead> {
   const id = requiredOrganizationId(organizationId)
   const organization = (await buildOrganizationDetailLookupQuery(database, id))[0]
+
   if (organization === undefined) {
     throw new LegislationError("not_found", `Organization ${id} was not found`)
   }
+
   assertOrganizationDetailComplete(organization)
 
   const children = await buildOrganizationChildrenQuery(database, id)
+
   if (children.length > MAX_INGESTED_CHILDREN) {
     throw new LegislationError("unprocessable", `Organization ${id} exceeds the ${MAX_INGESTED_CHILDREN} child limit`)
   }
+
   for (const child of children) {
     if (!isOrganizationCivicFoundationComplete(child)) {
       throw new LegislationError("unprocessable", `Organization child ${child.id} is not canonically complete`)
     }
   }
+
   return { children, organization }
 }
 
@@ -62,12 +67,15 @@ export function assertOrganizationDetailComplete(row: OrganizationDetailOrganiza
   if (!isOrganizationCivicFoundationComplete(row)) {
     throw new LegislationError("unprocessable", `Organization ${row.id} is not canonically complete`)
   }
+
   if (!row.detailFactsComplete) {
     throw new LegislationError("unprocessable", `Organization ${row.id} has no source-complete detail profile`)
   }
+
   if (!row.childRelationsComplete) {
     throw new LegislationError("unprocessable", `Organization ${row.id} has no source-complete child relationships`)
   }
+
   if (!row.membershipRelationsComplete) {
     throw new LegislationError("unprocessable", `Organization ${row.id} has no source-complete memberships`)
   }
@@ -75,8 +83,10 @@ export function assertOrganizationDetailComplete(row: OrganizationDetailOrganiza
 
 function requiredOrganizationId(value: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0) {
     throw new LegislationError("invalid_request", "organizationId must not be empty")
   }
+
   return normalized
 }

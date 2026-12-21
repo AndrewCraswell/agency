@@ -5,5 +5,6 @@ import { reportBrowserWebVital } from "../../services/sentry/browserTelemetry"
 
 export function BrowserWebVitals() {
   useReportWebVitals(reportBrowserWebVital)
+
   return null
 }

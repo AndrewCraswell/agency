@@ -6,6 +6,7 @@ import { z } from "zod"
 import { legalDiscoveryDispatchPlanSchema } from "./discovery-dispatch.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const legalDiscoveryStartRequestSchema = z.strictObject({
   environment: z
     .string()
@@ -26,6 +27,7 @@ const checkpointSchema = z.object({
   source_cutoff: z.json().nullable(),
   last_success_at: z.date().nullable()
 })
+
 const countsSchema = z.object({
   total: z.int().nonnegative(),
   pending: z.int().nonnegative(),
@@ -36,6 +38,7 @@ const countsSchema = z.object({
   quarantined: z.int().nonnegative(),
   manifested: z.int().nonnegative()
 })
+
 const dispatchSchema = z.object({
   registered: z.int().nonnegative(),
   completed: z.int().nonnegative(),
@@ -47,6 +50,7 @@ const dispatchSchema = z.object({
 export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) {
   const input = legalDiscoveryStartRequestSchema.parse(value)
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -55,13 +59,16 @@ export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) 
       !isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
       "legal_discovery_start_wrong_database"
     )
+
     const checkpointResult = await client.query(
       `SELECT source_id,scope_key,query_hash,revision,committed_cursor,source_cutoff,last_success_at
        FROM legislation.legal_discovery_checkpoints WHERE source_id=$1 AND scope_key=$2`,
       [input.sourceId, input.scopeKey]
     )
+
     invariant(checkpointResult.rowCount === 1, "legal_discovery_start_scope_missing")
     const checkpoint = checkpointSchema.parse(checkpointResult.rows[0])
+
     const units = countsSchema.parse(
       (
         await client.query(
@@ -78,6 +85,7 @@ export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) 
         )
       ).rows[0]
     )
+
     const dispatch = dispatchSchema.parse(
       (
         await client.query(
@@ -90,6 +98,7 @@ export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) 
         )
       ).rows[0]
     )
+
     const payload = legalDiscoveryDispatchPlanSchema.parse({
       sourceId: input.sourceId,
       scopeKey: input.scopeKey,
@@ -97,7 +106,9 @@ export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) 
       limit: input.limit,
       submissionConcurrency: input.submissionConcurrency
     })
+
     const runnable = units.pending + units.registered + units.acquired + units.parsed
+
     const planId = digest(
       JSON.stringify([
         "legal-discovery-start-2026-09-17",
@@ -114,7 +125,9 @@ export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) 
         dispatch
       ])
     )
+
     await client.query("COMMIT")
+
     return {
       planId,
       environment: input.environment,

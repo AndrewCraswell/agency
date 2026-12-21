@@ -5,6 +5,7 @@ import capture from "./fixtures/databaseDocuments.json"
 function storedDocument(id: string) {
   const document = capture.documents.find((item) => item.id === id)
   invariant(document, "The captured database document must exist.")
+
   return document
 }
 
@@ -28,14 +29,19 @@ export const stateWordingExample = createExample(stateEarlier, stateLater)
 export const federalRevisionExample = createExample(federalIntroduced, federalReported)
 export const chapterCollisionExample = createExample(federalIntroduced, federalReferred, "paragraph")
 export const unchangedExample = createExample(stateEarlier, stateEarlier)
+
 export const pendingDocuments = {
   left: stateWordingExample.state.comparison.left,
   right: stateWordingExample.state.comparison.right
 }
+
 export const capturedAt = capture.capturedAt
+
 export const chapterCollisionDescription =
   "H.R. 2513, introduced May 3, 2019 and referred to the Senate October 23, 2019. Full stored texts retain ownership reporting and the separate whistleblower provision despite both referencing Chapter 53."
+
 export const stateWordingDescription =
   "California AB 2652, artificial intelligence working group: Assembly-amended texts dated April 8 and April 18, 2024. These are full database snapshots, including the PDF extractor's layout and amendment-markup artifacts."
+
 export const federalRevisionDescription =
   "H.R. 2513: introduced House text from May 3, 2019 compared with the reported House text from October 8, 2019."

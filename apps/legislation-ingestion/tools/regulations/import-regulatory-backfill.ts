@@ -19,8 +19,10 @@ const { values } = parseArgs({
     "reuse-only": { type: "boolean", default: false }
   }
 })
+
 const manifest = validateManifest(JSON.parse(await readFile(resolve(z.string().min(1).parse(values.manifest)), "utf8")))
 const limit = z.coerce.number().int().min(1).max(10_000).parse(values.limit)
+
 if (!values.apply && !values["reuse-only"]) {
   process.stdout.write(
     `${JSON.stringify({
@@ -36,13 +38,16 @@ if (!values.apply && !values["reuse-only"]) {
 } else {
   const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
   const target = new URL(connectionString)
+
   if (!["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) || target.pathname !== "/regulations_test") {
     throw new Error("This pilot importer requires a local disposable regulations_test database")
   }
+
   const raw = resolve(z.string().min(1).parse(values.raw))
   const normalized = resolve(z.string().min(1).parse(values.normalized))
   const reportPath = resolve(z.string().min(1).parse(values.report))
   const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))
+
   const pool = new pg.Pool({
     connectionString,
     max: 3,
@@ -50,20 +55,26 @@ if (!values.apply && !values["reuse-only"]) {
     statement_timeout: 60_000,
     options: values["reuse-only"] ? "-c default_transaction_read_only=on" : undefined
   })
+
   const results = []
   const failures = []
   const startedAt = new Date().toISOString()
+
   try {
     const actual = await pool.query<{ name: string }>("SELECT current_database() AS name")
+
     if (actual.rows[0]?.name !== "regulations_test") {
       throw new Error("Unexpected database identity")
     }
+
     for (const unit of manifest.units.slice(0, limit)) {
       try {
         const receipt = receiptSchema.parse(JSON.parse(await readFile(join(raw, "units", `${unit.key}.json`), "utf8")))
+
         const generation = digest(
           JSON.stringify([regulatoryParserContract, parserCodeHash, unit.key, receipt.sha256, parserLimits])
         )
+
         const result = await importNormalizedRegulatoryUnit(pool, {
           manifest,
           receipt,
@@ -72,11 +83,13 @@ if (!values.apply && !values["reuse-only"]) {
           artifactLocator: join(raw, "blobs", `${receipt.sha256}.xml`),
           reuseOnly: values["reuse-only"]
         })
+
         results.push({ unit: unit.nativeId, ...result })
         process.stdout.write(`${JSON.stringify(results.at(-1))}\n`)
       } catch (error) {
         // Avoid raw PostgreSQL diagnostics: these can contain full legal records or connection details.
         const message = error instanceof Error ? error.message.replace(/^Invariant failed: /, "") : "import_failed"
+
         const sqlState =
           error instanceof Error &&
           "code" in error &&
@@ -84,6 +97,7 @@ if (!values.apply && !values["reuse-only"]) {
           /^[A-Z0-9]{5}$/.test(error.code)
             ? error.code
             : undefined
+
         failures.push({
           unit: unit.nativeId,
           error: /^[a-z_]+$/.test(message) ? message : "import_failed",
@@ -94,6 +108,7 @@ if (!values.apply && !values["reuse-only"]) {
   } finally {
     await pool.end()
   }
+
   const report = {
     manifestId: manifest.id,
     startedAt,
@@ -112,10 +127,12 @@ if (!values.apply && !values["reuse-only"]) {
     recurringIngestionEnabled: false,
     reuseOnly: values["reuse-only"]
   }
+
   await writeFile(reportPath, JSON.stringify(report, null, 2), { flag: "wx" })
   process.stdout.write(
     `${JSON.stringify({ reportPath, publishedUnits: report.publishedUnits, blockedUnits: report.blockedUnits, failures })}\n`
   )
+
   if (failures.length > 0 || report.blockedUnits > 0) {
     process.exitCode = 1
   }

@@ -15,6 +15,7 @@ import * as landing from "./HomepageLanding.css"
 
 const endpoint = "https://legislation-mcp-production.up.railway.app/mcp"
 const httpServer = { type: "http", url: endpoint }
+
 const clients = [
   {
     id: "vscode",
@@ -52,6 +53,7 @@ const clients = [
     docs: "https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp"
   }
 ]
+
 const categories = [
   "Bills",
   "Amendments",
@@ -63,6 +65,7 @@ const categories = [
   "Regulations",
   "Funding"
 ]
+
 const sources = [
   {
     name: "Open States",
@@ -141,9 +144,11 @@ const sources = [
 function McpConnection() {
   const [selected, setSelected] = useState(() => clients.find((client) => client.id === "vscode"))
   const clipboard = useClipboard({ timeout: 2000 })
+
   if (!selected) {
     return null
   }
+
   return (
     <section id="connect" aria-labelledby="connect-title" className={styles.section}>
       <div className={styles.sectionTop}>
@@ -171,6 +176,7 @@ function McpConnection() {
             aria-label="MCP client"
             onValueChange={(id) => {
               const client = clients.find((item) => item.id === id)
+
               if (client) {
                 setSelected(client)
                 clipboard.reset()
@@ -263,6 +269,7 @@ function CoverageMark({ isSupported, isPlanned }: Readonly<{ isSupported: boolea
       </>
     )
   }
+
   if (isPlanned) {
     return (
       <>
@@ -271,6 +278,7 @@ function CoverageMark({ isSupported, isPlanned }: Readonly<{ isSupported: boolea
       </>
     )
   }
+
   return (
     <>
       <Check size={13} className={styles.check} aria-hidden="true" />

@@ -29,6 +29,7 @@ describe("person bill activity queries", () => {
         to: "2026-12-31"
       }
     })
+
     const generated = buildPersonBillActivityListQuery(database, {
       cursor,
       from: "2026-01-01",
@@ -64,6 +65,7 @@ describe("person bill activity queries", () => {
         to: null
       }
     })
+
     expect(() =>
       buildPersonBillActivityListQuery(database, { cursor, limit: 10, personId: "person:us:another" }).toSQL()
     ).toThrow("Invalid person bill activity pagination cursor")

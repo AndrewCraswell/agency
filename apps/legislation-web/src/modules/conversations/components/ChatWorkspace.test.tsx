@@ -25,10 +25,12 @@ afterEach(() => {
 })
 
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }))
+
 vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn<typeof import("@sentry/nextjs").captureException>(),
   getReplay: () => ({ getReplayId: () => "replay-1" })
 }))
+
 // The independent homepage mention example has its own lookup coverage in page.test.tsx.
 vi.mock("../../homepage/components/HomepageConnections", () => ({ HomepageConnections: () => null }))
 
@@ -59,11 +61,13 @@ function streamedChunks(chunks: UIMessageChunk[]) {
 describe("ChatWorkspace", () => {
   it("keeps the entire JSON as literal selectable code when clipboard access fails", async () => {
     const user = userEvent.setup()
+
     const json = JSON.stringify(
       { text: "```json\n<script>alert('not executable')</script>", data: "x".repeat(100_000) },
       null,
       2
     )
+
     render(<ConversationExport json={json} />, { wrapper: ChatProviders })
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"))
     expect(screen.getByLabelText("Conversation export JSON").textContent).toBe(json)
@@ -119,6 +123,7 @@ describe("ChatWorkspace", () => {
           { type: "finish", finishReason: finishReason === "length" ? "length" : "stop" }
         ])
       )
+
       vi.stubGlobal("fetch", fetchMock)
       const user = userEvent.setup()
       const view = render(<HomepageLanding isAvailable />, { wrapper: ChatProviders })
@@ -237,6 +242,7 @@ describe("ChatWorkspace", () => {
               new ReadableStream({
                 start(controller) {
                   const encoder = new TextEncoder()
+
                   for (const chunk of [
                     { type: "start", messageId: "answer" },
                     { type: "text-start", id: "text" },
@@ -244,6 +250,7 @@ describe("ChatWorkspace", () => {
                   ]) {
                     controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`))
                   }
+
                   init?.signal?.addEventListener(
                     "abort",
                     () => controller.error(new DOMException("Aborted", "AbortError")),
@@ -354,8 +361,10 @@ describe("ChatWorkspace", () => {
   it("does not send an export command from an empty conversation to the model", async () => {
     function EmptyConversation() {
       const { chat } = useConversationSession()
+
       return <ChatWorkspace conversationId={chat.id} />
     }
+
     const fetchMock = vi.fn<typeof fetch>()
     vi.stubGlobal("fetch", fetchMock)
     const user = userEvent.setup()
@@ -380,6 +389,7 @@ describe("ChatWorkspace", () => {
       tallies: []
     }
   }
+
   const committee: StagedReference = {
     resultId: "969e397c-2013-4525-aab6-e206d64ac3e2",
     recordId: "organization:education",
@@ -409,8 +419,10 @@ describe("ChatWorkspace", () => {
         record: { ...person.record, id: `person:staged-${index}`, title: `Staged person ${index}` }
       })
     )
+
     function StagedHomepage() {
       const session = useConversationSession()
+
       return (
         <>
           {homepage ? <HomepageLanding isAvailable /> : <ChatWorkspace isAvailable conversationId={session.chat.id} />}
@@ -428,6 +440,7 @@ describe("ChatWorkspace", () => {
         </>
       )
     }
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => streamedAnswer("References received"))
     vi.stubGlobal("fetch", fetchMock)
     const user = userEvent.setup()
@@ -440,14 +453,18 @@ describe("ChatWorkspace", () => {
     await user.keyboard("{Enter}")
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(count > 12 ? 0 : 1))
     expect(navigation.push).toHaveBeenCalledTimes(count > 12 || !homepage ? 0 : 1)
+
     if (count > 12) {
       return
     }
+
     const submission = chatRequestSchema.parse(JSON.parse(z.string().parse(fetchMock.mock.calls[0]?.[1]?.body)))
     expect(submission.references).toEqual(references.map(({ resultId, recordId }) => ({ resultId, recordId })))
+
     if (homepage) {
       view.rerender(<ChatWorkspace isAvailable conversationId={navigatedConversationId()} />)
     }
+
     await screen.findByText("References received")
     expect(screen.getByRole("list", { name: "Submitted references" }).children).toHaveLength(11)
   })
@@ -461,6 +478,7 @@ describe("ChatWorkspace", () => {
         record: { ...person.record, id: `person:inline-${index}`, title: `Inline person ${index}` }
       })
     )
+
     const onApply = vi.fn<(references: StagedReference[]) => void>()
     const user = userEvent.setup()
     render(
@@ -529,11 +547,15 @@ describe("ChatWorkspace", () => {
       vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
         const body: unknown = JSON.parse(z.string().parse(init?.body))
         const lookup = referenceSearchSchema.safeParse(body)
+
         if (lookup.success) {
           lookups.push(lookup.data)
+
           return Response.json({ references: lookup.data.query.includes("education") ? [committee] : [person] })
         }
+
         submissions.push(chatRequestSchema.parse(body))
+
         return streamedAnswer("Research context received")
       })
     )
@@ -586,9 +608,11 @@ describe("ChatWorkspace", () => {
       "fetch",
       vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
         signals.push(init?.signal)
+
         if (signals.length === 1) {
           return first.promise
         }
+
         return Response.json({ references: [person] })
       })
     )

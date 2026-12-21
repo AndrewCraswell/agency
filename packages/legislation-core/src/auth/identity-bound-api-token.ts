@@ -9,24 +9,31 @@ export function createIdentityBoundApiAccessTokenProvider(dependencies: {
 }) {
   return async () => {
     const caller = getRequestContext()?.identity
+
     if (!caller?.organizationId || !caller.userId) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     let token: string
+
     try {
       token = await dependencies.getToken()
     } catch (error) {
       throw new LegislationError("dependency_unavailable", "API credentials are unavailable", { cause: error })
     }
+
     let principal: WorkosIdentity
+
     try {
       principal = await dependencies.authenticateApiToken(`Bearer ${token}`)
     } catch (error) {
       throw new LegislationError("dependency_unavailable", "API credentials could not be verified", { cause: error })
     }
+
     if (principal.organizationId !== caller.organizationId || principal.userId !== caller.userId) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     return token
   }
 }

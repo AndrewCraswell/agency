@@ -23,17 +23,20 @@ import { getTableColumns, type SQL } from "drizzle-orm"
 
 const DEFAULT_LIMIT = 20
 const LEXICAL_BILL_CANDIDATE_LIMIT = 1_000
+
 // PostgreSQL cannot use the section GIN index to satisfy a relevance ordering.
 // Rank a deterministic section sample and report when its lookahead proves incomplete coverage.
 const LEXICAL_BILL_VERSION_CANDIDATE_LIMIT = 1_000
 const MAXIMUM_LIMIT = 100
 const MAXIMUM_QUERY_LENGTH = 500
+
 // Selective passage filters cannot be applied inside the global HNSW graph.
 // Retrieve a bounded semantic window first, then filter it in bulk. Production
 // acceptance found 20,000 candidates sufficient for the currently onboarded
 // state corpora while remaining below the request deadline on a cold cache.
 const SEMANTIC_PASSAGE_FILTER_CANDIDATE_LIMIT = 20_000
 const STATE_JURISDICTION_ID = /^jurisdiction:([a-z]{2})$/
+
 const {
   embedding: _billEmbedding,
   embeddingInputHash: _billEmbeddingInputHash,
@@ -42,6 +45,7 @@ const {
   searchVector: _billSearchVector,
   ...billSearchSummaryColumns
 } = getTableColumns(bills)
+
 const { text: _supportingMaterialText, ...supportingMaterialSummaryColumns } = getTableColumns(supportingMaterials)
 
 export interface SearchFilters {
@@ -134,13 +138,17 @@ export function validateSearchInput(
   bindCursor = false
 ): { limit: number; offset: number; query: string } {
   const query = input.query.trim()
+
   if (query.length === 0 || query.length > MAXIMUM_QUERY_LENGTH) {
     throw new Error(`Search query must contain between 1 and ${MAXIMUM_QUERY_LENGTH} characters`)
   }
+
   const limit = input.limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAXIMUM_LIMIT) {
     throw new Error(`Search limit must be between 1 and ${MAXIMUM_LIMIT}`)
   }
+
   return { limit, offset: decodeSearchCursor(input.cursor, bindCursor ? input : undefined), query }
 }
 
@@ -148,8 +156,10 @@ export function decodeSearchCursor(cursor: string | undefined, input?: SearchInp
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof value !== "object" ||
       value === null ||
@@ -160,9 +170,11 @@ export function decodeSearchCursor(cursor: string | undefined, input?: SearchInp
     ) {
       throw new Error("invalid shape")
     }
+
     if (input === undefined && "version" in value) {
       throw new Error("bound cursor used outside lexical bill search")
     }
+
     if (
       input !== undefined &&
       (!("binding" in value) ||
@@ -173,6 +185,7 @@ export function decodeSearchCursor(cursor: string | undefined, input?: SearchInp
     ) {
       throw new Error("search request does not match cursor")
     }
+
     return value.offset
   } catch {
     throw new Error("Invalid search cursor")
@@ -201,6 +214,7 @@ function searchCursorBinding(input: SearchInput): string {
     updatedTo: input.updatedTo?.toISOString(),
     updatedToExclusive: input.updatedToExclusive?.toISOString()
   }
+
   return createHash("sha256").update(JSON.stringify(value)).digest("base64url")
 }
 
@@ -229,6 +243,7 @@ function billFilters(filters: SearchFilters): SQL[] {
 export function paginateSearchRows<T>(rows: T[], limit: number, offset: number, hasMore = false): SearchPage<T> {
   const available = rows.slice(offset)
   const truncated = available.length > limit || hasMore
+
   return {
     items: available.slice(0, limit),
     nextCursor: truncated ? encodeSearchCursor(offset + limit) : undefined,
@@ -245,6 +260,7 @@ export function paginateSearchRows<T>(rows: T[], limit: number, offset: number, 
 export function paginateCappedSearchRows<T>(rows: T[], limit: number, offset: number, capped = false): SearchPage<T> {
   const available = rows.slice(offset)
   const hasNextInWindow = available.length > limit
+
   return {
     items: available.slice(0, limit),
     nextCursor: hasNextInWindow ? encodeSearchCursor(offset + limit) : undefined,
@@ -266,6 +282,7 @@ export function paginateSearchDatabaseRows<T>(
   maximumOffset?: number
 ): SearchPage<T> {
   const truncated = rows.length > limit || capped
+
   return {
     items: rows.slice(0, limit),
     nextCursor:
@@ -281,17 +298,20 @@ export async function lexicalBillSearch(
   input: SearchInput
 ): Promise<SearchPage<BillSearchCandidate>> {
   const { limit, offset, query } = validateSearchInput(input, true)
+
   if (isBillIdentifierQuery(query)) {
     const normalized = query.replaceAll(/[.\s-]/g, "").toUpperCase()
     const identifierParts = /^([A-Z]+)(\d+[A-Z]?)$/.exec(normalized)
     const session = input.sessionIds?.length === 1 ? input.sessionIds[0] : undefined
     let selection: SQL = sql`regexp_replace(upper(${bills.identifier}), '[.[:space:]-]', '', 'g') = ${normalized}`
+
     if (session?.startsWith("session:") && identifierParts) {
       selection = eq(
         bills.id,
         `bill:${session.slice("session:".length)}:${identifierParts[1]!.toLowerCase()}:${identifierParts[2]!.toLowerCase().replace(/^0+(?=\d)/, "")}`
       )
     }
+
     const rows = await database
       .select({ bill: billSearchSummaryColumns, sessionName: legislativeSessions.name })
       .from(bills)
@@ -300,6 +320,7 @@ export async function lexicalBillSearch(
       .orderBy(asc(bills.id))
       .limit(limit + 1)
       .offset(offset)
+
     const candidates: BillSearchCandidate[] = rows.map((row) => ({
       ...row.bill,
       sessionName: row.sessionName,
@@ -311,11 +332,14 @@ export async function lexicalBillSearch(
       semanticScore: null,
       snippet: `${row.bill.identifier} ${row.bill.title}`
     }))
+
     return paginateSearchDatabaseRows(candidates, limit, offset, input)
   }
+
   const result = await database.execute<LexicalBillSearchRow>(buildLexicalBillSearchQuery(input, query, limit, offset))
   const versionCoverageCapped = hasCappedLexicalBillVersionCoverage(result.rows)
   const candidateRows = result.rows.filter(isLexicalBillSearchCandidateRow)
+
   const page = paginateSearchDatabaseRows(
     candidateRows,
     limit,
@@ -324,11 +348,13 @@ export async function lexicalBillSearch(
     offset + limit + 1 > LEXICAL_BILL_CANDIDATE_LIMIT || versionCoverageCapped,
     LEXICAL_BILL_CANDIDATE_LIMIT
   )
+
   if (page.items.length === 0) {
     return { ...page, items: [] }
   }
 
   const candidates = await hydrateLexicalBillCandidates(database, page.items, query)
+
   return { ...page, items: candidates }
 }
 
@@ -336,31 +362,38 @@ export function buildLexicalBillSearchQuery(input: SearchInput, query: string, l
   const searchQuery = sql`websearch_to_tsquery('english', ${query})`
   const candidateLimit = Math.min(Math.max(limit + offset + 1, 25), LEXICAL_BILL_CANDIDATE_LIMIT)
   const billTextMatches = sql<boolean>`${bills.searchVector} @@ ${searchQuery}`
+
   const identifierMatches = isBillIdentifierQuery(query)
     ? sql<boolean>`lower(${bills.identifier}) = lower(${query})`
     : sql<boolean>`false`
+
   const titleMatches = sql<boolean>`to_tsvector('english', ${bills.title}) @@ ${searchQuery}`
   const abstractMatches = sql<boolean>`to_tsvector('english', coalesce(${bills.summary}, '')) @@ ${searchQuery}`
   const subjectMatches = sql<boolean>`to_tsvector('english', array_to_string(${bills.subjects}, ' ')) @@ ${searchQuery}`
   const sponsorSearchVector = sql`to_tsvector('english', ${billSponsors.name})`
   const filters = billFilters(input)
   const filterPredicate = and(...filters) ?? sql`true`
+
   const sponsorScope =
     filters.length === 0
       ? sql`true`
       : sql`exists (select 1 from ${bills} where ${bills.id} = ${billSponsors.billId} and ${filterPredicate})`
+
   const versionScope =
     filters.length === 0
       ? sql`true`
       : sql`exists (select 1 from ${bills} where ${bills.id} = ${billDocuments.billId} and ${filterPredicate})`
+
   const versionRank = sql<number>`max(ts_rank_cd(version_section_matches.search_vector, ${searchQuery}))`
   const sponsorRank = sql<number>`max(ts_rank_cd(${sponsorSearchVector}, ${searchQuery}))`
+
   const rank = sql<number>`
     ts_rank_cd(${bills.searchVector}, ${searchQuery})
     + case when ${identifierMatches} then 1 else 0 end
     + coalesce(sponsor_matches.sponsor_rank, 0)
     + coalesce(version_matches.version_rank, 0)
   `
+
   return sql`
     with bill_text_matches as materialized (
       select ${bills.id} as id
@@ -569,6 +602,7 @@ function isLexicalBillSearchCandidateRow(row: LexicalBillSearchRow): row is Lexi
 
 export function buildLexicalBillVersionSnippetQuery(billIds: string[], query: string) {
   const searchQuery = sql`websearch_to_tsquery('english', ${query})`
+
   return sql`
     select selected.bill_id as "billId",
       ts_headline('english', selected.text, ${searchQuery}, 'MaxFragments=2, MaxWords=35, MinWords=10') as snippet
@@ -602,12 +636,15 @@ async function hydrateLexicalBillCandidates(
   const billIds = rows.map((row) => row.id)
   const searchQuery = sql`websearch_to_tsquery('english', ${query})`
   const sponsorSearchVector = sql`to_tsvector('english', ${billSponsors.name})`
+
   const sponsorCandidateIds = rows
     .filter((row) => !row.billTextMatches && !row.identifierMatches && row.sponsorRank !== null)
     .map((row) => row.id)
+
   const versionCandidateIds = rows
     .filter((row) => !row.billTextMatches && !row.identifierMatches && row.versionRank !== null)
     .map((row) => row.id)
+
   // Keep each request to one active database operation at a time. The ranking
   // window is already small, while concurrent hydration queries would add four
   // simultaneous PgBouncer clients for a single API request.
@@ -625,6 +662,7 @@ async function hydrateLexicalBillCandidates(
     .from(bills)
     .leftJoin(legislativeSessions, eq(bills.sessionId, legislativeSessions.id))
     .where(inArray(bills.id, billIds))
+
   const latestActionRows = await database
     .select({
       billId: billActions.billId,
@@ -633,6 +671,7 @@ async function hydrateLexicalBillCandidates(
     .from(billActions)
     .where(inArray(billActions.billId, billIds))
     .groupBy(billActions.billId)
+
   const sponsorSnippetRows =
     sponsorCandidateIds.length === 0
       ? []
@@ -649,6 +688,7 @@ async function hydrateLexicalBillCandidates(
           .from(billSponsors)
           .where(and(inArray(billSponsors.billId, sponsorCandidateIds), sql`${sponsorSearchVector} @@ ${searchQuery}`))
           .groupBy(billSponsors.billId)
+
   const versionSnippetRows =
     versionCandidateIds.length === 0
       ? []
@@ -657,6 +697,7 @@ async function hydrateLexicalBillCandidates(
             buildLexicalBillVersionSnippetQuery(versionCandidateIds, query)
           )
         ).rows
+
   const billsById = new Map(billRows.map((row) => [row.bill.id, row]))
   const latestActionsByBillId = new Map(latestActionRows.map((row) => [row.billId, row.latestActionAt]))
   const sponsorSnippetsByBillId = new Map(sponsorSnippetRows.map((row) => [row.billId, row.snippet]))
@@ -664,9 +705,11 @@ async function hydrateLexicalBillCandidates(
 
   return rows.map((row) => {
     const bill = billsById.get(row.id)
+
     if (bill === undefined) {
       throw new Error(`Lexical bill candidate ${row.id} disappeared during hydration`)
     }
+
     return {
       ...bill.bill,
       sessionName: bill.sessionName,
@@ -776,13 +819,17 @@ export function validatePassageSearchInput(input: PassageSearchInput): {
   query: string
 } {
   const query = input.query.trim()
+
   if (query.length === 0 || query.length > MAXIMUM_QUERY_LENGTH) {
     throw new Error(`Search query must contain between 1 and ${MAXIMUM_QUERY_LENGTH} characters`)
   }
+
   const limit = input.limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAXIMUM_LIMIT) {
     throw new Error(`Search limit must be between 1 and ${MAXIMUM_LIMIT}`)
   }
+
   return { limit, offset: decodePassageSearchCursor(input.cursor, input), query }
 }
 
@@ -791,8 +838,10 @@ export function decodePassageSearchCursor(cursor: string | undefined, input: Pas
   if (cursor === undefined) {
     return 0
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       typeof value !== "object" ||
       value === null ||
@@ -807,6 +856,7 @@ export function decodePassageSearchCursor(cursor: string | undefined, input: Pas
     ) {
       throw new Error("invalid cursor")
     }
+
     return value.offset
   } catch {
     throw new Error("Invalid passage search cursor")
@@ -817,6 +867,7 @@ export function encodePassageSearchCursor(offset: number, input: PassageSearchIn
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new Error("Passage search cursor offset must be a non-negative safe integer")
   }
+
   return Buffer.from(JSON.stringify({ binding: passageSearchCursorBinding(input), offset, version: 1 })).toString(
     "base64url"
   )
@@ -890,23 +941,31 @@ export async function hydrateRankedPassageSearch(
   hits: readonly RankedPassageHydrationHit[]
 ): Promise<SearchPage<PassageSearchCandidate>> {
   const { limit, offset, query } = validatePassageSearchInput(input)
+
   if (hits.length === 0) {
     return { items: [], nextCursor: undefined, truncated: false }
   }
+
   const sectionIds = hits.map((hit) => hit.sectionId)
+
   if (new Set(sectionIds).size !== sectionIds.length) {
     throw new RankedPassageHydrationError("duplicate_section")
   }
+
   const rows = await buildRankedPassageHydrationQuery(database, input, sectionIds, query)
   const rowsById = new Map(rows.map((row) => [row.section.id, row]))
+
   const items = hits.slice(0, limit).map((hit) => {
     const row = rowsById.get(hit.sectionId)
+
     if (row === undefined || row.document.id !== hit.documentId) {
       throw new RankedPassageHydrationError("canonical_filter_mismatch")
     }
+
     assertRankedPassageHydrationFreshness(row, hit)
     const { headingMatched: matchedHeading, ...candidate } = row
     const matchedFields: PassageSearchCandidate["matchedFields"] = matchedHeading ? ["heading", "text"] : ["text"]
+
     return {
       ...candidate,
       lexicalScore: hit.score,
@@ -917,9 +976,11 @@ export async function hydrateRankedPassageSearch(
       semanticScore: null
     }
   })
+
   if (rows.length !== hits.length) {
     throw new RankedPassageHydrationError("canonical_filter_mismatch")
   }
+
   return {
     items,
     nextCursor: hits.length > limit ? encodePassageSearchCursor(offset + limit, input) : undefined,
@@ -942,6 +1003,7 @@ export function assertRankedPassageHydrationFreshness(
   if (canonical.section.contentHash !== hit.contentHash) {
     throw new RankedPassageHydrationError("content_mismatch")
   }
+
   if (
     canonical.section.heading !== hit.heading ||
     canonical.section.pageStart !== hit.pageStart ||
@@ -960,9 +1022,11 @@ export function buildRankedPassageHydrationQuery(
 ) {
   const searchQuery = sql`websearch_to_tsquery('english', ${normalizedQuery})`
   const headingMatched = sql<boolean>`coalesce(to_tsvector('english', coalesce(${documentSections.heading}, '')) @@ ${searchQuery}, false)`
+
   const snippet = sql<
     string | null
   >`ts_headline('english', ${documentSections.text}, ${searchQuery}, 'MaxFragments=3, MaxWords=45, MinWords=12')`
+
   return database
     .select({ ...passageSelection(sql<number>`0`, snippet), headingMatched })
     .from(documentSections)
@@ -1010,7 +1074,7 @@ function passageSelection(rank: SQL<number>, snippet: SQL<string | null>, distan
       updatedAt: bills.updatedAt,
       upstreamIds: bills.upstreamIds
     },
-    ...(distance === undefined ? {} : { distance }),
+    ...(distance !== undefined && { distance }),
     document: {
       billId: billDocuments.billId,
       classification: billDocuments.classification,
@@ -1061,8 +1125,10 @@ export async function lexicalPassageSearch(
   if (candidateSectionIds?.length === 0) {
     return { items: [], nextCursor: undefined, truncated: false }
   }
+
   const { limit, offset } = validatePassageSearchInput(input)
   const rows = await buildLexicalPassageSearchQuery(database, input, candidateSectionIds)
+
   return {
     items: rows.slice(0, limit).map(({ headingMatched: matchedHeading, ...row }) => ({
       ...row,
@@ -1086,9 +1152,11 @@ export function buildLexicalPassageSearchQuery(
   const searchQuery = sql`websearch_to_tsquery('english', ${query})`
   const rank = sql<number>`ts_rank_cd(${documentSections.searchVector}, ${searchQuery})`
   const headingMatched = sql<boolean>`coalesce(to_tsvector('english', coalesce(${documentSections.heading}, '')) @@ ${searchQuery}, false)`
+
   const snippet = sql<
     string | null
   >`ts_headline('english', ${documentSections.text}, ${searchQuery}, 'MaxFragments=3, MaxWords=45, MinWords=12')`
+
   // Rank only identifiers and scores. Carrying section text and document metadata
   // through the corpus-wide sort spills wide rows before LIMIT can help.
   const page = database.$with("lexical_passage_page").as(
@@ -1109,6 +1177,7 @@ export function buildLexicalPassageSearchQuery(
       .limit(limit + 1)
       .offset(offset)
   )
+
   return database
     .with(page)
     .select({ ...passageSelection(sql<number>`${page.rank}`, snippet), headingMatched })
@@ -1123,6 +1192,7 @@ export function embeddingLiteral(embedding: number[], dimensions: number): SQL {
   if (embedding.length !== dimensions || embedding.some((value) => !Number.isFinite(value))) {
     throw new Error(`Embedding must contain ${dimensions} finite numbers`)
   }
+
   return sql`${JSON.stringify(embedding)}::vector`
 }
 
@@ -1137,12 +1207,15 @@ export async function semanticBillSearch(
 ): Promise<SearchPage<BillSearchCandidate>> {
   const route = embeddingRouteFor("bill")
   const limit = input.limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAXIMUM_LIMIT) {
     throw new Error(`Search limit must be between 1 and ${MAXIMUM_LIMIT}`)
   }
+
   const offset = decodeSearchCursor(input.cursor)
   const distance = sql<number>`${billEmbeddings.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}`
   await database.execute(sql`select set_config('hnsw.ef_search', '1000', true)`)
+
   const nearest = database.$with("nearest_bill_embeddings").as(
     database
       .select({ billId: billEmbeddings.billId, distance: distance.as("distance") })
@@ -1151,6 +1224,7 @@ export async function semanticBillSearch(
       .orderBy(asc(distance))
       .limit(1000)
   )
+
   const candidates = database.$with("semantic_bill_candidates").as(
     database
       .select({ billId: bills.id, distance: nearest.distance })
@@ -1161,6 +1235,7 @@ export async function semanticBillSearch(
       .limit(limit + 1)
       .offset(offset)
   )
+
   const latestActions = database
     .select({
       latestActionAt: sql<Date | null>`max(${billActionTimestamp()})`
@@ -1170,6 +1245,7 @@ export async function semanticBillSearch(
     .from(billActions)
     .where(eq(billActions.billId, bills.id))
     .as("bill_semantic_latest_actions")
+
   const rows = await database
     .with(nearest, candidates)
     .select({
@@ -1183,6 +1259,7 @@ export async function semanticBillSearch(
     .leftJoin(legislativeSessions, eq(bills.sessionId, legislativeSessions.id))
     .leftJoinLateral(latestActions, sql`true`)
     .orderBy(asc(candidates.distance), asc(bills.id))
+
   return paginateSearchDatabaseRows(
     rows.map((row) => ({
       ...row.bill,
@@ -1209,13 +1286,16 @@ export function buildSemanticPassageSearchQuery(
 ) {
   const route = embeddingRouteFor("document-section")
   const limit = input.limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAXIMUM_LIMIT) {
     throw new Error(`Search limit must be between 1 and ${MAXIMUM_LIMIT}`)
   }
+
   const offset = decodePassageSearchCursor(input.cursor, { ...input, query: "semantic" })
   const distance = sql<number>`${documentSectionEmbeddings.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}`
   const snippet = sql<string | null>`left(${documentSections.text}, 1200)`
   const filters = passageFilters(input)
+
   // Explicit parents are a small relational population. Rank that population
   // exactly instead of fetching a global ANN window and discarding most of it.
   // A computed distance ordering prevents a global HNSW scan from replacing
@@ -1237,7 +1317,9 @@ export function buildSemanticPassageSearchQuery(
           )
         )
     )
+
     const scopedDistance = sql<number>`(${scoped.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}) + 0`
+
     const ranked = database.$with("ranked_scoped_passages").as(
       database
         .select({ sectionId: scoped.sectionId, distance: scopedDistance.as("distance") })
@@ -1246,6 +1328,7 @@ export function buildSemanticPassageSearchQuery(
         .limit(limit + 1)
         .offset(offset)
     )
+
     return database
       .with(scoped, ranked)
       .select(
@@ -1261,11 +1344,14 @@ export function buildSemanticPassageSearchQuery(
       .innerJoin(bills, eq(billDocuments.billId, bills.id))
       .orderBy(asc(ranked.distance), asc(documentSections.id))
   }
+
   const jurisdictionSectionPrefix = semanticPassageJurisdictionSectionPrefix(input)
+
   const nearestLimit =
     filters.length === 0 || hasOnlySemanticPassageJurisdictionFilter(input)
       ? limit + offset + 1
       : SEMANTIC_PASSAGE_FILTER_CANDIDATE_LIMIT
+
   // Keep the HNSW order expression as the only nearest-neighbor ordering in
   // the bounded CTE. Adding a stable ID tie-breaker to this scan disables the
   // vector index and turns passage search into a full embedding-table sort.
@@ -1285,6 +1371,7 @@ export function buildSemanticPassageSearchQuery(
       .orderBy(asc(distance))
       .limit(nearestLimit)
   )
+
   const candidates = database.$with("filtered_passage_embeddings").as(
     database
       .select({ distance: nearest.distance, sectionId: nearest.sectionId })
@@ -1297,6 +1384,7 @@ export function buildSemanticPassageSearchQuery(
       .limit(limit + 1)
       .offset(offset)
   )
+
   return database
     .with(nearest, candidates)
     .select(
@@ -1317,13 +1405,17 @@ function semanticPassageJurisdictionSectionPrefix(
   input: Omit<PassageSearchInput, "query"> & { embedding: number[] }
 ): string | undefined {
   const session = semanticPassageSessionPrefix(input)
+
   if (session !== undefined) {
     return session
   }
+
   if (input.jurisdictionIds?.length !== 1) {
     return undefined
   }
+
   const match = STATE_JURISDICTION_ID.exec(input.jurisdictionIds[0] ?? "")
+
   return match === null ? undefined : `bill:${match[1]}:%`
 }
 
@@ -1331,7 +1423,9 @@ function semanticPassageSessionPrefix(input: Omit<PassageSearchInput, "query"> &
   if (input.sessionIds?.length !== 1) {
     return undefined
   }
+
   const match = /^session:([a-z]{2}):([A-Za-z0-9-]+)$/.exec(input.sessionIds[0] ?? "")
+
   if (
     !match ||
     (input.jurisdictionIds !== undefined &&
@@ -1339,6 +1433,7 @@ function semanticPassageSessionPrefix(input: Omit<PassageSearchInput, "query"> &
   ) {
     return undefined
   }
+
   return `bill:${match[1]}:${match[2]}:%`
 }
 
@@ -1373,6 +1468,7 @@ export async function semanticPassageSearch(
 ): Promise<SearchPage<PassageSearchCandidate>> {
   const limit = input.limit ?? DEFAULT_LIMIT
   const offset = decodePassageSearchCursor(input.cursor, { ...input, query: "semantic" })
+
   // HNSW settings are read when PostgreSQL initializes the index scan. A CTE
   // in the same statement is too late and can leave a selective query with no
   // matches. Pin the settings and query to one transaction. A single canonical
@@ -1386,17 +1482,21 @@ export async function semanticPassageSearch(
     if (!input.billIds?.length && !input.documentIds?.length) {
       await transaction.execute(sql`select set_config('enable_seqscan', 'off', true)`)
     }
+
     await transaction.execute(sql`select
       set_config('hnsw.ef_search', '100', true),
       set_config('hnsw.iterative_scan', 'relaxed_order', true),
       set_config('hnsw.max_scan_tuples', '50000', true)`)
+
     return await buildSemanticPassageSearchQuery(transaction, input)
   })
+
   return {
     items: rows.slice(0, limit).map((row) => {
       if (row.distance === undefined) {
         throw new Error("Semantic passage search did not return a vector distance")
       }
+
       return {
         ...row,
         distance: row.distance,
@@ -1427,6 +1527,7 @@ export async function semanticStructuredAmendmentSearch(
   const route = embeddingRouteFor("structured-amendment")
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAXIMUM_LIMIT)
   const distance = sql<number>`${amendmentEmbeddings.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}`
+
   return database
     .select({ amendment: amendments, distance })
     .from(amendments)
@@ -1451,6 +1552,7 @@ export async function semanticDocumentAmendmentSearch(
   const route = embeddingRouteFor("document-backed-amendment-section")
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAXIMUM_LIMIT)
   const distance = sql<number>`${documentSectionEmbeddings.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}`
+
   return database
     .select({
       distance,
@@ -1500,12 +1602,14 @@ export function buildSemanticSupportingMaterialSearchQuery(
   const route = embeddingRouteFor("supporting-material-section")
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAXIMUM_LIMIT)
   const distance = sql<number>`${supportingMaterialSectionEmbeddings.embedding} <=> ${embeddingLiteral(input.embedding, route.dimensions)}`
+
   const hasRelationshipFilters =
     input.billIds !== undefined ||
     input.amendmentIds !== undefined ||
     input.eventIds !== undefined ||
     input.organizationIds !== undefined ||
     input.sessionIds !== undefined
+
   const relationshipScope = hasRelationshipFilters
     ? exists(
         database
@@ -1528,6 +1632,7 @@ export function buildSemanticSupportingMaterialSearchQuery(
           )
       )
     : undefined
+
   const nearest = database.$with("nearest_supporting_material_sections").as(
     database
       .select({
@@ -1567,6 +1672,7 @@ export function buildSemanticSupportingMaterialSearchQuery(
       .orderBy(asc(distance))
       .limit(limit)
   )
+
   return database
     .with(nearest)
     .select({
@@ -1590,19 +1696,23 @@ export async function semanticSupportingMaterialSearch(
       set_config('hnsw.ef_search', '100', true),
       set_config('hnsw.iterative_scan', 'relaxed_order', true),
       set_config('hnsw.max_scan_tuples', '50000', true)`)
+
     return await buildSemanticSupportingMaterialSearchQuery(transaction, input)
   })
 }
 
 export function reciprocalRankFusion<T extends { id: string }>(lexical: T[], semantic: T[], limit: number): T[] {
   const scores = new Map<string, { item: T; score: number }>()
+
   for (const [index, item] of lexical.entries()) {
     scores.set(item.id, { item, score: 1 / (60 + index + 1) })
   }
+
   for (const [index, item] of semantic.entries()) {
     const existing = scores.get(item.id)
     scores.set(item.id, { item: existing?.item ?? item, score: (existing?.score ?? 0) + 1 / (60 + index + 1) })
   }
+
   return [...scores.values()]
     .sort((left, right) => right.score - left.score || left.item.id.localeCompare(right.item.id))
     .slice(0, limit)
@@ -1615,13 +1725,16 @@ export function reciprocalRankFusionWithScores<T extends { id: string }>(
   limit: number
 ): Array<T & { score: number }> {
   const scores = new Map<string, { item: T; score: number }>()
+
   for (const [index, item] of lexical.entries()) {
     scores.set(item.id, { item, score: 1 / (60 + index + 1) })
   }
+
   for (const [index, item] of semantic.entries()) {
     const existing = scores.get(item.id)
     scores.set(item.id, { item: existing?.item ?? item, score: (existing?.score ?? 0) + 1 / (60 + index + 1) })
   }
+
   return [...scores.values()]
     .sort((left, right) => right.score - left.score || left.item.id.localeCompare(right.item.id))
     .slice(0, limit)

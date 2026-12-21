@@ -16,7 +16,9 @@ it("rejects conflicting traversal, reversed dates and unsupported filters", () =
   for (const value of [{ issuedFrom: "2026-01-01", issuedTo: "2025-01-01" }, { sourceId: "vendor" }, { extra: true }]) {
     expect(legalEditionsRequestSchema.safeParse(value).success).toBe(false)
   }
+
   const id = "00000000-0000-4000-8000-000000000001"
+
   for (const value of [
     { traversal: "all", parentId: id },
     { editionId: id, asOf: "2025-01-01" },
@@ -32,6 +34,7 @@ it("binds provision detail to its exact version and selected edition context", (
   const codeId = "00000000-0000-4000-8000-000000000002"
   const versionId = "00000000-0000-4000-8000-000000000003"
   const editionId = "00000000-0000-4000-8000-000000000004"
+
   const response = {
     data: {
       id: provisionId,
@@ -77,6 +80,7 @@ it("binds provision detail to its exact version and selected edition context", (
     links: { self: `/api/legal/provisions/${provisionId}` },
     meta: { correlationId: "test", warnings: [] }
   }
+
   expect(validateLegalProvisionResponse(response, provisionId, { editionId, versionId }).data.selectedVersion.id).toBe(
     versionId
   )
@@ -89,6 +93,7 @@ it("binds provision detail to its exact version and selected edition context", (
 it("validates exact edition identity and source context", () => {
   const id = "00000000-0000-4000-8000-000000000001"
   const codeId = "00000000-0000-4000-8000-000000000002"
+
   const response = {
     data: {
       id,
@@ -119,6 +124,7 @@ it("validates exact edition identity and source context", () => {
     links: { self: `/api/legal/editions/${id}` },
     meta: { correlationId: "test", warnings: [] }
   }
+
   expect(validateLegalEditionResponse(response, id).data.annualVolume?.volume).toBe(1)
   expect(() =>
     validateLegalEditionResponse(
@@ -131,6 +137,7 @@ it("validates exact edition identity and source context", () => {
 it("rejects a different selected code even when the provision page is empty", () => {
   const id = "00000000-0000-4000-8000-000000000001"
   const other = "00000000-0000-4000-8000-000000000002"
+
   const response = {
     data: [],
     links: { self: `/api/legal/codes/${id}/provisions`, next: null },
@@ -157,12 +164,14 @@ it("rejects a different selected code even when the provision page is empty", ()
       }
     }
   }
+
   expect(() => validateLegalProvisionsResponse(response, id, {})).toThrow("legal_provisions_response_mismatch")
 })
 
 it("validates ordered immutable provision-version history", () => {
   const provisionId = "00000000-0000-4000-8000-000000000001"
   const codeId = "00000000-0000-4000-8000-000000000002"
+
   const versions = [
     legalProvisionVersionSummarySchema.parse({
       id: "00000000-0000-4000-8000-000000000004",
@@ -191,11 +200,13 @@ it("validates ordered immutable provision-version history", () => {
       editionCount: 1
     })
   ]
+
   const response = {
     data: versions,
     links: { self: `/api/legal/provisions/${provisionId}/versions`, next: null },
     meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
   }
+
   expect(validateLegalProvisionVersionsResponse(response, provisionId, {}).data).toEqual(versions)
   expect(() =>
     validateLegalProvisionVersionsResponse({ ...response, data: versions.toReversed() }, provisionId, {})
@@ -207,6 +218,7 @@ it("binds edition memberships to the requested provision and exact version", () 
   const codeId = "00000000-0000-4000-8000-000000000002"
   const versionId = "00000000-0000-4000-8000-000000000003"
   const editionId = "00000000-0000-4000-8000-000000000004"
+
   const membership = legalProvisionEditionMembershipSchema.parse({
     provisionId,
     versionId,
@@ -232,11 +244,13 @@ it("binds edition memberships to the requested provision and exact version", () 
     isLatestValidated: true,
     textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
   })
+
   const response = {
     data: [membership],
     links: { self: `/api/legal/provisions/${provisionId}/editions`, next: null },
     meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
   }
+
   expect(validateLegalProvisionEditionsResponse(response, provisionId, { versionId, sourceId: "ecfr" }).data).toEqual([
     membership
   ])

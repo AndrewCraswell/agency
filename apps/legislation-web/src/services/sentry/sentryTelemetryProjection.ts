@@ -33,19 +33,24 @@ export function projectSentryLog(input: Log, policy: SentryPayloadPolicy): Log {
   if (typeof input.message !== "string" || !isTelemetryEventName(input.message)) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   const raw = payloadRecord(input.attributes)
   const identity = eventIdentity.safeParse(raw)
   // SDK attributes are flattened; validate context separately from event fields.
   const contextFields = projectPayloadFields(telemetryContextSchema.shape, raw)
+
   const parsedContext = telemetryContextSchema.safeParse({
     ...contextFields,
     release: readPayloadField(p.release, policy.release) ?? "unversioned"
   })
+
   if (!identity.success || !parsedContext.success) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   const definition = telemetryEvents[input.message]
   const attributes = projectSafeModelFields(projectPayloadFields(definition.attributes.shape, raw), policy)
+
   const event = prepareTelemetryEvent(
     {
       event_name: input.message,
@@ -58,7 +63,9 @@ export function projectSentryLog(input: Log, policy: SentryPayloadPolicy): Log {
     () => new Date(identity.data.occurred_at),
     () => identity.data.event_id
   )
+
   const { attributes: eventAttributes, ...metadata } = event
+
   const output: Log = {
     level: "info",
     message: event.event_name,
@@ -68,7 +75,9 @@ export function projectSentryLog(input: Log, policy: SentryPayloadPolicy): Log {
       ...projectPayloadFields(telemetryCorrelationSchema.shape, raw)
     }
   }
+
   checkTelemetryWireSize("event", output)
+
   return output
 }
 
@@ -76,11 +85,15 @@ export function projectSentryMetric(input: Metric, policy: SentryPayloadPolicy):
   if (!isTelemetryMetricName(input.name)) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   const definition = telemetryMetrics[input.name]
+
   if (input.type !== definition.type || (input.unit !== undefined && input.unit !== definition.unit)) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   const raw = payloadRecord(input.attributes)
+
   const context = telemetryContextSchema.safeParse({
     environment: raw.environment,
     runtime: raw.runtime,
@@ -88,9 +101,11 @@ export function projectSentryMetric(input: Metric, policy: SentryPayloadPolicy):
     release: readPayloadField(p.release, policy.release) ?? "unversioned",
     ...resolveTelemetryRoute("/")
   })
+
   if (!context.success) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   return prepareTelemetryMetric(
     {
       name: input.name,
@@ -103,17 +118,20 @@ export function projectSentryMetric(input: Metric, policy: SentryPayloadPolicy):
 
 export function decodeSentryAttributes(input: unknown): Record<string, unknown> {
   const values = payloadRecord(input)
+
   const scalar = z.discriminatedUnion("type", [
     z.object({ type: z.literal("string"), value: z.string() }),
     z.object({ type: z.literal("boolean"), value: z.boolean() }),
     z.object({ type: z.literal("integer"), value: z.number().int() }),
     z.object({ type: z.literal("double"), value: z.number().finite() })
   ])
+
   return Object.fromEntries(
     Object.entries(values)
       .slice(0, 100)
       .flatMap(([key, value]) => {
         const attribute = scalar.safeParse(value)
+
         return attribute.success ? [[key, attribute.data.value]] : []
       })
   )
@@ -126,6 +144,7 @@ export function encodeSentryAttributes(input: unknown) {
     | { type: "boolean"; value: boolean }
     | { type: "integer" | "double"; value: number }
   > = {}
+
   for (const [key, value] of Object.entries(payloadRecord(input))) {
     if (typeof value === "string") {
       attributes[key] = { type: "string", value }
@@ -135,5 +154,6 @@ export function encodeSentryAttributes(input: unknown) {
       attributes[key] = { type: Number.isInteger(value) ? "integer" : "double", value }
     }
   }
+
   return attributes
 }

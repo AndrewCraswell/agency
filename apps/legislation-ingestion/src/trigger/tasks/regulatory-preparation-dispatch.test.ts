@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
   trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -25,29 +26,35 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../ingestion/regulations/preparation-dispatch.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ingestion/regulations/preparation-dispatch.js")>()),
   submitLegalPreparation: mocks.submit,
   registerLegalPreparationDispatch: mocks.register
 }))
+
 vi.mock("../../ingestion/regulations/preparation-plan.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ingestion/regulations/preparation-plan.js")>()),
   planLegalPreparationPage: mocks.plan
 }))
+
 vi.mock("../../ingestion/regulations/preparation-recovery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ingestion/regulations/preparation-recovery.js")>()),
   recoverLegalPreparationPage: mocks.recover
 }))
+
 const dispatch = {
   waveId: "00000000-0000-4000-8000-000000000001",
   scope: { kind: "edition", id: "00000000-0000-4000-8000-000000000002" },
   model: "openai/text-embedding-3-small"
 }
+
 const manifestAdmission = {
   contract: "legal-passage-manifest-admission" as const,
   catalogHash: "d".repeat(64),
@@ -56,6 +63,7 @@ const manifestAdmission = {
   scopeKind: "edition" as const,
   partitions: [{ ownerId: dispatch.scope.id, versions: 1, passages: 1 }]
 }
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv("DATABASE_URL", "postgresql://source/canonical")
@@ -78,10 +86,13 @@ beforeEach(() => {
       },
       { idempotencyKey: "durable-key", idempotencyKeyTTL: "7d" }
     )
+
     return { dispatchId: "a".repeat(64), runId: result.id, attempt: 0, reused: false }
   })
 })
+
 afterEach(() => vi.unstubAllEnvs())
+
 it("plans source references without submitting preparation children", async () => {
   const plan = {
     waveId: dispatch.waveId,
@@ -90,6 +101,7 @@ it("plans source references without submitting preparation children", async () =
     publishedBefore: "2026-09-15T00:00:00Z",
     manifestAdmission
   }
+
   mocks.plan.mockResolvedValue({
     waveId: dispatch.waveId,
     planned: 0,
@@ -105,6 +117,7 @@ it("plans source references without submitting preparation children", async () =
   expect(mocks.submit).not.toHaveBeenCalled()
   expect(mocks.end).toHaveBeenCalledOnce()
 })
+
 it("continues bounded manifest planning only after closing the database pool", async () => {
   const controller = {
     waveId: dispatch.waveId,
@@ -113,6 +126,7 @@ it("continues bounded manifest planning only after closing the database pool", a
     publishedBefore: "2026-09-15T00:00:00Z",
     manifestAdmission
   }
+
   mocks.plan.mockResolvedValue({
     waveId: dispatch.waveId,
     planned: 1,
@@ -138,6 +152,7 @@ it("continues bounded manifest planning only after closing the database pool", a
   expect(mocks.end.mock.invocationCallOrder[0]).toBeLessThan(mocks.trigger.mock.invocationCallOrder[0]!)
   expect(mocks.recover).not.toHaveBeenCalled()
 })
+
 it("stops controller planning at exact admitted exhaustion", async () => {
   mocks.plan.mockResolvedValue({
     waveId: dispatch.waveId,
@@ -161,6 +176,7 @@ it("stops controller planning at exact admitted exhaustion", async () => {
   ).resolves.toMatchObject({ exhausted: true, continuationRunId: null })
   expect(mocks.trigger).not.toHaveBeenCalled()
 })
+
 it("plans and submits one bounded pending-outbox admission page with an explicit model", async () => {
   const admission = {
     waveId: dispatch.waveId,
@@ -170,6 +186,7 @@ it("plans and submits one bounded pending-outbox admission page with an explicit
     pendingOnly: true as const,
     manifestAdmission
   }
+
   mocks.plan.mockResolvedValue({
     waveId: dispatch.waveId,
     planned: 1,
@@ -190,6 +207,7 @@ it("plans and submits one bounded pending-outbox admission page with an explicit
     expect.any(Function)
   )
 })
+
 it.each([
   { dispatches: [] },
   { dispatches: [dispatch, dispatch] },
@@ -199,6 +217,7 @@ it.each([
   await expect(runRegulatoryPreparationDispatch(value)).rejects.toThrow(ZodError)
   expect(mocks.pool).not.toHaveBeenCalled()
 })
+
 it("requires pending-only selection for admission before opening the database", async () => {
   await expect(
     runRegulatoryPreparationDispatch({
@@ -214,6 +233,7 @@ it("requires pending-only selection for admission before opening the database", 
   ).rejects.toThrow(ZodError)
   expect(mocks.pool).not.toHaveBeenCalled()
 })
+
 it("submits using global idempotency across parent runs and a bounded pool", async () => {
   expect(await runRegulatoryPreparationDispatch({ dispatches: [dispatch] })).toMatchObject({ submitted: 1 })
   expect(mocks.key).toHaveBeenCalledWith("durable-key", { scope: "global" })
@@ -226,6 +246,7 @@ it("submits using global idempotency across parent runs and a bounded pool", asy
   expect(mocks.pool).not.toHaveBeenCalledWith(expect.objectContaining({ statement_timeout: expect.anything() }))
   expect(mocks.end).toHaveBeenCalledOnce()
 })
+
 it("stops the wave on uncertainty and preserves the original failure", async () => {
   mocks.submit.mockRejectedValueOnce(new Error("uncertain"))
   await expect(
@@ -238,6 +259,7 @@ it("stops the wave on uncertainty and preserves the original failure", async () 
   expect(mocks.register.mock.invocationCallOrder[1]).toBeLessThan(mocks.submit.mock.invocationCallOrder[0]!)
   expect(mocks.end).toHaveBeenCalledOnce()
 })
+
 it("rejects the actual search database before recording intents", async () => {
   mocks.query.mockResolvedValueOnce({ rows: [{ name: "legislation_passage_search" }] })
   await expect(runRegulatoryPreparationDispatch({ dispatches: [dispatch] })).rejects.toThrow("canonical PostgreSQL")

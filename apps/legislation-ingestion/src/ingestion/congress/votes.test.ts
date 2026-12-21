@@ -54,6 +54,7 @@ describe("Congress House vote normalization", () => {
         voteQuestion: "On Agreeing to the Amendment"
       }
     }
+
     const amendment = normalizeCongressHouseVote({
       ...base,
       reference: {
@@ -67,6 +68,7 @@ describe("Congress House vote normalization", () => {
         url: "https://api.congress.gov/v3/house-vote/119/1/241"
       }
     })
+
     expect(amendment.vote).toMatchObject({ amendmentId: "amendment:us:119:hamdt:57" })
     expect(amendment.vote).not.toHaveProperty("billId")
 
@@ -81,6 +83,7 @@ describe("Congress House vote normalization", () => {
         url: "https://api.congress.gov/v3/house-vote/119/1/242"
       }
     })
+
     expect(chamberVote.vote).toMatchObject({ chamber: "lower" })
     expect(chamberVote.vote).not.toHaveProperty("amendmentId")
     expect(chamberVote.vote).not.toHaveProperty("billId")

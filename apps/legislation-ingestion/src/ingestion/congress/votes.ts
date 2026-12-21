@@ -13,6 +13,7 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const referenceSchema = z
   .object({
     congress: z.number().int().positive(),
@@ -25,6 +26,7 @@ const referenceSchema = z
     url: z.string().url()
   })
   .passthrough()
+
 const voteSchema = z
   .object({
     result: optionalString,
@@ -34,6 +36,7 @@ const voteSchema = z
     voteType: optionalString
   })
   .passthrough()
+
 const memberVoteSchema = z
   .object({
     bioguideID: z.string().min(1),
@@ -42,6 +45,7 @@ const memberVoteSchema = z
     voteCast: z.string().min(1)
   })
   .passthrough()
+
 const bundleSchema = z.object({
   members: z.object({ results: z.array(memberVoteSchema) }).passthrough(),
   reference: referenceSchema,
@@ -49,6 +53,7 @@ const bundleSchema = z.object({
 })
 
 type VoteInsert = typeof votes.$inferInsert
+
 type VotePositionInsert = typeof votePositions.$inferInsert
 
 export interface CongressHouseVoteSnapshot {
@@ -61,18 +66,23 @@ function normalizeOption(value: string): VotePositionInsert["option"] {
     .trim()
     .toLowerCase()
     .replaceAll(/[_\s]+/g, "-")
+
   if (["aye", "yea", "yes"].includes(normalized)) {
     return "yes"
   }
+
   if (["nay", "no"].includes(normalized)) {
     return "no"
   }
+
   if (["not-voting", "absent"].includes(normalized)) {
     return normalized
   }
+
   if (["abstain", "present", "proxy", "paired"].includes(normalized)) {
     return normalized
   }
+
   return "other"
 }
 
@@ -83,30 +93,39 @@ function structuredLegislationTarget(reference: z.infer<typeof referenceSchema>)
   if (reference.legislationType === undefined || reference.legislationNumber === undefined) {
     return {}
   }
+
   const type = reference.legislationType.toLowerCase().replaceAll(/[^a-z0-9]/g, "")
+
   if (type === "hamdt" || type === "samdt") {
     return { amendmentId: federalAmendmentId(reference.congress, type, reference.legislationNumber) }
   }
+
   return { billId: federalBillId(reference.congress, type, reference.legislationNumber) }
 }
 
 export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSnapshot {
   const source = bundleSchema.parse(input)
   const reference = source.reference
+
   const canonicalVoteId = legislativeVoteId(
     "congress",
     `house-${reference.congress}-${reference.sessionNumber}-${reference.rollCallNumber}`
   )
+
   const membersByIdentity = new Map<
     string,
     { member: (typeof source.members.results)[number]; sourceSequence: number }
   >()
+
   source.members.results.forEach((member, sourceSequence) => {
     const existing = membersByIdentity.get(member.bioguideID)
+
     if (existing === undefined) {
       membersByIdentity.set(member.bioguideID, { member, sourceSequence })
+
       return
     }
+
     if (
       existing.member.voteCast !== member.voteCast ||
       existing.member.firstName !== member.firstName ||
@@ -116,6 +135,7 @@ export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSna
     }
   })
   const uniqueMembers = [...membersByIdentity.values()]
+
   const positions = uniqueMembers.map(({ member, sourceSequence }) => ({
     option: normalizeOption(member.voteCast),
     personId: personId("congress", member.bioguideID),
@@ -125,6 +145,7 @@ export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSna
     sourceSequence,
     voteId: canonicalVoteId
   }))
+
   const yesCount = positions.filter((position) => position.option === "yes").length
   const noCount = positions.filter((position) => position.option === "no").length
   const absentCount = positions.filter((position) => position.option === "absent").length
@@ -174,9 +195,11 @@ export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSna
 
 function canonicalResult(value: string | undefined): "failed" | "other" | "passed" {
   const normalized = value?.trim().toLowerCase() ?? ""
+
   if (normalized.includes("fail") || normalized.includes("reject") || normalized.includes("not agreed")) {
     return "failed"
   }
+
   if (
     normalized.includes("pass") ||
     normalized.includes("agree") ||
@@ -185,13 +208,16 @@ function canonicalResult(value: string | undefined): "failed" | "other" | "passe
   ) {
     return "passed"
   }
+
   return "other"
 }
 
 function sourceDate(value: string): Date {
   const date = new Date(value)
+
   if (Number.isNaN(date.valueOf())) {
     throw new Error("Congress House vote startDate must be a valid timestamp")
   }
+
   return date
 }

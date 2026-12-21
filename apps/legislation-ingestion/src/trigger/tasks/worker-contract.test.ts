@@ -59,6 +59,7 @@ describe("synchronization worker contract", () => {
       },
       async () => {
         executions += 1
+
         return { ingested: true }
       }
     )
@@ -119,6 +120,7 @@ describe("synchronization worker contract", () => {
       },
       async (intent) => {
         executions += 1
+
         return { operation: intent.operation }
       }
     )

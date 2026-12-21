@@ -42,13 +42,16 @@ export async function planAdaptiveTurn(options: {
     submittedQuestions: options.previous.map(({ action, text, optionLabels }) => ({ action, text, optionLabels })),
     visible: options.visible
   })
+
   await options.record?.("adaptive-input", { input })
   let retryDelayMs = 1000
   let repair: { candidate: unknown; error: string } | undefined
+
   while (true) {
     options.signal?.throwIfAborted()
     let candidate: unknown
     let result: Awaited<ReturnType<typeof generateText>> | undefined
+
     try {
       const generated = await generateText({
         model: options.model,
@@ -59,10 +62,12 @@ export async function planAdaptiveTurn(options: {
         abortSignal: options.signal,
         telemetry: { recordInputs: false, recordOutputs: false }
       })
+
       candidate = generated.output
       result = generated
     } catch (error) {
       options.signal?.throwIfAborted()
+
       if (
         APICallError.isInstance(error) &&
         error.isRetryable &&
@@ -75,36 +80,44 @@ export async function planAdaptiveTurn(options: {
         const milliseconds = headers["retry-after-ms"]
         const retryAfter = headers["retry-after"]
         let waitMs = retryDelayMs
+
         if (milliseconds !== undefined && Number.isFinite(Number(milliseconds)) && Number(milliseconds) >= 0) {
           waitMs = Number(milliseconds)
         } else if (retryAfter !== undefined) {
           const seconds = Number(retryAfter)
           const date = Date.parse(retryAfter)
+
           if (Number.isFinite(seconds) && seconds >= 0) {
             waitMs = seconds * 1000
           } else if (Number.isFinite(date)) {
             waitMs = Math.max(0, date - Date.now())
           }
         }
+
         await options.record?.("planner-retry", { status: error.statusCode, waitMs })
         await delay(waitMs, undefined, { signal: options.signal })
         retryDelayMs = Math.min(retryDelayMs * 2, 30_000)
         continue
       }
+
       if (!NoObjectGeneratedError.isInstance(error)) {
         await options.record?.("planner-unavailable", { error: redactCredentials(error) })
         throw error
       }
+
       candidate = error.text
     }
+
     retryDelayMs = 1000
     await options.record?.("adaptive-candidate", {
       decision: candidate,
       usage: result?.usage,
       finishReason: result?.finishReason
     })
+
     try {
       const decision = validateAdaptiveDecision(options.visible, adaptiveDecisionSchema.parse(candidate))
+
       return { input, decision, usage: result?.usage, finishReason: result?.finishReason }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

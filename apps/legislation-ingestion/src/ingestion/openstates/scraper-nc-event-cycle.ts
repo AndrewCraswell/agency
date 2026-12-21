@@ -36,19 +36,27 @@ export async function executeNorthCarolinaEventCloudCycle(
   }
 ) {
   const approvedBuildInputsSha256 = digest.parse(input.approvedBuildInputsSha256)
+
   const runId = z
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,100}$/)
     .parse(input.runId ?? `nc-event-${randomUUID()}`)
+
   const group = { stream: "ownership:nc-events", cohort: currentCalendarCohort }
   const owner = { source: "openstates", stream: `${group.stream}:${group.cohort}:current-calendar`, token: runId }
+
   const claimed = await dependencies.claim(database, owner, 1800, {
     requireConfirmedRelease: true,
     group,
     executor: { host: hostname(), pid: process.pid, runtimeId: "azure-container-apps-queue" }
   })
-  if (!claimed) throw new Error("Duplicate North Carolina event cloud attempt")
+
+  if (!claimed) {
+    throw new Error("Duplicate North Carolina event cloud attempt")
+  }
+
   let settled = true
+
   try {
     const archive = await dependencies.dispatch({
       store: input.store,
@@ -58,12 +66,14 @@ export async function executeNorthCarolinaEventCloudCycle(
       queueName: input.queueName,
       maxWaitSeconds: 1800
     })
+
     const prepared = await dependencies.prepare({
       store: input.store,
       manifestPath: archive.manifestPath,
       approvedBuildInputsSha256,
       retrievedAt: dependencies.now()
     })
+
     if (prepared.snapshots.length === 0) {
       return {
         status: "no_current_events" as const,
@@ -72,6 +82,7 @@ export async function executeNorthCarolinaEventCloudCycle(
         runId
       }
     }
+
     await dependencies.promote(database, prepared.snapshots, {
       ownership: owner,
       receipt: {
@@ -88,6 +99,7 @@ export async function executeNorthCarolinaEventCloudCycle(
         }
       }
     })
+
     return {
       status: "promoted" as const,
       events: prepared.snapshots.length,
@@ -98,6 +110,8 @@ export async function executeNorthCarolinaEventCloudCycle(
     settled = !(error instanceof ScraperWorkerStopUnconfirmedError)
     throw error
   } finally {
-    if (settled) await dependencies.release(database, owner)
+    if (settled) {
+      await dependencies.release(database, owner)
+    }
   }
 }

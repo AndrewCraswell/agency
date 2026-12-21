@@ -119,9 +119,11 @@ export async function listOpenStatesHistoricalArchives(
   const artifactStore = dependencies.artifactStore ?? createArtifactStore(input.config, "state")
   const manifest = parseOpenStatesManifest(new TextDecoder().decode(await artifactStore.read(input.manifestBlob)))
   const archives = matchingArchives(manifest).filter((archive) => requestedJurisdictions.has(archive.jurisdictionCode))
+
   if (archives.length === 0) {
     throw new Error("Open States manifest contains no matching supported archives")
   }
+
   return archives.map((archive) => ({
     jurisdictionCode: archive.jurisdictionCode,
     session: archive.session,
@@ -159,9 +161,11 @@ export async function executeGovInfoHistoricalImport(
     ),
     async () => {
       const packages = await client.discover(scope.congresses, scope.billTypes)
+
       if (packages.length === 0) {
         throw new Error("GovInfo discovery returned no BILLSTATUS packages for the requested backfill scope")
       }
+
       dependencies.onProgress?.({
         billTypes: scope.billTypes,
         congresses: scope.congresses,
@@ -169,6 +173,7 @@ export async function executeGovInfoHistoricalImport(
         packages: packages.length,
         provider: "govinfo"
       })
+
       return importPackages(input.database, client, packages, {
         concurrency: input.config.ingestion.concurrency,
         force: input.force,
@@ -194,6 +199,7 @@ async function importOpenStatesArchive(
   const contentHash = createHash("sha256").update(content).digest("hex")
   await sourceStore.put("openstates", archive.stream, content, { sourceUrl: archive.url.href })
   const importRecords = dependencies.importOpenStatesRecords ?? importOpenStatesRecords
+
   return importRecords(
     input.database,
     { jurisdictionCode: archive.jurisdictionCode, jurisdictionName: archive.jurisdictionName },
@@ -219,9 +225,11 @@ type NormalizedOpenStatesArchive = Readonly<{
 function matchingArchives(manifest: OpenStatesManifest): NormalizedOpenStatesArchive[] {
   return manifest.archives.flatMap((archive) => {
     const jurisdictionName = jurisdictionNameFor(archive.jurisdictionCode)
+
     if (jurisdictionName === undefined) {
       return []
     }
+
     return [
       {
         jurisdictionCode: archive.jurisdictionCode,
@@ -236,18 +244,25 @@ function matchingArchives(manifest: OpenStatesManifest): NormalizedOpenStatesArc
 
 function normalizeOpenStatesArchive(archive: OpenStatesArchiveImportInput["archive"]): NormalizedOpenStatesArchive {
   const jurisdictionCode = normalizeJurisdiction(archive.jurisdictionCode)
+
   if (jurisdictionCode === undefined) {
     throw new Error("Open States archive jurisdiction is required")
   }
+
   const jurisdictionName = jurisdictionNameFor(jurisdictionCode)
+
   if (jurisdictionName === undefined) {
     throw new Error(`Unsupported Open States jurisdiction: ${archive.jurisdictionCode}`)
   }
+
   const session = archive.session.trim()
+
   if (session === "") {
     throw new Error("Open States archive session is required")
   }
+
   const stream = archive.stream?.trim() || `${jurisdictionCode}-${session}`
+
   return {
     jurisdictionCode,
     jurisdictionName,
@@ -259,6 +274,7 @@ function normalizeOpenStatesArchive(archive: OpenStatesArchiveImportInput["archi
 
 function normalizeJurisdiction(value: string | undefined): string | undefined {
   const normalized = value?.trim().toLowerCase()
+
   return normalized === "" ? undefined : normalized
 }
 
@@ -276,16 +292,21 @@ function normalizeGovInfoScope(input: GovInfoHistoricalImportInput): Readonly<{
 }> {
   const start = input.startCongress ?? input.config.ingestion.federalStartCongress
   const end = input.endCongress ?? input.config.ingestion.federalEndCongress
+
   if (!Number.isSafeInteger(start) || start < 1 || !Number.isSafeInteger(end) || end < 1) {
     throw new Error("GovInfo Congress bounds must be positive integers")
   }
+
   if (start > end) {
     throw new Error("GovInfo start Congress must not exceed end Congress")
   }
+
   const billTypes = (input.billTypes ?? DEFAULT_GOVINFO_BILL_TYPES).map((billType) => billType.trim()).filter(Boolean)
+
   if (billTypes.length === 0) {
     throw new Error("At least one GovInfo bill type is required")
   }
+
   return {
     billTypes,
     congresses: Array.from({ length: end - start + 1 }, (_, index) => start + index),
@@ -316,8 +337,10 @@ function createGovInfoClient(config: LegislationConfig, admission?: ProviderRequ
 function createArtifactStore(config: LegislationConfig, kind: "federal" | "state"): ArtifactStore {
   if (config.azure.storageAccount !== undefined) {
     const container = kind === "federal" ? config.azure.federalSourceContainer : config.azure.stateSourceContainer
+
     return new AzureBlobArtifactStore(config.azure.storageAccount, container)
   }
+
   return new LocalArtifactStore(resolve(config.ingestion.sourceDirectory, kind))
 }
 
@@ -325,6 +348,7 @@ function createSourceStore(config: LegislationConfig, kind: "federal" | "state")
   if (config.azure.storageAccount !== undefined) {
     return new ArtifactSourceStore(createArtifactStore(config, kind))
   }
+
   return new LocalSourceStore(resolve(config.ingestion.sourceDirectory, kind))
 }
 

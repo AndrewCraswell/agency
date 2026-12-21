@@ -71,13 +71,16 @@ const activityInputSchema = z
     nodeKind: z.string().nullish(),
     traversal: z.string().nullish()
   })
+
 const activityOutputSchema = z.object({ data: z.object({ items: z.array(z.unknown()) }) })
 const activityResultSchema = z.object({ resultSet: entityPageSchema.pick({ items: true }) })
+
 const partialOutputSchema = z.object({
   assembly: z.object({ status: z.enum(["pending", "complete"]) }).optional(),
   evidencePage: z.object({ partial: z.boolean() }).optional(),
   data: z.object({ partial: z.boolean().optional() }).optional()
 })
+
 const comparisonOutputSchema = z.object({
   data: z.object({
     billId: z.string(),
@@ -93,10 +96,12 @@ const comparisonOutputSchema = z.object({
 })
 
 const documentMetadataSchema = comparisonOutputSchema.shape.data.shape.documents.element.extend({ billId: z.string() })
+
 const documentContainerSchema = z.object({
   documents: z.array(z.unknown()).optional(),
   document: z.unknown().optional()
 })
+
 const priorOutputSchema = z.object({
   data: documentContainerSchema.extend({ items: z.array(z.object({ data: documentContainerSchema })).optional() })
 })
@@ -106,44 +111,57 @@ const amendmentNameSchema = z.object({
   printedIdentifier: z.string().nullish(),
   billId: z.string().nullish()
 })
+
 const amendmentOutputSchema = z.object({
   data: z.object({
     amendment: z.unknown().optional(),
     items: z.array(z.unknown()).optional()
   })
 })
+
 const batchAmendmentSchema = z.object({ data: z.object({ amendment: z.unknown() }) })
 
 function shortBillLabel(id: string) {
   const bill = /^bill:[a-z0-9-]+:[^:]+:([a-z0-9]+):([a-z0-9-]+)$/.exec(id)
+
   if (bill?.[1] && bill[2]) {
     return `${bill[1].toUpperCase()} ${bill[2].toUpperCase()}`
   }
+
   return undefined
 }
 
 function amendmentActivityName(id: string, parts: UIMessage["parts"]) {
   let name: string | undefined
+
   for (const part of parts) {
     if (part.type !== "dynamic-tool" || part.state !== "output-available") {
       continue
     }
+
     const output = amendmentOutputSchema.safeParse(part.output)
+
     if (!output.success) {
       continue
     }
+
     for (const candidate of [output.data.data.amendment, ...(output.data.data.items ?? [])]) {
       const batch = batchAmendmentSchema.safeParse(candidate)
       const parsed = amendmentNameSchema.safeParse(batch.success ? batch.data.data.amendment : candidate)
+
       if (!parsed.success || parsed.data.id !== id) {
         continue
       }
+
       const amendment = parsed.data
       const identifier = amendment.printedIdentifier?.trim()
+
       if (identifier) {
         name = identifier
+
         if (amendment.billId) {
           const bill = shortBillLabel(amendment.billId)
+
           if (bill) {
             name = `${bill}: ${identifier}`
           }
@@ -151,6 +169,7 @@ function amendmentActivityName(id: string, parts: UIMessage["parts"]) {
       }
     }
   }
+
   return name
 }
 
@@ -158,46 +177,62 @@ function comparisonVersions(part: ResearchActivityProps["part"], previousParts: 
   if (part.toolName !== "compare_bill_versions") {
     return undefined
   }
+
   const input = activityInputSchema.safeParse(part.input)
+
   if (!input.success || input.data.documentIds?.length !== 2) {
     return undefined
   }
+
   const output = part.state === "output-available" ? comparisonOutputSchema.safeParse(part.output) : undefined
   const knownDocuments = new Map<string, z.infer<typeof documentMetadataSchema>>()
+
   for (const previous of previousParts) {
     if (previous.type !== "dynamic-tool" || previous.state !== "output-available") {
       continue
     }
+
     const parsed = priorOutputSchema.safeParse(previous.output)
+
     if (!parsed.success) {
       continue
     }
+
     const containers = [parsed.data.data, ...(parsed.data.data.items?.map((item) => item.data) ?? [])]
+
     for (const container of containers) {
       for (const candidate of [...(container.documents ?? []), container.document]) {
         const document = documentMetadataSchema.safeParse(candidate)
+
         if (document.success && document.data.billId === input.data.billId) {
           knownDocuments.set(document.data.id, document.data)
         }
       }
     }
   }
+
   const documents = input.data.documentIds.map((id) => {
     if (output?.success && output.data.data.billId === input.data.billId) {
       const document = output.data.data.documents.find((candidate) => candidate.id === id)
+
       if (document) {
         return document
       }
     }
+
     return knownDocuments.get(id)
   })
+
   const labels = documents.map((document) => document?.versionCode?.trim() || document?.title?.trim())
+
   return labels
     .map((label, index) => {
       const date = documents[index]?.documentDate
+
       if (label && labels[0] === labels[1] && date) {
         return `${label} (${date})`
       }
+
       return label || `Version ${index + 1} (label unavailable)`
     })
     .join(" vs. ")
@@ -226,17 +261,23 @@ function readableFilter(value: string) {
     other: "Other",
     companion: "Companion bills"
   }
+
   const text = value.replaceAll(/[-_]/g, " ")
+
   return labels[value] ?? text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function activityRecordLabel(id: string) {
   const vote = /^vote:congress:(house|senate)-([1-9][0-9]*)-([1-9][0-9]*)-([1-9][0-9]*)$/.exec(id)
+
   if (vote) {
     const chamber = vote[1] === "house" ? "House" : "Senate"
+
     return `${chamber} roll call ${vote[4]}, ${sessionLabel(`session:us:${vote[2]}`)}, session ${vote[3]}`
   }
+
   const match = /^bill:([a-z0-9-]+):([a-z0-9-]+):([a-z0-9]+):([a-z0-9-]+)$/.exec(id)
+
   if (!match) {
     const recordLabels: Record<string, string> = {
       bill: "Selected bill",
@@ -247,27 +288,35 @@ function activityRecordLabel(id: string) {
       amendment: "Selected amendment",
       material: "Selected supporting material"
     }
+
     if (id.includes(":document:")) {
       return "Selected document"
     }
+
     return recordLabels[id.split(":")[0] ?? ""] ?? "Selected record"
   }
+
   const [, jurisdiction, session, billType, billNumber] = match
+
   if (!jurisdiction || !session || !billType || !billNumber) {
     return id
   }
+
   return `${billType.toUpperCase()} ${billNumber.toUpperCase()}, ${jurisdiction.toUpperCase()}, ${sessionLabel(`session:${jurisdiction}:${session}`)}`
 }
 
 export function ResearchActivity({ part, isRunning, previousParts = [] }: ResearchActivityProps) {
   const [isErrorExpanded, setIsErrorExpanded] = useState(false)
+
   let label =
     part.toolName === "ask_clarification" ? "Clarify question" : (researchToolLabels[part.toolName] ?? "Research")
+
   let state = "Pending"
   let Icon = Circle
   let stateClass = styles.activityPending
   const versions = comparisonVersions(part, previousParts)
   const input = activityInputSchema.safeParse(part.input)
+
   const isList =
     part.toolName.startsWith("search_") &&
     label.startsWith("Search ") &&
@@ -276,22 +325,29 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       if (["limit", "mode"].includes(key) || value === undefined || value === null || value === "") {
         return false
       }
+
       return !Array.isArray(value) || value.length > 0
     })
+
   if (isList) {
     label = label.replace(/^Search /, "List ")
   }
+
   const output = part.state === "output-available" ? activityOutputSchema.safeParse(part.output) : undefined
   const result = part.state === "output-available" ? activityResultSchema.safeParse(part.output) : undefined
+
   const knownTitles = new Map<string, string>([
     ["organization:congress:house", "House"],
     ["organization:congress:senate", "Senate"]
   ])
+
   for (const previous of previousParts) {
     if (previous.type !== "dynamic-tool" || previous.state !== "output-available") {
       continue
     }
+
     const parsed = activityResultSchema.safeParse(previous.output)
+
     if (parsed.success) {
       for (const record of parsed.data.resultSet.items) {
         if (record.title.trim()) {
@@ -300,7 +356,9 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       }
     }
   }
+
   const sessionNames = new Map<string, string>()
+
   if (result?.success) {
     for (const record of result.data.resultSet.items) {
       if (record.billSummary?.sessionId && record.billSummary.sessionName) {
@@ -308,32 +366,42 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       }
     }
   }
+
   let detail: string | undefined
+
   if (input.success) {
     const filters = input.data
     const parts: string[] = []
+
     if (isList && ["search_events", "search_people", "search_organizations", "search_votes"].includes(part.toolName)) {
       parts.push("All jurisdictions")
     }
+
     if (isList && part.toolName === "search_changes") {
       parts.push("All records, all jurisdictions")
     }
+
     if (isList && part.toolName === "search_bills") {
       parts.push("All bills, all jurisdictions")
     }
+
     if (part.toolName === "search_bills") {
       const jurisdictions = new Set<string>()
+
       for (const id of [filters.jurisdictionId, ...(filters.jurisdictionIds ?? [])]) {
         if (id) {
           jurisdictions.add(id.replace(/^jurisdiction:/, "").toUpperCase())
         }
       }
+
       for (const id of filters.sessionIds ?? []) {
         const match = /^session:([a-z0-9-]+):[^:\s]+$/.exec(id)
+
         if (match?.[1]) {
           jurisdictions.add(match[1].toUpperCase())
         }
       }
+
       const summary = [
         filters.query,
         ...jurisdictions,
@@ -341,15 +409,18 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       ]
         .filter(Boolean)
         .join(", ")
+
       if (summary) {
         parts.push(summary)
       }
     } else if (filters.query) {
       parts.push(filters.query)
     }
+
     if (part.toolName === "search_amendments" && !filters.billId) {
       parts.push(filters.jurisdictionId ? "All bills" : "All bills, all jurisdictions")
     }
+
     if (
       part.toolName === "search_supporting_materials" &&
       !filters.query &&
@@ -361,6 +432,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
     ) {
       parts.push("All supporting materials")
     }
+
     const ids = [
       filters.id,
       ...(filters.ids ?? []),
@@ -375,12 +447,16 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       filters.amendmentId,
       filters.eventId
     ]
+
     const recordLabels: string[] = []
+
     for (const id of new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))) {
       const record = result?.success ? result.data.resultSet.items.find((candidate) => candidate.id === id) : undefined
+
       const amendmentName = ["get_amendment", "get_amendments"].includes(part.toolName)
         ? amendmentActivityName(id, [...previousParts, part])
         : undefined
+
       if (amendmentName) {
         recordLabels.push(amendmentName)
       } else if (
@@ -401,6 +477,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         recordLabels.push(record?.title || knownTitles.get(id) || activityRecordLabel(id))
       }
     }
+
     const unnamedPlurals: Record<string, string> = {
       "Selected bill": "bills",
       "Selected person": "people",
@@ -412,30 +489,38 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       "Selected document": "documents",
       "Selected record": "records"
     }
+
     const grouped = new Set<string>()
+
     for (const recordLabel of recordLabels) {
       const plural = unnamedPlurals[recordLabel]
+
       if (!plural) {
         parts.push(recordLabel)
         continue
       }
+
       if (!grouped.has(recordLabel)) {
         const count = recordLabels.filter((candidate) => candidate === recordLabel).length
         parts.push(count > 1 ? `${count} selected ${plural}` : recordLabel)
         grouped.add(recordLabel)
       }
     }
+
     for (const id of new Set([filters.jurisdictionId, ...(filters.jurisdictionIds ?? [])])) {
       if (id && part.toolName !== "search_bills") {
         parts.push(id.replace(/^jurisdiction:/, "").toUpperCase())
       }
     }
+
     if (filters.recordType && part.toolName !== "search_changes") {
       parts.push(`Record: ${readableFilter(filters.recordType)}`)
     }
+
     if (filters.classification && part.toolName !== "search_changes") {
       parts.push(readableFilter(filters.classification))
     }
+
     for (const [label, values] of [
       ["", filters.classifications],
       ["Status", filters.statuses],
@@ -447,18 +532,23 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         parts.push(label ? `${label}: ${values.join(", ")}` : values.map(readableFilter).join(", "))
       }
     }
+
     if (typeof filters.isActive === "boolean") {
       parts.push(filters.isActive ? "Active only" : "Inactive only")
     }
+
     if (filters.versionCode && part.toolName !== "get_bill_text") {
       parts.push(`Version: ${filters.versionCode}`)
     }
+
     if (!["compare_bill_versions", "search_bill_text", "get_bill_text"].includes(part.toolName)) {
       const documentIds = [filters.documentId, ...(filters.documentIds ?? [])].filter(
         (id): id is string => typeof id === "string" && id.length > 0
       )
+
       if (documentIds.length) {
         const labels = documentIds.map((id) => knownTitles.get(id))
+
         if (labels.every((label) => Boolean(label))) {
           parts.push(`Documents: ${labels.join("; ")}`)
         } else {
@@ -466,6 +556,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         }
       }
     }
+
     for (const [label, value] of [
       ["", filters.kind],
       ["Source", filters.sourceId],
@@ -475,9 +566,11 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         parts.push(label ? `${label}: ${value}` : readableFilter(value))
       }
     }
+
     if (filters.traversal) {
       parts.push(filters.traversal === "all" ? "All provisions" : "Direct children")
     }
+
     for (const [label, ids] of [
       ["Code", [filters.codeId, ...(filters.codeIds ?? [])]],
       ["Agency", filters.agencyIds ?? []],
@@ -486,8 +579,10 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       ["Parent", [filters.parentId]]
     ] as const) {
       const selected = [...ids].filter((id): id is string => typeof id === "string" && id.length > 0)
+
       if (selected.length) {
         const names = selected.map((id) => knownTitles.get(id))
+
         if (names.every((name) => Boolean(name))) {
           parts.push(`${label}: ${names.join(", ")}`)
         } else {
@@ -495,21 +590,27 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         }
       }
     }
+
     const from = filters.from || filters.observedFrom
     const to = filters.to || filters.observedTo
+
     const dateFormat = new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
       timeZone: "UTC"
     })
+
     const formatDate = (value: string) => {
       const date = new Date(value)
+
       return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
     }
+
     if (from && to) {
       parts.push(`Between ${formatDate(from)} \u2014 ${formatDate(to)}`)
     }
+
     for (const [label, value] of [
       ["From", to ? undefined : from],
       ["To", from ? undefined : to],
@@ -525,22 +626,28 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
         parts.push(`${label} ${formatDate(value)}`)
       }
     }
+
     detail = parts.join("; ")
+
     if (filters.limit) {
       const count = new Intl.NumberFormat("en-US").format(filters.limit)
       const noun = filters.limit === 1 ? "result" : "results"
       detail = [detail, `Up to ${count} ${noun}`].filter(Boolean).join("; ")
     }
   }
+
   if (detail) {
     detail = sessionLabelsInText(detail, sessionNames)
   }
+
   const sessions =
     input.success && part.toolName !== "search_bills"
       ? input.data.sessionIds?.map((id) => sessionLabel(id, sessionNames.get(id))).join(", ")
       : undefined
+
   if (part.state === "output-available") {
     const partial = partialOutputSchema.safeParse(part.output)
+
     if (partial.success && partial.data.assembly?.status === "pending") {
       state = "Partial record"
     } else if (partial.success && partial.data.evidencePage?.partial) {

@@ -9,24 +9,31 @@ async function normalizeFixture(
   hasPositions = true
 ) {
   const objects = new Map<string, Uint8Array>()
+
   const store = {
     exists: async (path: string) => objects.has(path),
     put: async (path: string, bytes: Uint8Array) => {
       if (objects.has(path)) {
         return false
       }
+
       objects.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = objects.get(path)
+
       if (!bytes) {
         throw new Error("Missing fixture")
       }
+
       return bytes
     }
   }
+
   const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+
   const records = [
     {
       path: "_data/ak/bill_fixture.json",
@@ -61,11 +68,14 @@ async function normalizeFixture(
       }
     }))
   ]
+
   const files = records.map(({ path, value }) => {
     const bytes = Buffer.from(JSON.stringify(value))
     objects.set(path, bytes)
+
     return { path, bytes: bytes.length, sha256: digest(bytes) }
   })
+
   const revision = "d43f853796ceeeb49205f7d144790647764ce105"
   objects.set(
     "attempt.json",
@@ -92,6 +102,7 @@ async function normalizeFixture(
     )
   )
   const { manifestPath } = await archiveScraperAttempt(store, store, "ak-mapping")
+
   return normalizeArchivedScraperBills({
     store,
     manifestPath,
@@ -139,6 +150,7 @@ it("distinguishes motions on one journal page and withholds missing positions an
     ["(H) PASSED Y23 N17 #1046", "(H) EFFECTIVE DATE(S) ADOPTED Y31 N9 #1046", "(H) CONCUR AM OF (S) Y26 N14 #1046"],
     false
   )
+
   const votes = rows[0]?.aggregate.votes ?? []
   expect(votes).toHaveLength(3)
   expect(votes.every((entry) => entry.vote.chamber === "lower")).toBe(true)

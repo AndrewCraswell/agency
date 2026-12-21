@@ -9,6 +9,7 @@ const codeId = "00000000-0000-4000-8000-000000000001"
 const editionId = "00000000-0000-4000-8000-000000000002"
 const provisionId = "00000000-0000-4000-8000-000000000003"
 const versionId = "00000000-0000-4000-8000-000000000004"
+
 const candidate = {
   provisionId,
   versionId,
@@ -24,12 +25,14 @@ const candidate = {
   sourceLocator: "/ECFR[1]/DIV8[1]",
   textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
 }
+
 const edition = {
   id: editionId,
   code_id: codeId,
   code_key: "cfr-title-21",
   rights_profile_id: "official"
 }
+
 const policy = { policy: officialFederalRights, policy_hash: digest(JSON.stringify(officialFederalRights)) }
 const pools: pg.Pool[] = []
 
@@ -44,6 +47,7 @@ function fixture(candidates: unknown[] = [candidate]) {
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
+
   const rows = (values: unknown[] = []) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -52,6 +56,7 @@ function fixture(candidates: unknown[] = [candidate]) {
       oid: 0,
       fields: []
     }))
+
   rows()
   rows()
   rows()
@@ -61,8 +66,10 @@ function fixture(candidates: unknown[] = [candidate]) {
   rows(candidates)
   rows()
   const resolve = createLegalCitationResolver(pool, ["org"])
+
   const run = <T>(operation: () => T) =>
     runWithRequestContext({ correlationId: "test", identity: { userId: "user", organizationId: "org" } }, operation)
+
   return { connect, query, resolve, run }
 }
 

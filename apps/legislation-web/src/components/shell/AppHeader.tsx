@@ -16,6 +16,7 @@ export function AppHeader({ isResearch = false }: Readonly<{ isResearch?: boolea
   const isReady = isMounted && !isRestoringConversation
   const canResume = isReady && chat.messages.length > 0
   const conversationHref = canResume ? `/conversations/${encodeURIComponent(chat.id)}` : "/"
+
   return (
     <header className={isResearch ? `${styles.header} ${styles.researchHeader}` : styles.header}>
       <Link href="/" aria-label="Rostra home" className={styles.brand}>

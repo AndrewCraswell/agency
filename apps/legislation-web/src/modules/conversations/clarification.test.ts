@@ -69,6 +69,7 @@ describe("clarification contract", () => {
       ...request,
       input: { ...request.input, kind: "multiple", minSelections: 2, maxSelections: 2 }
     })
+
     expect(clarificationResponseSchemaFor(multiple).safeParse(answer).success).toBe(false)
     expect(
       clarificationResponseSchemaFor(multiple).safeParse({ ...answer, selectedIds: ["washington", "colorado"] }).success
@@ -80,6 +81,7 @@ describe("clarification contract", () => {
       ...request,
       input: { kind: "text", question: "What is your research question?", allowSkip: false }
     })
+
     const schema = clarificationResponseSchemaFor(text)
     expect(schema.safeParse({ ...answer, selectedIds: [], text: "Housing affordability" }).success).toBe(true)
     expect(schema.safeParse({ ...answer, selectedIds: [], text: " " }).success).toBe(false)
@@ -92,6 +94,7 @@ describe("clarification contract", () => {
       { id: "same", label: "First" },
       { id: "same", label: "Second" }
     ]
+
     expect(clarificationInputSchema.safeParse({ ...request.input, options: duplicateOptions }).success).toBe(false)
     expect(
       clarificationInputSchema.safeParse({ ...request.input, kind: "multiple", minSelections: 3, maxSelections: 2 })

@@ -15,6 +15,7 @@ vi.mock("@trigger.dev/sdk", () => ({
   task: <T>(definition: T) => definition,
   tasks: { trigger: mocks.trigger }
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -22,15 +23,19 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("../../ingestion/regulations/fr-rendition-processing.js", () => ({
   processFrRendition: mocks.process
 }))
+
 vi.mock("../../ingestion/regulations/fr-publication-finalization.js", () => ({
   finalizeFrIssuePublication: mocks.finalize
 }))
+
 vi.mock("../../ingestion/regulations/discovery-dispatch.js", () => ({
   completeLegalDiscoveryDispatch: mocks.complete
 }))
+
 vi.mock("./regulatory-discovery-continuation.js", () => ({
   continueRegulatoryDiscoveryStage: mocks.continue
 }))
@@ -56,6 +61,7 @@ beforeEach(() => {
   vi.stubEnv("AZURE_STORAGE_ACCOUNT", "regulatorytest")
   mocks.createKey.mockResolvedValue("stable-key")
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("runs one bounded rendition worker against the configured retained directory", async () => {

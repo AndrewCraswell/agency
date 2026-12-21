@@ -17,13 +17,17 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
       metadata.scope.cutoff === manifest.scope.cutoff,
     "fr_inventory_metadata_scope_mismatch"
   )
+
   const readRetained = async (sourceId: "ecfr" | "govinfo-fr" | "govinfo-cfr", url: string) => {
     const evidence = manifest.inventory.find((item) => item.sourceId === sourceId && item.url === url)
     invariant(evidence, "fr_inventory_replay_missing_evidence")
+
     return evidence
   }
+
   const fullReplay = await planRegulatoryBackfill(manifest.scope, readRetained)
   invariant(isDeepStrictEqual(fullReplay, manifest), "fr_inventory_replay_mismatch")
+
   const replay = await planRegulatoryBackfill(
     {
       cutoff: manifest.scope.cutoff,
@@ -33,6 +37,7 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
     },
     readRetained
   )
+
   const retainedUnits = manifest.units.filter(
     (unit) =>
       unit.sourceId === "govinfo-fr" &&
@@ -40,15 +45,18 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
       unit.issueDate >= metadata.scope.start &&
       unit.issueDate <= metadata.scope.end
   )
+
   invariant(isDeepStrictEqual(replay.units, retainedUnits), "fr_inventory_replay_mismatch")
   const scope = replay.scope.federalRegister
   invariant(scope !== null, "fr_inventory_slice_scope_missing")
   const days = []
+
   for (let timestamp = Date.parse(scope.start); timestamp <= Date.parse(scope.end); timestamp += 86_400_000) {
     const date = new Date(timestamp).toISOString().slice(0, 10)
     const units = manifest.units.filter((unit) => unit.sourceId === "govinfo-fr" && unit.issueDate === date)
     const records = metadata.records.filter((record) => record.publication_date === date)
     const supported = records.filter((record) => isSupportedFrMetadataType(record.type))
+
     let status:
       | "ambiguous_xml"
       | "missing_xml"
@@ -56,6 +64,7 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
       | "requires_document_reconciliation"
       | "outside_initial_scope"
       | "no_records_observed"
+
     if (units.length > 1) {
       status = "ambiguous_xml"
     } else if (units.length === 1 && records.length === 0) {
@@ -65,6 +74,7 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
     } else {
       status = records.length > 0 ? "outside_initial_scope" : "no_records_observed"
     }
+
     days.push({
       date,
       status,
@@ -74,6 +84,7 @@ export async function auditFrInventory(manifestValue: unknown, metadataValue: un
       excludedDocuments: records.length - supported.length
     })
   }
+
   return {
     contract: "fr-inventory-audit-2026-09-14",
     manifestId: manifest.id,

@@ -19,6 +19,7 @@ const inputSchema = z.union([
   legalCopyValidationPageSchema,
   z.strictObject({ operation: z.literal("finalize"), preparationId: z.string().regex(/^[a-f0-9]{64}$/) })
 ])
+
 const pageResultSchema = z.object({
   preparationId: z.string().regex(/^[a-f0-9]{64}$/),
   afterOrdinal: z.int().min(-1),
@@ -31,17 +32,25 @@ export async function continueRegulatoryCopyValidation(value: unknown, workflowR
   const input = inputSchema.parse(value)
   const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
   const result = await runRegulatoryCopyValidation(input)
-  if ("operation" in input) return { ...result, continuationRunId: null }
+
+  if ("operation" in input) {
+    return { ...result, continuationRunId: null }
+  }
+
   const page = pageResultSchema.parse(result)
+
   if (page.checkpointsWritten === 0 || page.afterOrdinal <= input.afterOrdinal) {
     throw new Error("regulatory_copy_validation_no_progress")
   }
+
   const nextPayload = page.exhausted
     ? { operation: "finalize" as const, preparationId: input.preparationId }
     : { ...input, afterOrdinal: page.afterOrdinal }
+
   const next = await tasks.trigger("regulatory-copy-validation", nextPayload, {
     idempotencyKey: `regulatory-copy-validation:continue:${runId}`
   })
+
   return { ...result, continuationRunId: next.id }
 }
 
@@ -50,6 +59,7 @@ export async function runRegulatoryCopyValidation(value: unknown) {
   const env = z.object({ DATABASE_URL: z.url(), PASSAGE_SEARCH_DATABASE_URL: z.url() }).parse(process.env)
   const sourceUrl = new URL(env.DATABASE_URL)
   const targetUrl = new URL(env.PASSAGE_SEARCH_DATABASE_URL)
+
   if (
     ![sourceUrl.protocol, targetUrl.protocol].every((protocol) => ["postgres:", "postgresql:"].includes(protocol)) ||
     sourceUrl.pathname === "/legislation_passage_search" ||
@@ -58,8 +68,10 @@ export async function runRegulatoryCopyValidation(value: unknown) {
   ) {
     throw new Error("Regulatory validation requires the separate PostgreSQL search host")
   }
+
   const source = new pg.Pool({ connectionString: sourceUrl.href, max: 2, connectionTimeoutMillis: 10_000 })
   const target = new pg.Pool({ connectionString: targetUrl.href, max: 2, connectionTimeoutMillis: 10_000 })
+
   try {
     return await ("operation" in input
       ? finalizeLegalPassageCopy(source, target, input.preparationId)

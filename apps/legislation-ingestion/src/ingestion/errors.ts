@@ -18,19 +18,25 @@ export function ingestionErrorSummary(error: unknown): string {
   const parts: string[] = []
   const seen = new Set<unknown>()
   let current = error
+
   while (current !== undefined && current !== null && !seen.has(current) && parts.length < 5) {
     seen.add(current)
+
     if (typeof current !== "object") {
       parts.push(sanitizeIngestionMessage(typeof current === "string" ? current : "Unknown ingestion error"))
       break
     }
+
     const message =
       "message" in current && typeof current.message === "string" ? current.message : "Unknown ingestion error"
+
     const name = "name" in current && typeof current.name === "string" ? current.name : "Error"
     const details: string[] = []
+
     if ("code" in current && typeof current.code === "string" && /^[A-Z0-9]{5}$/.test(current.code)) {
       details.push(`SQLSTATE ${current.code}`)
     }
+
     if (
       "constraint" in current &&
       typeof current.constraint === "string" &&
@@ -38,10 +44,12 @@ export function ingestionErrorSummary(error: unknown): string {
     ) {
       details.push(`constraint ${current.constraint}`)
     }
+
     parts.push(
       `${sanitizeIngestionMessage(name).slice(0, 80)}: ${sanitizeIngestionMessage(message).slice(0, 300)}${details.length === 0 ? "" : ` (${details.join(", ")})`}`
     )
     current = "cause" in current ? current.cause : undefined
   }
+
   return parts.join("; caused by ").slice(0, MAX_ERROR_LENGTH) || "Unknown ingestion error"
 }

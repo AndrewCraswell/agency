@@ -12,6 +12,7 @@ import { z } from "zod"
 
 const cursorSchema = z.strictObject({ scope: z.string().regex(/^[a-f0-9]{64}$/), after: z.string().min(1).max(256) })
 const profileSchema = z.object({ id: z.string(), policy: z.unknown(), policy_hash: z.string() })
+
 const rowSchema = z.strictObject({
   sourceAgencyId: z.string().min(1).max(256),
   nativeId: z.string().min(1).max(256).nullable(),
@@ -25,16 +26,21 @@ const rowSchema = z.strictObject({
 /** Rights-filtered publisher-reference directory. It never creates or guesses organization identities. */
 export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
+
   return async (unparsed: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const input = legalAgenciesRequestSchema.parse(unparsed)
     let cursor: z.infer<typeof cursorSchema> | undefined
+
     if (input.cursor !== undefined) {
       try {
         cursor = cursorSchema.parse(JSON.parse(Buffer.from(input.cursor, "base64url").toString("utf8")))
@@ -42,23 +48,30 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
         throw new LegislationError("invalid_request", "Invalid agency continuation")
       }
     }
+
     if (input.jurisdictionId !== undefined && input.jurisdictionId !== "jurisdiction:us") {
       return { items: [], truncated: false, warnings: [] }
     }
+
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='15s'")
+
       const profiles = await client.query(`SELECT r.id,r.policy,r.policy_hash
         FROM legislation.legal_rights_profiles r WHERE r.is_active AND EXISTS (
           SELECT 1 FROM legislation.regulatory_document_observations o WHERE o.rights_profile_id=r.id
           AND o.jurisdiction_id='jurisdiction:us' AND o.source_id='govinfo-fr'
         ) ORDER BY r.id LIMIT 1001 FOR SHARE OF r`)
+
       invariant(profiles.rows.length <= 1000, "legal_agencies_rights_catalog_limit")
       const permitted: { id: string; hash: string }[] = []
+
       for (const raw of profiles.rows) {
         const profile = profileSchema.parse(raw)
+
         try {
           const policy = assertRights(profile.policy, "apiMcp")
           invariant(digest(JSON.stringify(policy)) === profile.policy_hash, "rights_profile_modified")
@@ -69,6 +82,7 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
           }
         }
       }
+
       const result = await client.query(
         `WITH agency_rows AS (
           SELECT o.id AS observation_id,o.publication_date,agency.ordinality,
@@ -97,8 +111,10 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
         FROM grouped ORDER BY name COLLATE "C",source_agency_id LIMIT 10001`,
         [permitted.map((profile) => profile.id)]
       )
+
       invariant(result.rows.length <= 10000, "legal_agencies_catalog_limit")
       const query = input.q?.toLocaleLowerCase("en-US")
+
       const catalog = z
         .array(rowSchema)
         .parse(result.rows)
@@ -122,6 +138,7 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
             query === undefined ||
             [row.name, ...row.aliases].some((name) => name.toLocaleLowerCase("en-US").includes(query))
         )
+
       const scope = digest(
         JSON.stringify([
           "legal-agencies-2026-09-17",
@@ -135,25 +152,32 @@ export function createLegalAgenciesReader(pool: pg.Pool, allowedOrganizationIds:
           catalog
         ])
       )
+
       if (cursor !== undefined && cursor.scope !== scope) {
         throw new LegislationError("conflict", "Agency continuation no longer matches the visible catalog")
       }
+
       const after = cursor === undefined ? -1 : catalog.findIndex((row) => row.sourceAgencyId === cursor.after)
+
       if (cursor !== undefined && after === -1) {
         throw new LegislationError("invalid_request", "Invalid agency continuation")
       }
+
       const items = catalog.slice(after + 1, after + 1 + input.limit)
       const last = items.at(-1)
       const truncated = after + 1 + items.length < catalog.length
+
       const nextCursor =
         truncated && last !== undefined
           ? Buffer.from(JSON.stringify({ scope, after: last.sourceAgencyId })).toString("base64url")
           : undefined
+
       await client.query("COMMIT")
+
       return {
         items,
         truncated,
-        ...(nextCursor === undefined ? {} : { nextCursor }),
+        ...(nextCursor !== undefined && { nextCursor }),
         warnings: [
           "Federal Register publisher references only. Unresolved source agencies are not canonical organization identities."
         ]

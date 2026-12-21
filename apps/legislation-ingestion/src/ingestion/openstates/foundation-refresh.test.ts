@@ -4,26 +4,37 @@ import { peopleRoleReviewDigest } from "./people-role-review.js"
 
 function memoryStore() {
   const values = new Map<string, Uint8Array>()
+
   return {
     exists: async (path: string) => values.has(path),
     put: async (path: string, bytes: Uint8Array) => {
       values.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = values.get(path)
-      if (!bytes) throw new Error("missing")
+
+      if (!bytes) {
+        throw new Error("missing")
+      }
+
       return bytes
     }
   }
 }
+
 const xml =
   "<ArrayOfCommittee><Committee><Id>34080</Id><Agency>Senate</Agency><Acronym>LGV</Acronym></Committee></ArrayOfCommittee>"
+
 describe("foundation supplementary source refresh", () => {
   it("does not fetch or change the existing NC/AK source gates", async () => {
     const fetcher = vi.fn<typeof fetch>()
-    for (const state of ["ak", "nc"] as const)
+
+    for (const state of ["ak", "nc"] as const) {
       expect(await acquireFoundationCommitteeInventory(state, memoryStore(), fetcher)).toBeUndefined()
+    }
+
     expect(fetcher).not.toHaveBeenCalled()
     const people = { revision: "rev", reviewDigest: peopleRoleReviewDigest("nc", "rev") }
     expect(foundationSourcesUnchanged("nc", "rev", people, { revision: "rev" }, undefined)).toBe(true)
@@ -41,11 +52,13 @@ describe("foundation supplementary source refresh", () => {
     expect(foundationSourcesUnchanged("wa", "rev", people, committee, inventory)).toBe(true)
     expect(foundationSourcesUnchanged("wa", "new-rev", people, committee, inventory)).toBe(false)
     expect(foundationSourcesUnchanged("wa", "rev", people, people, inventory)).toBe(false)
+
     const changed = await acquireFoundationCommitteeInventory(
       "wa",
       memoryStore(),
       async () => new Response(xml.replace("LGV", "LGLT"))
     )
+
     expect(foundationSourcesUnchanged("wa", "rev", people, committee, changed)).toBe(false)
   })
   it("refreshes missing or changed review fingerprints even when upstream sources are unchanged", () => {
@@ -68,7 +81,7 @@ describe("foundation supplementary source refresh", () => {
     ]) {
       const store = memoryStore()
       const put = vi.spyOn(store, "put")
-      await expect(acquireFoundationCommitteeInventory("wa", store, async () => response)).rejects.toThrow()
+      await expect(acquireFoundationCommitteeInventory("wa", store, async () => response)).rejects.toThrow(Error)
       expect(put).not.toHaveBeenCalled()
     }
   })

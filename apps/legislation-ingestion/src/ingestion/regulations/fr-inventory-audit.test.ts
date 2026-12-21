@@ -9,11 +9,14 @@ import { collectFrMetadata } from "./fr-metadata.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const scope = { start: "2024-01-02", end: "2024-01-02", cutoff: "2026-09-14" }
+
 async function inputs(xml: boolean, selection: "all" | "none" | "presidential" = "all") {
   const records = fixture.results.filter(
     (record) => selection === "all" || (selection === "presidential" && record.type === "Presidential Document")
   )
+
   const metadata = await collectFrMetadata(
     scope,
     async (url) => {
@@ -24,6 +27,7 @@ async function inputs(xml: boolean, selection: "all" | "none" | "presidential" =
         total_pages: Math.ceil(records.length / 1000),
         next_page_url: null
       })
+
       return {
         url,
         body,
@@ -35,6 +39,7 @@ async function inputs(xml: boolean, selection: "all" | "none" | "presidential" =
     },
     { pageSize: 1000 }
   )
+
   const manifest = await planRegulatoryBackfill(
     { cutoff: scope.cutoff, ecfrTitles: [], annualCfr: null, federalRegister: { start: scope.start, end: scope.end } },
     async (sourceId, url) => {
@@ -50,6 +55,7 @@ async function inputs(xml: boolean, selection: "all" | "none" | "presidential" =
             ]
           : []
       })
+
       return {
         sourceId,
         url,
@@ -61,6 +67,7 @@ async function inputs(xml: boolean, selection: "all" | "none" | "presidential" =
       }
     }
   )
+
   return { manifest, metadata }
 }
 

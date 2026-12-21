@@ -39,6 +39,7 @@ export type CivicSearchApi = Readonly<{
 
 const identifierSchema = z.string().trim().min(1).max(256)
 const modeSchema = z.enum(["hybrid", "lexical", "semantic"])
+
 const optionalIdentifierArraySchema = z
   .array(identifierSchema)
   .min(1)
@@ -49,6 +50,7 @@ const optionalIdentifierArraySchema = z
     }
   })
   .optional()
+
 const optionalStringArraySchema = z
   .array(z.string().trim().min(1).max(256))
   .min(1)
@@ -59,6 +61,7 @@ const optionalStringArraySchema = z
     }
   })
   .optional()
+
 const temporalBoundSchema = z.union([z.string().date(), z.string().datetime({ offset: true })])
 
 const searchRequestSchema = z
@@ -103,9 +106,11 @@ const materialSearchRequestSchema = searchRequestSchema
 
 function validateSearchModeLimit(mode: SearchMode, limit: number | undefined): number {
   const effectiveLimit = limit ?? 20
+
   if (mode !== "lexical" && effectiveLimit > 25) {
     throw new LegislationError("invalid_request", "limit must be between 1 and 25 for semantic or hybrid search")
   }
+
   return effectiveLimit
 }
 
@@ -128,6 +133,7 @@ function searchInput(
 ): Readonly<{ input: SearchInput & { mode: SearchMode }; offset: number }> {
   validateSearchTemporalRange(value.introducedFrom, value.introducedTo, ["introducedFrom", "introducedTo"])
   const updatedRange = normalizeSearchTemporalRange(value.from, value.to, ["from", "to"])
+
   const input = {
     classifications: value.classifications,
     cursor: value.cursor ?? undefined,
@@ -143,6 +149,7 @@ function searchInput(
     subjects: value.subjects,
     ...updatedRange
   }
+
   return { input, offset: searchCursorOffset(input.cursor, input) }
 }
 
@@ -160,6 +167,7 @@ export function createCivicSearchApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     try {
       if (request.method === "POST" && url.pathname === "/api/search/bills") {
         assertAllowedQueryParameters(url, [])
@@ -182,6 +190,7 @@ export function createCivicSearchApiHandler(
             "bill"
           )
         )
+
         return true
       }
 
@@ -192,6 +201,7 @@ export function createCivicSearchApiHandler(
         const limit = validateSearchModeLimit(mode, body.limit)
         const updatedRange = normalizeSearchTemporalRange(body.from, body.to, ["from", "to"])
         validateSearchTemporalRange(body.documentFrom, body.documentTo, ["documentFrom", "documentTo"])
+
         const input: SupportingMaterialSearchInput = {
           amendmentIds: body.amendmentIds,
           billIds: body.billIds,
@@ -208,6 +218,7 @@ export function createCivicSearchApiHandler(
           sessionIds: body.sessionIds,
           ...updatedRange
         }
+
         const offset = decodeSupportingMaterialSearchCursor(input.cursor, input)
         const result = await service.searchSupportingMaterialHits(input)
         sendApiJson(
@@ -230,6 +241,7 @@ export function createCivicSearchApiHandler(
             "supporting-material"
           )
         )
+
         return true
       }
 
@@ -247,8 +259,10 @@ export function createCivicSearchApiHandler(
         } else {
           sendApiError(request, response, error)
         }
+
         return true
       }
+
       throw error
     }
   }

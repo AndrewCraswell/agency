@@ -52,6 +52,7 @@ let documentResourceHandler: HttpApiHandler | undefined
  */
 export async function handleDocumentResourceRequest(request: Request): Promise<Response> {
   documentResourceHandler ??= createDocumentResourceHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, documentResourceHandler)
 }
 
@@ -59,8 +60,10 @@ export function createDocumentResourceRequestHandler(
   dependencies: DocumentResourceRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -142,6 +145,7 @@ function createMeetingDetailReadApi(
   | "listMeetingParticipants"
 > {
   const meetingRepository = createMeetingReadRepository(database)
+
   return {
     getMeetingRead: meetingRepository.getMeetingRead,
     listMeetingAgenda: async (input) => await listMeetingAgenda(database, input),
@@ -153,9 +157,11 @@ function createMeetingDetailReadApi(
 
 function requiredPublicApiBaseUrl(application: DocumentResourceRouteApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -176,6 +182,7 @@ function rejectTrailingSlashApiPaths(handler: HttpApiHandler): HttpApiHandler {
 
 function isTopLevelDocumentRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -189,6 +196,7 @@ function isTopLevelDocumentRoute(request: Readonly<{ method?: string; url?: stri
 
 function isSupportingMaterialCoreRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -199,6 +207,7 @@ function isSupportingMaterialCoreRoute(request: Readonly<{ method?: string; url?
 
 function isSupportingMaterialSectionRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -211,6 +220,7 @@ function isSupportingMaterialSectionRoute(request: Readonly<{ method?: string; u
 
 function isGlobalChangeRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -233,11 +243,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

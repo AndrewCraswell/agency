@@ -11,14 +11,18 @@ describe("RetryingHttpClient shared cooldown", () => {
     const requests: string[] = []
     const firstResponse = Promise.withResolvers<Response>()
     let limitedAttempts = 0
+
     const request = vi.fn<typeof fetch>(async (input) => {
       const path = new URL(String(input)).pathname
       requests.push(path)
+
       if (path === "/limited" && limitedAttempts++ === 0) {
         return firstResponse.promise
       }
+
       return new Response("ok")
     })
+
     const client = new RetryingHttpClient({
       fetch: request,
       maxAttempts: 2,

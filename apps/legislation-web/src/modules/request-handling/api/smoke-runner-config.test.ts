@@ -54,6 +54,7 @@ describe("smoke runner configuration", () => {
 
   it("forwards configured section fixtures to both singular harness routes without exposing the token", async () => {
     const token = "runner-token-must-not-leak"
+
     const fixtures = parseSmokeFixtures({
       LEGISLATION_SMOKE_DOCUMENT_ID: "document:configured",
       LEGISLATION_SMOKE_DOCUMENT_SECTION_ID: "document-section:configured",
@@ -61,11 +62,14 @@ describe("smoke runner configuration", () => {
       LEGISLATION_SMOKE_MATERIAL_SECTION_ID: "material-section:configured",
       LEGISLATION_SMOKE_TOKEN: token
     })
+
     const calls: string[] = []
+
     const fetchImpl = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
       calls.push(`${init?.method ?? "GET"} ${url.pathname}`)
       const correlationId = new Headers(init?.headers).get("x-correlation-id") ?? "missing-correlation"
+
       return new Response(
         JSON.stringify({
           error: { category: "not_found", correlationId, message: "fixture response", retryable: false }
@@ -95,17 +99,22 @@ describe("smoke runner configuration", () => {
       LEGISLATION_SMOKE_BILL_SEARCH_QUERY: "housing",
       LEGISLATION_SMOKE_MATERIAL_SEARCH_QUERY: "budget"
     })
+
     const searchQueries: string[] = []
+
     const fetchImpl = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
       const correlationId = new Headers(init?.headers).get("x-correlation-id") ?? "missing-correlation"
       const headers = { "content-type": "application/json", "x-correlation-id": correlationId }
+
       if (url.pathname === "/health") {
         return new Response(JSON.stringify({ status: "ok" }), { headers, status: 200 })
       }
+
       if (url.pathname === "/ready") {
         return new Response(JSON.stringify({ status: "ready" }), { headers, status: 200 })
       }
+
       if (url.pathname === "/api/search/bills") {
         if (typeof init?.body === "string" && init.body.length > 1_048_576) {
           return new Response(
@@ -120,9 +129,11 @@ describe("smoke runner configuration", () => {
             { headers, status: 413 }
           )
         }
+
         if (typeof init?.body === "string") {
           searchQueries.push(String((JSON.parse(init.body) as Record<string, unknown>).query))
         }
+
         const record = {
           ...canonical("bill:fixture", "/api/bills/bill%3Afixture"),
           classification: ["bill"],
@@ -136,6 +147,7 @@ describe("smoke runner configuration", () => {
           title: "Housing bill",
           type: "bill"
         }
+
         return new Response(
           JSON.stringify({
             data: [
@@ -172,10 +184,12 @@ describe("smoke runner configuration", () => {
           { headers, status: 200 }
         )
       }
+
       if (url.pathname === "/api/search/supporting-materials") {
         if (typeof init?.body === "string") {
           searchQueries.push(String((JSON.parse(init.body) as Record<string, unknown>).query))
         }
+
         const material = {
           ...canonical("material:fixture", "/api/supporting-materials/material%3Afixture"),
           amendmentIds: [],
@@ -191,6 +205,7 @@ describe("smoke runner configuration", () => {
           title: "Budget report",
           type: "supporting-material"
         }
+
         const section = {
           ...canonical(
             "material-section:fixture",
@@ -206,6 +221,7 @@ describe("smoke runner configuration", () => {
           text: "Budget report text",
           type: "supporting-material-section"
         }
+
         return new Response(
           JSON.stringify({
             data: [
@@ -246,6 +262,7 @@ describe("smoke runner configuration", () => {
           { headers, status: 200 }
         )
       }
+
       return new Response(
         JSON.stringify({
           error: { category: "not_found", correlationId, message: "fixture response", retryable: false }
@@ -268,22 +285,27 @@ describe("smoke runner configuration", () => {
 
     const malformedFetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const response = await fetchImpl(input, init)
+
       if (new URL(input).pathname !== "/api/search/bills") {
         return response
       }
+
       const body = (await response.json()) as { data: Array<Record<string, unknown>> }
       const [{ match: _match, sources: _sources, ...hit }] = body.data
+
       return new Response(JSON.stringify({ ...body, data: [hit] }), {
         headers: response.headers,
         status: response.status
       })
     }
+
     const malformed = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
       fetchImpl: malformedFetch,
       fixtures: { billSearchQuery: "housing" }
     })
+
     expect(malformed.failed.map((check) => check.id)).toContain("search-bills")
   })
 })

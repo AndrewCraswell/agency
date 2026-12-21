@@ -30,6 +30,7 @@ export function frPdfLocation(value: string, documentNumber: string, date: strin
       url.pathname === `/content/pkg/FR-${date}/pdf/${documentNumber}.pdf`,
     "untrusted_fr_pdf_location"
   )
+
   return url.href
 }
 
@@ -46,6 +47,7 @@ export function correctionTarget(value: string) {
   )
   const match = /^\/api\/v1\/documents\/([A-Za-z0-9-]+)(?:\.json)?$/.exec(url.pathname)
   invariant(match?.[1], "unsupported_correction_reference")
+
   return normalizeFrDocumentNumber(match[1])
 }
 
@@ -75,16 +77,19 @@ export function reconcileFrIssue(input: {
   const textByNumber = new Map(records.map((record) => [normalizeFrDocumentNumber(record.nativeId), record]))
   invariant(textByNumber.size === records.length, "duplicate_fr_text_identity")
   const metadataByNumber = new Map<string, FrMetadataRecord[]>()
+
   for (const record of metadata.filter((record) => record.publication_date === unit.issueDate)) {
     const number = normalizeFrDocumentNumber(record.document_number)
     const existing = metadataByNumber.get(number) ?? []
     existing.push(record)
     metadataByNumber.set(number, existing)
   }
+
   const numbers = [...new Set([...textByNumber.keys(), ...metadataByNumber.keys()])].sort()
   const matches = []
   const gaps: { documentNumber: string; reason: string }[] = []
   const outsideScope: { documentNumber: string; reason: string }[] = []
+
   const corrections: {
     from: string
     to: string | null
@@ -93,20 +98,25 @@ export function reconcileFrIssue(input: {
     targetInSlice: boolean
     status: string
   }[] = []
+
   for (const documentNumber of numbers) {
     const text = textByNumber.get(documentNumber)
     const candidates = metadataByNumber.get(documentNumber) ?? []
+
     if (candidates.length === 0) {
       gaps.push({ documentNumber, reason: "missing_metadata" })
       continue
     }
+
     if (candidates.length > 1) {
       gaps.push({ documentNumber, reason: "ambiguous_metadata_match" })
       continue
     }
+
     const record = candidates[0]
     invariant(record, "metadata_record_missing")
     let classificationBasis: "publisher_metadata" | "govinfo_xml" = "publisher_metadata"
+
     if (!isSupportedFrMetadataType(record.type)) {
       if (record.type === "Uncategorized Document" && text) {
         classificationBasis = "govinfo_xml"
@@ -124,15 +134,19 @@ export function reconcileFrIssue(input: {
         continue
       }
     }
+
     if (!text) {
       gaps.push({ documentNumber, reason: "missing_text" })
       continue
     }
+
     if (isSupportedFrMetadataType(record.type) && text.publicationKind !== expectedKind[record.type]) {
       gaps.push({ documentNumber, reason: "publication_kind_mismatch" })
       continue
     }
+
     let pdfStatus = "not_listed"
+
     if (record.pdf_url !== null) {
       try {
         frPdfLocation(record.pdf_url, documentNumber, unit.issueDate)
@@ -142,6 +156,7 @@ export function reconcileFrIssue(input: {
         gaps.push({ documentNumber, reason: "untrusted_pdf_location" })
       }
     }
+
     matches.push({
       documentNumber,
       recordKey: text.recordKey,
@@ -157,6 +172,7 @@ export function reconcileFrIssue(input: {
       pdfUrl: record.pdf_url,
       pdfStatus
     })
+
     if (record.correction_of !== null) {
       try {
         const target = correctionTarget(record.correction_of)
@@ -180,14 +196,18 @@ export function reconcileFrIssue(input: {
       }
     }
   }
+
   const presidentialSourceCount = summary.sourceTagCounts.PRESDOCU ?? 0
+
   if (
     presidentialSourceCount !==
     outsideScope.filter((item) => item.reason === "presidential_document_outside_initial_scope").length
   ) {
     gaps.push({ documentNumber: "", reason: "outside_scope_count_mismatch" })
   }
+
   const metadataComplete = gaps.length === 0 && matches.length === records.length
+
   const result = {
     unitKey: unit.key,
     sourceUrl: unit.sourceUrl,
@@ -213,5 +233,6 @@ export function reconcileFrIssue(input: {
     canonicalWrites: false,
     status: metadataComplete ? "reconciled" : "incomplete"
   }
+
   return { id: digest(JSON.stringify(result)), ...result }
 }

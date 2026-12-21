@@ -36,31 +36,38 @@ export async function processStateContentBatch(
   }
 ) {
   const state = stateContentScope.parse(options.state)
+
   const billConcurrency = z
     .number()
     .int()
     .min(1)
     .max(4)
     .parse(options.billConcurrency ?? 1)
+
   const billLimit = z
     .number()
     .int()
     .min(1)
     .max(10)
     .parse(options.billLimit ?? 2)
+
   const documentLimit = z
     .number()
     .int()
     .min(1)
     .max(10)
     .parse(options.documentLimit ?? 2)
+
   const requestedSession = stateContentSession(state, options.session)
   const session = legislativeSessionId(state, requestedSession).slice(`session:${state}:`.length)
+
   if (!input.config.model.apiKey) {
     throw new Error("State content processing requires an embedding provider key before starting")
   }
+
   const prefix = `bill:${state}:${session}:`
   const stream = `content:${state}:${session}`
+
   return runIngestionJob(
     input.database,
     {
@@ -77,14 +84,18 @@ export async function processStateContentBatch(
       const existing = await input.database.query.syncCheckpoints.findFirst({
         where: and(eq(syncCheckpoints.source, "openstates-content"), eq(syncCheckpoints.stream, stream))
       })
+
       const cursor = readStateContentCheckpoint(existing?.cursor, prefix)
       const previous = cursor.afterBillId
+
       const prioritized = prioritizeStateContentBills(
         options.priorityBillIds ?? [],
         cursor.pendingEmbeddingBillIds,
         prefix
       )
+
       const carried = prioritized.slice(0, billLimit)
+
       // Give one free slot to due document work, including newly requeued files
       // behind the scan cursor. Do not move the discovery cursor for this work.
       if (carried.length < billLimit) {
@@ -101,12 +112,16 @@ export async function processStateContentBatch(
           )
           .orderBy(asc(billDocuments.billId))
           .limit(billLimit)
+
         const priority = due.find((bill) => !carried.includes(bill.id))
+
         if (priority !== undefined) {
           carried.push(priority.id)
         }
       }
+
       const discoveryLimit = billLimit - carried.length
+
       const pending =
         carried.length === 0
           ? []
@@ -115,6 +130,7 @@ export async function processStateContentBatch(
               .from(bills)
               .where(inArray(bills.id, carried))
               .orderBy(asc(bills.id))
+
       const discovered =
         discoveryLimit === 0
           ? []
@@ -124,6 +140,7 @@ export async function processStateContentBatch(
               .where(and(like(bills.id, `${prefix}%`), gt(bills.id, previous)))
               .orderBy(asc(bills.id))
               .limit(discoveryLimit)
+
       const selected = [...pending, ...discovered.filter((bill) => !carried.includes(bill.id))]
       const pendingEmbeddingBillIds = prioritized.slice(billLimit)
       const counts = createJobCounts()
@@ -134,6 +151,7 @@ export async function processStateContentBatch(
           { billId: bill.id, jurisdictionId: `jurisdiction:${state}`, batchSize: documentLimit, maxBatches: 1 },
           { artifactStore: options.artifactStore }
         )
+
         // Query durable OCR state, not only IDs returned by this document attempt.
         const required = await input.database
           .select({ id: billDocuments.id })
@@ -150,6 +168,7 @@ export async function processStateContentBatch(
           )
           .orderBy(asc(billDocuments.id))
           .limit(documentLimit)
+
         const ocr =
           required.length > 0 && options.ocr
             ? await processOcrRequiredDocuments(input.database, {
@@ -162,18 +181,22 @@ export async function processStateContentBatch(
                 ownerId: runId
               })
             : undefined
+
         const embeddings = await drainEmbeddings(input, {
           billId: bill.id,
           products: ["bills", "sections"],
           batchSize: 16,
           maxBatches: 1
         })
+
         if (embeddings.status !== "succeeded") {
           throw new Error("State content embedding batch did not succeed")
         }
+
         if (embeddings.checkpoint?.complete !== true) {
           pendingEmbeddingBillIds.push(bill.id)
         }
+
         counts.read += 1
         counts.updated += documents.counts.updated + embeddings.counts.inserted + (ocr?.processed ?? 0)
         outcomes.push({
@@ -188,15 +211,18 @@ export async function processStateContentBatch(
           embeddingPassComplete: embeddings.checkpoint?.complete === true
         })
       })
+
       const checkpoint = advanceStateContentCheckpoint({
         previous,
         discovered: discovered.map((bill) => bill.id),
         discoveryLimit,
         pendingEmbeddingBillIds
       })
+
       const nextWork = checkpoint.scanRoundComplete
         ? await inspectStateContentBacklog(input, state, session)
         : { kind: "continue" as const }
+
       return {
         counts,
         failures: [],

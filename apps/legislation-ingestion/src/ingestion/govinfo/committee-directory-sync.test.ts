@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn<typeof replaceEntitySnapshot>(),
   run: vi.fn<typeof runIngestionJob>()
 }))
+
 vi.mock("../../persistence/entities.js", () => ({ replaceEntitySnapshot: mocks.replace }))
+
 vi.mock("../job.js", async (original) => ({
   ...(await original<typeof import("../job.js")>()),
   runIngestionJob: mocks.run
@@ -24,6 +26,7 @@ const { database, pool } = createDatabase(config.database)
 const now = new Date("2026-09-06T12:00:00Z")
 let cursor: Record<string, unknown> | undefined
 let existing: string[][] = []
+
 const catalog = {
   aliases: [],
   people: [
@@ -60,6 +63,7 @@ beforeEach(() => {
   mocks.run.mockImplementation(async (_database, input, operation) => {
     const result = await operation("test-run")
     cursor = result.checkpoint === undefined ? cursor : { ...result.checkpoint }
+
     return {
       ...result,
       correlationId: input.correlationId,
@@ -87,6 +91,7 @@ function directory(issued = "2026-02-20", modified = "2026-07-14"): GovInfoDirec
 
 it("atomically publishes reviewed quarantine coverage and preserves it on rerun", async () => {
   const reviewedDirectory = { ...directory("2022-10-26", "2022-10-26"), congress: 117 }
+
   const runReviewed = () =>
     executeGovInfoCommitteeSynchronization(
       { config, database, congress: 117, correlationId: "quarantine-test" },
@@ -106,6 +111,7 @@ it("atomically publishes reviewed quarantine coverage and preserves it on rerun"
         now: () => now
       }
     )
+
   await runReviewed()
   expect(mocks.replace).toHaveBeenCalledOnce()
   expect(mocks.replace.mock.calls[0]?.[2].memberships).toEqual([])
@@ -137,10 +143,12 @@ function fixture(role = "chairman"): string {
   const senate = Array.from({ length: 10 }, (_, i) => `Senate Committee ${i + 1}\n\nJane Senator (wa) ${role}`).join(
     "\n\n"
   )
+
   const house = Array.from(
     { length: 10 },
     (_, i) => `House Committee ${i + 1}\n\nAlex Representative (ca-03) chairman`
   ).join("\n\n")
+
   return `STANDING COMMITTEES OF THE SENATE\n\n${senate}\n\nSTANDING COMMITTEES OF THE HOUSE\n\n${house}\n\nJOINT COMMITTEES`
 }
 
@@ -173,6 +181,7 @@ function runWithAlias(personId: string) {
   const getMemberAliases = vi
     .fn<() => Promise<{ name: string; personId: string; state: string; chamber: "upper" }[]>>()
     .mockResolvedValue([{ name: "Janey Senator", personId, state: "WA", chamber: "upper" }])
+
   const operation = executeGovInfoCommitteeSynchronization(
     { config, database, congress: 119, correlationId: "alias-test" },
     {
@@ -185,6 +194,7 @@ function runWithAlias(personId: string) {
       now: () => now
     }
   )
+
   return { operation, getMemberAliases }
 }
 
@@ -203,8 +213,10 @@ describe("committee directory observation synchronization", () => {
             if (edition.packageId === first.packageId) {
               await gate.promise
             }
+
             prepared.push(edition.packageId)
             gate.resolve()
+
             return parseGovInfoCommitteeDirectory(fixture(edition === first ? "member" : "chairman"))
           }
         },
@@ -221,6 +233,7 @@ describe("committee directory observation synchronization", () => {
   it("prevalidates all pending editions and then commits their checkpoints in order", async () => {
     await run([directory(), directory("2026-08-01", "2026-08-02")], async () => {
       expect(mocks.replace).not.toHaveBeenCalled()
+
       return fixture()
     })
     expect(mocks.replace).toHaveBeenCalledTimes(2)
@@ -233,13 +246,17 @@ describe("committee directory observation synchronization", () => {
 
   it.each(["parse", "identity"])("validates later editions before any snapshot write: %s", async (failure) => {
     let reads = 0
+
     const operation = run([directory(), directory("2026-08-01", "2026-08-02")], async () => {
       reads += 1
+
       if (reads === 1) {
         return fixture()
       }
+
       return failure === "parse" ? "Invalid directory" : fixture().replaceAll("Jane Senator", "Unknown Senator")
     })
+
     await expect(operation).rejects.toThrow(failure === "parse" ? /lacks/ : /unmatched/)
     expect(reads).toBe(2)
     expect(mocks.replace).not.toHaveBeenCalled()
@@ -276,6 +293,7 @@ describe("committee directory observation synchronization", () => {
     const call = mocks.replace.mock.calls[0]!
     expect(call[2].organizations.every((organization) => organization.isActive === false)).toBe(true)
     expect(call[2].memberships.length).toBeGreaterThan(0)
+
     for (const membership of call[2].memberships) {
       expect(membership).toMatchObject({
         isActive: false,
@@ -284,6 +302,7 @@ describe("committee directory observation synchronization", () => {
         detectedStartDate: "2026-02-20"
       })
     }
+
     expect(call[3]).toMatchObject({
       membershipSessionId: "session:us:119",
       preserveExistingOrganizations: true,
@@ -296,6 +315,7 @@ describe("committee directory observation synchronization", () => {
     await run()
     const call = mocks.replace.mock.calls[0]!
     expect(call[2].memberships.length).toBeGreaterThan(0)
+
     for (const membership of call[2].memberships) {
       expect(membership.isActive).toBe(true)
       expect(membership.endedReason).toBeNull()
@@ -305,12 +325,14 @@ describe("committee directory observation synchronization", () => {
 
   it("bootstraps only an identical published roster without replacing memberships", async () => {
     cursor = { issuedAt: directory().issuedAt.toISOString(), packageId: directory().packageId }
+
     const members = normalizeGovInfoCommitteeDirectory(
       parseGovInfoCommitteeDirectory(fixture()),
       directory(),
       catalog,
       now
     ).snapshot.memberships
+
     existing = members.map((m) => [m.organizationId, m.personId, m.role ?? "member"])
     const result = await run()
     expect(mocks.replace).not.toHaveBeenCalled()

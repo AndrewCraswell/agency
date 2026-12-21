@@ -6,6 +6,7 @@ import { auditLegalPassageManifestAdmission } from "./passage-manifest-admission
 import { preparationPlanParametersSchema } from "./preparation-plan.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const inputSchema = z.strictObject({
   catalogPath: z.string().trim().min(1),
   catalogHash: hashSchema,
@@ -22,13 +23,16 @@ export type LegalPassageBackfillStart = z.input<typeof inputSchema>
 /** Read-only operator preview. The catalog is re-audited before a Trigger payload can be produced. */
 export async function inspectLegalPassageBackfillStart(pool: pg.Pool, value: LegalPassageBackfillStart) {
   const input = inputSchema.parse(value)
+
   const audited = await auditLegalPassageManifestAdmission(pool, {
     catalogPath: input.catalogPath,
     catalogHash: input.catalogHash,
     batchSize: input.batchSize
   })
+
   const expectedScope = input.source === "govinfo-fr" ? "publication" : "edition"
   invariant(audited.admission.scopeKind === expectedScope, "legal_passage_backfill_scope_mismatch")
+
   const parameters = preparationPlanParametersSchema.parse({
     source: input.source,
     model: audited.model,
@@ -38,10 +42,13 @@ export async function inspectLegalPassageBackfillStart(pool: pg.Pool, value: Leg
     pendingOnly: false,
     manifestAdmission: audited.admission
   })
+
   const payload = { controller: { waveId: input.waveId, ...parameters } }
+
   const planId = digest(
     JSON.stringify(["legal-passage-backfill-start-2026-09-17", input.environment, input.catalogHash, payload])
   )
+
   return {
     contract: "legal-passage-backfill-start" as const,
     status: "planned" as const,
@@ -67,5 +74,6 @@ export function requireLegalPassageBackfillApply(
   invariant(value.planId === report.planId, "legal_passage_backfill_plan_changed")
   invariant(value.environment === report.environment, "legal_passage_backfill_environment_mismatch")
   invariant(value.model === report.catalog.model, "legal_passage_backfill_model_not_selected")
+
   return report.payload
 }

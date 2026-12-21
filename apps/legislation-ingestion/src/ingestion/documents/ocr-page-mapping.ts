@@ -28,26 +28,32 @@ export function mapOcrPagesToDocumentSections(
   }
 
   const canonicalPages = mapPagesToCanonicalText(sourceText, canonicalText, pages)
+
   if (canonicalPages === undefined) {
     return new Map()
   }
 
   const mapped = new Map<string, DocumentSectionPageRange>()
+
   for (const section of sections) {
     if (!isValidSection(section, canonicalText.length)) {
       return new Map()
     }
+
     const matchingPages = canonicalPages.filter(
       (page) => section.startOffset < page.endOffset && section.endOffset > page.startOffset
     )
+
     if (matchingPages.length === 0) {
       continue
     }
+
     mapped.set(section.id, {
       pageEnd: matchingPages.at(-1)?.pageNumber ?? matchingPages[0]!.pageNumber,
       pageStart: matchingPages[0]!.pageNumber
     })
   }
+
   return mapped
 }
 
@@ -63,6 +69,7 @@ function mapPagesToCanonicalText(
   const mapped: OcrPageSpan[] = []
   let previousSourceEnd = 0
   let previousCanonicalEnd = 0
+
   for (const [index, page] of pages.entries()) {
     if (
       !Number.isSafeInteger(page.pageNumber) ||
@@ -78,6 +85,7 @@ function mapPagesToCanonicalText(
     }
 
     const pageText = normalizeLegalText(sourceText.slice(page.startOffset, page.endOffset))
+
     if (pageText === "") {
       mapped.push({
         endOffset: previousCanonicalEnd,
@@ -87,10 +95,13 @@ function mapPagesToCanonicalText(
       previousSourceEnd = page.endOffset
       continue
     }
+
     const canonicalStart = canonicalText.indexOf(pageText, previousCanonicalEnd)
+
     if (canonicalStart === -1 || normalizeLegalText(canonicalText.slice(previousCanonicalEnd, canonicalStart)) !== "") {
       return undefined
     }
+
     mapped.push({
       endOffset: canonicalStart + pageText.length,
       pageNumber: page.pageNumber,

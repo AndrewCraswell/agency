@@ -46,20 +46,26 @@ export async function runDocumentSectionEmbeddingRefresh(
   let embedded = 0
   let scanned = 0
   let skipped = 0
+
   while (true) {
     const result = await dependencies.embed({ afterId, documentId, rolloutId: ocrRunId })
+
     if (!result.complete && result.cursor === afterId) {
       throw new Error("Document-section embedding cursor did not advance")
     }
+
     embedded += result.embedded
     scanned += result.scanned
     skipped += result.skipped
+
     if (result.complete) {
       if (scanned === 0) {
         throw new Error(`OCR document ${documentId} has no sections to embed`)
       }
+
       return { complete: true, documentId, embedded, scanned, skipped }
     }
+
     afterId = result.cursor
   }
 }
@@ -68,6 +74,7 @@ export function postOcrEmbeddingIdempotencyKey(document: OcrProcessedDocumentIde
   const workDigest = createHash("sha256")
     .update(`${document.id}\0${document.contentHash}\0document-section-embedding-v1`)
     .digest("base64url")
+
   return `ocr-document-section-embedding:${workDigest}`
 }
 
@@ -80,15 +87,18 @@ export async function schedulePostOcrEmbeddingRefreshes(
   const uniqueDocuments = [...new Map(documents.map((document) => [document.id, document])).values()].toSorted(
     (left, right) => left.id.localeCompare(right.id)
   )
+
   if (uniqueDocuments.length === 0) {
     return 0
   }
+
   await dependencies.dispatch(
     uniqueDocuments.map((document) => ({
       idempotencyKey: postOcrEmbeddingIdempotencyKey(document),
       payload: { contentHash: document.contentHash, documentId: document.id, ocrRunId }
     }))
   )
+
   return uniqueDocuments.length
 }
 
@@ -99,10 +109,13 @@ export const documentSectionEmbeddingRefresh = task({
   run: async (unparsedPayload: unknown) => {
     const payload = documentSectionEmbeddingPayloadSchema.parse(unparsedPayload)
     const config = loadConfig()
+
     if (config.model.apiKey === undefined) {
       throw new Error("OPENROUTER_API_KEY is required for document-section embeddings")
     }
+
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 1 })
+
     const client: EmbeddingClient = new OpenRouterEmbeddingClient({
       apiKey: config.model.apiKey,
       baseUrl: new URL(config.model.baseUrl),
@@ -110,6 +123,7 @@ export const documentSectionEmbeddingRefresh = task({
       route: embeddingRouteFor("document-section"),
       timeoutMs: config.ingestion.requestTimeoutMs
     })
+
     try {
       return await runDocumentSectionEmbeddingRefresh(payload.documentId, payload.ocrRunId, {
         embed: async (options) =>

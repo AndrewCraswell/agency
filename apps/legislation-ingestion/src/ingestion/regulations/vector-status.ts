@@ -11,6 +11,7 @@ const modelSchema = z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"
 export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: unknown) {
   const generationId = hash.parse(generationIdInput)
   const client = await pool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -18,6 +19,7 @@ export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationI
     )
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const generation = (
       await client.query<{
         completed_at: Date | null
@@ -36,11 +38,13 @@ export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationI
         [generationId]
       )
     ).rows[0]
+
     invariant(generation, "legal_embedding_generation_missing")
     const model = modelSchema.parse(generation.model)
     const route = regulatoryEmbeddingRouteForModel(model)
     invariant(route.dimensions === generation.dimensions, "legal_embedding_generation_route_mismatch")
     const table = `legislation.${route.storageTable}`
+
     const inventory = (
       await client.query<{
         active_memberships: number
@@ -68,7 +72,9 @@ export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationI
         [generationId, generation.passage_generation_id]
       )
     ).rows[0]
+
     invariant(inventory, "legal_embedding_inventory_missing")
+
     const shards = (
       await client.query<{
         attempts: number
@@ -98,19 +104,43 @@ export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationI
         [generationId]
       )
     ).rows[0]
+
     invariant(shards, "legal_embedding_shard_inventory_missing")
     await client.query("COMMIT")
 
     const blockers: string[] = []
-    if (inventory.active_memberships === 0) blockers.push("search_membership_unavailable")
-    if (inventory.copied_passages !== generation.expected_count) blockers.push("passage_inventory_mismatch")
-    if (inventory.missing_token_counts > 0) blockers.push("passage_token_count_missing")
-    if (![0, 16].includes(shards.total)) blockers.push("shard_inventory_mismatch")
-    if (shards.blocked > 0) blockers.push("blocked_shards")
-    if (inventory.vectors > generation.expected_count) blockers.push("vector_inventory_exceeds_expected")
-    if (generation.state === "blocked") blockers.push("generation_blocked")
+
+    if (inventory.active_memberships === 0) {
+      blockers.push("search_membership_unavailable")
+    }
+
+    if (inventory.copied_passages !== generation.expected_count) {
+      blockers.push("passage_inventory_mismatch")
+    }
+
+    if (inventory.missing_token_counts > 0) {
+      blockers.push("passage_token_count_missing")
+    }
+
+    if (![0, 16].includes(shards.total)) {
+      blockers.push("shard_inventory_mismatch")
+    }
+
+    if (shards.blocked > 0) {
+      blockers.push("blocked_shards")
+    }
+
+    if (inventory.vectors > generation.expected_count) {
+      blockers.push("vector_inventory_exceeds_expected")
+    }
+
+    if (generation.state === "blocked") {
+      blockers.push("generation_blocked")
+    }
+
     const exactVectors = inventory.vectors === generation.expected_count
     const completeShards = shards.total === 16 && shards.complete === 16
+
     return {
       generationId,
       passageGenerationId: generation.passage_generation_id,

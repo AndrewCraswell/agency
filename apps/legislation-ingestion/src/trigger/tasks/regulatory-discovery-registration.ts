@@ -21,6 +21,7 @@ export const regulatoryDiscoveryRegistration = task({
 export async function runRegulatoryDiscoveryRegistration(value: unknown) {
   const payload = regulatoryDiscoveryRegistrationPayloadSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -28,13 +29,16 @@ export async function runRegulatoryDiscoveryRegistration(value: unknown) {
   ) {
     throw new Error("Regulatory registration requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     const manifest = await registerLegalDiscoveryManifest(pool, payload)
+
     return manifest === null
       ? { registered: 0, manifestId: null }
       : { registered: manifest.units.length, manifestId: manifest.id }

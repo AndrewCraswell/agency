@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { continueRegulatorySearchRights, runRegulatorySearchRights } from "./regulatory-search-rights.js"
+
 const mocks = vi.hoisted(() => ({
   end: vi.fn<() => Promise<void>>(),
   reconcile: vi.fn<typeof import("../../ingestion/regulations/search-rights.js").reconcileLegalSearchRightsBatch>(),
   pool: vi.fn<() => void>(),
   trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -16,20 +18,26 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value, tasks: { trigger: mocks.trigger } }))
+
 vi.mock("../../ingestion/regulations/search-rights.js", () => ({ reconcileLegalSearchRightsBatch: mocks.reconcile }))
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv("DATABASE_URL", "postgresql://source/canonical")
   vi.stubEnv("PASSAGE_SEARCH_DATABASE_URL", "postgresql://target/legislation_passage_search")
 })
+
 afterEach(() => vi.unstubAllEnvs())
+
 it("rejects unsafe targets and invalid cursors before allocating pools", async () => {
   vi.stubEnv("PASSAGE_SEARCH_DATABASE_URL", "postgresql://source/legislation_passage_search")
   await expect(runRegulatorySearchRights({})).rejects.toThrow("separate search host")
   await expect(runRegulatorySearchRights({ cursor: { kind: "edition", id: "invalid" } })).rejects.toThrow(/uuid/i)
   expect(mocks.pool).not.toHaveBeenCalled()
 })
+
 it("returns resumable work and closes both pools after success or failure", async () => {
   const result = { cursor: null, complete: false, results: [] }
   mocks.reconcile.mockResolvedValueOnce(result)
@@ -41,11 +49,13 @@ it("returns resumable work and closes both pools after success or failure", asyn
 })
 
 const scope = { kind: "edition" as const, id: "00000000-0000-4000-8000-000000000001" }
+
 const incomplete = {
   cursor: null,
   complete: false,
   results: [{ scope, allowed: false, removedMemberships: 25, removedGenerations: 25, remaining: 8 }]
 }
+
 it("continues a partially drained scope with its unchanged cursor and stops when the sweep completes", async () => {
   mocks.reconcile
     .mockResolvedValueOnce(incomplete)
@@ -67,6 +77,7 @@ it("continues a partially drained scope with its unchanged cursor and stops when
   })
   expect(mocks.trigger).toHaveBeenCalledTimes(1)
 })
+
 it("uses the same successor key after an uncertain dispatch and does not advance past a failed batch", async () => {
   mocks.reconcile.mockResolvedValue(incomplete)
   mocks.trigger.mockRejectedValueOnce(new Error("uncertain dispatch")).mockResolvedValueOnce({ id: "same-child" })
@@ -77,6 +88,7 @@ it("uses the same successor key after an uncertain dispatch and does not advance
   await expect(continueRegulatorySearchRights({}, "failed-run")).rejects.toThrow("source unavailable")
   expect(mocks.trigger).toHaveBeenCalledTimes(2)
 })
+
 it("rejects an empty incomplete batch instead of spawning an endless continuation chain", async () => {
   mocks.reconcile.mockResolvedValue({ cursor: null, complete: false, results: [] })
   await expect(continueRegulatorySearchRights({}, "empty-run")).rejects.toThrow("regulatory_rights_no_progress")

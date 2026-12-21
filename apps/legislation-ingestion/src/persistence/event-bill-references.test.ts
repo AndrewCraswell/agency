@@ -20,6 +20,7 @@ function fixture() {
     new Date()
   )
 }
+
 const bill = {
   id: "bill:ak:34:hb:35",
   identifier: "HB35",
@@ -34,6 +35,7 @@ it("resolves a unique scoped identifier without modifying input or completeness 
   expect(source.agendaItems[0]?.billIds).toEqual([])
   expect(result?.agendaItems[0]?.agendaItem.billRelationsComplete).toBe(false)
 })
+
 it("does not choose between ambiguous canonical records", () => {
   expect(
     resolveAgendaBillReferences([fixture()], [bill, { ...bill, id: "bill:other" }])[0]?.agendaItems[0]?.billIds
@@ -58,11 +60,13 @@ it("admits completeness only for a complete source list with every reference uni
   item.billReferences = undefined
   expect(resolveAgendaBillReferences([source], [])[0]?.agendaItems[0]?.agendaItem.billRelationsComplete).toBe(false)
 })
+
 it("does not match other sessions, jurisdictions or identifiers", () => {
   const candidates = [
     { ...bill, sessionId: "session:ak:33" },
     { ...bill, jurisdictionId: "jurisdiction:nc" },
     { ...bill, identifier: "SB35" }
   ]
+
   expect(resolveAgendaBillReferences([fixture()], candidates)[0]?.agendaItems[0]?.billIds).toEqual([])
 })

@@ -25,6 +25,7 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
+
 type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const routes: readonly [string, RouteModule, string][] = [
@@ -73,6 +74,7 @@ describe("document resource supporting-material route handlers", () => {
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
         expect(response.headers.get("cache-control")).toBe("private, no-store")
         expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
         const expectedBody =
           method === "HEAD"
             ? ""
@@ -84,8 +86,10 @@ describe("document resource supporting-material route handlers", () => {
                   retryable: false
                 }
               })
+
         await expect(response.text()).resolves.toBe(expectedBody)
       }
+
       expect(handleDocumentResourceRequest).not.toHaveBeenCalled()
     }
   )

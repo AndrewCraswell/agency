@@ -43,6 +43,7 @@ let meetingCalendarHandler: HttpApiHandler | undefined
 /** Handles supported meeting routes. */
 export async function handleMeetingCalendarRequest(request: Request): Promise<Response> {
   meetingCalendarHandler ??= createMeetingCalendarHttpApiHandler(getNextLegislationApplication())
+
   return await executeAuthenticatedApiRequest(request, meetingCalendarHandler)
 }
 
@@ -50,8 +51,10 @@ export function createMeetingCalendarRequestHandler(
   dependencies: MeetingCalendarRequestHandlerDependencies
 ): (request: Request) => Promise<Response> {
   let handler: HttpApiHandler | undefined
+
   return async (request) => {
     handler ??= dependencies.createHandler()
+
     return await dependencies.execute(request, handler)
   }
 }
@@ -114,6 +117,7 @@ export function createMeetingCalendarHttpApiHandler(application: MeetingCalendar
 
 function createMeetingDetailReadApi(database: LegislationDatabase): MeetingReadApi {
   const meetingRepository = createMeetingReadRepository(database)
+
   return {
     ...meetingRepository,
     listMeetingAgenda: async (input) => await listMeetingAgenda(database, input),
@@ -124,9 +128,11 @@ function createMeetingDetailReadApi(database: LegislationDatabase): MeetingReadA
 
 function requiredPublicApiBaseUrl(application: MeetingCalendarApplication): string {
   const value = application.config.server.publicApiBaseUrl
+
   if (value === undefined) {
     throw new Error("LEGISLATION_PUBLIC_API_BASE_URL is required for Next API routes")
   }
+
   return value
 }
 
@@ -143,6 +149,7 @@ function rejectTrailingSlashApiPaths(handler: HttpApiHandler): HttpApiHandler {
 
 function isMeetingCoreRoute(request: Readonly<{ method?: string; url?: string }>): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -177,6 +184,7 @@ function isNamedMeetingChildRoute(
   includeItem: boolean
 ): boolean {
   const segments = requestPathSegments(request)
+
   return (
     request.method === "GET" &&
     segments[1] === "api" &&
@@ -197,11 +205,13 @@ function requestPathSegments(request: Readonly<{ url?: string }>): readonly stri
 
 function isTrailingSlashApiPath(request: Readonly<{ url?: string }>): boolean {
   const pathname = requestPathname(request)
+
   return pathname.startsWith("/api/") && pathname.endsWith("/")
 }
 
 function requestPathname(request: Readonly<{ url?: string }>): string {
   const value = request.url ?? ""
   const queryStart = value.indexOf("?")
+
   return queryStart === -1 ? value : value.slice(0, queryStart)
 }

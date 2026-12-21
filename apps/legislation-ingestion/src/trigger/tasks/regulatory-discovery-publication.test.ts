@@ -12,11 +12,13 @@ const mocks = vi.hoisted(() => ({
   continue: vi.fn(),
   end: vi.fn()
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: async (value: string) => value }
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -24,19 +26,23 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("../../ingestion/regulations/discovery-publication.js", () => ({
   publishLegalDiscoveryUnit: mocks.publish,
   legalDiscoveryPublicationSource: mocks.source
 }))
+
 vi.mock("../../ingestion/regulations/discovery-dispatch.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/discovery-dispatch.js")>()),
   completeLegalDiscoveryDispatch: mocks.complete,
   completeAnnualCfrMaterializationDispatch: mocks.completeAnnual
 }))
+
 vi.mock("../../ingestion/regulations/annual-discovery-publication.js", () => ({
   materializeAnnualCfrDiscoveryUnit: mocks.materializeAnnual,
   inspectAnnualCfrDiscoveryPublication: mocks.inspectAnnual
 }))
+
 vi.mock("./regulatory-discovery-continuation.js", () => ({
   continueRegulatoryDiscoveryStage: mocks.continue
 }))
@@ -56,6 +62,7 @@ beforeEach(() => {
   mocks.continue.mockResolvedValue({ id: "controller-run" })
   mocks.source.mockResolvedValue("ecfr")
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("publishes one durable discovery identity", async () => {
@@ -86,12 +93,14 @@ it("closes the worker pool before replenishing the bounded controller", async ()
 
 it("materializes an annual volume and submits the exact complete-title barrier", async () => {
   const payload = { manifestId: "a".repeat(64), unitKey: "b".repeat(64) }
+
   const annualPayload = {
     manifestId: payload.manifestId,
     year: 2023,
     title: 1,
     generationIds: ["c".repeat(64)]
   }
+
   mocks.source.mockResolvedValue("govinfo-cfr")
   mocks.materializeAnnual.mockResolvedValue({
     generationId: "c".repeat(64),
@@ -121,6 +130,6 @@ it.each([
   { manifestId: "bad", unitKey: "b".repeat(64) },
   { manifestId: "a".repeat(64), unitKey: "bad" }
 ])("rejects malformed identities before opening the database", async (payload) => {
-  await expect(runRegulatoryDiscoveryPublication(payload)).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryPublication(payload)).rejects.toThrow(Error)
   expect(mocks.publish).not.toHaveBeenCalled()
 })

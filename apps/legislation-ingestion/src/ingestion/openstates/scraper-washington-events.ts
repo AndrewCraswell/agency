@@ -18,16 +18,24 @@ export async function preparePlannedWashingtonEventWindow(input: {
   retrievedAt: Date
 }) {
   const plan = await readEventWindowPlan(input.store, input.planPath)
+
   if (plan.scope.jurisdiction !== "wa" || plan.scope.session !== scraperBillProfiles.wa.session) {
     throw new Error("Meeting plan is outside the reviewed Washington session")
   }
+
   const selected = plan.windows.find((entry) => entry.id === input.windowId)
-  if (!selected) throw new Error("Meeting window is not in the retained plan")
+
+  if (!selected) {
+    throw new Error("Meeting window is not in the retained plan")
+  }
+
   washingtonEventWindow.parse(selected.window)
   const prepared = await prepareWashingtonEventWindow(input)
+
   if (prepared.window.start !== selected.window.start || prepared.window.end !== selected.window.end) {
     throw new Error("Retained extraction does not match the planned meeting window")
   }
+
   return { ...prepared, planId: plan.id, windowId: selected.id }
 }
 
@@ -43,6 +51,7 @@ export async function prepareWashingtonEventWindow(input: {
     .parse(input.approvedBuild)
   const archive = await readArchivedScraperAttempt(input.store, input.manifestPath)
   const attempt = archive.attempt
+
   if (
     attempt.build_inputs_sha256 !== input.approvedBuild ||
     attempt.request.jurisdiction !== "wa" ||
@@ -50,8 +59,10 @@ export async function prepareWashingtonEventWindow(input: {
   ) {
     throw new Error("Washington meeting window is not an approved successful extraction")
   }
+
   assertSuccessfulScraperAttempt(attempt)
   const window = washingtonEventWindow.parse(attempt.request.event_window)
+
   const report = z
     .object({
       start: z.string(),
@@ -62,7 +73,9 @@ export async function prepareWashingtonEventWindow(input: {
       agenda_ids: z.array(z.string().regex(/^[1-9][0-9]*$/))
     })
     .parse(archive.records.find((entry) => entry.path === "_data/wa/meeting_window.json")?.value)
+
   const expectedUrl = `https://wslwebservices.leg.wa.gov/CommitteeMeetingService.asmx/GetCommitteeMeetings?beginDate=${window.start}&endDate=${window.end}`
+
   if (
     report.start !== window.start ||
     report.end !== window.end ||
@@ -71,15 +84,18 @@ export async function prepareWashingtonEventWindow(input: {
   ) {
     throw new Error("Washington meeting inventory differs from requested window")
   }
+
   const snapshots = normalizeWashingtonScraperEvents(
     archive.records.filter((entry) => entry.path.startsWith("_data/wa/event_")).map((entry) => entry.value),
     { ...window, retrievedAt: input.retrievedAt }
   )
+
   if (
     JSON.stringify(snapshots.map((row) => row.event.sourceId).sort()) !== JSON.stringify([...report.agenda_ids].sort())
   ) {
     throw new Error("Washington meeting window is missing or contains extra agenda records")
   }
+
   return { snapshots, window, completeWindow: true as const, completeSnapshot: false as const }
 }
 
@@ -91,6 +107,7 @@ const host = z.object({
   code: z.string().regex(/^[A-Z0-9&]*$/),
   name: z.string().trim().min(1)
 })
+
 const recordSchema = z
   .object({
     upstream_id: z.string().regex(/^[1-9][0-9]*$/),
@@ -135,9 +152,11 @@ export function normalizeWashingtonScraperEvents(
   const { start, end } = washingtonEventWindow.parse({ start: input.start, end: input.end })
   z.date().parse(input.retrievedAt)
   const seen = new Set<string>()
+
   return records.map((raw) => {
     const record = recordSchema.parse(raw)
     const expectedSource = `https://app.leg.wa.gov/committeeschedules/Home/Agenda/${record.upstream_id}`
+
     if (
       record.extras.agendaId !== record.upstream_id ||
       seen.has(record.upstream_id) ||
@@ -145,10 +164,12 @@ export function normalizeWashingtonScraperEvents(
     ) {
       throw new Error("Washington meeting lacks a unique matching official agenda identity")
     }
+
     seen.add(record.upstream_id)
     const publisherDate = record.extras.publisher_start_date
     const day = publisherDate.slice(0, 10)
     const timestamp = new Date(record.start_date)
+
     if (
       day < start ||
       day > end ||
@@ -157,7 +178,9 @@ export function normalizeWashingtonScraperEvents(
     ) {
       throw new Error("Washington meeting clock disagrees with Pacific time or requested window")
     }
+
     const hosts = record.extras.committees
+
     if (
       new Set(hosts.map((entry) => entry.id)).size !== hosts.length ||
       record.participants.length !== hosts.length ||
@@ -165,6 +188,7 @@ export function normalizeWashingtonScraperEvents(
     ) {
       throw new Error("Washington meeting host identities disagree with participants")
     }
+
     const result = normalizeOpenStatesEvent(
       {
         ...record,
@@ -177,6 +201,7 @@ export function normalizeWashingtonScraperEvents(
       },
       { jurisdictionCode: "wa", retrievedAt: input.retrievedAt }
     )
+
     result.event.sourceId = record.upstream_id
     result.event.upstreamIds = { washingtonAgenda: record.upstream_id }
     result.event.sourceIsOfficial = true
@@ -192,18 +217,22 @@ export function normalizeWashingtonScraperEvents(
     // This describes source completeness; the shared resolver still requires one accepted match for every host.
     result.event.organizationRelationsComplete = true
     result.event.canonicalFactsComplete = true
+
     for (const [order, item] of record.agenda.entries()) {
       const agenda = result.agendaItems.find((entry) => entry.agendaItem.ordinal === order)
+
       if (agenda) {
         const references = scraperEventBillReferences(item.related_entities, {
           state: "wa",
           session: scraperBillProfiles.wa.session,
           identifier: scraperBillProfiles.wa.identifier
         })
+
         agenda.billReferences = references.references
         agenda.billReferencesComplete = references.complete
       }
     }
+
     return result
   })
 }

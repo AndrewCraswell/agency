@@ -19,6 +19,7 @@ export function classifyOcrFailure(error: unknown, attempt: number, from = Date.
     // reason: no recognized text does not prove that a source is blank.
     return { category: "unsupported-format", message: error.message, retryable: false }
   }
+
   const documentFailure = classifyDocumentFailure(error)
   const providerRetryable = !(error instanceof AzureDocumentIntelligenceError) || error.retryable
   const retryable = documentFailure.retryable && providerRetryable && attempt < OCR_MAXIMUM_ATTEMPTS
@@ -34,6 +35,7 @@ export function classifyOcrFailure(error: unknown, attempt: number, from = Date.
   const providerDelay = error instanceof AzureDocumentIntelligenceError ? error.retryAfterMs : undefined
   const fallbackDelay = OCR_RETRY_BASE_DELAY_MS * 2 ** Math.max(attempt - 1, 0)
   const delay = Math.min(providerDelay ?? fallbackDelay, OCR_RETRY_MAXIMUM_DELAY_MS)
+
   return {
     category: "ocr-required",
     message: documentFailure.message,

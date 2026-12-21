@@ -36,6 +36,7 @@ describe("Congress wave budget coordinator", () => {
       {
         executeChild: async ({ assignment, scope }) => {
           allocations.push({ attemptBudget: assignment.attemptBudget, scope })
+
           return { attempts: 1, scope, status: "complete" }
         },
         waitUntil: async () => undefined
@@ -53,9 +54,11 @@ describe("Congress wave budget coordinator", () => {
     const retryAt = new Date("2026-08-18T13:30:00.000Z")
     const waits: Date[] = []
     let attempts = 0
+
     const result = await runCongressWave(["scope"], {
       executeChild: async ({ scope }) => {
         attempts += 1
+
         return attempts === 1
           ? { attempts: 2, retryAt, scope, status: "incomplete" }
           : { attempts: 1, scope, status: "complete" }
@@ -76,10 +79,12 @@ describe("Congress wave budget coordinator", () => {
       executeChild: async ({ assignment, scope }) => {
         if (scope === "first") {
           firstScopeCalls += 1
+
           return firstScopeCalls === 1
             ? { attempts: assignment.attemptBudget, scope, status: "incomplete" }
             : { attempts: 1, scope, status: "complete" }
         }
+
         return { attempts: 1, scope, status: "complete" }
       },
       waitUntil: async (date) => {
@@ -95,10 +100,12 @@ describe("Congress wave budget coordinator", () => {
     let now = new Date("2026-08-18T12:59:59.000Z")
     let calls = 0
     const allocations: number[] = []
+
     const result = await runCongressWave(["scope"], {
       executeChild: async ({ assignment, scope }) => {
         calls += 1
         allocations.push(assignment.attemptBudget)
+
         return calls === 1
           ? { attempts: assignment.attemptBudget, scope, status: "incomplete" }
           : { attempts: 1, scope, status: "complete" }
@@ -146,11 +153,13 @@ describe("Congress wave budget coordinator", () => {
   it("paces simultaneous attempts within one child allocation", async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-08-18T12:00:00.000Z"))
+
     const budget = new CongressAssignedRequestBudget({
       attemptBudget: 2,
       slotCount: CONGRESS_WAVE_REQUESTS_PER_SECOND,
       slotOffset: 0
     })
+
     const acquired = Promise.all([budget.acquire(), budget.acquire()])
     await vi.advanceTimersByTimeAsync(67)
     await acquired

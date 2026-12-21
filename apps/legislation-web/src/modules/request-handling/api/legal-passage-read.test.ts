@@ -30,10 +30,12 @@ function fixture() {
   const query = vi.spyOn(client, "query")
   const targetQuery = vi.spyOn(target, "query")
   const reader = createLegalPassageReader(pool, searchPool, ["org"])
+
   const invoke = (input: unknown, userId = "user", organizationId = "org") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId } }, () =>
       reader.listPassages(versionId, input)
     )
+
   function rows(values: unknown[]) {
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -43,6 +45,7 @@ function fixture() {
       fields: []
     }))
   }
+
   function targetRows(values: unknown[]) {
     targetQuery.mockImplementationOnce(async () => ({
       rows: values,
@@ -52,6 +55,7 @@ function fixture() {
       fields: []
     }))
   }
+
   function page(
     passages: unknown[] = [storedPassage],
     hash = policyHash,
@@ -82,6 +86,7 @@ function fixture() {
     targetRows([{ preparation_id: preparationId, generation_count: 1 }])
     targetRows([])
     rows(generations)
+
     if (generations.length === 1) {
       targetRows([{}])
       rows([{ kind: "edition", id: editionId, count: 1, source_hash: "8".repeat(64) }])
@@ -95,8 +100,10 @@ function fixture() {
     } else {
       targetRows([])
     }
+
     rows([])
   }
+
   return { reader, invoke, page, connect }
 }
 
@@ -114,6 +121,7 @@ const data = {
   inputHash: digest("Heading\nSource text"),
   rowContinuation: null
 }
+
 const storedPassage = { id: passageId, ordinal: 0, body: "Source text", input_text: data.inputText, data }
 
 it("rejects unapproved identities before connecting", async () => {

@@ -26,12 +26,15 @@ export const legalPassagesRequestSchema = z
     limit: z.int().min(1).max(100).default(20)
   })
   .superRefine(requireExactContext)
+
 export type LegalPassagesRequest = z.input<typeof legalPassagesRequestSchema>
 
 export const legalPassageRequestSchema = z.strictObject(selection).superRefine(requireExactContext)
+
 export type LegalPassageRequest = z.input<typeof legalPassageRequestSchema>
 
 const span = z.strictObject({ blockId: hash, start: z.int().nonnegative(), end: z.int().nonnegative() })
+
 export const legalPassageSchema = z.strictObject({
   id: hash,
   generationId: hash,
@@ -71,6 +74,7 @@ export function validateLegalPassagesResponse(value: unknown, versionId: string,
   const idValue = id.parse(versionId)
   const input = legalPassagesRequestSchema.parse(request)
   const response = legalPassagesResponseSchema.parse(value)
+
   if (
     response.data.length > input.limit ||
     response.data.some((passage) => !matchesSelection(passage, idValue, input)) ||
@@ -80,6 +84,7 @@ export function validateLegalPassagesResponse(value: unknown, versionId: string,
   ) {
     throw new Error("legal_passages_response_mismatch")
   }
+
   return response
 }
 
@@ -87,8 +92,10 @@ export function validateLegalPassageResponse(value: unknown, passageId: string, 
   const passage = hash.parse(passageId)
   const input = legalPassageRequestSchema.parse(request)
   const response = legalPassageResponseSchema.parse(value)
+
   if (response.data.id !== passage || !matchesSelection(response.data, response.data.versionId, input)) {
     throw new Error("legal_passage_response_mismatch")
   }
+
   return response
 }

@@ -15,10 +15,12 @@ import { importNormalizedRegulatoryUnit } from "./import-normalized.js"
 import { parseRegulatoryImportManifest } from "./regulatory-import-contract.js"
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const publicationInputSchema = z.strictObject({
   manifestId: hashSchema,
   unitKey: hashSchema
 })
+
 const discoveryRowSchema = z.object({
   manifest_id: hashSchema,
   state: z.enum(["parsed", "published"]),
@@ -30,6 +32,7 @@ const discoveryRowSchema = z.object({
   publication_generation_id: hashSchema.nullable(),
   edition_id: z.uuid().nullable()
 })
+
 const publicationResultSchema = z.object({
   generationId: hashSchema,
   editionId: z.uuid(),
@@ -40,14 +43,17 @@ const publicationResultSchema = z.object({
 
 export async function legalDiscoveryPublicationSource(pool: pg.Pool, value: unknown) {
   const input = publicationInputSchema.parse(value)
+
   const manifestResult = await pool.query<{ body: unknown }>(
     "SELECT body FROM legislation.legal_import_manifests WHERE id=$1",
     [input.manifestId]
   )
+
   invariant(manifestResult.rowCount === 1, "legal_discovery_manifest_missing")
   const manifest = parseRegulatoryImportManifest(manifestResult.rows[0]?.body)
   const unit = manifest.units.find((candidate) => candidate.key === input.unitKey)
   invariant(unit, "legal_discovery_manifest_unit_missing")
+
   return unit.sourceId
 }
 
@@ -58,10 +64,12 @@ export async function publishLegalDiscoveryUnit(
   options: { sourceStore?: FileArtifactStore; normalizedStore?: FileArtifactStore; scratchRoot?: string } = {}
 ) {
   const input = publicationInputSchema.parse(value)
+
   const manifestResult = await pool.query<{ body: unknown }>(
     "SELECT body FROM legislation.legal_import_manifests WHERE id=$1",
     [input.manifestId]
   )
+
   invariant(manifestResult.rowCount === 1, "legal_discovery_manifest_missing")
   const manifest = validateLegalDiscoveryManifest(manifestResult.rows[0]?.body)
   invariant(manifest.sourceId === "ecfr", "legal_discovery_publication_requires_ecfr")
@@ -75,6 +83,7 @@ export async function publishLegalDiscoveryUnit(
      WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3`,
     [manifest.sourceId, manifest.scopeKey, input.unitKey]
   )
+
   invariant(selected.rowCount === 1, "legal_discovery_unit_missing")
   const row = discoveryRowSchema.parse(selected.rows[0])
   invariant(row.manifest_id === manifest.id, "legal_discovery_publication_manifest_mismatch")
@@ -92,12 +101,17 @@ export async function publishLegalDiscoveryUnit(
       (options.sourceStore !== undefined && options.normalizedStore !== undefined && options.scratchRoot !== undefined),
     "legal_discovery_artifact_stores_required"
   )
-  if (options.scratchRoot !== undefined)
+
+  if (options.scratchRoot !== undefined) {
     invariant(isAbsolute(options.scratchRoot), "legal_discovery_scratch_not_absolute")
+  }
+
   const materializedSource = durableSource
     ? join(options.scratchRoot!, `${randomUUID()}.source.xml`)
     : row.storage_locator
+
   let materializedDirectory: string | undefined
+
   try {
     if (durableSource) {
       await materializeRegulatoryArtifact(options.sourceStore!, {
@@ -113,6 +127,7 @@ export async function publishLegalDiscoveryUnit(
         })
       ).directory
     }
+
     const published = publicationResultSchema.parse(
       await importNormalizedRegulatoryUnit(pool, {
         manifest,
@@ -125,10 +140,12 @@ export async function publishLegalDiscoveryUnit(
     )
 
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
       await client.query("SET LOCAL lock_timeout='5s'")
       await client.query("SET LOCAL statement_timeout='30s'")
+
       const lockedResult = await client.query(
         `SELECT manifest_id,state,unit,acquisition_receipt,storage_locator,parser_hash,normalized_locator,
         publication_generation_id,edition_id
@@ -136,6 +153,7 @@ export async function publishLegalDiscoveryUnit(
        WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3 FOR UPDATE`,
         [manifest.sourceId, manifest.scopeKey, input.unitKey]
       )
+
       const locked = discoveryRowSchema.parse(lockedResult.rows[0])
       invariant(
         locked.manifest_id === row.manifest_id &&
@@ -146,22 +164,27 @@ export async function publishLegalDiscoveryUnit(
           locked.normalized_locator === row.normalized_locator,
         "legal_discovery_publication_input_changed"
       )
+
       if (locked.state === "published") {
         invariant(
           locked.publication_generation_id === published.generationId && locked.edition_id === published.editionId,
           "legal_discovery_publication_conflict"
         )
         await client.query("COMMIT")
+
         return { ...published, reused: true }
       }
+
       const updated = await client.query(
         `UPDATE legislation.legal_discovery_units
        SET state='published',publication_generation_id=$4,edition_id=$5,published_at=clock_timestamp()
        WHERE source_id=$1 AND scope_key=$2 AND unit_key=$3 AND state='parsed'`,
         [manifest.sourceId, manifest.scopeKey, input.unitKey, published.generationId, published.editionId]
       )
+
       invariant(updated.rowCount === 1, "legal_discovery_publication_lost")
       await client.query("COMMIT")
+
       return published
     } catch (error) {
       await client.query("ROLLBACK")
@@ -170,7 +193,12 @@ export async function publishLegalDiscoveryUnit(
       client.release()
     }
   } finally {
-    if (durableSource) await rm(materializedSource, { force: true })
-    if (materializedDirectory !== undefined) await rm(materializedDirectory, { recursive: true, force: true })
+    if (durableSource) {
+      await rm(materializedSource, { force: true })
+    }
+
+    if (materializedDirectory !== undefined) {
+      await rm(materializedDirectory, { recursive: true, force: true })
+    }
   }
 }

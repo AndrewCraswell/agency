@@ -22,6 +22,7 @@ describe("Congress entity normalization", () => {
       118,
       organizationContext
     )
+
     expect(result.people).toHaveLength(1)
     expect(result.terms).toHaveLength(1)
     expect(result.terms[0]).toMatchObject({
@@ -49,6 +50,7 @@ describe("Congress entity normalization", () => {
       118,
       organizationContext
     )
+
     expect(result.terms.map((term) => term.sourceId)).toEqual(["118:lower:2021:2023", "118:upper:2025:current"])
     expect(result.terms.every((term) => term.startDate === undefined && term.endDate === undefined)).toBe(true)
   })
@@ -159,6 +161,7 @@ describe("Congress entity normalization", () => {
       118,
       organizationContext
     )
+
     expect(result.personDetails?.[0]?.officialUrl).toBe(website)
   })
 
@@ -320,6 +323,7 @@ describe("Congress entity normalization", () => {
         member: { bioguideId: "S001208", name: "Slotkin, Elissa", url: "https://api.congress.gov/v3/member/S001208" }
       }
     ]
+
     const result = normalizeCongressMemberDetails(input, 119, organizationContext)
     expect(result.personAliases.map((alias) => alias.name)).toEqual(["Slotkin, Elissa", "Elissa Slotkin"])
     expect(result.personAliasPersonIds).toEqual(["person:congress:s001208"])
@@ -343,17 +347,20 @@ describe("Congress entity normalization", () => {
       directOrderName: null,
       invertedOrderName: " "
     }
+
     const member = { bioguideId: "S001208", name: "Slotkin, Elissa", url: "https://api.congress.gov/v3/member/S001208" }
     expect(
       normalizeCongressMemberDetails([{ detail, member }], 119, organizationContext).personAliases.map(
         (alias) => alias.name
       )
     ).toEqual([member.name])
+
     const untrusted = normalizeCongressMemberDetails(
       [{ detail, member: { ...member, url: "https://example.test/member" } }],
       119,
       organizationContext
     )
+
     expect(untrusted.personAliases).toEqual([])
     expect(untrusted.personAliasPersonIds).toEqual([])
     expect(untrusted.personExternalIdentifiers).toEqual([])

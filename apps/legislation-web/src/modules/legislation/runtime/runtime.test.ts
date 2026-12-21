@@ -3,6 +3,7 @@ import { createNextLegislationRuntime, type NextLegislationRuntimeApplication } 
 
 function createApplication(readiness: NextLegislationRuntimeApplication["readiness"]) {
   const close = vi.fn<() => Promise<void>>(() => Promise.resolve())
+
   return { application: { close, readiness }, close }
 }
 
@@ -15,10 +16,12 @@ describe("Next legislation application runtime", () => {
   it("reuses one composed application until it is closed", async () => {
     const first = createApplication(readyReadiness)
     const second = createApplication(readyReadiness)
+
     const factory = vi
       .fn<() => NextLegislationRuntimeApplication>()
       .mockReturnValueOnce(first.application)
       .mockReturnValue(second.application)
+
     const runtime = createNextLegislationRuntime(factory)
 
     expect(runtime.getApplication()).toBe(first.application)
@@ -37,6 +40,7 @@ describe("Next legislation application runtime", () => {
     const initializationFailure = createNextLegislationRuntime<NextLegislationRuntimeApplication>(() => {
       throw new Error("configuration must not leak")
     })
+
     const readinessFailure = createNextLegislationRuntime(
       () =>
         createApplication({

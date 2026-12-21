@@ -12,9 +12,13 @@ function safeRecord(value: unknown) {
 
 function safeSpanAttributes(value: unknown) {
   const attributes: Record<string, string | number | boolean> = {}
+
   for (const [key, item] of Object.entries(safeRecord(value))) {
-    if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") attributes[key] = item
+    if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
+      attributes[key] = item
+    }
   }
+
   return attributes
 }
 
@@ -75,6 +79,7 @@ export async function emitStagingCanary(marker: string, environment: NodeJS.Proc
   if (environment.SENTRY_ENVIRONMENT !== "staging" || !/^legislation-staging-[0-9]+-[0-9]+$/u.test(marker)) {
     throw new Error("Invalid staging telemetry canary")
   }
+
   Sentry.withScope((scope) => {
     scope.setTag("service", "legislation-mcp")
     scope.setTag("tool", "mcp.canary")
@@ -93,6 +98,7 @@ export async function emitStagingCanary(marker: string, environment: NodeJS.Proc
     )
     Sentry.captureException(new Error("Controlled staging telemetry canary"))
   })
+
   if (!(await Sentry.flush(5000))) {
     throw new Error("Staging telemetry canary did not flush")
   }
@@ -110,6 +116,7 @@ export function createMcpTelemetry(): Telemetry {
         async (span) => {
           try {
             const result = await operation()
+
             if (name === "mcp.analyze_legislation" || name === "mcp.describe_analytics") {
               const summary = z
                 .object({
@@ -124,7 +131,9 @@ export function createMcpTelemetry(): Telemetry {
                   datasets: z.array(z.string()).optional()
                 })
                 .safeParse(result)
+
               span.setAttribute("analytics.input", JSON.stringify(sanitizeTelemetry(metadata)))
+
               if (summary.success) {
                 span.setAttribute("analytics.query_hash", summary.data.receipt?.queryHash ?? "")
                 span.setAttribute("analytics.row_count", summary.data.receipt?.returned ?? 0)
@@ -132,7 +141,9 @@ export function createMcpTelemetry(): Telemetry {
                 span.setAttribute("analytics.dataset_count", summary.data.datasets?.length ?? 0)
               }
             }
+
             span.setStatus({ code: 1 })
+
             return result
           } catch (error) {
             span.setStatus({ code: 2, message: normalizeLegislationError(error).category })
@@ -145,9 +156,11 @@ export function createMcpTelemetry(): Telemetry {
     reportFailure(name, metadata, error) {
       const failure = normalizeLegislationError(error)
       const context = getRequestContext()
+
       const canary = z
         .object({ canaryMarker: z.string().regex(/^legislation-staging-[0-9]+-[0-9]+$/u) })
         .safeParse(metadata)
+
       const canaryMarker = canary.success ? canary.data.canaryMarker : undefined
       Sentry.withScope((scope) => {
         scope.setTag("service", "legislation-mcp")
@@ -155,17 +168,31 @@ export function createMcpTelemetry(): Telemetry {
         scope.setTag("category", error instanceof z.ZodError ? "invalid_request" : failure.category)
         scope.setTag("stage", String(metadata.stage ?? "unknown"))
         const correlation = context?.correlationId ?? metadata.correlationId
-        if (typeof correlation === "string") scope.setTag("correlationId", correlation)
+
+        if (typeof correlation === "string") {
+          scope.setTag("correlationId", correlation)
+        }
+
         const code = postgresErrorCode(error)
-        if (code) scope.setTag("database.code", code)
-        if (canaryMarker) scope.setTag("canary", canaryMarker)
+
+        if (code) {
+          scope.setTag("database.code", code)
+        }
+
+        if (canaryMarker) {
+          scope.setTag("canary", canaryMarker)
+        }
+
         scope.setContext(
           "mcp",
           safeRecord({ ...metadata, errorDetails: failure.details, correlationId: context?.correlationId })
         )
         Sentry.captureException(error instanceof Error ? error : failure)
       })
-      if (canaryMarker) void Sentry.flush(5000)
+
+      if (canaryMarker) {
+        void Sentry.flush(5000)
+      }
     },
     shutdown: async () => {
       await Sentry.close(5000)

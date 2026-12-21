@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ discover: vi.fn(), end: vi.fn(), key: vi.fn(), trigger: vi.fn() }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -8,11 +9,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   idempotencyKeys: { create: mocks.key },
   tasks: { trigger: mocks.trigger }
 }))
+
 vi.mock("../../ingestion/regulations/fr-discovery.js", () => ({ discoverFrChanges: mocks.discover }))
 
 import {
@@ -25,6 +28,7 @@ const payload = {
   bootstrapStart: "2026-09-01T00:00:00.000Z",
   through: "2026-09-18T00:00:00.000Z"
 }
+
 const result = {
   checkpoint: {
     scopeKey: "a".repeat(64),
@@ -46,10 +50,12 @@ beforeEach(() => {
   mocks.key.mockResolvedValueOnce("continuation-key").mockResolvedValueOnce("controller-key")
   mocks.trigger.mockResolvedValueOnce({ id: "continuation-run" }).mockResolvedValueOnce({ id: "controller-run" })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("accepts one bounded fixed discovery window", () => {
   expect(regulatoryFrDiscoveryPayloadSchema.parse(payload)).toEqual(payload)
+
   for (const input of [
     {},
     { bootstrapStart: "2026-09-01" },
@@ -66,7 +72,7 @@ it("rejects search databases and missing provider credentials before discovery",
   )
   vi.stubEnv("DATABASE_URL", "postgresql://localhost/legislation")
   vi.stubEnv("GOVINFO_API_KEY", "")
-  await expect(runRegulatoryFrDiscovery(payload)).rejects.toThrow()
+  await expect(runRegulatoryFrDiscovery(payload)).rejects.toThrow(Error)
   expect(mocks.discover).not.toHaveBeenCalled()
 })
 

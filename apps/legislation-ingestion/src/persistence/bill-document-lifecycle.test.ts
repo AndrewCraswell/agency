@@ -38,6 +38,7 @@ it("preserves processing provenance and retry state while refreshing metadata", 
     processingError: null,
     processingErrorCategory: null
   }
+
   expect(prepareBillDocument({ ...input, title: "Refreshed title", ocrStatus: "pending" }, existing)).toEqual({
     ...existing,
     title: "Refreshed title"

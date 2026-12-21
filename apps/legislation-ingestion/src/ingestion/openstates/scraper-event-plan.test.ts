@@ -9,13 +9,21 @@ class MemoryStore implements ArtifactStore {
     return this.values.has(path)
   }
   async put(path: string, bytes: Uint8Array) {
-    if (this.values.has(path)) return false
+    if (this.values.has(path)) {
+      return false
+    }
+
     this.values.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const value = this.values.get(path)
-    if (!value) throw new Error("missing")
+
+    if (!value) {
+      throw new Error("missing")
+    }
+
     return value
   }
 }
@@ -23,9 +31,11 @@ class MemoryStore implements ArtifactStore {
 const source = Buffer.from("<Meetings><Meeting /></Meetings>")
 const sourceSha256 = createHash("sha256").update(source).digest("hex")
 const key = "H:ADM:2025-02-04T15:45:00-09:00"
+
 const batchId = createHash("sha256")
   .update(JSON.stringify([sourceSha256, [key]]))
   .digest("hex")
+
 const plan = {
   jurisdiction: "ak" as const,
   session: "34" as const,
@@ -42,6 +52,7 @@ function response(bytes = source, contentType = "text/xml; charset=utf-8") {
 describe("Alaska event source planning", () => {
   it("retains the official source and its validated deterministic plan", async () => {
     const store = new MemoryStore()
+
     const result = await acquireAlaskaEventPlan(store, {
       fetch: async () => response(),
       plan: async () => plan

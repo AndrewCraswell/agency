@@ -10,6 +10,7 @@ import { parseRegulatoryArtifact } from "./parser-bridge.js"
 import { replayRegulatoryParserBatch } from "./parser-replay.js"
 
 const roots: string[] = []
+
 afterEach(async () => {
   vi.unstubAllGlobals()
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
@@ -18,6 +19,7 @@ afterEach(async () => {
 async function fixture(titles = [1]) {
   const root = await mkdtemp(join(tmpdir(), "rostra-parser-replay-"))
   roots.push(root)
+
   const manifest = await planRegulatoryBackfill(
     { cutoff: "2026-09-14", ecfrTitles: titles, federalRegister: null, annualCfr: null },
     async (sourceId, url) => {
@@ -32,6 +34,7 @@ async function fixture(titles = [1]) {
         })),
         meta: { date: "2026-09-14", import_in_progress: false }
       })
+
       return {
         sourceId,
         url,
@@ -43,11 +46,13 @@ async function fixture(titles = [1]) {
       }
     }
   )
+
   const rawDirectory = join(root, "raw")
   const normalizedDirectory = join(root, "retained")
   await mkdir(join(rawDirectory, "units"), { recursive: true })
   await mkdir(join(rawDirectory, "blobs"), { recursive: true })
   const data = []
+
   for (const unit of manifest.units) {
     const number = unit.nativeId.replace("title-", "")
     const xml = `<ECFR><DIV1 N="${number}" TYPE="TITLE"><HEAD>Title ${number}</HEAD><DIV8 N="${number}.1" TYPE="SECTION"><P>Retained evidence.</P></DIV8></DIV1></ECFR>`
@@ -68,22 +73,27 @@ async function fixture(titles = [1]) {
         parseValidated: false
       })
     )
+
     const parsed = await parseRegulatoryArtifact({
       unit,
       artifactHash,
       path,
       outputRoot: join(root, "fixture-generation")
     })
+
     const parserCodeHash = digest("retained parser fixture")
+
     const generation = digest(
       JSON.stringify([regulatoryParserContract, parserCodeHash, unit.key, artifactHash, parserLimits])
     )
+
     const directory = join(normalizedDirectory, generation)
     await cp(parsed.directory, directory, { recursive: true })
     const summary = { ...parsed.summary, parserCodeHash }
     await writeFile(join(directory, "summary.json"), JSON.stringify(summary))
     data.push({ unit, path, xml, directory, summary })
   }
+
   return {
     root,
     data,

@@ -6,7 +6,9 @@ it("validates and forwards the complete analytic plan", async () => {
   const analyze = vi.fn<(...parameters: unknown[]) => Promise<{ rows: { total: number }[] }>>(async () => ({
     rows: [{ total: 12 }]
   }))
+
   const input = { dataset: "bills", metrics: [{ name: "total", operation: "countDistinct", field: "id" }] }
+
   const response = await executeNextHttpApiHandler(
     new Request("http://localhost/api/analytics", {
       method: "POST",
@@ -15,6 +17,7 @@ it("validates and forwards the complete analytic plan", async () => {
     }),
     createAnalyticsHandler(analyze)
   )
+
   expect(response.status).toBe(200)
   expect(analyze).toHaveBeenCalledWith(
     expect.objectContaining({ dataset: "bills", limit: 20, metrics: [{ ...input.metrics[0], filters: [] }] })
@@ -24,6 +27,7 @@ it("validates and forwards the complete analytic plan", async () => {
 
 it("rejects SQL and unknown input properties before calling the database", async () => {
   const analyze = vi.fn<(...parameters: unknown[]) => Promise<object>>(async () => ({}))
+
   const response = await executeNextHttpApiHandler(
     new Request("http://localhost/api/analytics", {
       method: "POST",
@@ -32,6 +36,7 @@ it("rejects SQL and unknown input properties before calling the database", async
     }),
     createAnalyticsHandler(analyze)
   )
+
   expect(response.status).toBe(400)
   expect(analyze).not.toHaveBeenCalled()
 })

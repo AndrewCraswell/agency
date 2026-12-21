@@ -25,13 +25,17 @@ export const regulatoryEcfrDiscovery = task({
 
 export async function continueRegulatoryEcfrDiscovery(value: unknown) {
   const result = await runRegulatoryEcfrDiscovery(value)
+
   if (result.changedTitles.length === 0) {
     return { ...result, controllerRunId: null }
   }
+
   const scope = { sourceId: "ecfr" as const, scopeKey: result.checkpoint.scopeKey }
+
   const key = digest(
     JSON.stringify(["regulatory-ecfr-discovery-controller-2026-09-17", scope, result.checkpoint.committedCursor])
   )
+
   const next = await tasks.trigger(
     "regulatory-discovery-controller",
     { ...scope, afterUnitKey: null, limit: 25 },
@@ -39,13 +43,16 @@ export async function continueRegulatoryEcfrDiscovery(value: unknown) {
       idempotencyKey: await idempotencyKeys.create(`regulatory-discovery-controller:${key}`, { scope: "global" })
     }
   )
+
   const run = z.object({ id: z.string().trim().min(1).max(256) }).parse(next)
+
   return { ...result, controllerRunId: run.id }
 }
 
 export async function runRegulatoryEcfrDiscovery(value: unknown) {
   const payload = regulatoryEcfrDiscoveryPayloadSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -53,11 +60,13 @@ export async function runRegulatoryEcfrDiscovery(value: unknown) {
   ) {
     throw new Error("Regulatory discovery requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     return await discoverEcfrChanges(pool, payload)
   } finally {

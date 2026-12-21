@@ -14,18 +14,23 @@ import { reconcileFrIssue } from "./fr-reconciliation.js"
 import { parseRegulatoryArtifact } from "./parser-bridge.js"
 
 const fixtures = new URL("./fixtures/", import.meta.url)
+
 const source = z
   .array(z.object({ fixture: z.string(), sourceUnit: acquisitionUnitSchema, fixtureHash: z.string() }))
   .parse(JSON.parse(await readFile(new URL("provenance.json", fixtures), "utf8")))
   .find((row) => row.fixture === "fr-2024-01-02-excerpt.xml")
+
 invariant(source, "missing_fr_fixture")
+
 const allMetadata = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("fr-2024-01-02-metadata.json", fixtures), "utf8"))
 ).results
+
 const directory = await mkdtemp(join(tmpdir(), "rostra-fr-preparation-"))
 
 function evidence(url: string, page: unknown): FrPageEvidence {
   const body = JSON.stringify(page)
+
   return {
     url,
     sha256: digest(body),
@@ -49,23 +54,29 @@ beforeAll(async () => {
     path: fileURLToPath(new URL(source.fixture, fixtures)),
     outputRoot: directory
   })
+
   const records: z.infer<typeof regulatoryRecordSchema>[] = []
+
   for (const shard of parsed.summary.shards) {
     for (const line of (await readFile(join(parsed.directory, shard.file), "utf8")).trimEnd().split("\n")) {
       records.push(regulatoryRecordSchema.parse(JSON.parse(line)))
     }
   }
+
   const selected = allMetadata.filter((row) => records.some((record) => record.nativeId === row.document_number))
+
   const metadata = await collectFrMetadata(
     { start: "2024-01-02", end: "2024-01-02", cutoff: "2024-01-02" },
     async (url) => evidence(url, { count: selected.length, total_pages: 1, next_page_url: null, results: selected }),
     { pageSize: 200 }
   )
+
   const monthlyMetadata = await collectFrMetadata(
     { start: "2024-01-01", end: "2024-01-31", cutoff: "2024-01-31" },
     async (url) => evidence(url, { count: selected.length, total_pages: 1, next_page_url: null, results: selected }),
     { pageSize: 200 }
   )
+
   fixture = {
     metadata,
     monthlyMetadata,
@@ -90,6 +101,7 @@ describe("Federal Register publication preparation", () => {
       metadata: fixture.metadata,
       reconciliation: fixture.reconciliation
     })
+
     expect(intents.map((intent) => intent.documentNumber)).toEqual(["2023-28718", "2023-28797", "C1-2023-27742"])
     expect(intents.every((intent) => intent.sourceUrl.includes("/content/pkg/FR-2024-01-02/pdf/"))).toBe(true)
   })
@@ -98,9 +110,11 @@ describe("Federal Register publication preparation", () => {
     const retainedManifestPath = join(directory, "retained-monthly-metadata.json")
     await writeFile(retainedManifestPath, JSON.stringify(fixture.monthlyMetadata), { flag: "wx" })
     const collect = vi.fn<typeof collectFrMetadataToDirectory>()
+
     const loaded = await loadOrCollectFrMetadata(join(directory, "daily-metadata"), "2024-01-02", collect, {
       retainedManifestPath
     })
+
     expect(loaded).toMatchObject({
       manifest: { id: fixture.monthlyMetadata.id, scope: { start: "2024-01-01", end: "2024-01-31" } },
       manifestPath: retainedManifestPath,
@@ -123,12 +137,14 @@ describe("Federal Register publication preparation", () => {
   it("fails closed when a reconciled publication has no official PDF rendition", () => {
     const first = fixture.metadata.records[0]
     invariant(first, "missing_metadata_fixture")
+
     const metadata = {
       ...fixture.metadata,
       records: fixture.metadata.records.map((record) =>
         record.document_number === first.document_number ? { ...record, pdf_url: null } : record
       )
     }
+
     const reconciliation = { ...fixture.reconciliation, metadataManifestId: metadata.id }
     expect(() => planFrPublicationRenditions({ issueDate: "2024-01-02", metadata, reconciliation })).toThrow(
       "fr_required_rendition_not_listed"
@@ -138,6 +154,7 @@ describe("Federal Register publication preparation", () => {
   it("plans a rendition when GovInfo XML resolves an uncategorized publisher record", () => {
     const first = fixture.metadata.records[0]
     invariant(first, "missing_metadata_fixture")
+
     const metadata = {
       ...fixture.metadata,
       records: fixture.metadata.records.map((record) =>
@@ -146,11 +163,13 @@ describe("Federal Register publication preparation", () => {
           : record
       )
     }
+
     const intents = planFrPublicationRenditions({
       issueDate: "2024-01-02",
       metadata,
       reconciliation: fixture.reconciliation
     })
+
     expect(intents).toContainEqual(
       expect.objectContaining({
         documentNumber: first.document_number,

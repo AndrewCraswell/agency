@@ -53,6 +53,7 @@ import { ocrDocumentWorker } from "./ocr-tasks.js"
 const openStatesHistoryQueue = queue({ concurrencyLimit: 8, name: "legislation-openstates-history-backfill" })
 const historyQueue = queue({ concurrencyLimit: 3, name: "legislation-history-backfill" })
 const federalHistoryQueue = queue({ concurrencyLimit: 2, name: "legislation-federal-history-backfill" })
+
 const derivedQueue = queue({
   // Documents use the bounded 64-lane jurisdiction drain. Four concurrent
   // embedding products share this queue during the approved bulk pass; every
@@ -60,6 +61,7 @@ const derivedQueue = queue({
   concurrencyLimit: backfillExecutionPolicy.derivedQueueConcurrencyLimit,
   name: "legislation-derived-backfill"
 })
+
 // Coordinators wait for child runs on the separate derived-worker queue. Keep
 // them off that queue so no active coordinator can occupy a worker slot before
 // it checkpoints at its child waitpoint.
@@ -67,6 +69,7 @@ const derivedShardControllerQueue = queue({
   concurrencyLimit: backfillExecutionPolicy.derivedShardControllerQueueConcurrencyLimit,
   name: "legislation-derived-shard-controller"
 })
+
 const materialPhaseGatePollIntervalMs = 15 * 60_000
 const SENATE_ROLL_CALL_START_CONGRESS = 101
 
@@ -90,12 +93,14 @@ export function derivedWorkerMaxBatchesFor(kind: (typeof DERIVED_BACKFILL_KINDS)
   if (kind === "bill-documents") {
     return 1
   }
+
   if (kind === "supporting-materials") {
     // PDF extraction is serialized per worker, and PDFs above the local page
     // limit are handed to managed OCR. Keep each child to one bounded batch so
     // failures and deferrals return promptly to the shard controller.
     return 1
   }
+
   return 10
 }
 
@@ -107,6 +112,7 @@ export function derivedBatchSizeFor(kind: (typeof DERIVED_BACKFILL_KINDS)[number
   if (kind === "bill-documents") {
     return DERIVED_DOCUMENT_BATCH_SIZE
   }
+
   return kind === "supporting-materials" ? DERIVED_SUPPORTING_MATERIAL_BATCH_SIZE : undefined
 }
 
@@ -114,6 +120,7 @@ const baseWorkerSchema = z.object({
   correlationId: z.string().trim().min(1).max(500),
   rebuildId: z.string().trim().min(1).max(200)
 })
+
 const openStatesHistoryPayloadSchema = baseWorkerSchema
   .extend({
     jurisdiction: z.string().trim().min(2).max(3),
@@ -122,6 +129,7 @@ const openStatesHistoryPayloadSchema = baseWorkerSchema
     url: z.url({ protocol: /^https$/ })
   })
   .strict()
+
 const govInfoHistoryPayloadSchema = baseWorkerSchema
   .extend({
     billTypes: z.array(z.string().trim().min(1).max(20)).min(1),
@@ -130,11 +138,13 @@ const govInfoHistoryPayloadSchema = baseWorkerSchema
     startCongress: z.number().int().positive()
   })
   .strict()
+
 const currentCatchupPayloadSchema = baseWorkerSchema
   .extend({
     identity: z.string().trim().min(1).max(200)
   })
   .strict()
+
 export const derivedPayloadSchema = baseWorkerSchema
   .extend({
     batchSize: z.number().int().positive().max(1_000).optional(),
@@ -156,6 +166,7 @@ export const derivedPayloadSchema = baseWorkerSchema
   .strict()
   .superRefine((payload, context) => {
     const maximumShardCount = maximumDerivedBackfillShardCountFor(payload.kind)
+
     if (payload.shardCount > maximumShardCount) {
       context.addIssue({
         code: "custom",
@@ -163,6 +174,7 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["shardCount"]
       })
     }
+
     if (payload.shardIndex >= payload.shardCount) {
       context.addIssue({
         code: "custom",
@@ -170,8 +182,10 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["shardIndex"]
       })
     }
+
     const partitionsConfigured =
       payload.documentPartitionCount !== undefined || payload.documentPartitionIndex !== undefined
+
     if (payload.jurisdictionId !== undefined && payload.kind !== "bill-documents") {
       context.addIssue({
         code: "custom",
@@ -179,6 +193,7 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["jurisdictionId"]
       })
     }
+
     if (payload.documentStatus !== undefined && payload.kind !== "bill-documents") {
       context.addIssue({
         code: "custom",
@@ -186,6 +201,7 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["documentStatus"]
       })
     }
+
     if (payload.embeddingProducts !== undefined && payload.kind !== "embeddings") {
       context.addIssue({
         code: "custom",
@@ -193,6 +209,7 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["embeddingProducts"]
       })
     }
+
     if (partitionsConfigured && payload.kind !== "bill-documents") {
       context.addIssue({
         code: "custom",
@@ -200,6 +217,7 @@ export const derivedPayloadSchema = baseWorkerSchema
         path: ["documentPartitionCount"]
       })
     }
+
     if (payload.documentPartitionCount === undefined || payload.documentPartitionIndex === undefined) {
       if (partitionsConfigured) {
         context.addIssue({
@@ -216,6 +234,7 @@ export const derivedPayloadSchema = baseWorkerSchema
           path: ["jurisdictionId"]
         })
       }
+
       if (payload.documentPartitionIndex >= payload.documentPartitionCount) {
         context.addIssue({
           code: "custom",
@@ -225,12 +244,15 @@ export const derivedPayloadSchema = baseWorkerSchema
       }
     }
   })
+
 const derivedShardControllerPayloadSchema = derivedPayloadSchema
   .extend({
     maxContinuations: z.number().int().positive().max(1_000).default(1_000)
   })
   .strict()
+
 const validationPayloadSchema = baseWorkerSchema.strict()
+
 const embeddingSyncPayloadSchema = baseWorkerSchema
   .extend({
     maxContinuations: z.number().int().positive().max(1_000).default(1_000),
@@ -248,6 +270,7 @@ const embeddingSyncPayloadSchema = baseWorkerSchema
   .strict()
   .superRefine((payload, context) => {
     const maximum = maximumDerivedBackfillShardCountFor("embeddings")
+
     if (payload.shardCount > maximum) {
       context.addIssue({
         code: "custom",
@@ -256,6 +279,7 @@ const embeddingSyncPayloadSchema = baseWorkerSchema
       })
     }
   })
+
 const embeddingShardPayloadSchema = embeddingSyncPayloadSchema
   .extend({
     shardIndex: z
@@ -270,9 +294,11 @@ const embeddingShardPayloadSchema = embeddingSyncPayloadSchema
       context.addIssue({ code: "custom", message: "shardIndex must be less than shardCount", path: ["shardIndex"] })
     }
   })
+
 const embeddingFullSyncPayloadSchema = baseWorkerSchema
   .extend({ maxContinuations: z.number().int().positive().max(1_000).default(1_000) })
   .strict()
+
 const documentEmbeddingClassificationBackfillPayloadSchema = baseWorkerSchema
   .extend({ batchSize: z.number().int().positive().max(50_000).default(10_000) })
   .strict()
@@ -316,6 +342,7 @@ export const openStatesHistoryBackfill = task({
   },
   run: async (unparsedPayload: unknown, { ctx }) => {
     const payload = openStatesHistoryPayloadSchema.parse(unparsedPayload)
+
     return withDatabase(async (database) =>
       requireSuccessfulJobResult(
         await executeOpenStatesArchiveImport({
@@ -341,6 +368,7 @@ export const govInfoHistoryBackfill = task({
   queue: federalHistoryQueue,
   run: async (unparsedPayload: unknown, { ctx }) => {
     const payload = govInfoHistoryPayloadSchema.parse(unparsedPayload)
+
     return withDatabase(async (database, pool) =>
       requireSuccessfulJobResult(
         await executeGovInfoHistoricalImport(
@@ -367,6 +395,7 @@ export const currentCatchupBackfill = task({
   queue: historyQueue,
   run: async (unparsedPayload: unknown, { ctx }) => {
     const payload = currentCatchupPayloadSchema.parse(unparsedPayload)
+
     return withDatabase(async (database) =>
       requireSuccessfulJobResult(
         await executeSynchronization({
@@ -397,12 +426,15 @@ export const derivedCorpusBackfill = task({
   },
   run: async (unparsedPayload: unknown, { ctx }) => {
     const payload = derivedPayloadSchema.parse(unparsedPayload)
+
     return withDerivedBackfillDatabase(payload.kind, async (database) => {
       try {
         let result = await executeDerivedTask(database, ctx.run.id, payload)
+
         if (payload.kind !== "embeddings") {
           result = await triggerOcrWork(database, result, ctx.run.id, payload)
         }
+
         // Publisher failures retain durable retry state and hand their next
         // attempt back to the controller. A row-level retry must not abort
         // sibling document or supporting-material work.
@@ -411,6 +443,7 @@ export const derivedCorpusBackfill = task({
         if (!(error instanceof JobAlreadyRunningError)) {
           throw error
         }
+
         if (payload.kind !== "embeddings") {
           const recovered = await recoverRetriedIngestionJob(database, {
             operation: error.operation,
@@ -418,6 +451,7 @@ export const derivedCorpusBackfill = task({
             source: error.source,
             workflowExecutionId: ctx.run.id
           })
+
           if (recovered.releasedLease && recovered.startedAt !== undefined) {
             const requeued =
               payload.kind === "bill-documents"
@@ -440,6 +474,7 @@ export const derivedCorpusBackfill = task({
                     { count: payload.shardCount, index: payload.shardIndex },
                     recovered.startedAt
                   )
+
             logger.warn("Derived backfill retry recovered its own interrupted attempt", {
               kind: payload.kind,
               operation: error.operation,
@@ -451,9 +486,11 @@ export const derivedCorpusBackfill = task({
             })
             let result = await executeDerivedTask(database, ctx.run.id, payload)
             result = await triggerOcrWork(database, result, ctx.run.id, payload)
+
             return result
           }
         }
+
         const retryAt = await ingestionJobHandoffRetryAt(database, error)
         logger.warn("Derived backfill continuation is waiting for its prior lease", {
           kind: payload.kind,
@@ -463,6 +500,7 @@ export const derivedCorpusBackfill = task({
           shardIndex: payload.shardIndex,
           source: error.source
         })
+
         return createDerivedLeaseHandoffResult(payload, retryAt)
       }
     })
@@ -506,6 +544,7 @@ export const derivedShardBackfillController = task({
       shardIndex: payload.shardIndex,
       waitUntil: async (date) => await wait.until({ date })
     })
+
     return {
       checkpoint: { complete: true },
       kind: payload.kind,
@@ -521,6 +560,7 @@ export const embeddingSyncShardWorker = task({
   queue: derivedQueue,
   run: async (unparsedPayload: unknown, { ctx }) => {
     const payload = embeddingShardPayloadSchema.parse(unparsedPayload)
+
     return withDerivedBackfillDatabase("embeddings", async (database) => {
       try {
         return requireSuccessfulJobResult(
@@ -542,7 +582,9 @@ export const embeddingSyncShardWorker = task({
         if (!(error instanceof JobAlreadyRunningError)) {
           throw error
         }
+
         const retryAt = await ingestionJobHandoffRetryAt(database, error)
+
         return createDerivedLeaseHandoffResult(
           { kind: "embeddings", shardCount: payload.shardCount, shardIndex: payload.shardIndex },
           retryAt
@@ -571,6 +613,7 @@ export const embeddingSyncShardController = task({
       shardIndex: payload.shardIndex,
       waitUntil: async (date) => await wait.until({ date })
     })
+
     return { checkpoint: { complete: true }, shardIndex: payload.shardIndex, status: "completed" as const }
   }
 })
@@ -584,6 +627,7 @@ export const embeddingIndexMaintenance = task({
     await withDerivedBackfillDatabase("embeddings", async (_database, pool) => {
       const client = await pool.connect()
       let acquired = false
+
       try {
         await acquireIndexMaintenanceLock(client)
         acquired = true
@@ -594,11 +638,13 @@ export const embeddingIndexMaintenance = task({
         await client.query("set maintenance_work_mem = '32MB'")
         await client.query("set max_parallel_maintenance_workers = 2")
         const invalidIndexes = await client.query<{ index_name: string }>(INVALID_EMBEDDING_INDEX_QUERY)
+
         for (const statement of embeddingIndexMaintenanceStatements(
           invalidIndexes.rows.map(({ index_name }) => index_name)
         )) {
           await client.query(statement)
         }
+
         await client.query("analyze legislation.bill_embeddings")
         await client.query("analyze legislation.document_section_embeddings")
         await client.query("analyze legislation.amendment_embeddings")
@@ -613,6 +659,7 @@ export const embeddingIndexMaintenance = task({
         }
       }
     })
+
     return { rebuildId: payload.rebuildId, status: "completed" as const }
   }
 })
@@ -707,10 +754,12 @@ export const documentEmbeddingClassificationBackfill = task({
       const client = await pool.connect()
       let acquired = false
       let cursor: { document_id: string; input_contract: string; model: string; section_id: string } | undefined
+
       try {
         await acquireIndexMaintenanceLock(client)
         acquired = true
         await prepareDocumentEmbeddingClassificationBackfill(client, statements)
+
         while (true) {
           const result = await client.query<{
             document_id: string
@@ -725,26 +774,34 @@ export const documentEmbeddingClassificationBackfill = task({
             cursor?.model ?? null,
             cursor?.input_contract ?? null
           ])
+
           const next = result.rows[0]
+
           if (next === undefined) {
             break
           }
+
           const updated = next.updated_count
           classifiedCount += updated
           cursor = next
+
           if (classifiedCount % 100_000 < payload.batchSize) {
             logger.info("Document embedding classifications backfilled", { classifiedCount })
           }
         }
+
         const verification = await client.query<{ mismatch_count: number; unclassified_count: number }>(
           statements.verify
         )
+
         const counts = verification.rows[0]
+
         if (counts === undefined || counts.unclassified_count !== 0 || counts.mismatch_count !== 0) {
           throw new Error(
             `Document embedding classification verification failed: ${counts?.unclassified_count ?? "unknown"} unclassified, ${counts?.mismatch_count ?? "unknown"} mismatched`
           )
         }
+
         await client.query(
           "alter table legislation.document_section_embeddings validate constraint document_section_embeddings_classification_check"
         )
@@ -759,6 +816,7 @@ export const documentEmbeddingClassificationBackfill = task({
         }
       }
     })
+
     return { classifiedCount, rebuildId: payload.rebuildId, status: "completed" as const }
   }
 })
@@ -803,6 +861,7 @@ const INVALID_EMBEDDING_INDEX_QUERY = `
 
 export function embeddingIndexMaintenanceStatements(invalidIndexNames: readonly string[]): string[] {
   const invalid = new Set(invalidIndexNames)
+
   return EMBEDDING_HNSW_INDEXES.flatMap(({ create, name }) => [
     ...(invalid.has(name) ? [`drop index concurrently if exists legislation.${name}`] : []),
     create
@@ -816,6 +875,7 @@ export const embeddingSync = task({
   run: async (unparsedPayload: unknown) => {
     const payload = embeddingSyncPayloadSchema.parse(unparsedPayload)
     const items = []
+
     for (let shardIndex = 0; shardIndex < payload.shardCount; shardIndex += 1) {
       items.push({
         options: {
@@ -827,6 +887,7 @@ export const embeddingSync = task({
         payload: { ...payload, shardIndex }
       })
     }
+
     const result = await embeddingSyncShardController.batchTriggerAndWait(items)
     await embeddingIndexMaintenance
       .triggerAndWait(embeddingIndexMaintenancePayload(payload), {
@@ -837,6 +898,7 @@ export const embeddingSync = task({
       })
       .unwrap()
     assertBatchSucceeded(result, "embedding sync")
+
     return { checkpoint: { complete: true }, shardCount: payload.shardCount, status: "completed" as const }
   }
 })
@@ -848,6 +910,7 @@ export const embeddingFullSync = task({
   run: async (unparsedPayload: unknown) => {
     const payload = embeddingFullSyncPayloadSchema.parse(unparsedPayload)
     const completedProducts = []
+
     for (const stage of createFullEmbeddingSyncStages()) {
       await embeddingSync
         .triggerAndWait(
@@ -868,6 +931,7 @@ export const embeddingFullSync = task({
         .unwrap()
       completedProducts.push(stage.product)
     }
+
     return { checkpoint: { complete: true }, completedProducts, status: "completed" as const }
   }
 })
@@ -878,14 +942,18 @@ export const validateBackfill = task({
   queue: derivedQueue,
   run: async (unparsedPayload: unknown) => {
     const payload = validationPayloadSchema.parse(unparsedPayload)
+
     return withDatabase(async (database) => {
       const [coverage, validation] = await Promise.all([generateCoverageReport(database), validateCorpus(database)])
+
       if ((validation.metrics.totalBills ?? 0) === 0) {
         throw new Error("Backfill validation found no bills in the rebuilt corpus")
       }
+
       if (!validation.valid) {
         throw new Error(`Backfill validation found ${validation.criticalIssues} critical issues`)
       }
+
       return { coverage, rebuildId: payload.rebuildId, status: "validated" as const, validation }
     })
   }
@@ -901,9 +969,11 @@ export const legislationBackfill = task({
   run: async (unparsedPayload: unknown) => {
     const payload = backfillControllerPayloadSchema.parse(unparsedPayload)
     const units = createBackfillUnits(payload)
+
     for (const phase of backfillPhases.filter((candidate) => payload.phases.includes(candidate))) {
       await runBackfillPhase(payload, phase)
     }
+
     return {
       phases: payload.phases,
       rebuildId: payload.rebuildId,
@@ -918,13 +988,16 @@ async function runBackfillPhase(
   phase: BackfillPhase
 ): Promise<void> {
   const correlationId = `backfill:${payload.rebuildId}:${phase}`
+
   if (phase === "openstates-history") {
     const archives = await listOpenStatesHistoricalArchives({
       config: loadConfig(),
       jurisdictions: payload.jurisdictions,
       manifestBlob: payload.openStatesManifestBlob
     })
+
     const items = []
+
     for (const archive of archives) {
       items.push({
         options: { idempotencyKey: await globalIdempotencyKey(payload.rebuildId, `${phase}:${archive.stream}`) },
@@ -938,9 +1011,12 @@ async function runBackfillPhase(
         }
       })
     }
+
     assertBatchSucceeded(await openStatesHistoryBackfill.batchTriggerAndWait(items), phase)
+
     return
   }
+
   if (phase === "govinfo-history") {
     await govInfoHistoryBackfill
       .triggerAndWait(
@@ -955,8 +1031,10 @@ async function runBackfillPhase(
         { idempotencyKey: await globalIdempotencyKey(payload.rebuildId, phase) }
       )
       .unwrap()
+
     return
   }
+
   if (phase === "congress-history") {
     // A history rebuild is one predeclared wave. Do not fan out independent
     // domain tasks here: that would create more than one hourly allocator.
@@ -972,6 +1050,7 @@ async function runBackfillPhase(
       .unwrap()
     // Senate roll-call XML begins with the 101st Congress; the current Congress is handled by current catch-up.
     const senateItems = []
+
     for (
       let congress = Math.max(payload.startCongress, SENATE_ROLL_CALL_START_CONGRESS);
       congress < payload.endCongress;
@@ -986,11 +1065,14 @@ async function runBackfillPhase(
         payload: { correlationId, identity, rebuildId: payload.rebuildId }
       })
     }
+
     if (senateItems.length > 0) {
       assertBatchSucceeded(await currentCatchupBackfill.batchTriggerAndWait(senateItems), `${phase}:senate`)
     }
+
     return
   }
+
   if (phase === "current-catchup") {
     const identities = [
       ...payload.jurisdictions.flatMap((jurisdiction) =>
@@ -998,16 +1080,19 @@ async function runBackfillPhase(
       ),
       `senate:votes:${payload.endCongress}`
     ]
+
     const items = []
+
     for (const identity of identities) {
       items.push({
         options: {
-          ...(identity.startsWith("senate:") ? { concurrencyKey: "senate" } : {}),
+          ...(identity.startsWith("senate:") && { concurrencyKey: "senate" }),
           idempotencyKey: await globalIdempotencyKey(payload.rebuildId, `${phase}:${identity}`)
         },
         payload: { correlationId, identity, rebuildId: payload.rebuildId }
       })
     }
+
     assertBatchSucceeded(await currentCatchupBackfill.batchTriggerAndWait(items), phase)
     await congressWaveCoordinator
       .triggerAndWait(
@@ -1015,8 +1100,10 @@ async function runBackfillPhase(
         { idempotencyKey: await globalIdempotencyKey(payload.rebuildId, `${phase}:congress-wave`) }
       )
       .unwrap()
+
     return
   }
+
   if (phase === "documents") {
     await runDerivedToCompletion(
       payload.rebuildId,
@@ -1024,8 +1111,10 @@ async function runBackfillPhase(
       "bill-documents",
       derivedBackfillShardCountFor("bill-documents")
     )
+
     return
   }
+
   if (phase === "materials") {
     await waitForMaterialPhaseGate()
     await runDerivedToCompletion(
@@ -1034,8 +1123,10 @@ async function runBackfillPhase(
       "supporting-materials",
       derivedBackfillShardCountFor("supporting-materials")
     )
+
     return
   }
+
   if (phase === "embeddings") {
     await embeddingFullSync
       .triggerAndWait(
@@ -1047,8 +1138,10 @@ async function runBackfillPhase(
         { idempotencyKey: await globalIdempotencyKey(payload.rebuildId, "embedding-full-sync") }
       )
       .unwrap()
+
     return
   }
+
   await validateBackfill
     .triggerAndWait(
       { correlationId, rebuildId: payload.rebuildId },
@@ -1059,6 +1152,7 @@ async function runBackfillPhase(
 
 async function waitForMaterialPhaseGate(): Promise<void> {
   const config = loadConfig()
+
   while (true) {
     const state = await withDatabase(async (database) => {
       const result = await database.execute<MaterialPhaseGateState>(sql`
@@ -1078,16 +1172,22 @@ async function waitForMaterialPhaseGate(): Promise<void> {
         inner join legislation.bills as bills on bills.id = documents.bill_id
         where bills.jurisdiction_id = 'jurisdiction:us'
       `)
+
       const row = result.rows[0]
+
       if (row === undefined) {
         throw new Error("Material phase gate could not read the bill-document corpus")
       }
+
       return row
     })
+
     if (isMaterialPhaseGateOpen(state)) {
       logger.info("Material phase gate opened", state)
+
       return
     }
+
     logger.info("Material phase waiting for federal bill-document and OCR completion", state)
     await wait.until({ date: new Date(Date.now() + materialPhaseGatePollIntervalMs) })
   }
@@ -1100,6 +1200,7 @@ async function runDerivedToCompletion(
   shardCount: number
 ): Promise<void> {
   const items = []
+
   for (let shardIndex = 0; shardIndex < shardCount; shardIndex += 1) {
     items.push({
       options: { idempotencyKey: await globalIdempotencyKey(rebuildId, `${kind}:controller:${shardIndex}`) },
@@ -1113,16 +1214,19 @@ async function runDerivedToCompletion(
       }
     })
   }
+
   // Trigger supports one batch wait in the parent. The individual coordinators
   // each perform one child wait at a time, so their continuations progress
   // independently without unsupported parallel Trigger waitpoints.
   const result = await derivedShardBackfillController.batchTriggerAndWait(items)
   assertBatchSucceeded(result, kind)
+
   const progress = reconcileDerivedShardBatch(
     shardCount,
     Array.from({ length: shardCount }, (_, shardIndex) => shardIndex),
     result.runs
   )
+
   if (progress.activeShardIndexes.length > 0) {
     throw new Error(`${kind} backfill coordinators returned incomplete shards`)
   }
@@ -1134,6 +1238,7 @@ async function globalIdempotencyKey(rebuildId: string, unitKey: string) {
 
 function assertBatchSucceeded(result: { runs: Array<{ id: string; ok: boolean }> }, phase: string): void {
   const failed = result.runs.filter((run) => !run.ok)
+
   if (failed.length > 0) {
     throw new Error(`${phase} failed for ${failed.length} child runs: ${failed.map((run) => run.id).join(", ")}`)
   }
@@ -1150,9 +1255,11 @@ async function executeDerivedTask(
     database,
     workflowExecutionId
   }
+
   const documentHostLimiter = createDerivedDocumentHostLimiter(database, input.config, (event) => {
     logger.info("Document host limiter event", { ...event })
   })
+
   const result =
     payload.kind === "supporting-materials"
       ? await executeDerivedBackfill(
@@ -1177,15 +1284,13 @@ async function executeDerivedTask(
                 payload.kind === "bill-documents"
                   ? Math.min(payload.batchSize ?? DERIVED_DOCUMENT_BATCH_SIZE, DERIVED_DOCUMENT_BATCH_SIZE)
                   : payload.batchSize,
-              ...(payload.kind === "bill-documents"
-                ? {
-                    documentPartitionCount: payload.documentPartitionCount,
-                    documentPartitionIndex: payload.documentPartitionIndex,
-                    jurisdictionId: payload.jurisdictionId,
-                    status: payload.documentStatus
-                  }
-                : {}),
-              ...(payload.kind === "embeddings" ? { products: payload.embeddingProducts } : {}),
+              ...(payload.kind === "bill-documents" && {
+                documentPartitionCount: payload.documentPartitionCount,
+                documentPartitionIndex: payload.documentPartitionIndex,
+                jurisdictionId: payload.jurisdictionId,
+                status: payload.documentStatus
+              }),
+              ...(payload.kind === "embeddings" && { products: payload.embeddingProducts }),
               maxBatches: payload.maxBatches,
               shardCount: payload.shardCount,
               shardIndex: payload.shardIndex
@@ -1193,6 +1298,7 @@ async function executeDerivedTask(
           },
           { documentHostLimiter }
         )
+
   if (
     payload.kind === "bill-documents" &&
     payload.documentStatus === "pending" &&
@@ -1204,11 +1310,13 @@ async function executeDerivedTask(
       jurisdictionId: payload.jurisdictionId,
       maximumAttempts: input.config.ingestion.maxAttempts
     })
+
     return {
       ...reconcilePendingDocumentCheckpoint(result, nextAttempt),
       shard: { shardCount: payload.shardCount, shardIndex: payload.shardIndex }
     }
   }
+
   return { ...result, shard: { shardCount: payload.shardCount, shardIndex: payload.shardIndex } }
 }
 
@@ -1229,10 +1337,13 @@ async function nextPendingDocumentAttempt(
     )
     .orderBy(sql`${billDocuments.nextAttemptAt} nulls first`, asc(billDocuments.updatedAt), asc(billDocuments.id))
     .limit(1)
+
   const record = records[0]
+
   if (record === undefined) {
     return { hasWork: false }
   }
+
   return record.nextAttemptAt === null ? { hasWork: true } : { hasWork: true, nextAttemptAt: record.nextAttemptAt }
 }
 
@@ -1265,14 +1376,17 @@ function derivedDocumentPartitionId(
   ) {
     return "all"
   }
+
   return `${payload.jurisdictionId}:${payload.documentPartitionIndex}-of-${payload.documentPartitionCount}`
 }
 
 function checkpointOcrIds(checkpoint: JobResult["checkpoint"], key: "ocrDocumentIds" | "ocrMaterialIds"): string[] {
   const value = checkpoint?.[key]
+
   if (!Array.isArray(value)) {
     return []
   }
+
   return value.filter((id): id is string => typeof id === "string")
 }
 
@@ -1284,6 +1398,7 @@ async function triggerOcrWork<Result extends JobResult>(
 ): Promise<Result> {
   const documentIds = checkpointOcrIds(result.checkpoint, "ocrDocumentIds")
   const checkpointMaterialIds = checkpointOcrIds(result.checkpoint, "ocrMaterialIds")
+
   const backlogMaterialIds =
     payload.kind === "supporting-materials"
       ? await listOcrRequiredSupportingMaterialIds(database, {
@@ -1293,21 +1408,26 @@ async function triggerOcrWork<Result extends JobResult>(
           shardIndex: payload.shardIndex
         })
       : []
+
   const materialIds = [...new Set([...checkpointMaterialIds, ...backlogMaterialIds])]
+
   const documentItems = chunkOcrIds(documentIds).map((ids, index) => ({
     options: { idempotencyKey: `ocr:${workflowExecutionId}:documents:${index}` },
     payload: { documentIds: ids }
   }))
+
   const materialItems = chunkOcrIds(materialIds).map((ids, index) => ({
     options: { idempotencyKey: `ocr:${workflowExecutionId}:materials:${index}` },
     payload: { materialIds: ids }
   }))
+
   // Bill-document OCR remains fire-and-forget: the material phase gate
   // independently waits for it to settle, while document drains should not
   // block on long Azure OCR retry windows.
   if (documentItems.length > 0) {
     await ocrDocumentWorker.batchTrigger(documentItems)
   }
+
   if (materialItems.length === 0) {
     return result
   }
@@ -1318,12 +1438,14 @@ async function triggerOcrWork<Result extends JobResult>(
   // of appearing after that controller has already declared completion.
   const ocrBatch = await ocrDocumentWorker.batchTriggerAndWait(materialItems)
   assertBatchSucceeded(ocrBatch, "supporting-material OCR")
+
   const nextAttempt = await nextSupportingMaterialBackfillAttempt(database, {
     maximumAttempts: loadConfig().ingestion.maxAttempts,
     maximumOcrAttempts: loadConfig().ocr.maximumAttempts,
     shardCount: payload.shardCount,
     shardIndex: payload.shardIndex
   })
+
   return reconcileSupportingMaterialOcrCheckpoint(result, nextAttempt)
 }
 
@@ -1353,6 +1475,7 @@ function requireSuccessfulJobResult(result: JobResult): JobResult {
   if (result.status !== "succeeded") {
     throw new Error(`Backfill ingestion run ${result.runId} finished with ${result.status}`)
   }
+
   return result
 }
 
@@ -1361,6 +1484,7 @@ async function withDatabase<Result>(
 ): Promise<Result> {
   const config = loadConfig()
   const { database, pool } = createDatabase(config.database)
+
   try {
     return await execute(database, pool)
   } finally {
@@ -1373,6 +1497,7 @@ async function withDerivedBackfillDatabase<Result>(
   execute: (database: LegislationDatabase, pool: ReturnType<typeof createDatabase>["pool"]) => Promise<Result>
 ): Promise<Result> {
   const config = loadConfig()
+
   const { database, pool } = createDatabase({
     ...config.database,
     // Material and embedding workers use a second client connection so their
@@ -1381,6 +1506,7 @@ async function withDerivedBackfillDatabase<Result>(
     connectionTimeoutMs: Math.max(config.database.connectionTimeoutMs, config.backfill.documentHostAcquireTimeoutMs),
     maxConnections: Math.max(config.backfill.derivedDatabaseMaxConnections, derivedDatabaseConnectionsFor(kind))
   })
+
   try {
     return await execute(database, pool)
   } finally {

@@ -12,6 +12,7 @@ export async function requireRights(
     "SELECT policy,policy_hash FROM legislation.legal_rights_profiles WHERE id=$1 AND is_active FOR SHARE",
     [profile]
   )
+
   invariant(row.rows[0], "rights_profile_unavailable")
   const policy = assertRights(row.rows[0].policy, operation)
   invariant(digest(JSON.stringify(policy)) === row.rows[0].policy_hash, "rights_profile_modified")

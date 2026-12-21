@@ -22,6 +22,7 @@ async function artifacts() {
   const relativeDirectory = `${ownerId}/model`
   const directory = join(root, relativeDirectory)
   await mkdir(directory, { recursive: true })
+
   const entry = {
     ordinal: 0,
     versionId,
@@ -34,9 +35,11 @@ async function artifacts() {
     inputManifestHash,
     passageCount: 1
   }
+
   const entriesContents = `${JSON.stringify(entry)}\n`
   const entriesPath = `${relativeDirectory}/entries.ndjson`
   await writeFile(join(root, entriesPath), entriesContents)
+
   const manifest = {
     contract: legalPassageManifestContract,
     contracts: {
@@ -70,9 +73,11 @@ async function artifacts() {
       eligibility: { eligible: 1, emptyText: 0 }
     }
   }
+
   const manifestContents = `${JSON.stringify(manifest)}\n`
   const manifestPath = `${relativeDirectory}/manifest.json`
   await writeFile(join(root, manifestPath), manifestContents)
+
   const catalog = {
     contract: legalPassageManifestContract,
     qualificationInventoryHash: "4".repeat(64),
@@ -91,9 +96,11 @@ async function artifacts() {
     ],
     totals: { partitions: 1, versions: 1, passages: 1 }
   }
+
   const catalogContents = `${JSON.stringify(catalog)}\n`
   const catalogPath = join(root, "catalog.json")
   await writeFile(catalogPath, catalogContents)
+
   return { catalogPath, catalogHash: digest(catalogContents) }
 }
 
@@ -102,6 +109,7 @@ function database(options: { generation?: boolean; changedManifest?: boolean } =
   vi.spyOn(client, "query").mockImplementation(async (...arguments_) => {
     const sql = typeof arguments_[0] === "string" ? arguments_[0] : ""
     let rows: unknown[] = []
+
     if (sql.includes("FROM legislation.legal_editions")) {
       rows = [
         {
@@ -146,10 +154,12 @@ function database(options: { generation?: boolean; changedManifest?: boolean } =
         }
       ]
     }
+
     return { rows, command: "SELECT", rowCount: rows.length, oid: 0, fields: [] }
   })
   const pool = new pg.Pool()
   vi.spyOn(pool, "connect").mockImplementation(async () => client)
+
   return pool
 }
 

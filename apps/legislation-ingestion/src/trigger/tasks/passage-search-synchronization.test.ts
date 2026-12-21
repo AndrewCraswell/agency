@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   drain: vi.fn<() => Promise<{ events: number; documents: number; sections: number; deferred: number }>>(),
   warn: vi.fn<(message: string, context: unknown) => void>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Client: class {
@@ -17,11 +18,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   schedules: { task: (value: unknown) => value },
   logger: { info: () => undefined, warn: mocks.warn }
 }))
+
 vi.mock("../../search/passage-search-queue.js", () => ({
   countReadyPassageChanges: mocks.ready,
   enqueuePassageBackfill: mocks.enqueue,

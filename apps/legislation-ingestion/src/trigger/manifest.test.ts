@@ -64,6 +64,7 @@ describe("synchronization schedule manifest", () => {
           .filter((entry) => entry.identity.provider === "openstates" && entry.identity.domain === "bills")
           .filter((entry) => entry.cron.startsWith(`${phase},`)).length
     )
+
     expect(phaseSizes).toEqual([...Array<number>(22).fill(2), ...Array<number>(8).fill(1)])
   })
 
@@ -133,6 +134,7 @@ describe("synchronization schedule manifest", () => {
   it("validates entries against the checked-in manifest and rejects unknown scheduled identities", () => {
     const manifest = createSynchronizationScheduleManifest()
     const [first, ...remaining] = manifest
+
     if (first === undefined) {
       throw new Error("Expected a non-empty synchronization schedule manifest")
     }
@@ -153,9 +155,11 @@ describe("synchronization schedule manifest", () => {
 
 function schedule(manifest: ReturnType<typeof createSynchronizationScheduleManifest>, externalId: string) {
   const entry = manifest.find((candidate) => candidate.externalId === externalId)
+
   if (entry === undefined) {
     throw new Error(`Missing schedule: ${externalId}`)
   }
+
   return entry
 }
 

@@ -12,14 +12,18 @@ export class UnsafeWebhookUrlError extends Error {
 
 function ipv4Parts(address: string): readonly number[] | undefined {
   const parts = address.split(".")
+
   if (parts.length !== 4) {
     return undefined
   }
+
   const numbers = parts.map((part) => Number(part))
+
   return numbers.every((part) => Number.isInteger(part) && part >= 0 && part <= 255) ? numbers : undefined
 }
 
 type Ipv4Range = Readonly<{ network: number; prefixLength: number }>
+
 type Ipv6Range = Readonly<{ network: bigint; prefixLength: number }>
 
 /**
@@ -51,6 +55,7 @@ const nonPublicIpv4Ranges: readonly Ipv4Range[] = [
 
 const ipv4MappedIpv6 = ipv6Range("::ffff:0:0", 96)
 const globalUnicastIpv6 = ipv6Range("2000::", 3)
+
 const nonPublicIpv6Ranges: readonly Ipv6Range[] = [
   ipv6Range("::", 128),
   ipv6Range("::1", 128),
@@ -67,29 +72,37 @@ const nonPublicIpv6Ranges: readonly Ipv6Range[] = [
 
 function ipv4Range(network: string, prefixLength: number): Ipv4Range {
   const value = ipv4Value(network)
+
   if (value === undefined) {
     throw new Error(`Invalid IPv4 special-purpose range: ${network}`)
   }
+
   return { network: value, prefixLength }
 }
 
 function ipv6Range(network: string, prefixLength: number): Ipv6Range {
   const value = ipv6Value(network)
+
   if (value === undefined) {
     throw new Error(`Invalid IPv6 special-purpose range: ${network}`)
   }
+
   return { network: value, prefixLength }
 }
 
 function ipv4Value(address: string): number | undefined {
   const parts = ipv4Parts(address)
+
   if (parts === undefined) {
     return undefined
   }
+
   const [first, second, third, fourth] = parts
+
   if (first === undefined || second === undefined || third === undefined || fourth === undefined) {
     return undefined
   }
+
   return first * 16_777_216 + second * 65_536 + third * 256 + fourth
 }
 
@@ -97,38 +110,52 @@ function ipv6Value(address: string): bigint | undefined {
   let normalized = address.toLowerCase()
   const finalColon = normalized.lastIndexOf(":")
   const lastPart = normalized.slice(finalColon + 1)
+
   if (lastPart.includes(".")) {
     const embeddedIpv4 = ipv4Value(lastPart)
+
     if (embeddedIpv4 === undefined || finalColon < 0) {
       return undefined
     }
+
     normalized = `${normalized.slice(0, finalColon)}:${Math.floor(embeddedIpv4 / 65_536).toString(16)}:${(
       embeddedIpv4 % 65_536
     ).toString(16)}`
   }
+
   const compression = normalized.split("::")
+
   if (compression.length > 2) {
     return undefined
   }
+
   const leftPart = compression[0]
   const rightPart = compression[1]
+
   if (leftPart === undefined || (compression.length === 2 && rightPart === undefined)) {
     return undefined
   }
+
   const left = leftPart === "" ? [] : leftPart.split(":")
   const right = compression.length === 1 || rightPart === "" ? [] : rightPart.split(":")
   const zeroCount = 8 - left.length - right.length
+
   if ((compression.length === 1 && zeroCount !== 0) || (compression.length === 2 && zeroCount < 1)) {
     return undefined
   }
+
   const groups = compression.length === 1 ? left : [...left, ...Array.from({ length: zeroCount }, () => "0"), ...right]
+
   if (groups.length !== 8 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) {
     return undefined
   }
+
   let result = 0n
+
   for (const group of groups) {
     result = result * 65_536n + BigInt(`0x${group}`)
   }
+
   return result
 }
 
@@ -140,29 +167,37 @@ function isNonPublicIpv6(value: bigint): boolean {
   if (isInIpv6Range(value, ipv4MappedIpv6)) {
     return isNonPublicIpv4(Number(value % 4_294_967_296n))
   }
+
   return !isInIpv6Range(value, globalUnicastIpv6) || nonPublicIpv6Ranges.some((range) => isInIpv6Range(value, range))
 }
 
 function isInIpv4Range(value: number, range: Ipv4Range): boolean {
   const divisor = 2 ** (32 - range.prefixLength)
+
   return Math.floor(value / divisor) === Math.floor(range.network / divisor)
 }
 
 function isInIpv6Range(value: bigint, range: Ipv6Range): boolean {
   const divisor = 2n ** BigInt(128 - range.prefixLength)
+
   return value / divisor === range.network / divisor
 }
 
 export function isPublicWebhookAddress(address: string): boolean {
   const family = isIP(address)
+
   if (family === 4) {
     const value = ipv4Value(address)
+
     return value !== undefined && !isNonPublicIpv4(value)
   }
+
   if (family === 6) {
     const value = ipv6Value(address)
+
     return value !== undefined && !isNonPublicIpv6(value)
   }
+
   return false
 }
 
@@ -197,22 +232,27 @@ export class ApprovedWebhookDestination {
 
   static async resolve(rawUrl: string, resolve: WebhookResolver): Promise<ApprovedWebhookDestination> {
     let url: URL
+
     try {
       url = new URL(rawUrl)
     } catch {
       throw new UnsafeWebhookUrlError("Webhook URL must be absolute.")
     }
+
     if (url.protocol !== "https:" || url.username.length > 0 || url.password.length > 0) {
       throw new UnsafeWebhookUrlError("Webhook URL must be credential-free HTTPS.")
     }
+
     if (url.port === "0") {
       throw new UnsafeWebhookUrlError("Webhook URL port must be from 1 through 65535.")
     }
 
     const addresses = await resolve(url.hostname)
+
     if (addresses.length === 0 || addresses.some(({ address }) => !isPublicWebhookAddress(address))) {
       throw new UnsafeWebhookUrlError("Webhook host resolves to a non-public address.")
     }
+
     return new ApprovedWebhookDestination({ addresses, rawUrl, resolve, url })
   }
 }
@@ -251,11 +291,14 @@ export function verifyWebhookSignature(
   now: Date = new Date()
 ): boolean {
   const parsedTimestamp = Date.parse(timestamp)
+
   if (!Number.isFinite(parsedTimestamp) || Math.abs(now.getTime() - parsedTimestamp) > 5 * 60 * 1000) {
     return false
   }
+
   const expected = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex")
   const supplied = Buffer.from(signature, "hex")
   const expectedBuffer = Buffer.from(expected, "hex")
+
   return supplied.length === expectedBuffer.length && timingSafeEqual(supplied, expectedBuffer)
 }

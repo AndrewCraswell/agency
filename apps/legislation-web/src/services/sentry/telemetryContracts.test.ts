@@ -11,6 +11,7 @@ import { telemetryMetrics } from "./telemetryMetrics"
 
 const id = "d2bbbc76-7cf3-42f0-b566-644db71c86af"
 const clock = () => new Date("2026-09-18T12:00:00.000Z")
+
 const context = parseTelemetryContext({
   environment: "test",
   release: "fixture",
@@ -19,6 +20,7 @@ const context = parseTelemetryContext({
   surface: "conversation",
   content_mode: "live"
 })
+
 const submitted = {
   event_name: "conversation.submitted",
   operation_id: id,
@@ -70,6 +72,7 @@ describe("telemetry event contracts", () => {
       ...submitted,
       attributes: Object.fromEntries(Array.from({ length: 21 }, (_, index) => [`field_${index}`, index]))
     }
+
     expect(() => prepareTelemetryEvent(input, context, clock, () => id)).toThrow("attribute_limit")
   })
 
@@ -91,6 +94,7 @@ describe("telemetry event contracts", () => {
 
   it("preserves distinct conversation terminal outcomes and omits missing measurements", () => {
     const server = { ...context, runtime: "node" } as const
+
     for (const outcome of ["completed", "clarification", "partial", "cancelled", "exhausted", "failed", "unknown"]) {
       const event = prepareTelemetryEvent(
         {
@@ -103,6 +107,7 @@ describe("telemetry event contracts", () => {
         clock,
         () => id
       )
+
       expect(event.attributes.outcome).toBe(outcome)
       expect(event.attributes).not.toHaveProperty("first_content_ms")
       expect(event.origin).toBe("server")
@@ -133,6 +138,7 @@ describe("telemetry event contracts", () => {
         () => id
       )
     ).toThrow("invalid_schema")
+
     const empty = prepareTelemetryEvent(
       {
         ...base,
@@ -142,6 +148,7 @@ describe("telemetry event contracts", () => {
       clock,
       () => id
     )
+
     expect(empty.attributes.result_count).toBe(0)
   })
 
@@ -152,8 +159,10 @@ describe("telemetry event contracts", () => {
       attempt: 1,
       attributes: { tool_call_id: id, tool_name: "get_bill", outcome: "error", duration_ms: 0 }
     }
+
     const server = { ...context, runtime: "node" } as const
     expect(() => prepareTelemetryEvent(base, server, clock, () => id)).toThrow("invalid_schema")
+
     const event = prepareTelemetryEvent(
       {
         ...base,
@@ -163,6 +172,7 @@ describe("telemetry event contracts", () => {
       clock,
       () => id
     )
+
     expect(event.attributes.failure_code).toBe("result_limit")
     expect(event.attributes).not.toHaveProperty("dependency_duration_ms")
   })
@@ -176,6 +186,7 @@ describe("telemetry event contracts", () => {
 
   it("uses only finite registered event schemas", () => {
     expect(Object.keys(telemetryEvents).length).toBeGreaterThan(50)
+
     for (const definition of Object.values(telemetryEvents)) {
       expect(definition.attributes.safeParse({ privateText: "private content" }).success).toBe(false)
     }
@@ -192,6 +203,7 @@ describe("telemetry metric contracts", () => {
       },
       context
     )
+
     expect(metric).toEqual({
       name: "rostra.chat.duration",
       type: "distribution",
@@ -225,6 +237,7 @@ describe("telemetry metric contracts", () => {
 
   it("has a bounded attribute schema for every metric", () => {
     expect(Object.keys(telemetryMetrics).length).toBeGreaterThan(40)
+
     for (const definition of Object.values(telemetryMetrics)) {
       expect(definition.attributes.safeParse({ operation_id: id }).success).toBe(false)
     }
@@ -254,11 +267,14 @@ describe("final wire budgets", () => {
       timestamp: 1,
       attributes: { sdk: { type: "string", value: "" } }
     }
+
     const overhead = new TextEncoder().encode(JSON.stringify(base)).byteLength
+
     const at = (bytes: number) => ({
       ...base,
       attributes: { sdk: { type: "string", value: "x".repeat(bytes - overhead) } }
     })
+
     expect(() => checkTelemetryWireSize("metric", at(2047))).not.toThrow()
     expect(() => checkTelemetryWireSize("metric", at(2048))).toThrow("payload_limit")
     expect(() => checkTelemetryWireSize("event", at(4096))).not.toThrow()

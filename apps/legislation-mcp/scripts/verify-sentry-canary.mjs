@@ -5,12 +5,17 @@ const slugPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/u
 
 function required(environment, name) {
   const value = environment[name]?.trim()
-  if (!value) throw new Error(`${name} is required`)
+
+  if (!value) {
+    throw new Error(`${name} is required`)
+  }
+
   return value
 }
 
 export function sentryVerificationConfig(environment) {
   const apiBase = URL.parse(environment.SENTRY_API_BASE_URL?.trim() || "https://sentry.io")
+
   if (
     !apiBase ||
     apiBase.protocol !== "https:" ||
@@ -22,13 +27,19 @@ export function sentryVerificationConfig(environment) {
   ) {
     throw new Error("SENTRY_API_BASE_URL must be a credential-free HTTPS origin")
   }
+
   const marker = required(environment, "LEGISLATION_SENTRY_CANARY_MARKER")
   const organization = required(environment, "SENTRY_ORGANIZATION_SLUG")
   const project = required(environment, "SENTRY_MCP_PROJECT_SLUG")
-  if (!markerPattern.test(marker)) throw new Error("LEGISLATION_SENTRY_CANARY_MARKER is invalid")
+
+  if (!markerPattern.test(marker)) {
+    throw new Error("LEGISLATION_SENTRY_CANARY_MARKER is invalid")
+  }
+
   if (!slugPattern.test(organization) || !slugPattern.test(project)) {
     throw new Error("Sentry organization and project slugs are invalid")
   }
+
   return {
     apiBase,
     marker,
@@ -46,37 +57,64 @@ export async function verifySentryCanary(
     `/api/0/projects/${configuration.organization}/${configuration.project}/events/`,
     configuration.apiBase
   )
+
   endpoint.searchParams.set("full", "true")
   endpoint.searchParams.set("per_page", "100")
+
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const response = await fetch_(endpoint, {
       headers: { authorization: `Bearer ${configuration.token}` },
       redirect: "error",
       signal: AbortSignal.timeout(30_000)
     })
-    if (!response.ok) throw new Error(`Sentry canary verification failed with status ${response.status}`)
+
+    if (!response.ok) {
+      throw new Error(`Sentry canary verification failed with status ${response.status}`)
+    }
+
     const declaredLength = Number(response.headers.get("content-length"))
+
     if (Number.isFinite(declaredLength) && declaredLength > 1_000_000) {
       throw new Error("Sentry canary verification response is too large")
     }
+
     const text = await response.text()
-    if (Buffer.byteLength(text) > 1_000_000) throw new Error("Sentry canary verification response is too large")
+
+    if (Buffer.byteLength(text) > 1_000_000) {
+      throw new Error("Sentry canary verification response is too large")
+    }
+
     let events
+
     try {
       events = JSON.parse(text)
     } catch {
       throw new Error("Sentry canary verification returned invalid JSON")
     }
-    if (!Array.isArray(events)) throw new Error("Sentry canary verification returned an invalid response")
+
+    if (!Array.isArray(events)) {
+      throw new Error("Sentry canary verification returned an invalid response")
+    }
+
     const found = events.some((event) => {
-      if (typeof event !== "object" || event === null || !Array.isArray(event.tags)) return false
+      if (typeof event !== "object" || event === null || !Array.isArray(event.tags)) {
+        return false
+      }
+
       return event.tags.some(
         (tag) => typeof tag === "object" && tag !== null && tag.key === "canary" && tag.value === configuration.marker
       )
     })
-    if (found) return
-    if (attempt < attempts) await new Promise((resolve) => delay(resolve, delayMs))
+
+    if (found) {
+      return
+    }
+
+    if (attempt < attempts) {
+      await new Promise((resolve) => delay(resolve, delayMs))
+    }
   }
+
   throw new Error(`Sentry did not ingest controlled canary ${configuration.marker}`)
 }
 

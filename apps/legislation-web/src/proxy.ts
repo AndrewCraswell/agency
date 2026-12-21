@@ -12,6 +12,7 @@ export function proxy(request: NextRequest): NextResponse | undefined {
   }
 
   const correlationId = request.headers.get("x-correlation-id")?.trim() || crypto.randomUUID()
+
   return NextResponse.json(
     {
       error: {
@@ -35,6 +36,7 @@ export function proxy(request: NextRequest): NextResponse | undefined {
 function hasMalformedPercentEncoding(pathname: string): boolean {
   try {
     decodeURIComponent(pathname)
+
     return false
   } catch {
     return true

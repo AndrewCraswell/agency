@@ -40,11 +40,13 @@ import { ArtifactSourceStore, LocalSourceStore, type SourceStore } from "../sour
 
 const DAY_IN_MILLISECONDS = 86_400_000
 const SENATE_VOTE_BATCH_SIZE = 100
+
 /** Leaves headroom inside the 3600s task ceiling so a long Congress checkpoints instead of being killed. */
 const SENATE_VOTE_ROUTE_BUDGET_MS = 45 * 60 * 1000
 const OPENSTATES_BILL_OVERLAP_MILLISECONDS = 3_600_000
 
 type OpenStatesSynchronizationClient = Pick<OpenStatesClient, "bills" | "committees" | "events" | "people">
+
 type CongressSynchronizationClient = Pick<
   CongressClient,
   | "amendments"
@@ -64,8 +66,11 @@ type CongressSynchronizationClient = Pick<
 >
 
 type SynchronizationOperationResult = Awaited<ReturnType<Parameters<typeof runIngestionJob>[2]>>
+
 type ApiSynchronizationIdentity = Exclude<SynchronizationIdentity, GovInfoSynchronizationIdentity>
+
 type SynchronizationFailure = JobResult["failures"][number]
+
 type SynchronizationRouteName =
   | "congress-amendments"
   | "congress-bills"
@@ -132,8 +137,10 @@ export async function executeSynchronization(
   const routeName = synchronizationRouteName(identity)
   assertProviderCredentials(input.config, identity)
   const now = dependencies.now?.() ?? new Date()
+
   const openStatesBillsFrom =
     dependencies.openStatesBillsFrom ?? (await resolveOpenStatesBillsFrom(input.database, identity, now))
+
   const route = dependencies.routes?.[routeName] ?? defaultSynchronizationRoutes[routeName]
   const run = dependencies.runIngestionJob ?? runIngestionJob
 
@@ -185,6 +192,7 @@ async function synchronizeOpenStatesBillsForScope(
     jurisdiction: openStatesJurisdictionNames[identity.scope]
   })) {
     const retrievedAt = new Date()
+
     const archives = await retainOpenStatesBillPage(sourceStore, records, {
       from,
       jurisdiction: identity.scope,
@@ -193,6 +201,7 @@ async function synchronizeOpenStatesBillsForScope(
       providerEndpoint: new URL("bills", ensureTrailingSlash(new URL(context.config.ingestion.openStatesApiUrl))).href,
       retrievedAt
     })
+
     for (const archive of archives) {
       const imported = await importOpenStatesRecords(
         context.database,
@@ -208,10 +217,12 @@ async function synchronizeOpenStatesBillsForScope(
           stream: archive.stream
         }
       )
+
       addJobCounts(counts, imported.counts)
       failures.push(...imported.failures)
       checkpoint = imported.checkpoint
     }
+
     page += 1
   }
 
@@ -230,25 +241,32 @@ async function synchronizeOpenStatesEntitiesForScope(
     const jurisdictionId = openStatesJurisdictionId(identity.scope)
     const rawPeople: unknown[] = []
     const rawCommittees: unknown[] = []
+
     for await (const page of client.people({ jurisdictionId })) {
       rawPeople.push(...page)
     }
+
     for await (const page of client.committees({ jurisdictionId })) {
       rawCommittees.push(...page)
     }
+
     const retrievedAt = new Date()
     const normalizedPeople = normalizeOpenStatesPeople(rawPeople, { jurisdictionCode: identity.scope, retrievedAt })
+
     const normalizedCommittees = normalizeOpenStatesCommittees(rawCommittees, {
       jurisdictionCode: identity.scope,
       retrievedAt
     })
+
     const snapshot = mergeOpenStatesEntitySnapshots(normalizedPeople, normalizedCommittees)
     await replaceEntitySnapshot(context.database, `jurisdiction:${identity.scope}`, snapshot, {
       membershipDetectionDate: retrievedAt.toISOString().slice(0, 10),
       organizationSourceProvider: "openstates"
     })
+
     const records =
       snapshot.people.length + snapshot.terms.length + snapshot.organizations.length + snapshot.memberships.length
+
     counts.discovered += records
     counts.read += records
     counts.updated += records
@@ -282,6 +300,7 @@ async function synchronizeOpenStatesEventsForScope(
     })) {
       counts.discovered += page.length
       const retrievedAt = new Date()
+
       const snapshots = page.flatMap((record) => {
         try {
           return [normalizeOpenStatesEvent(record, { jurisdictionCode: identity.scope, retrievedAt })]
@@ -292,9 +311,11 @@ async function synchronizeOpenStatesEventsForScope(
             message: error instanceof Error ? error.message : "Unknown Open States event normalization failure",
             retryable: false
           })
+
           return []
         }
       })
+
       await upsertEventSnapshots(context.database, snapshots)
       counts.read += snapshots.length
       counts.updated += snapshots.length
@@ -315,6 +336,7 @@ async function synchronizeCongressBillsForScope(
   context: SynchronizationRouteContext
 ): Promise<SynchronizationOperationResult> {
   const client = context.congressClient ?? createCongressClient(context.config, context.onProgress)
+
   return synchronizeCongress(context.database, client, {
     onProgress: context.onProgress,
     sourceStore: sourceStoreFor(context),
@@ -329,9 +351,11 @@ async function synchronizeCongressEntitiesForScope(
   const replaceSnapshot = context.replaceEntitySnapshot ?? replaceEntitySnapshot
   const client = context.congressClient ?? createCongressClient(context.config, context.onProgress)
   const members: unknown[] = []
+
   for await (const page of client.members(identity.scope)) {
     members.push(...page)
   }
+
   const entityContext = { retrievedAt: new Date() }
   const memberSnapshot = await hydrateCongressMemberSnapshot(members, identity.scope, entityContext, client)
   const peopleById = new Map(memberSnapshot.people.map((person) => [person.id, person]))
@@ -358,6 +382,7 @@ async function synchronizeCongressEntitiesForScope(
     { replaceOrganizations: false }
   )
   const records = peopleById.size + termsById.size
+
   return { counts: createJobCounts({ discovered: records, read: records, updated: records }), failures: [] }
 }
 
@@ -366,6 +391,7 @@ async function synchronizeCongressAmendmentsForScope(
 ): Promise<SynchronizationOperationResult> {
   const identity = congressIdentityFor(context.identity, "amendments")
   const client = context.congressClient ?? createCongressClient(context.config, context.onProgress)
+
   return synchronizeCongressAmendments(context.database, client, identity.scope, {
     limit: context.congressAmendmentLimit,
     sourceStore: sourceStoreFor(context)
@@ -386,6 +412,7 @@ async function synchronizeCongressEventsForScope(
     const synchronized = await synchronizeCongressEvents(context.database, client, identity.scope, domain, {
       sourceStore
     })
+
     addJobCounts(counts, synchronized.counts)
     failures.push(...synchronized.failures)
     checkpoint = { congress: identity.scope, domain, ...synchronized.checkpoint }
@@ -409,6 +436,7 @@ async function synchronizeCongressHouseVotesForScope(
       concurrency: context.config.ingestion.concurrency,
       sourceStore
     })
+
     addJobCounts(counts, synchronized.counts)
     failures.push(...synchronized.failures)
     checkpoint = { congress: identity.scope, session, ...synchronized.checkpoint }
@@ -422,6 +450,7 @@ async function synchronizeCongressCommitteeReportsForScope(
 ): Promise<SynchronizationOperationResult> {
   const identity = congressIdentityFor(context.identity, "committee-reports")
   const client = context.congressClient ?? createCongressClient(context.config, context.onProgress)
+
   return synchronizeCongressCommitteeReports(context.database, client, identity.scope, {
     sourceStore: sourceStoreFor(context)
   })
@@ -438,13 +467,16 @@ async function synchronizeSenateVotesForScope(
   let checkpoint: Readonly<Record<string, unknown>> | undefined
 
   const deadline = Date.now() + SENATE_VOTE_ROUTE_BUDGET_MS
+
   for (const session of [1, 2]) {
     let continueSession = true
+
     while (continueSession) {
       const synchronized = await synchronizeSenateVotes(context.database, client, identity.scope, session, {
         limit: SENATE_VOTE_BATCH_SIZE,
         sourceStore
       })
+
       addJobCounts(counts, synchronized.counts)
       failures.push(...synchronized.failures)
       checkpoint = { congress: identity.scope, session, ...synchronized.checkpoint }
@@ -467,6 +499,7 @@ function createSynchronizationJobInput(
   const formattedIdentity = formatSynchronizationIdentity(identity)
   const scopeKey = `${identity.domain}:${identity.scope}`
   const scope = synchronizationScope(identity, formattedIdentity, now, openStatesBillsFrom)
+
   return input.workflowExecutionId === undefined
     ? {
         correlationId: input.correlationId,
@@ -501,6 +534,7 @@ function synchronizationScope(
         jurisdiction: identity.scope
       }
     }
+
     if (identity.domain === "events") {
       return {
         from: new Date(now.getTime() - 30 * DAY_IN_MILLISECONDS).toISOString(),
@@ -509,6 +543,7 @@ function synchronizationScope(
         to: new Date(now.getTime() + 90 * DAY_IN_MILLISECONDS).toISOString()
       }
     }
+
     return { identity: formattedIdentity, jurisdiction: identity.scope }
   }
 
@@ -525,13 +560,17 @@ async function resolveOpenStatesBillsFrom(
   if (identity.provider !== "openstates" || identity.domain !== "bills") {
     return undefined
   }
+
   const stream = formatSynchronizationIdentity(identity)
+
   const checkpoints = await database
     .select({ watermark: syncCheckpoints.watermark })
     .from(syncCheckpoints)
     .where(and(eq(syncCheckpoints.source, "openstates"), eq(syncCheckpoints.stream, stream)))
     .limit(1)
+
   const watermark = checkpoints[0]?.watermark
+
   return watermark === null || watermark === undefined
     ? new Date(now.getTime() - 7 * DAY_IN_MILLISECONDS)
     : new Date(watermark.getTime() - OPENSTATES_BILL_OVERLAP_MILLISECONDS)
@@ -542,18 +581,22 @@ function synchronizationOperation(identity: SynchronizationIdentity): string {
     if (identity.domain === "bills") {
       return "incremental-sync"
     }
+
     if (identity.domain === "entities") {
       return "current-entities"
     }
+
     return "events-sync"
   }
 
   if (identity.domain === "bills") {
     return "incremental-sync"
   }
+
   if (identity.domain === "entities") {
     return "current-entities"
   }
+
   return `${identity.domain}-sync`
 }
 
@@ -561,38 +604,49 @@ function synchronizationRouteName(identity: SynchronizationIdentity): Synchroniz
   if (identity.provider === "senate") {
     return "senate-votes"
   }
+
   if (identity.provider === "openstates") {
     if (identity.domain === "bills") {
       return "openstates-bills"
     }
+
     if (identity.domain === "entities") {
       return "openstates-entities"
     }
+
     return "openstates-events"
   }
+
   if (identity.domain === "bills") {
     return "congress-bills"
   }
+
   if (identity.domain === "amendments") {
     return "congress-amendments"
   }
+
   if (identity.domain === "entities") {
     return "congress-entities"
   }
+
   if (identity.domain === "events") {
     return "congress-events"
   }
+
   if (identity.domain === "house-votes") {
     return "congress-house-votes"
   }
+
   return "congress-committee-reports"
 }
 
 function assertCanonicalIdentity(identity: SynchronizationIdentity): ApiSynchronizationIdentity {
   formatSynchronizationIdentity(identity)
+
   if (identity.provider === "govinfo") {
     throw new Error("GovInfo synchronization must use the BILLSTATUS synchronization service")
   }
+
   return identity
 }
 
@@ -600,6 +654,7 @@ function assertProviderCredentials(config: LegislationConfig, identity: Synchron
   if (identity.provider === "openstates" && config.ingestion.openStatesApiKey === undefined) {
     throw new Error("OPENSTATES_API_KEY is required for OpenStates synchronization")
   }
+
   if (identity.provider === "congress" && config.ingestion.congressApiKey === undefined) {
     throw new Error("CONGRESS_API_KEY is required for Congress.gov synchronization")
   }
@@ -607,9 +662,11 @@ function assertProviderCredentials(config: LegislationConfig, identity: Synchron
 
 function createOpenStatesClient(config: LegislationConfig): OpenStatesSynchronizationClient {
   const apiKey = config.ingestion.openStatesApiKey
+
   if (apiKey === undefined) {
     throw new Error("OPENSTATES_API_KEY is required for OpenStates synchronization")
   }
+
   return new DefaultOpenStatesClient({
     apiKey,
     baseUrl: new URL(config.ingestion.openStatesApiUrl),
@@ -629,9 +686,11 @@ function createCongressClient(
   onProgress: SynchronizationRouteContext["onProgress"]
 ): CongressSynchronizationClient {
   const apiKey = config.ingestion.congressApiKey
+
   if (apiKey === undefined) {
     throw new Error("CONGRESS_API_KEY is required for Congress.gov synchronization")
   }
+
   return new DefaultCongressClient({
     apiKey,
     baseUrl: new URL(config.ingestion.congressApiUrl),
@@ -670,11 +729,13 @@ function sourceStoreFor(context: SynchronizationRouteContext): SourceStore {
   if (context.sourceStore !== undefined) {
     return context.sourceStore
   }
+
   if (context.config.azure.storageAccount !== undefined) {
     return new ArtifactSourceStore(
       new AzureBlobArtifactStore(context.config.azure.storageAccount, context.config.azure.federalSourceContainer)
     )
   }
+
   return new LocalSourceStore(resolve(context.config.ingestion.sourceDirectory, "federal"))
 }
 
@@ -682,11 +743,13 @@ function openStatesSourceStoreFor(context: SynchronizationRouteContext): SourceS
   if (context.sourceStore !== undefined) {
     return context.sourceStore
   }
+
   if (context.config.azure.storageAccount !== undefined) {
     return new ArtifactSourceStore(
       new AzureBlobArtifactStore(context.config.azure.storageAccount, context.config.azure.stateSourceContainer)
     )
   }
+
   return new LocalSourceStore(resolve(context.config.ingestion.sourceDirectory, "state"))
 }
 
@@ -701,6 +764,7 @@ function openStatesIdentityFor(
   if (identity.provider === "openstates" && identity.domain === domain) {
     return identity
   }
+
   throw new Error(`Expected an OpenStates ${domain} synchronization identity`)
 }
 
@@ -711,6 +775,7 @@ function congressIdentityFor(
   if (identity.provider === "congress" && identity.domain === domain) {
     return identity
   }
+
   throw new Error(`Expected a Congress ${domain} synchronization identity`)
 }
 
@@ -718,6 +783,7 @@ function senateIdentityFor(identity: SynchronizationIdentity): SenateSynchroniza
   if (identity.provider === "senate" && identity.domain === "votes") {
     return identity
   }
+
   throw new Error("Expected a Senate votes synchronization identity")
 }
 

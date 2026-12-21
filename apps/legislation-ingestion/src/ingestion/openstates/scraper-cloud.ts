@@ -7,6 +7,7 @@ import { ScraperWorkerStopUnconfirmedError } from "./scraper-worker-error.js"
 
 const revision = "d43f853796ceeeb49205f7d144790647764ce105"
 const runIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,100}$/)
+
 const requestSchema = z
   .strictObject({
     jurisdiction: z.enum(["ak", "nc", "wa"]),
@@ -30,11 +31,15 @@ const requestSchema = z
         request.session === scraperBillProfiles.wa.session &&
         request.bill_ids === null &&
         request.event_keys === undefined
-      )
+      ) {
         return
+      }
+
       context.addIssue({ code: "custom", message: "Unexpected scraper meeting window" })
+
       return
     }
+
     if (
       request.domain === "bills" &&
       request.event_keys === undefined &&
@@ -47,6 +52,7 @@ const requestSchema = z
     ) {
       return
     }
+
     if (
       request.jurisdiction === "ak" &&
       request.domain === "events" &&
@@ -57,6 +63,7 @@ const requestSchema = z
     ) {
       return
     }
+
     if (
       request.jurisdiction === "nc" &&
       request.domain === "events" &&
@@ -66,14 +73,18 @@ const requestSchema = z
     ) {
       return
     }
+
     context.addIssue({ code: "custom", message: "Unsupported cloud scraper request" })
   })
+
 const settlementSchema = z.strictObject({
   runId: runIdSchema,
   manifestPath: z.string(),
   queueMessageDeleted: z.literal(true)
 })
+
 type Credential = { getToken(scope: string): Promise<{ token: string } | null> }
+
 type Fetch = typeof fetch
 
 export type CloudScraperRequest = z.infer<typeof requestSchema>
@@ -82,6 +93,7 @@ export function scraperCloudPaths(runId: string, request: CloudScraperRequest) {
   runIdSchema.parse(runId)
   requestSchema.parse(request)
   const prefix = `openstates/scrapers/${revision}/${request.jurisdiction}/${request.domain}/${runId}`
+
   return { manifestPath: `${prefix}/retained.json`, settlementPath: `${prefix}/settled.json` }
 }
 
@@ -107,30 +119,39 @@ export async function dispatchCloudScraperAttempt(
 ) {
   const runId = runIdSchema.parse(input.runId)
   const request = requestSchema.parse(input.request)
+
   const account = z
     .string()
     .regex(/^[a-z0-9]{3,24}$/)
     .parse(input.storageAccount)
+
   const queue = z
     .string()
     .regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/)
     .parse(input.queueName)
+
   const maxWaitSeconds = z
     .number()
     .int()
     .min(1)
     .max(1800)
     .parse(input.maxWaitSeconds ?? 1800)
+
   const credential = dependencies.credential ?? createLazyAzureCredential()
   const requestFetch = dependencies.fetch ?? fetch
+
   const sleep =
     dependencies.sleep ?? ((milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds)))
+
   const now = dependencies.now ?? Date.now
   const token = await credential.getToken("https://storage.azure.com/.default")
+
   if (!token) {
     throw new Error("Azure Storage credential did not issue a token")
   }
+
   const payload = Buffer.from(JSON.stringify({ run_id: runId, request })).toString("base64")
+
   try {
     const response = await requestFetch(`https://${account}.queue.core.windows.net/${queue}/messages`, {
       method: "POST",
@@ -142,31 +163,43 @@ export async function dispatchCloudScraperAttempt(
       },
       body: `<QueueMessage><MessageText>${payload}</MessageText></QueueMessage>`
     })
+
     if (!response.ok) {
       throw new Error(`Cloud scraper dispatch failed with status ${response.status}`)
     }
+
     const paths = scraperCloudPaths(runId, request)
     const deadline = now() + maxWaitSeconds * 1000
+
     do {
       if (await input.store.exists(paths.settlementPath)) {
         const settlement: unknown = JSON.parse(
           Buffer.from(await input.store.read(paths.settlementPath)).toString("utf8")
         )
+
         const settled = settlementSchema.parse(settlement)
+
         if (settled.runId !== runId || settled.manifestPath !== paths.manifestPath) {
           throw new Error("Cloud scraper settlement identity mismatch")
         }
+
         if (!(await input.store.exists(paths.manifestPath))) {
           throw new Error("Cloud scraper settled without a retained manifest")
         }
+
         return paths
       }
+
       await sleep(5_000)
     } while (now() < deadline)
+
     throw new ScraperWorkerStopUnconfirmedError()
   } catch (error) {
     // Once submission starts, a network/storage failure cannot prove that no worker is running.
-    if (error instanceof ScraperWorkerStopUnconfirmedError) throw error
+    if (error instanceof ScraperWorkerStopUnconfirmedError) {
+      throw error
+    }
+
     throw new ScraperWorkerStopUnconfirmedError({ cause: error })
   }
 }

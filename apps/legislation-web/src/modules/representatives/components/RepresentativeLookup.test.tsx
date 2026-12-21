@@ -70,7 +70,9 @@ function createPosition(accuracy = 25): GeolocationPosition {
     heading: null,
     speed: null
   }
+
   const timestamp = 1_789_801_200_000
+
   return {
     coords: { ...coordinates, toJSON: () => coordinates },
     timestamp,
@@ -107,6 +109,7 @@ beforeEach(() => {
     watchPosition: vi.fn<Geolocation["watchPosition"]>(),
     clearWatch: vi.fn<Geolocation["clearWatch"]>()
   }
+
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: geolocation })
   vi.stubGlobal("fetch", fetcher)
   respondWith(matchedResult)
@@ -118,6 +121,7 @@ afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+
   if (originalGeolocation) {
     Object.defineProperty(navigator, "geolocation", originalGeolocation)
   } else {
@@ -184,11 +188,13 @@ describe("RepresentativeLookup", () => {
     expect(portrait.getAttribute("referrerpolicy")).toBe("no-referrer")
     expect(portrait.getAttribute("src")).toBe("https://profiles.example/delbene.jpg")
     expect(portrait.getAttribute("width")).toBe("48")
+
     for (const link of within(results).getAllByRole("link")) {
       expect(link.getAttribute("rel")).toBe("noopener noreferrer")
       expect(link.getAttribute("target")).toBe("_blank")
       expect(link.getAttribute("href")).not.toContain("/records")
     }
+
     expect(
       within(federal)
         .getByRole("link", { name: /Official website/ })

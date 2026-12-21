@@ -74,6 +74,7 @@ describe("recurring GovInfo document processing", () => {
       identity: "openstates:bills:ca",
       occurrenceKey: "schedule-1:2026-09-03T12:00:00.000Z"
     })
+
     expect(() => recurringGovInfoBillDocumentDispatch(intent, "run-1")).toThrow(
       "requires a GovInfo synchronization intent"
     )

@@ -9,6 +9,7 @@ export const billVersionCitationFixtures = [
   const billId = `bill:us:${congress}:s:${number}`
   const documentId = `document:${billId}:${code}`
   let ordinal = 0
+
   return projectResearchEvidence(
     {
       bill: { id: billId, identifier: `S ${number}`, title, sessionId: `session:us:${congress}` },

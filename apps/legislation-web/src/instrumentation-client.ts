@@ -18,4 +18,5 @@ init({
   ),
   transport: diagnosticTransport(makeFetchTransport)
 })
+
 initializeBrowserWebVitals()

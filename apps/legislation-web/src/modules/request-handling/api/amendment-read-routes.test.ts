@@ -29,13 +29,16 @@ async function startServer(
     getAmendment: repository.getAmendment,
     listAmendments: repository.listAmendments
   }
+
   const server = createLegislationServer({ apiHandler: createAmendmentReadApiHandler(completeRepository), logger })
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected TCP address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -72,10 +75,12 @@ function detail(id: string): AmendmentDetail {
 describe("amendment read API handler", () => {
   it("passes every exact collection filter to its repository and returns a canonical page", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       getAmendment: async (id) => detail(id),
       listAmendments: async (input) => {
         received = input
+
         return { items: [summary("amendment:1")], nextCursor: "next", truncated: true }
       }
     })
@@ -110,9 +115,11 @@ describe("amendment read API handler", () => {
         if (id === "amendment:missing") {
           throw new LegislationError("not_found", "Amendment amendment:missing was not found")
         }
+
         if (id === "amendment:incomplete") {
           throw new LegislationError("unprocessable", "Structured amendment has no canonical bill parent")
         }
+
         return detail(id)
       },
       listAmendments: async () => ({ items: [], truncated: false })
@@ -146,6 +153,7 @@ describe("amendment read API handler", () => {
 
   it("de-duplicates amendment batch IDs in first-occurrence order and accepts 25 unique IDs", async () => {
     const ids = Array.from({ length: 25 }, (_value, index) => `amendment:${index + 1}`)
+
     const baseUrl = await startServer({
       getAmendment: async (id) => detail(id),
       listAmendments: async () => ({ items: [], truncated: false })
@@ -169,6 +177,7 @@ describe("amendment read API handler", () => {
       getAmendment: async (id) => detail(id),
       listAmendments: async () => ({ items: [], truncated: false })
     })
+
     const maximumBytes = 5 * 1024 * 1024
     const json = JSON.stringify({ ids: ["amendment:boundary"] })
     const padding = " ".repeat(maximumBytes - new TextEncoder().encode(json).byteLength)
@@ -198,6 +207,7 @@ describe("amendment read API handler", () => {
 
   it("gives every bill batch item a separately filtered page and isolates a missing bill", async () => {
     const received: unknown[] = []
+
     const baseUrl = await startServer({
       assertBill: async (billId) => {
         if (billId === "bill:missing") {
@@ -207,6 +217,7 @@ describe("amendment read API handler", () => {
       getAmendment: async (id) => detail(id),
       listAmendments: async (input) => {
         received.push(input)
+
         return { items: [summary(`amendment:${input.billId}`, input.billId)], nextCursor: "bill-next", truncated: true }
       }
     })
@@ -250,6 +261,7 @@ describe("amendment read API handler", () => {
 
   it("owns repeated-filter bill amendment pages and rejects a missing bill before listing", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertBill: async (billId) => {
         if (billId === "bill:missing") {
@@ -259,6 +271,7 @@ describe("amendment read API handler", () => {
       getAmendment: async (id) => detail(id),
       listAmendments: async (input) => {
         received = input
+
         return { items: [summary("amendment:1", input.billId)], nextCursor: "next", truncated: true }
       }
     })
@@ -296,6 +309,7 @@ describe("amendment read API handler", () => {
       getAmendment: async (id) => detail(id),
       listAmendments: async () => ({ items: [], truncated: false })
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/amendments?sort=updated-desc&sort=submitted-desc`),
       fetch(`${baseUrl}/api/amendments?status=`),
@@ -316,6 +330,7 @@ describe("amendment read API handler", () => {
         method: "POST"
       })
     ])
+
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 404, 404, 400, 400, 400])
   })
 })
@@ -335,6 +350,7 @@ describe("amendment read ordering and cursor codec", () => {
 
   it("binds cross-record-type continuation cursors to canonicalized array filters", () => {
     const document = { ...summary("amendment:document:doc"), documentId: "doc", recordType: "document" as const }
+
     const input = {
       billId: "bill:1",
       recordTypes: ["document", "structured"] as const,
@@ -342,6 +358,7 @@ describe("amendment read ordering and cursor codec", () => {
       submittedFrom: "2026-01-01",
       submittedTo: "2026-02-01"
     }
+
     const cursor = amendmentContinuationCursor(document, input)
     expect(
       decodeAmendmentContinuationCursor(cursor, {

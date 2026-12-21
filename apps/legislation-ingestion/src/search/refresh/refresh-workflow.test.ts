@@ -34,6 +34,7 @@ describe("protected staging refresh workflow", () => {
     ]) {
       expect(workflow).toContain(`secrets.${name}`)
     }
+
     expect(workflow).toContain("pnpm --filter legislation-ingestion refresh:staging \\")
     expect(workflow).not.toContain("pnpm --filter legislation-ingestion refresh:staging --")
     expect(workflow).toContain("RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}")

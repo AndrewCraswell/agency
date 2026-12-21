@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { legalSearchPageSchema, legalSearchRequestSchema } from "./legal-search-contract"
 
 const generation = "a".repeat(64)
+
 function page() {
   return {
     data: [],
@@ -118,6 +119,7 @@ describe("legal search wire contract", () => {
 
   it("preserves exact publication provenance and rejects oversized or duplicate hits", () => {
     const value = page()
+
     const hit = {
       kind: "publication",
       corpus: "regulatory_publication",
@@ -153,7 +155,9 @@ describe("legal search wire contract", () => {
       effectiveOn: null,
       sourceObservationId: "observation"
     }
+
     expect(legalSearchPageSchema.safeParse({ ...value, data: [hit] }).success).toBe(true)
+
     for (const data of [
       [hit, hit],
       [{ ...hit, snippet: "x".repeat(501) }],
@@ -163,6 +167,7 @@ describe("legal search wire contract", () => {
     ]) {
       expect(legalSearchPageSchema.safeParse({ ...value, data }).success).toBe(false)
     }
+
     const {
       publicationKind: _kind,
       publishedOn: _published,
@@ -170,6 +175,7 @@ describe("legal search wire contract", () => {
       sourceObservationId: _observation,
       ...common
     } = hit
+
     const provision = {
       ...common,
       id: "provision",
@@ -191,6 +197,7 @@ describe("legal search wire contract", () => {
         legalStatus: "unknown"
       }
     }
+
     expect(legalSearchPageSchema.safeParse({ ...value, data: [provision] }).success).toBe(true)
     expect(
       legalSearchPageSchema.safeParse({ ...value, data: [{ ...provision, versionId: "other-version" }] }).success

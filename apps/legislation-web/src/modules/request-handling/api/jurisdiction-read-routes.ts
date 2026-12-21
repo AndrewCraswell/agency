@@ -24,13 +24,16 @@ export function createJurisdictionReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleJurisdictionRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -44,12 +47,15 @@ async function handleJurisdictionRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const jurisdictionId = routeMatch(request.method, url.pathname)
+
   if (jurisdictionId === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, [])
   const jurisdiction = await service.getJurisdiction(jurisdictionId)
   sendApiJson(response, 200, apiResource(request, projectJurisdictionRead(jurisdiction, apiBaseUrl)))
+
   return true
 }
 
@@ -71,7 +77,9 @@ function canonicalProjectionContext(row: JurisdictionRead, apiBaseUrl: string): 
   if (!row.provenanceComplete) {
     throw new LegislationError("unprocessable", "jurisdiction canonical provenance is incomplete")
   }
+
   const sourceUrl = requiredText(row.sourceUrl, "jurisdiction sourceUrl")
+
   return {
     apiBaseUrl,
     sources: [
@@ -103,10 +111,13 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/").filter(Boolean).map(decodePathSegment)
+
   if (segments.length !== 3 || segments[0] !== "api" || segments[1] !== "jurisdictions") {
     return undefined
   }
+
   return canonicalPathId(segments[2], "jurisdictionId")
 }
 
@@ -122,6 +133,7 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > MAX_ID_LENGTH) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${MAX_ID_LENGTH} characters`)
   }
+
   return value
 }
 
@@ -129,6 +141,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -136,6 +149,7 @@ function requiredDate(value: Date | null, name: string): Date {
   if (value === null || Number.isNaN(value.getTime())) {
     throw new LegislationError("unprocessable", `${name} must be a timestamp`)
   }
+
   return value
 }
 
@@ -143,5 +157,6 @@ function requiredText(value: string | null, name: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }

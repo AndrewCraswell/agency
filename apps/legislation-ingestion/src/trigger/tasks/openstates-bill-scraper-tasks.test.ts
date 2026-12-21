@@ -44,7 +44,7 @@ describe("hosted Open States bill scraper task contract", () => {
         batchId: "a".repeat(64)
       })
     ).toMatchObject({ state: "nc" })
-    expect(() => openStatesBillPlanPayload.parse({ state: "ca" })).toThrow()
+    expect(() => openStatesBillPlanPayload.parse({ state: "ca" })).toThrow(Error)
     expect(() => assertBillPlanState("ak", "openstates/scraper-plans/nc/2025/nc-bills-cycle/plan.json")).toThrow(
       "does not match"
     )
@@ -53,7 +53,9 @@ describe("hosted Open States bill scraper task contract", () => {
     expect(assertBillPlanState("wa", "openstates/scraper-plans/wa/2025-2026/wa-bills-cycle/plan.json")).toContain(
       "/wa/2025-2026/"
     )
-    expect(() => assertBillPlanState("wa", "openstates/scraper-plans/wa/2023-2024/wa-bills-cycle/plan.json")).toThrow()
+    expect(() => assertBillPlanState("wa", "openstates/scraper-plans/wa/2023-2024/wa-bills-cycle/plan.json")).toThrow(
+      Error
+    )
     expect(scraperBuildFor("wa")).toBe(washingtonScraperCandidateBuild)
     expect(scraperBuildFor("nc")).toBe(approvedScraperBuildInputsSha256)
     expect(scraperBuildFor("ak")).toBe(approvedScraperBuildInputsSha256)
@@ -66,7 +68,7 @@ describe("hosted Open States bill scraper task contract", () => {
     expect(retry).toMatch(/^ak-bill-[a-f0-9]{32}$/)
     expect(retry).not.toBe(first)
     expect(attemptId("ak", "run_06gb21pbhgpg8jqjlcjqmirb01", 1)).toBe(first)
-    expect(() => attemptId("ak", "run_06gb21pbhgpg8jqjlcjqmirb01", 0)).toThrow()
+    expect(() => attemptId("ak", "run_06gb21pbhgpg8jqjlcjqmirb01", 0)).toThrow(Error)
   })
 
   it("isolates parallel cloud work by immutable batch identity", () => {
@@ -74,7 +76,7 @@ describe("hosted Open States bill scraper task contract", () => {
     const second = "b".repeat(64)
     expect(billBatchConcurrencyKey("nc", first)).toBe(`production:openstates-scraper:bills:nc:${first}`)
     expect(billBatchConcurrencyKey("nc", second)).not.toBe(billBatchConcurrencyKey("nc", first))
-    expect(() => billBatchConcurrencyKey("nc", "not-a-digest")).toThrow()
+    expect(() => billBatchConcurrencyKey("nc", "not-a-digest")).toThrow(Error)
   })
 
   it("refills only open fan-out slots from the authoritative active-lease view", () => {

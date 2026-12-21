@@ -18,6 +18,7 @@ function searchDatabaseUrl() {
   const env = z.object({ DATABASE_URL: z.url(), PASSAGE_SEARCH_DATABASE_URL: z.url() }).parse(process.env)
   const source = new URL(env.DATABASE_URL)
   const target = new URL(env.PASSAGE_SEARCH_DATABASE_URL)
+
   if (
     ![source.protocol, target.protocol].every((protocol) => ["postgres:", "postgresql:"].includes(protocol)) ||
     source.pathname === "/legislation_passage_search" ||
@@ -26,27 +27,32 @@ function searchDatabaseUrl() {
   ) {
     throw new Error("Regulatory embeddings require the separate PostgreSQL search host")
   }
+
   return target
 }
 
 function configuredRoute() {
   const route = configuredRegulatoryEmbeddingRoute(process.env.REGULATORY_EMBEDDING_MODEL)
   invariant(route, "REGULATORY_EMBEDDING_MODEL is required for regulatory embeddings")
+
   return route
 }
 
 async function requireMatchingGeneration(pool: SearchPool, generationId: string, model: string) {
   const currentDatabase = (await pool.query<{ name: string }>("SELECT current_database() AS name")).rows[0]?.name
   invariant(currentDatabase === "legislation_passage_search", "legal_embedding_wrong_target")
+
   const generation = (
     await pool.query<{ model: string; state: string }>(
       "SELECT model,state FROM legislation.legal_embedding_generations WHERE id=$1",
       [generationId]
     )
   ).rows[0]
+
   invariant(generation, "legal_embedding_generation_missing")
   invariant(generation.model === model, "legal_embedding_configured_model_mismatch")
   invariant(["pending", "embedded"].includes(generation.state), "legal_embedding_generation_not_runnable")
+
   return generation
 }
 
@@ -68,6 +74,7 @@ export async function runRegulatoryEmbeddingDispatch(
           idempotencyKeyTTL: "7d"
         }
       )
+
       return handle.id
     },
     openPool: () => new pg.Pool({ connectionString: searchDatabaseUrl().href, max: 2, connectionTimeoutMillis: 10_000 })
@@ -78,13 +85,17 @@ export async function runRegulatoryEmbeddingDispatch(
   // Validate configuration before allocating a connection or submitting any child work.
   searchDatabaseUrl()
   const pool = dependencies.openPool()
+
   try {
     const generation = await requireMatchingGeneration(pool, input.generationId, route.model)
+
     if (generation.state === "embedded") {
       return { generationId: input.generationId, shardCount: 16 as const, runIds: [], reused: true }
     }
+
     await initializeLegalEmbeddingShards(pool, input.generationId)
     const runIds: string[] = []
+
     // Sixteen serial SDK submissions bound memory and outstanding network calls. Global keys make parent retries safe.
     for (let shardIndex = 0; shardIndex < 16; shardIndex += 1) {
       runIds.push(
@@ -95,6 +106,7 @@ export async function runRegulatoryEmbeddingDispatch(
         })
       )
     }
+
     return { generationId: input.generationId, shardCount: 16 as const, runIds, reused: false }
   } finally {
     await pool.end()
@@ -121,6 +133,7 @@ export async function runRegulatoryEmbeddingShardTask(
   dependencies: RegulatoryEmbeddingShardDependencies = {
     continueShard: async ({ generationId, shardIndex, idempotencyKey }) => {
       const handle = await tasks.trigger("regulatory-embedding-shard", { generationId, shardIndex }, { idempotencyKey })
+
       return handle.id
     },
     openPool: () => new pg.Pool({ connectionString: searchDatabaseUrl().href, max: 1, connectionTimeoutMillis: 10_000 })
@@ -133,11 +146,14 @@ export async function runRegulatoryEmbeddingShardTask(
   invariant(config.model.apiKey, "OPENROUTER_API_KEY is required for regulatory embeddings")
   searchDatabaseUrl()
   const pool = dependencies.openPool()
+
   try {
     const generation = await requireMatchingGeneration(pool, input.generationId, route.model)
+
     if (generation.state === "embedded") {
       return { ...input, state: "complete" as const, continuationRunId: null, reusedCheckpoint: true }
     }
+
     const client = new OpenRouterEmbeddingClient({
       apiKey: config.model.apiKey,
       baseUrl: new URL(config.model.baseUrl),
@@ -145,14 +161,18 @@ export async function runRegulatoryEmbeddingShardTask(
       route,
       timeoutMs: config.ingestion.requestTimeoutMs
     })
+
     const result = await runLegalEmbeddingShardJob(pool, input, client)
+
     if (result.state === "pending") {
       const continuationRunId = await dependencies.continueShard({
         ...input,
         idempotencyKey: `regulatory-embedding-shard:continue:${runId}`
       })
+
       return { ...result, continuationRunId }
     }
+
     const completedShards = (
       await pool.query<{ count: number }>(
         `SELECT count(*)::integer AS count FROM legislation.legal_embedding_shards
@@ -160,9 +180,11 @@ export async function runRegulatoryEmbeddingShardTask(
         [input.generationId]
       )
     ).rows[0]?.count
+
     if (completedShards === 16) {
       await completeLegalEmbeddingGeneration(pool, input.generationId)
     }
+
     return { ...result, continuationRunId: null }
   } finally {
     await pool.end()

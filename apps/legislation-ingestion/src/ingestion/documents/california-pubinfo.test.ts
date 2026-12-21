@@ -53,8 +53,10 @@ describe("California PUBINFO document mapping", () => {
       "`19890SB174495CHP`\t`198919900SB1744`\t95\t1989-07-31 00:00:00\t`Chaptered`\tNULL\t`Title`\tNULL\tNULL\tNULL\tNULL\tNULL\tNULL\tNULL\tBILL_VERSION_TBL_42.lob\t`Y`",
       "`20250SB101399INT`\t`202520260SB1013`\t99\t2025-02-01 00:00:00\t`Introduced`\tNULL\t`Title`\tNULL\tNULL\tNULL\tNULL\tNULL\tNULL\tNULL\tBILL_VERSION_TBL_43.lob\t`Y`"
     ].join("\n")
+
     const billTable =
       "`202520260SB1013`\t`20252026`\t`0`\t`SB`\t1013\t`Active`\t`2025`\t`INT`\t`0`\t`1`\t`20250SB101399INT`\t`Y`"
+
     const analysisTable =
       "404425\t`202520260SB1013`\t`A`\t`STR`\t`CZ01`\t`ASSEMBLY FLOOR ANALYSIS`\t`CERVANTES`\t2026-08-18 00:00:00\t2026-08-17 00:00:00\tNULL\tBILL_ANALYSIS_TBL_12.lob\t`Y`"
 
@@ -67,6 +69,7 @@ describe("California PUBINFO document mapping", () => {
 
   it("streams only required tables and selected LOBs from the archive", async () => {
     const encoder = new TextEncoder()
+
     const archive = zipSync({
       "BILL_ANALYSIS_TBL.dat": encoder.encode("analysis"),
       "BILL_ANALYSIS_TBL_12.lob": encoder.encode("analysis body"),
@@ -82,6 +85,7 @@ describe("California PUBINFO document mapping", () => {
       versionTable: "version"
     })
     const bodies = new Map<string, string>()
+
     const visited = await visitCaliforniaPubinfoLobs(
       archiveChunks(archive),
       new Set(["BILL_ANALYSIS_TBL_12.lob", "BILL_VERSION_TBL_42.lob"]),
@@ -102,9 +106,11 @@ describe("California PUBINFO document mapping", () => {
 
   it("enforces visit concurrency when one archive chunk completes many LOBs", async () => {
     const encoder = new TextEncoder()
+
     const entries = Object.fromEntries(
       Array.from({ length: 20 }, (_, index) => [`BILL_VERSION_TBL_${index}.lob`, encoder.encode(`body ${index}`)])
     )
+
     const archive = zipSync(entries)
     let active = 0
     let maximumActive = 0

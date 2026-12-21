@@ -15,12 +15,14 @@ import {
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 const filenameSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/)
+
 const retainedFileSchema = z.strictObject({
   file: filenameSchema,
   locator: z.string().min(1),
   hash: hashSchema,
   bytes: z.int().positive()
 })
+
 export const regulatoryNormalizedBundleSchema = z.strictObject({
   contract: z.literal("regulatory-normalized-bundle-2026-09-17"),
   generation: hashSchema,
@@ -37,6 +39,7 @@ function digest(bytes: Uint8Array) {
 function requireNormalizedLocator(locator: string, hash: string) {
   const parsed = regulatoryArtifactLocatorSchema.parse(locator)
   invariant(parsed.kind === "normalized" && parsed.hash === hash, "normalized_bundle_locator_mismatch")
+
   return parsed
 }
 
@@ -54,6 +57,7 @@ export async function retainRegulatoryNormalizedBundle(
   )
   const summaryPath = join(input.directory, "summary.json")
   const summaryFile = await inspectRegulatoryArtifactFile(summaryPath)
+
   const retainedSummary = await retainRegulatoryArtifact(store, {
     kind: "normalized",
     hash: summaryFile.hash,
@@ -61,9 +65,12 @@ export async function retainRegulatoryNormalizedBundle(
     extension: "json",
     localPath: summaryPath
   })
+
   const shards = []
+
   for (const shard of summary.shards) {
     filenameSchema.parse(shard.file)
+
     const retained = await retainRegulatoryArtifact(store, {
       kind: "normalized",
       hash: shard.sha256,
@@ -71,8 +78,10 @@ export async function retainRegulatoryNormalizedBundle(
       extension: "ndjson",
       localPath: join(input.directory, shard.file)
     })
+
     shards.push({ file: shard.file, locator: retained.locator, hash: retained.hash, bytes: retained.bytes })
   }
+
   const descriptor = regulatoryNormalizedBundleSchema.parse({
     contract: "regulatory-normalized-bundle-2026-09-17",
     generation,
@@ -86,15 +95,18 @@ export async function retainRegulatoryNormalizedBundle(
     },
     shards
   })
+
   const bytes = Buffer.from(JSON.stringify(descriptor))
   const descriptorHash = digest(bytes)
   const locator = regulatoryArtifactLocator("normalized", descriptorHash, "json")
   const parsed = regulatoryArtifactLocatorSchema.parse(locator)
   const created = await store.put(parsed.path, bytes)
+
   if (!created) {
     const existing = await store.read(parsed.path)
     invariant(digest(existing) === descriptorHash, "normalized_bundle_immutable_conflict")
   }
+
   return { locator, hash: descriptorHash, bytes: bytes.byteLength, descriptor, created }
 }
 
@@ -113,6 +125,7 @@ export async function materializeRegulatoryNormalizedBundle(
   const descriptor = regulatoryNormalizedBundleSchema.parse(JSON.parse(Buffer.from(descriptorBytes).toString("utf8")))
   const directory = join(input.outputRoot, `${descriptor.generation}-${randomUUID()}.materialized`)
   await mkdir(directory, { recursive: false })
+
   try {
     requireNormalizedLocator(descriptor.summary.locator, descriptor.summary.hash)
     await materializeRegulatoryArtifact(store, {
@@ -121,6 +134,7 @@ export async function materializeRegulatoryNormalizedBundle(
       bytes: descriptor.summary.bytes,
       localPath: join(directory, descriptor.summary.file)
     })
+
     for (const shard of descriptor.shards) {
       requireNormalizedLocator(shard.locator, shard.hash)
       invariant(basename(shard.file) === shard.file, "normalized_bundle_shard_path_invalid")
@@ -131,19 +145,23 @@ export async function materializeRegulatoryNormalizedBundle(
         localPath: join(directory, shard.file)
       })
     }
+
     const summary = regulatoryParseSummarySchema.parse(
       JSON.parse(await readFile(join(directory, "summary.json"), "utf8"))
     )
+
     invariant(
       summary.inputHash === descriptor.sourceHash &&
         summary.parserCodeHash === descriptor.parserHash &&
         summary.shards.length === descriptor.shards.length &&
         summary.shards.every((shard, index) => {
           const retained = descriptor.shards[index]
+
           return retained?.file === shard.file && retained.hash === shard.sha256 && retained.bytes === shard.bytes
         }),
       "normalized_bundle_content_mismatch"
     )
+
     return { directory, descriptor }
   } catch (error) {
     await rm(directory, { recursive: true, force: true })

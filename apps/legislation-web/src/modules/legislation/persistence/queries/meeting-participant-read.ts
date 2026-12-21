@@ -135,19 +135,23 @@ export async function getMeetingParticipantRead(
   input: MeetingParticipantLookup
 ): Promise<MeetingParticipantRead> {
   const row = (await buildMeetingParticipantReadQuery(database, input))[0]
+
   if (row === undefined) {
     throw new LegislationError(
       "not_found",
       `Participant ${input.participantId} was not found for meeting ${input.meetingId}`
     )
   }
+
   return row
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0) {
     throw new LegislationError("invalid_request", `${name} must not be empty`)
   }
+
   return normalized
 }

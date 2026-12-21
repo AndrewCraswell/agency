@@ -15,6 +15,7 @@ export function billActionOrder(upstreamIds: Readonly<Record<string, string>>, d
   // Federal feeds retain newest-first source ordinals; OpenStates ordinals run oldest-first.
   const isNewestFirst = Boolean(upstreamIds.govinfo || upstreamIds.congress)
   const ordinalOrder = (direction === "asc") === isNewestFirst ? desc : asc
+
   return [
     direction === "desc"
       ? sql`${billActionTimestamp()} desc nulls last`

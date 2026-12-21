@@ -13,9 +13,11 @@ export const panel = style({
   display: "flex",
   flexDirection: "column"
 })
+
 export const header = style({ display: "flex", alignItems: "center", gap: 12, minHeight: 44 })
 export const title = style({ flex: 1, fontSize: 16, fontWeight: 600 })
 export const close = style({ width: 44, height: 44, borderRadius: 8 })
+
 export const search = style({
   display: "flex",
   alignItems: "center",
@@ -28,6 +30,7 @@ export const search = style({
   background: "var(--background)",
   ":focus-within": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const input = style({
   height: 42,
   fontSize: 14,
@@ -39,6 +42,7 @@ export const input = style({
   ":focus-visible": { boxShadow: "none", outline: "none" },
   "@media": { "(pointer: coarse)": { fontSize: 16 } }
 })
+
 export const type = style({
   height: 44,
   fontSize: 13,
@@ -46,7 +50,9 @@ export const type = style({
   borderColor: "var(--border)",
   boxShadow: "none"
 })
+
 export const list = style({ overflowY: "auto", minHeight: 0, maxHeight: 360 })
+
 export const row = style({
   display: "flex",
   alignItems: "center",
@@ -58,6 +64,7 @@ export const row = style({
   ":hover": { background: "var(--secondary)" },
   ":focus-within": { outline: "2px solid var(--ring)", outlineOffset: -2 }
 })
+
 export const label = style({
   display: "flex",
   flexDirection: "column",
@@ -69,14 +76,17 @@ export const label = style({
   fontWeight: 500,
   overflowWrap: "anywhere"
 })
+
 export const trailing = style({
   color: "var(--subtle)",
   fontFamily: "var(--font-ibm-plex-mono), monospace",
   fontSize: 12,
   flexShrink: 0
 })
+
 export const selection = style({ width: 18, height: 18, borderRadius: 2 })
 export const metadata = style({ fontSize: 12, lineHeight: 1.4, fontWeight: 400, color: "var(--muted-foreground)" })
+
 export const footer = style({
   display: "flex",
   alignItems: "center",
@@ -85,6 +95,7 @@ export const footer = style({
   paddingTop: 12,
   borderTop: "1px solid var(--border)"
 })
+
 export const add = style({
   height: 44,
   padding: "0 16px",
@@ -92,7 +103,9 @@ export const add = style({
   fontSize: 13,
   ":disabled": { opacity: 1, background: "var(--secondary)", color: "var(--subtle)" }
 })
+
 export const chips = style({ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 20px 8px" })
+
 export const chip = style({
   display: "inline-flex",
   alignItems: "center",
@@ -104,4 +117,5 @@ export const chip = style({
   borderRadius: 4,
   fontSize: 12
 })
+
 export const chipLabel = style({ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 240 })

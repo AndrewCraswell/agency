@@ -77,6 +77,7 @@ export function validateLegalCitationResponse(value: unknown, request: LegalCita
   const response = legalCitationResponseSchema.parse(value)
   const result = response.data
   const returned = result.status === "resolved" ? [result.match] : result.candidates
+
   if (
     result.input !== input.citation ||
     returned.some(
@@ -89,5 +90,6 @@ export function validateLegalCitationResponse(value: unknown, request: LegalCita
   ) {
     throw new Error("legal_citation_response_mismatch")
   }
+
   return response
 }

@@ -12,15 +12,19 @@ import { createResearchTools } from "./research"
 vi.mock("@langfuse/tracing", () => ({
   propagateAttributes: (_attributes: unknown, run: () => unknown) => run()
 }))
+
 vi.mock("../legislation/runtime/runtime", () => {
   throw new Error("Fixture tools must not import the live application runtime")
 })
+
 vi.mock("../search/research-runtime", () => {
   throw new Error("Fixture tools must not import the live database research runtime")
 })
+
 vi.mock("../legislation/analytics-telemetry", () => {
   throw new Error("Fixture tools must not import live analytics telemetry")
 })
+
 vi.mock("./toolFailures", () => {
   throw new Error("Fixture tools with an injected reporter must not import live failure reporting")
 })
@@ -34,6 +38,7 @@ type Scenario = {
   hasRestoration: boolean
   isVoiceVote: boolean
 }
+
 type Request = Extract<EvalCase["fixtures"][number], { output: unknown }> & {
   toolName: "get_amendment" | "get_vote" | "get_bill_text"
 }
@@ -47,6 +52,7 @@ const base: Scenario = {
   hasRestoration: false,
   isVoiceVote: false
 }
+
 const scenarios: Scenario[] = [
   base,
   { ...base, name: "unknown amendment target", hasTarget: false, hasText: false },
@@ -57,6 +63,7 @@ const scenarios: Scenario[] = [
   { ...base, name: "adopted restoration after removal", hasRestoration: true },
   { ...base, name: "package adoption by voice vote", isVoiceVote: true }
 ]
+
 const billId = "bill:us:119:hr:9000"
 const packageId = "amendment:us:119:samdt:9000"
 const removalId = "amendment:us:119:samdt:9001"
@@ -79,6 +86,7 @@ function amendment(
   truncated = false
 ) {
   const sourceUrl = `https://example.org/amendments/${number}.html`
+
   return {
     amendment: {
       id,
@@ -157,6 +165,7 @@ function requestsFor(scenario: Scenario): Request[] {
     scenario.isVoiceVote ? null : 50,
     scenario.isVoiceVote ? "voice" : "roll-call"
   )
+
   const positions = scenario.isPartial
     ? [
         {
@@ -170,11 +179,13 @@ function requestsFor(scenario: Scenario): Request[] {
         }
       ]
     : []
+
   const removalAction = {
     adopted: "S.Amdt. 9001 agreed to by recorded vote.",
     failed: "S.Amdt. 9001 not agreed to by recorded vote.",
     withdrawn: "S.Amdt. 9001 withdrawn; no vote taken."
   }[scenario.removal]
+
   const requests: Request[] = [
     {
       toolName: "get_amendment",
@@ -204,6 +215,7 @@ function requestsFor(scenario: Scenario): Request[] {
       )
     }
   ]
+
   if (scenario.removal !== "withdrawn") {
     requests.push({
       toolName: "get_vote",
@@ -224,6 +236,7 @@ function requestsFor(scenario: Scenario): Request[] {
       }
     })
   }
+
   if (scenario.hasRestoration) {
     requests.push(
       {
@@ -259,6 +272,7 @@ function requestsFor(scenario: Scenario): Request[] {
       }
     )
   }
+
   requests.push({
     toolName: "get_vote",
     method: "getVote",
@@ -267,9 +281,10 @@ function requestsFor(scenario: Scenario): Request[] {
       vote: packageVote,
       positions,
       positionsTruncated: scenario.isPartial,
-      ...(scenario.isPartial ? { continuation: { collection: "vote-positions", recordId: packageVote.id } } : {})
+      ...(scenario.isPartial && { continuation: { collection: "vote-positions", recordId: packageVote.id } })
     }
   })
+
   if (scenario.hasText) {
     const text = scenario.removal === "adopted" && !scenario.hasRestoration ? removedText : restriction
     requests.push({
@@ -306,6 +321,7 @@ function requestsFor(scenario: Scenario): Request[] {
       }
     })
   }
+
   return requests
 }
 
@@ -315,6 +331,7 @@ const toolPartSchema = z.object({
   toolName: z.string(),
   output: z.object({ type: z.literal("text"), value: z.string() })
 })
+
 const modelResultSchema = z.object({
   data: z.json(),
   evidence: z.array(
@@ -334,6 +351,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
   // The scripted response is only a transport sentinel, not a legal-accuracy oracle.
   it.each(scenarios)("preserves $name in the actual synthesis request", async (scenario) => {
     const requests = requestsFor(scenario)
+
     const fixture = createFixtureService(
       caseSchema.parse({
         id: "vote-attribution-boundary",
@@ -347,8 +365,10 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
         expected: { terminal: "answer", requiresCitation: false }
       })
     )
+
     const signal = new AbortController().signal
     const reportFailure = vi.fn<NonNullable<Parameters<typeof createResearchTools>[3]>>()
+
     const tools = await createResearchTools(
       { NODE_ENV: "development" },
       signal,
@@ -357,14 +377,18 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
       undefined,
       fixture.service
     )
+
     let generations = 0
+
     const model = new MockLanguageModelV4({
       doStream: async () => {
         const isSynthesis = generations++ > 0
+
         return {
           stream: new ReadableStream({
             start(controller) {
               controller.enqueue({ type: "stream-start", warnings: [] })
+
               if (isSynthesis) {
                 controller.enqueue({ type: "text-start", id: "answer" })
                 controller.enqueue({ type: "text-delta", id: "answer", delta: "Synthetic transport complete." })
@@ -372,6 +396,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
               } else {
                 requests.forEach((request, index) => {
                   let input = request.input
+
                   if (request.toolName === "get_bill_text") {
                     input = { cursor: null, documentId: null, limit: null, versionCode: null, ...request.input }
                   } else if (request.toolName === "get_vote") {
@@ -379,6 +404,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
                   } else if (request.toolName === "get_amendment") {
                     input = { cursor: null, ...request.input }
                   }
+
                   controller.enqueue({
                     type: "tool-call",
                     toolCallId: `read-${index}`,
@@ -387,6 +413,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
                   })
                 })
               }
+
               controller.enqueue({
                 type: "finish",
                 finishReason: {
@@ -404,6 +431,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
         }
       }
     })
+
     const result = await collectChatStream(
       runResearchAgent({
         sessionId: "vote-attribution-boundary",
@@ -414,6 +442,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
         signal
       }).stream
     )
+
     expect(result.output.termination).toBe("stop")
     expect(result.events.filter((event) => event.type === "error")).toEqual([])
     expect(reportFailure).not.toHaveBeenCalled()
@@ -421,22 +450,28 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
     expect(model.doStreamCalls).toHaveLength(2)
     const synthesis = model.doStreamCalls[1]
     invariant(synthesis, "The SDK must make a second model request after research")
+
     const system = synthesis.prompt
       .filter((message) => message.role === "system")
       .map((message) => message.content)
       .join("\n")
+
     expect(system).toContain(compositionInstructions)
+
     const parts = synthesis.prompt
       .filter((message) => message.role === "tool")
       .flatMap((message) => message.content)
       .map((part) => toolPartSchema.parse(part))
+
     expect(parts).toHaveLength(requests.length)
+
     const results = new Map(
       parts.map((part) => [
         part.toolCallId,
         { name: part.toolName, ...modelResultSchema.parse(JSON.parse(part.output.value)) }
       ])
     )
+
     expect(results.size).toBe(requests.length)
     requests.forEach((request, index) => {
       const observed = results.get(`read-${index}`)
@@ -444,16 +479,20 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
       expect(observed.name).toBe(request.toolName)
       // Exact equality protects motion, target-bearing prose, dates, disposition, nulls and partial flags.
       expect(observed.data).toEqual(request.output)
+
       for (const evidence of observed.evidence) {
         // Model citation anchors use stable evidence identity, not the internal run-local citationRef.
         expect(evidence.id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-a[a-f0-9]{3}-[a-f0-9]{12}$/)
         expect(evidence.citation).toMatch(new RegExp(`^\\[[1-9][0-9]*\\]\\(#citation-${evidence.id}\\)$`))
       }
     })
+
     const availablePassages = [...results.values()].flatMap((entry) =>
       entry.evidence.filter((evidence) => evidence.content.state === "available")
     )
+
     const expectedQuote = scenario.removal === "adopted" && !scenario.hasRestoration ? removedText : restriction
+
     const expectedPassage = expect.objectContaining({
       recordId: documentId,
       billId,
@@ -461,6 +500,7 @@ describe("vote attribution evidence-to-synthesis boundary", () => {
       locator: "Section 900",
       content: { state: "available", quote: expectedQuote }
     })
+
     expect(availablePassages).toEqual(scenario.hasText ? [expectedPassage] : [])
   })
 })

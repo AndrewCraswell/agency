@@ -17,12 +17,14 @@ function fixture() {
     sourceUrl: new URL("https://www.govinfo.gov/app/details/CDIR-2022-10-26"),
     textUrl: new URL("https://www.govinfo.gov/content/pkg/CDIR-2022-10-26/text/CDIR-2022-10-26.txt")
   }
+
   const record: GovInfoCommitteeRecord = {
     chamber: "upper",
     classification: "committee",
     name: "Appropriations",
     members: [{ chamber: "upper", name: "Tom Udall", state: "NM" }]
   }
+
   return { directory, record }
 }
 
@@ -53,36 +55,47 @@ describe("reviewed committee assignment quarantine", () => {
     (change) => {
       const { record, directory } = fixture()
       const member = record.members[0]!
+
       if (change === "edition") {
         directory.packageId = "CDIR-2024-04-25"
       }
+
       if (change === "congress") {
         directory.congress = 118
       }
+
       if (change === "committee") {
         record.name = "Finance"
       }
+
       if (change === "parent") {
         record.parentName = "Appropriations"
       }
+
       if (change === "chamber") {
         member.chamber = "lower"
       }
+
       if (change === "state") {
         member.state = "CO"
       }
+
       if (change === "name") {
         member.name = "Mark Udall"
       }
+
       if (change === "role") {
         member.role = "chair"
       }
+
       if (change === "note") {
         member.note = "Historical assignment"
       }
+
       if (change === "district") {
         member.district = "1"
       }
+
       const result = normalize(record, directory)
       expect(result.quarantined).toEqual([])
       expect(result.unmatched).toHaveLength(1)

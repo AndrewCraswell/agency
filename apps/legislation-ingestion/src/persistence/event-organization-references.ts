@@ -6,6 +6,7 @@ export function resolveEventOrganizationReferences(
 ) {
   return snapshots.map((snapshot) => {
     let resolved = true
+
     const referencedIds = (snapshot.organizationReferences ?? []).flatMap((references) => {
       const matches = [
         ...new Set(
@@ -18,12 +19,16 @@ export function resolveEventOrganizationReferences(
             .map((candidate) => candidate.id)
         )
       ]
+
       if (matches.length !== 1) {
         resolved = false
+
         return []
       }
+
       return matches
     })
+
     return {
       ...snapshot,
       organizationIds: [...new Set([...(snapshot.organizationIds ?? []), ...referencedIds])],

@@ -24,6 +24,7 @@ async function socketFetch(input, init) {
   assert.equal(url.protocol, "http:")
   assert.equal(url.hostname, "127.0.0.1")
   const body = Buffer.from(await incoming.arrayBuffer())
+
   return await new Promise((resolve, reject) => {
     const request = httpRequest(
       url,
@@ -38,11 +39,15 @@ async function socketFetch(input, init) {
         response.on("error", reject)
         response.on("end", () => {
           const headers = new Headers()
+
           for (const [name, value] of Object.entries(response.headers)) {
             for (const item of Array.isArray(value) ? value : [value]) {
-              if (item !== undefined) headers.append(name, item)
+              if (item !== undefined) {
+                headers.append(name, item)
+              }
             }
           }
+
           resolve(
             new Response(chunks.length === 0 ? null : Buffer.concat(chunks), {
               status: response.statusCode,
@@ -52,6 +57,7 @@ async function socketFetch(input, init) {
         })
       }
     )
+
     request.on("error", reject)
     request.end(body)
   })
@@ -62,6 +68,7 @@ async function fixtureFetch(input, init) {
   const url = new URL(request.url)
   assert.equal(url.protocol, "https:", "Configured public origins must remain HTTPS")
   let target
+
   if (url.origin === issuer) {
     assert.ok(url.pathname === "/jwks" || (role === "mcp" && url.pathname === "/oauth2/token"))
     target = process.env.LEGISLATION_ACCEPTANCE_ISSUER_ORIGIN
@@ -70,6 +77,7 @@ async function fixtureFetch(input, init) {
     assert.equal(url.origin, apiOrigin, "M must call only the configured W API")
     target = process.env.LEGISLATION_ACCEPTANCE_WEB_ORIGIN
   }
+
   const response = await socketFetch(new URL(url.pathname + url.search, target), {
     method: request.method,
     headers: request.headers,
@@ -78,6 +86,7 @@ async function fixtureFetch(input, init) {
     redirect: "error",
     signal: request.signal
   })
+
   if (url.origin === apiOrigin) {
     process.send({
       type: "api-response",
@@ -89,11 +98,13 @@ async function fixtureFetch(input, init) {
       body: await response.clone().json()
     })
   }
+
   return response
 }
 
 async function bounded(promise, milliseconds, message) {
   let timer
+
   try {
     return await Promise.race([
       promise,
@@ -112,6 +123,7 @@ async function listen(server) {
   await once(server, "listening")
   const address = server.address()
   assert.ok(address && typeof address !== "string")
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -126,28 +138,36 @@ function startChild(args, cwd, environment) {
   const system = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => /^(SystemRoot|WINDIR|TEMP|TMP)$/i.test(name))
   )
+
   const child = spawn(process.execPath, args, {
     cwd,
     env: { ...system, ...environment },
     stdio: ["ignore", "pipe", "pipe", "ipc"]
   })
+
   let output = ""
   const messages = []
+
   for (const stream of [child.stdout, child.stderr]) {
     stream.on("data", (chunk) => {
       output = (output + chunk.toString()).slice(-65_536)
     })
   }
+
   child.on("message", (message) => messages.push(message))
   const exited = once(child, "exit")
   void exited.catch(() => undefined)
+
   return {
     child,
     messages,
     exited,
     output: () => output,
     async stop() {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM")
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM")
+      }
+
       await bounded(exited, 10_000, "Acceptance child did not exit")
     }
   }
@@ -155,15 +175,22 @@ function startChild(args, cwd, environment) {
 
 async function waitForHealth(running, origin) {
   const deadline = Date.now() + 30_000
+
   while (Date.now() < deadline) {
     assert.equal(running.child.exitCode, null, running.output())
     assert.equal(running.child.signalCode, null, running.output())
+
     try {
       const response = await socketFetch(`${origin}/health`, { signal: AbortSignal.timeout(1000) })
-      if (response.ok && (await response.json()).status === "ok") return
+
+      if (response.ok && (await response.json()).status === "ok") {
+        return
+      }
     } catch {}
+
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
+
   assert.fail("Built Next server did not become healthy: " + running.output())
 }
 
@@ -172,12 +199,14 @@ if (role === "web") {
 } else if (role === "mcp") {
   globalThis.fetch = fixtureFetch
   const { webcrypto } = await import("node:crypto")
+
   const {
     createMcpApplication,
     createMcpServer,
     listen: listenMcp,
     close: closeMcp
   } = await import(pathToFileURL(join(mcpDirectory, "dist/application.mjs")).href)
+
   const publicKey = await webcrypto.subtle.importKey(
     "jwk",
     JSON.parse(process.env.LEGISLATION_ACCEPTANCE_PUBLIC_JWK),
@@ -185,6 +214,7 @@ if (role === "web") {
     false,
     ["verify"]
   )
+
   const application = createMcpApplication(process.env, { keys: { m2m: async () => publicKey }, fetch: fixtureFetch })
   const server = createMcpServer(application)
   await listenMcp(server, 0, "127.0.0.1")
@@ -200,12 +230,15 @@ if (role === "web") {
     await access(join(mcpDirectory, "dist/application.mjs"))
     await access(join(webDirectory, "server.js"))
     const requireMcp = createRequire(join(mcpDirectory, "package.json"))
+
     const { Client, StreamableHTTPClientTransport } = await import(
       pathToFileURL(requireMcp.resolve("@modelcontextprotocol/client")).href
     )
+
     const { exportJWK, generateKeyPair, SignJWT } = await import(pathToFileURL(requireMcp.resolve("jose")).href)
     const keys = await generateKeyPair("RS256")
     const publicJwk = { ...(await exportJWK(keys.publicKey)), kid: "root-acceptance", alg: "RS256", use: "sig" }
+
     const sign = (tokenAudience, subject) =>
       new SignJWT({ org_id: "org-acceptance" })
         .setProtectedHeader({ alg: "RS256", kid: publicJwk.kid })
@@ -215,6 +248,7 @@ if (role === "web") {
         .setIssuedAt()
         .setExpirationTime("5m")
         .sign(keys.privateKey)
+
     const incomingToken = await sign(resource, "mcp-reader")
     const apiToken = await sign(audience, "mcp-reader")
     const issuerRequests = []
@@ -223,7 +257,9 @@ if (role === "web") {
     let transport
     context.after(async () => {
       try {
-        if (transport) await bounded(transport.close(), 5000, "MCP client did not close")
+        if (transport) {
+          await bounded(transport.close(), 5000, "MCP client did not close")
+        }
       } finally {
         try {
           await Promise.all(children.map((running) => running.stop()))
@@ -232,9 +268,14 @@ if (role === "web") {
         }
       }
     })
+
     const identityServer = createServer(async (request, response) => {
       const chunks = []
-      for await (const chunk of request) chunks.push(chunk)
+
+      for await (const chunk of request) {
+        chunks.push(chunk)
+      }
+
       issuerRequests.push({
         method: request.method,
         path: request.url,
@@ -242,6 +283,7 @@ if (role === "web") {
         body: Buffer.concat(chunks).toString()
       })
       response.setHeader("content-type", "application/json")
+
       if (request.method === "GET" && request.url === "/jwks") {
         response.end(JSON.stringify({ keys: [publicJwk] }))
       } else if (request.method === "POST" && request.url === "/oauth2/token") {
@@ -250,6 +292,7 @@ if (role === "web") {
         response.writeHead(404).end(JSON.stringify({ error: "not_found" }))
       }
     })
+
     const identityOrigin = await listen(identityServer)
     fixtures.push(identityServer)
     const reservation = createServer()
@@ -270,6 +313,7 @@ if (role === "web") {
       Boolean(billId),
       "Supply both a disposable database URL and an existing fixture bill ID"
     )
+
     if (databaseUrl) {
       const database = new URL(databaseUrl)
       assert.match(database.protocol, /^postgres(?:ql)?:$/)
@@ -280,6 +324,7 @@ if (role === "web") {
         "Use a disposable test database, never an application database"
       )
     }
+
     const environment = {
       NODE_ENV: "production",
       NEXT_PUBLIC_SENTRY_DSN: "",
@@ -303,6 +348,7 @@ if (role === "web") {
       LEGISLATION_ACCEPTANCE_WEB_ORIGIN: webOrigin,
       LEGISLATION_ACCEPTANCE_PUBLIC_JWK: JSON.stringify(publicJwk)
     }
+
     const web = startChild(["--import", import.meta.url, "server.js"], webDirectory, {
       ...environment,
       LEGISLATION_ACCEPTANCE_CHILD: "web",
@@ -318,14 +364,18 @@ if (role === "web") {
       PORT: new URL(webOrigin).port,
       LOG_LEVEL: "error"
     })
+
     children.push(web)
     await waitForHealth(web, webOrigin)
+
     const mcp = startChild([fileURLToPath(import.meta.url)], root, {
       ...environment,
       LEGISLATION_ACCEPTANCE_CHILD: "mcp",
       LEGISLATION_LEGAL_API_ORGANIZATIONS: "org-acceptance"
     })
+
     children.push(mcp)
+
     const [listening] = await bounded(
       Promise.race([
         once(mcp.child, "message"),
@@ -336,6 +386,7 @@ if (role === "web") {
       15_000,
       "Built MCP did not start"
     )
+
     assert.equal(listening.type, "listening")
     const mcpOrigin = listening.origin
     assert.equal(new Set([webOrigin, mcpOrigin, identityOrigin]).size, 3)
@@ -347,23 +398,27 @@ if (role === "web") {
           headers: token ? { authorization: `Bearer ${token}` } : {},
           signal: AbortSignal.timeout(5000)
         })
+
         assert.equal(response.status, 401)
         assert.equal((await response.json()).error.category, "unauthorized")
       }
+
       for (const token of [undefined, apiToken]) {
         const response = await socketFetch(`${mcpOrigin}/mcp`, {
           method: "POST",
           headers: {
             host: new URL(resource).host,
             "content-type": "application/json",
-            ...(token ? { authorization: `Bearer ${token}` } : {})
+            ...((token) && { authorization: `Bearer ${token}` })
           },
           body: "{}",
           signal: AbortSignal.timeout(5000)
         })
+
         assert.equal(response.status, 401)
         assert.deepEqual(await response.json(), { error: "unauthorized" })
       }
+
       assert.equal(databaseConnections, 0)
     })
 
@@ -380,10 +435,12 @@ if (role === "web") {
         }
       }
     })
+
     const client = new Client(
       { name: "root-m-to-w-acceptance", version: "1.0.0" },
       { versionNegotiation: { mode: "auto" } }
     )
+
     await bounded(client.connect(transport), 10_000, "MCP initialization failed: " + mcp.output())
     const { tools } = await bounded(client.listTools(), 10_000, "MCP tool discovery did not complete")
     assert.ok(tools.some((tool) => tool.name === "get_bill"))
@@ -399,9 +456,14 @@ if (role === "web") {
       assert.equal(wire.headers.authorization, `Bearer ${apiToken}`)
       assert.equal(wire.headers["x-correlation-id"], correlationId)
       assert.equal(wire.responseHeaders["x-correlation-id"], correlationId)
-      for (const header of ["cookie", "x-api-key", "origin"]) assert.equal(wire.headers[header], undefined)
+
+      for (const header of ["cookie", "x-api-key", "origin"]) {
+        assert.equal(wire.headers[header], undefined)
+      }
+
       assert.ok(!JSON.stringify(wire).includes(incomingToken))
       assert.ok(!JSON.stringify(wire).includes(environment.WORKOS_API_M2M_CLIENT_SECRET))
+
       if (expectedCategory) {
         assert.equal(wire.body.error.category, expectedCategory)
         assert.equal(wire.body.error.correlationId, correlationId)
@@ -417,6 +479,7 @@ if (role === "web") {
         assert.notEqual(result.isError, true, JSON.stringify(result))
         assert.deepEqual(result.structuredContent, { data: wire.body.data })
       }
+
       return { result, wire }
     }
 
@@ -439,6 +502,7 @@ if (role === "web") {
           503,
           "dependency_unavailable"
         )
+
         assert.equal(wire.method, "GET")
         assert.equal(wire.path, "/api/bills/bill%3Aus%3A119%3Ahr%3A1")
         assert.ok(databaseConnections > 0)

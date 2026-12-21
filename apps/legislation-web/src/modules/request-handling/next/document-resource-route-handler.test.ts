@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
 const mocks = vi.hoisted(() => {
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -32,19 +34,27 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/change-feed-routes.js", () => ({ createChangeFeedApiHandler: mocks.changeHandler }))
+
 vi.mock("../api/core-read.js", () => ({ createCoreReadApiHandler: mocks.coreHandler }))
+
 vi.mock("../api/document-read-routes.js", () => ({ createDocumentReadApiHandler: mocks.documentHandler }))
+
 vi.mock("../api/resource-batch-read-routes.js", () => ({
   createResourceBatchReadApiHandler: mocks.resourceBatchHandler
 }))
+
 vi.mock("../api/resource-batch-read-repository.js", () => ({
   createResourceBatchReadRepositoryFromCanonicalReads: mocks.resourceBatchRepository
 }))
+
 vi.mock("../api/supporting-material-section-read-routes.js", () => ({
   createSupportingMaterialSectionReadApiHandler: mocks.supportingMaterialSectionHandler
 }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
@@ -63,10 +73,12 @@ describe("document resource route handler", () => {
   it("composes exactly the ten operations with one handler owner each", async () => {
     mocks.execute.mockImplementation(async (request, handler) => {
       const url = new URL(request.url)
+
       const handled = await Reflect.apply(handler, undefined, [
         { method: request.method, url: `${url.pathname}${url.search}` },
         {}
       ])
+
       return new Response(JSON.stringify({ handled }))
     })
 
@@ -93,13 +105,17 @@ describe("document resource route handler", () => {
     expect(mocks.resourceBatchHandler).toHaveBeenCalledWith("resource-batch-repository")
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected the handler to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(5)
 
     const routes = [
@@ -114,6 +130,7 @@ describe("document resource route handler", () => {
       ["GET", "/api/changes/change-1"],
       ["POST", "/api/resources/batch"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -128,6 +145,7 @@ describe("document resource route handler", () => {
       ["GET", "/api/supporting-materials/material-1/sections/"],
       ["GET", "/api/changes/"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       const response = await handleDocumentResourceRequest(new Request(`https://api.example.test${url}`, { method }))
@@ -139,6 +157,7 @@ describe("document resource route handler", () => {
       ["GET", "/api/supporting-materials/%ZZ"],
       ["GET", "/api/supporting-materials/%ZZ/sections/%ZZ"]
     ] as const
+
     for (const [method, url] of malformedEncodedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -166,5 +185,6 @@ async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: 
   const results = await Promise.all(
     handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
   )
+
   return results.filter(Boolean).length
 }

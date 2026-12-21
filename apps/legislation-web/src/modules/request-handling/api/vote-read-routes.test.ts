@@ -18,12 +18,15 @@ async function start(service: VoteReadApi) {
     apiHandler: createVoteReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected TCP address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -87,21 +90,25 @@ describe("vote read API handler", () => {
     const row = vote({ notVotingCount: 12, presentCount: 1, otherCount: 0, sourceUpdatedAt: null })
     const summary = projectVote(row, "https://api.example.test")
     expect(summary.counts).toMatchObject({ notVoting: 12, present: 1, other: 0 })
+
     const detail = projectVoteDetailRead(
       row,
       { items: [], nextCursor: "positions-page-2", truncated: true },
       "https://api.example.test"
     )
+
     expect(detail.counts).toEqual(summary.counts)
     expect(detail.positionsPageInfo).toEqual({ limit: 25, nextCursor: "positions-page-2", truncated: true })
     expect(detail.sources[0]?.sourceUpdatedAt).toBeNull()
   })
   it("uses the shared pagination default for person vote activity", async () => {
     let received: unknown
+
     const baseUrl = await start(
       service({
         listPersonVotePositions: async (input) => {
           received = input
+
           return { items: [], truncated: false }
         }
       })
@@ -115,14 +122,17 @@ describe("vote read API handler", () => {
 
   it("returns bounded canonical vote pages and binds the cursor to the exact filters", async () => {
     let received: unknown
+
     const baseUrl = await start(
       service({
         listVotes: async (input) => {
           received = input
+
           return { items: [vote()], nextCursor: "next", truncated: true }
         }
       })
     )
+
     const path = "/api/votes?billId=bill%3Aus%3A119%3Ahouse%3Ahr-1&from=2026-08-01&limit=1&result=passed&sort=held-desc"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "vote-list" } })
 
@@ -155,6 +165,7 @@ describe("vote read API handler", () => {
 
   it("rejects encoded literal aliases and keeps malformed ID encodings as invalid requests", async () => {
     const baseUrl = await start(service())
+
     const [alias, doubledSlash, malformed, duplicate, badOption] = await Promise.all([
       fetch(`${baseUrl}/%61pi/votes`),
       fetch(`${baseUrl}/api//votes`),
@@ -162,6 +173,7 @@ describe("vote read API handler", () => {
       fetch(`${baseUrl}/api/votes?sort=held-desc&sort=held-asc`),
       fetch(`${baseUrl}/api/votes/vote%3A1/positions?option=maybe`)
     ])
+
     expect([alias.status, doubledSlash.status, malformed.status, duplicate.status, badOption.status]).toEqual([
       404, 404, 400, 400, 400
     ])
@@ -174,15 +186,18 @@ describe("vote read API handler", () => {
           if (id === "missing") {
             throw new Error("missing")
           }
+
           return vote({ id })
         }
       })
     )
+
     const response = await fetch(`${baseUrl}/api/votes/batch`, {
       body: JSON.stringify({ ids: ["vote:1", "missing"] }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toMatchObject({
       data: [

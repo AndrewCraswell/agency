@@ -31,18 +31,22 @@ const { values } = parseArgs({
     output: { type: "string", default: "tmp/analytics-acceptance" }
   }
 })
+
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])
+
 const answerSchema = z.strictObject({
   answer: z.string(),
   queryId: z.string().regex(/^aq_[a-f0-9]{16}$/),
   columns: z.array(z.string()).max(24),
   rows: z.array(z.array(cell).max(24)).max(100)
 })
+
 const toolDataSchema = z.object({
   query: analyticsQuerySchema,
   rows: z.array(z.record(z.string(), cell)),
   receipt: z.object({ queryHash: z.string(), queryId: z.string() })
 })
+
 const retainedCaseSchema = z.object({
   id: z.string(),
   question: z.string(),
@@ -52,7 +56,9 @@ const retainedCaseSchema = z.object({
   usage: z.unknown().optional(),
   sessionId: z.string()
 })
+
 const logger = createLogger({ service: "analytics-acceptance", level: "error" })
+
 const contract = `This is a read-only relationship analytics acceptance run. Today is 2026-09-17. Use the real tools to answer the user, never estimated values. Discover available field paths with describe_analytics. Exact scope and counting semantics in the question are mandatory.
 Use only the requested output columns. A single requested count is always named total, even when filtered. Use matching only when a second count or numerator is explicitly requested alongside total. Use percent for percentages and earliest/latest for extrema. Do not add unsolicited totals or denominator columns. Canonical IDs (id or related entity id) must be selected and copied when the question asks for IDs; identifier is not an ID. Count distinct identity, not joined rows. For an unbounded question return at most ten result rows, stating when the result window has more rows. Sort requested rankings descending, breaking ties by canonical grouping ID then other requested grouping fields, ascending with nulls last. Explicitly ascending requests remain ascending.
 Before your final response, check the tool query against every phrase of the question: the counted grain, the source of session scope (bill, amendment, vote or membership), explicit option literals (absent is not not-voting), required non-null filters, and exact output identity fields. Correct a wrong plan before answering. Do not convert a question scoped by amendment session into bill session, or count people when asked for position identities. A zero numerator must not cause you to switch categories. Reuse the first catalog instead of repeatedly discovering it.
@@ -68,11 +74,14 @@ function normalizeRows(rows: Record<string, unknown>[]) {
     const entries = Object.entries(row).map(([key, value]) => {
       const name = key.split(".").at(-1) ?? key
       const normalized = typeof value === "number" ? Math.round(value * 1e6) / 1e6 : value
+
       return [name, normalized] as const
     })
+
     if (new Set(entries.map(([key]) => key)).size !== entries.length) {
       throw new Error("Ambiguous projected column names")
     }
+
     return Object.fromEntries(entries.sort(([left], [right]) => left.localeCompare(right)))
   })
 }
@@ -84,6 +93,7 @@ function sameRowValues(left: Record<string, unknown>[], right: Record<string, un
         .map((value) => JSON.stringify(value))
         .sort()
     )
+
   return isDeepStrictEqual(values(left), values(right))
 }
 
@@ -92,20 +102,26 @@ function scopeOwner(datasetName: string, path: string) {
   let name = datasetName
   let dataset = analyticsDataset(name)
   let foreignOwner: string | undefined
+
   for (const relationName of parts.slice(0, -1)) {
     const relation = dataset.relations[relationName]
+
     if (!relation) {
       return undefined
     }
+
     const key = Object.entries(dataset.fields).find(([, value]) => value.column === relation.columns.at(-1))?.[0]
     foreignOwner = relation.many || !key ? undefined : `${name}.${key}`
     name = relation.dataset
     dataset = analyticsDataset(name)
   }
+
   const field = parts.at(-1)
+
   if (field === "id" && foreignOwner) {
     return foreignOwner
   }
+
   return `${name}.${field}`
 }
 
@@ -113,30 +129,39 @@ async function main() {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is required")
   }
+
   if (!values.references && !values.replay && !process.env.OPENROUTER_API_KEY) {
     throw new Error("OPENROUTER_API_KEY is required")
   }
+
   const selected = analyticsCases.filter((item) => !values.case || values.case.split(",").includes(item.id))
+
   if (!selected.length) {
     throw new Error("No matching acceptance cases")
   }
+
   const runId = randomUUID()
   const directory = path.resolve(values.output, runId)
   await mkdir(directory, { recursive: true })
   const replayCases = new Map<string, z.output<typeof retainedCaseSchema>>()
+
   if (values.replay) {
     for (const source of values.replay.split(",")) {
       for (const file of (await readdir(source)).filter((file) => /^analytics-\d{3}\.json$/.test(file))) {
         const parsed = retainedCaseSchema.safeParse(JSON.parse(await readFile(path.join(source, file), "utf8")))
+
         if (!parsed.success) {
           throw new Error(`Cannot replay incomplete result: ${file}`)
         }
+
         replayCases.set(parsed.data.id, parsed.data)
       }
     }
   }
+
   const hasLiveModel = !values.references && !values.replay
   const prompt = hasLiveModel ? await getResearchPrompt(process.env, AbortSignal.timeout(15000)) : undefined
+
   const telemetry = !hasLiveModel
     ? undefined
     : startNodeTelemetry({
@@ -147,15 +172,18 @@ async function main() {
           mask: ({ data }) => sanitizeTelemetry(data)
         }
       })
+
   const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 2,
     connectionTimeoutMillis: 15000,
     idleTimeoutMillis: 10000
   })
+
   pg.types.setTypeParser(1700, Number)
   pg.types.setTypeParser(1082, (value) => value)
   const instructions = `${prompt?.prompt ?? ""}\n\n${contract}`
+
   const sources = await Promise.all(
     [
       new URL("../../../../packages/legislation-core/src/research/analytics.ts", import.meta.url),
@@ -166,6 +194,7 @@ async function main() {
       new URL("./evaluate-analytics.ts", import.meta.url)
     ].map(async (url) => ({ file: url.pathname, hash: digest(await readFile(url, "utf8")) }))
   )
+
   await writeFile(
     path.join(directory, "manifest.json"),
     JSON.stringify(
@@ -190,22 +219,27 @@ async function main() {
     { flag: "wx" }
   )
   const results: Record<string, unknown>[] = []
+
   async function execute(item: AnalyticsCase) {
     const startedAt = performance.now()
     const sessionId = `${runId}:${item.id}`
     const client = await pool.connect()
     let record: Record<string, unknown> = { id: item.id, question: item.question, sessionId }
+
     try {
       await client.query("begin isolation level repeatable read read only")
       await client.query("set local statement_timeout = '15000'")
       await client.query("set local idle_in_transaction_session_timeout = '180000'")
+
       const snapshot = await client.query(
         "select pg_current_snapshot()::text as snapshot, transaction_timestamp() as observed_at"
       )
+
       let reference: Record<string, unknown>[] | undefined
       await client.query("savepoint reference_query")
       await client.query("set local statement_timeout = '60000'")
       const referenceStartedAt = performance.now()
+
       try {
         reference = z
           .array(z.record(z.string(), z.union([cell, z.date().transform((value) => value.toISOString())])))
@@ -213,19 +247,23 @@ async function main() {
       } catch (error) {
         await client.query("rollback to savepoint reference_query")
         record.referenceError = sanitizeTelemetry(error)
+
         if (values.references) {
           throw error
         }
       }
+
       await client.query("release savepoint reference_query")
       await client.query("set local statement_timeout = '15000'")
       record.referenceDurationMs = Math.round(performance.now() - referenceStartedAt)
       record = { ...record, snapshot: snapshot.rows[0], reference }
+
       if (values.references) {
         record.status = "reference-verified"
       } else {
         const database = drizzle(client, { schema })
         const service = new LegislationQueryService(database)
+
         const definitions = createLegislationResearchTools(service, logger).filter((definition) =>
           [
             "describe_analytics",
@@ -235,6 +273,7 @@ async function main() {
             "list_sessions"
           ].includes(definition.name)
         )
+
         const calls: Array<{ name: string; input: unknown; output: unknown; durationMs: number }> = []
         record.toolSchemaHash = digest(
           definitions.map((definition) => ({
@@ -247,6 +286,7 @@ async function main() {
         const tools: ToolSet = {}
         let callCount = 0
         let pending: Promise<unknown> = Promise.resolve()
+
         for (const definition of definitions) {
           tools[definition.name] = dynamicTool({
             description: definition.description,
@@ -254,15 +294,19 @@ async function main() {
             execute: async (input) => {
               const execution = pending.then(async () => {
                 callCount++
+
                 if (callCount > 12) {
                   throw new Error("Analytics acceptance tool budget exceeded")
                 }
+
                 const started = performance.now()
                 await client.query("savepoint analytics_tool")
                 const result = await definition.execute(input)
+
                 if ("isError" in result && result.isError) {
                   await client.query("rollback to savepoint analytics_tool")
                 }
+
                 await client.query("release savepoint analytics_tool")
                 const output = "structuredContent" in result ? result.structuredContent.data : result
                 calls.push({
@@ -271,26 +315,36 @@ async function main() {
                   output,
                   durationMs: Math.round(performance.now() - started)
                 })
+
                 return output
               })
+
               pending = execution.catch(() => undefined)
+
               return await execution
             }
           })
         }
+
         const replayAnswer = async () => {
           const retained = replayCases.get(item.id)
+
           if (!retained || retained.question !== item.question) {
             throw new Error("Replay requires the unchanged original question and its retained LLM answer")
           }
+
           const source = retained.calls.find((call) => {
             const result = toolDataSchema.safeParse(call.output)
+
             return result.success && result.data.receipt.queryId === retained.answer.queryId
           })
+
           const definition = definitions.find((definition) => definition.name === "analyze_legislation")
+
           if (!source || !definition) {
             throw new Error("The retained LLM answer has no matching analytical receipt")
           }
+
           const started = performance.now()
           const result = await definition.execute(source.input)
           const output = "structuredContent" in result ? result.structuredContent.data : result
@@ -302,8 +356,10 @@ async function main() {
           })
           record.originalSessionId = retained.sessionId
           record.originalReference = retained.reference
+
           return { answer: retained.answer, usage: retained.usage, finishReason: "replayed-plan" }
         }
+
         const generated = values.replay
           ? await replayAnswer()
           : await propagateAttributes({ sessionId }, () =>
@@ -314,6 +370,7 @@ async function main() {
                     input: item.question,
                     metadata: { caseId: item.id, runId, corpusHash: digest(analyticsCases) }
                   })
+
                   const response = await generateText({
                     model: createResearchModel(process.env.OPENROUTER_API_KEY, researchModelId, {
                       reasoning: { effort: "low" }
@@ -328,6 +385,7 @@ async function main() {
                     output: Output.object({ schema: answerSchema }),
                     abortSignal: AbortSignal.timeout(150000)
                   })
+
                   observation.update({
                     output: response.output,
                     metadata: {
@@ -337,45 +395,61 @@ async function main() {
                       }
                     }
                   })
+
                   return { answer: response.output, usage: response.totalUsage, finishReason: response.finishReason }
                 },
                 { asType: "agent" }
               )
             )
+
         const answer = answerSchema.parse(generated.answer)
+
         const answerRows = answer.rows.map((row) => {
           if (row.length !== answer.columns.length) {
             throw new Error("Answer row width does not match columns")
           }
+
           return Object.fromEntries(answer.columns.map((name, index) => [name, row[index]]))
         })
+
         const selectedOutput = calls
           .map((call) => toolDataSchema.safeParse(call.output))
           .find((result) => result.success && result.data.receipt.queryId === answer.queryId)
+
         const hasGroundedOutput = selectedOutput?.success === true
+
         const hasExactToolRows =
           reference !== undefined &&
           hasGroundedOutput &&
           isDeepStrictEqual(normalizeRows(selectedOutput.data.rows), normalizeRows(reference))
+
         const hasExactAnswerRows =
           reference !== undefined && isDeepStrictEqual(normalizeRows(answerRows), normalizeRows(reference))
+
         const projection = hasGroundedOutput
           ? analyticsMetricProjection(selectedOutput.data.query, item.metricBindings, item.helperMetrics)
           : undefined
+
         const projectedToolRows = hasGroundedOutput ? (projection?.project(selectedOutput.data.rows) ?? []) : []
         const projectedAnswerRows = projection?.project(answerRows) ?? answerRows
+
         const hasCorrectToolRows =
           reference !== undefined &&
           hasGroundedOutput &&
           isDeepStrictEqual(normalizeRows(projectedToolRows), normalizeRows(reference))
+
         const hasCorrectAnswerRows =
           reference !== undefined && isDeepStrictEqual(normalizeRows(projectedAnswerRows), normalizeRows(reference))
+
         const actualMetrics = projection?.actualMetrics ?? []
+
         const hasCorrectMetricGrains =
           hasGroundedOutput &&
           projection?.hasValidBindings === true &&
           isDeepStrictEqual([...actualMetrics].sort(), [...item.expectedMetrics].sort())
+
         const hasNoFabricatedCitations = !answer.answer.includes("#citation-")
+
         const scopeOwners = hasGroundedOutput
           ? [
               ...selectedOutput.data.query.filters,
@@ -386,13 +460,17 @@ async function main() {
               .filter((filter) => ["eq", "in"].includes(filter.op))
               .map((filter) => scopeOwner(selectedOutput.data.query.dataset, filter.field))
           : []
+
         const hasCorrectScopeOwner = !item.requiredScope || scopeOwners.includes(item.requiredScope)
+
         const hasNoLiteralIdentity =
           hasGroundedOutput &&
           !selectedOutput.data.query.filters.some(
             (filter) => filter.field.endsWith(".name") && ["eq", "in", "notIn"].includes(filter.op)
           )
+
         const retainedReference = replayCases.get(item.id)?.reference
+
         const hasSourceDataDrift = Boolean(
           values.replay &&
           retainedReference &&
@@ -405,12 +483,14 @@ async function main() {
           hasNoLiteralIdentity &&
           hasNoFabricatedCitations
         )
+
         const hasAliasOnlyDifference =
           reference !== undefined &&
           hasGroundedOutput &&
           sameRowValues(selectedOutput.data.rows, reference) &&
           sameRowValues(answerRows, reference) &&
           !(hasCorrectToolRows && hasCorrectAnswerRows)
+
         let status =
           hasCorrectToolRows &&
           hasCorrectAnswerRows &&
@@ -420,9 +500,11 @@ async function main() {
           hasNoLiteralIdentity
             ? "matched"
             : "mismatch"
+
         if (reference === undefined) {
           status = "reference-blocked"
         }
+
         record = {
           ...record,
           ...generated,
@@ -449,6 +531,7 @@ async function main() {
           status
         }
       }
+
       await client.query("rollback")
     } catch (error) {
       await client.query("rollback").catch(() => undefined)
@@ -461,6 +544,7 @@ async function main() {
       process.stdout.write(`${item.id} ${String(record.status)} ${String(record.durationMs)}ms\n`)
     }
   }
+
   try {
     for (let index = 0; index < selected.length; index += 2) {
       await Promise.all(selected.slice(index, index + 2).map(execute))
@@ -470,6 +554,7 @@ async function main() {
     await telemetry?.flush()
     await telemetry?.shutdown()
   }
+
   const summary = {
     runId,
     directory,
@@ -484,6 +569,7 @@ async function main() {
     sourceDataDrift: results.filter((result) => result.hasSourceDataDrift).map((result) => result.id),
     requiresEmptyPlanReview: results.filter((result) => result.requiresEmptyPlanReview).map((result) => result.id)
   }
+
   const casesReport = results
     .map((result) => ({
       id: result.id,
@@ -502,9 +588,11 @@ async function main() {
       durationMs: result.durationMs
     }))
     .sort((left, right) => String(left.id).localeCompare(String(right.id)))
+
   await writeFile(path.join(directory, "case-report.json"), JSON.stringify(casesReport, null, 2), { flag: "wx" })
   await writeFile(path.join(directory, "summary.json"), JSON.stringify(summary, null, 2), { flag: "wx" })
   process.stdout.write(`${JSON.stringify(summary)}\n`)
+
   if (summary.failed.length || summary.mismatched.length || summary.referenceBlocked.length) {
     process.exitCode = 1
   }

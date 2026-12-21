@@ -16,20 +16,25 @@ import * as responseStyles from "../components/ConversationResponse.css"
 const read = toolCaptures.find((capture) => capture.toolName === "get_bill")
 const search = toolCaptures.find((capture) => capture.toolName === "search_bills")
 const empty = toolCaptures.find((capture) => capture.output.resultSet?.items.length === 0)
+
 invariant(read && search && empty, "Missing conversation story captures")
 
 const comparisonRead = reviewData.captures.find(
   (capture) => capture.toolName === "get_bill" && capture.input.id === "bill:ca:20232024:sb:1047"
 )
+
 const selected = read.output.resultSet?.items[0]
 const compared = comparisonRead?.output.resultSet?.items[0]
 const selectedResult = read.output.resultSet
 const comparedResult = comparisonRead?.output.resultSet
+
 invariant(
   selected && compared && selectedResult && comparedResult && comparisonRead,
   "Missing comparison bill captures"
 )
+
 const selectedReference = { resultId: selectedResult.id, recordId: selected.id }
+
 const sources: EvidenceSnapshot[] = [selected, compared].map((record, index) => ({
   id: `review-bill-source-${index + 1}`,
   citationRef: `e${index + 1}`,
@@ -38,8 +43,10 @@ const sources: EvidenceSnapshot[] = [selected, compared].map((record, index) => 
   sourceUrl: record.sourceUrl,
   content: { state: "not-collected" }
 }))
+
 const before = `For [AB 2652](${recordMentionHref(selectedReference)}), the latest recorded action is "${[selected.billSummary?.latestAction?.date, selected.billSummary?.latestAction?.description].filter(Boolean).join(": ")}" [1](#citation-e1)`
 const after = `Its recorded status is ${selected.billSummary?.status}. [1](#citation-e1)`
+
 const retrieved: UIMessage["parts"] = [
   activityPart(search, "Complete").part,
   { ...activityPart(read, "Complete").part, toolCallId: "read-selected" },
@@ -48,10 +55,13 @@ const retrieved: UIMessage["parts"] = [
 
 function composedResponse(block?: Extract<PresentationBlock, { state: "ready" }>): UIMessage {
   const parts: UIMessage["parts"] = [...retrieved, { type: "text", text: before }]
+
   if (block) {
     parts.push({ type: "data-presentation", id: block.blockId, data: block })
   }
+
   parts.push({ type: "text", text: after })
+
   return { id: "composed-answer", role: "assistant", parts }
 }
 
@@ -61,6 +71,7 @@ const selectedCard: Extract<PresentationBlock, { state: "ready" }> = {
   records: [selected],
   spec: { root: "record", elements: { record: { type: "RecordCard", props: selectedReference, children: [] } } }
 }
+
 const billList: Extract<PresentationBlock, { state: "ready" }> = {
   state: "ready",
   blockId: "selected-bills",
@@ -97,7 +108,9 @@ const meta: Meta<typeof ConversationResponse> = {
     onEvidence: fn()
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const CompactReasoningSummaries: Story = {
@@ -124,12 +137,15 @@ export const CompactReasoningSummaries: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement)
     const trigger = canvas.getByRole("button", { name: "Research activity 3 steps" })
+
     if (trigger.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(trigger)
     }
+
     const activityLabel = canvasElement.querySelector(`.${responseStyles.activityLabel}`)
     invariant(activityLabel)
     const labelStyle = getComputedStyle(activityLabel)
+
     for (const note of canvas.getAllByRole("note", { name: "Reasoning summary" })) {
       const heading = note.querySelector(`.${responseStyles.activityHeading}`)
       const body = note.querySelector("p")
@@ -146,6 +162,7 @@ export const CompactReasoningSummaries: Story = {
 function BillVersionCitationExamples() {
   const [selection, setSelection] = useState<CitationSelection>()
   const trigger = useRef<HTMLElement | null>(null)
+
   return (
     <>
       <ConversationResponse
@@ -181,14 +198,18 @@ export const BillVersionCitations: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement)
     const disclosure = canvas.getByRole("button", { name: "Sources 4" })
+
     if (disclosure.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(disclosure)
     }
+
     const sources = within(canvas.getByRole("region", { name: "Sources" }))
     await expect(sources.getAllByRole("button", { name: /^Read source/ })).toHaveLength(4)
+
     const trigger = sources.getByRole("button", {
       name: "Read source 1: S 1 (119th Congress): Synthetic Data Access Act"
     })
+
     trigger.focus()
     await userEvent.keyboard("{Enter}")
     const body = within(canvasElement.ownerDocument.body)
@@ -207,6 +228,7 @@ export const BillVersionCitations: Story = {
 function MalformedCitationExamples() {
   const [selection, setSelection] = useState<CitationSelection>()
   const trigger = useRef<HTMLElement | null>(null)
+
   const fixtures = [
     ...malformedCitationFixtures,
     {
@@ -222,6 +244,7 @@ function MalformedCitationExamples() {
       } satisfies EvidenceSnapshot
     }
   ]
+
   return (
     <>
       {fixtures.map((fixture) => (
@@ -272,15 +295,19 @@ export const MalformedCitations: Story = {
 }
 
 export const CompleteCollapsed: Story = {}
+
 export const CompleteExpanded: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const trigger = within(canvasElement).getByRole("button", { name: /Research activity/ })
+
     if (trigger.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(trigger)
     }
+
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
   }
 }
+
 export const MixedOutcomes: Story = {
   args: {
     message: {
@@ -297,25 +324,31 @@ export const MixedOutcomes: Story = {
     await expect(canvas.getByRole("button", { name: "Read bill: Failed" })).toHaveAttribute("aria-expanded", "false")
   }
 }
+
 export const MixedOutcomesExpanded: Story = {
   args: MixedOutcomes.args,
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement)
     const activity = canvas.getByRole("button", { name: /Research activity/ })
+
     if (activity.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(activity)
     }
+
     await expect(activity).toHaveAccessibleName("Research activity 2 steps")
     const failure = canvas.getByRole("button", { name: /: Failed$/ })
+
     if (failure.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(failure)
     }
+
     await expect(failure).toHaveAttribute("aria-expanded", "true")
     await expect(canvas.getByLabelText("Search bills: Complete")).toBeVisible()
     await expect(canvas.getByText(/The data service is temporarily unavailable/)).toBeVisible()
     await expect(canvas.getByText("Failed")).toBeVisible()
   }
 }
+
 export const ActiveRequest: Story = {
   args: {
     isRunning: true,
@@ -326,34 +359,41 @@ export const ActiveRequest: Story = {
     }
   }
 }
+
 export const InterruptedRequest: Story = {
   args: {
     isIncomplete: true,
     message: { id: "interrupted", role: "assistant", parts: [activityPart(read, "Interrupted request").part] }
   }
 }
+
 export const DeniedRequest: Story = {
   args: { message: { id: "denied", role: "assistant", parts: [activityPart(read, "Denied").part] } },
   play: CompleteExpanded.play
 }
+
 export const FailedRequest: Story = {
   args: { message: { id: "failed", role: "assistant", parts: [activityPart(read, "Failed", "internal").part] } },
   play: async (context) => {
     await CompleteExpanded.play?.(context)
     const canvas = within(context.canvasElement)
     const failure = canvas.getByRole("button", { name: "Read bill: Failed" })
+
     if (failure.getAttribute("aria-expanded") !== "true") {
       await context.userEvent.click(failure)
     }
+
     await expect(
       canvas.getByText("This research operation failed. Reference: storybook-simulated-failure")
     ).toBeVisible()
     await expect(canvas.queryByText(/Try again/i)).not.toBeInTheDocument()
   }
 }
+
 export const NoTools: Story = {
   args: { message: { id: "no-tools", role: "assistant", parts: [] } }
 }
+
 export const NoMatches: Story = {
   args: { message: { id: "no-matches", role: "assistant", parts: [activityPart(empty, "Complete").part] } }
 }
@@ -365,9 +405,11 @@ export const InlineMention: Story = {
     await expect(canvas.getByRole("link", { name: "AB 2652" })).toHaveAttribute("href", selected.sourceUrl)
     await expect(canvas.queryByRole("region", { name: /^Bill:/ })).not.toBeInTheDocument()
     const disclosure = canvas.getByRole("button", { name: "Sources 1" })
+
     if (disclosure.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(disclosure)
     }
+
     await expect(
       within(canvas.getByRole("region", { name: "Sources" })).getAllByRole("button", { name: /^Read source/ })
     ).toHaveLength(1)

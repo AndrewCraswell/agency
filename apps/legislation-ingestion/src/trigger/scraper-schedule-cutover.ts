@@ -13,8 +13,13 @@ export function isLegacyAlaskaOrNorthCarolinaApiSchedule(schedule: RemoteSynchro
   if (schedule.externalId !== null && schedule.externalId !== undefined && legacyIdentities.has(schedule.externalId)) {
     return true
   }
+
   const deduplicationKey = schedule.deduplicationKey
-  if (deduplicationKey === null || deduplicationKey === undefined) return false
+
+  if (deduplicationKey === null || deduplicationKey === undefined) {
+    return false
+  }
+
   return [...legacyIdentities].some((identity) => deduplicationKey.endsWith(`:${identity}`))
 }
 

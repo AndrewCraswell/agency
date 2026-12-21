@@ -33,6 +33,7 @@ const products = [
     provider: "voyageai"
   }
 ] as const
+
 const servers = new Set<ReturnType<typeof createServer>>()
 const options = { apiBaseUrl: "https://api.example.test" }
 
@@ -51,6 +52,7 @@ function service(model: string | undefined, isReranked = false): ResearchSearchA
     truncated: false,
     warnings: []
   }
+
   return {
     searchAmendmentHits: async () => page,
     searchAmendments: async () => page,
@@ -67,14 +69,18 @@ async function start(handlers: readonly HttpApiHandler[]) {
         return
       }
     }
+
     response.writeHead(404).end()
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected TCP address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -102,15 +108,18 @@ describe.each(products)("$product model metadata boundaries", ({ product, path, 
       const api = service(mode === "lexical" ? undefined : model)
       const models = mode === "lexical" ? [] : [{ model, dimensions, provider, purpose: "embedding" }]
       const baseUrl = await start(handlers(api))
+
       for (const endpoint of [path, "all"]) {
         const response = await post(baseUrl, endpoint, {
           mode,
           query: "housing",
           recordTypes: endpoint === "all" ? [product] : undefined
         })
+
         expect(response.status).toBe(200)
         await expect(response.json()).resolves.toMatchObject({ meta: { isReranked: false, models } })
       }
+
       await expect(
         createCanonicalResearchEvidenceRetriever(api, options.apiBaseUrl).retrieve({
           answerFormat: "concise",
@@ -128,15 +137,18 @@ describe.each(products)("$product model metadata boundaries", ({ product, path, 
   ])("rejects incomplete or disallowed execution across all adapters: %j", async (execution) => {
     const api = service(execution.model, execution.isReranked)
     const baseUrl = await start(handlers(api))
+
     for (const endpoint of [path, "all"]) {
       const response = await post(baseUrl, endpoint, {
         mode: "semantic",
         query: "housing",
         recordTypes: endpoint === "all" ? [product] : undefined
       })
+
       expect(response.status).toBe(422)
       await expect(response.json()).resolves.toMatchObject({ error: { category: "unprocessable" } })
     }
+
     await expect(
       createCanonicalResearchEvidenceRetriever(api, options.apiBaseUrl).retrieve({
         answerFormat: "concise",
@@ -168,6 +180,7 @@ it("rejects contradictory expanded metadata at the universal merger boundary", a
       })
     })
   ])
+
   const response = await post(baseUrl, "all", { mode: "semantic", query: "housing", recordTypes: ["bill"] })
   expect(response.status).toBe(422)
   await expect(response.json()).resolves.toMatchObject({ error: { category: "unprocessable" } })
@@ -176,11 +189,13 @@ it("rejects contradictory expanded metadata at the universal merger boundary", a
 it.each(["dimensions", "provider"] as const)("rejects missing %s at the universal merger boundary", async (field) => {
   const model = { dimensions: 1024, model: "voyageai/voyage-4", provider: "voyageai", purpose: "embedding" } as const
   Reflect.deleteProperty(model, field)
+
   const baseUrl = await start([
     createUniversalSearchApiHandler({
       search: async () => ({ items: [], models: [model], truncated: false })
     })
   ])
+
   const response = await post(baseUrl, "all", { mode: "semantic", query: "housing", recordTypes: ["bill"] })
   expect(response.status).toBe(422)
   await expect(response.json()).resolves.toMatchObject({ error: { category: "unprocessable" } })

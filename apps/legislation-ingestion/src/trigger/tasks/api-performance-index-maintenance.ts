@@ -62,9 +62,11 @@ export const apiPerformanceIndexMaintenance = task({
       await client.query("set max_parallel_maintenance_workers = 2")
 
       const invalidIndexes = await client.query<{ index_name: string }>(INVALID_API_PERFORMANCE_INDEX_QUERY)
+
       const statements = apiPerformanceIndexMaintenanceStatements(
         invalidIndexes.rows.map(({ index_name }) => index_name)
       )
+
       for (const statement of statements) {
         await client.query(statement)
       }
@@ -90,6 +92,7 @@ export const apiPerformanceIndexMaintenance = task({
 
 export function apiPerformanceIndexMaintenanceStatements(invalidIndexNames: readonly string[]): string[] {
   const invalid = new Set(invalidIndexNames)
+
   return API_PERFORMANCE_INDEXES.flatMap(({ create, name }) => [
     ...(invalid.has(name) ? [`drop index concurrently if exists legislation.${name}`] : []),
     create

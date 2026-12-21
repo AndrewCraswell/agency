@@ -78,6 +78,7 @@ describe("createMcpHttpQueryAdapter", () => {
     const versionId = "00000000-0000-4000-8000-000000000001"
     const editionId = "00000000-0000-4000-8000-000000000002"
     const passageId = "a".repeat(64)
+
     const passage = {
       id: passageId,
       generationId: "b".repeat(64),
@@ -108,18 +109,22 @@ describe("createMcpHttpQueryAdapter", () => {
       },
       textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
     }
+
     const fetch = vi.fn<FetchLike>(async (request, init) => {
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer legal-api-token")
+
       return new URL(String(request)).pathname.includes("/versions/")
         ? pageResponse([passage])
         : resourceResponse(passage)
     })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "general-token",
       legalText: { allowedOrganizationIds: ["org"], getApiAccessToken: () => "legal-api-token" }
     })
+
     await runWithRequestContext({ correlationId, identity: { organizationId: "org", userId: "user" } }, async () => {
       expect(await adapter.listLegalPassages?.({ versionId, editionId })).toMatchObject({ data: [passage] })
       expect(await adapter.getLegalPassage?.({ passageId, editionId })).toMatchObject({ data: passage })
@@ -131,6 +136,7 @@ describe("createMcpHttpQueryAdapter", () => {
     const provisionId = "00000000-0000-4000-8000-000000000001"
     const versionId = "00000000-0000-4000-8000-000000000002"
     const codeId = "00000000-0000-4000-8000-000000000003"
+
     const fetch = vi.fn<FetchLike>(async () =>
       resourceResponse({
         id: provisionId,
@@ -152,16 +158,19 @@ describe("createMcpHttpQueryAdapter", () => {
         previewTruncated: false
       })
     )
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "general-token",
       legalText: { allowedOrganizationIds: ["org"], getApiAccessToken: () => "legal-api-token" }
     })
+
     const result = await runWithRequestContext(
       { correlationId, identity: { organizationId: "org", userId: "user" } },
       () => adapter.getLegalProvision?.({ provisionId, versionId })
     )
+
     expect(result).toMatchObject({ data: { id: provisionId, selectedVersion: { id: versionId } } })
     const [url, init] = fetch.mock.calls[0] ?? []
     expect(String(url)).toBe(`https://api.example.test/api/legal/provisions/${provisionId}?versionId=${versionId}`)
@@ -172,21 +181,26 @@ describe("createMcpHttpQueryAdapter", () => {
     const fetch = vi.fn<FetchLike>(async () =>
       resourceResponse({ rows: [{ total: 12 }], receipt: { queryHash: "analytics-query" } })
     )
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token"
     })
+
     const tool = createLegislationResearchTools(
       adapter,
       createLogger({ service: "analytics-test", level: "error" })
     ).find((tool) => tool.name === "analyze_legislation")
+
     expect(tool).toBeDefined()
+
     const result = await runWithRequestContext(
       { correlationId },
       async () =>
         await tool?.execute({ dataset: "bills", metrics: [{ name: "total", operation: "countDistinct", field: "id" }] })
     )
+
     expect(result).toHaveProperty("structuredContent.data.rows.0.total", 12)
     expect(fetch).toHaveBeenCalledOnce()
     const [url, init] = fetch.mock.calls[0] ?? []
@@ -199,17 +213,22 @@ describe("createMcpHttpQueryAdapter", () => {
   it("gathers all 430 positions through the typed HTTP client and preserves published counts", async () => {
     const positions = votePositions()
     const detail = voteDetail()
+
     const fetch = vi.fn<FetchLike>(async (input) => {
       const url = new URL(String(input))
+
       if (!url.pathname.endsWith("/positions")) {
         return resourceResponse(detail)
       }
+
       expect(url.pathname).toBe("/api/votes/vote%3A1/positions")
       expect(url.searchParams.get("limit")).toBe("100")
       const offset = Number(url.searchParams.get("cursor")?.split(":")[1])
       const end = Math.min(offset + 100, positions.length)
+
       return pageResponse(positions.slice(offset, end), end < positions.length ? `positions:${end}` : null, 100)
     })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
@@ -231,6 +250,7 @@ describe("createMcpHttpQueryAdapter", () => {
       "positions:325",
       "positions:425"
     ])
+
     for (const [, init] of fetch.mock.calls) {
       expect(init?.method).toBe("GET")
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer api-token")
@@ -241,6 +261,7 @@ describe("createMcpHttpQueryAdapter", () => {
   it("expands each bill vote by its own ID and child cursor without consuming the outer continuation", async () => {
     const first = votePositions("vote:1", 26)
     const second = votePositions("vote:2", 26)
+
     const fetch = vi
       .fn<FetchLike>()
       .mockResolvedValueOnce(
@@ -248,6 +269,7 @@ describe("createMcpHttpQueryAdapter", () => {
       )
       .mockResolvedValueOnce(pageResponse(first.slice(25), null, 100))
       .mockResolvedValueOnce(pageResponse(second.slice(25), null, 100))
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
@@ -308,6 +330,7 @@ describe("createMcpHttpQueryAdapter", () => {
       .fn<FetchLike>()
       .mockResolvedValueOnce(resourceResponse(voteDetail()))
       .mockImplementationOnce(async () => continuation())
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
@@ -337,11 +360,13 @@ describe("createMcpHttpQueryAdapter", () => {
           400
         )
       )
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token"
     })
+
     await expect(
       runWithRequestContext({ correlationId }, () => adapter.getVote({ id: "vote:1" }))
     ).rejects.toMatchObject({ category: "invalid_request", details: { retryable: false, status: 400 } })
@@ -349,19 +374,23 @@ describe("createMcpHttpQueryAdapter", () => {
 
   it("cancels position continuation when the MCP request is cancelled", async () => {
     const controller = new AbortController()
+
     const fetch = vi
       .fn<FetchLike>()
       .mockResolvedValueOnce(resourceResponse(voteDetail()))
       .mockImplementationOnce(async (_input, init) => {
         controller.abort()
         init?.signal?.throwIfAborted()
+
         return pageResponse()
       })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token"
     })
+
     await expect(
       runWithRequestContext({ correlationId }, () =>
         requestSignals.run(controller.signal, () => adapter.getVote({ id: "vote:1" }))
@@ -375,18 +404,25 @@ describe("createMcpHttpQueryAdapter", () => {
       .mockResolvedValueOnce(resourceResponse(voteDetail()))
       .mockImplementationOnce(async (_input, init) => {
         const signal = init?.signal
-        if (!signal) throw new Error("Expected the API request signal")
+
+        if (!signal) {
+          throw new Error("Expected the API request signal")
+        }
+
         signal.throwIfAborted()
+
         return new Promise<Response>((_resolve, reject) => {
           signal.addEventListener("abort", () => reject(signal.reason), { once: true })
         })
       })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token",
       timeoutMs: 10
     })
+
     await expect(
       runWithRequestContext({ correlationId }, () => adapter.getVote({ id: "vote:1" }))
     ).rejects.toMatchObject({ category: "dependency_unavailable", details: { retryable: true } })
@@ -404,69 +440,101 @@ describe("createMcpHttpQueryAdapter", () => {
         { url: `https://publisher.example.test/${"source-record/".repeat(50)}${position.id}`, isOfficial: true }
       ]
     }))
+
     const detail = voteDetail("vote:1", positions)
+
     const fetch = vi.fn<FetchLike>(async (input) => {
       const url = new URL(String(input))
+
       if (url.pathname.endsWith("/positions")) {
         const offset = Number(url.searchParams.get("cursor")?.split(":")[1])
         const end = Math.min(offset + 100, positions.length)
+
         return pageResponse(positions.slice(offset, end), end < positions.length ? `positions:${end}` : null, 100)
       }
+
       expect(url.searchParams.has("cursor")).toBe(false)
-      if (url.pathname.startsWith("/api/bills/")) return pageResponse([detail])
+
+      if (url.pathname.startsWith("/api/bills/")) {
+        return pageResponse([detail])
+      }
+
       return resourceResponse(detail)
     })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token"
     })
+
     const logger = createLogger({ level: "error", service: "mcp-vote-test", write: () => undefined })
     const tool = createLegislationResearchTools(adapter, logger).find((definition) => definition.name === name)
-    if (!tool) throw new Error(`Missing tool ${name}`)
+
+    if (!tool) {
+      throw new Error(`Missing tool ${name}`)
+    }
+
     const collected: unknown[] = []
     const cursors = new Set<string>()
     let cursor: string | undefined
     let pageCount = 0
+
     do {
       const result = await runWithRequestContext({ correlationId }, () => tool.execute({ ...input, cursor }))
       expect("isError" in result && result.isError).toBe(false)
-      if (!("structuredContent" in result)) throw new Error("Expected vote result data")
+
+      if (!("structuredContent" in result)) {
+        throw new Error("Expected vote result data")
+      }
+
       expect(Buffer.byteLength(JSON.stringify(result.structuredContent), "utf8")).toBeLessThanOrEqual(180_000)
       const data = result.structuredContent.data
       let records: unknown[] = [data]
-      if (name !== "get_vote") records = z.object({ items: z.array(z.unknown()) }).parse(data).items
+
+      if (name !== "get_vote") {
+        records = z.object({ items: z.array(z.unknown()) }).parse(data).items
+      }
+
       for (const record of records) {
         const value = name === "get_votes" ? z.object({ data: z.unknown() }).parse(record).data : record
         const parsed = z.object({ counts: z.unknown(), positions: z.array(z.unknown()) }).parse(value)
         expect(parsed.counts).toEqual(detail.counts)
         collected.push(...parsed.positions)
       }
+
       const page = z.object({ nextCursor: z.string().nullish(), truncated: z.boolean().optional() }).parse(data)
       cursor = page.nextCursor ?? undefined
       expect(page.truncated).toBe(cursor !== undefined)
+
       if (cursor !== undefined) {
         expect(cursors.has(cursor)).toBe(false)
         cursors.add(cursor)
       }
+
       pageCount++
       expect(pageCount).toBeLessThan(10)
     } while (cursor !== undefined)
+
     expect(pageCount).toBeGreaterThan(1)
     expect(collected).toEqual(positions)
   })
 
   it("cancels the outbound API request when the MCP request is cancelled", async () => {
     const signal = AbortSignal.abort()
+
     const fetch = vi.fn<FetchLike>(async (_input, init) => {
       init?.signal?.throwIfAborted()
+
       return resourceResponse({})
     })
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://api.example.test",
       fetch,
       getApiAccessToken: () => "api-token"
     })
+
     await expect(requestSignals.run(signal, () => adapter.getBill({ id: "bill:us:119:hr:1" }))).rejects.toMatchObject({
       category: "dependency_unavailable"
     })
@@ -474,6 +542,7 @@ describe("createMcpHttpQueryAdapter", () => {
   it("uses the API M2M credential and keeps the MCP bearer token out of API requests", async () => {
     const fetch = vi.fn<FetchLike>().mockResolvedValue(resourceResponse({ id: "bill:ca:2025:ab:1" }))
     const getApiAccessToken = vi.fn<() => Promise<string>>(async () => "api-m2m-token")
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
@@ -499,6 +568,7 @@ describe("createMcpHttpQueryAdapter", () => {
       .fn<FetchLike>()
       .mockResolvedValueOnce(searchResponse([{ id: "bill:ca:2025:ab:1" }]))
       .mockResolvedValueOnce(pageResponse([{ id: "timeline:1" }]))
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
@@ -534,6 +604,7 @@ describe("createMcpHttpQueryAdapter", () => {
 
   it("converts singular MCP amendment filters to public API search arrays", async () => {
     const fetch = vi.fn<FetchLike>().mockResolvedValue(searchResponse())
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
@@ -567,6 +638,7 @@ describe("createMcpHttpQueryAdapter", () => {
 
   it("maps MCP bill-text filter names onto the public passage-search schema", async () => {
     const fetch = vi.fn<FetchLike>().mockResolvedValue(searchResponse())
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
@@ -801,9 +873,11 @@ describe("createMcpHttpQueryAdapter", () => {
     ]
   ])("maps %s to its documented HTTP operation", async (_name, response, invoke, path, method, parameters, body) => {
     const fetch = vi.fn<FetchLike>().mockResolvedValue(response)
+
     if (_name === "get_supporting_material") {
       fetch.mockReset().mockResolvedValueOnce(response).mockResolvedValueOnce(pageResponse())
     }
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
@@ -826,15 +900,18 @@ describe("createMcpHttpQueryAdapter", () => {
         .fn<FetchLike>()
         .mockResolvedValueOnce(resourceResponse({ id: "material:1", linksTruncated }))
         .mockResolvedValueOnce(pageResponse())
+
       const adapter = createMcpHttpQueryAdapter({
         apiBaseUrl: "https://legislation.example.test",
         fetch,
         getApiAccessToken: () => "api-m2m-token"
       })
+
       const result = await runWithRequestContext(
         { correlationId },
         async () => await adapter.getSupportingMaterial({ id: "material:1", cursor: "next-sections", limit: 2 })
       )
+
       const target = new URL(String(fetch.mock.calls[1]?.[0]))
       expect(target.pathname).toBe("/api/supporting-materials/material%3A1/sections")
       expect(Object.fromEntries(target.searchParams)).toEqual({ cursor: "next-sections", limit: "2" })
@@ -850,6 +927,7 @@ describe("createMcpHttpQueryAdapter", () => {
   it("advertises and forwards material-link collection selection through the shared API contract", async () => {
     const input = { collection: "material-links", recordId: "material:us:report", limit: 10 }
     const page = { collection: input.collection, recordId: input.recordId, items: [], truncated: false }
+
     const fetch = vi
       .fn<FetchLike>()
       .mockResolvedValueOnce(
@@ -861,26 +939,32 @@ describe("createMcpHttpQueryAdapter", () => {
         })
       )
       .mockResolvedValueOnce(resourceResponse(page))
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,
       getApiAccessToken: () => "api-m2m-token"
     })
+
     const tool = createLegislationResearchTools(
       adapter,
       createLogger({ level: "error", service: "mcp-material-links-test", write: () => undefined })
     ).find((definition) => definition.name === "read_record_collection")
+
     expect(tool).toBeDefined()
     const first = await runWithRequestContext({ correlationId }, async () => await tool?.execute(input))
     expect(first).not.toMatchObject({ isError: true })
+
     const cursor = z
       .object({ structuredContent: z.object({ data: z.object({ nextCursor: z.string() }) }) })
       .parse(first).structuredContent.data.nextCursor
+
     expect(cursor).not.toBe("links-cursor")
     const result = await runWithRequestContext({ correlationId }, async () => await tool?.execute({ ...input, cursor }))
     expect(result).not.toMatchObject({ isError: true })
     expect(result).toMatchObject({ structuredContent: { data: page } })
     expect(fetch).toHaveBeenCalledTimes(2)
+
     for (const [index, expected] of [input, { ...input, cursor: "links-cursor" }].entries()) {
       const [url, init] = fetch.mock.calls[index] ?? []
       expect(new URL(String(url)).pathname).toBe("/api/records/collection")
@@ -904,6 +988,7 @@ describe("createMcpHttpQueryAdapter", () => {
         404
       )
     )
+
     const adapter = createMcpHttpQueryAdapter({
       apiBaseUrl: "https://legislation.example.test",
       fetch,

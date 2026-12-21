@@ -6,9 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const execFileAsync = promisify(execFile)
 const fixtureName = `runner-fixture-${process.pid}`
 const fixturePath = new URL(`../tools/${fixtureName}.mjs`, import.meta.url)
+
 beforeAll(async () => {
   await writeFile(fixturePath, "process.stdout.write(JSON.stringify(process.argv.slice(2)))\n")
 })
+
 afterAll(async () => {
   await rm(fixturePath, { force: true })
 })

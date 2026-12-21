@@ -23,6 +23,7 @@ export function outgoingRelationProvenance(
 ): RelationProvenance {
   const sourceUrl = input.sourceUrl
   const sourceProvider = input.sourceProvider?.trim()
+
   const provenanceComplete =
     sourceUrl !== undefined &&
     isHttpsUrl(sourceUrl) &&
@@ -31,6 +32,7 @@ export function outgoingRelationProvenance(
     input.sourceRetrievedAt instanceof Date &&
     !Number.isNaN(input.sourceRetrievedAt.valueOf()) &&
     input.sourceIsOfficial !== undefined
+
   return {
     canonicalFactsComplete:
       provenanceComplete && input.sourceUpdatedAt instanceof Date && !Number.isNaN(input.sourceUpdatedAt.valueOf()),
@@ -47,6 +49,7 @@ export function outgoingRelationProvenance(
 function isHttpsUrl(value: string): boolean {
   try {
     const url = new URL(value)
+
     return url.protocol === "https:" && url.hostname.length > 0
   } catch {
     return false

@@ -13,7 +13,9 @@ import { LegislationQueryService } from "./query-service"
 
 const pool = new pg.Pool({ connectionString: "postgresql://comparison-test.invalid/legislation" })
 const database = drizzle(pool, { schema })
+
 afterAll(() => pool.end())
+
 afterEach(() => vi.restoreAllMocks())
 
 function document(id: string, contentHash = "a".repeat(64)): CanonicalDocumentRead {
@@ -53,6 +55,7 @@ describe("full-document comparison", () => {
   it("preserves both pinned HR2513 texts, including preambles and both referenced Chapter 53 provisions", () => {
     const [left, right] = fixture.documents
     invariant(left && right)
+
     const source = {
       left: {
         document: {
@@ -73,6 +76,7 @@ describe("full-document comparison", () => {
         text: right.text
       }
     }
+
     const input = {
       billId: fixture.billId,
       leftDocumentId: left.id,
@@ -80,9 +84,11 @@ describe("full-document comparison", () => {
       includeUnchanged: true,
       limit: 5
     }
+
     const hunks: DiffHunk[] = []
     let cursor: string | null = null
     let comparisonId: string | undefined
+
     do {
       const page = createDocumentComparisonPage(source, parseDocumentComparisonRequest({ ...input, cursor }))
       comparisonId ??= page.id
@@ -93,6 +99,7 @@ describe("full-document comparison", () => {
       hunks.push(...page.hunks)
       cursor = page.nextCursor
     } while (cursor)
+
     expect(hunks.map((hunk) => hunk.leftText ?? "").join("")).toBe(left.text)
     expect(hunks.map((hunk) => hunk.rightText ?? "").join("")).toBe(right.text)
     expect(hunks.map((hunk) => hunk.ordinal)).toEqual(hunks.map((_, index) => index))
@@ -112,6 +119,7 @@ describe("full-document comparison", () => {
           hunk.rightText?.includes("Whistleblower incentives")
       )
     ).toBe(false)
+
     for (const hunk of hunks) {
       for (const operation of hunk.operations) {
         expect(
@@ -173,11 +181,13 @@ describe("full-document comparison", () => {
     const source = read()
     const reader = vi.spyOn(documentReads, "readDocumentDiff").mockResolvedValue(source)
     const expected = createDocumentComparisonPage(source, parseDocumentComparisonRequest(selection))
+
     const actual = await new LegislationQueryService(database).compareBillVersions({
       billId: fixture.billId,
       documentIds: ["left", "right"],
       limit: 1
     })
+
     expect(actual).toEqual(expected)
     expect(reader).toHaveBeenCalledExactlyOnceWith(database, expect.objectContaining(selection))
     expect(actual.leftTextHash).toBe(createHash("sha256").update(source.left.text).digest("hex"))

@@ -43,13 +43,16 @@ async function run(options: {
 }) {
   const manifestPath = resolve(options.manifest)
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
+
   const request = {
     manifest,
     sourceId: z.enum(["ecfr", "govinfo-fr", "govinfo-cfr"]).parse(options.source),
     afterUnitKey: options.after ?? null,
     limit: z.coerce.number().int().parse(options.limit)
   }
+
   const plan = planHistoricalManifestPage(request)
+
   const preview = {
     contract: "historical-regulatory-manifest-registration" as const,
     status: "planned" as const,
@@ -65,15 +68,19 @@ async function run(options: {
     exhausted: plan.exhausted,
     recurringIngestionEnabled: false
   }
+
   const output = resolve(options.output)
   await mkdir(dirname(output), { recursive: true })
   const receiptFile = await open(output, "wx")
+
   try {
     if (options.apply !== true) {
       await writeReceipt(receiptFile, preview)
       process.stdout.write(`${output}\n`)
+
       return
     }
+
     invariant(options.plan === preview.pageId, "historical_manifest_registration_plan_changed")
     invariant(
       process.env.REGULATORY_ENVIRONMENT?.trim() === preview.environment,
@@ -88,6 +95,7 @@ async function run(options: {
       "historical_manifest_registration_requires_canonical_database"
     )
     const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000, statement_timeout: 30_000 })
+
     try {
       const result = await registerHistoricalManifestPage(pool, request)
       await writeReceipt(receiptFile, { ...preview, status: "registered", result })
@@ -101,6 +109,7 @@ async function run(options: {
     } finally {
       await pool.end()
     }
+
     process.stdout.write(`${output}\n`)
   } finally {
     await receiptFile.close()
@@ -117,6 +126,8 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error
+    }
   }
 }

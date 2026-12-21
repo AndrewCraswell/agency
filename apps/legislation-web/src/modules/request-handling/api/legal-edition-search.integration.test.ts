@@ -14,6 +14,7 @@ import { createLegalEditionSearch } from "./legal-edition-search"
 
 const sourceUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
 const targetUrl = process.env.REGULATORY_SEARCH_DESTRUCTIVE_TEST_DATABASE_URL
+
 for (const [value, database] of [
   [sourceUrl, "/regulations_destructive_test"],
   [targetUrl, "/legislation_passage_search_destructive_test"]
@@ -39,6 +40,7 @@ const publisherUrl = "https://www.ecfr.gov/api/versioner/v1/full/2026-09-11/titl
 const retrievedAt = "2026-09-15T00:00:00.000000Z"
 const publishedAt = "2026-09-15T01:00:00.000000Z"
 const identity = { userId: "reader-user", organizationId: "reader-org" }
+
 const fixtures = [0, 1].map((ordinal) => {
   const provisionId = `00000000-0000-4000-8000-${String(10 + ordinal).padStart(12, "0")}`
   const versionId = `00000000-0000-4000-8000-${String(20 + ordinal).padStart(12, "0")}`
@@ -49,6 +51,7 @@ const fixtures = [0, 1].map((ordinal) => {
   const nativeId = `cfr:1:section:1.${ordinal + 1}`
   const context = ["jurisdiction:us", codeName, nativeId, heading].join("\n")
   const inputText = `${context}\n${body}`
+
   const data = {
     id: passageId,
     versionId,
@@ -63,6 +66,7 @@ const fixtures = [0, 1].map((ordinal) => {
     inputHash: digest(inputText),
     rowContinuation: null
   }
+
   const metadata = {
     id: generationId,
     provision_version_id: versionId,
@@ -75,15 +79,18 @@ const fixtures = [0, 1].map((ordinal) => {
     passage_count: 1,
     eligibility: "eligible"
   }
+
   return { ordinal, provisionId, versionId, generationId, passageId, body, heading, nativeId, context, data, metadata }
 })
 
 const suite = sourceUrl === undefined || targetUrl === undefined ? describe.skip : describe
+
 suite.sequential("legal edition reader on real PostgreSQL", () => {
   const source = new pg.Pool({ connectionString: sourceUrl, max: 2, connectionTimeoutMillis: 10_000 })
   const target = new pg.Pool({ connectionString: targetUrl, max: 2, connectionTimeoutMillis: 10_000 })
   const search = createLegalEditionSearch(source, target, [identity.organizationId])
   const coverage = createLegalCoverageReader(source, target, [identity.organizationId])
+
   function read(input: { cursor?: string; query?: string; limit?: number } = {}, userId = identity.userId) {
     return runWithRequestContext({ correlationId: "reader-integration", identity: { ...identity, userId } }, () =>
       search({ editionIds: [editionId], query: "ethical", ...input })
@@ -109,6 +116,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
     })
     await source.query(`INSERT INTO legislation.jurisdictions(id,name,classification,country_code)
       VALUES('jurisdiction:us','United States','country','US') ON CONFLICT DO NOTHING`)
+
     if (!(await target.query("SELECT to_regclass('legislation.legal_search_generations') AS name")).rows[0].name) {
       await target.query(
         await readFile(new URL(import.meta.resolve("@repo/legislation-core/infra/passage-search/legal.sql")), "utf8")
@@ -168,6 +176,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
       (scope_kind,scope_id,preparation_id,inventory_hash,generation_count,passage_count) VALUES('edition',$1,$2,$3,2,2)`,
       [editionId, preparationId, inventoryHash]
     )
+
     for (const fixture of fixtures) {
       await source.query(
         "INSERT INTO legislation.legal_provisions(id,code_id,identity_key,identity_basis) VALUES($1,$2,$3,'citation')",
@@ -205,6 +214,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
           fixture.metadata.manifest_hash
         ]
       )
+
       const passageValues = [
         fixture.passageId,
         fixture.generationId,
@@ -212,6 +222,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
         fixture.data.inputText,
         JSON.stringify(fixture.data)
       ]
+
       await source.query(
         "INSERT INTO legislation.legal_passages(id,generation_id,ordinal,body,input_text,data) VALUES($1,$2,0,$3,$4,$5::jsonb)",
         passageValues
@@ -233,6 +244,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
         "INSERT INTO legislation.legal_search_memberships(scope_kind,scope_id,generation_id) VALUES('edition',$1,$2)",
         [editionId, fixture.generationId]
       )
+
       const revision = z.coerce
         .bigint()
         .parse(
@@ -242,6 +254,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
             ])
           ).rows[0].revision
         )
+
       await target.query(
         `INSERT INTO legislation.legal_search_scope_revisions(scope_kind,scope_id,generation_id,source_revision,target_revision)
         SELECT 'edition',$1,generation_id,$3,revision FROM legislation.legal_copy_revisions WHERE generation_id=$2`,
@@ -258,6 +271,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
     const page = await runWithRequestContext({ correlationId: "coverage-integration", identity }, () =>
       coverage({ codeId, corpus: "regulation", sourceId: "ecfr" })
     )
+
     expect(page.items).toHaveLength(1)
     expect(page.items[0]).toMatchObject({
       id: editionId,
@@ -274,6 +288,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
     const result = await read()
     expect(result).toMatchObject({ selectedEditions: [editionId], mode: "lexical", nextCursor: null, truncated: false })
     expect(result.hits).toHaveLength(2)
+
     for (const fixture of fixtures) {
       expect(result.hits.find((hit) => hit.versionId === fixture.versionId)).toEqual({
         passageId: fixture.passageId,
@@ -309,6 +324,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
     invariant(first.nextCursor, "missing_reader_cursor")
     const snapshots = await target.query("SELECT candidates,candidate_hash FROM legislation.legal_search_results")
     expect(snapshots.rows).toHaveLength(1)
+
     const snapshot = z
       .object({
         candidates: z.array(
@@ -323,6 +339,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
         candidate_hash: z.string()
       })
       .parse(snapshots.rows[0])
+
     expect(snapshot.candidate_hash).toBe(digest(JSON.stringify(snapshot.candidates)))
     const continuation = { limit: 1, cursor: first.nextCursor }
     const second = await read(continuation)
@@ -365,6 +382,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
     async (change) => {
       const first = await read({ limit: 1 })
       invariant(first.nextCursor, "missing_reader_cursor")
+
       if (change === "context") {
         await source.query("UPDATE legislation.legal_codes SET name=name||' changed context' WHERE id=$1", [codeId])
       } else if (change === "membership") {
@@ -387,6 +405,7 @@ suite.sequential("legal edition reader on real PostgreSQL", () => {
       } else {
         await target.query("UPDATE legislation.legal_search_generations SET metadata=metadata")
       }
+
       await expect(read({ limit: 1, cursor: first.nextCursor })).rejects.toMatchObject({
         category: "dependency_unavailable"
       })

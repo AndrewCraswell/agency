@@ -12,6 +12,7 @@ import { persistedSourceProjectionContext } from "./persisted-source-projection"
 /** Projects a persisted membership and both required embedded records fail-closed. */
 export function projectOrganizationMembershipRead(read: OrganizationMembershipRead, apiBaseUrl: string) {
   const context = persistedSourceProjectionContext([read.membership], apiBaseUrl, "membership")
+
   return projectMembership(
     {
       detectedEndDate: read.membership.detectedEndDate,
@@ -35,6 +36,7 @@ export function projectOrganizationMembershipRead(read: OrganizationMembershipRe
 
 function projectPerson(read: OrganizationMembershipRead["person"], apiBaseUrl: string): PersonSummary {
   const context = persistedSourceProjectionContext([read], apiBaseUrl, "person")
+
   return projectPersonSummary(
     {
       familyName: read.familyName,
@@ -56,6 +58,7 @@ function projectOrganization(
   apiBaseUrl: string
 ): OrganizationSummary {
   const context = persistedSourceProjectionContext([read], apiBaseUrl, "organization")
+
   return projectOrganizationSummary(
     {
       chamber: canonicalChamber(read.chamber),
@@ -103,6 +106,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -110,6 +114,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

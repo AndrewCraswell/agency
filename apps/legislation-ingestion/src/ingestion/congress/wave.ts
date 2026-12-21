@@ -48,11 +48,13 @@ export async function runCongressWave(
 
   while (pending.length > 0) {
     const now = dependencies.now?.() ?? new Date()
+
     if (now.getTime() >= windowStart.getTime() + HOUR) {
       windowStart = now
       remaining = CONGRESS_WAVE_ATTEMPT_BUDGET
       windows += 1
     }
+
     if (remaining === 0) {
       await dependencies.waitUntil(new Date(windowStart.getTime() + HOUR))
       continue
@@ -65,26 +67,33 @@ export async function runCongressWave(
     // provider and worker slots idle before later Congresses are submitted.
     const batch = pending.splice(0, Math.min(pending.length, remaining))
     const assignments = allocateCongressRequestBudget(remaining, batch.length)
+
     const outcomes = await Promise.all(
       batch.map(async (scope, index) => {
         const assignment = assignments[index]
+
         if (assignment === undefined) {
           throw new Error("Congress wave allocation is missing a child assignment")
         }
+
         return await dependencies.executeChild({ assignment, scope })
       })
     )
+
     const used = outcomes.reduce((total, outcome) => total + outcome.attempts, 0)
+
     if (
       used > remaining ||
       outcomes.some((outcome) => outcome.attempts < 0 || !Number.isSafeInteger(outcome.attempts))
     ) {
       throw new Error("Congress wave child reported an invalid request count")
     }
+
     attempts += used
     remaining -= used
 
     const retryAt = latestRetryAt(outcomes)
+
     for (const outcome of outcomes) {
       if (outcome.status === "complete") {
         completed.add(outcome.scope)
@@ -92,6 +101,7 @@ export async function runCongressWave(
         pending.push(outcome.scope)
       }
     }
+
     // A 429 is global to the API key. Never redistribute a returned slice
     // until the provider's cooldown has elapsed.
     if (retryAt !== undefined) {
@@ -111,13 +121,16 @@ export function congressHistoryWaveScopes(startCongress: number, endCongress: nu
   ) {
     throw new Error("Congress history wave requires a valid inclusive Congress range")
   }
+
   const domains = ["amendments", "events", "house-votes", "committee-reports"] as const
   const scopes = [`congress:entities-range:${startCongress}-${endCongress}`]
+
   for (let congress = startCongress; congress <= endCongress; congress += 1) {
     for (const domain of domains) {
       scopes.push(`congress:${domain}:${congress}`)
     }
   }
+
   return scopes
 }
 
@@ -125,6 +138,7 @@ export function congressRecurringWaveScopes(currentCongress: number): string[] {
   if (!Number.isSafeInteger(currentCongress) || currentCongress < 1) {
     throw new Error("Congress recurring wave requires a positive Congress")
   }
+
   return [
     "congress:bills:current",
     `congress:amendments:${currentCongress}`,
@@ -140,6 +154,7 @@ function latestRetryAt(outcomes: readonly CongressWaveChildResult[]): Date | und
     if (outcome.retryAt === undefined || (latest !== undefined && outcome.retryAt <= latest)) {
       return latest
     }
+
     return outcome.retryAt
   }, undefined)
 }

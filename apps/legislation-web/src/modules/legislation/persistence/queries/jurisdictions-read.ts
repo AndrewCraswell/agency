@@ -83,6 +83,7 @@ export async function listJurisdictions(
   const items = rows.slice(0, limit)
   const truncated = rows.length > limit
   const last = items.at(-1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeCursor(last, scope) : undefined,
@@ -97,6 +98,7 @@ function eqAnyClassification(values: readonly JurisdictionClassification[]): SQL
   if (values.length === 0) {
     throw new LegislationError("invalid_request", "classification must contain at least one value")
   }
+
   return values.length === 1
     ? eq(jurisdictions.classification, values[0]!)
     : inArray(jurisdictions.classification, values)
@@ -107,6 +109,7 @@ function cursorScope(input: JurisdictionListInput): JurisdictionCursorScope {
     input.classification === undefined
       ? null
       : [...new Set(input.classification)].sort((left, right) => left.localeCompare(right))
+
   return {
     classification,
     isActive: input.isActive ?? null,
@@ -118,6 +121,7 @@ function cursorPredicate(cursor: JurisdictionCursor | undefined): SQL | undefine
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     gt(jurisdictions.name, cursor.name),
     and(eq(jurisdictions.name, cursor.name), gt(jurisdictions.id, cursor.id))
@@ -140,19 +144,24 @@ function decodeCursor(value: string | undefined, scope: JurisdictionCursorScope)
   if (value === undefined) {
     return undefined
   }
+
   if (value.length > 4_096) {
     throw invalidCursor()
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (!isCursor(parsed) || !sameScope(parsed.scope, scope)) {
       throw invalidCursor()
     }
+
     return parsed
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw invalidCursor()
   }
 }
@@ -161,7 +170,9 @@ function isCursor(value: unknown): value is JurisdictionCursor {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.scope)) {
     return false
   }
+
   const classification = value.scope.classification
+
   return (
     isNonemptyString(value.id) &&
     isNonemptyString(value.name) &&
@@ -186,17 +197,21 @@ function sameScope(value: JurisdictionCursorScope, expected: JurisdictionCursorS
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredInputText(value: string, name: string, maximum: number): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return normalized
 }
 

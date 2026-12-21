@@ -7,11 +7,14 @@ export function personCommitteeCoverageWarnings(
   return checkpoints
     .flatMap((checkpoint) => {
       const congress = /^govinfo:committee-directory:([1-9]\d*)$/.exec(checkpoint.stream)?.[1]
+
       if (congress === undefined) {
         return []
       }
+
       const observation = readDirectoryObservation(checkpoint.cursor.observation)
       const disputed = observation?.coverage?.quarantined.filter((entry) => entry.personId === personId) ?? []
+
       return disputed.length === 0
         ? []
         : [
@@ -29,17 +32,22 @@ export function committeeCoverageWarnings(
   return checkpoints
     .flatMap((checkpoint) => {
       const congress = /^govinfo:committee-directory:([1-9]\d*)$/.exec(checkpoint.stream)?.[1]
+
       if (congress === undefined) {
         return []
       }
+
       const observation = readDirectoryObservation(checkpoint.cursor.observation)
+
       const disputed =
         observation?.coverage?.quarantined.filter(
           (entry) => entry.chamber === organization.chamber && entry.organization === organization.name
         ) ?? []
+
       if (disputed.length === 0) {
         return []
       }
+
       return [
         `GovInfo committee roster for session:us:${congress} is incomplete: ${disputed.length} source assignment(s) quarantined in ${observation?.packageId}.`
       ]

@@ -8,8 +8,10 @@ import { redactCredentials } from "./redactCredentials"
 it("groups streamed model calls by conversation and redacts credentials without changing public research", async () => {
   const research =
     "https://EXAMPLE.org:443/bill?id=AB%202\nBasic Grant rules. See [source](https://reader:synthetic@EXAMPLE.org:443/bill(2)?sessionKey=synthetic(secret)&id=AB%202#access_token=synthetic&section=Part%202). Path: https://example.org/sk-or-v1-synthetic-key"
+
   const expectedResearch =
     "https://EXAMPLE.org:443/bill?id=AB%202\nBasic Grant rules. See [source](https://EXAMPLE.org:443/bill(2)?id=AB%202#section=Part%202). Path: https://example.org/[REDACTED]"
+
   const spans: {
     sessionId: unknown
     traceId: string
@@ -23,6 +25,7 @@ it("groups streamed model calls by conversation and redacts credentials without 
     source: unknown
     attributes: unknown
   }[] = []
+
   const telemetry = startNodeTelemetry({
     langfuse: {
       publicKey: "test-public",
@@ -46,6 +49,7 @@ it("groups streamed model calls by conversation and redacts credentials without 
               attributes: span.attributes
             })
           }
+
           callback({ code: 0 })
         },
         async shutdown() {
@@ -54,6 +58,7 @@ it("groups streamed model calls by conversation and redacts credentials without 
       }
     }
   })
+
   try {
     const model = new MockLanguageModelV4({
       doStream: async () => ({
@@ -76,6 +81,7 @@ it("groups streamed model calls by conversation and redacts credentials without 
         })
       })
     })
+
     const turn = async (sessionId: string) => {
       const captured = observeChatResponse({
         sessionId,
@@ -94,12 +100,15 @@ it("groups streamed model calls by conversation and redacts credentials without 
             signal: new AbortController().signal
           }).stream
       })
+
       for await (const chunk of await captured.stream) {
         expect(chunk.type).not.toBe("error")
       }
+
       expect(captured.getCorrelation().langfuse_trace_id).toMatch(/^[a-f0-9]{32}$/)
       await captured.completed
     }
+
     await Promise.all([turn("conversation-a"), turn("conversation-b")])
     await turn("conversation-a")
     await telemetry.flush()
@@ -112,12 +121,15 @@ it("groups streamed model calls by conversation and redacts credentials without 
     expect(spans.every((span) => span.source === "https://EXAMPLE.org:443/bill?id=AB%202")).toBe(true)
     const roots = spans.filter((span) => !span.parentId)
     expect(roots).toHaveLength(3)
+
     for (const root of roots) {
       expect(root.name).toBe("legislative-research-conversation")
       expect(JSON.parse(String(root.input))).toEqual({ question: expectedResearch })
       expect(JSON.parse(String(root.output))).toMatchObject({ output: { text: expectedResearch } })
     }
+
     const generations = spans.filter((span) => span.observationType === "chat")
+
     for (const generation of generations) {
       expect(generation.input).toBeUndefined()
       expect(generation.output).toBeUndefined()
@@ -125,6 +137,7 @@ it("groups streamed model calls by conversation and redacts credentials without 
       expect(generation.attributes).not.toHaveProperty("gen_ai.output.messages")
       expect(JSON.stringify(generation)).not.toContain("synthetic")
     }
+
     const first = new Set(spans.filter((span) => span.sessionId === "conversation-a").map((span) => span.traceId))
     const second = new Set(spans.filter((span) => span.sessionId === "conversation-b").map((span) => span.traceId))
     expect(first.size).toBe(2)

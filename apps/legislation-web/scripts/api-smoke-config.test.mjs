@@ -26,10 +26,13 @@ test("requires a safe origin, issuer, commit and machine credentials", () => {
 test("mints a bounded short-lived API token with client credentials", async () => {
   const configuration = apiSmokeConfig(environment)
   let request
+
   const token = await requestApiMachineAccessToken(configuration, async (input, init) => {
     request = { input, init }
+
     return Response.json({ access_token: "api.machine-token", expires_in: 300, token_type: "Bearer" })
   })
+
   assert.equal(token, "api.machine-token")
   assert.equal(String(request.input), "https://auth.example.test/oauth2/token")
   assert.deepEqual(Object.fromEntries(request.init.body), {

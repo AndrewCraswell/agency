@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { validateLegalSearchResponse, type LegalSearchRequest } from "./legal-search-contract"
 
 const hash = "a".repeat(64)
+
 const common = {
   id: "owner",
   versionId: "version",
@@ -40,6 +41,7 @@ const common = {
     }
   ]
 }
+
 const provision = {
   ...common,
   kind: "provision",
@@ -60,6 +62,7 @@ const provision = {
     legalStatus: "unknown"
   }
 }
+
 const publication = {
   ...common,
   kind: "publication",
@@ -69,6 +72,7 @@ const publication = {
   effectiveOn: "2026-10-10",
   sourceObservationId: "observation"
 }
+
 function page(data: unknown[] = [provision]) {
   return {
     data,
@@ -145,13 +149,16 @@ describe("request-bound legal search response", () => {
   })
   it("filters publication dates by publication, not effective date, with inclusive bounds", () => {
     const value = page([publication])
+
     const input: LegalSearchRequest = {
       query: "rule",
       corpora: ["regulatory_publication"],
       publishedFrom: "2026-09-10",
       publishedTo: "2026-09-10"
     }
+
     expect(validateLegalSearchResponse(value, input).data).toHaveLength(1)
+
     for (const change of [
       { publishedFrom: "2026-09-11", publishedTo: undefined },
       { publishedTo: "2026-09-09", publishedFrom: undefined },
@@ -173,11 +180,13 @@ describe("request-bound legal search response", () => {
     expect(() => validateLegalSearchResponse(value, { query: "rule" })).toThrow("Truncation must reflect")
     value.meta.truncated = true
     expect(validateLegalSearchResponse(value, { query: "rule" }).meta.nextCursor).toBeNull()
+
     const continued = {
       ...value,
       links: { ...value.links, next: "/api/search/legal?cursor=next" },
       meta: { ...value.meta, nextCursor: "next", limit: 1 }
     }
+
     expect(validateLegalSearchResponse(continued, { query: "rule", limit: 1 }).meta.nextCursor).toBe("next")
     expect(() => validateLegalSearchResponse(continued, { query: "rule", limit: 1, cursor: "next" })).toThrow(
       "legal_search_response_mismatch"

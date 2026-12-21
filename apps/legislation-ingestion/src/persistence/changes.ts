@@ -58,9 +58,11 @@ function canonicalValue(value: unknown): unknown {
   if (value instanceof Date) {
     return value.toISOString()
   }
+
   if (Array.isArray(value)) {
     return value.map(canonicalValue)
   }
+
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
       Object.entries(value)
@@ -69,6 +71,7 @@ function canonicalValue(value: unknown): unknown {
         .map(([key, item]) => [key, canonicalValue(item)])
     )
   }
+
   return value
 }
 
@@ -81,6 +84,7 @@ function canonicalFields(fields: Readonly<Record<string, unknown>>): Record<stri
         const normalized = canonicalValue(value)
         const encoded = JSON.stringify(normalized)
         const byteLength = Buffer.byteLength(encoded, "utf8")
+
         return [
           key,
           byteLength > MAX_CANONICAL_FIELD_BYTES
@@ -89,10 +93,13 @@ function canonicalFields(fields: Readonly<Record<string, unknown>>): Record<stri
         ]
       })
   )
+
   const encoded = JSON.stringify(canonical)
+
   if (encoded === undefined || Buffer.byteLength(encoded, "utf8") > MAX_CANONICAL_SNAPSHOT_BYTES) {
     throw new Error(`Canonical change snapshot exceeds the ${MAX_CANONICAL_SNAPSHOT_BYTES} byte limit`)
   }
+
   return canonical
 }
 
@@ -104,6 +111,7 @@ function hash(value: unknown): string {
 
 function changedFields(before: Record<string, unknown> | undefined, after: Record<string, unknown>): string[] {
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after)])
+
   return [...keys].filter((key) => hash(before?.[key]) !== hash(after[key])).sort()
 }
 
@@ -114,21 +122,28 @@ function inferredChangeType(
   if (before === undefined) {
     return "create"
   }
+
   if (after.isDeleted === true && before.isDeleted !== true) {
     return "delete"
   }
+
   const status = typeof after.status === "string" ? after.status.toLowerCase() : undefined
   const previousStatus = typeof before.status === "string" ? before.status.toLowerCase() : undefined
+
   if ((status === "cancelled" || status === "canceled") && status !== previousStatus) {
     return "cancel"
   }
+
   if (hash(before.startAt) !== hash(after.startAt) || hash(before.endAt) !== hash(after.endAt)) {
     return "reschedule"
   }
+
   const changed = changedFields(before, after)
+
   if (changed.length > 0 && changed.every((field) => field === "relationships")) {
     return "relationship-change"
   }
+
   return "update"
 }
 
@@ -138,12 +153,15 @@ export function planCanonicalChange(
 ): PlannedCanonicalChange | undefined {
   const after = canonicalFields(input.fields)
   const fingerprint = hash(after)
+
   if (previous?.fingerprint === fingerprint) {
     return undefined
   }
+
   const before = previous?.fields
   const sourceUpdatedAt = input.sourceUpdatedAt?.toISOString() ?? ""
   const id = `change:${hash([input.recordType, input.recordId, previous?.fingerprint ?? "", fingerprint, sourceUpdatedAt])}`
+
   return {
     after,
     before,
@@ -159,9 +177,11 @@ export async function observeCanonicalRecord(
   input: CanonicalChangeInput
 ): Promise<"changed" | "unchanged" | "untracked"> {
   const ingestionRunId = currentIngestionRunId()
+
   if (ingestionRunId === undefined) {
     return "untracked"
   }
+
   const previous = await database
     .select({ fields: canonicalRecordFingerprints.fields, fingerprint: canonicalRecordFingerprints.fingerprint })
     .from(canonicalRecordFingerprints)
@@ -172,10 +192,13 @@ export async function observeCanonicalRecord(
       )
     )
     .limit(1)
+
   const planned = planCanonicalChange(input, previous[0])
+
   if (planned === undefined) {
     return "unchanged"
   }
+
   const observedAt = new Date()
   const source = await captureSource(database, input.recordType, input.recordId, observedAt)
   await database
@@ -213,6 +236,7 @@ export async function observeCanonicalRecord(
       set: { fields: planned.after, fingerprint: planned.fingerprint, observedAt },
       target: [canonicalRecordFingerprints.recordType, canonicalRecordFingerprints.recordId]
     })
+
   return "changed"
 }
 
@@ -224,24 +248,31 @@ export async function observeCanonicalSnapshot(
   inputs: readonly CanonicalSnapshotChangeInput[]
 ): Promise<void> {
   const ingestionRunId = currentIngestionRunId()
+
   if (ingestionRunId === undefined || inputs.length === 0) {
     return
   }
+
   const groups = new Map<string, CanonicalSnapshotChangeInput[]>()
   const identities = new Set<string>()
+
   for (const input of inputs) {
     const key = JSON.stringify([input.recordType, input.recordId])
+
     if (identities.has(key)) {
       throw new Error(`Duplicate canonical snapshot identity: ${key}`)
     }
+
     identities.add(key)
     const group = groups.get(input.recordType) ?? []
     group.push(input)
     groups.set(input.recordType, group)
   }
+
   for (const [recordType, group] of groups) {
     for (let offset = 0; offset < group.length; offset += 250) {
       const batch = group.slice(offset, offset + 250)
+
       const previous = await database
         .select()
         .from(canonicalRecordFingerprints)
@@ -254,15 +285,19 @@ export async function observeCanonicalSnapshot(
             )
           )
         )
+
       const byId = new Map(previous.map((row) => [row.recordId, row]))
       const events: (typeof changeEvents.$inferInsert)[] = []
       const fingerprints: (typeof canonicalRecordFingerprints.$inferInsert)[] = []
       const observedAt = new Date()
+
       for (const input of batch) {
         const planned = planCanonicalChange(input, byId.get(input.recordId))
+
         if (planned === undefined) {
           continue
         }
+
         const source = capturedSource(input.source, observedAt)
         events.push({
           after: planned.after,
@@ -288,9 +323,11 @@ export async function observeCanonicalSnapshot(
           recordType
         })
       }
+
       if (events.length === 0) {
         continue
       }
+
       await database.insert(changeEvents).values(events).onConflictDoNothing({ target: changeEvents.id })
       await database
         .insert(canonicalRecordFingerprints)
@@ -314,6 +351,7 @@ async function captureSource(
   observedAt: Date
 ): Promise<CapturedSource | undefined> {
   const record = await sourceRecord(database, recordType, recordId)
+
   return capturedSource(record, observedAt)
 }
 
@@ -321,21 +359,28 @@ function capturedSource(record: SourceRecord | undefined, observedAt: Date): Cap
   if (record === undefined || typeof record.sourceUrl !== "string") {
     return undefined
   }
+
   const sourceUrl = record.sourceUrl.trim()
   let host: string
+
   try {
     const parsed = new URL(sourceUrl)
+
     if (parsed.protocol !== "https:" || parsed.hostname.length === 0) {
       return undefined
     }
+
     host = parsed.hostname.toLowerCase()
   } catch {
     return undefined
   }
+
   const sourceProvider = record.sourceProvider?.trim() || inferredProvider(host)
+
   if (sourceProvider.length === 0) {
     return undefined
   }
+
   return {
     sourceIsOfficial: record.sourceIsOfficial ?? isOfficialHost(host),
     sourceProvider,
@@ -356,16 +401,20 @@ async function sourceRecord(
         .from(amendments)
         .where(eq(amendments.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "bill": {
       const rows = await database
         .select({ sourceUrl: bills.sourceUrl })
         .from(bills)
         .where(eq(bills.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "event": {
       const rows = await database
         .select({
@@ -376,8 +425,10 @@ async function sourceRecord(
         .from(legislativeEvents)
         .where(eq(legislativeEvents.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "jurisdiction": {
       const rows = await database
         .select({
@@ -388,8 +439,10 @@ async function sourceRecord(
         .from(jurisdictions)
         .where(eq(jurisdictions.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "organization": {
       const rows = await database
         .select({
@@ -400,8 +453,10 @@ async function sourceRecord(
         .from(organizations)
         .where(eq(organizations.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "organization-membership": {
       const rows = await database
         .select({
@@ -412,8 +467,10 @@ async function sourceRecord(
         .from(organizationMemberships)
         .where(eq(organizationMemberships.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "person": {
       const rows = await database
         .select({
@@ -424,8 +481,10 @@ async function sourceRecord(
         .from(people)
         .where(eq(people.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "session": {
       const rows = await database
         .select({
@@ -436,8 +495,10 @@ async function sourceRecord(
         .from(legislativeSessions)
         .where(eq(legislativeSessions.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     case "vote": {
       const rows = await database
         .select({
@@ -448,8 +509,10 @@ async function sourceRecord(
         .from(votes)
         .where(eq(votes.id, recordId))
         .limit(1)
+
       return rows[0]
     }
+
     default:
       return undefined
   }
@@ -459,12 +522,15 @@ function inferredProvider(host: string): string {
   if (host === "api.congress.gov" || host.endsWith(".congress.gov")) {
     return "congress"
   }
+
   if (host === "api.govinfo.gov" || host.endsWith(".govinfo.gov")) {
     return "govinfo"
   }
+
   if (host === "v3.openstates.org" || host.endsWith(".openstates.org")) {
     return "openstates"
   }
+
   return host
 }
 

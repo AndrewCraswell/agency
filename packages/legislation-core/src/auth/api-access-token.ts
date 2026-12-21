@@ -45,16 +45,19 @@ export function createApiAccessTokenProvider(
   const tokenEndpoint = tokenEndpointFor(config.issuer)
   const clientId = requiredValue(config.clientId)
   const clientSecret = requiredValue(config.clientSecret)
+
   const timeoutMilliseconds = boundedPositiveInteger(
     config.timeoutMilliseconds ?? DEFAULT_TIMEOUT_MILLISECONDS,
     1,
     30_000
   )
+
   const refreshEarlyMilliseconds = boundedPositiveInteger(
     config.refreshEarlyMilliseconds ?? DEFAULT_REFRESH_EARLY_MILLISECONDS,
     0,
     300_000
   )
+
   const fetchImplementation = dependencies.fetch ?? fetch
   const now = dependencies.now ?? Date.now
   let cached: CachedToken | undefined
@@ -62,9 +65,11 @@ export function createApiAccessTokenProvider(
 
   return async () => {
     const requestStartedAt = now()
+
     if (cached !== undefined && cached.expiresAt > requestStartedAt) {
       return cached.value
     }
+
     if (inFlight !== undefined) {
       return await inFlight
     }
@@ -78,9 +83,12 @@ export function createApiAccessTokenProvider(
     }).then((token) => {
       const expiresAt = requestStartedAt + token.expiresInSeconds * 1000 - refreshEarlyMilliseconds
       cached = expiresAt > now() ? { expiresAt, value: token.accessToken } : undefined
+
       return token.accessToken
     })
+
     inFlight = refresh
+
     try {
       return await refresh
     } finally {
@@ -93,11 +101,13 @@ export function createApiAccessTokenProvider(
 
 function tokenEndpointFor(issuer: string): URL {
   let issuerUrl: URL
+
   try {
     issuerUrl = new URL(issuer)
   } catch {
     throw new ApiAccessTokenError("configuration")
   }
+
   if (
     issuerUrl.protocol !== "https:" ||
     issuerUrl.username.length > 0 ||
@@ -107,6 +117,7 @@ function tokenEndpointFor(issuer: string): URL {
   ) {
     throw new ApiAccessTokenError("configuration")
   }
+
   return new URL("/oauth2/token", issuerUrl)
 }
 
@@ -114,6 +125,7 @@ function requiredValue(value: string): string {
   if (value.trim().length === 0) {
     throw new ApiAccessTokenError("configuration")
   }
+
   return value
 }
 
@@ -121,6 +133,7 @@ function boundedPositiveInteger(value: number, minimum: number, maximum: number)
   if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
     throw new ApiAccessTokenError("configuration")
   }
+
   return value
 }
 
@@ -132,6 +145,7 @@ async function requestToken(input: {
   tokenEndpoint: URL
 }): Promise<TokenResponse> {
   let response: Response
+
   try {
     response = await input.fetchImplementation(input.tokenEndpoint, {
       body: new URLSearchParams({
@@ -147,23 +161,30 @@ async function requestToken(input: {
   } catch {
     throw new ApiAccessTokenError("dependency_unavailable")
   }
+
   if (!response.ok) {
     throw new ApiAccessTokenError("dependency_unavailable")
   }
+
   const declaredLength = Number(response.headers.get("content-length"))
+
   if (Number.isFinite(declaredLength) && declaredLength > MAXIMUM_RESPONSE_BYTES) {
     throw new ApiAccessTokenError("invalid_response")
   }
+
   const text = await boundedResponseText(response)
   let value: unknown
+
   try {
     value = JSON.parse(text)
   } catch {
     throw new ApiAccessTokenError("invalid_response")
   }
+
   if (!isObject(value) || !isBearerTokenResponse(value)) {
     throw new ApiAccessTokenError("invalid_response")
   }
+
   return { accessToken: value.access_token, expiresInSeconds: value.expires_in }
 }
 
@@ -175,28 +196,35 @@ async function boundedResponseText(response: Response): Promise<string> {
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let bytes = 0
+
   try {
     for (;;) {
       const { done, value } = await reader.read()
+
       if (done) {
         return Buffer.concat(chunks, bytes).toString("utf8")
       }
+
       if (value === undefined) {
         continue
       }
 
       bytes += value.byteLength
+
       if (bytes > MAXIMUM_RESPONSE_BYTES) {
         await reader.cancel().catch(() => undefined)
         throw new ApiAccessTokenError("invalid_response")
       }
+
       chunks.push(value)
     }
   } catch (error) {
     await reader.cancel().catch(() => undefined)
+
     if (error instanceof ApiAccessTokenError) {
       throw error
     }
+
     throw new ApiAccessTokenError("dependency_unavailable")
   } finally {
     reader.releaseLock()

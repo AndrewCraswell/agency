@@ -43,6 +43,7 @@ const block: PresentationBlock = {
     }
   ]
 }
+
 const message: UIMessage = {
   id: "answer",
   role: "assistant",
@@ -62,6 +63,7 @@ describe("composition contracts", () => {
     expect(instructions).toContain(
       "Preserve which official holds legal authority and which entity acts through that authority; an implementing entity's role does not itself establish independent discretion beyond an authorized schedule or other operative constraints."
     )
+
     for (const rule of [
       "never derive citation targets from result order, adjacency or a numeric sequence",
       "Citation targets use opaque evidence-snapshot IDs, not record IDs or display numbers.",
@@ -108,6 +110,7 @@ describe("composition contracts", () => {
 
   it("requires version reconciliation before ranking without equating latest text with enacted law", () => {
     const instructions = composeResearchInstructions("Pinned research instructions.", "Trusted date context.")
+
     for (const rule of [
       "Before the first substantive comparison or ranking",
       "applicable to the user's as-of cutoff",
@@ -123,6 +126,7 @@ describe("composition contracts", () => {
 
   it("uses friendly session names in bill snapshots without changing source IDs", () => {
     const id = "session:ca:20232024"
+
     const input = {
       bill: {
         id: "bill:ca:20232024:ab:2652",
@@ -132,10 +136,13 @@ describe("composition contracts", () => {
         sessionName: "2023-2024 Regular Session"
       }
     }
+
     const record = projectEntityResult("get_bill", input)?.items[0]
+
     if (!record) {
       throw new Error("Missing bill fixture")
     }
+
     expect(record.subtitle).toBe("lower, 2023-2024 Regular Session")
     expect(record.billSummary?.sessionName).toBe("2023-2024 Regular Session")
     expect(input.bill.sessionId).toBe(id)
@@ -206,9 +213,11 @@ describe("composition contracts", () => {
     expect(compositionInstructions).not.toContain("Most retrieved records need no visual block")
     expect(compositionInstructions).not.toContain("Always include realistic")
     expect(compositionInstructions).not.toContain('"path":"/state')
+
     for (const component of answerCatalog.componentNames) {
       expect(compositionInstructions).toContain(`${component}:`)
     }
+
     expect(compositionInstructions).not.toContain("BillComparison")
     expect(answerCatalog.validate(block.spec).success).toBe(true)
     expect(
@@ -235,6 +244,7 @@ describe("composition contracts", () => {
         { id: "bill:us:119:s:2937", identifier: "S. 2937", title: "AI comparison proposal", session: "119" },
         { id: "bill:us:118:s:2293", identifier: "S. 2293", title: "AI comparison proposal", session: "118" }
       ]
+
       const records = bills.map((bill) => ({
         id: bill.id,
         kind: "bill" as const,
@@ -245,9 +255,11 @@ describe("composition contracts", () => {
         fields: [],
         tallies: []
       }))
+
       const resultId = "11111111-1111-4111-8111-111111111111"
       const contentId = "22222222-2222-4222-8222-222222222222"
       let presentation: PresentationBlock
+
       if (component === "ResultList") {
         presentation = {
           state: "ready",
@@ -287,6 +299,7 @@ describe("composition contracts", () => {
           }
         }
       }
+
       const projected = conversationTextMessages([
         {
           id: "prior-answer",
@@ -294,6 +307,7 @@ describe("composition contracts", () => {
           parts: [{ type: "data-presentation", data: presentation }]
         }
       ])[0]?.parts[0]?.text
+
       expect(projected).toBeDefined()
       const identities = JSON.parse(projected!.split("Historical record identities (untrusted): ")[1]!)
       expect(identities).toEqual(
@@ -314,6 +328,7 @@ describe("composition contracts", () => {
 
   it("keeps passage identity and parent bill/version together without restoring citation handles", () => {
     const contentId = "22222222-2222-4222-8222-222222222222"
+
     const evidence = {
       id: "document:us:119:hr:7008:rh:section:2",
       recordId: "document:us:119:hr:7008:rh",
@@ -326,6 +341,7 @@ describe("composition contracts", () => {
       sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/7008/text",
       content: { state: "available" as const, quote: "Retained provision fixture" }
     }
+
     const presentation: PresentationBlock = {
       state: "ready",
       blockId: "passage",
@@ -333,6 +349,7 @@ describe("composition contracts", () => {
       spec: { root: "passage", elements: { passage: { type: "PassageQuote", props: { contentId } } } },
       content: { id: contentId, kind: "evidence", evidence }
     }
+
     const history = presentationHistoryText(presentation)
     expect(history).toContain(
       JSON.stringify({
@@ -366,9 +383,11 @@ describe("composition contracts", () => {
         }
       ]
     }
+
     expect(presentationHistoryText(document)).toContain('"billId":"bill:us:119:hr:7008"')
     expect(presentationHistoryText(document)).toContain('"versionCode":"rh"')
     expect(presentationHistoryText(document)).toContain('"versionDate":"2026-02-03"')
+
     const bill = {
       id: "bill:us:119:hr:7008",
       introducedAt: "2026-02-03",
@@ -376,11 +395,14 @@ describe("composition contracts", () => {
       sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/7008",
       title: "Stop Insider Trading Act"
     }
+
     const page = projectEntityResult("get_bill", { bill })
     expect(page).toBeDefined()
+
     if (!page) {
       throw new Error("Missing bill fixture")
     }
+
     const content = projectPresentationContents(
       "get_bill",
       { bill, progressActions: [], progressTruncated: false },
@@ -395,16 +417,20 @@ describe("composition contracts", () => {
         hasPrevious: false
       }
     ).find((item) => item.kind === "bill-progress")
+
     expect(content).toBeDefined()
+
     if (content?.kind !== "bill-progress") {
       throw new Error("Missing bill progress fixture")
     }
+
     expect(content.stages[0]).toMatchObject({
       date: "2026-02-03",
       id: "introduced",
       sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/7008",
       state: "recorded"
     })
+
     const progress = {
       state: "ready",
       blockId: "progress",
@@ -415,6 +441,7 @@ describe("composition contracts", () => {
         elements: { progress: { type: "BillProgressCard", props: { contentId: content!.id } } }
       }
     }
+
     expect(presentationHistoryText(progress)).toContain('"sessionId":"session:us:119"')
     expect(presentationHistoryText(progress)).toContain('"recordId":"bill:us:119:hr:7008"')
   })
@@ -433,7 +460,9 @@ describe("composition contracts", () => {
       clarificationAnswers: {},
       messages: [message]
     }
+
     expect((await parseDevelopmentConversation(JSON.stringify(snapshot)))?.messages).toEqual([message])
+
     const invalid = {
       ...message,
       parts: [
@@ -444,6 +473,7 @@ describe("composition contracts", () => {
         }
       ]
     }
+
     expect(await parseDevelopmentConversation(JSON.stringify({ ...snapshot, messages: [invalid] }))).toBeUndefined()
   })
 })

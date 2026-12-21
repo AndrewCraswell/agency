@@ -18,7 +18,9 @@ const meta = {
     </ComparisonExampleFrame>
   )
 } satisfies Meta<ComparisonCardProps & { exampleDescription: string }>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const OpenAndCollapse: Story = {

@@ -38,6 +38,7 @@ export async function writeFrPublication(
     "fr_publication_number_mismatch"
   )
   let documentId: string | undefined
+
   if (input.identity.kind === "source_record") {
     documentId = (
       await client.query<{ document_id: string }>(
@@ -59,6 +60,7 @@ export async function writeFrPublication(
       WHERE publication_date=$1 AND publisher_number=$2`,
       [row.source.publication_date, row.number]
     )
+
     invariant((alias.rows[0]?.count ?? 0) <= 1, "fr_publisher_number_ambiguous")
     documentId = (
       await client.query<{ id: string }>(
@@ -69,18 +71,22 @@ export async function writeFrPublication(
       )
     ).rows[0]?.id
   }
+
   const { receipt, inspection, storageLocator } = row.rendition
   await client.query(
     `INSERT INTO legislation.legal_artifacts(hash,bytes,storage_locator,acquired_at)
         VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
     [receipt.sha256, receipt.bytes, storageLocator, receipt.acquiredAt]
   )
+
   const artifact = await client.query<{ bytes: string }>(
     "SELECT bytes FROM legislation.legal_artifacts WHERE hash=$1",
     [receipt.sha256]
   )
+
   invariant(Number(artifact.rows[0]?.bytes) === receipt.bytes, "fr_artifact_collision")
   invariant(documentId, "fr_document_missing")
+
   const version = await client.query<{ id: string }>(
     `INSERT INTO legislation.regulatory_document_versions
         (document_id,content_hash,input_contract,pdf_hash,heading,body,blocks,publication_kind)
@@ -97,6 +103,7 @@ export async function writeFrPublication(
       row.record.publicationKind
     ]
   )
+
   const observation = await client.query<{ id: string }>(
     `INSERT INTO legislation.regulatory_document_observations
         (generation_id,document_id,version_id,source_id,jurisdiction_id,rights_profile_id,publication_date,metadata,source_locator,pdf_receipt,pdf_inspection)
@@ -113,6 +120,7 @@ export async function writeFrPublication(
       inspection
     ]
   )
+
   await client.query(
     "INSERT INTO legislation.regulatory_publication_outbox(observation_id,operation) VALUES($1,'lexical')",
     [observation.rows[0]?.id]

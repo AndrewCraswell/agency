@@ -128,6 +128,7 @@ export function telemetryCoverageForRoute(pathname: string) {
   const route = resolveTelemetryRoute(pathname)
   const { route_template: template, surface } = route
   let group: keyof typeof coverage
+
   if (surface === "not_found") {
     group = "unmatched"
   } else if (surface === "health" || surface === "readiness") {
@@ -143,6 +144,7 @@ export function telemetryCoverageForRoute(pathname: string) {
   } else {
     group = "api"
   }
+
   return Object.freeze({ ...route, group, ...coverage[group] })
 }
 

@@ -10,6 +10,7 @@ const container = process.env.LEGISLATION_BULK_TEST_CONTAINER
 describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional PostgreSQL bulk copy", () => {
   const source = new pg.Client({ connectionString: sourceEndpoint })
   const target = new pg.Client({ connectionString: targetEndpoint })
+
   const dockerSpawn: Parameters<typeof createBulkCopyEngine>[0] = (command, arguments_, environment) =>
     spawn(
       "docker",
@@ -29,6 +30,7 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
       ],
       { stdio: ["pipe", "pipe", "pipe"], windowsHide: true }
     )
+
   const engine = createBulkCopyEngine(dockerSpawn)
 
   beforeAll(async () => {
@@ -37,11 +39,14 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
       [targetEndpoint, "legislation_copy_target_test"]
     ]) {
       const url = new URL(endpoint!)
+
       if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== `/${name}`) {
         throw new Error("Bulk copy integration tests require named loopback-only disposable databases")
       }
     }
+
     await Promise.all([source.connect(), target.connect()])
+
     for (const client of [source, target]) {
       await client.query(`drop schema if exists legislation cascade; create schema legislation;
         create extension if not exists vector;
@@ -58,6 +63,7 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
         create trigger disabled_capture after insert on legislation.bills for each row execute function legislation.capture();
         alter table legislation.bills disable trigger disabled_capture`)
     }
+
     await source.query("insert into legislation.bills select n,'[1,2,3]' from generate_series(1,1000) n")
   }, 60_000)
 
@@ -67,8 +73,10 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
 
   async function copy(copyEngine = engine) {
     await source.query("begin isolation level repeatable read read only")
+
     try {
       const snapshot = await source.query<{ snapshot: string }>("select pg_export_snapshot() snapshot")
+
       return await copyEngine.copy({
         sourceEndpoint: sourceEndpoint!,
         targetEndpoint: targetEndpoint!,
@@ -84,13 +92,16 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
     const indexes = await target.query(
       "select indexname,indexdef from pg_indexes where schemaname='legislation' order by indexname"
     )
+
     const triggers = await target.query(
       "select tgname,tgenabled from pg_trigger where tgrelid='legislation.bills'::regclass order by tgname"
     )
+
     const metadata = await target.query(`select c.relname,obj_description(c.oid,'pg_class') description,
       i.indisclustered,a.attnum,a.attstattarget from pg_index i
       join pg_class c on c.oid=i.indexrelid join pg_attribute a on a.attrelid=c.oid
       where i.indrelid='legislation.bills'::regclass order by c.relname,a.attnum`)
+
     return { indexes: indexes.rows, triggers: triggers.rows, metadata: metadata.rows }
   }
 
@@ -119,6 +130,7 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
   it("does not commit rows when rebuilding an index fails after COPY succeeds", async () => {
     await target.query("truncate legislation.bills")
     const before = await schemaState()
+
     const failingEngine = createBulkCopyEngine((command, arguments_, environment) =>
       dockerSpawn(
         command,
@@ -130,6 +142,7 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
         environment
       )
     )
+
     await expect(copy(failingEngine)).rejects.toThrow("Bulk copy of legislation.bills failed")
     expect(await schemaState()).toEqual(before)
     expect((await target.query("select count(*)::int count from legislation.bills")).rows[0]).toEqual({ count: 0 })

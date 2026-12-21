@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 export const scraperBillState = z.enum(["nc", "ak", "wa"])
+
 export type ScraperBillState = z.infer<typeof scraperBillState>
 
 /** Reviewed bill-source capabilities. Presence here does not authorize hosted activation or scheduling. */
@@ -16,5 +17,6 @@ export const scraperBillPlanPath = z
   .refine((path) => {
     const [, , state, session] = path.split("/")
     const parsed = scraperBillState.safeParse(state)
+
     return parsed.success && scraperBillProfiles[parsed.data].session === session
   }, "Unreviewed scraper bill plan session")

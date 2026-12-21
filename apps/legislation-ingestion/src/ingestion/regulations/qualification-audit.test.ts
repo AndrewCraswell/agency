@@ -3,10 +3,11 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "vitest"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 import { auditRegulatoryQualification } from "./qualification-audit.js"
 
 const directories: string[] = []
+
 afterEach(async () => Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true }))))
 
 async function fixture() {
@@ -14,6 +15,7 @@ async function fixture() {
   directories.push(root)
   const key = "a".repeat(64)
   const implementationHash = "b".repeat(64)
+
   const edition = {
     id: randomUUID(),
     source_id: "ecfr",
@@ -22,10 +24,12 @@ async function fixture() {
     native_key: "2026-09-17",
     currency_date: "2026-09-17"
   }
+
   const preparation = [{ model: "openai/text-embedding-3-small", tokenizerId: "pinned-tokenizer" }]
   const reviewedVersionId = randomUUID()
   const reviewedContentHash = "f".repeat(64)
   const reviewedBlockHash = "1".repeat(64)
+
   const records =
     JSON.stringify({
       ordinal: 0,
@@ -60,6 +64,7 @@ async function fixture() {
       }
     }) +
     "\n"
+
   const counters = {
     records: 2,
     empty: 0,
@@ -88,8 +93,9 @@ async function fixture() {
     },
     reasons: { passage_table_data_rows_required: 1 }
   }
+
   const report = {
-    contract: legalPassageShapeContract,
+    contract: legalPassageLayoutContract,
     implementationHash,
     preparation,
     edition,
@@ -98,6 +104,7 @@ async function fixture() {
     dataHash: createHash("sha256").update(records).digest("hex"),
     counters
   }
+
   await mkdir(join(root, key))
   await writeFile(join(root, key, "records.ndjson"), records)
   await writeFile(join(root, key, "report.json"), JSON.stringify(report))
@@ -105,7 +112,7 @@ async function fixture() {
   await writeFile(
     inventoryPath,
     JSON.stringify({
-      contract: legalPassageShapeContract,
+      contract: legalPassageLayoutContract,
       implementationHash,
       preparation,
       selected: [edition],
@@ -113,6 +120,7 @@ async function fixture() {
       complete: true
     })
   )
+
   return {
     inventoryPath,
     implementationHash,

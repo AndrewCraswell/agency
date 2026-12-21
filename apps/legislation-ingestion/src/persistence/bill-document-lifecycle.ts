@@ -24,9 +24,14 @@ export function prepareBillDocument(input: DocumentInsert, existing?: DocumentIn
         processingStatus: existing.processingStatus
       }
     : { ...input }
+
   // Pending means not assessed yet, never evidence that OCR was unnecessary.
-  if (document.ocrStatus == null && (document.processingStatus ?? "pending") === "pending") {
+  if (
+    (document.ocrStatus === null || document.ocrStatus === undefined) &&
+    (document.processingStatus ?? "pending") === "pending"
+  ) {
     document.ocrStatus = "pending"
   }
+
   return document
 }

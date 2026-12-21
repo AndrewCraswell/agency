@@ -9,10 +9,12 @@ export function BillProgressCard({
   content
 }: Readonly<{ content: Extract<PresentationContent, { kind: "bill-progress" }> }>) {
   const { record, stages } = content
+
   const title =
     record.identifier && record.title.startsWith(`${record.identifier} `)
       ? record.title.slice(record.identifier.length + 1)
       : record.title
+
   return (
     <section className={recordStyles.fullCard} aria-label={`Bill progress: ${record.title}`}>
       <RecordIdentity record={record} label="Bill progress">

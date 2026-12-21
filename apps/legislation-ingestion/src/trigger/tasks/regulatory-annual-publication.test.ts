@@ -24,10 +24,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value }))
+
 vi.mock("../../ingestion/regulations/annual-cfr-publication.js", () => ({
   publishAnnualCfrEdition: mocks.publish
 }))
+
 vi.mock("../../ingestion/regulations/annual-discovery-publication.js", () => ({
   finalizeAnnualCfrDiscoveryPublication: mocks.finalize
 }))
@@ -52,6 +55,7 @@ beforeEach(() => {
   })
   mocks.finalize.mockResolvedValue({ linked: 2, reused: false })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("publishes one exact bounded annual title through the shared publication queue", async () => {
@@ -88,6 +92,7 @@ it("rejects unsafe configured and actual database targets without publishing", a
     vi.stubEnv("DATABASE_URL", url)
     await expect(runRegulatoryAnnualPublication(payload)).rejects.toThrow("canonical PostgreSQL")
   }
+
   expect(mocks.pool).not.toHaveBeenCalled()
 
   vi.stubEnv("DATABASE_URL", "postgresql://source/canonical")

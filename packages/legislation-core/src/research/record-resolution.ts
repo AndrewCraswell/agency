@@ -23,12 +23,17 @@ export function normalizedRecordIdentifier(value: string): string {
 
 export function publishedNameMatches(column: SQLWrapper, value: string): SQL<boolean> {
   const tokens = (value.toLocaleLowerCase("en-US").match(/[\p{L}\p{N}]+/gu) ?? []).sort()
-  if (tokens.length === 0) return sql`false`
+
+  if (tokens.length === 0) {
+    return sql`false`
+  }
+
   return sql`array(select token from regexp_split_to_table(lower(${column}), '[^[:alnum:]]+') as token where token <> '' order by token) = ${sql.param(tokens)}::text[]`
 }
 
 export async function resolveRecord(database: LegislationDatabase, value: RecordResolutionInput) {
   const input = recordResolutionSchema.parse(value)
+
   const descriptors = {
     bill: {
       table: bills,
@@ -91,37 +96,64 @@ export async function resolveRecord(database: LegislationDatabase, value: Record
       jurisdiction: supportingMaterials.jurisdictionId
     }
   }
+
   const descriptor = descriptors[input.kind]
   const filters: SQL[] = []
-  if (input.id) filters.push(eq(descriptor.id, input.id))
+
+  if (input.id) {
+    filters.push(eq(descriptor.id, input.id))
+  }
+
   if (input.name) {
     const nameMatch = publishedNameMatches(descriptor.title, input.name)
+
     if (input.kind === "person") {
       filters.push(
         sql`(${nameMatch} or exists (select 1 from ${personAliases} where ${personAliases.personId} = ${people.id} and ${personAliases.provenanceComplete} = true and ${publishedNameMatches(personAliases.name, input.name)}))`
       )
-    } else filters.push(nameMatch)
+    } else {
+      filters.push(nameMatch)
+    }
   }
+
   if (input.kind === "organization") {
     filters.push(
       sql`case when ${organizations.jurisdictionId} = 'jurisdiction:us' and ${organizations.classification} in ('committee', 'subcommittee') then ${organizations.sourceProvider} = 'govinfo' else true end`
     )
   }
-  if (input.sourceUrl) filters.push(eq(descriptor.sourceUrl, input.sourceUrl))
-  if (input.jurisdictionId && "jurisdiction" in descriptor)
+
+  if (input.sourceUrl) {
+    filters.push(eq(descriptor.sourceUrl, input.sourceUrl))
+  }
+
+  if (input.jurisdictionId && "jurisdiction" in descriptor) {
     filters.push(eq(descriptor.jurisdiction, input.jurisdictionId))
-  if (input.sessionId && "session" in descriptor) filters.push(eq(descriptor.session, input.sessionId))
-  if (input.organizationId) filters.push(eq(votes.organizationId, input.organizationId))
-  if (input.chamber) filters.push(eq(votes.chamber, input.chamber))
+  }
+
+  if (input.sessionId && "session" in descriptor) {
+    filters.push(eq(descriptor.session, input.sessionId))
+  }
+
+  if (input.organizationId) {
+    filters.push(eq(votes.organizationId, input.organizationId))
+  }
+
+  if (input.chamber) {
+    filters.push(eq(votes.chamber, input.chamber))
+  }
+
   if (input.identifier && "identifier" in descriptor) {
     const identifier = normalizedRecordIdentifier(input.identifier)
+
     if (!/^[A-Z]*\d+[A-Z]?$/.test(identifier)) {
       throw new LegislationError(
         "invalid_request",
         "Use only the record type and number as identifier; select jurisdiction and session separately."
       )
     }
+
     const billNumber = /^([A-Z]+)(\d+[A-Z]?)$/.exec(identifier)
+
     if ((input.kind === "bill" || input.kind === "amendment") && input.sessionId && billNumber) {
       filters.push(
         eq(
@@ -133,6 +165,7 @@ export async function resolveRecord(database: LegislationDatabase, value: Record
       filters.push(sql`regexp_replace(upper(${descriptor.identifier}), '[.[:space:]-]', '', 'g') = ${identifier}`)
     }
   }
+
   const rows = await database
     .select({
       id: descriptor.id,
@@ -145,8 +178,14 @@ export async function resolveRecord(database: LegislationDatabase, value: Record
     .where(and(...filters))
     .orderBy(descriptor.id)
     .limit(11)
+
   let status: "resolved" | "ambiguous" | "not-found" = "not-found"
-  if (rows.length === 1) status = "resolved"
-  else if (rows.length > 1) status = "ambiguous"
+
+  if (rows.length === 1) {
+    status = "resolved"
+  } else if (rows.length > 1) {
+    status = "ambiguous"
+  }
+
   return { status, kind: input.kind, matches: rows.slice(0, 10), truncated: rows.length > 10 }
 }

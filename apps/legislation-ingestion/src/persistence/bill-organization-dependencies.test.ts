@@ -6,6 +6,7 @@ import { assertOpenStatesOrganizationDependencies, insertMissingOrganizationObse
 
 const pool = new pg.Pool({ connectionString: "postgresql://organization-observations.invalid/legislation" })
 const database = drizzle(pool, { schema })
+
 afterAll(async () => {
   await pool.end()
 })
@@ -38,6 +39,7 @@ describe("OpenStates bill organization dependencies", () => {
       sourceId: "rules",
       name: "Rules"
     }
+
     const query = insertMissingOrganizationObservations(database, [observation, observation]).toSQL()
     expect(query.sql).toContain("on conflict do nothing")
     expect(query.sql).not.toContain("do update")

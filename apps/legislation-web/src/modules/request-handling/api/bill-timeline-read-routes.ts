@@ -38,20 +38,25 @@ export function createBillTimelineReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       const billId = routeMatch(request.method, url.pathname)
+
       if (billId === undefined) {
         return false
       }
+
       assertAllowedQueryParameters(url, ["cursor", "from", "limit", "to", "type"])
       const from = queryDate(url, "from")
       const to = queryDate(url, "to")
       validateRange(from, to)
       const limit = queryLimit(url)
       await service.assertBillTimelineParentExists(billId)
+
       const page = await service.listBillTimeline({
         billId,
         cursor: queryText(url, "cursor", 4096),
@@ -60,6 +65,7 @@ export function createBillTimelineReadApiHandler(
         to,
         types: queryTypes(url)
       })
+
       sendApiJson(
         response,
         200,
@@ -72,6 +78,7 @@ export function createBillTimelineReadApiHandler(
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
     }
+
     return true
   }
 }
@@ -101,6 +108,7 @@ function projectTimelineItem(item: BillTimelinePersistenceRead, apiBaseUrl: stri
           apiBaseUrl
         )
       )
+
       return projectBillTimelineRead({
         action,
         date: action.date,
@@ -113,9 +121,11 @@ function projectTimelineItem(item: BillTimelinePersistenceRead, apiBaseUrl: stri
         type: "action"
       })
     }
+
     case "vote": {
       const vote = item.vote
       const { date, heldAt } = voteOccurrence(vote)
+
       const summary = projectVoteSummary(
         {
           billId: vote.billId,
@@ -142,6 +152,7 @@ function projectTimelineItem(item: BillTimelinePersistenceRead, apiBaseUrl: stri
         },
         voteContext(vote, apiBaseUrl)
       )
+
       return projectBillTimelineRead({
         date: summary.date,
         description: summary.motion,
@@ -154,9 +165,11 @@ function projectTimelineItem(item: BillTimelinePersistenceRead, apiBaseUrl: stri
         vote: summary
       })
     }
+
     case "meeting-outcome": {
       const outcome = item.outcome
       const occurredAt = requiredDate(outcome.occurredAt, "timeline outcome occurredAt")
+
       const meetingOutcome = projectMeetingOutcome(
         {
           agendaItemId: outcome.agendaItemId,
@@ -183,6 +196,7 @@ function projectTimelineItem(item: BillTimelinePersistenceRead, apiBaseUrl: stri
           updatedAt: outcome.updatedAt
         }
       )
+
       return projectBillTimelineRead({
         date: requiredText(outcome.occurredDate, "timeline outcome occurredDate"),
         description: meetingOutcome.description,
@@ -216,11 +230,14 @@ function voteContext(
     updatedAt: vote.createdAt
   }
 }
+
 function routeMatch(method: string | undefined, pathname: string): string | undefined {
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/")
+
   if (
     segments.length !== 5 ||
     segments[0] !== "" ||
@@ -230,74 +247,102 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   ) {
     return undefined
   }
+
   return pathId(segments[3])
 }
+
 function pathId(value: string | undefined): string {
   if (value === undefined) {
     throw new LegislationError("invalid_request", "Path is incomplete")
   }
+
   try {
     const id = decodeURIComponent(value)
+
     if (id.trim().length === 0 || id.length > 256) {
       throw new LegislationError("invalid_request", "billId must be between 1 and 256 characters")
     }
+
     return id
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
   }
 }
+
 function queryLimit(url: URL): number {
   const value = queryText(url, "limit", 16)
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", "limit must be a positive integer")
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
+
 function queryDate(url: URL, name: "from" | "to"): string | undefined {
   const value = queryText(url, name, 64)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!isDate(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date or RFC3339 timestamp`)
   }
+
   return value
 }
+
 function queryTypes(url: URL): BillTimelineType[] | undefined {
   const values = url.searchParams.getAll("type")
+
   if (values.length === 0) {
     return undefined
   }
+
   const types = [...new Set(values.map((value) => value.trim()))]
+
   if (!types.every(isType)) {
     throw new LegislationError("invalid_request", "type must be action, vote, or meeting-outcome")
   }
+
   return types.filter(isType).sort()
 }
+
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
+
 function validateRange(from: string | undefined, to: string | undefined): void {
   if (
     from !== undefined &&
@@ -307,64 +352,85 @@ function validateRange(from: string | undefined, to: string | undefined): void {
     throw new LegislationError("invalid_request", "from must be less than or equal to to")
   }
 }
+
 function outcomeClassification(value: string): "action" | "disposition" | "note" | "vote" {
   if (value === "action" || value === "disposition" || value === "note" || value === "vote") {
     return value
   }
+
   throw new LegislationError("unprocessable", "timeline outcome classification is not canonical")
 }
+
 function outcomeLinkMethod(value: string): "deterministic-id" | "explicit" {
   if (value === "deterministic-id" || value === "explicit") {
     return value
   }
+
   throw new LegislationError("unprocessable", "timeline outcome linkMethod is not canonical")
 }
+
 function voteResult(value: string | null): "failed" | "other" | "passed" {
   if (value === "failed" || value === "other" || value === "passed") {
     return value
   }
+
   throw new LegislationError("unprocessable", "timeline vote result is not canonical")
 }
+
 function requiredCount(value: number | null, name: string): number {
   return requiredSequence(value, `timeline vote count ${name}`)
 }
+
 function requiredSequence(value: number | null, name: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
     throw new LegislationError("unprocessable", `${name} must be a nonnegative integer`)
   }
+
   return value
 }
+
 function requiredText(value: string | null, name: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
+
 function requiredDate(value: Date | null, name: string): Date {
   if (!(value instanceof Date) || Number.isNaN(value.valueOf())) {
     throw new LegislationError("unprocessable", `${name} must be a valid date`)
   }
+
   return value
 }
+
 function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
+
 function isType(value: string): value is BillTimelineType {
   return value === "action" || value === "meeting-outcome" || value === "vote"
 }
+
 function projectActionOrganization(item: Extract<BillTimelinePersistenceRead, { kind: "action" }>, apiBaseUrl: string) {
   if (item.action.organizationId === null) {
     return null
   }
+
   if (item.organization === null || item.organization.id !== item.action.organizationId) {
     throw new LegislationError("unprocessable", "timeline action organization is missing")
   }
+
   return projectOrganizationRow(item.organization, apiBaseUrl)
 }
+
 function isDate(value: string): boolean {
   return isIsoDate(value) || isRfc3339Timestamp(value)
 }
+
 import { voteOccurrence } from "../../legislation/persistence/queries/vote-occurrence"

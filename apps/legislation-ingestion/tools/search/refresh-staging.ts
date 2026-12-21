@@ -53,6 +53,7 @@ const endpoints: RefreshEndpoints = {
   targetWeb: options.targetWeb,
   targetMcp: options.targetMcp
 }
+
 const maintenance = createRailwayMaintenanceController({
   project: options.railwayProject,
   environment: options.railwayEnvironment,
@@ -61,19 +62,23 @@ const maintenance = createRailwayMaintenanceController({
     { id: options.mcpService, scale: railwayServiceScale(options.mcpScale), endpoint: endpoints.targetMcp }
   ]
 })
+
 const rebuildHook = createPassageRebuildHook(endpoints.targetPrimary, endpoints.targetPassageSearch)
 const fixtureHook = createDeterministicFixtureHook(endpoints.targetPrimary)
+
 const smokeHook = createServiceSmokeHook({
   webEndpoint: endpoints.targetWeb,
   mcpEndpoint: endpoints.targetMcp,
   prepareValidation: () => maintenance.prepareValidation()
 })
+
 const source = createPostgresRefreshStore({
   endpoint: endpoints.sourcePrimary,
   rebuildHook,
   fixtureHook,
   smokeHook
 })
+
 const target = createPostgresRefreshStore({
   endpoint: endpoints.targetPrimary,
   sourceEndpoint: endpoints.sourcePrimary,
@@ -82,7 +87,9 @@ const target = createPostgresRefreshStore({
   fixtureHook,
   smokeHook
 })
+
 const copyEngine = createBulkCopyEngine()
+
 const hooks: RefreshHooks = {
   acquireLock: createPostgresLockHook(endpoints.targetPrimary),
   assertMigrationLeaseAvailable: assertSchemaLeaseAvailable,

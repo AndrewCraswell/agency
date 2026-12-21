@@ -15,6 +15,7 @@ import { documentRetryAt } from "./jobs.js"
 import { boundedProcessingError, classifyDocumentFailure, isTerminalDocumentFailure } from "./process.js"
 
 const encoder = new TextEncoder()
+
 const textPdf = Buffer.from(
   "JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSCj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMSAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL0NvbnRlbnRzIDcgMCBSIC9NZWRpYUJveCBbIDAgMCAzMDAgMzAwIF0gL1BhcmVudCA2IDAgUiAvUmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9JbWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdlCj4+CmVuZG9iago0IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNiAwIFIgL1R5cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjUgMCBvYmoKPDwKL0F1dGhvciAoYW5vbnltb3VzKSAvQ3JlYXRpb25EYXRlIChEOjIwMjYwODE2MDIxMjAzLTA3JzAwJykgL0NyZWF0b3IgKGFub255bW91cykgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMjYwODE2MDIxMjAzLTA3JzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVuc3BlY2lmaWVkKSAvVGl0bGUgKHVudGl0bGVkKSAvVHJhcHBlZCAvRmFsc2UKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0NvdW50IDEgL0tpZHMgWyAzIDAgUiBdIC9UeXBlIC9QYWdlcwo+PgplbmRvYmoKNyAwIG9iago8PAovTGVuZ3RoIDE3MAo+PgpzdHJlYW0KMSAwIDAgMSAwIDAgY20gIEJUIC9GMSAxMiBUZiAxNC40IFRMIEVUCkJUIDEgMCAwIDEgMzAgMjUwIFRtIChTRUNUSU9OIDEuIFBERiBURVNULikgVGogVCogRVQKQlQgMSAwIDAgMSAzMCAyMzAgVG0gKFRoaXMgUERGIGNvbnRhaW5zIHVzYWJsZSBsZWdpc2xhdGl2ZSB0ZXh0LikgVGogVCogRVQKIAplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDA2MSAwMDAwMCBuIAowMDAwMDAwMDkyIDAwMDAwIG4gCjAwMDAwMDAxOTkgMDAwMDAgbiAKMDAwMDAwMDM5MiAwMDAwMCBuIAowMDAwMDAwNDYwIDAwMDAwIG4gCjAwMDAwMDA3MjEgMDAwMDAgbiAKMDAwMDAwMDc4MCAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9JRCAKWzxjNmRmZDc4ZGFlNjRhNWUzMzE5MmUzN2JlZWY5M2QyZD48YzZkZmQ3OGRhZTY0YTVlMzMxOTJlMzdiZWVmOTNkMmQ+XQolIFJlcG9ydExhYiBnZW5lcmF0ZWQgUERGIGRvY3VtZW50IC0tIGRpZ2VzdCAob3BlbnNvdXJjZSkKCi9JbmZvIDUgMCBSCi9Sb290IDQgMCBSCi9TaXplIDgKPj4Kc3RhcnR4cmVmCjEwMDAKJSVFT0YK",
   "base64"
@@ -40,11 +41,13 @@ describe("legislative document extraction", () => {
     "classifies deterministic XML decoding/parser errors as terminal",
     async (bytes) => {
       let failure: unknown
+
       try {
         await extractDocument("document:invalid-xml", bytes, "application/xml")
       } catch (error) {
         failure = error
       }
+
       expect(failure).toBeInstanceOf(DocumentExtractionError)
       expect(classifyDocumentFailure(failure)).toMatchObject({ category: "malformed-document", retryable: false })
     }
@@ -58,6 +61,7 @@ describe("legislative document extraction", () => {
       ),
       "application/xml"
     )
+
     expect(result.text).toBe("Legislative text must remain intact.")
   })
   it("extracts structured XML and preserves legal section boundaries", async () => {
@@ -68,6 +72,7 @@ describe("legislative document extraction", () => {
       ),
       "application/xml"
     )
+
     expect(result.sections).toHaveLength(2)
     expect(result.sections.map((section) => section.identifier)).toEqual(["1.", "2."])
     expect(result.sections[0]?.text).toContain("This Act may be cited")
@@ -85,6 +90,7 @@ describe("legislative document extraction", () => {
       ),
       "text/html; charset=utf-8"
     )
+
     expect(html.text).not.toContain("Menu")
     expect(html.text).not.toContain("bad")
     expect(html.text).toContain("Operative text")
@@ -103,11 +109,13 @@ describe("legislative document extraction", () => {
   it("routes PDFs above the safe local extraction limit to managed OCR", () => {
     expect(() => assertPdfTextExtractionPageCount(MAX_PDF_TEXT_EXTRACTION_PAGES)).not.toThrow()
     let failure: unknown
+
     try {
       assertPdfTextExtractionPageCount(MAX_PDF_TEXT_EXTRACTION_PAGES + 1)
     } catch (error) {
       failure = error
     }
+
     expect(failure).toBeInstanceOf(DocumentExtractionError)
     expect(classifyDocumentFailure(failure)).toMatchObject({
       category: "ocr-required",
@@ -163,11 +171,13 @@ describe("legislative document extraction", () => {
         '<w:document xmlns:w="word"><w:body><w:p><w:r><w:t>SECTION 1. DOCX TEXT.</w:t></w:r></w:p><w:p><w:r><w:t>Operative language.</w:t></w:r></w:p></w:body></w:document>'
       )
     })
+
     const pptx = zipSync({
       "ppt/slides/slide1.xml": encoder.encode(
         '<p:sld xmlns:p="presentation" xmlns:a="drawing"><a:p><a:r><a:t>SECTION 2. SLIDE TEXT.</a:t></a:r></a:p><a:p><a:r><a:t>Presentation language.</a:t></a:r></a:p></p:sld>'
       )
     })
+
     const xlsx = zipSync({
       "xl/sharedStrings.xml": encoder.encode(
         "<sst><si><t>SECTION 3. WORKBOOK TEXT.</t></si><si><t>Spreadsheet language.</t></si></sst>"

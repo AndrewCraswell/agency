@@ -339,6 +339,7 @@ function personDetail(): PersonDetailRead {
   const createdAt = new Date("2026-08-20T15:00:00.000Z")
   const updatedAt = new Date("2026-08-21T15:00:00.000Z")
   const sourceRetrievedAt = new Date("2026-08-20T15:00:00.000Z")
+
   return {
     aliases: [],
     externalIdentifiers: [],
@@ -611,6 +612,7 @@ function researchAnswerApi(): ResearchAnswerApi {
     },
     warnings: []
   }
+
   return { answer: async () => answer }
 }
 
@@ -630,12 +632,14 @@ function pageBody(body: unknown, self: string): Record<string, unknown> {
     meta: { correlationId: expect.any(String), limit: 1, nextCursor: null, truncated: false, warnings: [] }
   })
   expect(body).toHaveProperty("data", expect.any(Array))
+
   return body as Record<string, unknown>
 }
 
 function resourceBody(body: unknown, self: string): Record<string, unknown> {
   expect(body).toMatchObject({ links: { self }, meta: { correlationId: expect.any(String), warnings: [] } })
   expect(body).toHaveProperty("data")
+
   return body as Record<string, unknown>
 }
 
@@ -654,14 +658,18 @@ function webhookMutationHarness(): Readonly<{
   const webhooks = new Map<string, Webhook>()
   const secrets = new Map<string, EncryptedWebhookSecret>()
   const revision = (id: string) => `00000000-0000-4000-8000-${id.padStart(12, "0")}`
+
   const repository: WebhookMutationRepository = {
     activateWebhook: async ({ id, when }) => {
       const current = webhooks.get(id)
+
       if (current === undefined) {
         throw new Error("Fixture webhook is missing")
       }
+
       const next = { ...current, revision: revision("4"), status: "active" as const, updatedAt: when }
       webhooks.set(id, next)
+
       return next
     },
     activeSigningSecret: async ({ id }) => secrets.get(id),
@@ -674,9 +682,11 @@ function webhookMutationHarness(): Readonly<{
     cancelSubscription: async () => undefined,
     cancelWebhook: async ({ id, when }) => {
       const current = webhooks.get(id)
+
       if (current === undefined) {
         throw new Error("Fixture webhook is missing")
       }
+
       const next = {
         ...current,
         cancelledAt: when,
@@ -684,7 +694,9 @@ function webhookMutationHarness(): Readonly<{
         status: "cancelled" as const,
         updatedAt: when
       }
+
       webhooks.set(id, next)
+
       return next
     },
     createSubscription: async () => {
@@ -693,6 +705,7 @@ function webhookMutationHarness(): Readonly<{
     createWebhook: async ({ keyId, secretCiphertext, webhook }) => {
       webhooks.set(webhook.id, webhook)
       secrets.set(webhook.id, secretCiphertext)
+
       return { ...webhook, activeKeyIds: [keyId] }
     },
     findExactSubscription: async () => undefined,
@@ -704,10 +717,13 @@ function webhookMutationHarness(): Readonly<{
     listWebhooks: async () => ({ items: [], truncated: false }),
     rotateWebhookSecret: async ({ id, keyId, overlapEndsAt, secretCiphertext, secretLastFour, when }) => {
       const current = webhooks.get(id)
+
       if (current === undefined) {
         throw new Error("Fixture webhook is missing")
       }
+
       secrets.set(id, secretCiphertext)
+
       const next = {
         ...current,
         activeKeyIds: overlapEndsAt === null ? [keyId] : [...current.activeKeyIds, keyId],
@@ -716,15 +732,19 @@ function webhookMutationHarness(): Readonly<{
         secretLastFour,
         updatedAt: when
       }
+
       webhooks.set(id, next)
+
       return next
     },
     updateSubscription: async () => undefined,
     updateWebhook: async ({ id, patch, when }) => {
       const current = webhooks.get(id)
+
       if (current === undefined) {
         throw new Error("Fixture webhook is missing")
       }
+
       const next: Webhook = {
         ...current,
         ...patch,
@@ -732,10 +752,13 @@ function webhookMutationHarness(): Readonly<{
         status: patch.url === undefined ? (patch.status ?? current.status) : "pending-verification",
         updatedAt: when
       }
+
       webhooks.set(id, next)
+
       return next
     }
   }
+
   const service = new SubscriptionService(
     repository,
     createWebhookSecretProtector(
@@ -753,42 +776,56 @@ function webhookMutationHarness(): Readonly<{
         "00000000-0000-4000-8000-000000000004",
         "00000000-0000-4000-8000-000000000005"
       ]
+
       return () => values.shift() ?? "revision-fallback"
     })()
   )
+
   const responses = new Map<string, Readonly<{ requestHash: string; response: IdempotentResponse<unknown> }>>()
   const keyFor = (request: IdempotencyRequest) => `${request.method}:${request.canonicalPath}:${request.key}`
+
   const replay = (request: IdempotencyRequest) => {
     const value = responses.get(keyFor(request))
+
     if (value === undefined) {
       return undefined
     }
+
     if (value.requestHash !== request.requestHash) {
       throw new SubscriptionRepositoryError("idempotency_conflict", "Fixture idempotency conflict")
     }
+
     return { replayed: true, response: value.response as IdempotentResponse<never> }
   }
+
   const executor: PreflightSubscriptionMutationExecutor = {
     execute: async (request, operation) => {
       const existing = replay(request)
+
       if (existing !== undefined) {
         return existing
       }
+
       const response = await operation(repository)
       responses.set(keyFor(request), { requestHash: request.requestHash, response })
+
       return { replayed: false, response }
     },
     executeWithPreflight: async (request, preflight, operation) => {
       const existing = replay(request)
+
       if (existing !== undefined) {
         return existing
       }
+
       const prepared = await preflight()
       const response = await operation(repository, prepared)
       responses.set(keyFor(request), { requestHash: request.requestHash, response })
+
       return { replayed: false, response }
     }
   }
+
   return { executor, service, transport: { verify: async () => true } }
 }
 
@@ -798,6 +835,7 @@ async function startComposedServer(): Promise<string> {
     getAmendment: async () => amendmentDetail(),
     listAmendments: async () => ({ items: [amendmentSummary()], truncated: false })
   }
+
   const billRelatedReadApi: BillRelatedReadApi = {
     assertBillExists: async () => undefined,
     listBillRelatedBills: async (): Promise<{ items: BillRelatedHitRead[]; truncated: boolean }> => ({
@@ -821,6 +859,7 @@ async function startComposedServer(): Promise<string> {
       truncated: false
     })
   }
+
   const billTextReadApi: BillTextReadApi = {
     assertBillExists: async () => undefined,
     listBillTextSections: async (): Promise<{ items: CanonicalDocumentSectionRead[]; truncated: boolean }> => ({
@@ -828,6 +867,7 @@ async function startComposedServer(): Promise<string> {
       truncated: false
     })
   }
+
   const changeFeedApi: ChangeFeedApi = {
     assertBillExists: async () => undefined,
     getChange: async () => changeEvent(),
@@ -836,6 +876,7 @@ async function startComposedServer(): Promise<string> {
       truncated: false
     })
   }
+
   const documentDiffApi: DocumentDiffApi = {
     readDocumentDiff: async () => ({
       left: {
@@ -848,9 +889,11 @@ async function startComposedServer(): Promise<string> {
       }
     })
   }
+
   const jurisdictionCollectionReadApi: JurisdictionCollectionReadApi = {
     listJurisdictions: async () => ({ items: [jurisdiction()], truncated: false })
   }
+
   const meetingReadApi: MeetingReadApi = {
     assertJurisdictionExists: async () => undefined,
     assertOrganizationExists: async () => undefined,
@@ -862,6 +905,7 @@ async function startComposedServer(): Promise<string> {
     listMeetingParticipants: async () => ({ items: [], truncated: false }),
     listMeetings: async () => ({ items: [meeting()], truncated: false })
   }
+
   const organizationDetailReadApi: OrganizationDetailReadApi = {
     getOrganizationDetail: async () => ({
       canonicalUrl: `${API_BASE_URL}/api/organizations/${encodeURIComponent(ORGANIZATION_ID)}`,
@@ -884,18 +928,23 @@ async function startComposedServer(): Promise<string> {
       websiteUrl: null
     })
   }
+
   const personAmendmentsApi: PersonAmendmentsApi = {
     assertPersonExists: async () => undefined,
     listPersonAmendments: async () => ({ items: [personAmendment()], truncated: false })
   }
+
   const personDetailReadApi: PersonDetailReadApi = { getPersonDetail: async () => personDetail() }
+
   const voteReadApi: VoteReadApi = {
     getVote: async () => vote(),
     listPersonVotePositions: async () => ({ items: [personVotePosition()], truncated: false }),
     listVotePositions: async () => ({ items: [], truncated: false }),
     listVotes: async () => ({ items: [vote()], truncated: false })
   }
+
   const webhookMutation = webhookMutationHarness()
+
   const apiHandler = createCompositeHttpApiHandler([
     createAmendmentReadApiHandler(amendmentReadRepository),
     createAmendmentSearchApiHandler(amendmentSearchApi(), { apiBaseUrl: API_BASE_URL }),
@@ -919,6 +968,7 @@ async function startComposedServer(): Promise<string> {
       transport: webhookMutation.transport
     })
   ])
+
   const authenticatedApiHandler = async (
     request: Parameters<typeof apiHandler>[0],
     response: Parameters<typeof apiHandler>[1]
@@ -927,19 +977,23 @@ async function startComposedServer(): Promise<string> {
       { correlationId: "composed-endpoint-smoke", identity: { userId: "fixture-user" } },
       async () => await apiHandler(request, response)
     )
+
   const server = createLegislationServer({ apiHandler: authenticatedApiHandler, isReady: () => true, logger })
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
 describe("composed server endpoint smoke coverage", () => {
   it("exercises the newly landed endpoint families with canonical envelopes", async () => {
     const baseUrl = await startComposedServer()
+
     const pageCases = [
       { path: "/api/votes?limit=1", type: "vote" },
       { path: "/api/jurisdictions?limit=1", type: "jurisdiction" },
@@ -950,6 +1004,7 @@ describe("composed server endpoint smoke coverage", () => {
       { path: "/api/amendments?limit=1", type: "amendment" },
       { path: `/api/bills/${encodeURIComponent(BILL_ID)}/sections?limit=1`, type: "document-section" }
     ]
+
     for (const testCase of pageCases) {
       const response = await fetch(`${baseUrl}${testCase.path}`)
       expect(response.status).toBe(200)
@@ -987,6 +1042,7 @@ describe("composed server endpoint smoke coverage", () => {
       { path: `/api/amendments/${encodeURIComponent(AMENDMENT_ID)}`, type: "amendment" },
       { path: `/api/changes/${encodeURIComponent("change:1")}`, type: "change" }
     ]
+
     for (const testCase of resources) {
       const response = await fetch(`${baseUrl}${testCase.path}`)
       expect(response.status).toBe(200)
@@ -999,6 +1055,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(passageResponse.status).toBe(200)
     const passageBody = pageBody(await passageResponse.json(), "/api/search/passages")
     expect((passageBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
@@ -1013,6 +1070,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(diffResponse.status).toBe(200)
     const diffBody = resourceBody(await diffResponse.json(), "/api/document-diffs")
     expect(diffBody.data).toMatchObject({
@@ -1028,6 +1086,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(amendmentSearchResponse.status).toBe(200)
     const amendmentSearchBody = pageBody(await amendmentSearchResponse.json(), "/api/search/amendments")
     expect((amendmentSearchBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
@@ -1048,6 +1107,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(universalSearchResponse.status).toBe(200)
     const universalSearchBody = pageBody(await universalSearchResponse.json(), "/api/search/all")
     expect((universalSearchBody.data as Array<Record<string, unknown>>)[0]).toMatchObject({
@@ -1066,6 +1126,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     expect(researchAnswersResponse.status).toBe(200)
     const researchAnswersBody = resourceBody(await researchAnswersResponse.json(), "/api/research/answers")
     expect(researchAnswersBody.data).toMatchObject({
@@ -1084,6 +1145,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "content-type": "application/json", "idempotency-key": "fixture-webhook-create" },
       method: "POST"
     })
+
     expect(webhookCreateResponse.status).toBe(201)
     expect(webhookCreateResponse.headers.get("location")).toMatch(/^\/api\/webhooks\//)
     const webhookCreateBody = resourceBody(await webhookCreateResponse.json(), "/api/webhooks")
@@ -1105,6 +1167,7 @@ describe("composed server endpoint smoke coverage", () => {
       },
       method: "PATCH"
     })
+
     expect(webhookUpdateResponse.status).toBe(200)
     const webhookUpdateBody = resourceBody(await webhookUpdateResponse.json(), webhookPath)
     expect(webhookUpdateBody.data).toMatchObject({ name: "Fixture webhook updated", status: "pending-verification" })
@@ -1119,6 +1182,7 @@ describe("composed server endpoint smoke coverage", () => {
       },
       method: "POST"
     })
+
     expect(webhookRotateResponse.status).toBe(200)
     const webhookRotateBody = resourceBody(await webhookRotateResponse.json(), `${webhookPath}/rotate-secret`)
     expect(webhookRotateBody.data).toMatchObject({ keyId: expect.any(String), secret: expect.any(String), webhook: {} })
@@ -1133,6 +1197,7 @@ describe("composed server endpoint smoke coverage", () => {
       },
       method: "POST"
     })
+
     expect(webhookVerifyResponse.status).toBe(200)
     const webhookVerifyBody = resourceBody(await webhookVerifyResponse.json(), `${webhookPath}/verify`)
     expect(webhookVerifyBody.data).toMatchObject({ status: "active" })
@@ -1142,6 +1207,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: { "idempotency-key": "fixture-webhook-delete", "if-match": String(verifiedWebhook.revision) },
       method: "DELETE"
     })
+
     expect(webhookDeleteResponse.status).toBe(200)
     const webhookDeleteBody = resourceBody(await webhookDeleteResponse.json(), webhookPath)
     expect(webhookDeleteBody.data).toMatchObject({ id: webhookId, cancelledAt: "2026-08-25T12:00:00.000Z" })
@@ -1150,6 +1216,7 @@ describe("composed server endpoint smoke coverage", () => {
   it("rejects lookalike aliases for every newly covered route family", async () => {
     const baseUrl = await startComposedServer()
     const outsideApiAliases = [{ method: "GET", path: "/%61pi/votes" }] as const
+
     for (const alias of outsideApiAliases) {
       const response = await fetch(`${baseUrl}${alias.path}`, { method: alias.method })
       expect(response.status).toBe(404)
@@ -1179,12 +1246,14 @@ describe("composed server endpoint smoke coverage", () => {
       { method: "POST", path: "/api/webhooks/" },
       { method: "GET", path: `/api/bills/${encodeURIComponent(BILL_ID)}/sections/` }
     ] as const
+
     for (const alias of apiAliases) {
       const response = await fetch(`${baseUrl}${alias.path}`, {
         body: alias.method === "POST" ? JSON.stringify({ query: "Fixture" }) : undefined,
         headers: alias.method === "POST" ? { "content-type": "application/json" } : undefined,
         method: alias.method
       })
+
       expect(response.status).toBe(404)
       await expect(response.json()).resolves.toMatchObject({ error: { category: "not_found" } })
     }

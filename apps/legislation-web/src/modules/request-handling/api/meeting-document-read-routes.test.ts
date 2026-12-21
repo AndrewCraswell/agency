@@ -18,12 +18,15 @@ async function startServer(service: MeetingDocumentReadApi) {
     apiHandler: createMeetingDocumentReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -44,13 +47,16 @@ function document(meetingId = "event:us:119:hearing:1", id = "event-document:us:
 describe("meeting document read API handler", () => {
   it("returns the parent-bound canonical Page<EventDocument> envelope", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertMeetingExists: async () => undefined,
       listMeetingDocuments: async (input) => {
         received = input
+
         return { items: [document(input.meetingId)], nextCursor: "next-cursor", truncated: true }
       }
     })
+
     const path = "/api/meetings/event%3Aus%3A119%3Ahearing%3A1/documents?classification=agenda&limit=1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "meeting-documents" } })
 
@@ -83,15 +89,18 @@ describe("meeting document read API handler", () => {
 
   it("checks the public parent before listing child rows and returns a correlated 404", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertMeetingExists: async () => {
         throw new LegislationError("not_found", "Meeting was not found")
       },
       listMeetingDocuments: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const response = await fetch(`${baseUrl}/api/meetings/event%3Amissing/documents`, {
       headers: { "x-correlation-id": "missing-meeting" }
     })
@@ -105,10 +114,12 @@ describe("meeting document read API handler", () => {
 
   it("uses the shared default limit for independent document pages", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertMeetingExists: async () => undefined,
       listMeetingDocuments: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -130,7 +141,9 @@ describe("meeting document read API handler", () => {
       assertMeetingExists: async () => undefined,
       listMeetingDocuments: async () => ({ items: [], truncated: false })
     })
+
     const longClassification = "a".repeat(257)
+
     const [extraPath, wrongMethod, unsupported, duplicate, oversized, limit] = await Promise.all([
       fetch(`${baseUrl}/api/meetings/event%3A1/documents/extra`),
       fetch(`${baseUrl}/api/meetings/event%3A1/documents`, { method: "POST" }),

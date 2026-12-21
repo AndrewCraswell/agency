@@ -11,6 +11,7 @@ const parent: GovInfoCommitteeRecord = {
     { chamber: "lower", name: "Robert F. Smith", state: "OR" }
   ]
 }
+
 const text = `Smith of Michigan (R)                      Agriculture -- Livestock,
                                             Dairy and Poultry; Forestry,
                                             Resource Conservation and
@@ -31,17 +32,22 @@ describe("GovInfo same-edition assignment disambiguation", () => {
         { chamber: "lower", name: "Jay W. Johnson", state: "WI" }
       ]
     }
+
     const assignment =
       "Johnson, E., of Texas (D)    Transportation and Infrastructure -- Surface Transportation; Aviation."
+
     const resolveText = (text: string) =>
       createGovInfoAssignmentResolver([{ chamber: "lower", title: "assignments", text }])
+
     const context = {
       name: "Johnson",
       parent: roster,
       chamber: "lower",
       subcommitteeName: "Aviation"
     } satisfies Parameters<ReturnType<typeof resolveText>>[0]
+
     expect(resolveText(assignment)(context)).toEqual(roster.members[0])
+
     for (const changed of [
       assignment.replace("E.,", "J.,"),
       assignment.replace("Texas", "Wisconsin"),
@@ -51,6 +57,7 @@ describe("GovInfo same-edition assignment disambiguation", () => {
     ]) {
       expect(resolveText(changed)(context)).toBeUndefined()
     }
+
     expect(resolveText(assignment)({ ...context, chamber: "upper" })).toBeUndefined()
   })
   it("corrects Lofgen only with the exact unique Zoe Lofgren parent identity and positive assignment clause", () => {
@@ -60,21 +67,26 @@ describe("GovInfo same-edition assignment disambiguation", () => {
       name: "Judiciary",
       members: [{ chamber: "lower", name: "Zoe Lofgren", state: "CA" }]
     }
+
     const assignment = `Lofgren (D)                                Judiciary -- Courts and
                                             Intellectual Property;
                                             Immigration and Claims.
                                            Science -- Energy and
                                             Environment; Space and
                                             Aeronautics.`
+
     const resolveText = (source: string) =>
       createGovInfoAssignmentResolver([{ chamber: "lower", title: "assignments", text: source }])
+
     const resolve = resolveText(assignment)
+
     const context = {
       name: "Lofgen",
       parent: judiciary,
       chamber: "lower",
       subcommitteeName: "Immigration and Claims"
     } satisfies Parameters<typeof resolve>[0]
+
     expect(resolve(context)).toEqual(judiciary.members[0])
     expect(resolveText("")(context)).toBeUndefined()
     expect(resolveText(assignment.replace("Immigration and Claims", "Other Claims"))(context)).toBeUndefined()
@@ -83,6 +95,7 @@ describe("GovInfo same-edition assignment disambiguation", () => {
     expect(resolve({ ...context, subcommitteeName: "Courts and Intellectual Property" })).toBeUndefined()
     expect(resolve({ ...context, chamber: "upper" })).toBeUndefined()
     expect(resolve({ ...context, parent: { ...judiciary, name: "Other Committee" } })).toBeUndefined()
+
     for (const members of [
       [{ chamber: "lower", name: "Another Lofgren", state: "CA" }],
       [{ chamber: "lower", name: "Zoe Lofgren", state: "NY" }],
@@ -101,22 +114,27 @@ describe("GovInfo same-edition assignment disambiguation", () => {
         { chamber: "lower", name: "Jim Maloney", state: "CT" }
       ]
     }
+
     // Positive clauses from the same directory's assignment table; the Jim
     // Maloney excerpt is not intended to reproduce his complete assignment row.
     const assignments = `Maloney, C. of New York (D)                 Banking and Financial Services -- Financial Institutions and Consumer Credit; Domestic and International Monetary Policy.
 Maloney, J. of Connecticut (D)              Banking and Financial Services -- Housing and Community Opportunity.`
+
     const resolveText = (source: string) =>
       createGovInfoAssignmentResolver([{ chamber: "lower", title: "assignments", text: source }])
+
     const context = {
       name: "Maloney",
       parent: roster,
       chamber: "lower",
       subcommitteeName: "Domestic and International Monetary Policy"
     } satisfies Parameters<ReturnType<typeof resolveText>>[0]
+
     expect(resolveText(assignments)(context)).toEqual(roster.members[0])
     expect(resolveText(assignments)({ ...context, subcommitteeName: "Housing and Community Opportunity" })).toEqual(
       roster.members[1]
     )
+
     for (const identity of [
       "Maloney, J. of New York",
       "Maloney, C. of Connecticut",
@@ -125,6 +143,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
     ]) {
       expect(resolveText(assignments.replace("Maloney, C. of New York", identity))(context)).toBeUndefined()
     }
+
     expect(resolveText("")(context)).toBeUndefined()
     expect(resolveText(assignments)({ ...context, subcommitteeName: "Unknown Subcommittee" })).toBeUndefined()
     expect(
@@ -146,6 +165,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         { chamber: "lower", name: "John F. Tierney", state: "OH" }
       ]
     }
+
     const resolve = createGovInfoAssignmentResolver([
       {
         chamber: "lower",
@@ -153,9 +173,11 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         text: "Ney of Ohio (R)                           Banking and Financial Services -- Housing."
       }
     ])
+
     const context = { name: "Ney", parent: roster, chamber: "lower", subcommitteeName: "Housing" } satisfies Parameters<
       typeof resolve
     >[0]
+
     expect(resolve(context)).toEqual(roster.members[0])
     expect(resolve({ ...context, parent: { ...roster, members: roster.members.slice(1) } })).toBeUndefined()
     expect(
@@ -172,6 +194,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
       name: "Judiciary",
       members: [{ chamber: "upper", name: "Strom Thurmond", state: "SC" }]
     }
+
     const resolve = createGovInfoAssignmentResolver([
       {
         chamber: "upper",
@@ -179,12 +202,14 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         text: "Thurmond (R)                               Judiciary -- Administrative Oversight and the Courts; Antitrust, Business Rights and Competition; Constitution, Federalism and Property Rights."
       }
     ])
+
     const context = {
       name: "Thumond",
       parent: senate,
       chamber: "upper",
       subcommitteeName: "Antitrust, Business Rights and Competition"
     } satisfies Parameters<typeof resolve>[0]
+
     expect(resolve(context)).toEqual(senate.members[0])
     expect(createGovInfoAssignmentResolver([])(context)).toBeUndefined()
     expect(resolve({ ...context, subcommitteeName: "Administrative Oversight and the Courts" })).toBeUndefined()
@@ -203,6 +228,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
       name: "Governmental Affairs",
       members: [{ chamber: "upper", name: "Don Nickles", state: "OK" }]
     }
+
     const resolve = createGovInfoAssignmentResolver([
       {
         chamber: "upper",
@@ -210,12 +236,14 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         text: "Nickles (R)                                Governmental Affairs -- International Security, Proliferation and Federal Services; Investigations."
       }
     ])
+
     const context = {
       name: "Nickels",
       parent: senate,
       chamber: "upper",
       subcommitteeName: "Permanent Subcommittee on Investigations"
     } satisfies Parameters<typeof resolve>[0]
+
     expect(resolve(context)).toEqual(senate.members[0])
     expect(createGovInfoAssignmentResolver([])(context)).toBeUndefined()
     expect(resolve({ ...context, subcommitteeName: "Other Investigations" })).toBeUndefined()
@@ -233,6 +261,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
       name: "Commerce, Science and Transportation",
       members: [{ chamber: "upper", name: "John Ashcroft", state: "MO" }]
     }
+
     const resolve = createGovInfoAssignmentResolver([
       {
         chamber: "upper",
@@ -240,12 +269,14 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         text: "Ashcroft (R)                               Commerce, Science and Transportation -- Manufacturing and Competitiveness."
       }
     ])
+
     const context = {
       name: "Aschcroft",
       parent: senate,
       chamber: "upper",
       subcommitteeName: "Manufacturing and Competitiveness"
     } satisfies Parameters<typeof resolve>[0]
+
     expect(resolve(context)).toEqual(senate.members[0])
     expect(createGovInfoAssignmentResolver([])(context)).toBeUndefined()
     expect(resolve({ ...context, subcommitteeName: "Communications" })).toBeUndefined()
@@ -274,6 +305,7 @@ Maloney, J. of Connecticut (D)              Banking and Financial Services -- Ho
         text: `${text}\nSmith of Oregon (R)                        Agriculture -- Livestock, Dairy and Poultry.`
       }
     ])
+
     expect(
       resolve({ name: "Smith", parent, chamber: "lower", subcommitteeName: "Livestock, Dairy and Poultry" })
     ).toBeUndefined()

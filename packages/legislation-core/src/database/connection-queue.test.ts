@@ -4,6 +4,7 @@ import { ConnectionQueue } from "./connection-queue"
 describe("research connection queue", () => {
   it("honors capacity, waits without a deadline, and grants capacity in arrival order", async () => {
     vi.useFakeTimers()
+
     try {
       const queue = new ConnectionQueue(2)
       const first = await queue.acquire()

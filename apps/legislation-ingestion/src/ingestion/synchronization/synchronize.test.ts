@@ -28,6 +28,7 @@ describe("executeSynchronization", () => {
   it("routes every canonical identity to its isolated operation and scope key", async () => {
     const inputs: Parameters<typeof runIngestionJob>[1][] = []
     const routeCalls: string[] = []
+
     const dependencies: SynchronizationExecutionDependencies = {
       now: () => fixedNow,
       openStatesBillsFrom: new Date("2026-08-11T12:00:00.000Z"),
@@ -45,6 +46,7 @@ describe("executeSynchronization", () => {
       },
       runIngestionJob: createJobRunner(inputs)
     }
+
     const cases = [
       {
         identity: createOpenStatesSynchronizationIdentity("bills", "ca"),
@@ -115,6 +117,7 @@ describe("executeSynchronization", () => {
 
     expect(routeCalls).toEqual(cases.map((item) => item.route))
     expect(inputs).toHaveLength(cases.length)
+
     for (const [index, item] of cases.entries()) {
       const jobInput = inputs[index]
       expect(jobInput).toMatchObject({
@@ -126,6 +129,7 @@ describe("executeSynchronization", () => {
       })
       expect(jobInput?.scope.identity).toBe(formatSynchronizationIdentity(item.identity))
     }
+
     expect(inputs[0]?.scope.from).toBe("2026-08-11T12:00:00.000Z")
     expect(inputs[2]?.scope).toMatchObject({
       from: "2026-07-19T12:00:00.000Z",
@@ -135,6 +139,7 @@ describe("executeSynchronization", () => {
 
   it("rejects execution without the provider credential before acquiring a lease", async () => {
     const missingOpenStatesKey = loadConfig({ CONGRESS_API_KEY: "congress-key", NODE_ENV: "test" })
+
     const dependencies: SynchronizationExecutionDependencies = {
       runIngestionJob: async () => {
         throw new Error("The job runner must not be called")
@@ -154,6 +159,7 @@ describe("executeSynchronization", () => {
 
   it("rejects Congress.gov execution without the provider credential before acquiring a lease", async () => {
     const missingCongressKey = loadConfig({ NODE_ENV: "test", OPENSTATES_API_KEY: "openstates-key" })
+
     const dependencies: SynchronizationExecutionDependencies = {
       runIngestionJob: async () => {
         throw new Error("The job runner must not be called")
@@ -175,6 +181,7 @@ describe("executeSynchronization", () => {
     const put = vi.fn(async () => {
       throw new Error("archive unavailable")
     })
+
     const openStatesClient = {
       async *bills() {
         yield [
@@ -209,6 +216,7 @@ describe("executeSynchronization", () => {
 
   it("hydrates and persists Congress member detail through the default daily entity route", async () => {
     const replaceSnapshot = vi.fn<() => Promise<void>>(async () => undefined)
+
     const getMember = vi.fn<(bioguideId: string) => Promise<unknown>>(async (bioguideId) => ({
       bioguideId,
       currentMember: true,
@@ -224,6 +232,7 @@ describe("executeSynchronization", () => {
         }
       ]
     }))
+
     const congressClient = {
       getMember,
       async *members() {
@@ -304,6 +313,7 @@ function createJobRunner(
   return async (_database, input, operation): Promise<JobResult> => {
     inputs.push(input)
     const result = await operation("run-1")
+
     return {
       ...result,
       correlationId: input.correlationId,
@@ -318,5 +328,6 @@ function createJobRunner(
 
 function routeResult(routeCalls: string[], route: string) {
   routeCalls.push(route)
+
   return Promise.resolve({ counts: createJobCounts(), failures: [] })
 }

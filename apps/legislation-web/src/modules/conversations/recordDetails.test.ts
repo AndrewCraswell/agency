@@ -30,6 +30,7 @@ describe("record view projections", () => {
         truncated,
         documents: [{ eventId: event.id }, { eventId: event.id }]
       })?.items[0]
+
       expect(record?.fields.find((field) => field.id === "agendaItems")?.value).toBe(expected)
       expect(record?.fields.find((field) => field.id === "documents")?.value).toBe(truncated ? undefined : "2")
     }
@@ -37,6 +38,7 @@ describe("record view projections", () => {
 
   it("keeps hearing publication dates separate from meeting and publication dates", () => {
     const dates = ["2013-08-05", "2012-10-09", "2013-08-05"]
+
     const record = projectEntityResult("get_supporting_material", {
       material: {
         id: "material:hearing",
@@ -45,6 +47,7 @@ describe("record view projections", () => {
         hearingDates: dates
       }
     })?.items[0]
+
     expect(record?.kind).toBe("material")
     expect(record?.documentSummary?.hearingDates).toEqual(["2012-10-09", "2013-08-05"])
     expect(record?.documentSummary?.versionDate).toBeUndefined()
@@ -67,6 +70,7 @@ describe("record view projections", () => {
       person: { id: "person:one", name: "Published member", isActive: true, inOfficeSinceYear: 1997 },
       terms: [{ startYear: 2025, endYear: 2027, isActive: true }]
     })?.items[0]
+
     expect(record?.fields).toContainEqual({
       id: "inOfficeSince",
       label: "In office since",
@@ -88,11 +92,13 @@ describe("record view projections", () => {
     expect(
       projectEntityResult("get_bill_text", { document: { ...document, pageCount: 14 } })?.items[0]?.fields
     ).toContainEqual({ id: "pages", label: "Pages", value: "14", detail: undefined })
+
     const missing = projectEntityResult("get_bill_text", {
       document: { ...document, ocrPageCount: null },
       sections: [{ pageEnd: 2 }],
       truncated: true
     })?.items[0]
+
     expect(missing?.fields.some((field) => field.id === "pages")).toBe(false)
   })
 
@@ -118,6 +124,7 @@ describe("record view projections", () => {
       ],
       documents: [{ id: "doc", title: "Notice", sourceUrl: "https://example.com/notice?token=secret" }]
     })
+
     expect(result.agenda.map((item) => item.title)).toEqual(["First", "Second"])
     expect(result.participants).toEqual([{ id: "p", name: "Published name", role: "Chair" }])
     expect(result.documents[0]?.sourceUrl).toBeNull()
@@ -130,6 +137,7 @@ describe("record view projections", () => {
         { id: "term", officeTitle: "Representative", startDate: "2010-01-01", endDate: "2014-01-01", isActive: false }
       ]
     }
+
     const result = projectProfileDetails("person", data)
     expect(result.terms[0]?.isActive).toBe(false)
     expect(result.record.personSummary?.term).toBeUndefined()
@@ -143,6 +151,7 @@ describe("record view projections", () => {
         material: { id: "material:check", title: "Published report", processingStatus },
         sections: [{ id: "section", text: "Stale text" }]
       })
+
       expect(result.processingStatus).toBe(processingStatus)
       expect(result.sections).toEqual([])
     }
@@ -154,6 +163,7 @@ describe("record view projections", () => {
       sections: [{ id: "section", heading: "Purpose", text: "Published text" }],
       nextCursor: "next-page"
     })
+
     expect(result.sections).toEqual([{ id: "section", heading: "Purpose", text: "Published text" }])
     expect(result.nextCursor).toBe("next-page")
   })

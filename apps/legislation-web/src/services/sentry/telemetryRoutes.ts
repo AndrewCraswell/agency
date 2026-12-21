@@ -116,6 +116,7 @@ export const telemetryRouteTemplates = [
 ] as const
 
 export const telemetryRouteSchema = z.enum(telemetryRouteTemplates)
+
 export const telemetrySurfaceSchema = z.enum([
   "home",
   "conversation",
@@ -138,9 +139,12 @@ const matchers = telemetryRouteTemplates
 
 export function resolveTelemetryRoute(pathname: string) {
   const rawPath = pathname.split(/[?#]/u)[0] ?? ""
+
   const path =
     rawPath.startsWith("/") && !rawPath.startsWith("//") ? rawPath.replace(/\/+$/u, "") || "/" : "/_unmatched"
+
   const segments = path.split("/")
+
   const match = matchers.find(
     (candidate) =>
       candidate.segments.length === segments.length &&
@@ -148,8 +152,10 @@ export function resolveTelemetryRoute(pathname: string) {
         segment.startsWith("[") ? Boolean(segments[index]) : segment === segments[index]
       )
   )
+
   const route = match?.route ?? (path.startsWith("/api/") ? "/api/[...path]" : "/_unmatched")
   const surface = surfaceForRoute(route)
+
   return { route_template: route, surface } as const
 }
 
@@ -157,23 +163,30 @@ function surfaceForRoute(route: z.infer<typeof telemetryRouteSchema>): z.infer<t
   if (route === "/") {
     return "home"
   }
+
   if (route === "/conversations/[conversationId]" || route === "/chat") {
     return "conversation"
   }
+
   if (route === "/records/[kind]/[recordId]") {
     return "record"
   }
+
   if (route === "/representatives") {
     return "representatives"
   }
+
   if (route === "/health") {
     return "health"
   }
+
   if (route === "/ready") {
     return "readiness"
   }
+
   if (route === "/api" || route === "/api/[...path]" || route === "/_unmatched") {
     return "not_found"
   }
+
   return "api"
 }

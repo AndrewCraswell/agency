@@ -20,6 +20,7 @@ export async function continueRegulatoryPassageCopy(unparsed: unknown, workflowR
   const env = z.object({ DATABASE_URL: z.url(), PASSAGE_SEARCH_DATABASE_URL: z.url() }).parse(process.env)
   const sourceUrl = new URL(env.DATABASE_URL)
   const targetUrl = new URL(env.PASSAGE_SEARCH_DATABASE_URL)
+
   if (
     ![sourceUrl.protocol, targetUrl.protocol].every((protocol) => ["postgres:", "postgresql:"].includes(protocol)) ||
     sourceUrl.pathname === "/legislation_passage_search" ||
@@ -28,14 +29,17 @@ export async function continueRegulatoryPassageCopy(unparsed: unknown, workflowR
   ) {
     throw new Error("Regulatory copy requires the separate PostgreSQL search host")
   }
+
   const source = new pg.Pool({ connectionString: sourceUrl.href, max: 2, connectionTimeoutMillis: 10_000 })
   const target = new pg.Pool({ connectionString: targetUrl.href, max: 2, connectionTimeoutMillis: 10_000 })
   let result: Awaited<ReturnType<typeof runLegalPassageCopyBatch>>
+
   try {
     result = await runLegalPassageCopyBatch(source, target, payload)
   } finally {
     await Promise.allSettled([source.end(), target.end()])
   }
+
   if (result.exhausted) {
     const next = await tasks.trigger(
       "regulatory-copy-validation",
@@ -46,11 +50,14 @@ export async function continueRegulatoryPassageCopy(unparsed: unknown, workflowR
         })
       }
     )
+
     return { ...result, continuationRunId: next.id }
   }
+
   if (result.copied === 0 || result.afterOrdinal <= payload.afterOrdinal) {
     throw new Error("regulatory_copy_no_progress")
   }
+
   const next = await tasks.trigger(
     "regulatory-passage-copy",
     { ...payload, afterOrdinal: result.afterOrdinal },
@@ -58,5 +65,6 @@ export async function continueRegulatoryPassageCopy(unparsed: unknown, workflowR
       idempotencyKey: `regulatory-passage-copy:continue:${runId}`
     }
   )
+
   return { ...result, continuationRunId: next.id }
 }

@@ -13,12 +13,14 @@ const document = {
   contentType: "application/xml",
   sourceUrl: "https://www.govinfo.gov/content/pkg/BILLS-119hr1ih/xml/BILLS-119hr1ih.xml"
 }
+
 const pdf = {
   ...document,
   id: "document:pdf",
   contentType: "application/pdf",
   sourceUrl: "https://www.govinfo.gov/content/pkg/BILLS-119hr1ih/pdf/BILLS-119hr1ih.pdf"
 }
+
 const html = {
   ...document,
   id: "document:html",
@@ -29,6 +31,7 @@ const html = {
 function setup(runId = "run:one", previousReferences: readonly string[] = []) {
   const lines: string[] = []
   const logger = createLogger({ service: "evidence-test", level: "warn", write: (line) => lines.push(line) })
+
   return { lines, logger, project: createResearchEvidenceProjector(logger, runId, previousReferences) }
 }
 
@@ -48,6 +51,7 @@ describe("readable evidence sources", () => {
 
   it("reuses a short action reference across bill detail and timeline projections", () => {
     const { project, lines } = setup()
+
     const action = {
       id: "action:one",
       billId: "bill:ca:20232024:ab:2652",
@@ -57,7 +61,9 @@ describe("readable evidence sources", () => {
       actionAt: new Date("2024-05-16T12:30:00.000Z"),
       sourceUrl: "https://leginfo.legislature.ca.gov/faces/billHistoryClient.xhtml?bill_id=202320240AB2652"
     }
+
     const detail = project({ latestAction: action })[0]
+
     const timeline = project({
       billId: action.billId,
       events: [
@@ -70,6 +76,7 @@ describe("readable evidence sources", () => {
         }
       ]
     })[0]
+
     expect(timeline).toEqual(detail)
     expect(detail).toMatchObject({
       citationRef: "e1",
@@ -111,12 +118,14 @@ describe("readable evidence sources", () => {
     const restored = [{ ...prior, citationRef: "e9007199254740993" }]
     const original = structuredClone(restored)
     const { logger } = setup()
+
     const project = createResearchEvidenceProjector(
       logger,
       "run:restored",
       ["e8", "e01", `e${"9".repeat(32)}`],
       restored
     )
+
     expect(project(document)[0]).toEqual(restored[0])
     expect(project(pdf, true)[0]?.citationRef).toBe("e9007199254740994")
     expect(project(html, true)[0]?.citationRef).toBe("e9007199254740994")
@@ -219,6 +228,7 @@ describe("readable evidence sources", () => {
     expect(setup().project({ ...document, renditions: [{ url: pdf.sourceUrl, format: "pdf" }] })[0]?.readableUrl).toBe(
       pdf.sourceUrl
     )
+
     for (const field of ["versionCode", "documentDate"] as const) {
       expect(
         setup().project({
@@ -245,6 +255,7 @@ describe("readable evidence sources", () => {
       sourceObservationId: "observation:one",
       versionHash: "hash:one"
     }
+
     const { project } = setup()
     project({ ...source, ...change, readableUrl: html.sourceUrl })
     expect(project(source)[0]?.readableUrl).toBeUndefined()
@@ -260,11 +271,14 @@ describe("readable evidence sources", () => {
       sectionIdentifier: "2",
       text: "Exact retained passage"
     }
+
     const { project } = setup()
+
     const enriched = project({
       document: { ...document, renditions: [{ url: html.sourceUrl, format: "html" }] },
       sections: [section]
     })
+
     expect(enriched[1]).toMatchObject({
       sourceUrl: document.sourceUrl,
       readableUrl: html.sourceUrl,
@@ -294,11 +308,13 @@ describe("readable evidence sources", () => {
 
   it("logs no-safe-source once without credentials, queries, or unsafe document identifiers", () => {
     const { project, lines } = setup()
+
     const input = {
       ...document,
       id: "PRIVATE_ID",
       sourceUrl: "https://user:PRIVATE_PASSWORD@example.org/doc.xml?token=PRIVATE_TOKEN"
     }
+
     expect(project(input)[0]?.sourceUrl).toBeNull()
     project(input)
     expect(lines).toHaveLength(1)

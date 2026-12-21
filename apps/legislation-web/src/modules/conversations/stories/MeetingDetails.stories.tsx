@@ -20,17 +20,22 @@ const meta = {
     await expect(await body.findByRole("heading", { name: details!.record.title })).toBeVisible()
   }
 } satisfies Meta<{ selection: ReturnType<typeof drawerSelection> }>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 export const OrganizationalMeeting: Story = {}
 export const Hearing: Story = { args: { selection: drawerSelection("meeting", 1) } }
 export const LongTitle: Story = { args: { selection: drawerSelection("meeting", 3) } }
+
 export const Loading: Story = {
   beforeEach: drawerRequestState("loading"),
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement.ownerDocument.body).findByText("Loading meeting details...")).toBeVisible()
   }
 }
+
 export const Failed: Story = {
   beforeEach: drawerRequestState("failed"),
   play: async ({ canvasElement }) => {
@@ -39,6 +44,7 @@ export const Failed: Story = {
     ).toBeVisible()
   }
 }
+
 export const Expired: Story = {
   beforeEach: drawerRequestState("expired"),
   play: async ({ canvasElement }) => {

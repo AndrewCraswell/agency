@@ -14,6 +14,7 @@ const diagnostic = () => vi.fn<(reason: CorrelationDiagnostic) => void>()
 describe("bounded trace headers", () => {
   it("continues valid identity without accepting an external sampling decision or baggage", () => {
     const report = diagnostic()
+
     const input = new Headers({
       "sentry-trace": `${trace}-${span}-1`,
       traceparent: `00-${trace}-${span}-01`,
@@ -22,6 +23,7 @@ describe("bounded trace headers", () => {
       "x-rostra-request-id": uuid,
       authorization: "untouched application credential"
     })
+
     const safe = sanitizeTelemetryHeaders(input, report)
     expect(safe.sentryTrace).toBe(`${trace}-${span}-0`)
     expect(safe.traceparent).toBe(`00-${trace}-${span}-00`)
@@ -89,9 +91,11 @@ describe("opaque provider identifiers", () => {
   it("bounds retained identifiers and reports failure instead of truncating", () => {
     const report = diagnostic()
     const ids = createOpaqueTelemetryIds(report)
+
     for (let index = 0; index < 512; index++) {
       expect(ids.get(`provider-${index}`)).toMatch(/^[a-f0-9-]{36}$/u)
     }
+
     expect(ids.get("overflow")).toBeUndefined()
     expect(ids.get("x".repeat(4097))).toBeUndefined()
     expect(report.mock.calls).toEqual([["id_limit"], ["invalid_provider_id"]])

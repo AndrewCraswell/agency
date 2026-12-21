@@ -2,6 +2,7 @@ import { datasetSchema } from "./contracts"
 
 const billId = "bill:us:119:hr:9001"
 const sourceUrl = "https://example.org/synthetic/bill-9001"
+
 const bill = {
   id: billId,
   title: "Synthetic Clean Water Reporting Act",
@@ -10,11 +11,13 @@ const bill = {
   status: "passed-lower-chamber",
   actions: [{ date: "2025-03-01", description: "Passed House only" }]
 }
+
 const getBillFixtures = [undefined, 1, 3, 5, 10].map((childLimit) => ({
   method: "getBill",
-  input: { id: billId, ...(childLimit === undefined ? {} : { childLimit }) },
+  input: { id: billId, ...(childLimit !== undefined && { childLimit }) },
   output: { bill }
 }))
+
 const common = {
   review: "draft",
   provenance: "synthetic",

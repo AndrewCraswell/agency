@@ -7,7 +7,9 @@ it("returns explicit resolution outcomes and forwards canonical scope", async ()
     status: "ambiguous",
     matches: [{ id: "bill:us:116:hr:1" }, { id: "bill:us:117:hr:1" }]
   }))
+
   const input = { kind: "bill", identifier: "H.R. 1", jurisdictionId: "jurisdiction:us" }
+
   const response = await executeNextHttpApiHandler(
     new Request("http://localhost/api/records/resolve", {
       method: "POST",
@@ -16,6 +18,7 @@ it("returns explicit resolution outcomes and forwards canonical scope", async ()
     }),
     createRecordResolutionHandler(resolve)
   )
+
   expect(response.status).toBe(200)
   expect(resolve).toHaveBeenCalledWith(input)
   expect((await response.json()).data.status).toBe("ambiguous")
@@ -23,6 +26,7 @@ it("returns explicit resolution outcomes and forwards canonical scope", async ()
 
 it("rejects unsupported scope instead of silently ignoring it", async () => {
   const resolve = vi.fn<Parameters<typeof createRecordResolutionHandler>[0]>(async () => ({}))
+
   const response = await executeNextHttpApiHandler(
     new Request("http://localhost/api/records/resolve", {
       method: "POST",
@@ -31,12 +35,14 @@ it("rejects unsupported scope instead of silently ignoring it", async () => {
     }),
     createRecordResolutionHandler(resolve)
   )
+
   expect(response.status).toBe(400)
   expect(resolve).not.toHaveBeenCalled()
 })
 
 it("forwards section window selection without dropping the text offset", async () => {
   const read = vi.fn<Parameters<typeof createRecordCollectionHandler>[0]>(async () => ({ items: [], truncated: false }))
+
   const input = {
     collection: "document-sections",
     recordId: "document:one",
@@ -44,6 +50,7 @@ it("forwards section window selection without dropping the text offset", async (
     textOffset: 10000,
     limit: 1
   }
+
   const response = await executeNextHttpApiHandler(
     new Request("http://localhost/api/records/collection", {
       method: "POST",
@@ -52,6 +59,7 @@ it("forwards section window selection without dropping the text offset", async (
     }),
     createRecordCollectionHandler(read)
   )
+
   expect(response.status).toBe(200)
   expect(read).toHaveBeenCalledWith(input)
 })
@@ -61,8 +69,10 @@ it("forwards material-link continuation and rejects other record kinds", async (
     items: [],
     truncated: false
   }))
+
   for (const recordId of ["material:us:report", "bill:us:119:hr:1"]) {
     const input = { collection: "material-links", recordId, cursor: "collection-cursor", limit: 10 }
+
     const response = await executeNextHttpApiHandler(
       new Request("http://localhost/api/records/collection", {
         method: "POST",
@@ -71,8 +81,10 @@ it("forwards material-link continuation and rejects other record kinds", async (
       }),
       createRecordCollectionHandler(read)
     )
+
     expect(response.status).toBe(recordId.startsWith("material:") ? 200 : 400)
   }
+
   expect(read).toHaveBeenCalledExactlyOnceWith({
     collection: "material-links",
     recordId: "material:us:report",

@@ -15,21 +15,33 @@ const config = z
     token: process.env.DOCUMENT_FETCH_RELAY_TOKEN,
     timeoutMs: process.env.INGESTION_REQUEST_TIMEOUT_MS ?? "30000"
   })
+
 const server = createDocumentRelayServer({
   token: config.token,
   fetch: (sourceUrl) => downloadDocument(sourceUrl, { detectContentType: false, fetch, timeoutMs: config.timeoutMs })
 })
+
 server.listen(config.port, config.host)
+
 let isClosing = false
+
 function shutdown() {
-  if (isClosing) return
+  if (isClosing) {
+    return
+  }
+
   isClosing = true
   const timer = setTimeout(() => server.closeAllConnections(), 30_000)
   timer.unref()
   server.close((error) => {
     clearTimeout(timer)
-    if (error) process.exitCode = 1
+
+    if (error) {
+      process.exitCode = 1
+    }
   })
 }
+
 process.once("SIGTERM", shutdown)
+
 process.once("SIGINT", shutdown)

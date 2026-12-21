@@ -42,6 +42,7 @@ export async function listOcrProcessedDocuments(
   if (documentIds.length === 0) {
     return []
   }
+
   const records = await database
     .select({ contentHash: billDocuments.contentHash, id: billDocuments.id })
     .from(billDocuments)
@@ -54,6 +55,7 @@ export async function listOcrProcessedDocuments(
       )
     )
     .orderBy(asc(billDocuments.id))
+
   return records.flatMap((record) =>
     record.contentHash === null ? [] : [{ contentHash: record.contentHash, id: record.id }]
   )
@@ -100,6 +102,7 @@ export async function recoverOwnedOcrDocuments(database: LegislationDatabase, ow
       )
     )
     .returning({ id: billDocuments.id })
+
   return recovered.length
 }
 
@@ -110,8 +113,10 @@ export async function findOcrDocumentRetryState(
   if (input.documentIds.length === 0) {
     return { documentIds: [] }
   }
+
   const now = new Date()
   const maximumAttempts = Math.min(input.maximumAttempts, OCR_MAXIMUM_ATTEMPTS)
+
   const records = await database
     .select({ id: billDocuments.id, nextAttemptAt: billDocuments.nextAttemptAt })
     .from(billDocuments)
@@ -126,9 +131,11 @@ export async function findOcrDocumentRetryState(
     .orderBy(sql`${billDocuments.nextAttemptAt} nulls first`, asc(billDocuments.id))
 
   const due = records.filter(({ nextAttemptAt }) => nextAttemptAt === null || nextAttemptAt <= now)
+
   if (due.length > 0) {
     return { documentIds: records.map(({ id }) => id) }
   }
+
   const nextAttemptAt = records.reduce<Date | undefined>(
     (earliest, record) =>
       record.nextAttemptAt !== null && (earliest === undefined || record.nextAttemptAt < earliest)
@@ -136,9 +143,10 @@ export async function findOcrDocumentRetryState(
         : earliest,
     undefined
   )
+
   return {
     documentIds: records.map(({ id }) => id),
-    ...(nextAttemptAt === undefined ? {} : { nextAttemptAt })
+    ...(nextAttemptAt !== undefined && { nextAttemptAt })
   }
 }
 
@@ -157,12 +165,14 @@ export async function processOcrRequiredDocuments(
 ): Promise<OcrDocumentBatchResult> {
   const batchSize = Math.min(Math.max(input.batchSize ?? 10, 1), 100)
   const concurrency = Math.min(Math.max(input.concurrency ?? 1, 1), 8)
+
   if (input.documentId !== undefined && input.documentIds !== undefined) {
     throw new Error("OCR cannot target both documentId and documentIds")
   }
 
   const now = new Date()
   const maximumAttempts = Math.min(input.maximumAttempts, OCR_MAXIMUM_ATTEMPTS)
+
   const candidates = await database.transaction(async (transaction) => {
     const records = await transaction
       .select({
@@ -187,6 +197,7 @@ export async function processOcrRequiredDocuments(
       .orderBy(asc(billDocuments.updatedAt), asc(billDocuments.id))
       .limit(batchSize)
       .for("update", { skipLocked: true })
+
     if (records.length > 0) {
       await transaction
         .update(billDocuments)
@@ -194,7 +205,7 @@ export async function processOcrRequiredDocuments(
           lastAttemptAt: now,
           nextAttemptAt: null,
           processingAttempts: sql`${billDocuments.processingAttempts} + 1`,
-          ...(input.ownerId === undefined ? {} : { processingError: ocrProcessingOwner(input.ownerId) }),
+          ...(input.ownerId !== undefined && { processingError: ocrProcessingOwner(input.ownerId) }),
           ocrCompletedAt: null,
           ocrPageCount: null,
           ocrProvider: null,
@@ -209,6 +220,7 @@ export async function processOcrRequiredDocuments(
           )
         )
     }
+
     return records.filter((record): record is OcrCandidate => record.blobPath !== null)
   })
 
@@ -220,11 +232,13 @@ export async function processOcrRequiredDocuments(
     try {
       const sourceBytes = await input.artifactStore.read(record.blobPath)
       const contentType = detectDocumentContentType(sourceBytes, record.contentType ?? "")
+
       const result = await input.ocr.recognize({
         bytes: sourceBytes,
         contentType,
         documentId: record.id
       })
+
       await persistOcrDocument(database, {
         blobPath: record.blobPath,
         contentType,
@@ -241,13 +255,15 @@ export async function processOcrRequiredDocuments(
       if (error instanceof ArtifactNotFoundError) {
         await requeueDocumentWithMissingOcrArtifact(database, record.id)
         rerouted += 1
+
         return
       }
+
       const attempt = record.processingAttempts + 1
       const failure = classifyOcrFailure(error, attempt)
       await markDocumentProcessingFailure(database, record.id, {
         category: failure.category,
-        ...(failure.nextAttemptAt === undefined ? {} : { nextAttemptAt: failure.nextAttemptAt }),
+        ...(failure.nextAttemptAt !== undefined && { nextAttemptAt: failure.nextAttemptAt }),
         ocrStatus: ocrStatusForFailure(failure),
         processingError: failure.message,
         status: "unsupported"
@@ -255,6 +271,7 @@ export async function processOcrRequiredDocuments(
       failures.push({ identifier: record.id, message: failure.message, retryable: failure.retryable })
     }
   })
+
   return {
     claimed: candidates.length,
     failed: failures.length,

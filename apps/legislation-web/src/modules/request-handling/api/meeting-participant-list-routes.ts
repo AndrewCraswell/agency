@@ -29,13 +29,16 @@ export function createMeetingParticipantListApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleMeetingParticipantListRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -49,10 +52,13 @@ async function handleMeetingParticipantListRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const meetingId = routeMatch(request.method, url.pathname)
+
   if (meetingId === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, ["cursor", "limit", "organizationId", "personId", "role"])
+
   const input: MeetingParticipantListInput = {
     cursor: optionalBoundedQuery(url, "cursor", 4096),
     limit: queryLimit(url),
@@ -61,6 +67,7 @@ async function handleMeetingParticipantListRequest(
     personId: optionalBoundedQuery(url, "personId"),
     role: optionalBoundedQuery(url, "role")
   }
+
   await service.assertMeetingExists(meetingId)
   const page = await service.listMeetingParticipants(input)
   sendApiJson(
@@ -72,6 +79,7 @@ async function handleMeetingParticipantListRequest(
       input.limit ?? DEFAULT_LIMIT
     )
   )
+
   return true
 }
 
@@ -79,7 +87,9 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/")
+
   if (
     segments.length !== 5 ||
     segments[0] !== "" ||
@@ -89,6 +99,7 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   ) {
     return undefined
   }
+
   return canonicalPathId(decodePathSegment(segments[3]), "meetingId")
 }
 
@@ -102,38 +113,49 @@ function decodePathSegment(segment: string): string {
 
 function queryLimit(url: URL): number {
   const value = singleQueryValue(url, "limit")
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function optionalBoundedQuery(url: URL, name: string, maximumLength = 256): string | undefined {
   const value = singleQueryValue(url, name)
+
   if (value === undefined || value.length < 1 || value.length > maximumLength) {
     if (value === undefined) {
       return undefined
     }
+
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximumLength} characters`)
   }
+
   return value
 }
 
 function singleQueryValue(url: URL, name: string): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   return values[0]
 }
 
@@ -141,5 +163,6 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }

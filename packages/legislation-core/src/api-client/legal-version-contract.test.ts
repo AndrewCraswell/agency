@@ -24,9 +24,11 @@ it("validates context-neutral provision versions and exact edition context", () 
     nodeKind: "section",
     language: "en"
   }
+
   expect(
     validateLegalVersionResponse(envelope({ kind: "provision", version, selectedContext: null }), versionId, {}).data
   ).toMatchObject({ kind: "provision", selectedContext: null })
+
   const selectedContext = {
     edition: {
       id: editionId,
@@ -50,6 +52,7 @@ it("validates context-neutral provision versions and exact edition context", () 
     isLatestValidated: true,
     textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
   }
+
   expect(
     validateLegalVersionResponse(envelope({ kind: "provision", version, selectedContext }), versionId, { editionId })
       .data.selectedContext
@@ -65,6 +68,7 @@ it("validates publication observation context and rejects crossed selectors", ()
     heading: "Published rule",
     publicationKind: "final_rule"
   }
+
   const selectedContext = {
     sourceObservationId: observationId,
     documentId: provisionId,
@@ -78,6 +82,7 @@ it("validates publication observation context and rejects crossed selectors", ()
     updatedAt: "2026-09-17T00:00:00Z",
     textUrl: `/api/legal/versions/${versionId}/text?sourceObservationId=${observationId}`
   }
+
   const response = envelope({ kind: "publication", version, selectedContext })
   expect(validateLegalVersionResponse(response, versionId, { sourceObservationId: observationId }).data).toMatchObject({
     kind: "publication"

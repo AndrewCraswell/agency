@@ -31,6 +31,7 @@ const xml = `<?xml version="1.0"?><roll_call_vote>
 describe("Senate vote normalization", () => {
   it("normalizes the roll call and links official LIS identities through Bioguide IDs", () => {
     const retrievedAt = new Date("2026-09-20T12:00:00Z")
+
     const snapshot = normalizeSenateVote(
       xml,
       reference,

@@ -41,6 +41,7 @@ describe("bill relation persistence preparation", () => {
       sourceUpdatedAt: completeFacts.sourceUpdatedAt,
       sourceIsOfficial: completeFacts.sourceIsOfficial
     })
+
     expect(prepared.direction).toBeUndefined()
     expect(prepared.canonicalFactsComplete).toBe(false)
     expect(prepared.provenanceComplete).toBe(false)

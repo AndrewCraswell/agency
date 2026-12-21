@@ -14,11 +14,13 @@ const blocks = [
     xml: '<TABLE><TR><TH>Place</TH><TH>Value</TH></TR><TR><TD class="name">Alpha</TD><TD>1</TD></TR><TR><TD>Do.</TD><TD>2</TD></TR></TABLE>'
   }
 ] as const
+
 const body = blocks.map((block) => block.text).join("")
 const versionId = "00000000-0000-4000-8000-000000000001"
 const editionId = "00000000-0000-4000-8000-000000000002"
 const heading = "Example"
 const nodeKind = "section"
+
 const contentHash = provisionContent({
   contract: regulatoryParserContract,
   nodeKind,
@@ -26,6 +28,7 @@ const contentHash = provisionContent({
   text: body,
   blocks: storedLegalSourceBlocks({ body, blocks, inputContract: regulatoryStorageContract })
 })
+
 const diagnostic = {
   editionId,
   nativeKey: "2026-09-17",
@@ -39,6 +42,7 @@ const diagnostic = {
   status: "classified",
   reason: "passage_table_unresolved_ditto"
 } as const
+
 const canonical = {
   editionId,
   versionId,

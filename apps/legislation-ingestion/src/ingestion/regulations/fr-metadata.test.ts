@@ -22,20 +22,26 @@ import {
 const scope = { start: "2024-01-02", end: "2024-01-02", cutoff: "2026-09-14" }
 const fixtureBody = await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8")
 const fixture = frMetadataPageSchema.parse(JSON.parse(fixtureBody))
+
 const provenance = z
   .object({ sha256: z.string(), url: z.url() })
   .parse(
     JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata-provenance.json", import.meta.url), "utf8"))
   )
+
 const directories: string[] = []
+
 afterEach(async () => {
   vi.unstubAllGlobals()
+
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 function evidence(url: string, page: unknown): FrPageEvidence {
   const body = JSON.stringify(page)
+
   return {
     url,
     sha256: digest(body),
@@ -45,12 +51,14 @@ function evidence(url: string, page: unknown): FrPageEvidence {
     contentType: "application/json"
   }
 }
+
 function nextUrl(initial: string, page: number) {
   const url = new URL(initial)
   url.pathname = "/api/v1/documents"
   url.searchParams.set("format", "json")
   url.searchParams.set("page", String(page))
   url.searchParams.set("search_after_cursor", `opaque-cursor-${page}`)
+
   return url.href
 }
 
@@ -77,11 +85,13 @@ describe("Federal Register metadata inventories", () => {
   it("follows publisher cursors verbatim through all pages and replays offline", async () => {
     const requests: string[] = []
     const records = fixture.results.slice(0, 5)
+
     const result = await collectFrMetadata(
       scope,
       async (url) => {
         requests.push(url)
         const page = Number(new URL(url).searchParams.get("page") ?? 1)
+
         return evidence(url, {
           count: 5,
           total_pages: 3,
@@ -91,6 +101,7 @@ describe("Federal Register metadata inventories", () => {
       },
       { pageSize: 2 }
     )
+
     expect(requests).toHaveLength(3)
     expect(new URL(requests[2] ?? "").searchParams.get("search_after_cursor")).toBe("opaque-cursor-3")
     expect(result.records).toHaveLength(5)
@@ -100,15 +111,18 @@ describe("Federal Register metadata inventories", () => {
   it("splits a saturated date range into days without counting the discarded parent page", async () => {
     const base = fixture.results[0]
     invariant(base, "missing_fixture")
+
     const result = await collectFrMetadata(
       { ...scope, start: "2024-01-01" },
       async (url) => {
         const query = new URL(url).searchParams
         const start = query.get("conditions[publication_date][gte]")
         const end = query.get("conditions[publication_date][lte]")
+
         if (start !== end) {
           return evidence(url, { count: 2, total_pages: 1, results: [base], next_page_url: null })
         }
+
         return evidence(url, {
           count: 1,
           total_pages: 1,
@@ -117,6 +131,7 @@ describe("Federal Register metadata inventories", () => {
       },
       { pageSize: 2, saturationLimit: 2 }
     )
+
     expect(result.partitions.map((p) => p.state)).toEqual(["split", "complete", "complete"])
     expect(result.records.map((r) => r.document_number)).toEqual(["00-001", "E9-123"])
     expect(await replayFrMetadata(result)).toEqual(result)
@@ -125,14 +140,18 @@ describe("Federal Register metadata inventories", () => {
   it("splits a saturated single day by type and retains presidential exclusions for later reconciliation", async () => {
     const base = fixture.results[0]
     invariant(base, "missing_fixture")
+
     const result = await collectFrMetadata(
       scope,
       async (url) => {
         const type = new URL(url).searchParams.get("conditions[type][]")
+
         if (!type) {
           return evidence(url, { count: 4, total_pages: 2, results: [base] })
         }
+
         const types = z.enum(["RULE", "PRORULE", "NOTICE", "PRESDOCU"]).parse(type)
+
         return evidence(url, {
           count: 1,
           total_pages: 1,
@@ -141,6 +160,7 @@ describe("Federal Register metadata inventories", () => {
       },
       { pageSize: 2, saturationLimit: 2 }
     )
+
     expect(result.records).toHaveLength(4)
     expect(result.partitions).toHaveLength(5)
   })
@@ -149,9 +169,11 @@ describe("Federal Register metadata inventories", () => {
     const base = fixture.results[0]
     invariant(base, "missing_fixture")
     const uncategorized = { ...base, document_number: "2020-16416", type: "Uncategorized Document" }
+
     const complete = await collectFrMetadata(scope, async (url) =>
       evidence(url, { count: 1, total_pages: 1, results: [uncategorized] })
     )
+
     expect(complete.records).toMatchObject([{ document_number: "2020-16416", type: "Uncategorized Document" }])
     expect(await replayFrMetadata(complete)).toEqual(complete)
 
@@ -160,10 +182,13 @@ describe("Federal Register metadata inventories", () => {
         scope,
         async (url) => {
           const type = new URL(url).searchParams.get("conditions[type][]")
+
           if (!type) {
             return evidence(url, { count: 5, total_pages: 3, results: [uncategorized] })
           }
+
           const selected = z.enum(["RULE", "PRORULE", "NOTICE", "PRESDOCU"]).parse(type)
+
           return evidence(url, {
             count: 1,
             total_pages: 1,
@@ -189,6 +214,7 @@ describe("Federal Register metadata inventories", () => {
     const result = await collectFrMetadata(scope, async (url) =>
       evidence(url, { count: 0, total_pages: 0, results: [] })
     )
+
     expect(result.records).toEqual([])
     expect(result.partitions).toMatchObject([{ state: "complete", reportedCount: 0, records: 0 }])
   })
@@ -209,26 +235,33 @@ describe("Federal Register metadata inventories", () => {
         async (url) => {
           const page = Number(new URL(url).searchParams.get("page") ?? 1)
           let next: string | null = page === 1 ? nextUrl(url, 2) : null
+
           if (fault === "missing_next") {
             next = null
           }
+
           if (fault === "scope_change" && next) {
             const changed = new URL(next)
             changed.searchParams.set("conditions[publication_date][lte]", "2024-01-03")
             next = changed.href
           }
+
           if (fault === "untrusted_host" && next) {
             next = next.replace("www.federalregister.gov", "example.test")
           }
+
           if (fault === "unexpected_next" && page === 2) {
             next = nextUrl(url, 3)
           }
+
           let results = base.slice(page - 1, page)
+
           if (page === 2 && fault === "empty_page") {
             results = []
           } else if (fault === "duplicate") {
             results = base.slice(0, 1)
           }
+
           return evidence(url, {
             count: page === 2 && fault === "changed_count" ? 3 : 2,
             total_pages: 2,
@@ -305,9 +338,11 @@ describe("Federal Register metadata inventories", () => {
   ])("retains failure semantics for %s responses", async (_kind, status, contentType) => {
     const directory = await mkdtemp(join(tmpdir(), "rostra-fr-http-"))
     directories.push(directory)
+
     const request = vi.fn<typeof fetch>(
       async () => new Response("{}", { status: Number(status), headers: { "content-type": String(contentType) } })
     )
+
     await expect(
       createFrMetadataReader(directory, { fetch: request, minimumIntervalMs: 0 })(provenance.url)
     ).rejects.toThrow(/metadata_response_not_json|Provider request failed/)
@@ -321,16 +356,21 @@ describe("Federal Register metadata inventories", () => {
     const second = fixture.results[1]
     invariant(first && second, "missing_fixture")
     let calls = 0
+
     const request = vi.fn<typeof fetch>(async (url) => {
       calls++
+
       if (calls === 1) {
         return Response.json({ count: 2, total_pages: 2, results: [first], next_page_url: nextUrl(String(url), 2) })
       }
+
       if (calls === 2) {
         return new Response("{}", { status: 503, headers: { "content-type": "application/json" } })
       }
+
       return Response.json({ count: 2, total_pages: 2, results: [second] })
     })
+
     vi.stubGlobal("fetch", request)
     await expect(collectFrMetadataToDirectory(directory, scope, { pageSize: 1 })).rejects.toThrow(
       "Provider request failed"

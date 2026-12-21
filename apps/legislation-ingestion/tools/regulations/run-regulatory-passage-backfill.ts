@@ -60,6 +60,7 @@ async function run(options: {
   )
   const output = resolve(options.output)
   const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 })
+
   try {
     const report = await inspectLegalPassageBackfillStart(pool, {
       catalogPath: resolve(options.catalog),
@@ -71,19 +72,24 @@ async function run(options: {
       limit: z.coerce.number().int().parse(options.limit),
       batchSize: z.coerce.number().int().parse(options.auditBatch)
     })
+
     await mkdir(dirname(output), { recursive: true })
     const receiptFile = await open(output, "wx")
+
     try {
       let receipt: unknown = report
+
       if (options.apply === true) {
         const payload = requireLegalPassageBackfillApply(report, {
           environment: process.env.REGULATORY_ENVIRONMENT?.trim(),
           model: process.env.REGULATORY_EMBEDDING_MODEL?.trim(),
           planId: options.plan
         })
+
         const accessToken = process.env.TRIGGER_DEV_API_KEY?.trim() || process.env.TRIGGER_SECRET_KEY?.trim()
         invariant(accessToken !== undefined, "legal_passage_backfill_trigger_key_missing")
         configure({ accessToken })
+
         try {
           const handle = await tasks.trigger("regulatory-preparation-dispatch", payload, {
             idempotencyKey: await idempotencyKeys.create(`legal-passage-backfill-operator:${report.planId}`, {
@@ -91,6 +97,7 @@ async function run(options: {
             }),
             idempotencyKeyTTL: "7d"
           })
+
           receipt = { ...report, status: "triggered", runId: handle.id }
         } catch (error) {
           await writeReceipt(receiptFile, {
@@ -101,10 +108,12 @@ async function run(options: {
           throw error
         }
       }
+
       await writeReceipt(receiptFile, receipt)
     } finally {
       await receiptFile.close()
     }
+
     process.stdout.write(`${output}\n`)
   } finally {
     await pool.end()
@@ -122,6 +131,8 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error
+    }
   }
 }

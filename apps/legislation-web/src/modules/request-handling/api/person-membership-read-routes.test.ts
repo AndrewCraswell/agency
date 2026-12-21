@@ -10,9 +10,11 @@ const logger = createLogger({ level: "error", service: "person-membership-read-a
 
 it("returns saved coverage warnings with an empty historical membership page", async () => {
   const warning = "Historical roster is incomplete for session:us:117."
+
   const base = await startServer({
     listPersonMemberships: async () => ({ items: [], truncated: false, warnings: [warning] })
   })
+
   const response = await fetch(`${base}/api/people/person:congress:u000039/memberships`)
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ data: [], meta: { warnings: [warning] } })
@@ -28,12 +30,15 @@ async function startServer(service: PersonMembershipReadApi) {
     apiHandler: createPersonMembershipReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -94,14 +99,18 @@ function membership(id = "membership:us:house:1"): OrganizationMembershipRead {
 describe("person membership read API handler", () => {
   it("returns a parent-bound canonical membership page with every documented filter", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listPersonMemberships: async (input) => {
         received = input
+
         return { items: [membership()], nextCursor: "person-membership-cursor", truncated: true }
       }
     })
+
     const path =
       "/api/people/person%3Aus%3Aexample/memberships?cursor=bound-cursor&from=2025-01-01&isCurrent=true&limit=2&organizationId=organization%3Aus%3Ahouse&to=2026-12-31"
+
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "person-membership-page" } })
 
     expect(response.status).toBe(200)
@@ -152,6 +161,7 @@ describe("person membership read API handler", () => {
         throw new LegislationError("not_found", "Person person:us:missing was not found")
       }
     })
+
     const response = await fetch(`${baseUrl}/api/people/person%3Aus%3Amissing/memberships`, {
       headers: { "x-correlation-id": "person-membership-absent" }
     })
@@ -164,9 +174,11 @@ describe("person membership read API handler", () => {
 
   it("uses the shared pagination default", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listPersonMemberships: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -184,6 +196,7 @@ describe("person membership read API handler", () => {
         truncated: false
       })
     })
+
     const path = "/api/people/person%3Aus%3Aexample/memberships"
     const incomplete = await fetch(`${baseUrl}${path}`)
     expect(incomplete.status).toBe(422)

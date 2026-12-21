@@ -24,6 +24,7 @@ describe("document collection parent bill identity", () => {
     title: "A bill to establish requirements for automated decision systems.",
     sessionId: "session:us:119"
   }
+
   const document = {
     id: "document:us:119:s:2937:is",
     billId: bill.id,
@@ -33,19 +34,23 @@ describe("document collection parent bill identity", () => {
     documentDate: "2025-10-01",
     sourceUrl: "https://www.congress.gov/bill/119th-congress/senate-bill/2937/text"
   }
+
   const section = {
     id: "section:2937:1",
     documentId: document.id,
     ordinal: 0,
     heading: "Requirements"
   }
+
   const billRow = Object.values(bill)
 
   it("joins each bill document to its exact persisted parent without replacing the published title", async () => {
     const documentValues: Record<string, unknown> = document
+
     const documentRow = Object.keys(getTableColumns(schema.billDocuments))
       .filter((key) => key !== "text")
       .map((key) => documentValues[key] ?? null)
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(async () => ({
       rows: [[...documentRow, ...billRow]],
       fields: [],
@@ -53,12 +58,14 @@ describe("document collection parent bill identity", () => {
       rowCount: 1,
       oid: 0
     }))
+
     try {
       const result = await readRecordCollection(database, {
         collection: "bill-documents",
         recordId: bill.id,
         limit: 2
       })
+
       expect(result.items).toEqual([expect.objectContaining({ ...document, bill })])
       expect(result.items[0]).not.toHaveProperty("text")
       expect(result.truncated).toBe(false)
@@ -74,9 +81,11 @@ describe("document collection parent bill identity", () => {
 
   it("returns the parent on section continuation while binding the exact document, section and text offset", async () => {
     const sectionValues: Record<string, unknown> = section
+
     const sectionRow = Object.keys(getTableColumns(schema.documentSections))
       .filter((key) => key !== "text" && key !== "searchVector")
       .map((key) => sectionValues[key] ?? null)
+
     const row = [
       ...sectionRow,
       document.id,
@@ -93,6 +102,7 @@ describe("document collection parent bill identity", () => {
       document.classification,
       ...billRow
     ]
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(async () => ({
       rows: [row, row],
       fields: [],
@@ -100,6 +110,7 @@ describe("document collection parent bill identity", () => {
       rowCount: 2,
       oid: 0
     }))
+
     try {
       const result = await readRecordCollection(database, {
         collection: "document-sections",
@@ -108,6 +119,7 @@ describe("document collection parent bill identity", () => {
         textOffset: 10000,
         limit: 1
       })
+
       expect(result.items).toEqual([
         expect.objectContaining({
           ...section,
@@ -143,9 +155,11 @@ describe("document collection parent bill identity", () => {
   it("does not join or attach a bill identity to supporting material sections", async () => {
     const materialSection = { id: "section:report:1", materialId, ordinal: 0, heading: "Report findings" }
     const sectionValues: Record<string, unknown> = materialSection
+
     const sectionRow = Object.keys(getTableColumns(schema.supportingMaterialSections))
       .filter((key) => key !== "text" && key !== "searchVector")
       .map((key) => sectionValues[key] ?? null)
+
     const query = vi.spyOn(pool, "query").mockImplementationOnce(async () => ({
       rows: [
         [
@@ -168,6 +182,7 @@ describe("document collection parent bill identity", () => {
       rowCount: 1,
       oid: 0
     }))
+
     try {
       const result = await readRecordCollection(database, { collection: "material-sections", recordId: materialId })
       expect(result.items).toEqual([
@@ -208,6 +223,7 @@ describe("supporting material link collections", () => {
       "Committee",
       sourceUrl
     ])
+
     const query = vi.spyOn(pool, "query").mockImplementation(async (...args) => {
       const parameters = z.array(z.unknown()).parse(args[1])
       const count = z.number().parse(parameters[1])
@@ -215,8 +231,10 @@ describe("supporting material link collections", () => {
       expect(parameters[0]).toBe(materialId)
       expect(count).toBe(4)
       const page = rows.slice(offset, offset + count)
+
       return { rows: page, fields: [], command: "SELECT", rowCount: page.length, oid: 0 }
     })
+
     try {
       const input = { collection: "material-links", recordId: materialId, limit: 3 } as const
       const first = await readRecordCollection(database, input)
@@ -245,9 +263,11 @@ describe("supporting material link collections", () => {
       )
       const statement = z.object({ text: z.string() }).parse(query.mock.calls[0]?.[0]).text
       expect(statement).toContain('inner join "legislation"."supporting_materials"')
+
       for (const table of ["bills", "amendments", "legislative_events", "organizations"]) {
         expect(statement).toContain(`left join "legislation"."${table}"`)
       }
+
       const order = statement.split(" order by ")[1]?.split(" limit ")[0]
       expect(order?.match(/"(bill_id|amendment_id|event_id|organization_id|classification|created_at)" asc/g)).toEqual(
         ["bill_id", "amendment_id", "event_id", "organization_id", "classification", "created_at"].map(
@@ -271,10 +291,12 @@ describe("supporting material link collections", () => {
       rowCount: 2,
       oid: 0
     }))
+
     try {
       const input = { collection: "material-links", recordId: materialId, limit: 1 } as const
       const first = await readRecordCollection(database, input)
       expect(first.nextCursor).toEqual(expect.any(String))
+
       for (const changed of [
         { ...input, recordId: "material:us:other", cursor: first.nextCursor },
         { ...input, collection: "material-sections" as const, cursor: first.nextCursor },
@@ -284,6 +306,7 @@ describe("supporting material link collections", () => {
       ]) {
         await expect(readRecordCollection(database, changed)).rejects.toThrow("Invalid collection cursor")
       }
+
       expect(query).toHaveBeenCalledOnce()
     } finally {
       query.mockRestore()
@@ -294,17 +317,20 @@ describe("supporting material link collections", () => {
     const jsonSchema = z.toJSONSchema(recordCollectionSchema)
     expect(jsonSchema.properties?.collection).toMatchObject({ enum: expect.arrayContaining(["material-links"]) })
     const query = vi.spyOn(pool, "query")
+
     try {
       for (const recordId of ["bill:us:119:hr:1", "document:one", "event:us:one", "material:", "material"]) {
         await expect(readRecordCollection(database, { collection: "material-links", recordId })).rejects.toThrow(
           "Material links require a canonical material ID"
         )
       }
+
       for (const selector of [{ sectionId: "section:one" }, { textOffset: 0 }]) {
         expect(
           recordCollectionSchema.safeParse({ collection: "material-links", recordId: materialId, ...selector }).success
         ).toBe(false)
       }
+
       expect(query).not.toHaveBeenCalled()
     } finally {
       query.mockRestore()

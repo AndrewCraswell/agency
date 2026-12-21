@@ -45,6 +45,7 @@ function normalizedName(value: string) {
 
 function compactPublishedName(value: string) {
   const normalized = normalizedName(value)
+
   return normalized.includes(" ") ? normalized.replaceAll(" ", "") : undefined
 }
 
@@ -54,14 +55,23 @@ function isIsoDate(value: string | undefined): value is string {
 
 function familyNameFromPublishedAlias(value: string) {
   const commaName = value.split(",", 1)[0]?.trim()
-  if (value.includes(",") && commaName) return commaName
+
+  if (value.includes(",") && commaName) {
+    return commaName
+  }
+
   const tokens = value.trim().split(/\s+/)
+
   return tokens.length === 2 ? tokens[1] : undefined
 }
 
 function terminalFamilyNameToken(value: string | null) {
-  if (value === null) return undefined
+  if (value === null) {
+    return undefined
+  }
+
   const tokens = value.trim().split(/\s+/)
+
   return tokens.length > 1 ? tokens.at(-1) : undefined
 }
 
@@ -72,51 +82,74 @@ function chamberMatches(termChamber: string | null, chamber: Chamber) {
 }
 
 function termMatches(term: ScraperPersonCandidate["terms"][number], context: ScraperPersonResolutionContext) {
-  if (!chamberMatches(term.chamber, context.chamber)) return false
+  if (!chamberMatches(term.chamber, context.chamber)) {
+    return false
+  }
+
   return termDateMatches(term, context)
 }
 
 function termDateMatches(term: ScraperPersonCandidate["terms"][number], context: ScraperPersonResolutionContext) {
   const start = term.startDate ?? "0000-01-01"
   const end = term.endDate ?? "9999-12-31"
+
   if (isIsoDate(context.observedDate)) {
     return start <= context.observedDate && end >= context.observedDate
   }
-  if (!isIsoDate(context.sessionStartDate) || !isIsoDate(context.sessionEndDate)) return false
+
+  if (!isIsoDate(context.sessionStartDate) || !isIsoDate(context.sessionEndDate)) {
+    return false
+  }
+
   return start <= context.sessionEndDate && end >= context.sessionStartDate
 }
 
 /** Pre-index source-backed names once so bulk vote and sponsorship resolution is linear in relationship count. */
 export function createScraperPersonResolver(candidates: readonly ScraperPersonCandidate[]) {
   const candidatesByName = new Map<string, ScraperPersonCandidate[]>()
+
   for (const candidate of candidates) {
     const terminalFamilyName = terminalFamilyNameToken(candidate.familyName)
     const publishedNames = [...(candidate.familyNameAliases ?? []), ...candidate.names]
+
     const names = new Set([
       ...(candidate.familyName === null ? [] : [normalizedName(candidate.familyName)]),
       ...(terminalFamilyName === undefined ? [] : [normalizedName(terminalFamilyName)]),
       ...publishedNames.map(normalizedName),
       ...publishedNames.map(compactPublishedName).filter((value): value is string => value !== undefined)
     ])
+
     names.delete("")
+
     for (const name of names) {
       const matching = candidatesByName.get(name) ?? []
       matching.push(candidate)
       candidatesByName.set(name, matching)
     }
   }
+
   return (context: ScraperPersonResolutionContext): ScraperPersonResolution => {
     const namedCandidates = candidatesByName.get(normalizedName(context.name)) ?? []
     const matches = namedCandidates.filter((candidate) => candidate.terms.some((term) => termMatches(term, context)))
-    if (matches.length > 1) return { status: "ambiguous" }
+
+    if (matches.length > 1) {
+      return { status: "ambiguous" }
+    }
+
     let match = matches[0]
+
     if (match === undefined && context.allowUniqueCrossChamberFallback === true) {
       const tenureMatches = namedCandidates.filter((candidate) =>
         candidate.terms.some((term) => termDateMatches(term, context))
       )
-      if (tenureMatches.length > 1) return { status: "ambiguous" }
+
+      if (tenureMatches.length > 1) {
+        return { status: "ambiguous" }
+      }
+
       match = tenureMatches[0]
     }
+
     if (
       match === undefined &&
       context.allowChamberHistoryFallback === true &&
@@ -127,13 +160,24 @@ export function createScraperPersonResolver(candidates: readonly ScraperPersonCa
       const chamberHistoryMatches = namedCandidates.filter((candidate) =>
         candidate.terms.some((term) => chamberMatches(term.chamber, context.chamber))
       )
-      if (chamberHistoryMatches.length > 1) return { status: "ambiguous" }
-      if (chamberHistoryMatches.length === 0 && namedCandidates.length > 1) return { status: "ambiguous" }
+
+      if (chamberHistoryMatches.length > 1) {
+        return { status: "ambiguous" }
+      }
+
+      if (chamberHistoryMatches.length === 0 && namedCandidates.length > 1) {
+        return { status: "ambiguous" }
+      }
+
       match =
         chamberHistoryMatches[0] ??
         (namedCandidates.length === 1 && namedCandidates[0]!.terms.length === 0 ? namedCandidates[0] : undefined)
     }
-    if (match === undefined) return { status: "not_found" }
+
+    if (match === undefined) {
+      return { status: "not_found" }
+    }
+
     return { status: "resolved", personId: match.personId, sourcePersonId: match.sourcePersonId }
   }
 }
@@ -147,8 +191,14 @@ export function resolveScraperPersonReference(
 }
 
 function dateValue(value: unknown) {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10)
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10)
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return value.slice(0, 10)
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10)
+  }
+
   return undefined
 }
 
@@ -166,6 +216,7 @@ export async function loadScraperPersonCandidates(database: LegislationDatabase,
     })
     .from(people)
     .where(eq(people.jurisdictionId, jurisdictionId))
+
   const termRows = await database
     .select({
       chamber: legislativeTerms.chamber,
@@ -175,11 +226,16 @@ export async function loadScraperPersonCandidates(database: LegislationDatabase,
     })
     .from(legislativeTerms)
     .where(eq(legislativeTerms.jurisdictionId, jurisdictionId))
+
   const eligiblePeople = personRows.filter(
     (person): person is typeof person & { sourceId: string } =>
       typeof person.sourceId === "string" && person.sourceId.startsWith("ocd-person/")
   )
-  if (eligiblePeople.length === 0) return []
+
+  if (eligiblePeople.length === 0) {
+    return []
+  }
+
   const aliasRows = await database
     .select({ name: personAliases.name, personId: personAliases.personId })
     .from(personAliases)
@@ -189,20 +245,26 @@ export async function loadScraperPersonCandidates(database: LegislationDatabase,
         eligiblePeople.map((person) => person.id)
       )
     )
+
   const aliasesByPerson = new Map<string, string[]>()
+
   for (const alias of aliasRows) {
     const names = aliasesByPerson.get(alias.personId) ?? []
     names.push(alias.name)
     aliasesByPerson.set(alias.personId, names)
   }
+
   const termsByPerson = new Map<string, ScraperPersonCandidate["terms"][number][]>()
+
   for (const term of termRows) {
     const terms = termsByPerson.get(term.personId) ?? []
     terms.push({ chamber: term.chamber, endDate: term.endDate, startDate: term.startDate })
     termsByPerson.set(term.personId, terms)
   }
+
   return eligiblePeople.map((person): ScraperPersonCandidate => {
     const aliases = aliasesByPerson.get(person.id) ?? []
+
     return {
       familyName: person.familyName,
       familyNameAliases: aliases
@@ -224,65 +286,90 @@ export async function resolveScraperAggregatePeople(
   const catalogs = new Map<string, Awaited<ReturnType<typeof loadScraperPersonCandidates>>>()
   const resolvers = new Map<string, ReturnType<typeof createScraperPersonResolver>>()
   const resolved = []
+
   for (const aggregate of aggregates) {
     const jurisdictionId = aggregate.bill.jurisdictionId
     let candidates = catalogs.get(jurisdictionId)
+
     if (candidates === undefined) {
       candidates = await loadScraperPersonCandidates(database, jurisdictionId)
       catalogs.set(jurisdictionId, candidates)
       resolvers.set(jurisdictionId, createScraperPersonResolver(candidates))
     }
+
     const resolvePerson = resolvers.get(jurisdictionId)!
     const chamber = chamberValue(aggregate.bill.chamber)
     const sessionStartDate = dateValue(aggregate.session.startDate)
     const sessionEndDate = dateValue(aggregate.session.endDate)
+
     if (chamber === undefined) {
       resolved.push(aggregate)
       continue
     }
+
     const context = { allowChamberHistoryFallback: true, chamber, sessionEndDate, sessionStartDate }
+
     const firstActionDate = (classification?: string) =>
       aggregate.actions
         ?.filter((action) => classification === undefined || action.classification?.includes(classification))
         .map((action) => dateValue(action.actionDate ?? action.actionAt))
         .filter((value): value is string => value !== undefined)
         .sort()[0]
+
     const billDate = sponsorObservationDate({
       introducedDate: dateValue(aggregate.bill.introducedAt),
       firstReadingDate: firstActionDate("reading-1"),
       firstIntroductionDate: firstActionDate("introduction"),
       firstActionDate: firstActionDate()
     })
+
     resolved.push({
       ...aggregate,
       sponsors: aggregate.sponsors?.map((sponsor) => {
-        if (sponsor.personId !== undefined && sponsor.personId !== null) return sponsor
+        if (sponsor.personId !== undefined && sponsor.personId !== null) {
+          return sponsor
+        }
+
         const match = resolvePerson({
           ...context,
           allowUniqueCrossChamberFallback: true,
           name: sponsor.name,
           observedDate: billDate
         })
+
         return match.status === "resolved" ? { ...sponsor, personId: match.personId } : sponsor
       }),
       votes: aggregate.votes?.map((vote) => ({
         ...vote,
         positions: vote.positions?.map((position) => {
-          if (position.personId !== undefined && position.personId !== null) return position
+          if (position.personId !== undefined && position.personId !== null) {
+            return position
+          }
+
           const sourceName = position.sourceName
-          if (typeof sourceName !== "string") return position
+
+          if (typeof sourceName !== "string") {
+            return position
+          }
+
           const voteChamber = chamberValue(vote.vote.chamber)
-          if (voteChamber === undefined) return position
+
+          if (voteChamber === undefined) {
+            return position
+          }
+
           const match = resolvePerson({
             ...context,
             chamber: voteChamber,
             name: sourceName,
             observedDate: dateValue(vote.vote.heldDate ?? vote.vote.heldAt)
           })
+
           return match.status === "resolved" ? { ...position, personId: match.personId } : position
         })
       }))
     })
   }
+
   return resolved
 }

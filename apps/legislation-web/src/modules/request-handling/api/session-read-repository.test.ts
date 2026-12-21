@@ -23,14 +23,17 @@ const session = {
 describe("session read repository", () => {
   it("checks a jurisdiction before listing its sessions and forwards the full scope", async () => {
     const calls: unknown[] = []
+
     const repository = new SessionRepository({
       getSession: async () => session,
       jurisdictionExists: async (jurisdictionId) => {
         calls.push(["parent", jurisdictionId])
+
         return true
       },
       listJurisdictionSessions: async (input) => {
         calls.push(["list", input])
+
         return { items: [session], truncated: false }
       }
     })

@@ -4,7 +4,7 @@ import { classifyLegislationChanges, isLegislationDatabaseChange } from "./legis
 
 const none = { web: false, mcp: false, core: false, database: false, ingestion: false }
 
-test("routes app-only changes to the owning runtime", () => {
+await test("routes app-only changes to the owning runtime", () => {
   assert.deepEqual(classifyLegislationChanges(["apps/legislation-web/src/app/page.tsx"]), {
     ...none,
     web: true
@@ -19,7 +19,7 @@ test("routes app-only changes to the owning runtime", () => {
   })
 })
 
-test("routes shared package changes to every consuming runtime", () => {
+await test("routes shared package changes to every consuming runtime", () => {
   assert.deepEqual(classifyLegislationChanges(["packages/legislation-core/src/index.ts"]), {
     web: true,
     mcp: true,
@@ -39,7 +39,7 @@ test("routes shared package changes to every consuming runtime", () => {
   })
 })
 
-test("identifies canonical database artifacts and migration tooling", () => {
+await test("identifies canonical database artifacts and migration tooling", () => {
   const databasePaths = [
     "packages/legislation-core/src/database/migrations/0002_example.sql",
     "packages/legislation-core/src/database/migrations/meta/_journal.json",
@@ -57,7 +57,7 @@ test("identifies canonical database artifacts and migration tooling", () => {
   }
 })
 
-test("does not classify database tests, runtime access, or lookalike artifacts as migrations", () => {
+await test("does not classify database tests, runtime access, or lookalike artifacts as migrations", () => {
   const nonDatabasePaths = [
     "packages/legislation-core/src/database/migrations/README.md",
     "packages/legislation-core/src/database/migrations/meta/notes.json",
@@ -75,7 +75,7 @@ test("does not classify database tests, runtime access, or lookalike artifacts a
   }
 })
 
-test("routes root dependency changes to every Node runtime", () => {
+await test("routes root dependency changes to every Node runtime", () => {
   for (const path of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
     assert.deepEqual(classifyLegislationChanges([path]), {
       ...none,
@@ -86,7 +86,7 @@ test("routes root dependency changes to every Node runtime", () => {
   }
 })
 
-test("combines targets and ignores unrelated product paths", () => {
+await test("combines targets and ignores unrelated product paths", () => {
   assert.deepEqual(
     classifyLegislationChanges([
       "apps/legislation-mcp/src/server.ts",

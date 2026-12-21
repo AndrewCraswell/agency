@@ -18,13 +18,16 @@ export function HomepageMentions({ onSelect }: Readonly<{ onSelect: (references:
   const [index, setIndex] = useState(0)
   const [result, setResult] = useState<{ query: string; items: StagedReference[]; hasFailed: boolean }>()
   const popup = useRef<HTMLElement>(null)
+
   const search = useEffectEvent((text: string, signal: AbortSignal) =>
     session.searchReferences(text, "mention", signal)
   )
+
   useEffect(() => {
     if (searchQuery.length < 2) {
       return
     }
+
     const controller = new AbortController()
     void search(searchQuery, controller.signal)
       .then((items) => {
@@ -37,20 +40,24 @@ export function HomepageMentions({ onSelect }: Readonly<{ onSelect: (references:
           setResult({ query: searchQuery, items: [], hasFailed: true })
         }
       })
+
     return () => controller.abort()
   }, [searchQuery, attempt])
   const isLoading = query.trim().length >= 2 && result?.query !== query.trim()
   const items = result?.query === query.trim() && query.trim().length >= 2 ? result.items : []
   const selected = composerReferences(session.draft, session.references)
+
   function canSelect(reference: StagedReference) {
     return (
       selected.length < 12 ||
       selected.some((item) => item.recordId === reference.recordId && item.record.kind === reference.record.kind)
     )
   }
+
   useEffect(() => {
     popup.current?.ownerDocument.getElementById(`${id}-${index}`)?.scrollIntoView({ block: "nearest" })
   }, [id, index])
+
   return (
     <MentionSuggestions
       popupRef={popup}
@@ -88,17 +95,21 @@ export function HomepageMentions({ onSelect }: Readonly<{ onSelect: (references:
             if (event.nativeEvent.isComposing) {
               return
             }
+
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault()
               setIndex(items.length ? (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length : 0)
             }
+
             if (event.key === "Enter") {
               event.preventDefault()
               const reference = items[index]
+
               if (reference && canSelect(reference)) {
                 onSelect([reference])
               }
             }
+
             if (event.key === "Escape") {
               event.currentTarget.blur()
             }

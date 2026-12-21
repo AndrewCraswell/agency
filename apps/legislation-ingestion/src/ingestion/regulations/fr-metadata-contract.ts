@@ -4,18 +4,22 @@ import { z } from "zod"
 
 export const frMetadataContract = "federal-register-metadata-2026-09-14"
 export const frDocumentTypes = ["RULE", "PRORULE", "NOTICE", "PRESDOCU"] as const
+
 export const frTypeNames = {
   RULE: "Rule",
   PRORULE: "Proposed Rule",
   NOTICE: "Notice",
   PRESDOCU: "Presidential Document"
 } as const
+
 export const frSupportedMetadataTypeSchema = z.enum(["Rule", "Proposed Rule", "Notice"])
+
 export const frMetadataTypeSchema = z.enum([
   ...frSupportedMetadataTypeSchema.options,
   "Presidential Document",
   "Uncategorized Document"
 ])
+
 export const frMetadataFields = [
   "document_number",
   "title",
@@ -45,6 +49,7 @@ export const frMetadataFields = [
 
 export function normalizeFrDocumentNumber(value: string) {
   const normalized = value.trim().toUpperCase()
+
   return z
     .string()
     .regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/)
@@ -56,12 +61,16 @@ export const frMetadataScopeSchema = z
   .strictObject({ start: z.iso.date(), end: z.iso.date(), cutoff: z.iso.date() })
   .superRefine((scope, ctx) => {
     const days = (Date.parse(scope.end) - Date.parse(scope.start)) / 86_400_000
+
     if (scope.start < "2000-01-01" || days < 0 || days > 30 || scope.end > scope.cutoff) {
       ctx.addIssue({ code: "custom", message: "Select at most 31 frozen days in 2000+ with start <= end <= cutoff" })
     }
   })
+
 export type FrMetadataScope = z.infer<typeof frMetadataScopeSchema>
+
 export const frAgencyEvidenceSchema = federalRegisterAgencyEvidenceSchema
+
 export const frMetadataRecordSchema = z
   .object({
     document_number: z.string().min(1).max(128),
@@ -100,23 +109,29 @@ export const frMetadataRecordSchema = z
     if (record.end_page < record.start_page) {
       ctx.addIssue({ code: "custom", message: "Invalid FR page range" })
     }
+
     try {
       normalizeFrDocumentNumber(record.document_number)
     } catch {
       ctx.addIssue({ code: "custom", message: "Invalid FR document number" })
     }
   })
+
 export type FrMetadataRecord = z.infer<typeof frMetadataRecordSchema>
+
 export type FrSupportedMetadataType = z.infer<typeof frSupportedMetadataTypeSchema>
+
 export function isSupportedFrMetadataType(value: FrMetadataRecord["type"]): value is FrSupportedMetadataType {
   return frSupportedMetadataTypeSchema.safeParse(value).success
 }
+
 export const frMetadataPageSchema = z.object({
   count: z.int().nonnegative(),
   total_pages: z.int().nonnegative(),
   next_page_url: z.url().nullable().optional(),
   results: z.array(frMetadataRecordSchema).max(1000)
 })
+
 export const frPageEvidenceSchema = z.strictObject({
   url: z.url(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -128,10 +143,12 @@ export const frPageEvidenceSchema = z.strictObject({
   retrievedAt: z.iso.datetime(),
   contentType: z.string()
 })
+
 export type FrPageEvidence = z.infer<typeof frPageEvidenceSchema>
 
 export function validateFrPageEvidence(value: unknown) {
   const evidence = frPageEvidenceSchema.parse(value)
+
   if (
     digest(evidence.body) !== evidence.sha256 ||
     Buffer.byteLength(evidence.body) !== evidence.bytes ||
@@ -139,6 +156,7 @@ export function validateFrPageEvidence(value: unknown) {
   ) {
     throw new Error("invalid_metadata_evidence")
   }
+
   return evidence
 }
 
@@ -151,6 +169,7 @@ export const frPartitionSchema = z.strictObject({
   records: z.int().nonnegative(),
   pageHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1)
 })
+
 export const frMetadataManifestSchema = z.strictObject({
   contract: z.literal(frMetadataContract),
   id: z.string().regex(/^[a-f0-9]{64}$/),
@@ -164,4 +183,5 @@ export const frMetadataManifestSchema = z.strictObject({
   canonicalWrites: z.literal(false),
   recurringIngestionEnabled: z.literal(false)
 })
+
 export type FrMetadataManifest = z.infer<typeof frMetadataManifestSchema>

@@ -16,12 +16,15 @@ function Table({ className, containerProps, ...props }: TableProps) {
     </div>
   )
 }
+
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />
 }
+
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return <tbody data-slot="table-body" className={cn("[&_tr:last-child]:border-0", className)} {...props} />
 }
+
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
@@ -34,6 +37,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     />
   )
 }
+
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
@@ -46,6 +50,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     />
   )
 }
+
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
@@ -58,4 +63,5 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     />
   )
 }
+
 export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell }

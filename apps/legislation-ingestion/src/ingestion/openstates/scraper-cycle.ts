@@ -6,6 +6,7 @@ import type { ArtifactStore } from "../documents/artifact-store.js"
 import { pendingScraperBillBatches, readScraperBillPlan } from "./scraper-batches.js"
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/)
+
 const receiptSchema = z.strictObject({
   status: z.literal("promoted"),
   inventoryId: digest,
@@ -28,9 +29,11 @@ export function assessScraperBillCycle(
   activeBatchIds: ReadonlySet<string> = new Set()
 ) {
   const seen = new Set<string>()
+
   const receipts = records.map((record) => {
     const receipt = receiptSchema.parse(record.cursor)
     const batch = plan.batches.find((entry) => entry.id === receipt.batchId)
+
     if (
       receipt.inventoryId !== plan.inventoryId ||
       receipt.cycleId !== plan.cycleId ||
@@ -45,10 +48,14 @@ export function assessScraperBillCycle(
     ) {
       throw new Error("Committed bill receipt does not match its frozen cycle")
     }
+
     seen.add(receipt.batchId)
+
     return receipt
   })
+
   const remaining = pendingScraperBillBatches(plan, receipts)
+
   return {
     cycleId: plan.cycleId,
     inventoryId: plan.inventoryId,
@@ -72,6 +79,7 @@ export async function inspectScraperBillCycle(
   planPath: string
 ) {
   const plan = await readScraperBillPlan(store, planPath)
+
   const [records, ownership] = await Promise.all([
     database
       .select({ stream: syncCheckpoints.stream, cursor: syncCheckpoints.cursor })
@@ -94,6 +102,8 @@ export async function inspectScraperBillCycle(
         )
       )
   ])
+
   const activeBatchIds = new Set(ownership.map((entry) => entry.stream.slice(entry.stream.lastIndexOf(":") + 1)))
+
   return assessScraperBillCycle(plan, records, activeBatchIds)
 }

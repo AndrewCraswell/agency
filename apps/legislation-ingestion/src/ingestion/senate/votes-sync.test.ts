@@ -48,7 +48,9 @@ function databaseHarness(initialNextVoteNumber?: number) {
     initialNextVoteNumber === undefined
       ? undefined
       : { cursor: { nextVoteNumber: initialNextVoteNumber }, source: "senate" }
+
   const checkpointWrites: number[] = []
+
   const database = {
     insert: () => ({
       values: (value: { cursor: Record<string, unknown> }) => ({
@@ -65,6 +67,7 @@ function databaseHarness(initialNextVoteNumber?: number) {
       })
     })
   } as unknown as LegislationDatabase
+
   return { checkpointWrites, database }
 }
 
@@ -89,7 +92,10 @@ describe("Senate vote synchronization", () => {
     const harness = databaseHarness(2)
     const sourceClient = client([1, 2, 3])
     vi.spyOn(sourceClient, "getVote").mockImplementation(async (item) => {
-      if (item.voteNumber === 2) throw new Error("controlled failure")
+      if (item.voteNumber === 2) {
+        throw new Error("controlled failure")
+      }
+
       return source(voteXml(item.voteNumber), item.sourceUrl)
     })
 

@@ -42,6 +42,7 @@ export const legalCopyValidationPageSchema = z.strictObject({
 /** Persist a bounded verification page. Neither exhaustion nor saved checkpoints authorizes serving. */
 export async function verifyLegalPassageCopyPage(source: pg.Pool, target: pg.Pool, value: unknown) {
   const input = legalCopyValidationPageSchema.parse(value)
+
   return checkLegalPassageCopy(source, target, input.preparationId, false, input)
 }
 
@@ -57,11 +58,13 @@ async function checkLegalPassageCopy(
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(preparationId)
+
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const timeoutMilliseconds = useCheckpoints ? copyFinalizationTimeoutMilliseconds : copyInspectionTimeoutMilliseconds
   const deadline = Date.now() + timeoutMilliseconds
   const checkDeadline = () => invariant(Date.now() < deadline, "legal_copy_inspection_deadline")
   const target = await targetPool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await target.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -71,6 +74,7 @@ async function checkLegalPassageCopy(
     await target.query("SET LOCAL lock_timeout='5s'")
     await target.query(`SET LOCAL statement_timeout='${timeoutMilliseconds}ms'`)
     const source = await sourcePool.connect()
+
     try {
       invariant(
         !isLegalSearchDatabaseName((await source.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -79,6 +83,7 @@ async function checkLegalPassageCopy(
       await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await source.query("SET LOCAL lock_timeout='5s'")
       await source.query(`SET LOCAL statement_timeout='${timeoutMilliseconds}ms'`)
+
       const job = z
         .object({
           edition_id: z.uuid().nullable(),
@@ -93,19 +98,24 @@ async function checkLegalPassageCopy(
           (await source.query("SELECT * FROM legislation.legal_passage_preparations WHERE id=$1 FOR SHARE", [id]))
             .rows[0]
         )
+
       invariant((job.edition_id === null) !== (job.observation_id === null), "legal_copy_scope_mismatch")
+
       const scope = job.edition_id
         ? { kind: "edition" as const, id: job.edition_id }
         : { kind: "publication" as const, id: z.uuid().parse(job.observation_id) }
+
       await target.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
         `legal-scope:${scope.kind}:${scope.id}`
       ])
       await requireLegalPreparationRights(source, scope)
       const projection = acknowledge ? await readLegalSearchScopeProjection(source, scope) : undefined
+
       const selection =
         page === undefined
           ? undefined
           : await readCopyValidationInventory(source, scope, id, page.afterOrdinal, page.limit)
+
       const inventory =
         selection?.inventory ??
         (await readLegalPassageInventory(
@@ -114,6 +124,7 @@ async function checkLegalPassageCopy(
           undefined,
           useCheckpoints ? copyFinalizationGenerationBatch : 100
         ))
+
       if (page === undefined) {
         const retained = await readLegalPassageInventory(
           source,
@@ -121,6 +132,7 @@ async function checkLegalPassageCopy(
           id,
           useCheckpoints ? copyFinalizationGenerationBatch : 100
         )
+
         invariant(
           inventory.length === job.expected_count &&
             isDeepStrictEqual(inventory, retained) &&
@@ -128,6 +140,7 @@ async function checkLegalPassageCopy(
           "legal_copy_inventory_mismatch"
         )
       }
+
       const membershipCount = z
         .object({ count: z.int().nonnegative() })
         .parse(
@@ -138,6 +151,7 @@ async function checkLegalPassageCopy(
             )
           ).rows[0]
         )
+
       // Expected-row verification alone cannot detect extra generations left attached to this scope.
       invariant(
         acknowledge || page !== undefined
@@ -145,18 +159,23 @@ async function checkLegalPassageCopy(
           : membershipCount.count === job.expected_count,
         "legal_copy_membership_count_mismatch"
       )
+
       if (useCheckpoints) {
         const count = await target.query(
           "SELECT count(*)::integer AS count FROM legislation.legal_copy_validation_items WHERE preparation_id=$1",
           [id]
         )
+
         invariant(count.rows[0]?.count === job.expected_count, "legal_copy_checkpoints_incomplete")
       }
+
       let checked = 0
       let passages = 0
       const checkedGenerationIds: string[] = []
+
       while (checked < inventory.length) {
         checkDeadline()
+
         const items = await source.query(
           `SELECT i.ordinal,i.version_id,i.context,row_to_json(g) AS metadata,
           encode(sha256(convert_to(v.body,'UTF8')),'hex') AS current_body_hash,
@@ -175,7 +194,9 @@ async function checkLegalPassageCopy(
             )
           ]
         )
+
         invariant(items.rows.length > 0, "legal_copy_incomplete_preparation")
+
         const batch = z
           .array(
             z.object({
@@ -192,29 +213,36 @@ async function checkLegalPassageCopy(
             })
           )
           .parse(items.rows)
+
         const generationIds = batch.map((item) => item.metadata.id)
+
         const copied = await target.query(
           "SELECT id,metadata FROM legislation.legal_search_generations WHERE id=ANY($1::text[]) FOR SHARE",
           [generationIds]
         )
+
         const copiedById = new Map(
           z
             .array(z.object({ id: z.string(), metadata: z.unknown() }))
             .parse(copied.rows)
             .map((row) => [row.id, row.metadata])
         )
+
         const memberships = await target.query(
           `SELECT generation_id FROM legislation.legal_search_memberships
           WHERE scope_kind=$1 AND scope_id=$2 AND generation_id=ANY($3::text[]) FOR SHARE`,
           [scope.kind, scope.id, generationIds]
         )
+
         const memberIds = new Set(
           z
             .array(z.object({ generation_id: z.string() }))
             .parse(memberships.rows)
             .map((row) => row.generation_id)
         )
+
         const checkpoints = useCheckpoints ? await readCopyCheckpoints(source, target, id, generationIds) : undefined
+
         for (const item of batch) {
           checkDeadline()
           invariant(
@@ -240,6 +268,7 @@ async function checkLegalPassageCopy(
             "legal_copy_missing_or_changed_generation"
           )
           invariant(memberIds.has(metadata.id), "legal_copy_missing_membership")
+
           if (useCheckpoints) {
             const checkpoint = checkpoints?.get(metadata.id)
             invariant(
@@ -256,11 +285,14 @@ async function checkLegalPassageCopy(
             checked++
             continue
           }
+
           const data: z.infer<typeof legalTransferRowSchema>["data"][] = []
           let bytes = 0
+
           while (true) {
             checkDeadline()
             const values = [metadata.id, data.length - 1]
+
             const canonical = z.array(legalTransferRowSchema).parse(
               (
                 await source.query(
@@ -270,6 +302,7 @@ async function checkLegalPassageCopy(
                 )
               ).rows
             )
+
             const projected = z.array(legalTransferRowSchema).parse(
               (
                 await target.query(
@@ -279,12 +312,14 @@ async function checkLegalPassageCopy(
                 )
               ).rows
             )
+
             invariant(isDeepStrictEqual(canonical, projected), "legal_copy_passage_mismatch")
             bytes += Buffer.byteLength(JSON.stringify(canonical))
             invariant(
               bytes <= 64 * 1024 * 1024 && data.length + canonical.length <= metadata.passage_count,
               "legal_copy_generation_limit"
             )
+
             for (const row of canonical) {
               invariant(
                 row.ordinal === data.length &&
@@ -298,20 +333,24 @@ async function checkLegalPassageCopy(
               )
               data.push(row.data)
             }
+
             if (canonical.length < 100) {
               break
             }
           }
+
           invariant(
             data.length === metadata.passage_count && digest(JSON.stringify(data)) === metadata.manifest_hash,
             "legal_copy_manifest_mismatch"
           )
+
           if (page !== undefined || acknowledge) {
             const revision = async (client: pg.PoolClient) => {
               const rows = await client.query(
                 "SELECT revision::text FROM legislation.legal_copy_revisions WHERE generation_id=$1 FOR SHARE",
                 [metadata.id]
               )
+
               return rows.rows.length === 0
                 ? "0"
                 : z
@@ -319,6 +358,7 @@ async function checkLegalPassageCopy(
                     .regex(/^[1-9][0-9]*$/)
                     .parse(rows.rows[0]?.revision)
             }
+
             const sourceRevision = await revision(source)
             const targetRevision = await revision(target)
             await target.query(
@@ -343,14 +383,17 @@ async function checkLegalPassageCopy(
               ]
             )
           }
+
           passages += data.length
           checked++
         }
       }
+
       checkDeadline()
       const checkedAt = new Date().toISOString()
       let removedMemberships = 0
       let removedGenerations = 0
+
       if (acknowledge) {
         const obsolete = z.array(z.object({ generation_id: z.string().regex(/^[a-f0-9]{64}$/) })).parse(
           (
@@ -362,9 +405,11 @@ async function checkLegalPassageCopy(
             )
           ).rows
         )
+
         for (const generationId of obsolete.map((row) => row.generation_id)) {
           await target.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [generationId])
         }
+
         if (obsolete.length > 0) {
           const obsoleteIds = obsolete.map((row) => row.generation_id)
           removedMemberships =
@@ -386,12 +431,15 @@ async function checkLegalPassageCopy(
               )
             ).rowCount ?? 0
         }
+
         const retainedMemberships = await target.query(
           `SELECT count(*)::integer AS count FROM legislation.legal_search_memberships
           WHERE scope_kind=$1 AND scope_id=$2 AND generation_id=ANY($3::text[])`,
           [scope.kind, scope.id, checkedGenerationIds]
         )
+
         invariant(retainedMemberships.rows[0]?.count === job.expected_count, "legal_copy_membership_count_mismatch")
+
         const updated =
           scope.kind === "edition"
             ? await source.query(
@@ -402,6 +450,7 @@ async function checkLegalPassageCopy(
                 "UPDATE legislation.regulatory_publication_outbox SET state='acknowledged' WHERE observation_id=$1 AND operation='lexical' RETURNING id",
                 [scope.id]
               )
+
         invariant(updated.rowCount === 1, "legal_copy_outbox_missing")
         await target.query(
           `INSERT INTO legislation.legal_search_scopes(scope_kind,scope_id,preparation_id,inventory_hash,generation_count,passage_count)
@@ -420,6 +469,7 @@ async function checkLegalPassageCopy(
           scope.kind,
           scope.id
         ])
+
         const revisions = await target.query(
           `INSERT INTO legislation.legal_search_scope_revisions(scope_kind,scope_id,generation_id,source_revision,target_revision)
           SELECT scope_kind,scope_id,generation_id,source_revision,target_revision
@@ -427,10 +477,13 @@ async function checkLegalPassageCopy(
           WHERE preparation_id=$1 AND scope_kind=$2 AND scope_id=$3 AND inventory_hash=$4`,
           [id, scope.kind, scope.id, job.inventory_hash]
         )
+
         invariant(revisions.rowCount === checked, "legal_copy_checkpoints_incomplete")
       }
+
       await target.query("COMMIT")
       await source.query("COMMIT")
+
       return {
         preparationId: id,
         scope,
@@ -438,16 +491,14 @@ async function checkLegalPassageCopy(
         copiedPassages: passages,
         checkedAt,
         copyComplete: page === undefined,
-        ...(page === undefined
-          ? {}
-          : {
-              afterOrdinal: inventory.at(-1)?.ordinal ?? page.afterOrdinal,
-              exhausted: selection?.exhausted ?? false,
-              checkpointsWritten: checked
-            }),
+        ...(page !== undefined && {
+          afterOrdinal: inventory.at(-1)?.ordinal ?? page.afterOrdinal,
+          exhausted: selection?.exhausted ?? false,
+          checkpointsWritten: checked
+        }),
         publicSearchReady: false,
         acknowledged: acknowledge,
-        ...(acknowledge ? { removedMemberships, removedGenerations } : {})
+        ...(acknowledge && { removedMemberships, removedGenerations })
       }
     } catch (error) {
       await source.query("ROLLBACK")
@@ -476,6 +527,7 @@ async function readLegalSearchScopeProjection(
         [scope.id]
       )
     ).rows[0]
+
     return legalSearchScopeProjectionSchema.parse({
       ...row,
       scope_kind: "edition",
@@ -483,6 +535,7 @@ async function readLegalSearchScopeProjection(
       agency_ids: []
     })
   }
+
   const row = (
     await source.query(
       `SELECT o.id AS scope_id,o.jurisdiction_id,o.source_id,o.rights_profile_id,o.id AS observation_id,
@@ -495,9 +548,11 @@ async function readLegalSearchScopeProjection(
       [scope.id]
     )
   ).rows[0]
+
   const agencies = projectFrAgencyReferences(row.document_number, row.agency_evidence)
     .map((agency) => agency.reference)
     .filter((agency) => agency !== null)
+
   return legalSearchScopeProjectionSchema.parse({
     scope_id: row.scope_id,
     jurisdiction_id: row.jurisdiction_id,
@@ -517,25 +572,31 @@ async function readLegalSearchScopeProjection(
 
 async function readCopyCheckpoints(source: pg.PoolClient, target: pg.PoolClient, id: string, generations: string[]) {
   const revisionSchema = z.object({ generation_id: z.string(), revision: z.string().regex(/^[1-9][0-9]*$/) })
+
   const readRevisions = async (client: pg.PoolClient) => {
     const result = await client.query(
       `SELECT generation_id,revision::text FROM legislation.legal_copy_revisions
       WHERE generation_id=ANY($1::text[]) ORDER BY generation_id FOR SHARE`,
       [generations]
     )
+
     const rows = z.array(revisionSchema).parse(result.rows)
     // A missing row cannot be locked against a concurrent first insert. Finalization requires durable counters.
     invariant(rows.length === generations.length, "legal_copy_revision_missing")
+
     return new Map(rows.map((row) => [row.generation_id, row.revision]))
   }
+
   const sourceRevisions = await readRevisions(source)
   const targetRevisions = await readRevisions(target)
+
   const result = await target.query(
     `SELECT ordinal,scope_kind,scope_id,inventory_hash,generation_id,metadata_hash,
     source_revision::text,target_revision::text,passage_count FROM legislation.legal_copy_validation_items
     WHERE preparation_id=$1 AND generation_id=ANY($2::text[]) ORDER BY ordinal FOR SHARE`,
     [id, generations]
   )
+
   const rows = z
     .array(
       z.object({
@@ -551,7 +612,9 @@ async function readCopyCheckpoints(source: pg.PoolClient, target: pg.PoolClient,
       })
     )
     .parse(result.rows)
+
   invariant(rows.length === generations.length, "legal_copy_checkpoints_incomplete")
+
   for (const row of rows) {
     invariant(
       sourceRevisions.get(row.generation_id) === row.source_revision &&
@@ -559,7 +622,9 @@ async function readCopyCheckpoints(source: pg.PoolClient, target: pg.PoolClient,
       "legal_copy_checkpoint_stale"
     )
   }
+
   const checkpoints = new Map(rows.map((row) => [row.generation_id, row]))
   invariant(checkpoints.size === generations.length, "legal_copy_checkpoint_mismatch")
+
   return checkpoints
 }

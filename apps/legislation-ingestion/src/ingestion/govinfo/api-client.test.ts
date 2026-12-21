@@ -12,6 +12,7 @@ describe("GovInfoApiClient", () => {
       expect(url.searchParams.has("api_key")).toBe(false)
       expect(new Headers(init?.headers).get("X-Api-Key")).toBe("govinfo-key")
       const offsetMark = url.searchParams.get("offsetMark")
+
       if (offsetMark === "*") {
         return Promise.resolve(
           jsonResponse({
@@ -25,7 +26,9 @@ describe("GovInfoApiClient", () => {
           })
         )
       }
+
       expect(offsetMark).toBe("cursor+two")
+
       return Promise.resolve(
         jsonResponse({
           count: 3,
@@ -37,6 +40,7 @@ describe("GovInfoApiClient", () => {
         })
       )
     })
+
     const client = createClient(request, { pageSize: 2 })
 
     const packages = await client.discoverModified(119, ["hr", "s"], from, through)
@@ -68,6 +72,7 @@ describe("GovInfoApiClient", () => {
         packages: [{ lastModified: "2026-08-18T08:00:00Z", packageId: "BILLSTATUS-119hr2" }]
       })
     )
+
     const client = createClient(request, { maximumPages: 1, pageSize: 1 })
 
     await expect(client.discoverModified(119, ["hr"], from, through)).rejects.toThrow("page safety limit")

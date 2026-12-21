@@ -114,6 +114,7 @@ export async function auditCanonicalFoundation(
       sourceUrl: jurisdictions.sourceUrl
     })
     .from(jurisdictions)
+
   const sessionQuery = database
     .select({
       classification: legislativeSessions.classification,
@@ -126,6 +127,7 @@ export async function auditCanonicalFoundation(
       sourceUrl: legislativeSessions.sourceUrl
     })
     .from(legislativeSessions)
+
   const [jurisdictionRows, sessionRows] = await Promise.all([
     scope === undefined
       ? jurisdictionQuery.orderBy(jurisdictions.id)
@@ -138,26 +140,32 @@ export async function auditCanonicalFoundation(
         ? Promise.resolve([])
         : sessionQuery.where(inArray(legislativeSessions.id, [...scope.sessionIds])).orderBy(legislativeSessions.id)
   ])
+
   const jurisdictionRowsById = new Map(jurisdictionRows.map((row) => [row.id, row]))
   const sessionRowsById = new Map(sessionRows.map((row) => [row.id, row]))
+
   const incompleteJurisdictionIds =
     scope === undefined
       ? jurisdictionRows.filter((row) => !isJurisdictionFoundationComplete(row)).map((row) => row.id)
       : [...new Set(scope.jurisdictionIds)]
           .filter((id) => {
             const row = jurisdictionRowsById.get(id)
+
             return row === undefined || !isJurisdictionFoundationComplete(row)
           })
           .sort()
+
   const incompleteSessionIds =
     scope === undefined
       ? sessionRows.filter((row) => !isSessionFoundationComplete(row)).map((row) => row.id)
       : [...new Set(scope.sessionIds)]
           .filter((id) => {
             const row = sessionRowsById.get(id)
+
             return row === undefined || !isSessionFoundationComplete(row)
           })
           .sort()
+
   return {
     complete: incompleteJurisdictionIds.length === 0 && incompleteSessionIds.length === 0,
     incompleteJurisdictionIds,
@@ -183,22 +191,27 @@ export async function applyCanonicalFoundationRecord(
     sourceUrl: record.source.url,
     updatedAt: new Date()
   }
+
   if (record.kind === "jurisdiction") {
     const updated = await database
       .update(jurisdictions)
       .set({ ...source, isActive: record.isActive, timezone: record.timezone })
       .where(eq(jurisdictions.id, record.id))
       .returning({ id: jurisdictions.id })
+
     if (updated.length === 0) {
       throw new Error(`Canonical foundation source referenced unknown jurisdiction: ${record.id}`)
     }
+
     return
   }
+
   const updated = await database
     .update(legislativeSessions)
     .set({ ...source, classification: record.classification, isActive: record.isActive })
     .where(eq(legislativeSessions.id, record.id))
     .returning({ id: legislativeSessions.id })
+
   if (updated.length === 0) {
     throw new Error(`Canonical foundation source referenced unknown session: ${record.id}`)
   }
@@ -218,10 +231,13 @@ export async function importCanonicalFoundationRecords(
   const contentHash = parseCanonicalFoundationContentHash(options.contentHash)
   const counts = createJobCounts({ discovered: records.length })
   const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
+
   const existing = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, canonicalFoundationCheckpointSource), eq(syncCheckpoints.stream, stream))
   })
+
   const existingCursor = existing?.cursor
+
   const startingIndex =
     existingCursor?.contentHash === contentHash &&
     typeof existingCursor.index === "number" &&
@@ -229,11 +245,13 @@ export async function importCanonicalFoundationRecords(
     existingCursor.index >= 0
       ? Math.min(existingCursor.index, records.length)
       : 0
+
   counts.skipped = startingIndex
   let index = startingIndex
 
   for (const rawRecord of records.slice(startingIndex)) {
     const parsed = canonicalFoundationRecordSchema.safeParse(rawRecord)
+
     if (!parsed.success) {
       failures.push({
         message: parsed.error.issues.map((issue) => issue.message).join("; "),
@@ -242,6 +260,7 @@ export async function importCanonicalFoundationRecords(
       counts.failed += 1
       break
     }
+
     try {
       await applyCanonicalFoundationRecord(database, parsed.data)
       counts.read += 1
@@ -261,6 +280,7 @@ export async function importCanonicalFoundationRecords(
 
   const audit = await auditCanonicalFoundation(database, options.auditScope)
   const complete = failures.length === 0 && index === records.length && audit.complete
+
   const checkpoint = {
     complete,
     contentHash,
@@ -268,7 +288,9 @@ export async function importCanonicalFoundationRecords(
     incompleteSessionCount: audit.incompleteSessionIds.length,
     index
   }
+
   await saveCanonicalFoundationCheckpoint(database, stream, contentHash, index, complete, checkpoint)
+
   return { audit, checkpoint, counts, failures }
 }
 

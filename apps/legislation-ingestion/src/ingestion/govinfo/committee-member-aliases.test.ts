@@ -6,6 +6,7 @@ const packageId = "CDIR-2022-10-26"
 const granuleId = `${packageId}-FL-H-15`
 const base = `https://api.govinfo.gov/packages/${packageId}/granules`
 const granule = { granuleId, granuleLink: `${base}/${granuleId}/summary` }
+
 const summary = {
   packageId,
   granuleId,
@@ -25,9 +26,11 @@ function harness(
   candidates: readonly { state: string; chamber: "upper" | "lower" }[] = [{ state: "FL", chamber: "lower" }]
 ) {
   const request = vi.fn<typeof fetch>()
+
   for (const response of responses) {
     request.mockResolvedValueOnce(new Response(JSON.stringify(response)))
   }
+
   const run = () =>
     getGovInfoCommitteeMemberAliases({
       apiKey: "test-key",
@@ -36,6 +39,7 @@ function harness(
       candidates,
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
+
   return { request, run }
 }
 
@@ -68,6 +72,7 @@ describe("same-directory committee member aliases", () => {
           })
         )
       )
+
       const result = getGovInfoCommitteeMemberAliases({
         apiKey: "test-key",
         congress: 105,
@@ -75,10 +80,12 @@ describe("same-directory committee member aliases", () => {
         candidates: [{ state: "VI", chamber: "lower" }],
         http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
       })
+
       const outcome = await result.then(
         (aliases) => ({ aliases }),
         () => ({ rejected: true })
       )
+
       expect(outcome).toEqual(
         mismatch
           ? { rejected: true }
@@ -93,6 +100,7 @@ describe("same-directory committee member aliases", () => {
   )
   const territorialId = `${packageId}-AS-H`
   const territorialGranule = { granuleId: territorialId, granuleLink: `${base}/${territorialId}/summary` }
+
   const territorialMember = {
     congress: "117",
     chamber: "H",
@@ -100,6 +108,7 @@ describe("same-directory committee member aliases", () => {
     bioGuideId: "F000010",
     name: [{ parsed: "ENI F.H. FALEOMAVAEGA" }]
   }
+
   const territorialSummary = { packageId, granuleId: territorialId, members: [territorialMember] }
   const territorialCandidates = [{ state: "AS", chamber: "lower" as const }]
 
@@ -108,6 +117,7 @@ describe("same-directory committee member aliases", () => {
       [{ nextPage: null, granules: [territorialGranule] }, territorialSummary],
       territorialCandidates
     )
+
     expect(await run()).toEqual([
       { name: "ENI F.H. FALEOMAVAEGA", personId: "person:congress:f000010", state: "AS", chamber: "lower" }
     ])
@@ -126,6 +136,7 @@ describe("same-directory committee member aliases", () => {
           { state: "FL", chamber: "lower" }
         ]
       )
+
       expect(await run()).toEqual([])
       expect(request).toHaveBeenCalledOnce()
     }
@@ -141,6 +152,7 @@ describe("same-directory committee member aliases", () => {
         ],
         territorialCandidates
       )
+
       await expect(run()).rejects.toThrow("differs from its requested scope")
     }
   )
@@ -155,6 +167,7 @@ describe("same-directory committee member aliases", () => {
         ],
         territorialCandidates
       )
+
       await expect(run()).rejects.toThrow("identity differs")
     }
   )
@@ -171,6 +184,7 @@ describe("same-directory committee member aliases", () => {
       ],
       territorialCandidates
     )
+
     await expect(run()).rejects.toThrow("escaped its package")
     expect(request).toHaveBeenCalledOnce()
   })
@@ -186,6 +200,7 @@ describe("same-directory committee member aliases", () => {
         ]
       }
     ])
+
     const aliases = await run()
     expect(aliases.map((alias) => alias.name)).toEqual(["C. SCOTT FRANKLIN", "Scott Franklin"])
     expect(aliases.every((alias) => alias.personId === "person:congress:f000472")).toBe(true)
@@ -196,6 +211,7 @@ describe("same-directory committee member aliases", () => {
       { nextPage: null, granules: [granule] },
       { ...summary, members: [{ congress: "116", chamber: "H", state: "FL", name: [{ parsed: "Unlinked Person" }] }] }
     ])
+
     await expect(run()).rejects.toThrow("differs from its requested scope")
   })
 
@@ -204,6 +220,7 @@ describe("same-directory committee member aliases", () => {
       { nextPage: null, granules: [granule] },
       { ...summary, members: [{ ...summary.members[0], bioGuideId: "not-an-id" }] }
     ])
+
     await expect(run()).rejects.toThrow(/bioGuideId/)
   })
 
@@ -220,6 +237,7 @@ describe("same-directory committee member aliases", () => {
         ]
       }
     ])
+
     expect(await run()).toEqual([
       { name: "C. SCOTT FRANKLIN", personId: "person:congress:f000472", state: "FL", chamber: "lower" },
       { name: "Scott Franklin", personId: "person:congress:f000472", state: "FL", chamber: "lower" }
@@ -231,6 +249,7 @@ describe("same-directory committee member aliases", () => {
       { nextPage: null, granules: [granule] },
       { ...summary, members: [{ ...summary.members[0], name: [{ "authority-other": ["Scott Franklin", 42] }] }] }
     ])
+
     await expect(run()).rejects.toThrow(/authority-other/)
   })
 
@@ -249,6 +268,7 @@ describe("same-directory committee member aliases", () => {
       },
       summary
     ])
+
     expect(await run()).toEqual([
       { name: "C. SCOTT FRANKLIN", personId: "person:congress:f000472", state: "FL", chamber: "lower" },
       { name: "Scott Franklin", personId: "person:congress:f000472", state: "FL", chamber: "lower" }
@@ -259,10 +279,12 @@ describe("same-directory committee member aliases", () => {
 
   it("accepts an advertised granule with a different date prefix under the same package", async () => {
     const advertisedId = "CDIR-2022-10-29-FL-H-15"
+
     const { request, run } = harness([
       { nextPage: null, granules: [{ granuleId: advertisedId, granuleLink: `${base}/${advertisedId}/summary` }] },
       { ...summary, granuleId: advertisedId }
     ])
+
     expect(await run()).toHaveLength(2)
     expect(String(request.mock.calls[1]?.[0])).toBe(`${base}/${advertisedId}/summary`)
   })
@@ -274,6 +296,7 @@ describe("same-directory committee member aliases", () => {
         { nextPage: null, granules: [granule] },
         { ...summary, members: [{ ...summary.members[0], ...mismatch }] }
       ])
+
       await expect(run()).rejects.toThrow("differs from its requested scope")
     }
   )
@@ -294,6 +317,7 @@ describe("same-directory committee member aliases", () => {
         granules: [{ ...granule, granuleLink: "https://api.govinfo.gov/packages/other/granules/other/summary" }]
       }
     ])
+
     await expect(run()).rejects.toThrow("escaped its package")
     expect(request).toHaveBeenCalledOnce()
   })
@@ -303,6 +327,7 @@ describe("same-directory committee member aliases", () => {
       { nextPage: null, granules: [granule] },
       { ...summary, granuleId: `${packageId}-FL-H-16` }
     ])
+
     await expect(run()).rejects.toThrow("identity differs")
   })
 
@@ -322,6 +347,7 @@ describe("same-directory committee member aliases", () => {
         }))
       }
     ])
+
     await expect(run()).rejects.toThrow("exceeds 600 individual summaries")
     expect(request).toHaveBeenCalledOnce()
   })

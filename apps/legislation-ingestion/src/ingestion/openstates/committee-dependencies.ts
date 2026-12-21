@@ -6,6 +6,7 @@ type CommitteeInventory = ReturnType<typeof inventoryCommitteeHistory>
 export function planCommitteeDependencies(inventory: CommitteeInventory, acceptedSourcePersonIds: readonly string[]) {
   const rosters = planDependencies(inventory, new Set(acceptedSourcePersonIds))
   const identities = planDependencies(inventory)
+
   return { ...rosters, identityEligible: identities.eligible, identityHeld: identities.held }
 }
 
@@ -13,36 +14,48 @@ export function planCommitteeDependencies(inventory: CommitteeInventory, accepte
 function planDependencies(inventory: CommitteeInventory, accepted?: ReadonlySet<string>) {
   const committees = new Map(inventory.observations.map((committee) => [committee.committeeId, committee]))
   const reasons = new Map<string, Set<string>>()
+
   for (const committee of inventory.observations) {
     const issues = new Set<string>()
+
     if (committee.chamber === null) {
       issues.add("unknown_chamber")
     }
+
     if (accepted && committee.members.some((member) => member.personId === null || !accepted.has(member.personId))) {
       issues.add("unaccepted_person")
     }
+
     const visited = new Set([committee.committeeId])
     let parent = committee.parentSourceId
+
     while (parent !== null) {
       if (visited.has(parent)) {
         issues.add("parent_cycle")
         break
       }
+
       visited.add(parent)
       const ancestor = committees.get(parent)
+
       if (!ancestor) {
         issues.add("missing_parent")
         break
       }
+
       parent = ancestor.parentSourceId
     }
+
     reasons.set(committee.committeeId, issues)
   }
+
   // Propagate holds without depending on input order.
   for (let pass = 0; pass < committees.size; pass += 1) {
     let changed = false
+
     for (const committee of inventory.observations) {
       const issues = reasons.get(committee.committeeId)!
+
       if (
         committee.parentSourceId !== null &&
         (reasons.get(committee.parentSourceId)?.size ?? 0) > 0 &&
@@ -52,15 +65,19 @@ function planDependencies(inventory: CommitteeInventory, accepted?: ReadonlySet<
         changed = true
       }
     }
+
     if (!changed) {
       break
     }
   }
+
   const ordered = [...inventory.observations].sort((a, b) => a.committeeId.localeCompare(b.committeeId))
   const eligible = ordered.filter((committee) => reasons.get(committee.committeeId)!.size === 0)
+
   const held = ordered
     .filter((committee) => reasons.get(committee.committeeId)!.size > 0)
     .map((committee) => ({ ...committee, reasons: [...reasons.get(committee.committeeId)!].sort() }))
+
   return {
     eligible,
     held,

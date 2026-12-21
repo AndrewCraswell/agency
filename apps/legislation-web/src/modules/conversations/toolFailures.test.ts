@@ -32,12 +32,14 @@ const measurement: ResearchToolMeasurement = {
 
 it("reports one failure per call with only allowlisted scalar measurements", () => {
   const report = createToolFailureReporter("run-fixture")
+
   const failure = {
     toolCallId: "call-fixture",
     toolName: "search_bill_text",
     error: new ResearchFailure("result_limit", "reference-fixture"),
     measurement: { ...measurement, apiKey: "fixture-secret", reasoning: "Never export model reasoning" }
   }
+
   report(failure)
   report(failure)
   expect(captureException).toHaveBeenCalledExactlyOnceWith(

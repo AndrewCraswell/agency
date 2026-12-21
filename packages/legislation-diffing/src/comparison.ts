@@ -2,6 +2,7 @@ import { createTwoFilesPatch, diffArrays } from "diff"
 import { z } from "zod"
 
 export type DiffGranularity = "paragraph" | "word"
+
 export type DiffClassification = "added" | "changed" | "removed" | "unchanged"
 
 export type ComparisonDocument = {
@@ -115,9 +116,11 @@ type ComparisonContext = {
 
 function remainingTime(context: ComparisonContext) {
   const remaining = context.deadline - Date.now()
+
   if (remaining <= 0) {
     throw new DocumentDiffError("resource_limit", "The comparison exceeds the time limit.")
   }
+
   return remaining
 }
 
@@ -129,9 +132,11 @@ function splitBlocks(text: string, context: ComparisonContext) {
 
   function finishBlock(end: number) {
     context.blocks += 1
+
     if (context.blocks > context.limits.maxBlocks) {
       throw new DocumentDiffError("resource_limit", "The comparison exceeds the combined block limit.")
     }
+
     blocks.push(text.slice(blockStart, end))
     blockStart = end
   }
@@ -139,35 +144,44 @@ function splitBlocks(text: string, context: ComparisonContext) {
   for (const match of text.matchAll(/\r\n|[\r\n\u2028\u2029]/gu)) {
     remainingTime(context)
     const isBlankLine = text.slice(lineStart, match.index).trim().length === 0
+
     if (hasBoundary && !isBlankLine) {
       finishBlock(lineStart)
       hasBoundary = false
     }
+
     if (isBlankLine || match[0] === "\u2029") {
       hasBoundary = true
     }
+
     lineStart = match.index + match[0].length
   }
 
   if (hasBoundary && text.slice(lineStart).trim().length > 0) {
     finishBlock(lineStart)
   }
+
   if (blockStart < text.length) {
     finishBlock(text.length)
   }
+
   return blocks
 }
 
 function splitWords(text: string, context: ComparisonContext) {
   const tokens: string[] = []
+
   for (const match of text.matchAll(/[\p{L}\p{N}\p{M}_]+|\s+|[^\p{L}\p{N}\p{M}_\s]/gu)) {
     remainingTime(context)
     context.tokens += 1
+
     if (context.tokens > context.limits.maxTokens) {
       throw new DocumentDiffError("resource_limit", "The comparison exceeds the word-token limit.")
     }
+
     tokens.push(match[0])
   }
+
   return tokens
 }
 
@@ -176,10 +190,13 @@ function alignTokens(left: string[], right: string[], context: ComparisonContext
     maxEditLength: context.limits.maxEditDistance,
     timeout: remainingTime(context)
   })
+
   if (changes === undefined) {
     throw new DocumentDiffError("resource_limit", "The comparison exceeds the edit-distance or time limit.")
   }
+
   remainingTime(context)
+
   return changes
 }
 
@@ -191,6 +208,7 @@ function operation(
 ): DiffOperation {
   const hasLeft = classification !== "insert"
   const hasRight = classification !== "delete"
+
   return {
     classification,
     text,
@@ -206,22 +224,28 @@ function refineWords(left: string, right: string, leftStart: number, rightStart:
   const operations: DiffOperation[] = []
   let leftOffset = leftStart
   let rightOffset = rightStart
+
   for (const change of changes) {
     const text = change.value.join("")
     let classification: DiffOperation["classification"] = "equal"
+
     if (change.removed) {
       classification = "delete"
     } else if (change.added) {
       classification = "insert"
     }
+
     operations.push(operation(classification, text, leftOffset, rightOffset))
+
     if (!change.added) {
       leftOffset += text.length
     }
+
     if (!change.removed) {
       rightOffset += text.length
     }
   }
+
   return operations
 }
 
@@ -229,9 +253,11 @@ function hunkClassification(left: string | null, right: string | null): DiffClas
   if (left === null) {
     return "added"
   }
+
   if (right === null) {
     return "removed"
   }
+
   return left === right ? "unchanged" : "changed"
 }
 
@@ -246,13 +272,16 @@ function describeSource(document: ComparisonDocument): ComparisonSource {
 export function compareDocuments(options: CompareDocumentsOptions): DocumentComparison {
   const startedAt = Date.now()
   const parsed = optionsSchema.safeParse(options)
+
   if (!parsed.success) {
     throw new DocumentDiffError(
       "invalid_input",
       "Expected text documents, paragraph or word granularity, and finite integer limits within the supported caps."
     )
   }
+
   const { left, right, granularity, limits } = parsed.data
+
   if (left.text.length > limits.maxDocumentCharacters || right.text.length > limits.maxDocumentCharacters) {
     throw new DocumentDiffError("resource_limit", "A document exceeds the character limit.")
   }
@@ -263,16 +292,19 @@ export function compareDocuments(options: CompareDocumentsOptions): DocumentComp
     blocks: 0,
     tokens: 0
   }
+
   remainingTime(context)
   const leftBlocks = splitBlocks(left.text, context)
   const rightBlocks = splitBlocks(right.text, context)
   const hunks: DiffHunk[] = []
+
   const counts: Record<DiffClassification, number> = {
     added: 0,
     changed: 0,
     removed: 0,
     unchanged: 0
   }
+
   let leftOffset = 0
   let rightOffset = 0
 
@@ -300,25 +332,33 @@ export function compareDocuments(options: CompareDocumentsOptions): DocumentComp
       for (const text of removed) {
         appendHunk(text, null, [operation("delete", text, leftOffset, rightOffset)])
       }
+
       for (const text of added) {
         appendHunk(null, text, [operation("insert", text, leftOffset, rightOffset)])
       }
+
       return
     }
+
     if (removed.length === 0) {
       for (const text of added) {
         appendHunk(null, text, [operation("insert", text, leftOffset, rightOffset)])
       }
+
       return
     }
+
     if (added.length === 0) {
       for (const text of removed) {
         appendHunk(text, null, [operation("delete", text, leftOffset, rightOffset)])
       }
+
       return
     }
+
     const leftText = removed.join("")
     const rightText = added.join("")
+
     const operations =
       granularity === "word"
         ? refineWords(leftText, rightText, leftOffset, rightOffset, context)
@@ -326,6 +366,7 @@ export function compareDocuments(options: CompareDocumentsOptions): DocumentComp
             operation("delete", leftText, leftOffset, rightOffset),
             operation("insert", rightText, leftOffset, rightOffset)
           ]
+
     appendHunk(leftText, rightText, operations)
   }
 
@@ -335,6 +376,7 @@ export function compareDocuments(options: CompareDocumentsOptions): DocumentComp
     const changes = alignTokens(leftBlocks, rightBlocks, context)
     let removed: string[] = []
     let added: string[] = []
+
     for (const change of changes) {
       if (change.removed) {
         removed.push(...change.value)
@@ -344,23 +386,28 @@ export function compareDocuments(options: CompareDocumentsOptions): DocumentComp
         appendRegion(removed, added)
         removed = []
         added = []
+
         for (const text of change.value) {
           appendHunk(text, text, [operation("equal", text, leftOffset, rightOffset)])
         }
       }
     }
+
     appendRegion(removed, added)
   }
 
   remainingTime(context)
+
   const patch = createTwoFilesPatch("a/document.txt", "b/document.txt", left.text, right.text, undefined, undefined, {
     context: 3,
     maxEditLength: left.text.length && right.text.length ? limits.maxEditDistance : undefined,
     timeout: remainingTime(context)
   })
+
   if (patch === undefined) {
     throw new DocumentDiffError("resource_limit", "The line comparison exceeds the edit-distance or time limit.")
   }
+
   return {
     granularity,
     left: describeSource(left),

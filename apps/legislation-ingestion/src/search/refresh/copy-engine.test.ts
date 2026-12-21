@@ -17,6 +17,7 @@ function processFixture(code = 0, output = "") {
     stdout.end(output)
     child.emit("close", code)
   })
+
   return child
 }
 
@@ -31,10 +32,13 @@ describe("refresh bulk copy", () => {
   it("loads each table with transactional index and trigger restoration and reports row counts", async () => {
     const calls: { arguments_: readonly string[]; environment: NodeJS.ProcessEnv }[] = []
     const logger = vi.fn()
+
     const engine = createBulkCopyEngine((_command, arguments_, environment) => {
       calls.push({ arguments_, environment })
+
       return processFixture(0, environment.PGAPPNAME?.endsWith("-target") ? "BEGIN\nCOPY 42\nCOMMIT\n" : "")
     }, logger)
+
     await expect(engine.copy(request)).resolves.toEqual({
       engine: "bulk",
       tables: request.tables,
@@ -63,11 +67,14 @@ describe("refresh bulk copy", () => {
 
   it("kills both subprocesses and stops instead of replaying the database after failure", async () => {
     const children: ChildProcessWithoutNullStreams[] = []
+
     const engine = createBulkCopyEngine(() => {
       const child = processFixture(children.length === 0 ? 1 : 0)
       children.push(child)
+
       return child
     }, vi.fn())
+
     await expect(engine.copy(request)).rejects.toThrow("Bulk copy of legislation.bills failed")
     expect(children).toHaveLength(2)
     expect(children.every((child) => vi.mocked(child.kill).mock.calls.length > 0)).toBe(true)

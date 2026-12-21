@@ -29,11 +29,16 @@ export const openStatesEventWindows = task({
     const payload = payloadSchema.parse(raw)
     requireScraperActivation("wa", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const queueName = scraperQueueFor("wa")
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
     let result: Awaited<ReturnType<typeof advanceWashingtonEventCycle>>
+
     try {
       result = await advanceWashingtonEventCycle(database, {
         ...payload,
@@ -45,15 +50,21 @@ export const openStatesEventWindows = task({
     } finally {
       await pool.end()
     }
-    if (!result.nextWindowId) return result
+
+    if (!result.nextWindowId) {
+      return result
+    }
+
     const key = await idempotencyKeys.create(`event-windows:${result.planId}:${result.nextWindowId}`, {
       scope: "global"
     })
+
     const continuation = await tasks.trigger("openstates-event-windows", payload, {
       version: ctx.deployment?.version,
       concurrencyKey: "production:openstates-scraper:events:wa",
       idempotencyKey: key
     })
+
     return { ...result, continuationRunId: continuation.id }
   }
 })
@@ -68,9 +79,14 @@ export const openStatesEventWindowReconcile = task({
     const payload = payloadSchema.extend({ windowId: z.string().regex(/^[a-f0-9]{64}$/) }).parse(raw)
     requireScraperActivation("wa", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted replay requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted replay requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
+
     try {
       return await reconcileWashingtonEventWindow(database, { ...payload, store })
     } finally {

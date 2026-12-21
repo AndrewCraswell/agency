@@ -27,6 +27,7 @@ const payloadSchema = z.strictObject({
     .regex(/^[a-f0-9]{64}$/)
     .optional()
 })
+
 const reconciliationPayloadSchema = payloadSchema.omit({ batchId: true, approvedBuildInputsSha256: true }).extend({
   approvedBuildInputsSha256: z.union([
     z.literal(approvedScraperBuildInputsSha256),
@@ -52,6 +53,7 @@ async function dispatchAlaskaEventReconciliation(
   inventoryId: string
 ) {
   const key = await idempotencyKeys.create(`ak-events:reconcile:${inventoryId}:0`, { scope: "global" })
+
   return await tasks.trigger(
     "openstates-alaska-events-reconcile",
     { planPath, approvedBuildInputsSha256, batchIndex: 0 },
@@ -68,28 +70,41 @@ export const openStatesAlaskaEventsReconcile = task({
     requireApprovedAlaskaEventReceiptBuild(payload.approvedBuildInputsSha256)
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
     let result: Awaited<ReturnType<typeof reconcileAlaskaEventCycleBatch>>
+
     try {
       result = await reconcileAlaskaEventCycleBatch(database, { store, ...payload })
     } finally {
       await pool.end()
     }
+
     const nextBatchIndex = result.batchIndex + 1
-    if (nextBatchIndex >= result.totalBatches) return { ...result, status: "cycle_reconciled" as const }
+
+    if (nextBatchIndex >= result.totalBatches) {
+      return { ...result, status: "cycle_reconciled" as const }
+    }
+
     const key = await idempotencyKeys.create(`ak-events:reconcile:${result.inventoryId}:${nextBatchIndex}`, {
       scope: "global"
     })
+
     const continuation = await tasks.trigger(
       "openstates-alaska-events-reconcile",
       { ...payload, batchIndex: nextBatchIndex },
       { concurrencyKey, idempotencyKey: key }
     )
+
     return { ...result, nextBatchIndex, continuationRunId: continuation.id }
   }
 })
+
 export const openStatesNorthCarolinaEventsCloud = task({
   id: "openstates-north-carolina-events-cloud",
   maxDuration: 3_600,
@@ -98,9 +113,14 @@ export const openStatesNorthCarolinaEventsCloud = task({
     requireScraperActivation("nc", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
     const queueName = scraperQueueFor("nc")
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
+
     try {
       return await executeNorthCarolinaEventCloudCycle(database, {
         store,
@@ -120,18 +140,22 @@ export const openStatesNorthCarolinaEventsSchedule = schedules.task({
   maxDuration: 60,
   run: async (payload) => {
     requireScraperActivation("nc", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
+
     if (payload.externalId !== "openstates-scraper:events:nc:current") {
       throw new Error("Unexpected North Carolina event schedule identity")
     }
+
     const key = await idempotencyKeys.create(
       `nc-events:current:${payload.scheduleId}:${payload.timestamp.toISOString()}`,
       { scope: "global" }
     )
+
     const handle = await tasks.trigger(
       "openstates-north-carolina-events-cloud",
       {},
       { concurrencyKey: northCarolinaConcurrencyKey, idempotencyKey: key }
     )
+
     return { status: "dispatched" as const, eventRunId: handle.id }
   }
 })
@@ -142,15 +166,21 @@ export const openStatesAlaskaEventsPlan = task({
   run: async () => {
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const inventory = await acquireAlaskaEventPlan(store)
     const key = await idempotencyKeys.create(`ak-events:dispatch:${inventory.inventoryId}`, { scope: "global" })
+
     const handle = await tasks.trigger(
       "openstates-alaska-events-dispatch",
       { planPath: inventory.planPath, approvedBuildInputsSha256: approvedScraperBuildInputsSha256 },
       { concurrencyKey, idempotencyKey: key }
     )
+
     return { ...inventory, status: "dispatched" as const, dispatchRunId: handle.id }
   }
 })
@@ -161,16 +191,20 @@ export const openStatesAlaskaEventsSchedule = schedules.task({
   maxDuration: 60,
   run: async (payload) => {
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
+
     if (payload.externalId !== "openstates-scraper:events:ak:34") {
       throw new Error("Unexpected Alaska event schedule identity")
     }
+
     const key = await idempotencyKeys.create(
       `ak-events:plan:${payload.scheduleId}:${payload.timestamp.toISOString()}`,
       {
         scope: "global"
       }
     )
+
     const handle = await tasks.trigger("openstates-alaska-events-plan", {}, { concurrencyKey, idempotencyKey: key })
+
     return { status: "dispatched" as const, planRunId: handle.id }
   }
 })
@@ -184,22 +218,29 @@ export const openStatesAlaskaEventsCloud = task({
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
     const queueName = scraperQueueFor("ak")
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
     let result: Awaited<ReturnType<typeof executeAlaskaEventCloudBatch>>
     let nextBatchId: string | undefined
     let inventoryId: string
+
     try {
       const before = await inspectAlaskaEventCycle(database, store, payload.planPath)
       inventoryId = before.plan.source_sha256
       const selected = payload.batchId ?? before.pending[0]?.id
+
       if (!selected) {
         const reconciliation = await dispatchAlaskaEventReconciliation(
           payload.planPath,
           payload.approvedBuildInputsSha256,
           inventoryId
         )
+
         return {
           status: "cycle_promoted" as const,
           inventoryId,
@@ -208,6 +249,7 @@ export const openStatesAlaskaEventsCloud = task({
           reconciliationRunId: reconciliation.id
         }
       }
+
       result = await executeAlaskaEventCloudBatch(database, {
         store,
         planPath: payload.planPath,
@@ -222,12 +264,14 @@ export const openStatesAlaskaEventsCloud = task({
     } finally {
       await pool.end()
     }
+
     if (!nextBatchId) {
       const reconciliation = await dispatchAlaskaEventReconciliation(
         payload.planPath,
         payload.approvedBuildInputsSha256,
         inventoryId
       )
+
       return {
         ...result,
         status: "cycle_promoted" as const,
@@ -236,12 +280,15 @@ export const openStatesAlaskaEventsCloud = task({
         reconciliationRunId: reconciliation.id
       }
     }
+
     const key = await idempotencyKeys.create(`ak-events:${inventoryId}:${nextBatchId}`, { scope: "global" })
+
     const continuation = await tasks.trigger(
       "openstates-alaska-events-cloud",
       { ...payload, batchId: nextBatchId },
       { concurrencyKey, idempotencyKey: key }
     )
+
     return { ...result, inventoryId, nextBatchId, continuationRunId: continuation.id }
   }
 })
@@ -253,34 +300,45 @@ export const openStatesAlaskaEventsDispatch = task({
     const payload = payloadSchema.omit({ batchId: true }).parse(raw)
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 1 })
     let state: Awaited<ReturnType<typeof inspectAlaskaEventCycle>>
+
     try {
       state = await inspectAlaskaEventCycle(database, store, payload.planPath)
     } finally {
       await pool.end()
     }
+
     const first = state.pending[0]
+
     if (!first) {
       const reconciliation = await dispatchAlaskaEventReconciliation(
         payload.planPath,
         payload.approvedBuildInputsSha256,
         state.plan.source_sha256
       )
+
       return {
         status: "cycle_promoted" as const,
         inventoryId: state.plan.source_sha256,
         reconciliationRunId: reconciliation.id
       }
     }
+
     const key = await idempotencyKeys.create(`ak-events:${state.plan.source_sha256}:${first.id}`, { scope: "global" })
+
     const handle = await tasks.trigger(
       "openstates-alaska-events-cloud",
       { ...payload, batchId: first.id },
       { concurrencyKey, idempotencyKey: key }
     )
+
     return { status: "dispatched" as const, inventoryId: state.plan.source_sha256, batchId: first.id, runId: handle.id }
   }
 })

@@ -17,6 +17,7 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 if (values.replay) {
   const manifest = await replayFrMetadata(JSON.parse(await readFile(resolve(values.replay), "utf8")))
   const directory = resolve(z.string().min(1).parse(values.output))
@@ -29,6 +30,7 @@ if (values.replay) {
   const scope = frMetadataScopeSchema.parse({ start: values.start, end: values.end, cutoff: values.cutoff })
   const pageSize = z.coerce.number().int().min(1).max(1000).parse(values["page-size"])
   const maximumRequests = z.coerce.number().int().min(1).max(1000).parse(values["max-requests"])
+
   if (!values.apply) {
     process.stdout.write(
       `${JSON.stringify({ mode: "preview", scope, pageSize, maximumRequests, networkRequests: 0, canonicalWrites: false })}\n`

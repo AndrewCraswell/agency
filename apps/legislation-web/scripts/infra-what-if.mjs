@@ -2,17 +2,20 @@ import { spawnSync } from "node:child_process"
 
 const environment = process.argv[2] ?? "development"
 const shortEnvironment = { development: "dev", production: "prd", staging: "stg" }[environment]
+
 if (shortEnvironment === undefined) {
   throw new Error("Environment must be development, staging, or production")
 }
 
 const requiredEnvironment = ["DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "OPENROUTER_API_KEY"]
 const missing = requiredEnvironment.filter((name) => !process.env[name]?.trim())
+
 if (missing.length > 0) {
   throw new Error(`Missing secure what-if inputs: ${missing.join(", ")}`)
 }
 
 const databaseUrl = new URL(process.env.DATABASE_URL)
+
 if (!["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
   throw new Error("DATABASE_URL must be a PostgreSQL connection URL")
 }
@@ -33,7 +36,9 @@ const result = spawnSync(
   ],
   { encoding: "utf8", stdio: "inherit", env: process.env }
 )
+
 if (result.error !== undefined) {
   throw result.error
 }
+
 process.exitCode = result.status ?? 1

@@ -39,6 +39,7 @@ describe("Web API response boundary", () => {
     const request = new Request("https://api.example.test/api/bills", {
       headers: { "if-none-match": 'W/"match"', "x-correlation-id": "caller-correlation" }
     })
+
     const response = jsonResponse(request, 200, { data: ["bill-1"] }, { headers: { etag: 'W/"match"' } })
 
     expect(response.status).toBe(304)
@@ -57,19 +58,23 @@ describe("Web API response boundary", () => {
     const request = new Request("https://api.example.test/api/bills", {
       headers: { "x-correlation-id": "caller-correlation" }
     })
+
     const unavailable = apiErrorResponse(
       request,
       new LegislationError("dependency_unavailable", "Database is unavailable"),
       { headers: { "retry-after": "45" } }
     )
+
     const internal = apiErrorResponse(request, new Error("secret"))
     const projection = apiErrorResponse(request, new CanonicalProjectionError("missing source"))
     const database = apiErrorResponse(request, { code: "57P03", message: "database is starting up" })
+
     const resourceExhaustion = apiErrorResponse(request, {
       cause: { cause: { code: "53100", message: "disk full" } },
       code: "XX000",
       message: "shared memory allocation failed"
     })
+
     const outOfMemory = apiErrorResponse(request, { code: "53200", message: "out of memory" })
     const sqlBug = apiErrorResponse(request, { code: "42P01", message: "relation does not exist" })
 
@@ -114,13 +119,16 @@ describe("Web API response boundary", () => {
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const oversized = new Request("https://api.example.test/api/resources/batch", {
       body: JSON.stringify({ ids: ["bill-1"] }),
       headers: { "content-type": "application/json" },
       method: "POST"
     })
+
     const abortController = new AbortController()
     let bodyController: ReadableStreamDefaultController<Uint8Array> | undefined
+
     const abortedRequestInit: RequestInit & { duplex: "half" } = {
       body: new ReadableStream<Uint8Array>({
         start(controller) {
@@ -131,6 +139,7 @@ describe("Web API response boundary", () => {
       method: "POST",
       signal: abortController.signal
     }
+
     const aborted = new Request("https://api.example.test/api/resources/batch", abortedRequestInit)
 
     await expect(readJsonBody(request)).resolves.toEqual({ ids: ["bill-1"] })
@@ -153,6 +162,7 @@ describe("Web API response boundary", () => {
       duplex: "half",
       method: "POST"
     }
+
     const request = new Request("https://api.example.test/api/resources/batch", requestInit)
 
     await expect(readJsonBody(request, 4)).rejects.toMatchObject({ category: "payload_too_large" })

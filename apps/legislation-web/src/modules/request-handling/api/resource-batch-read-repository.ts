@@ -101,12 +101,14 @@ export class CanonicalResourceBatchRepository implements ResourceBatchReadReposi
 
   async getResource(input: ResourceBatchRequestItem): Promise<CanonicalResource> {
     const resolver = this.#resolvers[input.type]
+
     if (resolver === undefined) {
       throw new LegislationError(
         "dependency_unavailable",
         `Canonical ${input.type} reads are not available through the batch endpoint`
       )
     }
+
     return await resolver(input.id)
   }
 }
@@ -124,6 +126,7 @@ export function createCanonicalResourceBatchResolvers(
   dependencies: CanonicalResourceBatchReadDependencies
 ): ResourceBatchResolvers {
   const resolvers: ResourceBatchResolvers = {}
+
   const {
     amendmentReadRepository,
     apiBaseUrl,
@@ -142,21 +145,26 @@ export function createCanonicalResourceBatchResolvers(
     resolvers.jurisdiction = async (id) =>
       projectJurisdictionRead(await jurisdictionReadRepository.getJurisdiction(id), apiBaseUrl)
   }
+
   if (sessionReadRepository !== undefined) {
     resolvers.session = async (id) => projectSessionRead(await sessionReadRepository.getSession(id), apiBaseUrl)
   }
+
   if (billDetailReadRepository !== undefined) {
     resolvers.bill = async (id) => await billDetailReadRepository.getBillDetail({ childLimit: 25, id })
   }
+
   if (amendmentReadRepository !== undefined) {
     resolvers.amendment = async (id) => await amendmentReadRepository.getAmendment(id)
   }
+
   if (voteReadApi !== undefined) {
     resolvers.vote = async (id) => {
       const [vote, positions] = await Promise.all([
         voteReadApi.getVote(id),
         voteReadApi.listVotePositions({ limit: 25, voteId: id })
       ])
+
       return projectVoteDetailRead(vote, positions, apiBaseUrl)
     }
   }
@@ -164,21 +172,26 @@ export function createCanonicalResourceBatchResolvers(
   if (coreReadApi !== undefined) {
     resolvers["supporting-material"] = async (id) => {
       const result = await coreReadApi.getSupportingMaterial({ id })
+
       return projectCoreSupportingMaterialDetailRead(result.material, apiBaseUrl)
     }
   }
+
   if (documentReadApi !== undefined) {
     resolvers.document = async (id) =>
       projectDocumentDetailRead(await documentReadApi.getDocumentDetail(id), apiBaseUrl)
   }
+
   if (personDetailReadRepository !== undefined) {
     resolvers.person = async (id) =>
       projectPersonDetailRead(await personDetailReadRepository.getPersonDetail(id), apiBaseUrl)
   }
+
   if (organizationDetailReadRepository !== undefined) {
     resolvers.organization = async (id) =>
       await organizationDetailReadRepository.getOrganizationDetail({ childLimit: 25, organizationId: id })
   }
+
   if (meetingReadApi !== undefined) {
     resolvers.meeting = async (id) => {
       const [meeting, organizations, agenda, documents, participants] = await Promise.all([
@@ -188,9 +201,11 @@ export function createCanonicalResourceBatchResolvers(
         meetingReadApi.listMeetingDocuments({ limit: 25, meetingId: id }),
         meetingReadApi.listMeetingParticipants({ limit: 25, meetingId: id })
       ])
+
       return projectMeetingDetailRead(meeting, organizations, agenda, documents, participants, apiBaseUrl, 25)
     }
   }
+
   return resolvers
 }
 

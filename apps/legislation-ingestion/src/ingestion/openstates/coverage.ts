@@ -113,26 +113,33 @@ export const openStatesJurisdictionNames: Readonly<Record<(typeof supportedOpenS
 
 export function openStatesJurisdictionId(code: (typeof supportedOpenStatesJurisdictions)[number]): string {
   let classification = "state"
+
   if (code === "dc") {
     classification = "district"
   } else if (code === "pr") {
     classification = "territory"
   }
+
   return `ocd-jurisdiction/country:us/${classification}:${code}/government`
 }
 
 function sessionStartYear(session: string): number | undefined {
   const match = /(?:^|\D)((?:19|20)\d{2})(?:\D|$)/.exec(session)
+
   return match?.[1] === undefined ? undefined : Number(match[1])
 }
 
 export function createOpenStatesCoverageManifest(archives: OpenStatesArchive[], sinceYear = 2017) {
   const supported = new Set<string>(supportedOpenStatesJurisdictions)
+
   const inPolicy = archives.filter((archive) => {
     const year = sessionStartYear(archive.session)
+
     return supported.has(archive.jurisdictionCode) && (year === undefined || year >= sinceYear)
   })
+
   const discoveredJurisdictions = new Set(inPolicy.map((archive) => archive.jurisdictionCode))
+
   return {
     archives: inPolicy.map((archive) => ({
       jurisdictionCode: archive.jurisdictionCode,

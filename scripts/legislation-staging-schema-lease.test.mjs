@@ -37,7 +37,7 @@ class MemoryStore {
   }
 }
 
-test("acquires, reads, renews, and releases one owner's lease", async () => {
+await test("acquires, reads, renews, and releases one owner's lease", async () => {
   const store = new MemoryStore()
   const acquired = await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
 
@@ -60,7 +60,7 @@ test("acquires, reads, renews, and releases one owner's lease", async () => {
   assert.equal(await readStagingSchemaLease(store), null)
 })
 
-test("rejects contention and a non-owner release while the lease is active", async () => {
+await test("rejects contention and a non-owner release while the lease is active", async () => {
   const store = new MemoryStore()
   const acquired = await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
   const contender = { ...firstRequest, prNumber: 141, owner: "hubot" }
@@ -76,7 +76,7 @@ test("rejects contention and a non-owner release while the lease is active", asy
   assert.deepEqual(await readStagingSchemaLease(store), acquired)
 })
 
-test("permits takeover only after expiration", async () => {
+await test("permits takeover only after expiration", async () => {
   const store = new MemoryStore()
   await acquireStagingSchemaLease(store, firstRequest, new Date("2026-09-21T10:00:00.000Z"))
   const contender = { ...firstRequest, prNumber: 141, owner: "hubot" }
@@ -85,13 +85,15 @@ test("permits takeover only after expiration", async () => {
   assert.equal(acquired.owner, "hubot")
 })
 
-test("round trips lease state in a dedicated issue marker and rejects corrupt state", () => {
+await test("round trips lease state in a dedicated issue marker and rejects corrupt state", () => {
   const { durationMinutes: _durationMinutes, ...leaseOwner } = firstRequest
+
   const body = replaceLeaseIssueBody("Operational state. Do not edit.", {
     ...leaseOwner,
     acquiredAt: "2026-09-21T10:00:00.000Z",
     expiresAt: "2026-09-21T11:00:00.000Z"
   })
+
   const lease = parseLeaseIssueBody(body)
   assert.equal(lease.prNumber, 139)
   assert.equal(lease.appliedMigrationIdentifier, "0002_add_legislation")
@@ -106,18 +108,21 @@ test("round trips lease state in a dedicated issue marker and rejects corrupt st
   assert.throws(() => parseLeaseIssueBody("Operational state only."), /initialized lease state is missing/)
 })
 
-test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", async () => {
+await test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", async () => {
   const emptyState = replaceLeaseIssueBody("", null)
+
   const responses = [
     new Response(JSON.stringify({ title: leaseIssueTitle, body: emptyState, updated_at: "first" })),
     new Response(JSON.stringify({ title: leaseIssueTitle, body: "changed", updated_at: "second" }))
   ]
+
   const store = new GitHubIssueLeaseStore({
     repository: "octocat/agency",
     issueNumber: 1,
     token: "token",
     fetchImplementation: async () => responses.shift()
   })
+
   const state = await store.read()
   await assert.rejects(store.write(state, null), /changed while the operation/)
 
@@ -128,6 +133,7 @@ test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", 
     fetchImplementation: async () =>
       new Response(JSON.stringify({ title: "Another issue", body: "", updated_at: "first" }))
   })
+
   await assert.rejects(wrongIssue.read(), /must be titled/)
 
   const failedRequest = new GitHubIssueLeaseStore({
@@ -136,16 +142,19 @@ test("fails closed on GitHub errors, a wrong issue, or concurrent issue edits", 
     token: "token",
     fetchImplementation: async () => new Response("", { status: 503 })
   })
+
   await assert.rejects(failedRequest.read(), /HTTP 503/)
 })
 
-test("persists acquisition and release through the GitHub issue store", async () => {
+await test("persists acquisition and release through the GitHub issue store", async () => {
   let revision = 0
+
   let issue = {
     title: leaseIssueTitle,
     body: replaceLeaseIssueBody("", null),
     updated_at: String(revision)
   }
+
   const store = new GitHubIssueLeaseStore({
     repository: "octocat/agency",
     issueNumber: 1,
@@ -158,6 +167,7 @@ test("persists acquisition and release through the GitHub issue store", async ()
           updated_at: String(++revision)
         }
       }
+
       return new Response(JSON.stringify(issue))
     }
   })
@@ -169,13 +179,14 @@ test("persists acquisition and release through the GitHub issue store", async ()
   assert.equal(parseLeaseIssueBody(issue.body), null)
 })
 
-test("derives the applied identifier only from a journal entry with matching SQL", () => {
+await test("derives the applied identifier only from a journal entry with matching SQL", () => {
   const journal = JSON.stringify({
     entries: [
       { idx: 0, tag: "0000_initial" },
       { idx: 1, tag: "0001_add_bills" }
     ]
   })
+
   assert.equal(latestMigrationIdentifier(journal, ["0000_initial.sql", "0001_add_bills.sql"]), "0001_add_bills")
   assert.throws(() => latestMigrationIdentifier(journal, ["0000_initial.sql"]), /missing SQL entry/)
   assert.throws(() => latestMigrationIdentifier('{"entries":[]}', []), /has no entries/)

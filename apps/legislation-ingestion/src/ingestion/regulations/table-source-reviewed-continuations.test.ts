@@ -19,10 +19,13 @@ async function retained(nativeId: string, tableIndex?: number) {
   const source = retainedSchema.parse(
     JSON.parse(await readFile(new URL("./fixtures/current-ditto-source-tables.json", import.meta.url), "utf8"))
   )
+
   const fixture = source.fixtures.find(
     (item) => item.nativeId === nativeId && (tableIndex === undefined || item.tableIndex === tableIndex)
   )
+
   expect(fixture).toBeDefined()
+
   return fixture!
 }
 
@@ -93,6 +96,7 @@ describe("source-reviewed current table continuations", () => {
       'ecfr:[["TITLE","49"],["SUBTITLE","B"],["CHAPTER","II"],["PART","210"],["APPENDIX","Appendix A to Part 210"]]',
       0
     )
+
     expect(() =>
       legalTableLayout({
         ...fixture,

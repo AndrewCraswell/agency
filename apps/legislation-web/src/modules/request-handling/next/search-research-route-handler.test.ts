@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
 const mocks = vi.hoisted(() => {
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -34,11 +36,17 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/amendment-search.js", () => ({ createAmendmentSearchApiHandler: mocks.amendmentHandler }))
+
 vi.mock("../api/civic-search.js", () => ({ createCivicSearchApiHandler: mocks.civicHandler }))
+
 vi.mock("../api/document-diff-routes.js", () => ({ createDocumentDiffApiHandler: mocks.diffHandler }))
+
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/passage-search.js", () => ({ createPassageSearchApiHandler: mocks.passageHandler }))
+
 vi.mock("../api/research-answers.js", () => ({
   createCanonicalResearchEvidenceRetriever: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
   createOpenRouterResearchAnswerGenerator: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
@@ -46,8 +54,11 @@ vi.mock("../api/research-answers.js", () => ({
   createResearchAnswerService: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
   createUnavailableResearchAnswerApi: mocks.unavailableResearch
 }))
+
 vi.mock("../api/universal-search-adapter.js", () => ({ createProductionUniversalSearchApi: mocks.universalService }))
+
 vi.mock("../api/universal-search.js", () => ({ createUniversalSearchApiHandler: mocks.universalHandler }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() => ({
     config: {
@@ -72,10 +83,12 @@ describe("search research Next composition", () => {
   it("composes exactly the seven search and research operations with one handler owner each", async () => {
     mocks.execute.mockImplementation(async (request, handler) => {
       const url = new URL(request.url)
+
       const handled = await Reflect.apply(handler, undefined, [
         { method: request.method, url: `${url.pathname}${url.search}` },
         {}
       ])
+
       return new Response(JSON.stringify({ handled }))
     })
 
@@ -92,13 +105,17 @@ describe("search research Next composition", () => {
     expect(mocks.researchHandler).toHaveBeenCalledWith({ unavailable: true })
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected search and research routes to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(6)
 
     const routes = [
@@ -110,6 +127,7 @@ describe("search research Next composition", () => {
       ["POST", "/api/document-diffs"],
       ["POST", "/api/research/answers"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -122,6 +140,7 @@ describe("search research Next composition", () => {
       ["POST", "/api/research/answers/"],
       ["POST", "/api/research/answers/extra"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       const response = await handleSearchResearchRequest(new Request(`https://api.example.test${url}`, { method }))
@@ -151,5 +170,6 @@ async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: 
   const results = await Promise.all(
     handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
   )
+
   return results.filter(Boolean).length
 }

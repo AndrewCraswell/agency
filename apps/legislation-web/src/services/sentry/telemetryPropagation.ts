@@ -6,13 +6,17 @@ export function telemetryPropagationTarget(
   if (!baseUrl?.trim()) {
     return undefined
   }
+
   let parsed: URL
+
   try {
     parsed = new URL(baseUrl)
   } catch {
     throw new Error("Telemetry requires a valid first-party URL")
   }
+
   const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
+
   if (
     (parsed.protocol !== "https:" &&
       !(
@@ -27,5 +31,6 @@ export function telemetryPropagationTarget(
   ) {
     throw new Error("Telemetry first-party URL must use HTTPS without credentials, query or fragment")
   }
+
   return new RegExp(`^${parsed.origin.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?:/|$)`, "iu")
 }

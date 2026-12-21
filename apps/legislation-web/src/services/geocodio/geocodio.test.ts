@@ -6,24 +6,29 @@ const federal = {
   bio: { first_name: "Alexandria", last_name: "Ocasio-Cortez", party: "Democrat" },
   references: { bioguide_id: "O000172" }
 }
+
 const state = {
   type: "representative",
   bio: { first_name: "Karines", last_name: "Reyes" },
   references: { openstates_id: "ocd-person/11111111-1111-1111-1111-111111111111" }
 }
+
 const district = (suffix: string, legislators: readonly unknown[] = [state]) => ({
   name: suffix,
   ocd_id: `ocd-division/country:us/state:ny/${suffix}`,
   current_legislators: legislators
 })
+
 const fields = {
   congressional_districts: [district("cd:14", [federal])],
   state_legislative_districts: { house: [district("sldl:87")], senate: [district("sldu:34")] }
 }
+
 const response = (results: readonly unknown[]) => ({ results: [{ response: { results } }] })
 
 function setup(body: unknown = response([{ fields }]), status = 200) {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status }))
+
   return {
     fetcher,
     lookup: createGeocodioClient({ apiKey: "synthetic-secret", baseUrl: "https://api.geocod.io/v2/" }, fetcher)
@@ -91,9 +96,11 @@ describe("Geocodio", () => {
 
   it("deduplicates unicameral districts instead of creating a fictitious lower chamber", async () => {
     const same = district("sldu:1")
+
     const { lookup } = setup(
       response([{ fields: { ...fields, state_legislative_districts: { house: [same], senate: [same] } } }])
     )
+
     const result = await lookup({ latitude: 40.8, longitude: -73.9 }, new AbortController().signal)
     expect(result.jurisdictions[1]?.districts).toEqual([{ id: same.ocd_id, name: same.name, chamber: "unicameral" }])
     expect(result.representatives[1]?.office).toBe("State legislator")
@@ -112,6 +119,7 @@ describe("Geocodio", () => {
         }
       ])
     )
+
     expect((await lookup({ latitude: 40.8, longitude: -73.9 }, new AbortController().signal)).status).toBe("ambiguous")
   })
 
@@ -133,9 +141,11 @@ describe("Geocodio", () => {
 
   it("labels senators as statewide and retains missing identifiers instead of guessing", async () => {
     const senator = { ...federal, type: "senator", references: {} }
+
     const { lookup } = setup(
       response([{ fields: { ...fields, congressional_districts: [district("cd:14", [senator])] } }])
     )
+
     const result = await lookup({ latitude: 40.8, longitude: -73.9 }, new AbortController().signal)
     expect(result.representatives[0]).toMatchObject({
       office: "U.S. senator",
@@ -146,10 +156,12 @@ describe("Geocodio", () => {
 
   it("preserves cancellation in the transport signal without retrying", async () => {
     const controller = new AbortController()
+
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
       expect(init?.signal?.aborted).toBe(true)
       throw new DOMException("synthetic-secret", "AbortError")
     })
+
     const lookup = createGeocodioClient({ apiKey: "synthetic-secret", baseUrl: "https://api.geocod.io/v2" }, fetcher)
     controller.abort()
     await expect(lookup({ latitude: 40.8, longitude: -73.9 }, controller.signal)).rejects.toThrow(

@@ -21,9 +21,11 @@ async function startServer(service: OrganizationDetailReadApi) {
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -61,12 +63,15 @@ function organizationDetail(): OrganizationDetail {
 describe("organization detail read API handler", () => {
   it("returns the exact canonical detail resource with its fixed child limit", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       getOrganizationDetail: async (input) => {
         received = input
+
         return organizationDetail()
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3Aus%3Arules`, {
       headers: { "x-correlation-id": "organization-detail" }
     })
@@ -85,12 +90,14 @@ describe("organization detail read API handler", () => {
 
   it("uses the fixed internal child limit and converts an incomplete profile to a correlated 422", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       getOrganizationDetail: async (input) => {
         received = input
         throw new LegislationError("unprocessable", "Organization profile was incomplete")
       }
     })
+
     const response = await fetch(`${baseUrl}/api/organizations/organization%3Aus%3Arules`, {
       headers: { "x-correlation-id": "organization-detail-incomplete" }
     })
@@ -105,6 +112,7 @@ describe("organization detail read API handler", () => {
   it("rejects undocumented childLimit and noncanonical route input", async () => {
     const baseUrl = await startServer({ getOrganizationDetail: async () => organizationDetail() })
     const path = "/api/organizations/organization%3Aus%3Arules"
+
     const [unsupported, repeated, fractional, tooLarge, wrongMethod, extraPath, doubledSlash, blankId, malformed] =
       await Promise.all([
         fetch(`${baseUrl}${path}?q=rules`),

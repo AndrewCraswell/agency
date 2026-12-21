@@ -13,14 +13,23 @@ export async function acquireFoundationCommitteeInventory(
   store: ArtifactStore,
   fetcher: typeof fetch = fetch
 ) {
-  if (state !== "wa") return undefined
+  if (state !== "wa") {
+    return undefined
+  }
+
   const biennium = scraperBillProfiles.wa.biennium
+
   const response = await fetcher(washingtonCommitteeInventoryUrl(biennium), {
     signal: AbortSignal.timeout(30_000),
     redirect: "error"
   })
-  if (!response.ok) throw new Error(`Washington committee inventory HTTP ${response.status}`)
+
+  if (!response.ok) {
+    throw new Error(`Washington committee inventory HTTP ${response.status}`)
+  }
+
   const xml = new TextDecoder().decode(await readBounded(response, 2 * 1024 * 1024))
+
   return retainWashingtonCommitteeInventory(store, xml, biennium)
 }
 
@@ -31,10 +40,20 @@ export function foundationSourcesUnchanged(
   committeeCursor: Record<string, unknown> | undefined,
   inventory: Awaited<ReturnType<typeof acquireFoundationCommitteeInventory>>
 ) {
-  if (peopleCursor?.revision !== revision || committeeCursor?.revision !== revision) return false
-  if (peopleCursor.reviewDigest !== peopleRoleReviewDigest(state, revision)) return false
-  if (!inventory) return true
+  if (peopleCursor?.revision !== revision || committeeCursor?.revision !== revision) {
+    return false
+  }
+
+  if (peopleCursor.reviewDigest !== peopleRoleReviewDigest(state, revision)) {
+    return false
+  }
+
+  if (!inventory) {
+    return true
+  }
+
   const previous = committeeCursor.officialInventory
+
   return (
     typeof previous === "object" &&
     previous !== null &&

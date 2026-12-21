@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn(),
   trigger: vi.fn()
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   idempotencyKeys: { create: mocks.key },
   tasks: { trigger: mocks.trigger }

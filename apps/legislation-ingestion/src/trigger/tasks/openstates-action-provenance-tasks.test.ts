@@ -30,6 +30,7 @@ describe("Open States action provenance Trigger contract", () => {
       { contentHash: "a".repeat(64), records: [{}], session: "34", stream: "api-ak-34-one" },
       { contentHash: "b".repeat(64), records: [{}], session: "33", stream: "api-ak-33-one" }
     ]
+
     expect(actionProvenanceArchiveDispatches(retained, { apply: false, session: "34", state: "ak" })).toEqual([
       {
         idempotencyKey: `action-provenance:ak:34:${"a".repeat(64)}:inspect`,
@@ -60,6 +61,6 @@ describe("Open States action provenance Trigger contract", () => {
     ).toMatchObject({ apply: false, session: "34", state: "ak" })
     expect(() =>
       openStatesActionProvenanceCapturePayload.parse({ from: "August 17", session: "34", state: "ak" })
-    ).toThrow()
+    ).toThrow(Error)
   })
 })

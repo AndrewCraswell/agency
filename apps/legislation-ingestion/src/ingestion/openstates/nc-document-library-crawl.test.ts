@@ -7,6 +7,7 @@ import { crawlNcDocumentLibrary } from "./nc-document-library-crawl.js"
 
 it("resumes retained folders, bounds requests, and terminates cycles", async () => {
   const root = await mkdtemp(join(tmpdir(), "nc-crawl-"))
+
   try {
     const fetcher = vi
       .fn<typeof fetch>()
@@ -14,6 +15,7 @@ it("resumes retained folders, bounds requests, and terminates cycles", async () 
         async () =>
           new Response(`<div id="folders"><button onclick="navigateToFolder(512, 2, 'child');">child</button></div>`)
       )
+
     const options = {
       siteId: "512",
       rootFolder: "1",
@@ -22,6 +24,7 @@ it("resumes retained folders, bounds requests, and terminates cycles", async () 
       maxFolders: 5,
       fetcher
     }
+
     const first = await crawlNcDocumentLibrary(options)
     expect(first.complete).toBe(false)
     expect(first.pendingFolders).toEqual(["2"])
@@ -39,6 +42,7 @@ it("rejects malformed responses without checkpointing them", async () => {
     put: vi.fn<(path: string, bytes: Uint8Array) => Promise<boolean>>(),
     read: vi.fn<(path: string) => Promise<Uint8Array>>()
   }
+
   await expect(
     crawlNcDocumentLibrary({
       siteId: "512",

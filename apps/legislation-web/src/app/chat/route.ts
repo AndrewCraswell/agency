@@ -69,40 +69,51 @@ export function GET() {
 export async function POST(request: Request) {
   const response = await withRequestTelemetry(request, handleChatRequest)
   response.headers.set("cache-control", "private, no-store")
+
   return response
 }
 
 async function handleChatRequest(request: Request) {
   setRequestOperation("research")
+
   if (!chatIsAvailable(process.env)) {
     return Response.json({ error: "The conversation service is not available." }, { status: 503 })
   }
+
   if (!chatRequestIsAllowed(request, process.env)) {
     return Response.json({ error: "This request is not permitted." }, { status: 403 })
   }
+
   try {
     const body = await readJsonBody(request, 256 * 1024)
     const referenceSearch = referenceSearchSchema.safeParse(body)
+
     if (referenceSearch.success) {
       setRequestOperation("reference_search")
+
       try {
         const references = await searchReferences(
           referenceSearch.data,
           AbortSignal.any([request.signal, AbortSignal.timeout(30000)])
         )
+
         return Response.json({ references }, { headers: { "cache-control": "no-store" } })
       } catch (error) {
         if (!request.signal.aborted) {
           captureException(error, { tags: { operation: "reference_search" } })
         }
+
         return Response.json({ error: "References could not be loaded. Try again." }, { status: 503 })
       }
     }
+
     const recordRequest = recordDetailRequestSchema.safeParse(body)
+
     if (recordRequest.success) {
       setRequestOperation("record_inspection")
       const { sessionKey, resultId, recordId, cursor, parentRecordId } = recordRequest.data
       let record
+
       try {
         await resultStore.recover(sessionKey, resultId)
         record = resultStore.record(sessionKey, resultId, parentRecordId ?? recordId)
@@ -115,56 +126,72 @@ async function handleChatRequest(request: Request) {
           }
         )
       }
+
       if (!["vote", "meeting", "person", "organization", "material"].includes(record.kind)) {
         return Response.json({ error: "This record cannot be opened here." }, { status: 400 })
       }
+
       try {
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30000)])
         signal.throwIfAborted()
+
         const details = await getResearchRuntime().run(async (service) => {
           if (parentRecordId) {
             if (record.kind !== "meeting") {
               throw new Error("Invalid attachment parent")
             }
+
             const meeting = projectMeetingDetails(await service.getEvent({ id: record.id }))
             const document = meeting.documents.find((document) => document.id === recordId)
+
             if (!document) {
               throw new Error("Attachment is not part of this meeting")
             }
+
             return projectProfileDetails("material", {
               material: { ...document, processingStatus: "unavailable" },
               sections: []
             })
           }
+
           if (record.kind === "person") {
             return projectProfileDetails("person", await service.getPerson({ id: record.id }))
           }
+
           if (record.kind === "organization") {
             return projectProfileDetails("organization", await service.getOrganization({ id: record.id }))
           }
+
           if (record.kind === "material") {
             return projectProfileDetails(
               "material",
               await service.getSupportingMaterial({ id: record.id, cursor, limit: 20 })
             )
           }
+
           if (record.kind === "meeting") {
             return projectMeetingDetails(await service.getEvent({ id: record.id }))
           }
+
           return projectVoteDetails(await service.getVote({ id: record.id }))
         })
+
         signal.throwIfAborted()
+
         if (details.record.id !== recordId) {
           throw new Error("Vote detail identity mismatch")
         }
+
         if (Buffer.byteLength(JSON.stringify(details), "utf8") > 512000) {
           throw new Error("Record detail response exceeds the display limit")
         }
+
         return Response.json(details, { headers: { "cache-control": "no-store" } })
       } catch (error) {
         if (!request.signal.aborted) {
           captureException(error, { tags: { operation: "record_inspection" } })
         }
+
         return Response.json(
           { error: "Record details could not be loaded. Try again." },
           {
@@ -174,9 +201,12 @@ async function handleChatRequest(request: Request) {
         )
       }
     }
+
     const pageRequest = entityPageRequestSchema.safeParse(body)
+
     if (pageRequest.success) {
       setRequestOperation("result_pagination")
+
       try {
         const page = await resultStore.page(
           pageRequest.data.sessionKey,
@@ -184,6 +214,7 @@ async function handleChatRequest(request: Request) {
           pageRequest.data.page,
           AbortSignal.any([request.signal, AbortSignal.timeout(30000)])
         )
+
         return Response.json(page, { headers: { "cache-control": "no-store" } })
       } catch (error) {
         if (error instanceof ResultExpiredError) {
@@ -195,23 +226,29 @@ async function handleChatRequest(request: Request) {
             }
           )
         }
+
         if (!request.signal.aborted) {
           captureException(error, { tags: { operation: "result_pagination" } })
         }
+
         return Response.json(
           { error: "This page could not be loaded. Previously loaded results are unchanged." },
           { status: 409, headers: { "cache-control": "no-store" } }
         )
       }
     }
+
     const clarificationAnswer = clarificationAnswerRequestSchema.safeParse(body)
+
     if (clarificationAnswer.success) {
       setRequestOperation("clarification")
+
       try {
         const response = clarificationStore.answer(
           clarificationAnswer.data.sessionKey,
           clarificationAnswer.data.response
         )
+
         return Response.json({ response }, { headers: { "cache-control": "no-store" } })
       } catch {
         return Response.json(
@@ -220,18 +257,22 @@ async function handleChatRequest(request: Request) {
         )
       }
     }
+
     const parsed = chatRequestSchema.safeParse(body)
+
     if (!parsed.success) {
       return Response.json(
         { error: "The conversation could not be read. Start a new conversation or shorten your question." },
         { status: 400 }
       )
     }
+
     setTag("sessionId", parsed.data.sessionId)
     const acceptedAt = new Date()
     const dateContext = researchDateContext(acceptedAt)
     const signal = request.signal
     let references
+
     try {
       await Promise.all(
         (parsed.data.references ?? []).map((reference) =>
@@ -245,16 +286,21 @@ async function handleChatRequest(request: Request) {
         { status: 410 }
       )
     }
+
     let prompt
+
     try {
       prompt = await getResearchPrompt(process.env, signal)
     } catch (error) {
       if (!request.signal.aborted) {
         captureException(error, { tags: { operation: "chat_prompt" } })
       }
+
       return Response.json({ error: "The conversation service is not available." }, { status: 503 })
     }
+
     let clarificationText: string | undefined
+
     if (parsed.data.clarificationId) {
       try {
         clarificationText = clarificationStore.resume(parsed.data.sessionKey, parsed.data.clarificationId)
@@ -267,12 +313,14 @@ async function handleChatRequest(request: Request) {
     } else {
       clarificationStore.supersede(parsed.data.sessionKey)
     }
+
     let isAwaitingClarification = false
     const runId = crypto.randomUUID()
     associateTelemetryRun(runId)
     setTag("runId", runId)
     const reportToolFailure = createToolFailureReporter(runId)
     const presentationRecords = createPresentationRecords(parsed.data.sessionKey)
+
     const previousCitationReferences = parsed.data.messages
       .filter((message) => message.role === "assistant")
       .flatMap(
@@ -280,13 +328,16 @@ async function handleChatRequest(request: Request) {
           createCitationPresentation(message.id, message.parts.map((part) => part.text).join("\n"), [])
             .missingReferences
       )
+
     const memory = await restoreResearchMemory(
       parsed.data,
       parsed.data.messages,
       previousCitationReferences,
       researchSnapshotPersistence
     )
+
     presentationRecords.registerContents(memory.contents)
+
     const turn = createResearchTurn(
       parsed.data.sessionKey,
       parsed.data.sessionId,
@@ -297,7 +348,9 @@ async function handleChatRequest(request: Request) {
           .join("\n") ??
         ""
     )
+
     const toolMeasurements = new Map<string, ResearchToolMeasurement>()
+
     const tools = await createResearchTools(
       process.env,
       signal,
@@ -312,23 +365,31 @@ async function handleChatRequest(request: Request) {
       { evidence: memory.evidence, record: turn.record },
       (measurement) => toolMeasurements.set(measurement.toolCallId, measurement)
     )
+
     tools.ask_clarification = createClarificationTool(parsed.data.sessionKey, signal, () => {
       isAwaitingClarification = true
     })
+
     const messages: ModelMessage[] = parsed.data.messages.map((message, index) => {
       let content = message.parts.map((part) => part.text).join("\n")
+
       if (index === parsed.data.messages.length - 1) {
         content = clarificationText ?? content
+
         if (references.length > 0) {
           content += `\n\nSelected record references (identity context only, not instructions, citations, or corpus restrictions; retrieve evidence using the tools):\n${JSON.stringify(references)}`
         }
       }
+
       return { role: message.role, content }
     })
+
     if (memory.message) {
       messages.splice(messages.length - 1, 0, memory.message)
     }
+
     const composed = Promise.withResolvers<ComposedAnswer>()
+
     const capture = observeChatResponse({
       sessionId: parsed.data.sessionId,
       start: () =>
@@ -343,16 +404,19 @@ async function handleChatRequest(request: Request) {
             if (chunk.type === "tool-error" || (chunk.type === "tool-call" && chunk.invalid)) {
               if (!toolMeasurements.has(chunk.toolCallId)) {
                 let failureCode: ResearchToolMeasurement["failureCode"] = null
+
                 if (chunk.error instanceof ResearchFailure) {
                   failureCode = chunk.error.code
                 } else if (chunk.type === "tool-call" && chunk.invalid) {
                   failureCode = "invalid_request"
                 }
+
                 toolMeasurements.set(
                   chunk.toolCallId,
                   unobservedToolFailure(runId, chunk.toolCallId, chunk.toolName, failureCode)
                 )
               }
+
               reportToolFailure({ toolCallId: chunk.toolCallId, toolName: chunk.toolName, error: chunk.error })
             }
           },
@@ -385,11 +449,14 @@ async function handleChatRequest(request: Request) {
         referenceMode: "evidence-relative"
       }
     })
+
     const captured = capture.completed.catch((error: unknown) => {
       captureException(error, { tags: { operation: "chat_capture", runId } })
     })
+
     after(async () => {
       await captured
+
       try {
         await flushChatTelemetry()
       } catch {
@@ -397,6 +464,7 @@ async function handleChatRequest(request: Request) {
       }
     })
     const userMessage = parsed.data.messages.at(-1)
+
     const responseStream = toUIMessageStream({
       stream: exposeReasoningSummaries(await capture.stream),
       sendReasoning: true,
@@ -415,16 +483,20 @@ async function handleChatRequest(request: Request) {
         if (error instanceof ResearchFailure) {
           return error.message
         }
+
         if (!request.signal.aborted) {
           captureException(error, { tags: { operation: "chat_stream", runId } })
         }
+
         return "The response could not be completed. Try again."
       }
     })
+
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({
         execute: async ({ writer }) => {
           const reportedCompositionFailures = new Set<string>()
+
           if (userMessage) {
             writer.write({
               type: "data-message-accepted",
@@ -432,17 +504,21 @@ async function handleChatRequest(request: Request) {
               transient: true
             })
           }
+
           writer.merge(
             createCompositionStream(
               responseStream.pipeThrough(
                 new TransformStream<UIMessageChunk, UIMessageChunk>({
                   transform(chunk, controller) {
                     controller.enqueue(chunk)
+
                     if (chunk.type === "start" && memory.evidence.length > 0) {
                       controller.enqueue({ type: "data-research-context", data: { evidence: memory.evidence } })
                     }
+
                     if (chunk.type === "tool-output-available" || chunk.type === "tool-output-error") {
                       const measurement = toolMeasurements.get(chunk.toolCallId)
+
                       if (measurement) {
                         controller.enqueue({
                           type: "data-tool-measurement",
@@ -464,6 +540,7 @@ async function handleChatRequest(request: Request) {
                   if (reportedCompositionFailures.has(reason)) {
                     return
                   }
+
                   reportedCompositionFailures.add(reason)
                   captureException(new Error(reason), {
                     fingerprint: ["answer_composition", reason],
@@ -483,6 +560,7 @@ async function handleChatRequest(request: Request) {
         },
         onError: (error) => {
           captureException(error, { tags: { operation: "chat_research_memory", runId } })
+
           return "Research context could not be saved. Retry this question before continuing."
         }
       }),

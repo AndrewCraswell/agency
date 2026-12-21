@@ -98,6 +98,7 @@ const universalSearchPageSchema = searchPageSchema.extend({
     )
   })
 })
+
 const batchSchema = z
   .object({
     data: z.array(z.json()),
@@ -116,6 +117,7 @@ const batchSchema = z
     if (response.meta.returned !== response.data.length) {
       context.addIssue({ code: "custom", message: "Batch returned must equal data length", path: ["meta", "returned"] })
     }
+
     if (response.meta.returned > response.meta.requested) {
       context.addIssue({
         code: "custom",
@@ -124,6 +126,7 @@ const batchSchema = z
       })
     }
   })
+
 const errorResponseSchema = z
   .object({
     error: z
@@ -139,14 +142,23 @@ const errorResponseSchema = z
   .strict()
 
 export type ResourceResponse = z.infer<typeof resourceSchema>
+
 export type PageResponse = z.infer<typeof pageSchema>
+
 export type SearchPageResponse = z.infer<typeof searchPageSchema>
+
 export type UniversalSearchPageResponse = z.infer<typeof universalSearchPageSchema>
+
 export type BatchResponse = z.infer<typeof batchSchema>
+
 export type ErrorResponse = z.infer<typeof errorResponseSchema>
+
 export type ErrorCategory = ErrorResponse["error"]["category"]
+
 export type QueryValue = boolean | number | string | readonly (boolean | number | string)[] | undefined
+
 export type Query = Readonly<Record<string, QueryValue>>
+
 export type ApiRequestBody = Readonly<Record<string, unknown>>
 
 export type ApiRequestOptions = Readonly<{
@@ -157,6 +169,7 @@ export type ApiRequestOptions = Readonly<{
 }>
 
 export type MutationRequestOptions = ApiRequestOptions & Readonly<{ idempotencyKey: string }>
+
 export type RevisionedMutationRequestOptions = MutationRequestOptions & Readonly<{ ifMatch: string }>
 
 export type LegislationApiClientOptions = Readonly<{
@@ -467,6 +480,7 @@ export class LegislationApiClient {
   async listLegalCodes(query: LegalCodesRequest = {}, options?: ApiRequestOptions) {
     const input = legalCodesRequestSchema.parse(query)
     const result = await this.#request({ method: "GET", path: "/api/legal/codes", query: input }, options)
+
     try {
       return validateLegalCodesResponse(result, input)
     } catch {
@@ -477,6 +491,7 @@ export class LegislationApiClient {
   async listLegalAgencies(query: LegalAgenciesRequest = {}, options?: ApiRequestOptions) {
     const input = legalAgenciesRequestSchema.parse(query)
     const result = await this.#request({ method: "GET", path: "/api/legal/agencies", query: input }, options)
+
     try {
       return validateLegalAgenciesResponse(result, input)
     } catch {
@@ -487,6 +502,7 @@ export class LegislationApiClient {
   async getRegulatoryCoverage(query: LegalCoverageRequest = {}, options?: ApiRequestOptions) {
     const input = legalCoverageRequestSchema.parse(query)
     const result = await this.#request({ method: "GET", path: "/api/legal/coverage", query: input }, options)
+
     try {
       return validateLegalCoverageResponse(result, input)
     } catch {
@@ -497,6 +513,7 @@ export class LegislationApiClient {
   async listRegulatoryDocuments(query: LegalPublicationsRequest = {}, options?: ApiRequestOptions) {
     const input = legalPublicationsRequestSchema.parse(query)
     const result = await this.#request({ method: "GET", path: "/api/legal/publications", query: input }, options)
+
     try {
       return validateLegalPublicationsResponse(result, input)
     } catch {
@@ -506,6 +523,7 @@ export class LegislationApiClient {
 
   async getRegulatoryDocument(documentId: string, versionId?: string, options?: ApiRequestOptions) {
     const id = z.uuid().parse(documentId)
+
     const result = await this.#request(
       {
         method: "GET",
@@ -514,6 +532,7 @@ export class LegislationApiClient {
       },
       options
     )
+
     try {
       return validateLegalPublicationResponse(result, id, versionId)
     } catch {
@@ -528,10 +547,12 @@ export class LegislationApiClient {
   ) {
     const id = z.uuid().parse(documentId)
     const input = legalPublicationVersionsRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/publications/${segment(id)}/versions`, query: input },
       options
     )
+
     try {
       return validateLegalPublicationVersionsResponse(result, id, input)
     } catch {
@@ -542,6 +563,7 @@ export class LegislationApiClient {
   async getLegalCode(codeId: string, options?: ApiRequestOptions) {
     const id = z.uuid().parse(codeId)
     const result = await this.#request({ method: "GET", path: `/api/legal/codes/${segment(id)}` }, options)
+
     try {
       return validateLegalCodeResponse(result, id)
     } catch {
@@ -551,10 +573,12 @@ export class LegislationApiClient {
 
   async listLegalEditions(codeId: string, query: LegalEditionsRequest = {}, options?: ApiRequestOptions) {
     const input = legalEditionsRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/codes/${segment(codeId)}/editions`, query: input },
       options
     )
+
     try {
       return validateLegalEditionsResponse(result, codeId, input)
     } catch {
@@ -565,6 +589,7 @@ export class LegislationApiClient {
   async getLegalEdition(editionId: string, options?: ApiRequestOptions) {
     const id = z.uuid().parse(editionId)
     const result = await this.#request({ method: "GET", path: `/api/legal/editions/${segment(id)}` }, options)
+
     try {
       return validateLegalEditionResponse(result, id)
     } catch {
@@ -574,10 +599,12 @@ export class LegislationApiClient {
 
   async listLegalProvisions(codeId: string, query: LegalProvisionsRequest = {}, options?: ApiRequestOptions) {
     const input = legalProvisionsRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/codes/${segment(codeId)}/provisions`, query: input },
       options
     )
+
     try {
       return validateLegalProvisionsResponse(result, codeId, input)
     } catch {
@@ -588,10 +615,12 @@ export class LegislationApiClient {
   async getLegalProvision(provisionId: string, query: LegalProvisionRequest = {}, options?: ApiRequestOptions) {
     const id = z.uuid().parse(provisionId)
     const input = legalProvisionRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/provisions/${segment(id)}`, query: input },
       options
     )
+
     try {
       return validateLegalProvisionResponse(result, id, input)
     } catch {
@@ -601,10 +630,12 @@ export class LegislationApiClient {
 
   async resolveLegalCitation(input: LegalCitationRequest, options?: ApiRequestOptions) {
     const request = legalCitationRequestSchema.parse(input)
+
     const result = await this.#request(
       { method: "POST", path: "/api/legal/provisions/resolve", body: request },
       options
     )
+
     try {
       return validateLegalCitationResponse(result, request)
     } catch {
@@ -619,10 +650,12 @@ export class LegislationApiClient {
   ) {
     const id = z.uuid().parse(provisionId)
     const input = legalProvisionVersionsRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/provisions/${segment(id)}/versions`, query: input },
       options
     )
+
     try {
       return validateLegalProvisionVersionsResponse(result, id, input)
     } catch {
@@ -637,10 +670,12 @@ export class LegislationApiClient {
   ) {
     const id = z.uuid().parse(provisionId)
     const input = legalProvisionEditionsRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/provisions/${segment(id)}/editions`, query: input },
       options
     )
+
     try {
       return validateLegalProvisionEditionsResponse(result, id, input)
     } catch {
@@ -650,10 +685,12 @@ export class LegislationApiClient {
 
   async getLegalText(versionId: string, query: LegalTextRequest, options?: ApiRequestOptions) {
     const input = legalTextRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/versions/${segment(versionId)}/text`, query: input },
       options
     )
+
     try {
       return validateLegalTextResponse(result, versionId, input)
     } catch {
@@ -664,10 +701,12 @@ export class LegislationApiClient {
   async getLegalVersion(versionId: string, query: LegalVersionRequest = {}, options?: ApiRequestOptions) {
     const id = z.uuid().parse(versionId)
     const input = legalVersionRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/versions/${segment(id)}`, query: input },
       options
     )
+
     try {
       return validateLegalVersionResponse(result, id, input)
     } catch {
@@ -678,10 +717,12 @@ export class LegislationApiClient {
   async listLegalPassages(versionId: string, query: LegalPassagesRequest, options?: ApiRequestOptions) {
     const id = z.uuid().parse(versionId)
     const input = legalPassagesRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/versions/${segment(id)}/passages`, query: input },
       options
     )
+
     try {
       return validateLegalPassagesResponse(result, id, input)
     } catch {
@@ -694,11 +735,14 @@ export class LegislationApiClient {
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .parse(passageId)
+
     const input = legalPassageRequestSchema.parse(query)
+
     const result = await this.#request(
       { method: "GET", path: `/api/legal/passages/${segment(id)}`, query: input },
       options
     )
+
     try {
       return validateLegalPassageResponse(result, id, input)
     } catch {
@@ -776,6 +820,7 @@ export class LegislationApiClient {
   async searchLegal(body: LegalSearchRequest, options?: ApiRequestOptions) {
     const input = legalSearchRequestSchema.parse(body)
     const result = await this.#request({ method: "POST", path: "/api/search/legal", body: input }, options)
+
     try {
       return validateLegalSearchResponse(result, input)
     } catch {
@@ -966,12 +1011,15 @@ export class LegislationApiClient {
     const signal = options?.signal === undefined ? timeout.signal : AbortSignal.any([options.signal, timeout.signal])
     const token = options?.bearerToken ?? (await this.#resolveBearerToken())
     const headers = new Headers({ accept: "application/json", "x-correlation-id": correlationId })
+
     if (token !== undefined && token.trim().length > 0) {
       headers.set("authorization", `Bearer ${token}`)
     }
+
     for (const [name, value] of Object.entries(request.headers ?? {})) {
       headers.set(name, value)
     }
+
     if (request.body !== undefined) {
       headers.set("content-type", request.contentType ?? "application/json")
     }
@@ -984,23 +1032,30 @@ export class LegislationApiClient {
         redirect: "error",
         signal
       })
+
       const payload = await readJson(response)
       assertCorrelation(response, payload, correlationId)
+
       if (!response.ok) {
         const error = errorResponseSchema.safeParse(payload)
+
         if (!error.success) {
           throw new LegislationApiProtocolError("The API returned a malformed error response")
         }
+
         throw new LegislationApiError(response.status, error.data)
       }
+
       return payload
     } catch (error) {
       if (timeout.signal.aborted) {
         throw new LegislationApiTimeoutError(timeoutMs)
       }
+
       if (options?.signal?.aborted) {
         throw new LegislationApiAbortError()
       }
+
       throw error
     } finally {
       clearTimeout(timeoutId)
@@ -1014,18 +1069,23 @@ export class LegislationApiClient {
 
 function parseBaseUrl(value: string): URL {
   const url = new URL(value)
+
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new TypeError("baseUrl must use http or https")
   }
+
   if (url.username.length > 0 || url.password.length > 0) {
     throw new TypeError("baseUrl must not contain credentials")
   }
+
   if (url.search.length > 0 || url.hash.length > 0) {
     throw new TypeError("baseUrl must not contain a query or hash")
   }
+
   if (url.pathname !== "/") {
     throw new TypeError("baseUrl must not contain a path")
   }
+
   return url
 }
 
@@ -1033,6 +1093,7 @@ function validatedTimeout(value: number): number {
   if (!Number.isSafeInteger(value) || value < 1 || value > 60_000) {
     throw new RangeError("timeoutMs must be an integer between 1 and 60000")
   }
+
   return value
 }
 
@@ -1040,6 +1101,7 @@ function segment(value: string): string {
   if (value.trim().length === 0) {
     throw new TypeError("Path identifiers must not be empty")
   }
+
   return encodeURIComponent(value)
 }
 
@@ -1047,6 +1109,7 @@ function idempotencyHeaders(options: MutationRequestOptions): Readonly<Record<st
   if (!/^[\x20-\x7E]{8,128}$/.test(options.idempotencyKey)) {
     throw new TypeError("idempotencyKey must be 8 to 128 printable ASCII characters")
   }
+
   return { "idempotency-key": options.idempotencyKey }
 }
 
@@ -1054,29 +1117,36 @@ function revisionedMutationHeaders(options: RevisionedMutationRequestOptions): R
   if (options.ifMatch.trim().length === 0 || /[\r\n]/.test(options.ifMatch)) {
     throw new TypeError("ifMatch must not be empty or contain a line break")
   }
+
   return { ...idempotencyHeaders(options), "if-match": options.ifMatch }
 }
 
 function urlFor(baseUrl: URL, path: string, query: Query | undefined): URL {
   const url = new URL(path, baseUrl)
+
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value === undefined) {
       continue
     }
+
     for (const item of Array.isArray(value) ? value : [value]) {
       url.searchParams.append(name, String(item))
     }
   }
+
   return url
 }
 
 async function readJson(response: Response): Promise<unknown> {
   const contentType = response.headers.get("content-type")
+
   if (contentType === null || !contentType.toLocaleLowerCase().includes("application/json")) {
     throw new LegislationApiProtocolError("The API response must be JSON")
   }
+
   try {
     const body: unknown = await response.json()
+
     return body
   } catch {
     throw new LegislationApiProtocolError("The API response contained invalid JSON")
@@ -1085,25 +1155,32 @@ async function readJson(response: Response): Promise<unknown> {
 
 function parseEnvelope<Schema extends z.ZodType>(schema: Schema, payload: unknown): z.output<Schema> {
   const result = schema.safeParse(payload)
+
   if (!result.success) {
     throw new LegislationApiProtocolError("The API returned a malformed success response")
   }
+
   return result.data
 }
 
 function assertCorrelation(response: Response, payload: unknown, expected: string): void {
   const header = response.headers.get("x-correlation-id")
+
   if (header !== expected) {
     throw new LegislationApiProtocolError("The API response correlation ID did not match the request")
   }
+
   const result = z
     .object({ meta: z.object({ correlationId: z.string() }).passthrough() })
     .or(z.object({ error: z.object({ correlationId: z.string() }).passthrough() }))
     .safeParse(payload)
+
   if (!result.success) {
     return
   }
+
   const correlationId = "meta" in result.data ? result.data.meta.correlationId : result.data.error.correlationId
+
   if (correlationId !== expected) {
     throw new LegislationApiProtocolError("The API envelope correlation ID did not match the request")
   }

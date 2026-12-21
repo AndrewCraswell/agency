@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { inventoryCommitteeHistory } from "./committee-history.js"
+
 const revision = "eb1a5ec1e1e3c137eac8bd869efea92e09241440"
 const date = "2021-05-06T17:27:22Z"
+
 const committee = {
   id: "ocd-organization/test",
   name: "Agriculture",
@@ -9,11 +11,14 @@ const committee = {
   parent: "lower",
   members: [{ name: "Unresolved", role: "member", person_id: null }]
 }
+
 const file = (value: unknown) => ({ path: "data/nc/committees/test.yml", content: JSON.stringify(value) })
+
 describe("historical committee observations", () => {
   it("retains only an explicit unambiguous HTTPS homepage without guessing from source links", () => {
     const observe = (links: unknown) =>
       inventoryCommitteeHistory([file({ ...committee, links })], revision, date).observations[0]
+
     expect(observe([{ note: "homepage", url: "https://legislature.example/committee" }])?.websiteUrl).toBe(
       "https://legislature.example/committee"
     )
@@ -39,6 +44,7 @@ describe("historical committee observations", () => {
       path: "data/ak/committees/test.yml",
       content: JSON.stringify({ ...committee, jurisdiction: "ocd-jurisdiction/country:us/state:ak/government" })
     }
+
     expect(inventoryCommitteeHistory([ak], revision, date, "ak").committees).toBe(1)
     expect(() => inventoryCommitteeHistory([ak], revision, date, "nc")).toThrow("source path")
     expect(() => inventoryCommitteeHistory([file(committee)], revision, date, "ak")).toThrow("source path")
@@ -53,6 +59,7 @@ describe("historical committee observations", () => {
   })
   it("preserves multiple explicit roles for the same member", () => {
     const member = { name: "Name", person_id: "ocd-person/test" }
+
     const result = inventoryCommitteeHistory(
       [
         file({
@@ -66,6 +73,7 @@ describe("historical committee observations", () => {
       revision,
       date
     )
+
     expect(result.memberships).toBe(2)
     expect(result.unresolved).toEqual([])
   })
@@ -88,6 +96,7 @@ describe("historical committee observations", () => {
       revision,
       date
     )
+
     expect(result.observations[0]?.chamber).toBeNull()
     expect(result.observations[0]?.parentSourceId).toBe("ocd-organization/parent")
   })

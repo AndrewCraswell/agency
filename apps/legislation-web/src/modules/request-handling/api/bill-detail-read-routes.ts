@@ -35,24 +35,32 @@ type ItemError = Readonly<{
 export function createBillDetailReadApiHandler(repository: BillDetailReadRepository): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     try {
       if (request.method === "GET") {
         const relationship = billRelationshipPath(url.pathname)
+
         if (relationship !== undefined) {
           return await serveRelationshipPage(repository, relationship, request, response, url)
         }
+
         const billId = billDetailPath(url.pathname)
+
         if (billId === undefined) {
           return false
         }
+
         assertAllowedQueryParameters(url, ["childLimit"])
         const data = await repository.getBillDetail({ childLimit: childLimit(url), id: billId })
         sendApiJson(response, 200, apiResource(request, data))
+
         return true
       }
+
       if (request.method !== "POST" || url.pathname !== "/api/bills/batch") {
         return false
       }
+
       assertAllowedQueryParameters(url, [])
       const ids = deduplicateIds(parseBatchBody(await readJsonBody(request, MAX_BATCH_BYTES)))
       const data = await mapConcurrent(ids, MAX_BATCH_CONCURRENCY, async (id) => await resolveBatchItem(repository, id))
@@ -61,9 +69,11 @@ export function createBillDetailReadApiHandler(repository: BillDetailReadReposit
         links: { self: `${url.pathname}${url.search}` },
         meta: { correlationId: correlationId(request), requested: ids.length, returned: data.length, warnings: [] }
       })
+
       return true
     } catch (error) {
       sendApiError(request, response, error)
+
       return true
     }
   }
@@ -84,6 +94,7 @@ async function serveRelationshipPage(
   const from = queryOptionalDate(url, "from")
   const to = queryOptionalDate(url, "to")
   assertOrderedRange(from, to, "from", "to")
+
   const page = await repository.listBillVotes({
     billId: relationship.billId,
     classification: queryOptionalString(url, "classification"),
@@ -94,16 +105,20 @@ async function serveRelationshipPage(
     result: voteResult(queryOptionalString(url, "result")),
     to
   })
+
   sendApiJson(response, 200, apiPage(request, page, limit))
+
   return true
 }
 
 function assertSingleNonBlankQueryValues(url: URL, names: readonly string[]): void {
   for (const name of names) {
     const values = url.searchParams.getAll(name)
+
     if (values.length > 1) {
       throw new LegislationError("invalid_request", `${name} must appear once`)
     }
+
     if (values.length === 1 && values[0]?.trim().length === 0) {
       throw new LegislationError("invalid_request", `${name} must not be blank`)
     }
@@ -118,10 +133,12 @@ function assertOrderedRange(
 ): void {
   const fromValue = from instanceof Date ? from.getTime() : from
   const toValue = to instanceof Date ? to.getTime() : to
+
   const inverted =
     typeof fromValue === "number" && typeof toValue === "number"
       ? fromValue > toValue
       : typeof fromValue === "string" && typeof toValue === "string" && fromValue > toValue
+
   if (inverted) {
     throw new LegislationError("invalid_request", `${fromName} must not be after ${toName}`)
   }
@@ -140,10 +157,12 @@ function batchError(error: unknown): ItemError {
     if (error.category === "not_found" || error.category === "forbidden") {
       return { category: error.category, message: error.message, retryable: false }
     }
+
     if (error.category === "dependency_unavailable") {
       return { category: error.category, message: error.message, retryable: true }
     }
   }
+
   // BatchResponse cannot encode `unprocessable`. Preserve per-item isolation
   // and make the deterministic canonical-persistence defect explicit rather
   // than representing it as a provider outage or retryable operation.
@@ -156,29 +175,37 @@ function batchError(error: unknown): ItemError {
 
 function billDetailPath(pathname: string): string | undefined {
   const segments = pathname.split("/").filter(Boolean)
+
   if (segments.length !== 3 || segments[0] !== "api" || segments[1] !== "bills") {
     return undefined
   }
+
   try {
     const id = decodeURIComponent(segments[2] ?? "").trim()
+
     if (id.length < 1 || id.length > 256) {
       throw new LegislationError("invalid_request", "billId must be between 1 and 256 characters")
     }
+
     return id
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
   }
 }
 
 function billRelationshipPath(pathname: string): Readonly<{ billId: string; collection: "votes" }> | undefined {
   const segments = pathname.split("/").filter(Boolean)
+
   if (segments.length !== 4 || segments[0] !== "api" || segments[1] !== "bills" || segments[3] !== "votes") {
     return undefined
   }
+
   const billId = billDetailPath(`/api/bills/${segments[2] ?? ""}`)
+
   return billId === undefined ? undefined : { billId, collection: segments[3] }
 }
 
@@ -186,21 +213,27 @@ function voteResult(value: string | undefined): "failed" | "other" | "passed" | 
   if (value === undefined || value === "failed" || value === "other" || value === "passed") {
     return value
   }
+
   throw new LegislationError("invalid_request", "result must be passed, failed, or other")
 }
 
 function childLimit(url: URL): number | undefined {
   const values = url.searchParams.getAll("childLimit")
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1 || !/^\d+$/.test(values[0] ?? "")) {
     throw new LegislationError("invalid_request", "childLimit must be an integer between 1 and 25")
   }
+
   const value = Number(values[0])
+
   if (!Number.isSafeInteger(value) || value < 1 || value > MAX_BATCH_ITEMS) {
     throw new LegislationError("invalid_request", "childLimit must be an integer between 1 and 25")
   }
+
   return value
 }
 
@@ -208,17 +241,22 @@ function parseBatchBody(body: JsonRecord): string[] {
   if (Object.keys(body).length !== 1 || !Object.hasOwn(body, "ids") || !Array.isArray(body.ids)) {
     throw new LegislationError("invalid_request", "Request body must contain only an ids array")
   }
+
   if (body.ids.length < 1 || body.ids.length > MAX_BATCH_ITEMS) {
     throw new LegislationError("invalid_request", "ids must contain between 1 and 25 values")
   }
+
   return body.ids.map((value, index) => {
     if (typeof value !== "string") {
       throw new LegislationError("invalid_request", `ids[${index}] must be a string`)
     }
+
     const id = value.trim()
+
     if (id.length < 1 || id.length > 256) {
       throw new LegislationError("invalid_request", `ids[${index}] must be between 1 and 256 characters`)
     }
+
     return id
   })
 }

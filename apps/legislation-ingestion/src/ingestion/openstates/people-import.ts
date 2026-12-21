@@ -40,64 +40,87 @@ export function preparePeopleRepositoryImport(
   if (!Number.isFinite(retrievedAt.getTime())) {
     throw new Error("Invalid retrieval date")
   }
+
   const files = [...currentFiles.filter((file) => file.path.startsWith(`data/${state}/legislature/`)), ...retiredFiles]
   const quarantine: Array<{ path: string; sha256: string; reasons: string[] }> = []
   const appliedReviews: Array<NonNullable<ReturnType<typeof applyReviewedPeopleRoles>["review"]>> = []
+
   const quarantineFile = (file: PeopleRepositoryFile, reasons: string[]) => {
     quarantine.push({ path: file.path, sha256: createHash("sha256").update(file.content).digest("hex"), reasons })
   }
+
   // Identity preflight precedes role validation: duplicate identities are never first-file-wins,
   // including when one of the duplicate files has malformed dates or missing metadata.
   const parsed = files.map((file) => {
     try {
       const document = parseDocument(file.content, { uniqueKeys: true })
+
       if (document.errors.length) {
         throw new Error("Invalid YAML")
       }
+
       const value: unknown = document.toJS({ maxAliasCount: 0 })
+
       return { file, value, identity: z.object({ id: z.string().startsWith("ocd-person/") }).safeParse(value) }
     } catch {
       return { file, value: undefined, identity: z.object({ id: z.string() }).safeParse(undefined) }
     }
   })
+
   const identityCounts = new Map<string, number>()
   const pathCounts = new Map<string, number>()
+
   for (const entry of parsed) {
     pathCounts.set(entry.file.path, (pathCounts.get(entry.file.path) ?? 0) + 1)
+
     if (entry.identity.success) {
       identityCounts.set(entry.identity.data.id, (identityCounts.get(entry.identity.data.id) ?? 0) + 1)
     }
   }
+
   const candidates = parsed.flatMap(({ file: sourceFile, value, identity }) => {
     let file = sourceFile
+
     if (!identity.success) {
       quarantineFile(sourceFile, ["invalid_source_identity_or_yaml"])
+
       return []
     }
+
     if (identityCounts.get(identity.data.id) !== 1 || pathCounts.get(file.path) !== 1) {
       quarantineFile(sourceFile, ["duplicate_source_identity_or_path"])
+
       return []
     }
+
     // Review after duplicate-identity preflight, before unchanged history validation.
     // Fingerprint/identity mismatches fail closed; source bytes remain immutable.
     const reviewed = applyReviewedPeopleRoles(file, state, revision)
     file = reviewed.file
     const person = personSchema.safeParse(value)
+
     if (!person.success) {
       quarantineFile(sourceFile, ["invalid_person_metadata"])
+
       return []
     }
+
     let inventory: ReturnType<typeof inventoryPeopleHistory>
+
     try {
       inventory = inventoryPeopleHistory([file], state)
     } catch {
       quarantineFile(sourceFile, ["invalid_role_schema_or_source_path"])
+
       return []
     }
+
     const reasons = inventory.issues.map((issue) => issue.reason)
+
     if (inventory.partialDates > 0) {
       reasons.push("unsupported_date_precision")
     }
+
     if (
       file.path.startsWith(`data/${state}/legislature/`) &&
       (inventory.sourceRoles.filter((role) => role.end === null).length !== 1 ||
@@ -105,32 +128,46 @@ export function preparePeopleRepositoryImport(
     ) {
       reasons.push("ambiguous_current_role_or_party")
     }
+
     const termKeys = inventory.sourceRoles.map((role) => JSON.stringify([role.chamber, role.district, role.start]))
+
     if (new Set(termKeys).size !== termKeys.length) {
       reasons.push("ambiguous_term_identity")
     }
+
     if (reasons.length > 0) {
       quarantineFile(sourceFile, [...new Set(reasons)].sort())
+
       return []
     }
-    if (reviewed.review) appliedReviews.push(reviewed.review)
+
+    if (reviewed.review) {
+      appliedReviews.push(reviewed.review)
+    }
+
     return [{ file, person: person.data }]
   })
+
   let coverageIssues: string[]
   let validatedCurrent: EntitySnapshot | null = null
+
   try {
     const current = validatePeopleRepositorySnapshot([...currentFiles], retrievedAt, state)
     coverageIssues = current.coverageIssues.map(
       (issue) => `district_coverage:${issue.chamber}:${issue.district}:${issue.count}`
     )
+
     if (current.unresolved.length > 0) {
       coverageIssues.push("unresolved_committee_members")
     }
+
     validatedCurrent = current.snapshot
   } catch {
     coverageIssues = ["current_snapshot_invalid"]
   }
+
   quarantine.sort((a, b) => a.path.localeCompare(b.path) || a.sha256.localeCompare(b.sha256))
+
   const plan =
     candidates.length > 0
       ? planPeopleLegislativeTerms(
@@ -140,9 +177,13 @@ export function preparePeopleRepositoryImport(
           revision
         )
       : { terms: [] }
+
   for (const reviewed of appliedReviews) {
     for (const change of reviewed.changes) {
-      if (!change.after) continue
+      if (!change.after) {
+        continue
+      }
+
       const sourceId = JSON.stringify([
         "people-role",
         state,
@@ -150,16 +191,23 @@ export function preparePeopleRepositoryImport(
         change.after.district,
         change.after.start_date
       ])
+
       const term = plan.terms.find(
         (entry) => entry.personId === personId("openstates", reviewed.personId) && entry.sourceId === sourceId
       )
-      if (!term) throw new Error("Reviewed people role did not produce its expected term")
+
+      if (!term) {
+        throw new Error("Reviewed people role did not produce its expected term")
+      }
+
       // The review evidence, not the contradictory upstream file, supplies this correction.
       term.sourceUrl = change.evidenceUrls[0]!
       term.sourceIsOfficial = false
     }
   }
+
   const peopleIds = new Set(plan.terms.map((term) => term.personId))
+
   // A source-complete current directory can establish a current identity and
   // current term even when that person's older role assertions are held for
   // review. This keeps malformed history from suppressing an otherwise exact
@@ -168,6 +216,7 @@ export function preparePeopleRepositoryImport(
   const currentOnlyPeopleIds = new Set(
     (validatedCurrent?.people ?? []).map((person) => person.id).filter((id) => !peopleIds.has(id))
   )
+
   const normalized = normalizeOpenStatesPeople(
     candidates.map(({ file, person }) => {
       return {
@@ -195,20 +244,24 @@ export function preparePeopleRepositoryImport(
     }),
     { jurisdictionCode: state, retrievedAt }
   )
+
   const historicalPeople = normalized.people
     .filter((person) => peopleIds.has(person.id))
     .map((person) => ({
       ...person,
       isActive: plan.terms.some((term) => term.personId === person.id && term.isActive === true)
     }))
+
   const currentPeople = (validatedCurrent?.people ?? []).filter((person) => currentOnlyPeopleIds.has(person.id))
   const people = [...historicalPeople, ...currentPeople]
   const currentTerms = (validatedCurrent?.terms ?? []).filter((term) => currentOnlyPeopleIds.has(term.personId))
   const terms = [...plan.terms, ...currentTerms]
   const counts = { people: people.length, terms: terms.length }
+
   if (people.length === 0) {
     return { status: "rejected" as const, counts, coverageIssues, quarantine, appliedReviews, snapshot: null }
   }
+
   const snapshot: EntitySnapshot = {
     people,
     terms,
@@ -246,6 +299,7 @@ export function preparePeopleRepositoryImport(
       ) ?? [])
     ]
   }
+
   return {
     status: quarantine.length > 0 || coverageIssues.length > 0 ? ("partial" as const) : ("validated" as const),
     counts,
@@ -267,9 +321,11 @@ export async function importPeopleRepository(
   revision: string = peopleSourceProfiles[state].revision
 ) {
   const result = preparePeopleRepositoryImport(currentFiles, retiredFiles, retrievedAt, state, revision)
+
   if (result.snapshot === null) {
     return result
   }
+
   await persist(database, `jurisdiction:${state}`, result.snapshot, {
     replaceOrganizations: false,
     preserveUnobservedPeople: true,
@@ -290,6 +346,7 @@ export async function importPeopleRepository(
       }
     }
   })
+
   return {
     status: result.status === "partial" ? ("partially_imported" as const) : ("imported" as const),
     counts: result.counts,

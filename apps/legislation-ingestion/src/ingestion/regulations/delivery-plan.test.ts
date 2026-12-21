@@ -10,6 +10,7 @@ import { planRegulatoryDelivery } from "./delivery-plan.js"
 
 function evidence(sourceId: InventoryEvidence["sourceId"], url: string, value: unknown): InventoryEvidence {
   const body = JSON.stringify(value)
+
   return {
     sourceId,
     url,
@@ -20,6 +21,7 @@ function evidence(sourceId: InventoryEvidence["sourceId"], url: string, value: u
     contentType: "application/json"
   }
 }
+
 function currentManifest() {
   return planRegulatoryBackfill(
     { cutoff: "2026-09-14", ecfrTitles: [1, 35], federalRegister: null, annualCfr: null },
@@ -37,6 +39,7 @@ function currentManifest() {
       })
   )
 }
+
 describe("frozen regulatory delivery planning", () => {
   it("replays current titles and explicit reserved exclusions with stable identities", async () => {
     const manifest = await currentManifest()
@@ -64,6 +67,7 @@ describe("frozen regulatory delivery planning", () => {
       },
       async (source, url) => evidence(source, url, { files: [] })
     )
+
     const plan = await planRegulatoryDelivery(manifest)
     expect(plan.expectedAcquisitionUnits).toBe(0)
     expect(plan.requiresIndependentInventory).toBe(2)
@@ -83,6 +87,7 @@ describe("frozen regulatory delivery planning", () => {
       },
       async (source, url) => {
         const year = url.includes("2019") ? 2019 : 2025
+
         return evidence(source, url, {
           files: url.includes("title-5")
             ? [1, 2, 3].map((volume) => ({
@@ -95,6 +100,7 @@ describe("frozen regulatory delivery planning", () => {
         })
       }
     )
+
     const plan = await planRegulatoryDelivery(manifest)
     expect(
       plan.partitions.map((item) => [item.year, item.wave, item.volumeNumbers, item.expectedAcquisitionUnits])
@@ -122,6 +128,7 @@ describe("frozen regulatory delivery planning", () => {
     const manifest = await currentManifest()
     const omitted = { ...manifest, units: [], estimatedKnownBytes: 0, unknownSizeUnits: 0 }
     const altered = { ...manifest, exclusions: [] }
+
     for (const candidate of [omitted, altered]) {
       await expect(replayRegulatoryBackfill({ ...candidate, id: manifestIdentity(candidate) })).rejects.toThrow(
         "replay mismatch"
@@ -136,6 +143,7 @@ describe("frozen regulatory delivery planning", () => {
   })
   it("rejects evidence bound to another source even when its content hash matches", async () => {
     const manifest = await currentManifest()
+
     const changed = {
       ...manifest,
       inventory: manifest.inventory.map((item) => ({
@@ -144,6 +152,7 @@ describe("frozen regulatory delivery planning", () => {
         url: "https://www.govinfo.gov/bulkdata/json/FR/2026/09/"
       }))
     }
+
     expect(() => validateManifest({ ...changed, id: manifestIdentity(changed) })).toThrow("inventory evidence mismatch")
   })
 })

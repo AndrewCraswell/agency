@@ -30,22 +30,28 @@ class Store implements ArtifactStore {
     if (this.objects.has(path)) {
       return false
     }
+
     this.objects.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const bytes = this.objects.get(path)
+
     if (!bytes) {
       throw new Error("Missing artifact")
     }
+
     return bytes
   }
 }
+
 function fixture() {
   const source = new Store()
   const path = "_data/nc/bill_fixture.json"
   const bytes = Buffer.from('{"fixture":true}')
   const revision = "d43f853796ceeeb49205f7d144790647764ce105"
+
   const attempt = {
     work_directory: "/private/local/path",
     status: "extracted",
@@ -57,11 +63,15 @@ function fixture() {
     request: { jurisdiction: "nc", domain: "bills", session: "2025", timeout_seconds: 1200, revision },
     files: [{ path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }]
   }
+
   source.objects.set(path, bytes)
+
   function save(value: unknown = attempt) {
     source.objects.set("attempt.json", Buffer.from(JSON.stringify(value)))
   }
+
   save()
+
   return { source, path, attempt, save }
 }
 
@@ -70,11 +80,13 @@ describe("scraper attempt archive", () => {
     const { source, path, attempt, save } = fixture()
     const akPath = path.replace("/nc/", "/ak/")
     source.objects.set(akPath, await source.read(path))
+
     const alaska = {
       ...attempt,
       request: { ...attempt.request, jurisdiction: "ak", session: "34", bill_ids: ["HB1"] },
       files: attempt.files.map((file) => ({ ...file, path: akPath }))
     }
+
     save(alaska)
     const target = new Store()
     const retained = await archiveScraperAttempt(source, target, "alaska-test")
@@ -108,6 +120,7 @@ describe("scraper attempt archive", () => {
       "S2",
       "S10"
     ])
+
     for (const bill_ids of [
       [],
       ["S1", "S1"],
@@ -166,6 +179,7 @@ describe("scraper attempt archive", () => {
   })
   it("rejects inconsistent success, duplicate paths, unsafe paths and invalid lane payloads before upload", async () => {
     const { source, attempt, save } = fixture()
+
     for (const changes of [
       { exit_code: 1 },
       { files: [] },

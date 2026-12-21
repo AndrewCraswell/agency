@@ -8,9 +8,11 @@ import { cn } from "@/components/ui/utils"
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />
 }
+
 function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
+
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
   return (
     <SelectPrimitive.Trigger
@@ -28,6 +30,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
     </SelectPrimitive.Trigger>
   )
 }
+
 function SelectContent({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
     <SelectPrimitive.Portal>
@@ -53,6 +56,7 @@ function SelectContent({ className, children, ...props }: React.ComponentProps<t
     </SelectPrimitive.Portal>
   )
 }
+
 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
   return (
     <SelectPrimitive.Item
@@ -72,4 +76,5 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     </SelectPrimitive.Item>
   )
 }
+
 export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem }

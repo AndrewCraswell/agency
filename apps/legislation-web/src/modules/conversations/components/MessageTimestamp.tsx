@@ -9,11 +9,14 @@ import * as styles from "./ConversationResponse.css"
 export function MessageTimestamp({ message }: Readonly<{ message: UIMessage }>) {
   const [isOpen, setIsOpen] = useState(false)
   const recordedAt = recordedMessageTime(message)
+
   if (!recordedAt) {
     return null
   }
+
   const date = new Date(recordedAt)
   const short = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)
+
   const full = new Intl.DateTimeFormat(undefined, {
     year: "numeric",
     month: "long",
@@ -22,6 +25,7 @@ export function MessageTimestamp({ message }: Readonly<{ message: UIMessage }>) 
     minute: "2-digit",
     timeZoneName: "short"
   }).format(date)
+
   return (
     <Tooltip open={isOpen} onOpenChange={setIsOpen}>
       <TooltipTrigger asChild>

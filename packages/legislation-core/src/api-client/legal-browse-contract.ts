@@ -6,7 +6,9 @@ const cursor = z
   .regex(/^[A-Za-z0-9_-]+$/)
   .max(2048)
   .optional()
+
 const limit = z.int().min(1).max(100).default(20)
+
 export const legalEditionsRequestSchema = z
   .strictObject({
     sourceId: z.enum(["ecfr", "govinfo-cfr"]).optional(),
@@ -20,7 +22,9 @@ export const legalEditionsRequestSchema = z
       ctx.addIssue({ code: "custom", message: "Issue date range is reversed" })
     }
   })
+
 export type LegalEditionsRequest = z.input<typeof legalEditionsRequestSchema>
+
 export const legalEditionSchema = z.strictObject({
   id: z.uuid(),
   codeId: z.uuid(),
@@ -36,7 +40,9 @@ export const legalEditionSchema = z.strictObject({
   publishedAt: z.iso.datetime(),
   scope: z.enum(["current_code_snapshot", "annual_volume"])
 })
+
 export const legalEditionsResponseSchema = pageSchema.extend({ data: z.array(legalEditionSchema).max(100) })
+
 export const legalEditionDetailSchema = legalEditionSchema.extend({
   publishedMembers: z.int().positive(),
   isCurrent: z.boolean(),
@@ -52,11 +58,13 @@ export const legalEditionDetailSchema = legalEditionSchema.extend({
     })
     .nullable()
 })
+
 export const legalEditionResponseSchema = resourceSchema.extend({ data: legalEditionDetailSchema })
 
 export function validateLegalEditionResponse(value: unknown, editionId: string) {
   const id = z.uuid().parse(editionId)
   const response = legalEditionResponseSchema.parse(value)
+
   if (
     response.data.id !== id ||
     (response.data.isCurrent && response.data.sourceId !== "ecfr") ||
@@ -67,6 +75,7 @@ export function validateLegalEditionResponse(value: unknown, editionId: string) 
   ) {
     throw new Error("legal_edition_response_mismatch")
   }
+
   return response
 }
 
@@ -88,11 +97,14 @@ export const legalProvisionsRequestSchema = z
     if (value.editionId !== undefined && value.asOf !== undefined) {
       ctx.addIssue({ code: "custom", message: "Choose editionId or asOf" })
     }
+
     if (value.traversal === "all" && value.parentId !== undefined) {
       ctx.addIssue({ code: "custom", message: "All-node enumeration cannot specify a parent" })
     }
   })
+
 export type LegalProvisionsRequest = z.input<typeof legalProvisionsRequestSchema>
+
 export const legalProvisionSummarySchema = z.strictObject({
   id: z.uuid(),
   codeId: z.uuid(),
@@ -107,6 +119,7 @@ export const legalProvisionSummarySchema = z.strictObject({
   hasChildren: z.boolean(),
   textUrl: z.string().startsWith("/api/legal/versions/")
 })
+
 export const legalProvisionsResponseSchema = pageSchema.extend({
   data: z.array(legalProvisionSummarySchema).max(100),
   meta: pageSchema.shape.meta.extend({ selectedEdition: legalEditionSchema })
@@ -123,7 +136,9 @@ export const legalProvisionRequestSchema = z
       context.addIssue({ code: "custom", message: "Choose edition/version or asOf" })
     }
   })
+
 export type LegalProvisionRequest = z.input<typeof legalProvisionRequestSchema>
+
 export const legalProvisionVersionSchema = z.strictObject({
   id: z.uuid(),
   provisionId: z.uuid(),
@@ -134,6 +149,7 @@ export const legalProvisionVersionSchema = z.strictObject({
   nodeKind: z.string().min(1).max(64),
   language: z.string().min(2).max(64)
 })
+
 export const legalProvisionContextSchema = z.strictObject({
   edition: legalEditionSchema,
   parentId: z.uuid().nullable(),
@@ -143,6 +159,7 @@ export const legalProvisionContextSchema = z.strictObject({
   isLatestValidated: z.boolean(),
   textUrl: z.string().startsWith("/api/legal/versions/")
 })
+
 export const legalProvisionDetailSchema = z.strictObject({
   id: z.uuid(),
   codeId: z.uuid(),
@@ -153,32 +170,41 @@ export const legalProvisionDetailSchema = z.strictObject({
   textPreview: z.string().max(500),
   previewTruncated: z.boolean()
 })
+
 export const legalProvisionResponseSchema = resourceSchema.extend({ data: legalProvisionDetailSchema })
+
 export const legalProvisionVersionsRequestSchema = z.strictObject({
   sourceId: z.enum(["ecfr", "govinfo-cfr"]).optional(),
   cursor,
   limit
 })
+
 export type LegalProvisionVersionsRequest = z.input<typeof legalProvisionVersionsRequestSchema>
+
 export const legalProvisionVersionSummarySchema = legalProvisionVersionSchema.extend({
   firstObservedAt: z.iso.datetime(),
   lastObservedAt: z.iso.datetime(),
   editionCount: z.int().positive()
 })
+
 export const legalProvisionVersionsResponseSchema = pageSchema.extend({
   data: z.array(legalProvisionVersionSummarySchema).max(100)
 })
+
 export const legalProvisionEditionsRequestSchema = z.strictObject({
   versionId: z.uuid().optional(),
   sourceId: z.enum(["ecfr", "govinfo-cfr"]).optional(),
   cursor,
   limit
 })
+
 export type LegalProvisionEditionsRequest = z.input<typeof legalProvisionEditionsRequestSchema>
+
 export const legalProvisionEditionMembershipSchema = legalProvisionContextSchema.extend({
   provisionId: z.uuid(),
   versionId: z.uuid()
 })
+
 export const legalProvisionEditionsResponseSchema = pageSchema.extend({
   data: z.array(legalProvisionEditionMembershipSchema).max(100)
 })
@@ -191,9 +217,11 @@ function validPage(page: z.infer<typeof pageSchema>, count: number, requestedLim
     (page.links.next === null) === (page.meta.nextCursor === null)
   )
 }
+
 export function validateLegalEditionsResponse(value: unknown, codeId: string, query: LegalEditionsRequest) {
   const input = legalEditionsRequestSchema.parse(query)
   const page = legalEditionsResponseSchema.parse(value)
+
   if (
     !validPage(page, page.data.length, input.limit) ||
     new Set(page.data.map((row) => row.id)).size !== page.data.length ||
@@ -207,12 +235,15 @@ export function validateLegalEditionsResponse(value: unknown, codeId: string, qu
   ) {
     throw new Error("legal_editions_response_mismatch")
   }
+
   return page
 }
+
 export function validateLegalProvisionsResponse(value: unknown, codeId: string, query: LegalProvisionsRequest) {
   const input = legalProvisionsRequestSchema.parse(query)
   const page = legalProvisionsResponseSchema.parse(value)
   const edition = page.meta.selectedEdition
+
   if (
     !validPage(page, page.data.length, input.limit) ||
     edition.codeId !== codeId ||
@@ -230,6 +261,7 @@ export function validateLegalProvisionsResponse(value: unknown, codeId: string, 
   ) {
     throw new Error("legal_provisions_response_mismatch")
   }
+
   return page
 }
 
@@ -239,6 +271,7 @@ export function validateLegalProvisionResponse(value: unknown, provisionId: stri
   const response = legalProvisionResponseSchema.parse(value)
   const { data } = response
   const context = data.selectedContext
+
   if (
     data.id !== id ||
     data.selectedVersion.provisionId !== id ||
@@ -254,6 +287,7 @@ export function validateLegalProvisionResponse(value: unknown, provisionId: stri
   ) {
     throw new Error("legal_provision_response_mismatch")
   }
+
   return response
 }
 
@@ -265,6 +299,7 @@ export function validateLegalProvisionVersionsResponse(
   const id = z.uuid().parse(provisionId)
   const input = legalProvisionVersionsRequestSchema.parse(query)
   const page = legalProvisionVersionsResponseSchema.parse(value)
+
   if (
     !validPage(page, page.data.length, input.limit) ||
     new Set(page.data.map((row) => row.id)).size !== page.data.length ||
@@ -279,6 +314,7 @@ export function validateLegalProvisionVersionsResponse(
   ) {
     throw new Error("legal_provision_versions_response_mismatch")
   }
+
   return page
 }
 
@@ -290,6 +326,7 @@ export function validateLegalProvisionEditionsResponse(
   const id = z.uuid().parse(provisionId)
   const input = legalProvisionEditionsRequestSchema.parse(query)
   const page = legalProvisionEditionsResponseSchema.parse(value)
+
   if (
     !validPage(page, page.data.length, input.limit) ||
     new Set(page.data.map((row) => row.edition.id)).size !== page.data.length ||
@@ -304,5 +341,6 @@ export function validateLegalProvisionEditionsResponse(
   ) {
     throw new Error("legal_provision_editions_response_mismatch")
   }
+
   return page
 }

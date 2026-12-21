@@ -11,6 +11,7 @@ export const status = style({
   lineHeight: 1.4,
   color: "var(--foreground)"
 })
+
 export const title = style({
   margin: 0,
   fontSize: 14,
@@ -19,6 +20,7 @@ export const title = style({
   overflowWrap: "anywhere",
   color: "var(--foreground)"
 })
+
 export const explanation = style({
   display: "block",
   margin: 0,
@@ -29,7 +31,9 @@ export const explanation = style({
   color: "var(--muted-foreground)",
   overflowWrap: "anywhere"
 })
+
 export const loading = style({ display: "block" })
+
 export const skeleton = style({
   display: "block",
   width: "100%",
@@ -37,5 +41,6 @@ export const skeleton = style({
   borderRadius: 2,
   background: "var(--secondary)"
 })
+
 export const skeletonTitle = style({ maxWidth: 300, height: 13 })
 export const skeletonMeta = style({ maxWidth: 420, height: 10 })

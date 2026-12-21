@@ -7,6 +7,7 @@ export async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
+
   try {
     return await fetchImpl(input, { signal: controller.signal })
   } finally {

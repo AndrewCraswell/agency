@@ -25,12 +25,17 @@ const meta = {
     await expect(body.getByRole("button", { name: "Copy citation" })).toBeVisible()
   }
 } satisfies Meta<{ evidence: EvidenceSnapshot }>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 export const RetrievedPassage: Story = {}
 export const NoPassage: Story = { args: { evidence: { ...drawerEvidence, content: { state: "not-collected" } } } }
+
 export const SourceUnavailable: Story = {
   args: { evidence: { ...drawerEvidence, sourceUrl: null, content: { state: "unavailable" } } }
 }
+
 export const MarkdownTable: Story = { args: { evidence: markdownEvidenceFixture } }
 export const QualifiedStudy: Story = { args: { evidence: qualifiedEvidenceFixture } }

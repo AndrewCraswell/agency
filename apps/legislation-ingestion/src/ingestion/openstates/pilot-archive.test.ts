@@ -13,17 +13,22 @@ class MemoryStore implements ArtifactStore {
     if (this.objects.has(path)) {
       return false
     }
+
     this.objects.set(path, bytes)
+
     return true
   }
   async read(path: string) {
     const bytes = this.objects.get(path)
+
     if (!bytes) {
       throw new Error("Missing artifact")
     }
+
     return bytes
   }
 }
+
 function fixture(directory = "legislature", state = "nc") {
   const source = new MemoryStore()
   const path = `data/${state}/${directory}/person.yml`
@@ -45,8 +50,10 @@ function fixture(directory = "legislature", state = "nc") {
       JSON.stringify({ sha: northCarolinaPeopleSource.revision, truncated: false, tree: [{ path, type: "blob" }] })
     )
   )
+
   return { source, path }
 }
+
 describe("pilot archive", () => {
   it("archives and replays Washington through the same checksum boundary", async () => {
     const { source } = fixture("legislature", "wa")

@@ -15,7 +15,9 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const committeeSchema = z.object({ name: optionalString, systemCode: z.string().min(1) }).passthrough()
+
 const documentSchema = z
   .object({
     description: optionalString,
@@ -25,10 +27,13 @@ const documentSchema = z
     url: z.string().url()
   })
   .passthrough()
+
 const billSchema = z
   .object({ congress: z.number().int().positive(), number: z.string().min(1), type: z.string().min(1) })
   .passthrough()
+
 const materialFormatSchema = z.object({ type: z.string().min(1), url: z.string().url() }).passthrough()
+
 const meetingBundleSchema = z.object({
   meeting: z
     .object({
@@ -55,6 +60,7 @@ const meetingBundleSchema = z.object({
     .passthrough(),
   sourceUrl: z.string().url()
 })
+
 const hearingBundleSchema = z.object({
   hearing: z
     .object({
@@ -72,6 +78,7 @@ const hearingBundleSchema = z.object({
 })
 
 type MaterialInsert = typeof supportingMaterials.$inferInsert
+
 type MaterialLinkInsert = typeof supportingMaterialLinks.$inferInsert
 
 export interface CongressEventSnapshot extends EventSnapshot {
@@ -98,11 +105,13 @@ function committeeName(committee: z.infer<typeof committeeSchema>): string {
  */
 function uniqueCommittees(values: z.infer<typeof committeeSchema>[]): z.infer<typeof committeeSchema>[] {
   const unique = new Map<string, z.infer<typeof committeeSchema>>()
+
   for (const committee of values) {
     if (!unique.has(committee.systemCode)) {
       unique.set(committee.systemCode, committee)
     }
   }
+
   return [...unique.values()]
 }
 
@@ -110,21 +119,26 @@ function hasExplicitCommitteeList(input: unknown, field = "meeting"): boolean {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return false
   }
+
   const event = Reflect.get(input, field)
+
   return typeof event === "object" && event !== null && !Array.isArray(event) && Array.isArray(event.committees)
 }
 
 function sourceDate(value: string, field: string): Date {
   const parsed = new Date(value)
+
   if (Number.isNaN(parsed.valueOf())) {
     throw new Error(`Congress event ${field} must be a valid timestamp`)
   }
+
   return parsed
 }
 
 function publisherLocalDate(value: string): string | undefined {
   const date = /^(\d{4}-\d{2}-\d{2})/.exec(value)?.[1]
   const parsed = date === undefined ? undefined : new Date(`${date}T00:00:00.000Z`)
+
   if (
     date === undefined ||
     parsed === undefined ||
@@ -133,12 +147,14 @@ function publisherLocalDate(value: string): string | undefined {
   ) {
     return undefined
   }
+
   return date
 }
 
 function officialCongressSourceUrl(value: string): boolean {
   try {
     const url = new URL(value)
+
     return url.protocol === "https:" && url.hostname === "api.congress.gov"
   } catch {
     return false
@@ -152,6 +168,7 @@ function validRetrievedAt(value: Date | undefined): value is Date {
 function eventProvenance(sourceUrl: string, context: CongressEventNormalizationContext) {
   const retrievedAt = validRetrievedAt(context.retrievedAt) ? context.retrievedAt : undefined
   const provenanceComplete = officialCongressSourceUrl(sourceUrl) && retrievedAt !== undefined
+
   return {
     provenanceComplete,
     sourceIsOfficial: provenanceComplete ? true : undefined,
@@ -169,11 +186,14 @@ function sourceRemoteStatus(location: Record<string, unknown> | undefined): bool
   if (location === undefined) {
     return undefined
   }
+
   const address = Reflect.get(location, "address")
+
   const hasPhysicalLocation =
     (typeof address === "string" && address.trim().length > 0 && !isVirtualLocationText(address)) ||
     ["building", "room"].some((field) => {
       const value = Reflect.get(location, field)
+
       return (
         typeof value === "string" &&
         value.trim().length > 0 &&
@@ -181,10 +201,13 @@ function sourceRemoteStatus(location: Record<string, unknown> | undefined): bool
         !isVirtualLocationText(value)
       )
     })
+
   const hasVirtualLocation = Object.values(location).some(isVirtualLocationText)
+
   if (hasPhysicalLocation === hasVirtualLocation) {
     return undefined
   }
+
   return hasPhysicalLocation ? false : true
 }
 
@@ -196,13 +219,17 @@ function sourceClassification(value: string | undefined): "hearing" | "meeting" 
   if (value === undefined) {
     return undefined
   }
+
   const normalized = value.trim().toLowerCase()
+
   if (normalized === "hearing") {
     return "hearing"
   }
+
   if (normalized === "markup" || normalized === "meeting") {
     return "meeting"
   }
+
   return "other"
 }
 
@@ -210,60 +237,76 @@ function sourceStatus(value: string | undefined): "cancelled" | "other" | "postp
   if (value === undefined) {
     return undefined
   }
+
   const normalized = value.trim().toLowerCase()
+
   if (normalized === "scheduled") {
     return "scheduled"
   }
+
   if (normalized === "canceled" || normalized === "cancelled") {
     return "cancelled"
   }
+
   if (normalized === "postponed" || normalized === "rescheduled") {
     return "postponed"
   }
+
   return "other"
 }
 
 function materialClassification(value: string | undefined): string {
   const normalized = value?.toLowerCase() ?? ""
+
   if (normalized.includes("transcript")) {
     return "hearing-transcript"
   }
+
   if (normalized.includes("witness statement")) {
     return "witness-statement"
   }
+
   if (normalized.includes("testimony")) {
     return "testimony"
   }
+
   if (normalized.includes("member statement")) {
     return "member-statement"
   }
+
   return "meeting-document"
 }
 
 function contentType(value: string | undefined): string | undefined {
   const normalized = value?.toLowerCase()
+
   if (normalized === "pdf") {
     return "application/pdf"
   }
+
   if (normalized?.includes("text") === true || normalized === "html") {
     return "text/html"
   }
+
   return undefined
 }
 
 function uniqueDocuments<T extends { url: string }>(values: T[]): T[] {
   const unique = new Map<string, T>()
+
   for (const value of values) {
     if (!unique.has(value.url)) {
       unique.set(value.url, value)
     }
   }
+
   return [...unique.values()]
 }
 
 function usableDocuments(values: unknown[]): z.infer<typeof documentSchema>[] {
   return values.flatMap((value) => {
     const parsed = documentSchema.safeParse(value)
+
     return parsed.success ? [parsed.data] : []
   })
 }
@@ -275,6 +318,7 @@ function materials(
 ): CongressEventSnapshot["materials"] {
   return values.map((value) => {
     const id = supportingMaterialId("congress", value.url)
+
     return {
       link: { eventId, materialId: id },
       material: {
@@ -311,6 +355,7 @@ export function normalizeCongressCommitteeMeeting(
   // usable URL. They cannot become a durable material or event child, but must
   // not prevent the meeting itself from checkpointing and the replay advancing.
   const documents = uniqueDocuments(usableDocuments([...meeting.meetingDocuments, ...meeting.witnessDocuments]))
+
   return {
     agendaItems: [],
     billIds: meeting.relatedItems.bills.map((bill) => federalBillId(bill.congress, bill.type, bill.number)),
@@ -376,11 +421,14 @@ export function normalizeCongressHearing(input: unknown): CongressHearingSnapsho
   const source = hearingBundleSchema.parse(input)
   const hearing = source.hearing
   const title = hearing.title
+
   if (title === undefined) {
     return undefined
   }
+
   const hearingDates = [...new Set(hearing.dates.map((item) => item.date))].sort()
   const committees = uniqueCommittees(hearing.committees)
+
   const formats = uniqueDocuments(
     hearing.formats.map((format) => ({
       documentType: "Hearing transcript",
@@ -389,10 +437,13 @@ export function normalizeCongressHearing(input: unknown): CongressHearingSnapsho
       url: format.url
     }))
   )
+
   const representations = formats.length ? formats : [{ url: source.sourceUrl, format: "API record" }]
+
   return {
     materials: representations.map((format) => {
       const materialId = supportingMaterialId("congress", format.url)
+
       return {
         material: {
           id: materialId,

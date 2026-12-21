@@ -7,6 +7,7 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const requestSchema = z.strictObject({
   generationId: hash,
   shardCount: z.literal(16),
@@ -39,6 +40,7 @@ const candidateSchema = z.object({
 export async function selectLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
   const request = requestSchema.parse(input)
   const client = await pool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -46,6 +48,7 @@ export async function selectLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
     )
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
     await client.query("SET LOCAL statement_timeout='60s'")
+
     const generation = (
       await client.query<{ passage_generation_id: string; model: string; state: string }>(
         `SELECT passage_generation_id,model,state FROM legislation.legal_embedding_generations
@@ -53,10 +56,12 @@ export async function selectLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
         [request.generationId]
       )
     ).rows[0]
+
     invariant(generation, "legal_embedding_generation_missing")
     const model = modelSchema.parse(generation.model)
     invariant(generation.state === "pending", "legal_embedding_generation_not_pending")
     const route = regulatoryEmbeddingRouteForModel(model)
+
     const candidates = z.array(candidateSchema).parse(
       (
         await client.query(
@@ -78,31 +83,40 @@ export async function selectLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
         )
       ).rows
     )
+
     const selected: typeof candidates = []
     let bytes = 0
+
     for (const candidate of candidates) {
       const candidateBytes = Buffer.byteLength(candidate.input_text)
+
       if (selected.length >= request.batchLimit || bytes + candidateBytes > request.byteLimit) {
         break
       }
+
       invariant(digest(candidate.input_text) === candidate.input_hash, "legal_embedding_input_hash_mismatch")
       selected.push(candidate)
       bytes += candidateBytes
     }
+
     if (candidates.length > 0) {
       invariant(selected.length > 0, "legal_embedding_batch_byte_limit")
     }
+
     if (selected.length > 0) {
       const checked = await validateEmbeddingTokenBudget(
         model,
         selected.map((candidate) => candidate.input_text)
       )
+
       invariant(
         selected.every((candidate, index) => candidate.token_count === checked.counts[index]),
         "legal_embedding_token_count_mismatch"
       )
     }
+
     await client.query("COMMIT")
+
     return {
       generationId: request.generationId,
       model,

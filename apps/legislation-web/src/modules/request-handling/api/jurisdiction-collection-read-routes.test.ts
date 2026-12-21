@@ -21,12 +21,15 @@ async function startServer(service: JurisdictionCollectionReadApi) {
     apiHandler: createJurisdictionCollectionReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -54,12 +57,15 @@ function jurisdiction(overrides: Partial<JurisdictionCollectionRead> = {}): Juri
 describe("jurisdiction collection API handler", () => {
   it("returns a canonical Page and forwards every documented filter", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       listJurisdictions: async (input) => {
         received = input
+
         return { items: [jurisdiction()], nextCursor: "next-jurisdiction", truncated: true }
       }
     })
+
     const path = "/api/jurisdictions?classification=state&classification=territory&isActive=true&q=ca&limit=1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "jurisdiction-page" } })
 
@@ -100,9 +106,11 @@ describe("jurisdiction collection API handler", () => {
 
   it("uses the shared default page limit", async () => {
     let received: { limit?: number } | undefined
+
     const baseUrl = await startServer({
       listJurisdictions: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -117,6 +125,7 @@ describe("jurisdiction collection API handler", () => {
     const baseUrl = await startServer({
       listJurisdictions: async () => ({ items: [jurisdiction({ isActive: null })], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/jurisdictions`)
 
     expect(response.status).toBe(422)
@@ -129,6 +138,7 @@ describe("jurisdiction collection API handler", () => {
         throw new LegislationError("not_found", "Jurisdiction foundation was not found")
       }
     })
+
     const responses = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions`),
       fetch(`${baseUrl}/api/jurisdictions/`),

@@ -4,21 +4,25 @@ import * as runtime from "./browserTelemetry"
 
 const sdk = vi.hoisted(() => {
   const options = { enabled: true, enableMetrics: false, dsn: "synthetic", environment: "test", release: "fixture" }
+
   return {
     options,
     distribution: vi.fn<(name: string, value: number, options: unknown) => void>(),
     getClient: () => ({ getOptions: () => options })
   }
 })
+
 vi.mock("@sentry/nextjs", () => ({ getClient: sdk.getClient, metrics: { distribution: sdk.distribution } }))
 
 let listeners: EventListener[] = []
 let dispose: (() => void) | undefined
+
 function pageShow(persisted: boolean) {
   const event = new Event("pageshow")
   Object.defineProperty(event, "persisted", { value: persisted })
   listeners.forEach((listener) => listener(event))
 }
+
 beforeEach(() => {
   sdk.options.enabled = true
   sdk.options.enableMetrics = false
@@ -32,6 +36,7 @@ beforeEach(() => {
   })
   window.history.replaceState(null, "", "/")
 })
+
 afterEach(() => {
   dispose?.()
   vi.restoreAllMocks()

@@ -61,9 +61,11 @@ describe("canonical bill-search shared output", () => {
   it("fails closed instead of reverse-mapping an incomplete HTTP hit", () => {
     const incomplete = normalizedDirectPage()
     const [first] = incomplete.data
+
     if (first === undefined) {
       throw new Error("Expected a bill search hit")
     }
+
     const { sources: _sources, ...recordWithoutProvenance } = first.record
 
     expect(() =>
@@ -74,6 +76,7 @@ describe("canonical bill-search shared output", () => {
   it("preserves absolute ranks and the POST pagination links on page two", () => {
     const page = directPage()
     const nextCursor = "eyJvZmZzZXQiOjQwfQ"
+
     const normalized = normalizeDirectBillSearchPage(
       { ...page, nextCursor },
       {

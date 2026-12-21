@@ -40,6 +40,7 @@ const aggregateSchema = z.object({
 export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value: unknown) {
   const input = legalPreparationWaveCompletionSchema.parse(value)
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -48,6 +49,7 @@ export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value
       !isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
       "legal_preparation_wave_wrong_database"
     )
+
     const profiles = z
       .array(z.object({ id: z.string().min(1) }))
       .max(100)
@@ -65,10 +67,12 @@ export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value
           )
         ).rows
       )
+
     for (const profile of profiles) {
       await requireRights(client, profile.id, "displayText")
       await requireRights(client, profile.id, "localSearch")
     }
+
     const result = await client.query(
       `SELECT plan.parameters,plan.selected_count,plan.exhausted AS planning_complete,
        count(dispatch.id)::integer AS dispatches,
@@ -120,14 +124,17 @@ export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value
        GROUP BY plan.parameters,plan.selected_count,plan.exhausted`,
       [input.waveId]
     )
+
     invariant(result.rowCount === 1, "legal_preparation_wave_not_found")
     const row = aggregateSchema.parse(result.rows[0])
     const fullyRegistered = row.planning_complete && row.dispatches === row.selected_count
     const terminalPreparations = row.preparation_prepared + row.preparation_blocked
+
     const accounted =
       fullyRegistered &&
       terminalPreparations === row.selected_count &&
       row.lexical_pending + row.lexical_acknowledged === row.selected_count
+
     const ready =
       accounted &&
       row.selected_count > 0 &&
@@ -141,7 +148,9 @@ export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value
       row.remote_state_mismatch === 0 &&
       row.preparation_delayed === 0 &&
       row.preparation_active === 0
+
     await client.query("COMMIT")
+
     return {
       waveId: input.waveId,
       parameters: row.parameters,

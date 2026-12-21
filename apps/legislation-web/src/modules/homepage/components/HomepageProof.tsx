@@ -38,8 +38,10 @@ const bill: EntityCard = {
 
 const quote =
   "This bill would require the Superintendent, in consultation with the State Board of Education, to convene a working group, composed as provided, for specific purposes related to artificial intelligence in public schools, as specified."
+
 const sourceUrl =
   "https://leginfo.legislature.ca.gov/faces/billPdf.xhtml?bill_id=202320240AB2652&version=20230AB265297AMD"
+
 const evidence: EvidenceSnapshot = {
   id: "bill:ca:20232024:ab:2652:document:771ee9be4ef47c237a0fb3f9:section:6b974ded6874a2918686209d",
   recordId: bill.id,
@@ -58,6 +60,7 @@ const question: UIMessage = {
   role: "user",
   parts: [{ type: "text", text: "What would California AB 2652 do about artificial intelligence in public schools?" }]
 }
+
 const passage = presentationBlockSchema.parse({
   state: "ready",
   blockId: "homepage-passage",
@@ -74,6 +77,7 @@ const passage = presentationBlockSchema.parse({
     }
   }
 })
+
 const answer: UIMessage = {
   id: "homepage-answer",
   role: "assistant",
@@ -89,14 +93,17 @@ const answer: UIMessage = {
 export function HomepageProof() {
   const [selection, setSelection] = useState<CitationSelection>()
   const returnTarget = useRef<HTMLElement | null>(null)
+
   function openEvidence(target: HTMLElement) {
     returnTarget.current = target
     setSelection({ answerId: answer.id, number: 1, evidence })
   }
+
   function selectEvidence(citation: CitationSelection) {
     returnTarget.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelection(citation)
   }
+
   return (
     <>
       <section id="example-answer" tabIndex={-1} aria-labelledby="example-title" className={styles.band}>

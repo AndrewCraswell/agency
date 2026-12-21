@@ -8,6 +8,7 @@ function stream(parts: TextStreamPart<ToolSet>[]) {
       for (const part of parts) {
         controller.enqueue(part)
       }
+
       controller.close()
     }
   })
@@ -15,9 +16,11 @@ function stream(parts: TextStreamPart<ToolSet>[]) {
 
 async function collect(parts: TextStreamPart<ToolSet>[]) {
   const output: TextStreamPart<ToolSet>[] = []
+
   for await (const part of exposeReasoningSummaries(stream(parts))) {
     output.push(part)
   }
+
   return output
 }
 
@@ -29,6 +32,7 @@ describe("reasoning summaries", () => {
       toolName: "search_bills",
       input: { query: "housing" }
     } satisfies TextStreamPart<ToolSet>
+
     const output = await collect([
       { type: "reasoning-start", id: "reasoning" },
       { type: "reasoning-delta", id: "reasoning", text: "private deliberation" },
@@ -70,6 +74,7 @@ describe("reasoning summaries", () => {
       toolName: "get_bill",
       input: { id: "bill:one" }
     } satisfies TextStreamPart<ToolSet>
+
     await expect(
       collect([
         { type: "reasoning-start", id: "reasoning" },
@@ -104,6 +109,7 @@ describe("reasoning summaries", () => {
       toolName: "get_bill",
       input: { id: "bill:one" }
     } satisfies TextStreamPart<ToolSet>
+
     await expect(
       collect([
         { type: "reasoning-start", id: "first" },

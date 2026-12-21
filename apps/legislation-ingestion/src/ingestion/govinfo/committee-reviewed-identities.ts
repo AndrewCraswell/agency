@@ -13,13 +13,17 @@ export function reviewedGovInfoIdentities(
   const review = committeeIdentityReviews.find(
     (entry) => entry.packageId === directory.packageId && entry.congress === directory.congress
   )
+
   if (!review) {
     return new Map<GovInfoCommitteeMember, string>()
   }
+
   const result = validateGovInfoIdentityReview(review, records, directory, catalog)
+
   if (result.size !== review.identities.reduce((count, identity) => count + identity.contexts.length, 0)) {
     throw new Error(`GovInfo reviewed identity evidence changed for ${directory.packageId}; re-review required`)
   }
+
   return result
 }
 
@@ -31,15 +35,19 @@ export function reviewedGovInfoAnnotations(
   const review = committeeIdentityReviews.find(
     (entry) => entry.packageId === directory.packageId && entry.congress === directory.congress
   )
+
   const annotations = new Map<GovInfoCommitteeMember, { label: string; role: "member" | "ranking-member" }>()
+
   for (const [member, personId] of validated) {
     const identity = review?.identities.find(
       (entry) => entry.printedName === member.name && entry.state === member.state && entry.personId === personId
     )
+
     if (identity?.annotation) {
       annotations.set(member, identity.annotation)
     }
   }
+
   return annotations
 }
 
@@ -51,6 +59,7 @@ export function validateGovInfoIdentityReview(
   catalog: GovInfoPersonCatalog
 ): Map<GovInfoCommitteeMember, string> {
   const reject = () => new Map<GovInfoCommitteeMember, string>()
+
   if (
     review.packageId !== directory.packageId ||
     review.congress !== directory.congress ||
@@ -61,10 +70,13 @@ export function validateGovInfoIdentityReview(
   ) {
     return reject()
   }
+
   const result = new Map<GovInfoCommitteeMember, string>()
   const year = directory.issuedAt.getUTCFullYear()
+
   const validTerms = catalog.terms.filter((term) => {
     const period = /^(\d+):(lower|upper):(\d{4}):(\d{4}|current)$/.exec(term.sourceId ?? "")
+
     return (
       period !== null &&
       Number(period[1]) === review.congress &&
@@ -73,9 +85,12 @@ export function validateGovInfoIdentityReview(
       (review.historicalAtFirstObservation === true || period[4] === "current" || Number(period[4]) >= year)
     )
   })
+
   const allCells = records.flatMap((record) => record.members.map((member) => ({ record, member })))
+
   for (const identity of review.identities) {
     const isStateCorrection = identity.canonicalState !== undefined
+
     if (
       isStateCorrection &&
       (identity.canonicalState === identity.state ||
@@ -92,8 +107,10 @@ export function validateGovInfoIdentityReview(
     ) {
       return reject()
     }
+
     const people = catalog.people.filter((person) => person.id === identity.personId)
     const person = people[0]
+
     if (
       people.length !== 1 ||
       person?.name !== identity.canonicalName ||
@@ -108,16 +125,19 @@ export function validateGovInfoIdentityReview(
     ) {
       return reject()
     }
+
     // Duplicate canonical identities or conflicting explicit aliases must not
     // let a reviewed override turn a genuine ambiguity into a match.
     const eligibleIds = new Set(
       validTerms.filter((term) => term.chamber === identity.chamber).map((term) => term.personId)
     )
+
     const identityNames = new Set([
       ...conflictNames(identity.printedName),
       ...conflictNames(identity.canonicalName),
       ...conflictNames(`${identity.givenName} ${identity.familyName}`)
     ])
+
     if (
       catalog.people.some(
         (candidate) =>
@@ -139,11 +159,13 @@ export function validateGovInfoIdentityReview(
     ) {
       return reject()
     }
+
     // Only an explicit reviewed state correction may distinguish target cells
     // from same-name parent cells by the printed (incorrect) source state.
     const cells = allCells.filter(
       ({ member }) => member.name === identity.printedName && (!isStateCorrection || member.state === identity.state)
     )
+
     if (
       cells.length !== identity.contexts.length ||
       cells.some(
@@ -153,6 +175,7 @@ export function validateGovInfoIdentityReview(
     ) {
       return reject()
     }
+
     for (const context of identity.contexts) {
       const matches = cells.filter(
         ({ record }) =>
@@ -160,10 +183,13 @@ export function validateGovInfoIdentityReview(
           record.parentName === context.parentName &&
           record.classification === (context.parentName === undefined ? "committee" : "subcommittee")
       )
+
       const cell = matches[0]
+
       if (matches.length !== 1 || !cell) {
         return reject()
       }
+
       if (context.parentName !== undefined) {
         const parents = records.filter(
           (record) =>
@@ -171,7 +197,9 @@ export function validateGovInfoIdentityReview(
             record.classification === "committee" &&
             record.name === context.parentName
         )
+
         const parentNames = [identity.printedName, identity.corroboration?.name]
+
         if (
           parents.length !== 1 ||
           parents[0]?.members.filter(
@@ -184,8 +212,10 @@ export function validateGovInfoIdentityReview(
           return reject()
         }
       }
+
       result.set(cell.member, identity.personId)
     }
+
     if (identity.corroboration) {
       const corroborators = allCells.filter(
         ({ record, member }) =>
@@ -198,6 +228,7 @@ export function validateGovInfoIdentityReview(
                 record.classification === (context.parentName === undefined ? "committee" : "subcommittee")
             ))
       )
+
       if (
         corroborators.length !== identity.corroboration.count ||
         corroborators.some(
@@ -211,6 +242,7 @@ export function validateGovInfoIdentityReview(
       }
     }
   }
+
   return result
 }
 
@@ -225,5 +257,6 @@ function conflictKey(value: string) {
 
 function conflictNames(value: string) {
   const parts = value.split(",").map((part) => part.trim())
+
   return [conflictKey(value), ...(parts.length === 2 ? [conflictKey(`${parts[1]} ${parts[0]}`)] : [])]
 }

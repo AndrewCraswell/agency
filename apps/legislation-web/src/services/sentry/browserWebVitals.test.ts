@@ -11,6 +11,7 @@ const context: TelemetryContext = {
   surface: "home",
   content_mode: "live"
 }
+
 const measurement = (name = "LCP", value = 10, id = "vital-a") => ({
   name,
   value,
@@ -23,10 +24,13 @@ function fixture() {
   const callbacks: Array<() => void> = []
   const records: TelemetryMetricRecord[] = []
   const isEnabled = vi.fn<() => boolean>(() => true)
+
   const enqueue = vi.fn<(record: TelemetryMetricRecord) => void>((record) => {
     records.push(record)
   })
+
   const onDiagnostic = vi.fn<Parameters<typeof createBrowserWebVitals>[0]["onDiagnostic"]>()
+
   const reporter = createBrowserWebVitals({
     isEnabled,
     enqueue,
@@ -35,7 +39,9 @@ function fixture() {
       callbacks.push(callback)
     }
   })
+
   reporter.startPage(context, "desktop")
+
   return {
     reporter,
     records,
@@ -151,9 +157,11 @@ describe("native Web Vital reporting", () => {
 
   it("bounds diagnostics during repeated invalid observer callbacks", () => {
     const test = fixture()
+
     for (let index = 0; index < 30; index++) {
       test.reporter.receive({ ...measurement(), id: "" })
     }
+
     expect(test.onDiagnostic).toHaveBeenCalledTimes(10)
     expect(test.records).toEqual([])
   })

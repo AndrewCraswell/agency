@@ -13,16 +13,19 @@ export const federalRegisterAgencyEvidenceSchema = z.object({
 /** Publisher identities only. Missing publisher IDs are scoped to one document occurrence, never merged by name. */
 export function projectFederalRegisterAgencyReferences(documentNumberInput: string, input: unknown) {
   const documentNumber = z.string().trim().min(1).max(128).parse(documentNumberInput)
+
   return federalRegisterAgencyEvidenceSchema
     .array()
     .parse(input)
     .map((evidence, ordinal) => {
       const name = evidence.name?.trim() || evidence.raw_name.trim()
       const nativeId = evidence.id === undefined ? null : String(evidence.id)
+
       const sourceAgencyId =
         nativeId === null
           ? `fr-agency-unidentified-${digest(JSON.stringify([documentNumber, ordinal]))}`
           : `fr-agency-${nativeId}`
+
       return {
         ordinal,
         evidence,

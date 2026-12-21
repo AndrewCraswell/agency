@@ -64,9 +64,11 @@ export async function getSupportingMaterialSectionRead(
 ): Promise<SupportingMaterialSectionRead> {
   const rows = await buildSupportingMaterialSectionReadQuery(database, input)
   const row = rows[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Supporting material section ${input.sectionId} was not found`)
   }
+
   return supportingMaterialSectionReadFromPersistence(row.material, row.section)
 }
 
@@ -75,6 +77,7 @@ export function supportingMaterialSectionReadFromPersistence(
   section: SupportingMaterialSectionPersistenceRead
 ): SupportingMaterialSectionRead {
   validateSectionPages(section.pageStart, section.pageEnd)
+
   return {
     material: {
       createdAt: material.createdAt,
@@ -103,6 +106,7 @@ function requiredText(value: string, field: string): string {
   if (value.trim().length === 0) {
     throw new LegislationError("unprocessable", `${field} must not be empty`)
   }
+
   return value
 }
 
@@ -110,6 +114,7 @@ function requiredHash(value: string, field: string): string {
   if (!/^[a-f0-9]{64}$/.test(value)) {
     throw new LegislationError("unprocessable", `${field} must be a SHA-256 hash`)
   }
+
   return value
 }
 
@@ -117,6 +122,7 @@ function nonnegativeInteger(value: number, field: string): number {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new LegislationError("unprocessable", `${field} must be a non-negative integer`)
   }
+
   return value
 }
 
@@ -124,6 +130,7 @@ function validateSectionPages(pageStart: number | null, pageEnd: number | null):
   if (pageStart === null && pageEnd === null) {
     return
   }
+
   if (
     pageStart === null ||
     pageEnd === null ||

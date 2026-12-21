@@ -30,13 +30,16 @@ export function createCivicScopedReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleCivicScopedReadRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -50,23 +53,29 @@ async function handleCivicScopedReadRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, [])
 
   switch (route.name) {
     case "getPersonTerm": {
       const read = await service.getPersonTerm({ personId: route.personId, termId: route.termId })
       sendApiJson(response, 200, apiResource(request, projectTerm(read, apiBaseUrl)))
+
       return true
     }
+
     case "getOrganizationMembership": {
       const read = await service.getOrganizationMembership({
         membershipId: route.membershipId,
         organizationId: route.organizationId
       })
+
       sendApiJson(response, 200, apiResource(request, projectOrganizationMembershipRead(read, apiBaseUrl)))
+
       return true
     }
   }
@@ -74,6 +83,7 @@ async function handleCivicScopedReadRequest(
 
 function projectTerm(read: PersonTermRead, apiBaseUrl: string) {
   const context = persistedSourceProjectionContext([read.term], apiBaseUrl, "term")
+
   return projectLegislativeTerm(
     {
       district: read.term.district,
@@ -95,6 +105,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -102,6 +113,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 
@@ -117,6 +129,7 @@ function routeMatch(method: string | undefined, pathname: string): CivicScopedRe
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -127,9 +140,11 @@ function routeMatch(method: string | undefined, pathname: string): CivicScopedRe
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments[0] !== "api") {
     return undefined
   }
+
   if (segments[1] === "people" && segments[3] === "terms" && segments.length === 5) {
     return {
       name: "getPersonTerm",
@@ -137,6 +152,7 @@ function routeMatch(method: string | undefined, pathname: string): CivicScopedRe
       termId: canonicalPathId(segments[4], "termId")
     }
   }
+
   if (segments[1] === "organizations" && segments[3] === "memberships" && segments.length === 5) {
     return {
       membershipId: canonicalPathId(segments[4], "membershipId"),
@@ -144,6 +160,7 @@ function routeMatch(method: string | undefined, pathname: string): CivicScopedRe
       organizationId: canonicalPathId(segments[2], "organizationId")
     }
   }
+
   return undefined
 }
 
@@ -151,5 +168,6 @@ function canonicalPathId(value: string | undefined, name: string): string {
   if (value === undefined || value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }

@@ -6,19 +6,29 @@ import { washingtonVoteEvidence } from "./scraper-washington-vote.js"
 
 it("replays a verified Washington archive through the shared mapper without turning unknown into a majority outcome", async () => {
   const objects = new Map<string, Uint8Array>()
+
   const store = {
     exists: async (path: string) => objects.has(path),
     put: async (path: string, bytes: Uint8Array) => {
-      if (objects.has(path)) return false
+      if (objects.has(path)) {
+        return false
+      }
+
       objects.set(path, bytes)
+
       return true
     },
     read: async (path: string) => {
       const bytes = objects.get(path)
-      if (!bytes) throw new Error("Missing fixture")
+
+      if (!bytes) {
+        throw new Error("Missing fixture")
+      }
+
       return bytes
     }
   }
+
   const files = [
     {
       path: "_data/wa/bill_fixture.json",
@@ -46,8 +56,10 @@ it("replays a verified Washington archive through the shared mapper without turn
   ].map(({ path, value }) => {
     const bytes = Buffer.from(JSON.stringify(value))
     objects.set(path, bytes)
+
     return { path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }
   })
+
   const revision = "d43f853796ceeeb49205f7d144790647764ce105"
   objects.set(
     "attempt.json",
@@ -74,12 +86,14 @@ it("replays a verified Washington archive through the shared mapper without turn
     )
   )
   const { manifestPath } = await archiveScraperAttempt(store, store, "wa-mapping")
+
   const input = {
     store,
     manifestPath,
     approvedBuildInputsSha256: "a".repeat(64),
     retrievedAt: new Date("2026-09-19T00:00:00Z")
   }
+
   const rows = await normalizeArchivedScraperBills(input)
   expect(await normalizeArchivedScraperBills(input)).toEqual(rows)
   expect(rows[0]?.aggregate.bill.id).toBe("bill:wa:2025-2026:sb:5000")
@@ -106,6 +120,7 @@ const bill = {
     }
   ]
 }
+
 function vote() {
   return {
     bill_identifier: bill.identifier,
@@ -170,7 +185,7 @@ it.each([
     ]
   }
 ])("rejects incomplete or conflicting roll-call evidence %j", (change) => {
-  expect(() => washingtonVoteEvidence({ ...vote(), ...change }, bill)).toThrow()
+  expect(() => washingtonVoteEvidence({ ...vote(), ...change }, bill)).toThrow(Error)
 })
 
 it.each([
@@ -178,5 +193,5 @@ it.each([
   "https://wslwebservices.leg.wa.gov/legislationservice.asmx/GetRollCalls?billNumber=5001&biennium=2025-26",
   "https://wslwebservices.leg.wa.gov/legislationservice.asmx/GetRollCalls?billNumber=5000&biennium=2025-26&billNumber=5000"
 ])("rejects untrusted or mismatched source %s", (url) => {
-  expect(() => washingtonVoteEvidence({ ...vote(), sources: [{ url }] }, bill)).toThrow()
+  expect(() => washingtonVoteEvidence({ ...vote(), sources: [{ url }] }, bill)).toThrow(Error)
 })

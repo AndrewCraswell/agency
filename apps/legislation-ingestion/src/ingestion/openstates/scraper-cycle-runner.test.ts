@@ -12,6 +12,7 @@ function fixture() {
   const before = assessScraperBillCycle(planNcBillBatches({ H: xml("H1"), S: xml("S1") }, "cycle-run"), [])
   const after = { ...before, pending: before.pending.slice(1), promotedBatches: 1, promotedBills: 1 }
   const complete = { ...after, pending: [], promotedBatches: 2, promotedBills: 2, promotionComplete: true }
+
   const dependencies = {
     inspect: vi
       .fn<typeof inspectScraperBillCycle>()
@@ -25,7 +26,9 @@ function fixture() {
     now: vi.fn<() => number>(() => 0),
     createRunId: vi.fn<() => string>().mockReturnValueOnce("step-one").mockReturnValueOnce("step-two")
   }
+
   const database = drizzle({ connection: "postgresql://unused", schema })
+
   const input = {
     store: { exists: async () => false, put: async () => false, read: async () => new Uint8Array() },
     planPath: "unused",
@@ -35,6 +38,7 @@ function fixture() {
     admissionBudgetSeconds: 3600,
     onProgress: vi.fn<(step: Awaited<ReturnType<typeof resumeScraperBillCycle>>) => Promise<void>>()
   }
+
   return { before, after, complete, dependencies, database, input }
 }
 
@@ -45,10 +49,13 @@ describe("bounded sequential cycle processing", () => {
     dependencies.resume.mockReset().mockRejectedValueOnce(new Error("first failed")).mockReturnValueOnce(slow.promise)
     let isSettled = false
     const result = processScraperBillCycle(database, { ...input, concurrency: 2 }, dependencies)
+
     const observed = result.catch((error: unknown) => {
       isSettled = true
+
       return error
     })
+
     await vi.waitFor(() => expect(dependencies.resume).toHaveBeenCalledTimes(2))
     expect(isSettled).toBe(false)
     expect(new Set(dependencies.resume.mock.calls.map((call) => call[1].batchId)).size).toBe(2)

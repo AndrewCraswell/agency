@@ -7,6 +7,7 @@ export const question = style({
   overflowWrap: "anywhere",
   lineHeight: 1.8
 })
+
 export const inlineTag = style({
   display: "inline",
   padding: "3px 7px",
@@ -16,6 +17,7 @@ export const inlineTag = style({
   fontWeight: 500,
   boxDecorationBreak: "clone"
 })
+
 export const inlineIcon = style({
   display: "inline-block",
   width: "0.85em",
@@ -34,7 +36,9 @@ export const list = style({
   margin: 0,
   padding: 0
 })
+
 export const item = style({ minWidth: 0, maxWidth: "100%" })
+
 export const chip = style({
   minHeight: 28,
   maxWidth: "100%",
@@ -50,5 +54,6 @@ export const chip = style({
   fontSize: 12,
   lineHeight: 1.3
 })
+
 export const title = style({ minWidth: 0, overflowWrap: "anywhere", fontWeight: 600 })
 export const metadata = style({ minWidth: 0, overflowWrap: "anywhere", color: "var(--subtle)", fontWeight: 400 })

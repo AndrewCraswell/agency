@@ -20,8 +20,10 @@ const agency = legalAgencyDirectoryEntrySchema.parse({
   firstPublishedOn: "2000-01-18",
   lastPublishedOn: "2001-01-18"
 })
+
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "rostra-api",
@@ -32,10 +34,12 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_JWKS_URL: `${issuer}/jwks`
 })
+
 const authenticate = createWorkosAuthenticator(
   { m2m: { issuer, audience: "rostra-api", jwksUrl: `${issuer}/jwks` } },
   { m2m: async () => pair.publicKey }
 )
+
 async function token(audience = "rostra-api") {
   return new SignJWT({ org_id: "org" })
     .setProtectedHeader({ alg: "RS256" })
@@ -46,9 +50,11 @@ async function token(audience = "rostra-api") {
     .setExpirationTime("5m")
     .sign(pair.privateKey)
 }
+
 const read = vi.fn<(input: unknown) => Promise<{ items: (typeof agency)[]; truncated: false; warnings: string[] }>>(
   async () => ({ items: [agency], truncated: false, warnings: [] })
 )
+
 const execute = (request: Request) =>
   executeAuthenticatedApiRequest(request, createLegalAgenciesApiHandler(read), {
     getApplication: () => ({ config }),
@@ -57,14 +63,17 @@ const execute = (request: Request) =>
 
 it("rejects wrong audiences, duplicates and invalid agency filters before reading", async () => {
   read.mockClear()
+
   for (const bearer of [undefined, await token("rostra-mcp")]) {
     const response = await execute(
       new Request("https://api.example/api/legal/agencies", {
         headers: bearer ? { authorization: `Bearer ${bearer}` } : {}
       })
     )
+
     expect(response.status).toBe(401)
   }
+
   for (const query of [
     "limit=101",
     "limit=1&limit=2",
@@ -77,8 +86,10 @@ it("rejects wrong audiences, duplicates and invalid agency filters before readin
         headers: { authorization: `Bearer ${await token()}` }
       })
     )
+
     expect(response.status).toBe(400)
   }
+
   expect(read).not.toHaveBeenCalled()
 })
 
@@ -89,15 +100,18 @@ it("delivers the source-agency directory through the typed client", async () => 
     fetch: async (url, init) => {
       const response = await execute(new Request(url, init))
       expect(response.headers.get("cache-control")).toBe("private, no-store")
+
       return response
     }
   })
+
   const response = await api.listLegalAgencies({
     jurisdictionId: "jurisdiction:us",
     sourceId: "federal-register",
     q: "personnel",
     limit: 10
   })
+
   expect(response.data).toEqual([agency])
   expect(read).toHaveBeenCalledWith({
     jurisdictionId: "jurisdiction:us",

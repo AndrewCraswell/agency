@@ -34,14 +34,17 @@ export async function processCaliforniaPubinfoArchive(
   options: Readonly<{ concurrency?: number; limit?: number; maximumAttempts: number; sessionStartYear: number }>
 ): Promise<CaliforniaPubinfoJobResult> {
   const { sessionStartYear } = options
+
   if (!Number.isSafeInteger(sessionStartYear) || sessionStartYear < 1989 || sessionStartYear % 2 !== 1) {
     throw new Error("California PUBINFO session start year must be an odd year beginning with 1989")
   }
+
   const limit = Math.min(Math.max(options.limit ?? 50_000, 1), 50_000)
   const tables = await readCaliforniaPubinfoTables(source())
   const lobIndex = californiaPubinfoLobIndex(tables)
   const sessionId = `session:ca:${sessionStartYear}${sessionStartYear + 1}`
   const now = new Date()
+
   const available = await database
     .select({
       id: billDocuments.id,
@@ -60,14 +63,17 @@ export async function processCaliforniaPubinfoArchive(
       )
     )
     .orderBy(asc(billDocuments.updatedAt), asc(billDocuments.id))
+
   const matched = available
     .map((record) => {
       const key = californiaPubinfoDocumentKey(record.sourceUrl)
       const lob = key === undefined ? undefined : lobIndex.get(key)
+
       return lob === undefined ? undefined : { ...record, lob }
     })
     .filter((record): record is PubinfoCandidate & { lob: string } => record !== undefined)
     .slice(0, limit)
+
   if (matched.length === 0) {
     return { claimed: 0, failed: 0, missing: 0, processed: 0 }
   }
@@ -91,6 +97,7 @@ export async function processCaliforniaPubinfoArchive(
       )
       .orderBy(asc(billDocuments.id))
       .for("update", { skipLocked: true })
+
     if (records.length > 0) {
       await transaction
         .update(billDocuments)
@@ -116,15 +123,20 @@ export async function processCaliforniaPubinfoArchive(
           )
         )
     }
+
     return records
   })
+
   const matchedById = new Map(matched.map((record) => [record.id, record]))
   const recordsByLob = new Map<string, PubinfoCandidate[]>()
+
   for (const record of claimed) {
     const lob = matchedById.get(record.id)?.lob
+
     if (lob === undefined) {
       continue
     }
+
     const records = recordsByLob.get(lob) ?? []
     records.push(record)
     recordsByLob.set(lob, records)
@@ -132,12 +144,14 @@ export async function processCaliforniaPubinfoArchive(
 
   let failed = 0
   let processed = 0
+
   const visited = await visitCaliforniaPubinfoLobs(
     source(),
     new Set(recordsByLob.keys()),
     async (lob, bytes) => {
       for (const record of recordsByLob.get(lob) ?? []) {
         let persistedArtifact: { blobPath: string; contentType: string } | undefined
+
         try {
           const contentType = detectDocumentContentType(bytes, "")
           const contentHash = createHash("sha256").update(bytes).digest("hex")
@@ -157,7 +171,7 @@ export async function processCaliforniaPubinfoArchive(
           await markDocumentProcessingFailure(database, record.id, {
             category: failure.category,
             ...persistedArtifact,
-            ...(status === "pending" ? { nextAttemptAt: documentRetryAt(attempt) } : {}),
+            ...(status === "pending" && { nextAttemptAt: documentRetryAt(attempt) }),
             processingError: failure.message,
             status
           })
@@ -167,7 +181,9 @@ export async function processCaliforniaPubinfoArchive(
     },
     options.concurrency
   )
+
   const missingRecords = [...recordsByLob].filter(([lob]) => !visited.has(lob)).flatMap(([, records]) => records)
+
   if (missingRecords.length > 0) {
     await database
       .update(billDocuments)
@@ -189,5 +205,6 @@ export async function processCaliforniaPubinfoArchive(
         )
       )
   }
+
   return { claimed: claimed.length, failed, missing: missingRecords.length, processed }
 }

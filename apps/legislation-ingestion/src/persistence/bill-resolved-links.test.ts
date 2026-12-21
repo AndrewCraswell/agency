@@ -30,6 +30,7 @@ describe("persisted vote identity", () => {
 })
 
 const billId = "bill:ak:34:hb:1"
+
 const previous = {
   id: "sponsor:prior",
   billId,
@@ -61,6 +62,7 @@ describe("resolved sponsor preservation", () => {
       personId: undefined,
       createdAt: undefined
     }
+
     const result = preserveResolvedSponsorObservations(billId, [unresolved], [previous])
     expect(result).toHaveLength(2)
     expect(result).toEqual(

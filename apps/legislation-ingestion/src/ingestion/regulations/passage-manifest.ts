@@ -9,11 +9,12 @@ import { regulatoryParserContract } from "@repo/legislation-core/legal-text/pars
 import { legalReaderContract } from "@repo/legislation-core/legal-text/reader-text"
 import invariant from "tiny-invariant"
 import { z } from "zod"
-import { legalPassageShapeContract } from "./passage-shapes.js"
+import { legalPassageLayoutContract } from "./passage-shapes.js"
 import { legalPassageContract } from "./passages.js"
 
 export const legalPassageManifestContract = "legal-passage-manifest-2026-09-17"
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 const editionSchema = z.strictObject({
   id: z.uuid(),
   source_id: z.enum(["ecfr", "govinfo-cfr"]),
@@ -22,7 +23,9 @@ const editionSchema = z.strictObject({
   native_key: z.string().min(1),
   currency_date: z.string().nullable()
 })
+
 const preparationIdentitySchema = z.strictObject({ model: z.string().min(1), tokenizerId: z.string().min(1) })
+
 const resultSchema = z.object({
   key: hashSchema,
   edition: editionSchema,
@@ -31,14 +34,16 @@ const resultSchema = z.object({
   dataHash: hashSchema,
   counters: z.object({ records: z.int().positive() })
 })
+
 const inventorySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: hashSchema,
   preparation: z.array(preparationIdentitySchema).min(1),
   selected: z.array(editionSchema).min(1),
   results: z.array(resultSchema).min(1),
   complete: z.literal(true)
 })
+
 const preparedSchema = z.strictObject({
   model: z.string().min(1),
   tokenizerId: z.string().min(1),
@@ -53,6 +58,7 @@ const preparedSchema = z.strictObject({
   maximumInputCharacters: z.int().nonnegative(),
   continuations: z.int().nonnegative()
 })
+
 const blockedSchema = z.strictObject({
   model: z.string().min(1),
   tokenizerId: z.string().min(1),
@@ -60,6 +66,7 @@ const blockedSchema = z.strictObject({
   status: z.literal("blocked"),
   reason: z.string().regex(/^[a-z_]+$/)
 })
+
 const recordSchema = z.object({
   ordinal: z.int().nonnegative(),
   versionId: z.uuid(),
@@ -81,6 +88,7 @@ export const legalPassageManifestEntrySchema = z.strictObject({
   inputManifestHash: hashSchema,
   passageCount: z.int().nonnegative()
 })
+
 type ManifestEntry = z.infer<typeof legalPassageManifestEntrySchema>
 
 export const legalPassagePartitionManifestSchema = z.strictObject({
@@ -148,7 +156,11 @@ function entryLine(entry: ManifestEntry) {
 
 async function fileHash(path: string) {
   const hash = createHash("sha256")
-  for await (const bytes of createReadStream(path)) hash.update(bytes)
+
+  for await (const bytes of createReadStream(path)) {
+    hash.update(bytes)
+  }
+
   return hash.digest("hex")
 }
 
@@ -157,7 +169,10 @@ async function writeOrVerify(path: string, contents: string) {
     const current = await readFile(path, "utf8")
     invariant(current === contents, "legal_passage_manifest_replay_mismatch")
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+      throw error
+    }
+
     await writeFile(path, contents, { flag: "wx" })
   }
 }
@@ -198,6 +213,7 @@ export async function freezeLegalPassageManifests(input: {
     let eligible = 0
     let empty = 0
     let expectedOrdinal = 0
+
     try {
       for await (const line of createInterface({
         input: createReadStream(join(qualificationDirectory, result.key, "records.ndjson")),
@@ -211,6 +227,7 @@ export async function freezeLegalPassageManifests(input: {
         invariant(prepared, "legal_passage_manifest_record_model_missing")
         invariant(prepared.tokenizerId === identity.tokenizerId, "legal_passage_manifest_tokenizer_mismatch")
         invariant(prepared.status === "prepared", "legal_passage_manifest_blocked_input")
+
         const manifestEntry: ManifestEntry = {
           ordinal: record.ordinal,
           versionId: record.versionId,
@@ -223,14 +240,20 @@ export async function freezeLegalPassageManifests(input: {
           inputManifestHash: prepared.manifestHash,
           passageCount: prepared.passages
         }
+
         const output = entryLine(manifestEntry)
         entriesHash.update(output)
-        if (!stream.write(output)) await new Promise<void>((resolve) => stream.once("drain", resolve))
+
+        if (!stream.write(output)) {
+          await new Promise<void>((resolve) => stream.once("drain", resolve))
+        }
+
         versions++
         passages += prepared.passages
         eligible += Number(prepared.eligibility === "eligible")
         empty += Number(prepared.eligibility === "empty_text")
       }
+
       stream.end()
       await finished(stream)
       invariant(versions === result.counters.records, "legal_passage_manifest_record_count_mismatch")
@@ -239,15 +262,21 @@ export async function freezeLegalPassageManifests(input: {
         "legal_passage_manifest_qualification_data_mismatch"
       )
       const hash = entriesHash.digest("hex")
+
       try {
         const existingHash = await fileHash(entriesPath)
         invariant(existingHash === hash, "legal_passage_manifest_replay_mismatch")
         await rm(pendingPath)
       } catch (error) {
-        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+          throw error
+        }
+
         await rename(pendingPath, entriesPath)
       }
+
       const relativeEntriesPath = `${basename(dirname(partitionDirectory))}/${basename(partitionDirectory)}/entries.ndjson`
+
       const manifest = {
         contract: legalPassageManifestContract,
         contracts: {
@@ -281,6 +310,7 @@ export async function freezeLegalPassageManifests(input: {
           eligibility: { eligible, emptyText: empty }
         }
       }
+
       const manifestContents = `${JSON.stringify(manifest, null, 2)}\n`
       const manifestPath = join(partitionDirectory, "manifest.json")
       await writeOrVerify(manifestPath, manifestContents)
@@ -306,6 +336,7 @@ export async function freezeLegalPassageManifests(input: {
     new Set(partitions.map(({ ownerId }) => ownerId)).size === partitions.length,
     "legal_passage_manifest_duplicate_owner"
   )
+
   const catalog = {
     contract: legalPassageManifestContract,
     qualificationInventoryHash: await fileHash(input.inventoryPath),
@@ -318,7 +349,9 @@ export async function freezeLegalPassageManifests(input: {
     })),
     totals: { partitions: partitions.length, versions: totalVersions, passages: totalPassages }
   }
+
   const catalogContents = `${JSON.stringify(catalog, null, 2)}\n`
   await writeOrVerify(join(input.outputDirectory, "catalog.json"), catalogContents)
+
   return { ...catalog, catalogHash: digest(catalogContents) }
 }

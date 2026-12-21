@@ -18,14 +18,18 @@ afterEach(async () => {
   await Promise.all([...servers].map(async (server) => close(server)))
   servers.clear()
 })
+
 function jsonResponse(body: unknown, status: number, correlationId?: string): Response {
   const headers = new Headers({ "content-type": "application/json" })
+
   if (correlationId !== undefined) {
     headers.set("x-correlation-id", correlationId)
   }
+
   if (status === 401) {
     headers.set("www-authenticate", 'Bearer realm="legislation", error="invalid_token"')
   }
+
   return new Response(JSON.stringify(body), { headers, status })
 }
 
@@ -94,6 +98,7 @@ function voteDetail(id = "vote:fixture"): Record<string, unknown> {
 
 function votePosition(voteId: string): Record<string, unknown> {
   const personId = "person:fixture"
+
   return {
     ...canonical("position:fixture"),
     canonicalUrl: `https://legislation.example.test/api/votes/${encodeURIComponent(voteId)}#position%3Afixture`,
@@ -309,6 +314,7 @@ function ownsFixture(
 
 function fakeFetch() {
   const calls: Array<{ authorization: string | null; method: string; path: string; search: string }> = []
+
   const fetchImpl = async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input)
     const headers = new Headers(init?.headers)
@@ -319,12 +325,15 @@ function fakeFetch() {
       path: url.pathname,
       search: url.search
     })
+
     if (url.pathname === "/health") {
       return jsonResponse({ status: "ok" }, 200, correlationId)
     }
+
     if (url.pathname === "/ready") {
       return jsonResponse({ status: "ready" }, 200, correlationId)
     }
+
     if (url.pathname === "/api/__smoke_unknown__") {
       return jsonResponse(
         { error: { category: "not_found", correlationId, message: "not found", retryable: false } },
@@ -332,6 +341,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/bills" && init?.method === "POST") {
       return jsonResponse(
         { error: { category: "not_found", correlationId, message: "not found", retryable: false } },
@@ -339,6 +349,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/bills" && headers.get("authorization") === null) {
       return jsonResponse(
         { error: { category: "unauthorized", correlationId, message: "Unauthorized", retryable: false } },
@@ -346,6 +357,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (
       url.pathname === "/api/jurisdictions/jurisdiction%3Afixture/bills" ||
       url.pathname === "/api/sessions/session%3Afixture/bills" ||
@@ -361,6 +373,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (
       url.pathname === "/api/jurisdictions" ||
       url.pathname === "/api/amendments" ||
@@ -375,6 +388,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/votes" && init?.method !== "POST") {
       return jsonResponse(
         {
@@ -386,6 +400,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/votes/vote%3Afixture") {
       return jsonResponse(
         {
@@ -397,9 +412,11 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/votes/batch" && init?.method === "POST") {
       const parsed = typeof init.body === "string" ? JSON.parse(init.body) : undefined
       const ids = isRecord(parsed) && Array.isArray(parsed.ids) ? parsed.ids : []
+
       return jsonResponse(
         {
           data: ids.map((id) => ({ data: voteDetail(String(id)), id, status: "ok" })),
@@ -410,6 +427,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/changes" && init?.method !== "POST") {
       return jsonResponse(
         {
@@ -421,6 +439,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/changes/change%3Afixture") {
       return jsonResponse(
         {
@@ -432,6 +451,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/subscriptions" || url.pathname === "/api/webhooks") {
       return jsonResponse(
         {
@@ -443,6 +463,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (
       init?.method === "POST" &&
       url.pathname === "/api/search/bills" &&
@@ -462,6 +483,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (init?.method === "POST" && url.pathname.startsWith("/api/search/")) {
       return jsonResponse(
         {
@@ -482,6 +504,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname.endsWith("/documents")) {
       return jsonResponse(
         {
@@ -493,6 +516,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname.includes("/sections/")) {
       return jsonResponse(
         {
@@ -504,6 +528,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/bills" || url.pathname.endsWith("/sessions") || url.pathname.endsWith("/bills")) {
       return jsonResponse(
         {
@@ -515,6 +540,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (init?.method === "POST" && url.pathname.endsWith("/batch")) {
       return jsonResponse(
         {
@@ -526,6 +552,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (init?.method === "POST" && url.pathname === "/api/document-diffs") {
       return jsonResponse(
         {
@@ -537,6 +564,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (
       url.pathname === "/api/people" ||
       url.pathname === "/api/organizations" ||
@@ -554,6 +582,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (url.pathname === "/api/supporting-materials") {
       return jsonResponse(
         {
@@ -581,6 +610,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     if (
       url.pathname.includes("/timeline") ||
       url.pathname.includes("/related") ||
@@ -600,6 +630,7 @@ function fakeFetch() {
         correlationId
       )
     }
+
     return jsonResponse(
       {
         data: canonical("resource:fixture"),
@@ -610,6 +641,7 @@ function fakeFetch() {
       correlationId
     )
   }
+
   return { calls, fetchImpl }
 }
 
@@ -621,10 +653,13 @@ function mutateJson(
   return async (input, init) => {
     const url = new URL(input)
     const response = await fetchImpl(input, init)
+
     if (url.pathname !== path) {
       return response
     }
+
     const body = await response.json()
+
     return new Response(JSON.stringify(mutate(body)), {
       headers: response.headers,
       status: response.status
@@ -643,6 +678,7 @@ describe("local API smoke harness", () => {
 
   it("runs only universal checks and exact canonical scoped bill pages in the scoped-bills profile", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -679,6 +715,7 @@ describe("local API smoke harness", () => {
 
   it("blocks the scoped-bills profile without both required fixture IDs while retaining universal checks", async () => {
     const { fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -695,6 +732,7 @@ describe("local API smoke harness", () => {
 
   it("runs only universal, vote, and change checks in the authenticated vote-change profile", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -736,6 +774,7 @@ describe("local API smoke harness", () => {
 
   it("blocks the vote-change profile without both fixture IDs while retaining universal checks", async () => {
     const { fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -785,15 +824,18 @@ describe("local API smoke harness", () => {
 
   it("rejects a scoped bill page whose canonical URL does not match the configured public base URL", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/api/sessions/session%3Afixture/bills", (body) => {
       if (!isRecord(body) || !Array.isArray(body.data) || !isRecord(body.data[0])) {
         return body
       }
+
       return {
         ...body,
         data: [{ ...body.data[0], canonicalUrl: "https://untrusted.example/api/bills/bill%3Afixture" }]
       }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -808,12 +850,15 @@ describe("local API smoke harness", () => {
 
   it("rejects rollover dates in scoped bill pages", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/api/jurisdictions/jurisdiction%3Afixture/bills", (body) => {
       if (!isRecord(body) || !Array.isArray(body.data) || !isRecord(body.data[0])) {
         return body
       }
+
       return { ...body, data: [{ ...body.data[0], introducedDate: "2026-02-30" }] }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -864,6 +909,7 @@ describe("local API smoke harness", () => {
 
   it("blocks protected checks when authenticated mode has no explicit token", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl,
@@ -882,6 +928,7 @@ describe("local API smoke harness", () => {
 
   it("uses the explicit bearer token and validates envelopes and correlation IDs", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl,
@@ -889,6 +936,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token: "do-not-log-this-token"
     })
+
     expect(report.status).toBe("passed")
     expect(report.failed).toHaveLength(0)
     expect(report.skipped.some((check) => check.id === "list-votes")).toBe(true)
@@ -898,6 +946,7 @@ describe("local API smoke harness", () => {
 
   it("requires a configured vote fixture to prove a nonempty canonical vote collection, detail, and batch", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl,
@@ -921,13 +970,17 @@ describe("local API smoke harness", () => {
 
   it("rejects a vote batch whose nested detail does not match the item identity", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformedBatch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const response = await fetchImpl(input, init)
+
       if (new URL(input).pathname !== "/api/votes/batch") {
         return response
       }
+
       const body = (await response.json()) as Record<string, unknown>
       const data = Array.isArray(body.data) ? body.data : []
+
       return new Response(
         JSON.stringify({ ...body, data: data.map((item) => ({ ...item, data: voteDetail("vote:wrong") })) }),
         { headers: response.headers, status: response.status }
@@ -948,12 +1001,16 @@ describe("local API smoke harness", () => {
 
   it("rejects a vote detail position with an incomplete person summary", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformedDetail = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const response = await fetchImpl(input, init)
+
       if (new URL(input).pathname !== "/api/votes/vote%3Afixture") {
         return response
       }
+
       const body = (await response.json()) as Record<string, unknown>
+
       return new Response(
         JSON.stringify({
           ...body,
@@ -994,12 +1051,16 @@ describe("local API smoke harness", () => {
 
   it("rejects a vote detail position that is bound to another vote", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformedDetail = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const response = await fetchImpl(input, init)
+
       if (new URL(input).pathname !== "/api/votes/vote%3Afixture") {
         return response
       }
+
       const body = (await response.json()) as Record<string, unknown>
+
       return new Response(
         JSON.stringify({ ...body, data: { ...voteDetail(), positions: [votePosition("vote:other")] } }),
         { headers: response.headers, status: response.status }
@@ -1019,6 +1080,7 @@ describe("local API smoke harness", () => {
 
   it("requires a configured change fixture to prove a nonempty canonical change collection and detail", async () => {
     const { calls, fetchImpl } = fakeFetch()
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl,
@@ -1040,20 +1102,26 @@ describe("local API smoke harness", () => {
   it("fails an abort-aware request at the configured timeout", async () => {
     const { fetchImpl } = fakeFetch()
     let observedAbort = false
+
     const hangingFetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       if (new URL(input).pathname !== "/health") {
         return await fetchImpl(input, init)
       }
+
       return await new Promise<Response>((_resolve, reject) => {
         const signal = init?.signal
+
         if (signal === undefined || signal === null) {
           reject(new Error("Expected a request signal"))
+
           return
         }
+
         const onAbort = () => {
           observedAbort = true
           reject(signal.reason)
         }
+
         if (signal.aborted) {
           onAbort()
         } else {
@@ -1061,6 +1129,7 @@ describe("local API smoke harness", () => {
         }
       })
     }
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: hangingFetch,
@@ -1090,6 +1159,7 @@ describe("local API smoke harness", () => {
     const event = subscriptionEventRead()
     const delivery = deliveryRead()
     const webhook = webhookRead()
+
     const documentReadApi: DocumentReadApi = {
       assertBillExists: async () => undefined,
       getDocumentDetail: async (id) => ({ ...documentRead(id), sectionCount: 1, textCharacterCount: 12 }),
@@ -1097,6 +1167,7 @@ describe("local API smoke harness", () => {
       listBillDocuments: async () => ({ items: [documentRead()], truncated: false }),
       listDocumentSections: async (input) => ({ items: [documentSectionRead(input.documentId)], truncated: false })
     }
+
     const subscriptionRepository: SubscriptionRepository = {
       cancelSubscription: async () => {
         throw new Error("Subscription mutations are not composed by this smoke fixture")
@@ -1123,6 +1194,7 @@ describe("local API smoke harness", () => {
         throw new Error("Subscription mutations are not composed by this smoke fixture")
       }
     }
+
     const webhookReadRepository: WebhookReadRepository = {
       getWebhook: async ({ id, owner }) =>
         id === webhook.id && ownsFixture(owner, webhook.owner) ? webhook : undefined,
@@ -1131,6 +1203,7 @@ describe("local API smoke harness", () => {
         truncated: false
       })
     }
+
     const service: CoreReadQueryApi & CivicSearchApi & AmendmentSearchApi & PassageSearchApi = {
       browseBills: async () => ({ items: [billSummaryRead("bill:fixture")], truncated: false, warnings: [] }),
       getDocumentSection: async () => ({
@@ -1184,19 +1257,23 @@ describe("local API smoke harness", () => {
         warnings: []
       })
     }
+
     const apiHandler = createLegislationApiHandler(service, {
       apiBaseUrl: "https://api.example.test",
       documentReadApi,
       subscriptionRepository,
       webhookReadRepository
     })
+
     const server = createLegislationServer({
       apiHandler,
       apiAuthenticate: async (authorizationHeader) => {
         const value = Array.isArray(authorizationHeader) ? authorizationHeader[0] : authorizationHeader
+
         if (value !== "Bearer smoke-token") {
           throw new AuthenticationError("invalid")
         }
+
         return { organizationId: "organization:smoke", userId: "smoke-user" }
       },
       isReady: () => true,
@@ -1207,16 +1284,20 @@ describe("local API smoke harness", () => {
         warn: () => undefined
       }
     })
+
     servers.add(server)
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
-    if (address === null || typeof address === "string") {
+
+    if (!(address instanceof Object)) {
       throw new Error("Expected a TCP server address")
     }
+
     const unauthorized = await Promise.all([
       fetch(`http://127.0.0.1:${address.port}/api/subscriptions`),
       fetch(`http://127.0.0.1:${address.port}/api/webhooks`)
     ])
+
     expect(unauthorized.map((response) => response.status)).toEqual([401, 401])
 
     const universalSearch = await fetch(`http://127.0.0.1:${address.port}/api/search/all`, {
@@ -1224,11 +1305,14 @@ describe("local API smoke harness", () => {
       headers: { authorization: "Bearer smoke-token", "content-type": "application/json" },
       method: "POST"
     })
+
     expect(universalSearch.status).toBe(200)
     const universalSearchBody: unknown = await universalSearch.json()
+
     if (!isRecord(universalSearchBody) || !isRecord(universalSearchBody.meta)) {
       throw new Error("Expected a universal search response")
     }
+
     expect(universalSearchBody.meta.groups).toEqual([{ nextCursor: null, recordType: "bill", returned: 0 }])
 
     const report = await runApiSmoke({
@@ -1245,6 +1329,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token: "smoke-token"
     })
+
     expect(JSON.stringify(report.failed)).toBe("[]")
     expect(report.blocked).toEqual([])
     expect(report.skipped.map((check) => check.id)).toEqual(
@@ -1274,6 +1359,7 @@ describe("local API smoke harness", () => {
     const inProgressIds = new Set(
       SMOKE_MANIFEST.filter((entry) => entry.lifecycle === "in-progress").map((entry) => entry.id)
     )
+
     expect(report.passed.filter((check) => inProgressIds.has(check.id))).toHaveLength(0)
     expect(
       report.skipped
@@ -1293,21 +1379,26 @@ describe("local API smoke harness", () => {
     const revisionEtagMismatch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const response = await fetch(input, init)
       const pathname = new URL(input).pathname
+
       if (pathname !== "/api/subscriptions/subscription%3Afixture" && pathname !== "/api/webhooks/webhook%3Afixture") {
         return response
       }
+
       const headers = new Headers(response.headers)
+
       if (pathname.startsWith("/api/subscriptions/")) {
         headers.set("etag", "wrong-revision")
       } else {
         headers.delete("etag")
       }
+
       return new Response(await response.arrayBuffer(), {
         headers,
         status: response.status,
         statusText: response.statusText
       })
     }
+
     const etagReport = await runApiSmoke({
       baseUrl: `http://127.0.0.1:${address.port}`,
       fetchImpl: revisionEtagMismatch,
@@ -1318,6 +1409,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token: "smoke-token"
     })
+
     expect(etagReport.failed.map((check) => check.id)).toEqual(
       expect.arrayContaining(["get-subscription", "get-webhook"])
     )
@@ -1329,6 +1421,7 @@ describe("local API smoke harness", () => {
         if (!isRecord(body) || !isRecord(body.data)) {
           return body
         }
+
         return {
           ...body,
           data: {
@@ -1339,6 +1432,7 @@ describe("local API smoke harness", () => {
         }
       }
     )
+
     const identityReport = await runApiSmoke({
       baseUrl: `http://127.0.0.1:${address.port}`,
       fetchImpl: mismatchedDocumentIdentity,
@@ -1346,20 +1440,24 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token: "smoke-token"
     })
+
     expect(identityReport.failed.map((check) => check.id)).toContain("get-document")
   })
 
   it("rejects malformed error correlation and category responses", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/api/__smoke_unknown__", (body) => {
       if (typeof body !== "object" || body === null || !("error" in body)) {
         return body
       }
+
       return {
         ...body,
         error: { ...(body.error as Record<string, unknown>), category: "internal", correlationId: "wrong" }
       }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: malformed,
@@ -1372,12 +1470,15 @@ describe("local API smoke harness", () => {
 
   it("rejects a 413 response that does not use the canonical payload-too-large category", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/api/search/bills", (body) => {
       if (!isRecord(body) || !isRecord(body.error)) {
         return body
       }
+
       return { ...body, error: { ...body.error, category: "internal" } }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: malformed,
@@ -1390,18 +1491,23 @@ describe("local API smoke harness", () => {
 
   it("redacts bearer tokens echoed by a failing endpoint", async () => {
     const secret = "smoke-secret-must-not-appear"
+
     const leakingFetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
+
       if (url.pathname !== "/api/__smoke_unknown__") {
         return await fakeFetch().fetchImpl(input, init)
       }
+
       const correlationId = new Headers(init?.headers).get("x-correlation-id") ?? "missing-correlation"
+
       return jsonResponse(
         { error: { category: "internal", correlationId, message: `echoed ${secret}`, retryable: false } },
         500,
         correlationId
       )
     }
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: leakingFetch,
@@ -1413,12 +1519,15 @@ describe("local API smoke harness", () => {
 
   it("rejects an invalid health status", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/health", (body) => {
       if (typeof body !== "object" || body === null) {
         return body
       }
+
       return { ...body, status: "degraded" }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: malformed
@@ -1429,12 +1538,15 @@ describe("local API smoke harness", () => {
 
   it("rejects an invalid readiness status", async () => {
     const { fetchImpl } = fakeFetch()
+
     const malformed = mutateJson(fetchImpl, "/ready", (body) => {
       if (typeof body !== "object" || body === null) {
         return body
       }
+
       return { ...body, status: "unavailable" }
     })
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: malformed
@@ -1445,12 +1557,16 @@ describe("local API smoke harness", () => {
 
   it("rejects a vote collection item that omits the documented vote fields", async () => {
     const { fetchImpl } = fakeFetch()
+
     const reachable = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
+
       if (url.pathname !== "/api/votes") {
         return await fetchImpl(input, init)
       }
+
       const correlationId = new Headers(init?.headers).get("x-correlation-id") ?? "missing-correlation"
+
       return jsonResponse(
         {
           data: [canonical("vote:fixture")],
@@ -1461,6 +1577,7 @@ describe("local API smoke harness", () => {
         correlationId
       )
     }
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1475,12 +1592,16 @@ describe("local API smoke harness", () => {
 
   it("fails a no-fixture collection probe when canonical provenance is incomplete", async () => {
     const { fetchImpl } = fakeFetch()
+
     const incomplete = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
+
       if (url.pathname !== "/api/organizations") {
         return await fetchImpl(input, init)
       }
+
       const correlationId = new Headers(init?.headers).get("x-correlation-id") ?? "missing-correlation"
+
       return jsonResponse(
         {
           error: {
@@ -1494,6 +1615,7 @@ describe("local API smoke harness", () => {
         correlationId
       )
     }
+
     const report = await runApiSmoke({
       baseUrl: "http://localhost:3199",
       fetchImpl: incomplete,
@@ -1517,6 +1639,7 @@ describe("local API smoke harness", () => {
     let malformedPatch = false
     let revision = "revision:create"
     let status: "active" | "cancelled" = "active"
+
     const subscription = () => ({
       cancelledAt: status === "cancelled" ? "2026-08-26T00:00:00.000Z" : null,
       canonicalUrl: `https://legislation.example.test/api/subscriptions/${encodeURIComponent(id)}`,
@@ -1533,6 +1656,7 @@ describe("local API smoke harness", () => {
       timezone: "Etc/UTC",
       updatedAt: "2026-08-26T00:00:00.000Z"
     })
+
     const response = (
       body: unknown,
       statusCode: number,
@@ -1543,13 +1667,15 @@ describe("local API smoke harness", () => {
         headers: { "content-type": "application/json", "x-correlation-id": correlationId, ...headers },
         status: statusCode
       })
+
     const resource = (value: unknown, path: string, correlationId: string, statusCode = 200, location = path) =>
       response(
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
         correlationId,
-        { etag: revision, ...(statusCode === 201 ? { location } : {}) }
+        { etag: revision, ...(statusCode === 201 && { location }) }
       )
+
     const page = (values: readonly unknown[], path: string, correlationId: string) =>
       response(
         {
@@ -1560,15 +1686,18 @@ describe("local API smoke harness", () => {
         200,
         correlationId
       )
+
     const fetchImpl = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
       const headers = new Headers(init?.headers)
       const correlationId = headers.get("x-correlation-id") ?? "missing-correlation"
       expect(headers.get("authorization")).toBe(`Bearer ${token}`)
       const key = headers.get("idempotency-key")
+
       if (key !== null) {
         keys.push(key)
       }
+
       if (url.pathname === "/api/subscriptions" && init?.method === "GET") {
         return page(
           url.searchParams.has("targetType") ? [subscription()] : [],
@@ -1576,9 +1705,11 @@ describe("local API smoke harness", () => {
           correlationId
         )
       }
+
       if (url.pathname === "/api/subscriptions" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as { name: string }
         createdName = body.name
+
         return resource(
           subscription(),
           "/api/subscriptions",
@@ -1587,20 +1718,26 @@ describe("local API smoke harness", () => {
           malformedCreateLocation ? "/api/subscriptions/unexpected" : `/api/subscriptions/${encodeURIComponent(id)}`
         )
       }
+
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}` && init?.method === "GET") {
         return resource(subscription(), url.pathname, correlationId)
       }
+
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}` && init?.method === "PATCH") {
         if (headers.get("if-match") === "revision:create") {
           const body = JSON.parse(String(init.body)) as { name?: unknown }
+
           if (typeof body.name === "string" && body.name.endsWith("updated")) {
             if (malformedPatch) {
               return resource(subscription(), url.pathname, correlationId)
             }
+
             revision = "revision:updated"
             createdName = body.name
+
             return resource(subscription(), url.pathname, correlationId)
           }
+
           return response(
             {
               error: {
@@ -1614,23 +1751,29 @@ describe("local API smoke harness", () => {
             correlationId
           )
         }
+
         throw new Error("Unexpected subscription revision")
       }
+
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}/events`) {
         return page([], `${url.pathname}${url.search}`, correlationId)
       }
+
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}/deliveries`) {
         return page([], `${url.pathname}${url.search}`, correlationId)
       }
+
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}` && init?.method === "DELETE") {
         status = "cancelled"
         revision = "revision:cancelled"
+
         return resource(
           { cancelledAt: "2026-08-26T00:00:00.000Z", finalRevision: revision, id },
           url.pathname,
           correlationId
         )
       }
+
       throw new Error(`Unexpected lifecycle request ${init?.method ?? "GET"} ${url.pathname}`)
     }
 
@@ -1661,6 +1804,7 @@ describe("local API smoke harness", () => {
     expect(keys).toHaveLength(6)
     expect(new Set(keys)).toHaveLength(4)
     expect(JSON.stringify(report)).not.toContain(token)
+
     for (const key of keys) {
       expect(JSON.stringify(report)).not.toContain(key)
     }
@@ -1670,6 +1814,7 @@ describe("local API smoke harness", () => {
     malformedPatch = true
     revision = "revision:create"
     status = "active"
+
     const failedReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1693,6 +1838,7 @@ describe("local API smoke harness", () => {
     malformedPatch = false
     revision = "revision:create"
     status = "active"
+
     const malformedCreateReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1728,6 +1874,7 @@ describe("local API smoke harness", () => {
     let name = ""
     let revision = "revision:create"
     let status: "pending-verification" | "cancelled" = "pending-verification"
+
     const webhook = () => ({
       activeKeyIds: [revision === "revision:rotated" || revision === "revision:cancelled" ? rotatedKeyId : createKeyId],
       cancelledAt: status === "cancelled" ? "2026-08-26T00:00:00.000Z" : null,
@@ -1746,6 +1893,7 @@ describe("local API smoke harness", () => {
       updatedAt: "2026-08-26T00:00:00.000Z",
       url: "https://legislation.example.test/health"
     })
+
     const response = (
       body: unknown,
       statusCode: number,
@@ -1756,13 +1904,15 @@ describe("local API smoke harness", () => {
         headers: { "content-type": "application/json", "x-correlation-id": correlationId, ...headers },
         status: statusCode
       })
+
     const resource = (value: unknown, path: string, correlationId: string, statusCode = 200, location = path) =>
       response(
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
         correlationId,
-        { etag: revision, ...(statusCode === 201 ? { location } : {}) }
+        { etag: revision, ...(statusCode === 201 && { location }) }
       )
+
     const page = (values: readonly unknown[], path: string, correlationId: string) =>
       response(
         {
@@ -1773,31 +1923,42 @@ describe("local API smoke harness", () => {
         200,
         correlationId
       )
+
     const fetchImpl = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input)
       const headers = new Headers(init?.headers)
       const correlationId = headers.get("x-correlation-id") ?? "missing-correlation"
+
       if (headers.get("authorization") !== `Bearer ${token}`) {
         requestErrors.push("missing bearer authorization")
       }
+
       const idempotencyKey = headers.get("idempotency-key")
+
       if (idempotencyKey !== null) {
         idempotencyKeys.push(idempotencyKey)
       }
+
       const detailPath = `/api/webhooks/${encodeURIComponent(id)}`
+
       if (url.pathname === "/api/webhooks" && init?.method === "GET") {
         return page(url.searchParams.has("status") ? [webhook()] : [], `${url.pathname}${url.search}`, correlationId)
       }
+
       if (url.pathname === "/api/webhooks" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as { name: string; url: string }
+
         if (body.url !== "https://legislation.example.test/health") {
           requestErrors.push("create did not use canonical health target")
         }
+
         name = body.name
+
         if (ambiguousCreateFailure && !createResponseDropped) {
           createResponseDropped = true
           throw new Error("response was lost after creation")
         }
+
         return resource(
           { keyId: createKeyId, secret: malformedCreateSecret ? "invalid" : createSecret, webhook: webhook() },
           "/api/webhooks",
@@ -1806,6 +1967,7 @@ describe("local API smoke harness", () => {
           detailPath
         )
       }
+
       if (url.pathname === detailPath && init?.method === "GET") {
         if (mismatchedCleanupIdentity) {
           return resource(
@@ -1818,10 +1980,13 @@ describe("local API smoke harness", () => {
             correlationId
           )
         }
+
         return resource(webhook(), detailPath, correlationId)
       }
+
       if (url.pathname === detailPath && init?.method === "PATCH") {
         const body = JSON.parse(String(init.body)) as { name?: string; status?: string }
+
         if (body.status === "paused") {
           return response(
             { error: { category: "precondition_failed", correlationId, message: "stale revision", retryable: false } },
@@ -1829,40 +1994,52 @@ describe("local API smoke harness", () => {
             correlationId
           )
         }
+
         if (headers.get("if-match") !== "revision:create") {
           requestErrors.push("patch did not use create revision")
         }
+
         name = body.name ?? name
         revision = "revision:patched"
+
         return resource(webhook(), detailPath, correlationId)
       }
+
       if (url.pathname === `${detailPath}/rotate-secret` && init?.method === "POST") {
         if (headers.get("if-match") !== "revision:patched") {
           requestErrors.push("rotate did not use patched revision")
         }
+
         if (JSON.stringify(JSON.parse(String(init.body))) !== JSON.stringify({ overlapSeconds: 0 })) {
           requestErrors.push("rotate did not use zero overlap")
         }
+
         revision = "revision:rotated"
+
         return resource(
           { keyId: rotatedKeyId, secret: rotatedSecret, webhook: webhook() },
           `${detailPath}/rotate-secret`,
           correlationId
         )
       }
+
       if (url.pathname === detailPath && init?.method === "DELETE") {
         deleteRequests += 1
+
         if (!["revision:rotated", "revision:cancelled", "revision:create"].includes(headers.get("if-match") ?? "")) {
           requestErrors.push("delete did not use an available revision")
         }
+
         status = "cancelled"
         revision = "revision:cancelled"
+
         return resource(
           { cancelledAt: "2026-08-26T00:00:00.000Z", finalRevision: revision, id },
           detailPath,
           correlationId
         )
       }
+
       throw new Error(`Unexpected webhook lifecycle request ${init?.method ?? "GET"} ${url.pathname}`)
     }
 
@@ -1895,6 +2072,7 @@ describe("local API smoke harness", () => {
     ])
     expect(status).toBe("cancelled")
     const serialized = JSON.stringify(report)
+
     for (const value of [token, id, createSecret, rotatedSecret, createKeyId, rotatedKeyId, ...idempotencyKeys]) {
       expect(serialized).not.toContain(value)
     }
@@ -1902,15 +2080,20 @@ describe("local API smoke harness", () => {
     name = ""
     revision = "revision:create"
     status = "pending-verification"
+
     const malformedCreateLocation = async (input: string | URL, init?: RequestInit): Promise<Response> => {
       const original = await fetchImpl(input, init)
+
       if (new URL(input).pathname !== "/api/webhooks" || init?.method !== "POST") {
         return original
       }
+
       const headers = new Headers(original.headers)
       headers.set("location", "/api/webhooks/unexpected")
+
       return new Response(await original.arrayBuffer(), { headers, status: original.status })
     }
+
     const malformedCreateReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1919,6 +2102,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token
     })
+
     expect(malformedCreateReport.failed.map((check) => check.id)).toContain("webhook-lifecycle-create")
     expect(malformedCreateReport.passed.map((check) => check.id)).toEqual(
       expect.arrayContaining(["webhook-lifecycle-cleanup-read", "webhook-lifecycle-cleanup"])
@@ -1929,6 +2113,7 @@ describe("local API smoke harness", () => {
     revision = "revision:create"
     status = "pending-verification"
     malformedCreateSecret = true
+
     const malformedSecretReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1937,6 +2122,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token
     })
+
     expect(malformedSecretReport.failed.map((check) => check.id)).toContain("webhook-lifecycle-create")
     expect(malformedSecretReport.passed.map((check) => check.id)).toEqual(
       expect.arrayContaining(["webhook-lifecycle-cleanup-read", "webhook-lifecycle-cleanup"])
@@ -1949,6 +2135,7 @@ describe("local API smoke harness", () => {
     status = "pending-verification"
     ambiguousCreateFailure = true
     createResponseDropped = false
+
     const ambiguousCreateReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1957,6 +2144,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token
     })
+
     expect(ambiguousCreateReport.failed.map((check) => check.id)).toContain("webhook-lifecycle-create")
     expect(ambiguousCreateReport.passed.map((check) => check.id)).toEqual(
       expect.arrayContaining([
@@ -1974,6 +2162,7 @@ describe("local API smoke harness", () => {
     malformedCreateSecret = true
     mismatchedCleanupIdentity = true
     deleteRequests = 0
+
     const mismatchedCleanupReport = await runApiSmoke({
       baseUrl: "https://legislation.example.test",
       canonicalApiBaseUrl: "https://legislation.example.test",
@@ -1982,6 +2171,7 @@ describe("local API smoke harness", () => {
       requireAuth: true,
       token
     })
+
     expect(mismatchedCleanupReport.blocked.map((check) => check.id)).toContain("webhook-lifecycle-cleanup")
     expect(deleteRequests).toBe(0)
     expect(status).toBe("pending-verification")

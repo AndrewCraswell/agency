@@ -9,6 +9,7 @@ const observation = {
   artifactHash: digest("same publisher bytes"),
   printedRevisionDates: ["2023-01-01"]
 }
+
 describe("annual CFR publisher date evidence", () => {
   it("detects reused bytes without promoting package years into currency", () => {
     const report = assessAnnualCfrDates(
@@ -19,6 +20,7 @@ describe("annual CFR publisher date evidence", () => {
         packageYear: year
       }))
     )
+
     expect(report.consistentUnits).toBe(1)
     expect(report.dateReviewRequired).toBe(true)
     expect(report.units.map((unit) => unit.status)).toEqual([

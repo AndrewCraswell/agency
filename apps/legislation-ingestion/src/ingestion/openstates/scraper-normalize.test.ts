@@ -44,6 +44,7 @@ function fixture() {
     ]
   }
 }
+
 describe("NC raw scraper mapping", () => {
   it("records the voting chamber from the official transcript rather than the bill chamber", () => {
     const input = fixture()
@@ -56,6 +57,7 @@ describe("NC raw scraper mapping", () => {
   it("accepts corrected clocks only from checksum-verified approved build archives", async () => {
     const input = fixture()
     const objects = new Map<string, Uint8Array>()
+
     const store = {
       async exists(path: string) {
         return objects.has(path)
@@ -64,29 +66,37 @@ describe("NC raw scraper mapping", () => {
         if (objects.has(path)) {
           return false
         }
+
         objects.set(path, bytes)
+
         return true
       },
       async read(path: string) {
         const bytes = objects.get(path)
+
         if (!bytes) {
           throw new Error("Missing fixture")
         }
+
         return bytes
       }
     }
+
     const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex")
     const revision = "d43f853796ceeeb49205f7d144790647764ce105"
     const fingerprint = hash("verified corrected build")
     const rawVote = { ...input.votes[0], start_date: "2026-08-04T18:07:00-04:00" }
+
     const files = [
       { path: "_data/nc/bill_fixture.json", value: input.bills[0] },
       { path: "_data/nc/vote_event_fixture.json", value: rawVote }
     ].map(({ path, value }) => {
       const bytes = Buffer.from(JSON.stringify(value))
       objects.set(path, bytes)
+
       return { path, bytes: bytes.length, sha256: hash(bytes) }
     })
+
     const attempt = {
       work_directory: "/fixture",
       status: "extracted",
@@ -106,13 +116,17 @@ describe("NC raw scraper mapping", () => {
         revision
       }
     }
+
     objects.set("attempt.json", Buffer.from(JSON.stringify(attempt)))
     const { manifestPath } = await archiveScraperAttempt(store, store, "verified-clock")
     const { work_directory: _workDirectory, ...retainedAttempt } = attempt
     const request = { store, manifestPath, approvedBuildInputsSha256: fingerprint, retrievedAt: input.retrievedAt }
+
     const feed = (ids: string[]) =>
       `<rss><channel>${ids.map((id) => `<item><bill>${id}</bill></item>`).join("")}</channel></rss>`
+
     const frozen = await archiveNcBillPlan(store, { H: feed(["H1"]), S: feed(["S1"]) }, "test-cycle")
+
     const dispatchInput = {
       planPath: frozen.path,
       batchId: frozen.plan.batches[1]!.id,
@@ -120,6 +134,7 @@ describe("NC raw scraper mapping", () => {
       issuedAt: input.retrievedAt,
       expiresAt: new Date(input.retrievedAt.getTime() + 30 * 60 * 1000)
     }
+
     const dispatched = await archiveScraperBillDispatch(store, dispatchInput)
     expect(await archiveScraperBillDispatch(store, dispatchInput)).toEqual(dispatched)
     await expect(
@@ -134,9 +149,11 @@ describe("NC raw scraper mapping", () => {
         expiresAt: new Date(input.retrievedAt.getTime() + 31 * 60 * 1000)
       })
     ).rejects.toThrow("window")
+
     for (const now of [new Date(input.retrievedAt.getTime() - 1), dispatchInput.expiresAt]) {
       await expect(readScraperBillDispatch(store, dispatched.path, now)).rejects.toThrow("outside")
     }
+
     const preparation = {
       ...request,
       planPath: frozen.path,
@@ -144,15 +161,18 @@ describe("NC raw scraper mapping", () => {
       dispatchPath: dispatched.path,
       now: input.retrievedAt
     }
+
     const prepared = await prepareArchivedScraperBillBatch(preparation)
     expect(prepared.status).toBe("prepared")
     expect(prepared.canonicalWrites).toBe(false)
     expect(prepared.rows).toHaveLength(1)
     const database = drizzle({ connection: "postgresql://unused", schema })
     const persist = vi.fn<typeof upsertBillAggregates>().mockResolvedValue(new Set())
+
     const promoted = await promoteArchivedScraperBillBatch(database, preparation, persist, async (_database, rows) => [
       ...rows
     ])
+
     expect(promoted.sessionComplete).toBe(false)
     expect(persist).toHaveBeenCalledWith(
       database,
@@ -218,6 +238,7 @@ describe("NC raw scraper mapping", () => {
     await expect(
       normalizeArchivedScraperBills({ ...request, approvedBuildInputsSha256: hash("other") })
     ).rejects.toThrow("not approved")
+
     for (const changes of [
       { build_inputs_sha256: undefined },
       { status: "failed", exit_code: 1, reason: "subprocess_failure" }
@@ -230,6 +251,7 @@ describe("NC raw scraper mapping", () => {
         /not approved|extraction failed: subprocess_failure/
       )
     }
+
     objects.set(manifestPath, Buffer.from(JSON.stringify({ runId: "verified-clock", attempt: retainedAttempt })))
     objects.set(manifestPath.replace("retained.json", "files/_data/nc/vote_event_fixture.json"), Buffer.from("{}"))
     await expect(normalizeArchivedScraperBills(request)).rejects.toThrow("checksum")
@@ -245,12 +267,15 @@ describe("NC raw scraper mapping", () => {
       agenda: [],
       sources: [{ url: "https://www.ncleg.gov/Committees/NoticeDocument/10724/Meeting" }]
     }
+
     const date = new Date("2026-09-14T00:00:00Z")
     const first = normalizeNcScraperEvents([event], date)[0]
+
     const corrected = normalizeNcScraperEvents(
       [{ ...event, _id: "new", start_date: "2026-09-16T11:00:00-04:00" }],
       date
     )[0]
+
     expect(corrected?.event.id).toBe(first?.event.id)
     expect(corrected?.event.upstreamIds).toEqual({ ncNoticeDocument: "10724" })
     expect(corrected?.event.sessionRelationsComplete).toBe(false)
@@ -274,6 +299,7 @@ describe("NC raw scraper mapping", () => {
         { url: "https://www.ncleg.gov/Committees/NoticeDocument/10724/Meeting" }
       ]
     }
+
     const snapshot = normalizeNcScraperEvents([event], new Date("2026-09-14T00:00:00Z"))[0]
     expect(snapshot?.organizationReferences).toEqual([["ncCommittee:HouseStanding:42"]])
     expect(snapshot?.event.organizationRelationsComplete).toBe(true)

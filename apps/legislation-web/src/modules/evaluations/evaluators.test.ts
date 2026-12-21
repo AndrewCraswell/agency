@@ -12,16 +12,22 @@ import { smokeDataset } from "./smoke"
 const { generate } = vi.hoisted(() => ({
   generate: vi.fn<(options: { abortSignal?: AbortSignal }) => Promise<{ output: unknown; totalUsage: unknown }>>()
 }))
+
 vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: generate }))
+
 const directories: string[] = []
+
 afterEach(async () => {
   vi.resetAllMocks()
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })))
 })
+
 const item = smokeDataset.cases[0]
+
 if (!item) {
   throw new Error("Missing smoke case")
 }
+
 const result: CaseResult = {
   caseId: item.id,
   family: item.family,
@@ -52,6 +58,7 @@ const result: CaseResult = {
   costUsd: null,
   humanOutcome: "pending"
 }
+
 const judgeOutput = {
   applicability: "gradable",
   correctness: 4,
@@ -62,6 +69,7 @@ const judgeOutput = {
   rationale: "Appropriate greeting",
   evidenceIds: []
 }
+
 const prompts = { judge: { prompt: "Judge", version: 1 }, critic: { prompt: "Critic", version: 1 } }
 
 describe("checkpointed evaluation", () => {
@@ -78,6 +86,7 @@ describe("checkpointed evaluation", () => {
         isRetryable: false
       })
     )
+
     const options = {
       item,
       result,
@@ -87,6 +96,7 @@ describe("checkpointed evaluation", () => {
       apiKey: "test",
       signal: new AbortController().signal
     }
+
     const first = await evaluateResult({ ...options, budget: createCallBudget(10, 180000) })
     expect(first).toMatchObject({ status: "ungradable", stage: "critic", httpStatus: 402 })
     generate.mockResolvedValueOnce({ output: { issues: [], summary: "No issues" }, totalUsage: {} })
@@ -127,9 +137,11 @@ describe("checkpointed evaluation", () => {
 describe("evaluator evidence input", () => {
   it("replaces only exact duplicate reference JSON and keeps complete evidence", () => {
     const data = { person: { name: "Public source", biography: "Complete evidence ".repeat(100) } }
+
     const events: CaseResult["events"] = [
       { turn: 0, step: 1, type: "result", tool: "get_person", callId: "source-call", value: { data } }
     ]
+
     const reference = `Expected facts: ${JSON.stringify(data)}`
     const built = buildEvaluationInput({ ...item, reference }, { ...result, events })
     expect(built.input.events).toEqual(events)

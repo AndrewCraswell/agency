@@ -24,30 +24,35 @@ function reference(
       fields: [],
       tallies: [],
       sourceUrl: null,
-      ...(kind === "organization"
-        ? { organizationSummary: { classification: "committee", membershipCompleteness: "unknown" as const } }
-        : {})
+      ...(kind === "organization" && {
+        organizationSummary: { classification: "committee", membershipCompleteness: "unknown" as const }
+      })
     }
   }
 }
+
 const person = reference("design:whitfield", "Rep. Dana Whitfield", "Colorado House, District 18, Democrat")
 const senator = reference("design:whitaker", "Sen. Marcus Whitaker", "Colorado Senate, District 7, Republican")
 const committee = reference("design:housing", "House Local Government and Housing", "Colorado House", "organization")
 const mixed = [person, senator, committee]
+
 const sameName = reference(
   "design:whitfield-other",
   person.record.title,
   "New Mexico House, District 24, former member"
 )
+
 const longName = reference(
   "design:long",
   "Subcommittee on Transportation, Housing and Urban Development, and Related Agencies",
   "U.S. House, Committee on Appropriations",
   "organization"
 )
+
 const selected = Array.from({ length: 12 }, (_, index) =>
   reference(`design:selected-${index}`, `Member ${index + 1}`, "Published person record")
 )
+
 const search = fn()
 const submitted = fn()
 
@@ -68,7 +73,9 @@ function SuggestionsExample({
       .flatMap((item): ComposerDraft => [{ type: "mention", reference: item }, ...textDraft(" ")]),
     ...textDraft(initialDraft)
   ])
+
   const attempts = useRef(0)
+
   return (
     <div className={styles.stage}>
       <div className={styles.workspace}>
@@ -85,14 +92,17 @@ function SuggestionsExample({
             search(query)
             signal.throwIfAborted()
             attempts.current += 1
+
             if (state === "loading") {
               return new Promise((_resolve, reject) =>
                 signal.addEventListener("abort", () => reject(signal.reason), { once: true })
               )
             }
+
             if (state === "failed" || (state === "retry" && attempts.current === 1)) {
               throw new Error("Simulated mention search failure")
             }
+
             return results
           }}
         />
@@ -118,7 +128,9 @@ const meta = {
     submitted.mockClear()
   }
 } satisfies Meta<typeof SuggestionsExample>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const Initial: Story = {
@@ -130,7 +142,9 @@ export const Initial: Story = {
     await expect(search).not.toHaveBeenCalled()
   }
 }
+
 export const OneCharacter: Story = { ...Initial, args: { initialDraft: "@w" } }
+
 export const Loading: Story = {
   args: { initialDraft: "What has @whit", state: "loading" },
   play: async ({ canvasElement }) => {
@@ -140,6 +154,7 @@ export const Loading: Story = {
     await expect(canvasElement.ownerDocument.querySelector("[data-mention-skeletons]")?.children).toHaveLength(3)
   }
 }
+
 export const LoadingNarrow: Story = {
   ...Loading,
   globals: { viewport: { value: "mentionMobile", isRotated: false } }
@@ -154,10 +169,10 @@ const ready: NonNullable<Story["play"]> = async ({ canvasElement }) => {
       Math.min(420, canvasElement.ownerDocument.documentElement.clientWidth - 32)
     )
   )
-  await waitFor(() => {
+  await waitFor(async () => {
     const bounds = popup.getBoundingClientRect()
-    expect(bounds.left).toBeGreaterThanOrEqual(16)
-    expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth - 16)
+    await expect(bounds.left).toBeGreaterThanOrEqual(16)
+    await expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth - 16)
   })
   await expect(canvas.getByRole("listbox")).toHaveAttribute("aria-busy", "false")
   const list = canvas.getByRole("listbox")
@@ -170,6 +185,7 @@ const ready: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   ).toBeLessThan(1)
   list.scrollTop = 0
 }
+
 export const MixedResults: Story = {
   args: { initialDraft: "How did @whit" },
   play: async (context) => {
@@ -181,9 +197,11 @@ export const MixedResults: Story = {
     await expect(canvas.getByRole("group", { name: "Committees" })).toBeVisible()
   }
 }
+
 export const PeopleOnly: Story = { args: { initialDraft: "Ask @whit", results: [person, senator] } }
 export const CommitteesOnly: Story = { args: { initialDraft: "Ask @housing", results: [committee] }, play: ready }
 export const SingleResult: Story = { args: { initialDraft: "Ask @whitfield", results: [person] }, play: ready }
+
 export const AmbiguousNames: Story = {
   args: { initialDraft: "Ask @whitfield", results: [person, sameName] },
   play: async ({ canvasElement, userEvent }) => {
@@ -195,13 +213,16 @@ export const AmbiguousNames: Story = {
     )
   }
 }
+
 export const LongCommitteeName: Story = {
   args: { initialDraft: "Ask @transportation", results: [longName] },
   play: ready
 }
+
 export const MissingMetadata: Story = {
   args: { initialDraft: "Ask @whitfield", results: [{ ...person, record: { ...person.record, subtitle: undefined } }] }
 }
+
 export const ManyResults: Story = {
   args: {
     initialDraft: "Ask @member",
@@ -215,6 +236,7 @@ export const ManyResults: Story = {
     ]
   }
 }
+
 export const NoMatches: Story = {
   args: { initialDraft: "Find @zzzz", results: [] },
   play: async ({ canvasElement }) => {
@@ -223,6 +245,7 @@ export const NoMatches: Story = {
     await expect(canvas.queryByRole("option")).not.toBeInTheDocument()
   }
 }
+
 export const SearchFailed: Story = {
   args: { initialDraft: "Ask @whit", state: "failed" },
   play: async ({ canvasElement }) => {
@@ -231,6 +254,7 @@ export const SearchFailed: Story = {
     )
   }
 }
+
 export const RetrySucceeds: Story = {
   args: { initialDraft: "Ask @whit", state: "retry" },
   play: async ({ canvasElement, userEvent }) => {
@@ -240,6 +264,7 @@ export const RetrySucceeds: Story = {
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument()
   }
 }
+
 export const KeyboardSelection: Story = {
   args: { initialDraft: "Ask @whit" },
   play: async ({ canvasElement, userEvent }) => {
@@ -259,6 +284,7 @@ export const KeyboardSelection: Story = {
     await expect(submitted).not.toHaveBeenCalled()
   }
 }
+
 export const EscapeDismissal: Story = {
   args: { initialDraft: "Ask @whit" },
   play: async ({ canvasElement, userEvent }) => {
@@ -270,6 +296,7 @@ export const EscapeDismissal: Story = {
     await expect(canvas.getByRole("textbox")).toHaveTextContent("Ask @whit")
   }
 }
+
 export const LoadingCannotSelect: Story = {
   ...Loading,
   play: async ({ canvasElement, userEvent }) => {
@@ -281,6 +308,7 @@ export const LoadingCannotSelect: Story = {
     await expect(submitted).not.toHaveBeenCalled()
   }
 }
+
 export const ReferenceLimit: Story = {
   args: { initialDraft: "Ask @whit", selectionCount: 12 },
   play: async ({ canvasElement }) => {
@@ -290,6 +318,7 @@ export const ReferenceLimit: Story = {
     await expect(canvas.getByText("You can add up to 12 references.")).toBeVisible()
   }
 }
+
 export const ExistingReferenceAtLimit: Story = {
   args: { initialDraft: "Ask @member", selectionCount: 12, results: selected.slice(0, 1) },
   play: async ({ canvasElement }) => {
@@ -298,10 +327,12 @@ export const ExistingReferenceAtLimit: Story = {
     ).toHaveAttribute("aria-disabled", "false")
   }
 }
+
 export const MobileResults: Story = { ...MixedResults, globals: LoadingNarrow.globals }
 export const MobileLongName: Story = { ...LongCommitteeName, globals: LoadingNarrow.globals }
 export const MobileInitial: Story = { ...Initial, globals: LoadingNarrow.globals }
 export const MobileFailed: Story = { ...SearchFailed, globals: LoadingNarrow.globals }
+
 export const PhoneResults: Story = {
   ...MixedResults,
   globals: { viewport: { value: "mentionPhone", isRotated: false } }

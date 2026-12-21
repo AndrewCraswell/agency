@@ -24,6 +24,7 @@ describe("sponsorship observation dates", () => {
       names: ["New Example"],
       terms: [{ chamber: "lower", startDate: "2025-01-13", endDate: null }]
     }
+
     const context = {
       chamber: "lower" as const,
       name: "Example",
@@ -32,6 +33,7 @@ describe("sponsorship observation dates", () => {
         firstReadingDate: "2025-01-13"
       })
     }
+
     expect(createScraperPersonResolver([person])(context)).toMatchObject({ status: "resolved", personId: "person:new" })
     expect(createScraperPersonResolver([person])({ ...context, observedDate: "2024-12-02" })).toEqual({
       status: "not_found"

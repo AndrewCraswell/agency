@@ -216,6 +216,7 @@ describe("mapOcrPagesToDocumentSections", () => {
   it("fails closed when a section has malformed canonical offsets", () => {
     const text = "SECTION 1. TITLE.\nRecognized text."
     const [section] = segmentLegalText("document:example", text)
+
     if (section === undefined) {
       throw new Error("Expected a section fixture")
     }

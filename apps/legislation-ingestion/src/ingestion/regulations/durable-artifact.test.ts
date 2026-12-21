@@ -13,6 +13,7 @@ import {
 } from "./durable-artifact.js"
 
 const directories: string[] = []
+
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })))
 })
@@ -27,6 +28,7 @@ describe("durable regulatory artifacts", () => {
     const body = Buffer.from("<FEDREG>retained</FEDREG>")
     await writeFile(source, body)
     const store = new LocalArtifactStore(root)
+
     const retained = await retainRegulatoryArtifact(store, {
       kind: "source",
       hash: digest(body),
@@ -34,6 +36,7 @@ describe("durable regulatory artifacts", () => {
       extension: "xml",
       localPath: source
     })
+
     expect(retained.created).toBe(true)
     await expect(
       retainRegulatoryArtifact(store, { ...retained, kind: "source", extension: "xml", localPath: source })
@@ -62,8 +65,8 @@ describe("durable regulatory artifacts", () => {
   })
 
   it("rejects locator traversal, hash mismatches and corrupted retained collisions", async () => {
-    expect(() => regulatoryArtifactLocatorSchema.parse("regulatory-artifact://source/aa/../file")).toThrow()
-    expect(() => regulatoryArtifactLocator("source", "bad", "xml")).toThrow()
+    expect(() => regulatoryArtifactLocatorSchema.parse("regulatory-artifact://source/aa/../file")).toThrow(Error)
+    expect(() => regulatoryArtifactLocator("source", "bad", "xml")).toThrow(Error)
     const root = await mkdtemp(join(tmpdir(), "regulatory-store-"))
     const scratch = await mkdtemp(join(tmpdir(), "regulatory-scratch-"))
     directories.push(root, scratch)

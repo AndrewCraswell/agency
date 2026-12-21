@@ -62,6 +62,7 @@ export class JurisdictionOrganizationRepository implements JurisdictionOrganizat
 
   async assertJurisdictionExists(jurisdictionId: string): Promise<void> {
     const id = requiredInputText(jurisdictionId, "jurisdictionId")
+
     if (!(await this.#store.jurisdictionExists(id))) {
       throw new LegislationError("not_found", `Jurisdiction ${id} was not found`)
     }
@@ -69,6 +70,7 @@ export class JurisdictionOrganizationRepository implements JurisdictionOrganizat
 
   async listOrganizations(input: JurisdictionOrganizationListInput): Promise<JurisdictionOrganizationPage> {
     const jurisdictionId = requiredInputText(input.jurisdictionId, "jurisdictionId")
+
     switch (input.collection) {
       case "organizations":
         return await this.#store.listJurisdictionOrganizations(jurisdictionId, {
@@ -113,6 +115,7 @@ export function createJurisdictionOrganizationRepository(
   return new JurisdictionOrganizationRepository({
     jurisdictionExists: async (jurisdictionId) => {
       const rows = await buildJurisdictionExistenceQuery(database, jurisdictionId)
+
       return rows[0] !== undefined
     },
     listJurisdictionOrganizations: async (jurisdictionId, input) =>
@@ -124,8 +127,10 @@ export function createJurisdictionOrganizationRepository(
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }

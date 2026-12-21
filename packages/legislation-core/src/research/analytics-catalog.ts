@@ -4,6 +4,7 @@ import { getTableColumns, getTableName } from "drizzle-orm"
 import { getTableConfig, type AnyPgTable } from "drizzle-orm/pg-core"
 
 type Relation = { dataset: string; columns: string[]; targetColumns: string[]; many: boolean }
+
 export type AnalyticsDataset = {
   table: AnyPgTable
   fields: Record<string, { column: string; type: string }>
@@ -14,16 +15,24 @@ export type AnalyticsDataset = {
 function dataset(table: AnyPgTable, names: string): AnalyticsDataset {
   const columns = getTableColumns(table)
   const config = getTableConfig(table)
+
   const keys = [
     ...config.columns.filter((column) => column.primary),
     ...config.primaryKeys.flatMap((key) => key.columns)
   ]
+
   const fields: AnalyticsDataset["fields"] = {}
+
   for (const name of names.split(" ")) {
     const column = columns[name]
-    if (!column) throw new Error(`Unknown analytics column ${getTableName(table)}.${name}`)
+
+    if (!column) {
+      throw new Error(`Unknown analytics column ${getTableName(table)}.${name}`)
+    }
+
     fields[name] = { column: column.name, type: column.dataType }
   }
+
   return { table, fields, keys: keys.map((column) => column.name), relations: {} }
 }
 
@@ -108,33 +117,51 @@ export const analyticsDatasets: Readonly<Record<string, AnalyticsDataset>> = {
 for (const [name, source] of Object.entries(analyticsDatasets)) {
   for (const foreignKey of getTableConfig(source.table).foreignKeys) {
     const reference = foreignKey.reference()
+
     const targetEntry = Object.entries(analyticsDatasets).find(
       ([, candidate]) => candidate.table === reference.foreignTable
     )
-    if (!targetEntry) continue
+
+    if (!targetEntry) {
+      continue
+    }
+
     const [targetName, target] = targetEntry
     const lastColumn = reference.columns.at(-1)
+
     const property = Object.entries(getTableColumns(source.table)).find(
       ([, column]) => column.name === lastColumn?.name
     )?.[0]
-    if (!property) throw new Error(`Missing relationship key for ${name}`)
+
+    if (!property) {
+      throw new Error(`Missing relationship key for ${name}`)
+    }
+
     const relationName = property.replace(/Id$/, "")
     const columns = reference.columns.map((column) => column.name)
     const targetColumns = reference.foreignColumns.map((column) => column.name)
     source.relations[relationName] = { dataset: targetName, columns, targetColumns, many: false }
+
     const parallelKeys = getTableConfig(source.table).foreignKeys.filter(
       (key) => key.reference().foreignTable === target.table
     )
+
     const reverseName = parallelKeys.length > 1 ? `${name}_${relationName}` : name
     target.relations[reverseName] = { dataset: name, columns: targetColumns, targetColumns: columns, many: true }
   }
 }
 
 export function analyticsDataset(name: string) {
-  if (!Object.hasOwn(analyticsDatasets, name))
+  if (!Object.hasOwn(analyticsDatasets, name)) {
     throw new LegislationError("invalid_request", `Unknown analytics dataset: ${name}`)
+  }
+
   const result = analyticsDatasets[name]
-  if (!result) throw new LegislationError("invalid_request", "Unknown analytics dataset")
+
+  if (!result) {
+    throw new LegislationError("invalid_request", "Unknown analytics dataset")
+  }
+
   return result
 }
 
@@ -168,35 +195,28 @@ export function describeAnalytics(names?: string[]) {
     datasets: Object.keys(analyticsDatasets),
     details: (names ?? Object.keys(analyticsDatasets)).map((name) => {
       const entry = analyticsDataset(name)
+
       return {
         name,
         fieldDescriptions: {
-          ...(entry.fields.sessionId
-            ? {
-                sessionId: `Session of the ${name} record itself, not of a related record. An adjective on another entity must filter that entity's session instead.`
-              }
-            : {}),
-          ...(name === "sponsorships"
-            ? {
-                name: "Exact published sponsor label on the sponsorship record, including any source-supplied title, party and district. Select this for published sponsor name; person.name is a different canonical profile field.",
-                "person.name": "Canonical person-profile name. Not the published sponsorship label.",
-                "bill.sessionId": "Session of the sponsored bill."
-              }
-            : {}),
-          ...(name === "amendments"
-            ? {
-                "bill.sessionId":
-                  "Session of the parent bill. Use for 119th-Congress bills and most-amended 119th-Congress bills, even when starting from amendments. Leave this record's sessionId unfiltered unless amendment session is independently requested."
-              }
-            : {}),
-          ...(name === "bills"
-            ? {
-                sessionId:
-                  "Session of the bill. Use for most-amended 119th-Congress bills: scope these bills, then count amendments without adding an amendment-session restriction.",
-                "documents.classification":
-                  "Classification of a real document record. To count documents by classification, start from documents and scope bill.sessionId; a bill with no documents is not a null-classified document."
-              }
-            : {})
+          ...(entry.fields.sessionId && {
+            sessionId: `Session of the ${name} record itself, not of a related record. An adjective on another entity must filter that entity's session instead.`
+          }),
+          ...(name === "sponsorships" && {
+            name: "Exact published sponsor label on the sponsorship record, including any source-supplied title, party and district. Select this for published sponsor name; person.name is a different canonical profile field.",
+            "person.name": "Canonical person-profile name. Not the published sponsorship label.",
+            "bill.sessionId": "Session of the sponsored bill."
+          }),
+          ...(name === "amendments" && {
+            "bill.sessionId":
+              "Session of the parent bill. Use for 119th-Congress bills and most-amended 119th-Congress bills, even when starting from amendments. Leave this record's sessionId unfiltered unless amendment session is independently requested."
+          }),
+          ...(name === "bills" && {
+            sessionId:
+              "Session of the bill. Use for most-amended 119th-Congress bills: scope these bills, then count amendments without adding an amendment-session restriction.",
+            "documents.classification":
+              "Classification of a real document record. To count documents by classification, start from documents and scope bill.sessionId; a bill with no documents is not a null-classified document."
+          })
         },
         fields: {
           _key: "identity",

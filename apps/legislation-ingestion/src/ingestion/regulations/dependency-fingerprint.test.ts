@@ -26,6 +26,7 @@ function fixture() {
     patchedDependencies: { "parser@1.0.0": { hash: "source-patch" } }
   }
 }
+
 const fingerprint = (value: unknown) =>
   regulatoryDependencyFingerprint(stringify(value), "apps/legislation", ["parser"])
 

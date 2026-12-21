@@ -22,6 +22,7 @@ export function projectPersistedSource(record: PersistedSourceRecord, label: str
   ) {
     throw new LegislationError("unprocessable", `${label} canonical provenance is incomplete`)
   }
+
   return {
     isOfficial: record.sourceIsOfficial,
     provider: record.sourceProvider,
@@ -37,6 +38,7 @@ export function persistedSourceProjectionContext(
   label: string
 ): ProjectionContext {
   const [first, ...rest] = records
+
   return {
     apiBaseUrl,
     sources: [projectPersistedSource(first, label), ...rest.map((record) => projectPersistedSource(record, label))],

@@ -71,24 +71,32 @@ export function readSupportingMaterialLinks(
 export async function readRecordCollection(database: LegislationDatabase, value: RecordCollectionInput) {
   const input = recordCollectionSchema.parse(value)
   const { text: _text, ...documentMetadata } = getTableColumns(billDocuments)
+
   const selection = Object.fromEntries(
     Object.entries(input)
       .filter(([key, value]) => key !== "cursor" && value !== undefined)
       .sort(([left], [right]) => left.localeCompare(right))
   )
+
   const binding = createHash("sha256").update(JSON.stringify(selection)).digest("base64url")
   let offset = 0
+
   if (input.cursor) {
     try {
       const cursor = z
         .strictObject({ offset: z.number().int().min(0).max(1000000), binding: z.string() })
         .parse(JSON.parse(Buffer.from(input.cursor, "base64url").toString()))
-      if (cursor.binding !== binding) throw new Error("Selection mismatch")
+
+      if (cursor.binding !== binding) {
+        throw new Error("Selection mismatch")
+      }
+
       offset = cursor.offset
     } catch {
       throw new LegislationError("invalid_request", "Invalid collection cursor")
     }
   }
+
   const definitions = {
     "bill-actions": {
       table: billActions,
@@ -164,16 +172,21 @@ export async function readRecordCollection(database: LegislationDatabase, value:
       columns: getTableColumns(supportingMaterialLinks)
     }
   }
+
   const isSection = input.collection === "document-sections" || input.collection === "material-sections"
   const limit = input.limit ?? (isSection ? 1 : 25)
   let items: unknown[]
+
   if (input.collection === "document-sections" || input.collection === "material-sections") {
     const table = input.collection === "document-sections" ? documentSections : supportingMaterialSections
+
     const parent =
       input.collection === "document-sections" ? documentSections.documentId : supportingMaterialSections.materialId
+
     const parentTable = input.collection === "document-sections" ? billDocuments : supportingMaterials
     const textOffset = input.textOffset ?? 0
     const { text: _sectionText, searchVector: _searchVector, ...sectionMetadata } = getTableColumns(table)
+
     const sectionColumns = {
       ...sectionMetadata,
       recordId: parent,
@@ -190,6 +203,7 @@ export async function readRecordCollection(database: LegislationDatabase, value:
         number | null
       >`case when length(${table.text}) > ${textOffset + 10000} then ${textOffset + 10000}::integer else null end`
     }
+
     const query =
       input.collection === "document-sections"
         ? database
@@ -198,6 +212,7 @@ export async function readRecordCollection(database: LegislationDatabase, value:
             .innerJoin(parentTable, eq(parentTable.id, parent))
             .innerJoin(bills, eq(bills.id, billDocuments.billId))
         : database.select(sectionColumns).from(table).innerJoin(parentTable, eq(parentTable.id, parent))
+
     items = await query
       .where(and(eq(parent, input.recordId), input.sectionId ? eq(table.id, input.sectionId) : undefined))
       .orderBy(asc(table.ordinal), asc(table.id))
@@ -224,6 +239,7 @@ export async function readRecordCollection(database: LegislationDatabase, value:
       .limit(limit + 1)
       .offset(offset)
   }
+
   return {
     collection: input.collection,
     recordId: input.recordId,

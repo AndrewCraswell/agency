@@ -42,15 +42,19 @@ describe("document jobs", () => {
       "vermont-legacy-assets",
       "vermont-tls"
     ]
+
     expect(DOCUMENT_REMEDIATION_COHORTS).toEqual(expect.arrayContaining(expectedCohorts))
 
     const queries: SQL[] = []
+
     const database = {
       execute: async (query: SQL) => {
         queries.push(query)
+
         return { rows: [{ identifiers: [], prepared: 0 }] }
       }
     }
+
     for (const cohort of expectedCohorts) {
       await prepareDocumentRemediation(database as never, cohort, 25)
     }
@@ -127,6 +131,7 @@ describe("document jobs", () => {
     )
     expect(statementFor("vermont-legacy-assets")).toContain("Document download failed with HTTP 404")
     expect(statementFor("vermont-tls")).toContain("^https?://legislature\\.vermont\\.gov/")
+
     for (const [index, statement] of statements.entries()) {
       if (
         expectedCohorts[index] === "connecticut-ftp" ||
@@ -140,6 +145,7 @@ describe("document jobs", () => {
       ) {
         continue
       }
+
       expect(statement).toContain("processing_status = 'failed'")
       expect(statement).not.toContain("source_url =")
     }

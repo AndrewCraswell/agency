@@ -39,6 +39,7 @@ describe("document downloads", () => {
           status: 200
         })
       )
+
     const sourceUrl = "https://www.akleg.gov/basis/Bill/Text/34?Hsid=HB9050A"
 
     await expect(downloadDocument(sourceUrl, { fetch: fetcher })).resolves.toMatchObject({
@@ -110,6 +111,7 @@ describe("document downloads", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response("SECTION 1. Official text.", { headers: { "content-type": "text/html" } }))
+
     const sourceUrl = "ftp://ftp.cga.ct.gov/2018/tob/h/2018HR-00001-R00-HB.htm"
 
     await expect(downloadDocument(sourceUrl, { fetch: fetcher })).resolves.toMatchObject({ contentType: "text/html" })
@@ -129,6 +131,7 @@ describe("document downloads", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response("%PDF-test", { headers: { "content-type": "application/pdf" } }))
+
     const sourceUrl = "http://webserver1.lsb.state.ok.us/cf_pdf/2019-20 ENR/hB/HB2424 ENR.PDF"
 
     await expect(downloadDocument(sourceUrl, { fetch: fetcher })).resolves.toMatchObject({
@@ -150,6 +153,7 @@ describe("document downloads", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response("%PDF-test", { headers: { "content-type": "application/pdf" } }))
+
     const sourceUrl = "http://webserver.rilin.state.ri.us/BillText/BillText22/HouseText22/H7831.pdf"
 
     await expect(downloadDocument(sourceUrl, { fetch: fetcher })).resolves.toMatchObject({
@@ -254,6 +258,7 @@ describe("document downloads", () => {
   it("maps Minnesota Senate resolutions directly to the official HTTPS destination", () => {
     const expected =
       "https://www.senate.mn/resolutions/display_resolution.html?ls=93&bill_type=SR&bill_number=0052&ss_number=0&ss_year=2023"
+
     expect(
       resolveApprovedDocumentUrl(
         "https://www.revisor.mn.gov/bills/text.php?number=SR52&version=0&session=ls93&session_year=2023&session_number=0&type=resolution&format=pdf"
@@ -262,6 +267,7 @@ describe("document downloads", () => {
     expect(resolveApprovedDocumentUrl("https://www.revisor.mn.gov/bills/93/2023/0/SR/52/versions/0/").href).toBe(
       expected
     )
+
     for (const sourceUrl of [
       "https://www.revisor.mn.gov/bills/text.php?number=SF52&version=0&session=ls93&session_year=2023&session_number=0&type=bill",
       "https://www.revisor.mn.gov/bills/93/2023/0/SF/52/versions/0/",
@@ -431,6 +437,7 @@ describe("document downloads", () => {
         })
       )
       .mockResolvedValueOnce(new Response("%PDF-test", { headers: { "content-type": "application/pdf" }, status: 200 }))
+
     vi.stubGlobal("fetch", fetcher)
 
     await expect(
@@ -502,6 +509,7 @@ describe("document downloads", () => {
         status: 200
       })
     )
+
     const sourceUrl =
       "http://www.legis.state.pa.us/CFDOCS/Legis/PN/Public/btCheck.cfm?txtType=DOC&sessYr=2021&sessInd=0&billBody=H&billTyp=R&billNbr=0170&pn=2702"
 
@@ -593,6 +601,7 @@ describe("document downloads", () => {
       <html><body><form id="downloadForm" action="/faces/billPdf.xhtml">
         <input name="javax.faces.ViewState" value="view-state" />
       </form></body></html>`
+
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -632,6 +641,7 @@ describe("document downloads", () => {
       <html><body><form id="downloadForm" action="/faces/billPdf.xhtml">
         <input name="javax.faces.ViewState" value="view-state" />
       </form></body></html>`
+
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(form, { headers: { "content-type": "text/html" } }))
@@ -663,10 +673,12 @@ describe("document downloads", () => {
     expect(detectDocumentContentType(new TextEncoder().encode("{\\rtf1 legal text}"), "text/plain")).toBe(
       "application/rtf"
     )
+
     const docx = zipSync({
       "[Content_Types].xml": new TextEncoder().encode("<Types/>"),
       "word/document.xml": new TextEncoder().encode("<document/>")
     })
+
     expect(detectDocumentContentType(docx)).toBe(
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
@@ -703,6 +715,7 @@ describe("document downloads", () => {
     const cause = Object.assign(new Error("Connect Timeout Error to https://publisher.example/bill.pdf?token=secret"), {
       code: "UND_ERR_CONNECT_TIMEOUT"
     })
+
     const failure = new TypeError("fetch failed", { cause })
     const fetcher = vi.fn<typeof fetch>().mockRejectedValue(failure)
 
@@ -719,9 +732,12 @@ describe("document downloads", () => {
   it("uses the authenticated Azure relay only for an approved publisher artifact", async () => {
     vi.stubEnv("DOCUMENT_FETCH_RELAY_URL", "https://legislation.example/internal/document-fetch")
     vi.stubEnv("DOCUMENT_FETCH_RELAY_TOKEN", "relay-secret")
+
     const sourceUrl =
       "http://www.legis.state.pa.us/CFDOCS/Legis/PN/Public/btCheck.cfm?txtType=PDF&sessYr=2021&sessInd=0&billBody=H&billTyp=B&billNbr=0209&pn=0175"
+
     const artifactUrl = "https://www.palegis.us/legislation/bills/text/PDF/2021/0/HB0209/PN0175"
+
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("%PDF-relayed", {
         headers: {
@@ -798,6 +814,7 @@ describe("document downloads", () => {
         controller.close()
       }
     })
+
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(body, { headers: { "content-type": "application/pdf" } }))

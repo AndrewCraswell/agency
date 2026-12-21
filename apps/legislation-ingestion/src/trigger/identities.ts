@@ -4,6 +4,7 @@ import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/covera
 export const synchronizationEnvironments = ["development", "staging", "production"] as const
 export const synchronizationProviders = ["openstates", "congress", "govinfo", "senate"] as const
 export const openStatesSynchronizationDomains = ["bills", "entities", "events"] as const
+
 export const congressSynchronizationDomains = [
   "bills",
   "amendments",
@@ -20,11 +21,17 @@ const senateSynchronizationDomainSchema = z.literal("votes")
 const openStatesJurisdictionSchema = z.enum(supportedOpenStatesJurisdictions)
 
 export type SynchronizationEnvironment = z.infer<typeof synchronizationEnvironmentSchema>
+
 export type SynchronizationProvider = (typeof synchronizationProviders)[number]
+
 export type OpenStatesSynchronizationDomain = z.infer<typeof openStatesSynchronizationDomainSchema>
+
 export type CongressSynchronizationDomain = z.infer<typeof congressSynchronizationDomainSchema>
+
 export type OpenStatesJurisdiction = (typeof supportedOpenStatesJurisdictions)[number]
+
 export type CongressScopedSynchronizationDomain = Exclude<CongressSynchronizationDomain, "bills">
+
 export type SenateSynchronizationIdentity = Readonly<{
   domain: "votes"
   provider: "senate"
@@ -101,9 +108,11 @@ export class SynchronizationIdentityError extends Error {
 
 export function parseSynchronizationEnvironment(value: unknown): SynchronizationEnvironment {
   const parsed = synchronizationEnvironmentSchema.safeParse(value)
+
   if (!parsed.success) {
     throw new SynchronizationIdentityError("Synchronization environment must be development, staging, or production")
   }
+
   return parsed.data
 }
 
@@ -122,6 +131,7 @@ export function createCongressSynchronizationIdentity(
     if (congress !== undefined) {
       throw new SynchronizationIdentityError("Congress bills must use the current scope")
     }
+
     return { domain, provider: "congress", scope: "current" }
   }
 
@@ -136,6 +146,7 @@ export function createGovInfoSynchronizationIdentity(congress: number): GovInfoS
   if (!Number.isSafeInteger(congress) || congress < 1) {
     throw new SynchronizationIdentityError("GovInfo synchronization scope must be a positive integer")
   }
+
   return { domain: "bill-status", provider: "govinfo", scope: congress }
 }
 
@@ -143,6 +154,7 @@ export function createSenateSynchronizationIdentity(congress: number): SenateSyn
   if (!Number.isSafeInteger(congress) || congress < 1) {
     throw new SynchronizationIdentityError("Senate synchronization scope must be a positive integer")
   }
+
   return { domain: "votes", provider: "senate", scope: congress }
 }
 
@@ -152,11 +164,13 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
   }
 
   const parts = value.split(":")
+
   if (parts.length !== 3) {
     throw new SynchronizationIdentityError("Synchronization identity must contain provider, domain, and scope")
   }
 
   const [provider, domain, scope] = parts
+
   if (provider === undefined || domain === undefined || scope === undefined) {
     throw new SynchronizationIdentityError("Synchronization identity must contain provider, domain, and scope")
   }
@@ -164,9 +178,11 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
   if (provider === "openstates") {
     const parsedDomain = openStatesSynchronizationDomainSchema.safeParse(domain)
     const parsedScope = openStatesJurisdictionSchema.safeParse(scope)
+
     if (!parsedDomain.success || !parsedScope.success) {
       throw new SynchronizationIdentityError("Open States identity must use a supported domain and one jurisdiction")
     }
+
     return createOpenStatesSynchronizationIdentity(parsedDomain.data, parsedScope.data)
   }
 
@@ -174,6 +190,7 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
     if (domain !== "bill-status" || !/^[1-9]\d*$/.test(scope)) {
       throw new SynchronizationIdentityError("GovInfo identity must use bill-status and a positive Congress")
     }
+
     return createGovInfoSynchronizationIdentity(Number(scope))
   }
 
@@ -181,6 +198,7 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
     if (!senateSynchronizationDomainSchema.safeParse(domain).success || !/^[1-9]\d*$/.test(scope)) {
       throw new SynchronizationIdentityError("Senate identity must use votes and a positive Congress")
     }
+
     return createSenateSynchronizationIdentity(Number(scope))
   }
 
@@ -191,6 +209,7 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
   }
 
   const parsedDomain = congressSynchronizationDomainSchema.safeParse(domain)
+
   if (!parsedDomain.success) {
     throw new SynchronizationIdentityError("Congress identity must use a supported domain")
   }
@@ -199,6 +218,7 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
     if (scope !== "current") {
       throw new SynchronizationIdentityError("Congress bills must use the current scope")
     }
+
     return createCongressSynchronizationIdentity(parsedDomain.data)
   }
 
@@ -212,6 +232,7 @@ export function parseSynchronizationIdentity(value: unknown): SynchronizationIde
 export function formatSynchronizationIdentity(identity: SynchronizationIdentity): string {
   const value = `${identity.provider}:${identity.domain}:${identity.scope}`
   parseSynchronizationIdentity(value)
+
   return value
 }
 
@@ -230,11 +251,14 @@ export function synchronizationTaskIdentifierFor(identity: SynchronizationIdenti
   if (identity.provider === "openstates") {
     return openStatesTaskIdentifiers[identity.domain]
   }
+
   if (identity.provider === "govinfo") {
     return "govinfo-bill-status-sync"
   }
+
   if (identity.provider === "senate") {
     return "senate-votes-sync"
   }
+
   return "congress-wave-coordinator"
 }

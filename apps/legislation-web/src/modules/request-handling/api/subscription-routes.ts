@@ -99,41 +99,55 @@ export function createSubscriptionReadApiHandler(
     const url = requestUrl(request)
     const match = /^\/api\/subscriptions\/([^/]+)(?:\/(events|deliveries))?$/.exec(url.pathname)
     const isCollection = url.pathname === "/api/subscriptions"
+
     if (request.method !== "GET" || (!isCollection && match === null)) {
       return false
     }
+
     const identity = getRequestContext()?.identity
+
     if (identity === undefined) {
       sendError(request, response, new SubscriptionApiError("forbidden", "An authenticated identity is required."))
+
       return true
     }
+
     try {
       if (isCollection) {
         const input = subscriptionListInput(url)
         const page = await service.listSubscriptions(identity, input)
         sendApiJson(response, 200, apiPage(request, projectPage(page, options, projectSubscription), input.limit))
+
         return true
       }
+
       const id = decodeSubscriptionId(match![1]!)
       const child = match![2]
+
       if (child === "events") {
         const input = subscriptionEventListInput(url)
         const page = await service.listSubscriptionEvents(identity, id, input)
         sendApiJson(response, 200, apiPage(request, projectPage(page, options, projectSubscriptionEvent), input.limit))
+
         return true
       }
+
       if (child === "deliveries") {
         const input = subscriptionDeliveryListInput(url)
         const page = await service.listDeliveries(identity, id, input)
         sendApiJson(response, 200, apiPage(request, projectPage(page, options, projectDelivery), input.limit))
+
         return true
       }
+
       const subscription = await service.getSubscription(identity, id)
       response.setHeader("etag", subscription.revision)
       sendApiJson(response, 200, apiResource(request, projectSubscription(subscription, options)))
+
       return true
     } catch (error) {
       sendError(request, response, error)
+
       return true
     }
   }
@@ -150,6 +164,7 @@ function subscriptionListInput(url: URL): Omit<SubscriptionListInput, "owner"> {
     "targetType",
     "updatedFrom"
   ])
+
   return {
     channel: queryEnum(url, "channel", new Set(["email", "in-app", "webhook"])),
     cursor: queryOptionalString(url, "cursor"),
@@ -167,6 +182,7 @@ function subscriptionEventListInput(url: URL): Omit<SubscriptionEventListInput, 
   const from = queryOptionalDate(url, "from")
   const to = queryOptionalDate(url, "to")
   assertTimeRange(from, to)
+
   return {
     cursor: queryOptionalString(url, "cursor"),
     eventType: queryEnum(url, "eventType", subscriptionEvents),
@@ -183,6 +199,7 @@ function subscriptionDeliveryListInput(url: URL): Omit<SubscriptionDeliveryListI
   const from = queryOptionalDate(url, "from")
   const to = queryOptionalDate(url, "to")
   assertTimeRange(from, to)
+
   return {
     channel: queryEnum(url, "channel", new Set(["email", "in-app", "webhook"])),
     cursor: queryOptionalString(url, "cursor"),
@@ -195,12 +212,15 @@ function subscriptionDeliveryListInput(url: URL): Omit<SubscriptionDeliveryListI
 
 function queryEnum<Value extends string>(url: URL, name: string, values: ReadonlySet<Value>): Value | undefined {
   const value = queryOptionalString(url, name)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!values.has(value as Value)) {
     throw new SubscriptionApiError("invalid_request", `${name} is invalid.`)
   }
+
   return value as Value
 }
 
@@ -264,21 +284,28 @@ export function createSubscriptionMutationApiHandler(
     const isCreate = url.pathname === "/api/subscriptions" && request.method === "POST"
     const isUpdate = subscriptionMatch !== null && request.method === "PATCH"
     const isDelete = subscriptionMatch !== null && request.method === "DELETE"
+
     if (!isCreate && !isUpdate && !isDelete) {
       return false
     }
+
     const identity = getRequestContext()?.identity
+
     if (identity === undefined) {
       sendError(request, response, new SubscriptionApiError("forbidden", "An authenticated identity is required."))
+
       return true
     }
+
     try {
       assertAllowedQueryParameters(url, [])
       const idempotencyKey = requireIdempotencyKey(request)
+
       if (isCreate) {
         requireJsonContentType(request)
         const body = await readJsonBody(request)
         const input = parseCreateSubscription(body)
+
         const result = await executeSubscriptionMutation(
           executor,
           identity,
@@ -288,6 +315,7 @@ export function createSubscriptionMutationApiHandler(
           { body },
           async (repository) => {
             const created = await service.withRepository(repository).createSubscription(identity, input)
+
             return {
               body: apiResource(request, projectSubscription(created, options)),
               headers: {
@@ -298,17 +326,21 @@ export function createSubscriptionMutationApiHandler(
             }
           }
         )
+
         sendIdempotentResponse(request, response, result.response)
+
         return true
       }
 
       const id = decodeSubscriptionId(subscriptionMatch![1]!)
       const canonicalPath = `/api/subscriptions/${encodeURIComponent(id)}`
       const revision = requireIfMatch(request)
+
       if (isUpdate) {
         requireMergePatchContentType(request)
         const body = await readJsonBody(request)
         const patch = parseSubscriptionPatch(body)
+
         const result = await executeSubscriptionMutation(
           executor,
           identity,
@@ -320,6 +352,7 @@ export function createSubscriptionMutationApiHandler(
             const subscription = await service
               .withRepository(repository)
               .updateSubscription(identity, id, revision, patch)
+
             return {
               body: apiResource(request, projectSubscription(subscription, options)),
               headers: { etag: subscription.revision },
@@ -327,11 +360,14 @@ export function createSubscriptionMutationApiHandler(
             }
           }
         )
+
         sendIdempotentResponse(request, response, result.response)
+
         return true
       }
 
       await requireEmptyDeleteBody(request)
+
       const result = await executeSubscriptionMutation(
         executor,
         identity,
@@ -341,6 +377,7 @@ export function createSubscriptionMutationApiHandler(
         { revision },
         async (repository) => {
           const subscription = await service.withRepository(repository).cancelSubscription(identity, id, revision)
+
           return {
             body: apiResource(request, {
               cancelledAt: isoTimestamp(subscription.cancelledAt),
@@ -352,10 +389,13 @@ export function createSubscriptionMutationApiHandler(
           }
         }
       )
+
       sendIdempotentResponse(request, response, result.response)
+
       return true
     } catch (error) {
       sendError(request, response, addDuplicateSubscriptionCanonicalUrl(error, options))
+
       return true
     }
   }
@@ -393,16 +433,20 @@ function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map((item) => canonicalJson(item)).join(",")}]`
   }
+
   if (isJsonRecord(value)) {
     return `{${Object.entries(value)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
       .join(",")}}`
   }
+
   const result = JSON.stringify(value)
+
   if (result === undefined) {
     throw new Error("Idempotency requests must be JSON-serializable.")
   }
+
   return result
 }
 
@@ -412,20 +456,24 @@ function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>
 
 function decodeSubscriptionId(value: string): string {
   let id: string
+
   try {
     id = decodeURIComponent(value)
   } catch {
     throw new SubscriptionApiError("invalid_request", "Subscription ID must use valid percent-encoding.")
   }
+
   if (!/^subscription:[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id)) {
     throw new SubscriptionApiError("invalid_request", "Subscription ID must be a canonical subscription identifier.")
   }
+
   return id
 }
 
 function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: SubscriptionReadRouteOptions): unknown {
   if (error instanceof SubscriptionApiError && error.category === "conflict") {
     const existingSubscriptionId = error.details?.existingSubscriptionId
+
     if (typeof existingSubscriptionId === "string" && error.details?.canonicalUrl === undefined) {
       return new SubscriptionApiError(error.category, error.message, {
         ...error.details,
@@ -433,6 +481,7 @@ function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: Subscript
       })
     }
   }
+
   return error
 }
 
@@ -444,6 +493,7 @@ function sendIdempotentResponse(
   for (const [name, value] of Object.entries(result.headers)) {
     response.setHeader(name, value)
   }
+
   sendApiJson(response, result.statusCode, withCurrentCorrelation(result.body, correlationId(request)))
 }
 
@@ -451,6 +501,7 @@ function withCurrentCorrelation(body: unknown, currentCorrelationId: string): un
   if (!isJsonRecord(body) || !isJsonRecord(body.meta)) {
     return body
   }
+
   return { ...body, meta: { ...body.meta, correlationId: currentCorrelationId } }
 }
 
@@ -460,18 +511,24 @@ export function createSubscriptionApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!/^\/api\/(subscriptions|webhooks)(?:\/|$)/.test(url.pathname)) {
       return false
     }
+
     const identity = getRequestContext()?.identity
+
     if (identity === undefined) {
       sendError(request, response, new SubscriptionApiError("forbidden", "An authenticated identity is required."))
+
       return true
     }
+
     try {
       return await handleRequest(service, identity, request, response, url, options)
     } catch (error) {
       sendError(request, response, error)
+
       return true
     }
   }
@@ -492,50 +549,65 @@ async function handleRequest(
     const input = subscriptionListInput(url)
     const page = await service.listSubscriptions(identity, input)
     sendApiJson(response, 200, apiPage(request, page, input.limit))
+
     return true
   }
+
   if (url.pathname === "/api/subscriptions" && request.method === "POST") {
     requireIdempotencyKey(request)
     const created = await service.createSubscription(identity, parseCreateSubscription(await readJsonBody(request)))
     response.setHeader("etag", created.revision)
     response.setHeader("location", `/api/subscriptions/${encodeURIComponent(created.id)}`)
     sendApiJson(response, 201, apiResource(request, created))
+
     return true
   }
+
   if (subscriptionMatch !== null) {
     const id = decodeSubscriptionId(subscriptionMatch[1]!)
     const child = subscriptionMatch[2]
+
     if (child === "events" && request.method === "GET") {
       const input = subscriptionEventListInput(url)
       const page = await service.listSubscriptionEvents(identity, id, input)
       sendApiJson(response, 200, apiPage(request, page, input.limit))
+
       return true
     }
+
     if (child === "deliveries" && request.method === "GET") {
       const input = subscriptionDeliveryListInput(url)
       const page = await service.listDeliveries(identity, id, input)
       sendApiJson(response, 200, apiPage(request, page, input.limit))
+
       return true
     }
+
     if (child === undefined && request.method === "GET") {
       const subscription = await service.getSubscription(identity, id)
       response.setHeader("etag", subscription.revision)
       sendApiJson(response, 200, apiResource(request, subscription))
+
       return true
     }
+
     if (child === undefined && request.method === "PATCH") {
       requireIdempotencyKey(request)
       requireMergePatchContentType(request)
+
       const subscription = await service.updateSubscription(
         identity,
         id,
         requireIfMatch(request),
         parseSubscriptionPatch(await readJsonBody(request))
       )
+
       response.setHeader("etag", subscription.revision)
       sendApiJson(response, 200, apiResource(request, subscription))
+
       return true
     }
+
     if (child === undefined && request.method === "DELETE") {
       requireIdempotencyKey(request)
       const subscription = await service.cancelSubscription(identity, id, requireIfMatch(request))
@@ -548,18 +620,24 @@ async function handleRequest(
           id: subscription.id
         })
       )
+
       return true
     }
   }
+
   if (url.pathname === "/api/webhooks" && request.method === "GET") {
     const limit = queryInteger(url, "limit", 20)
+
     const page = await service.listWebhooks(identity, {
       cursor: queryOptionalString(url, "cursor"),
       limit
     })
+
     sendApiJson(response, 200, apiPage(request, page, limit))
+
     return true
   }
+
   if (url.pathname === "/api/webhooks" && request.method === "POST") {
     requireIdempotencyKey(request)
     const input = parseCreateWebhook(await readJsonBody(request))
@@ -568,107 +646,141 @@ async function handleRequest(
     response.setHeader("etag", created.webhook.revision)
     response.setHeader("location", `/api/webhooks/${encodeURIComponent(created.webhook.id)}`)
     sendApiJson(response, 201, apiResource(request, created))
+
     return true
   }
+
   if (webhookMatch !== null) {
     const id = decodeURIComponent(webhookMatch[1]!)
     const action = webhookMatch[2]
+
     if (action === "rotate-secret" && request.method === "POST") {
       requireIdempotencyKey(request)
       const body = await readJsonBody(request)
       assertKnownFields(body, ["overlapSeconds"])
+
       const overlapSeconds =
         body.overlapSeconds === undefined ? undefined : numberValue(body.overlapSeconds, "overlapSeconds")
+
       const rotated = await service.rotateWebhookSecret(identity, id, requireIfMatch(request), overlapSeconds)
       response.setHeader("etag", rotated.webhook.revision)
       sendApiJson(response, 200, apiResource(request, rotated))
+
       return true
     }
+
     if (action === "verify" && request.method === "POST") {
       requireIdempotencyKey(request)
       const revision = requireIfMatch(request)
       const body = await readJsonBody(request)
+
       if (Object.keys(body).length > 0) {
         throw new SubscriptionApiError("invalid_request", "Webhook verification accepts only an empty JSON object.")
       }
+
       const webhook = await service.getWebhook(identity, id)
       const destination = await resolvePublicWebhookUrl(webhook.url)
+
       if (options.verifyWebhook === undefined) {
         throw new SubscriptionApiError(
           "unprocessable",
           "Webhook verification is unavailable until the delivery transport is configured."
         )
       }
+
       const verified = await options.verifyWebhook(destination, { webhookId: webhook.id })
+
       if (!verified) {
         throw new SubscriptionApiError("conflict", "Webhook verification did not complete successfully.")
       }
+
       const activated = await service.activateWebhook(identity, id, revision)
       response.setHeader("etag", activated.revision)
       sendApiJson(response, 200, apiResource(request, activated))
+
       return true
     }
+
     if (action === undefined && request.method === "GET") {
       const webhook = await service.getWebhook(identity, id)
       response.setHeader("etag", webhook.revision)
       sendApiJson(response, 200, apiResource(request, webhook))
+
       return true
     }
+
     if (action === undefined && request.method === "PATCH") {
       requireIdempotencyKey(request)
       requireMergePatchContentType(request)
       const patch = parseWebhookPatch(await readJsonBody(request))
+
       if (patch.url !== undefined) {
         await resolvePublicWebhookUrl(patch.url)
       }
+
       const webhook = await service.updateWebhook(identity, id, requireIfMatch(request), patch)
       response.setHeader("etag", webhook.revision)
       sendApiJson(response, 200, apiResource(request, webhook))
+
       return true
     }
+
     if (action === undefined && request.method === "DELETE") {
       requireIdempotencyKey(request)
       const webhook = await service.cancelWebhook(identity, id, requireIfMatch(request))
       sendApiJson(response, 200, apiResource(request, { cancelledAt: webhook.cancelledAt, id: webhook.id }))
+
       return true
     }
   }
+
   return false
 }
 
 function requireIfMatch(request: IncomingMessage): string {
   const value = request.headers["if-match"]
+
   if (Array.isArray(value) || hasMultipleHeaderValues(request, "if-match")) {
     throw new SubscriptionApiError("invalid_request", "If-Match must appear once.")
   }
+
   const revision = value
+
   if (revision === undefined || revision.length === 0) {
     throw new SubscriptionApiError("precondition_failed", "If-Match is required for this mutation.")
   }
+
   return revision
 }
 
 function requireIdempotencyKey(request: IncomingMessage): string {
   const value = request.headers["idempotency-key"]
+
   if (Array.isArray(value) || hasMultipleHeaderValues(request, "idempotency-key")) {
     throw new SubscriptionApiError("invalid_request", "Idempotency-Key must appear once.")
   }
+
   const key = value
+
   if (key === undefined || !/^[\x20-\x7e]{8,128}$/.test(key)) {
     throw new SubscriptionApiError(
       "invalid_request",
       "Idempotency-Key must contain 8 to 128 printable ASCII characters."
     )
   }
+
   return key
 }
 
 function requireMergePatchContentType(request: IncomingMessage): void {
   const value = request.headers["content-type"]
+
   if (hasMultipleHeaderValues(request, "content-type")) {
     throw new SubscriptionApiError("invalid_request", "Content-Type must appear once.")
   }
+
   const contentType = value
+
   if (contentType?.split(";", 1)[0]?.trim().toLowerCase() !== "application/merge-patch+json") {
     throw new SubscriptionApiError("invalid_request", "PATCH requires Content-Type application/merge-patch+json.")
   }
@@ -676,9 +788,11 @@ function requireMergePatchContentType(request: IncomingMessage): void {
 
 function requireJsonContentType(request: IncomingMessage): void {
   const value = request.headers["content-type"]
+
   if (hasMultipleHeaderValues(request, "content-type")) {
     throw new SubscriptionApiError("invalid_request", "Content-Type must appear once.")
   }
+
   if (value?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
     throw new SubscriptionApiError("invalid_request", "POST requires Content-Type application/json.")
   }
@@ -686,25 +800,32 @@ function requireJsonContentType(request: IncomingMessage): void {
 
 async function requireEmptyDeleteBody(request: IncomingMessage): Promise<void> {
   const contentLength = request.headers["content-length"]
+
   if (hasMultipleHeaderValues(request, "content-length")) {
     request.destroy()
     throw new SubscriptionApiError("invalid_request", "DELETE requests must not include a request body.")
   }
+
   let bytes = 0
   let timedOut = false
+
   const timeout = setTimeout(() => {
     timedOut = true
     request.destroy()
   }, 1000)
+
   timeout.unref()
+
   try {
     for await (const chunk of request) {
       bytes += Buffer.isBuffer(chunk) ? chunk.byteLength : Buffer.byteLength(chunk)
+
       if (bytes > 1024) {
         request.destroy()
         throw new SubscriptionApiError("invalid_request", "DELETE requests must not include a request body.")
       }
     }
+
     if (bytes > 0 || (contentLength !== undefined && contentLength !== "0")) {
       throw new SubscriptionApiError("invalid_request", "DELETE requests must not include a request body.")
     }
@@ -712,9 +833,11 @@ async function requireEmptyDeleteBody(request: IncomingMessage): Promise<void> {
     if (error instanceof SubscriptionApiError) {
       throw error
     }
+
     if (timedOut) {
       throw new SubscriptionApiError("invalid_request", "DELETE request body did not finish promptly.")
     }
+
     throw error
   } finally {
     clearTimeout(timeout)
@@ -723,11 +846,13 @@ async function requireEmptyDeleteBody(request: IncomingMessage): Promise<void> {
 
 function hasMultipleHeaderValues(request: IncomingMessage, name: string): boolean {
   const distinct = request.headersDistinct[name]
+
   return Array.isArray(request.headers[name]) || (distinct !== undefined && distinct.length > 1)
 }
 
 function parseCreateSubscription(body: Readonly<Record<string, unknown>>): CreateSubscriptionInput {
   assertKnownFields(body, ["delivery", "eventTypes", "frequency", "name", "target", "timezone"])
+
   return {
     delivery: parseDelivery(body.delivery),
     eventTypes: parseEventTypes(body.eventTypes),
@@ -740,21 +865,24 @@ function parseCreateSubscription(body: Readonly<Record<string, unknown>>): Creat
 
 function parseSubscriptionPatch(body: Readonly<Record<string, unknown>>): UpdateSubscriptionInput {
   assertKnownFields(body, ["delivery", "eventTypes", "frequency", "name", "status", "timezone"])
+
   const patch: UpdateSubscriptionInput = {
-    ...(body.delivery === undefined ? {} : { delivery: parseDelivery(body.delivery) }),
-    ...(body.eventTypes === undefined ? {} : { eventTypes: parseEventTypes(body.eventTypes) }),
-    ...(body.frequency === undefined
-      ? {}
-      : { frequency: enumValue(body.frequency, "frequency", ["daily", "hourly", "immediate"]) }),
-    ...(body.name === undefined ? {} : { name: stringValue(body.name, "name") }),
-    ...(body.status === undefined ? {} : { status: enumValue(body.status, "status", ["active", "paused"]) }),
-    ...(body.timezone === undefined ? {} : { timezone: stringValue(body.timezone, "timezone") })
+    ...(body.delivery !== undefined && { delivery: parseDelivery(body.delivery) }),
+    ...(body.eventTypes !== undefined && { eventTypes: parseEventTypes(body.eventTypes) }),
+    ...(body.frequency !== undefined && {
+      frequency: enumValue(body.frequency, "frequency", ["daily", "hourly", "immediate"])
+    }),
+    ...(body.name !== undefined && { name: stringValue(body.name, "name") }),
+    ...(body.status !== undefined && { status: enumValue(body.status, "status", ["active", "paused"]) }),
+    ...(body.timezone !== undefined && { timezone: stringValue(body.timezone, "timezone") })
   }
+
   return patch
 }
 
 function parseCreateWebhook(body: Readonly<Record<string, unknown>>): CreateWebhookInput {
   assertKnownFields(body, ["eventTypes", "name", "url"])
+
   return {
     eventTypes: parseEventTypes(body.eventTypes ?? []),
     name: stringValue(body.name, "name"),
@@ -764,11 +892,12 @@ function parseCreateWebhook(body: Readonly<Record<string, unknown>>): CreateWebh
 
 function parseWebhookPatch(body: Readonly<Record<string, unknown>>): UpdateWebhookInput {
   assertKnownFields(body, ["eventTypes", "name", "status", "url"])
+
   return {
-    ...(body.eventTypes === undefined ? {} : { eventTypes: parseEventTypes(body.eventTypes) }),
-    ...(body.name === undefined ? {} : { name: stringValue(body.name, "name") }),
-    ...(body.status === undefined ? {} : { status: enumValue(body.status, "status", ["paused"]) }),
-    ...(body.url === undefined ? {} : { url: stringValue(body.url, "url") })
+    ...(body.eventTypes !== undefined && { eventTypes: parseEventTypes(body.eventTypes) }),
+    ...(body.name !== undefined && { name: stringValue(body.name, "name") }),
+    ...(body.status !== undefined && { status: enumValue(body.status, "status", ["paused"]) }),
+    ...(body.url !== undefined && { url: stringValue(body.url, "url") })
   }
 }
 
@@ -779,6 +908,7 @@ function parseEventTypes(value: unknown): readonly SubscriptionEventType[] {
   ) {
     throw new SubscriptionApiError("invalid_request", "eventTypes must contain only supported event types.")
   }
+
   return [...new Set(value)] as SubscriptionEventType[]
 }
 
@@ -786,27 +916,35 @@ function parseDelivery(value: unknown): readonly SubscriptionDeliveryPreference[
   if (!Array.isArray(value)) {
     throw new SubscriptionApiError("invalid_request", "delivery must be an array.")
   }
+
   return value.map((item) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) {
       throw new SubscriptionApiError("invalid_request", "Each delivery preference must be an object.")
     }
+
     const preference = item as Readonly<Record<string, unknown>>
     assertKnownFields(preference, ["channel", "destinationId", "isEnabled"])
     const channel = enumValue(preference.channel, "delivery.channel", ["email", "in-app", "webhook"])
     const isEnabled = preference.isEnabled
+
     if (typeof isEnabled !== "boolean") {
       throw new SubscriptionApiError("invalid_request", "delivery.isEnabled must be boolean.")
     }
+
     if (channel === "in-app") {
       return { channel, destinationId: null, isEnabled }
     }
+
     const destinationId = preference.destinationId
+
     if (destinationId !== null && typeof destinationId !== "string") {
       throw new SubscriptionApiError("invalid_request", "delivery.destinationId must be a string or null.")
     }
+
     if (channel === "webhook" && (typeof destinationId !== "string" || destinationId.length === 0)) {
       throw new SubscriptionApiError("invalid_request", "Webhook delivery requires a destinationId.")
     }
+
     return { channel, destinationId, isEnabled }
   }) as SubscriptionDeliveryPreference[]
 }
@@ -815,9 +953,12 @@ function parseTarget(value: unknown): SubscriptionTarget {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new SubscriptionApiError("invalid_request", "target must be an object.")
   }
+
   const target = value as Readonly<Record<string, unknown>>
+
   if (target.type === "record") {
     assertKnownFields(target, ["recordId", "recordType", "type"])
+
     return {
       recordId: stringValue(target.recordId, "target.recordId"),
       recordType: enumValue(target.recordType, "target.recordType", [
@@ -832,6 +973,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
       type: "record"
     }
   }
+
   if (
     target.type === "query" &&
     typeof target.request === "object" &&
@@ -839,6 +981,7 @@ function parseTarget(value: unknown): SubscriptionTarget {
     !Array.isArray(target.request)
   ) {
     assertKnownFields(target, ["request", "searchType", "type"])
+
     return {
       request: target.request as Readonly<Record<string, unknown>>,
       searchType: enumValue(target.searchType, "target.searchType", [
@@ -851,12 +994,14 @@ function parseTarget(value: unknown): SubscriptionTarget {
       type: "query"
     }
   }
+
   throw new SubscriptionApiError("invalid_request", "target must be a supported record or query target.")
 }
 
 function assertKnownFields(body: Readonly<Record<string, unknown>>, fields: readonly string[]): void {
   const allowed = new Set(fields)
   const unknown = Object.keys(body).find((field) => !allowed.has(field))
+
   if (unknown !== undefined) {
     throw new SubscriptionApiError("invalid_request", `Unknown field: ${unknown}.`)
   }
@@ -866,6 +1011,7 @@ function stringValue(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new SubscriptionApiError("invalid_request", `${field} must be a non-empty string.`)
   }
+
   return value.trim()
 }
 
@@ -873,6 +1019,7 @@ function enumValue<const Value extends string>(value: unknown, field: string, va
   if (typeof value !== "string" || !values.includes(value as Value)) {
     throw new SubscriptionApiError("invalid_request", `${field} is invalid.`)
   }
+
   return value as Value
 }
 
@@ -880,11 +1027,13 @@ function numberValue(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
     throw new SubscriptionApiError("invalid_request", `${field} must be an integer.`)
   }
+
   return value
 }
 
 function sendError(request: IncomingMessage, response: ServerResponse, error: unknown): void {
   let apiError: LegislationError
+
   if (error instanceof LegislationError) {
     apiError = error
   } else if (error instanceof SubscriptionApiError) {
@@ -896,6 +1045,7 @@ function sendError(request: IncomingMessage, response: ServerResponse, error: un
   } else {
     apiError = new LegislationError("internal", "The request could not be completed")
   }
+
   sendApiError(request, response, apiError)
 }
 

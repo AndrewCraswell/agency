@@ -42,6 +42,7 @@ describe("parseGovInfoCommitteeDirectory", () => {
       "Alex Representative (ca-03) chairman",
       'Charles J. "Chuck" Fleischmann     Mike Quigley (il-05)\n        (tn-03)                      Grace Meng (ny-06)\nMario Diaz-Balart (fl-26) vice       Steny H. Hoyer (md-05)\n        chair                        Marcy Kaptur (oh-09)'
     )
+
     const record = parseGovInfoCommitteeDirectory(fixture).find((value) => value.name === "House Committee 1")
     expect(record?.members).toEqual([
       { chamber: "lower", district: "3", name: 'Charles J. "Chuck" Fleischmann', state: "TN" },
@@ -58,6 +59,7 @@ describe("parseGovInfoCommitteeDirectory", () => {
       "Alex Representative (ca-03) chairman",
       "Sheri Biggs  (sc-03)                 Bill Foster (il-11)"
     )
+
     expect(
       parseGovInfoCommitteeDirectory(fixture).find((value) => value.name === "House Committee 1")?.members
     ).toEqual([
@@ -75,11 +77,15 @@ describe("parseGovInfoCommitteeDirectory", () => {
 function directoryFixture(): string {
   const senate = Array.from({ length: 10 }, (_, index) => {
     const suffix = index + 1
+
     return `Senate Committee ${suffix}\n\nJane Q. Senator (wa) chairman    John Senator (or) ranking member`
   }).join("\n\n")
+
   const house = Array.from({ length: 10 }, (_, index) => {
     const suffix = index + 1
+
     return `House Committee ${suffix}\n\nAlex Representative (ca-03) chairman`
   }).join("\n\n")
+
   return `STANDING COMMITTEES OF THE SENATE\n\n${senate}\n\nSUBCOMMITTEES\n\nOVERSIGHT AND REVIEW\n\nJane Q. Senator (wa) chair\n\nSTANDING COMMITTEES OF THE HOUSE\n\n${house}\n\nJOINT COMMITTEES`
 }

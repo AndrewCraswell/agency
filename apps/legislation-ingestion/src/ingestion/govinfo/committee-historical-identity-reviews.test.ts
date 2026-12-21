@@ -23,6 +23,7 @@ describe("historical reviewed identity manifests", () => {
           chamber: identity.chamber,
           members: [{ name: identity.printedName, state: identity.state, chamber: identity.chamber }]
         }))
+
         for (const context of identity.contexts) {
           if (
             context.parentName &&
@@ -42,7 +43,9 @@ describe("historical reviewed identity manifests", () => {
             })
           }
         }
+
         const directory = directoryFor(edition.packageId, edition.congress)
+
         const review = {
           ...edition,
           identities: [identity],
@@ -50,6 +53,7 @@ describe("historical reviewed identity manifests", () => {
           entries: records.reduce((count, record) => count + record.members.length, 0),
           fingerprint: createHash("sha256").update(JSON.stringify(records)).digest("hex")
         }
+
         const catalog: GovInfoPersonCatalog = {
           people: [
             {
@@ -70,6 +74,7 @@ describe("historical reviewed identity manifests", () => {
           ],
           aliases: []
         }
+
         expect(validateGovInfoIdentityReview(review, records, directory, catalog).size).toBe(identity.contexts.length)
         expect(validateGovInfoIdentityReview(review, records, directory, { ...catalog, terms: [] }).size).toBe(0)
         expect(

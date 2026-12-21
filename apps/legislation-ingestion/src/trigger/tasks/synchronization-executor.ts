@@ -26,6 +26,7 @@ export async function executeSynchronizationTask(
 ): Promise<SynchronizationTaskResult> {
   const config = loadConfig()
   const { database, pool } = createDatabase(config.database)
+
   try {
     const result =
       intent.identity.provider === "govinfo"
@@ -47,11 +48,14 @@ export async function executeSynchronizationTask(
             onProgress: (event) => logger.info("Congress.gov synchronization progress", event),
             workflowExecutionId: triggerRunId
           })
+
     const successful = requireSuccessfulSynchronizationResult(result)
+
     if (intent.identity.provider === "govinfo" && successful.status === "succeeded") {
       const dispatch = recurringGovInfoBillDocumentDispatch(intent, triggerRunId)
       await (dependencies.dispatchRecurringBillDocuments ?? dispatchRecurringBillDocuments)(dispatch)
     }
+
     if (
       intent.identity.provider === "openstates" &&
       intent.identity.domain === "bills" &&
@@ -60,6 +64,7 @@ export async function executeSynchronizationTask(
       const dispatch = recurringOpenStatesBillDocumentDispatch(intent, triggerRunId)
       await (dependencies.dispatchRecurringBillDocuments ?? dispatchRecurringOpenStatesBillDocuments)(dispatch)
     }
+
     return successful
   } catch (error) {
     if (error instanceof JobAlreadyRunningError) {
@@ -71,6 +76,7 @@ export async function executeSynchronizationTask(
         status: "overlap_skipped" as const
       })
     }
+
     throw error
   } finally {
     await pool.end()

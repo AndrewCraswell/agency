@@ -42,14 +42,17 @@ function createDatabaseHarness(existingSourceUpdatedAt?: Date): {
 } {
   let checkpoint: { cursor: { nextOffset: number }; source: string } | undefined
   const checkpointWrites: number[] = []
+
   const database = {
     insert: () => ({
       values: (value: { cursor: Record<string, unknown> }) => ({
         onConflictDoUpdate: async () => {
           const nextOffset = value.cursor.nextOffset
+
           if (typeof nextOffset !== "number") {
             throw new Error("Test checkpoint did not contain a numeric offset")
           }
+
           checkpoint = { cursor: { nextOffset }, source: "congress" }
           checkpointWrites.push(nextOffset)
         }
@@ -65,6 +68,7 @@ function createDatabaseHarness(existingSourceUpdatedAt?: Date): {
       })
     })
   } as unknown as LegislationDatabase
+
   return {
     checkpointWrites,
     database,
@@ -80,6 +84,7 @@ describe("Congress event synchronization", () => {
 
   it("stores dated and undated hearing publications without invoking event persistence", async () => {
     const references = [hearingReference(80170), hearingReference(80171)]
+
     const client: EventClient = {
       async *committeeMeetings() {
         yield* []
@@ -99,6 +104,7 @@ describe("Congress event synchronization", () => {
             sourceUrl: reference.url
           }
         }
+
         return {
           hearing: {
             chamber: "House",
@@ -118,6 +124,7 @@ describe("Congress event synchronization", () => {
         }
       }
     }
+
     const harness = createDatabaseHarness()
 
     const result = await synchronizeCongressEvents(harness.database, client, 113, "hearings")
@@ -136,6 +143,7 @@ describe("Congress event synchronization", () => {
   it("rematerializes equal-timestamp events only when explicitly requested", async () => {
     const updatedAt = new Date("2026-08-26T12:00:00.000Z")
     const reference = committeeMeetingReference("119189")
+
     const client: EventClient = {
       async *committeeMeetings(_congress, startOffset = 0) {
         if (startOffset === 0) {

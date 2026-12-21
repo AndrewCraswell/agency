@@ -12,7 +12,7 @@ describe("production refresh configuration", () => {
   })
 
   it("fails closed when the protected value is absent or does not require TLS", () => {
-    expect(() => productionRefreshEndpoint({})).toThrow()
+    expect(() => productionRefreshEndpoint({})).toThrow(Error)
     expect(() =>
       productionRefreshEndpoint({
         LEGISLATION_PRODUCTION_REFRESH_DATABASE_URL: "postgresql://refresh:secret@production.invalid/legislation"

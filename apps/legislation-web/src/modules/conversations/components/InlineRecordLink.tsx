@@ -14,25 +14,33 @@ import { VoteDetails } from "./VoteDetails"
 import * as styles from "./ConversationResponse.css"
 
 type Mention = Readonly<{ reference: PresentationReference; record: EntityCard }>
+
 type InlineRecordLinkProps = Readonly<{ mention: Mention; children: ReactNode }>
+
 type InspectRecordProps = InlineRecordLinkProps & Readonly<{ descriptionId: string }>
+
 const resultSchema = z.object({ resultSet: entityPageSchema })
 
 export function responseRecordMentions(message: UIMessage) {
   const mentions = new Map<string, Mention>()
+
   for (const part of message.parts) {
     if (part.type !== "dynamic-tool" || part.state !== "output-available") {
       continue
     }
+
     const result = resultSchema.safeParse(part.output)
+
     if (!result.success) {
       continue
     }
+
     for (const record of result.data.resultSet.items) {
       const reference = { resultId: result.data.resultSet.id, recordId: record.id }
       mentions.set(recordMentionHref(reference), { reference, record })
     }
   }
+
   return mentions
 }
 
@@ -42,6 +50,7 @@ function InspectRecord({ mention, children, descriptionId }: InspectRecordProps)
   const { stopScroll } = useStickToBottomContext()
   const selection = isOpen ? mention.reference : undefined
   const returnFocus = () => trigger.current?.focus({ preventScroll: true })
+
   return (
     <>
       <button
@@ -69,9 +78,12 @@ export function InlineRecordLink({ mention, children }: InlineRecordLinkProps) {
   const { record, reference } = mention
   const descriptionId = useId()
   const href = recordHref(record, reference.resultId)
+
   const description =
     href && !href.startsWith("/") ? `Open record in a new tab: ${record.title}` : `Open record: ${record.title}`
+
   let link: ReactNode
+
   if (record.kind === "vote" || record.kind === "meeting") {
     link = (
       <InspectRecord mention={mention} descriptionId={descriptionId}>
@@ -94,6 +106,7 @@ export function InlineRecordLink({ mention, children }: InlineRecordLinkProps) {
   } else {
     return <span>{children}</span>
   }
+
   return (
     <>
       {link}

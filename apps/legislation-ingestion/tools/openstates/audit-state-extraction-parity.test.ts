@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   bytes: Buffer.alloc(0),
   corrupt: false
 }))
+
 vi.mock("commander", () => ({
   Command: class {
     args = ["ak", "34"]
@@ -27,6 +28,7 @@ vi.mock("commander", () => ({
     }
   }
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -38,6 +40,7 @@ vi.mock("pg", () => ({
         return {
           query: async (sql: string) => {
             mocks.query(sql)
+
             return {
               rows: sql.includes("transaction_timestamp")
                 ? [{ observed_at: "2026-09-17" }]
@@ -50,13 +53,18 @@ vi.mock("pg", () => ({
                     : []
             }
           },
-          release() {}
+          release() {
+            return
+          }
         }
       }
-      async end() {}
+      async end() {
+        return
+      }
     }
   }
 }))
+
 vi.mock("../../src/ingestion/documents/artifact-store.js", () => ({
   LocalArtifactStore: class {
     async put(_path: string, bytes: Buffer) {
@@ -67,6 +75,7 @@ vi.mock("../../src/ingestion/documents/artifact-store.js", () => ({
     }
   }
 }))
+
 const row = {
   id: "local",
   bill_id: "bill:ak:34:hb:1",
@@ -77,6 +86,7 @@ const row = {
   ocr_status: "processed",
   processing_status: "processed"
 }
+
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
@@ -88,10 +98,12 @@ beforeEach(() => {
   mocks.bytes = Buffer.alloc(0)
   mocks.corrupt = false
 })
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
 })
+
 it("matches canonical source identity across database IDs and only reads databases", async () => {
   await import("./audit-state-extraction-parity.js")
   expect(JSON.parse(mocks.bytes.toString())).toMatchObject({
@@ -102,24 +114,39 @@ it("matches canonical source identity across database IDs and only reads databas
   })
   expect(mocks.query.mock.calls.every(([sql]) => /^(begin|set local|select|rollback)/.test(sql))).toBe(true)
 })
+
 it.each(["missing", "changed-source", "duplicate-target", "duplicate-reference"])(
   "excludes unsafe %s matches",
   async (scenario) => {
-    if (scenario === "missing") mocks.target = [{ ...row, source_url: "https://example.test/other" }]
-    if (scenario === "changed-source") mocks.target = [{ ...row, source_sha256: "b".repeat(64) }]
-    if (scenario === "duplicate-target") mocks.target.push({ ...row })
-    if (scenario === "duplicate-reference") mocks.reference.push({ ...row, id: "other-local" })
+    if (scenario === "missing") {
+      mocks.target = [{ ...row, source_url: "https://example.test/other" }]
+    }
+
+    if (scenario === "changed-source") {
+      mocks.target = [{ ...row, source_sha256: "b".repeat(64) }]
+    }
+
+    if (scenario === "duplicate-target") {
+      mocks.target.push({ ...row })
+    }
+
+    if (scenario === "duplicate-reference") {
+      mocks.reference.push({ ...row, id: "other-local" })
+    }
+
     await import("./audit-state-extraction-parity.js")
     const report = JSON.parse(mocks.bytes.toString())
     expect(report.differences).toEqual([])
     expect(report.unresolved.length).toBeGreaterThan(0)
   }
 )
+
 it("counts identical text without producing repair candidates", async () => {
   mocks.target = [{ ...row, id: "production" }]
   await import("./audit-state-extraction-parity.js")
   expect(JSON.parse(mocks.bytes.toString())).toMatchObject({ identical: 1, differences: [], unresolved: [] })
 })
+
 it("distinguishes existing failed extraction from absent source records", async () => {
   mocks.target = [{ ...row, id: "production", processing_status: "failed", text_hash: null, characters: null }]
   await import("./audit-state-extraction-parity.js")
@@ -135,10 +162,12 @@ it("distinguishes existing failed extraction from absent source records", async 
     ]
   })
 })
+
 it("rejects empty reference evidence", async () => {
   mocks.reference = []
   await expect(import("./audit-state-extraction-parity.js")).rejects.toThrow("nonempty reference")
 })
+
 it("rejects corrupted persisted evidence", async () => {
   mocks.corrupt = true
   await expect(import("./audit-state-extraction-parity.js")).rejects.toThrow("checksum verification failed")

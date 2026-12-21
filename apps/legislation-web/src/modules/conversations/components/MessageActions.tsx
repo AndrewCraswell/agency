@@ -13,6 +13,7 @@ export function MessageActions({ message, isRunning = false }: Readonly<{ messag
   const clipboard = useClipboard({ timeout: 1800 })
   const text = answerPlainText(message)
   const label = message.role === "user" ? "Copy message" : "Copy response"
+
   return (
     <div className={styles.messageActions} data-message-actions>
       <MessageTimestamp message={message} />

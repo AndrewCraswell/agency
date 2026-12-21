@@ -14,6 +14,7 @@ const execute = promisify(execFile)
 const contract = "fr-reviewed-pdf-regions-2026-09-15"
 const artifactHash = "2becceee78ccdac5369e37fa877be85a564ff01b103952082d545a748d97439a"
 const artifactBytes = 5862981
+
 const regionSchema = z
   .strictObject({
     page: z.int().positive(),
@@ -23,7 +24,9 @@ const regionSchema = z
     bottom: z.number().positive()
   })
   .refine((r) => r.right > r.left && r.bottom > r.top, "invalid_pdf_region")
+
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const resultSchema = z.strictObject({
   contract: z.literal(contract),
   inspection: frPdfInspectionSchema,
@@ -102,6 +105,7 @@ export function validateReviewedFrRegionText(nativeIdentity: string, text: strin
   )
   const footers = [...key.matchAll(/\[fr doc\.\s+([a-z0-9]+(?:-[a-z0-9]+)+)\s+filed/g)]
   invariant(footers.length === 1 && footers[0]?.[1] === plan.publisherNumber, "fr_pdf_region_footer_mismatch")
+
   return {
     ...plan,
     text,
@@ -124,6 +128,7 @@ export async function extractReviewedFrPdfRegions(path: string) {
   invariant(bytes.length === artifactBytes && digest(bytes) === artifactHash, "fr_pdf_regions_source_changed")
   // inspectFrPdf has initialized the canvas globals required by the same PDF.js worker.
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs")
+
   const loading = getDocument({
     data: Uint8Array.from(bytes),
     stopAtErrors: true,
@@ -134,11 +139,14 @@ export async function extractReviewedFrPdfRegions(path: string) {
       new URL("standard_fonts/", import.meta.resolve("pdfjs-dist/package.json"))
     ).replaceAll("\\", "/")
   })
+
   try {
     const pdf = await loading.promise
     const documents = []
+
     for (const plan of plans) {
       const texts = []
+
       for (const raw of plan.regions) {
         const region = regionSchema.parse(raw)
         const page = await pdf.getPage(region.page)
@@ -149,10 +157,12 @@ export async function extractReviewedFrPdfRegions(path: string) {
         )
         const content = await page.getTextContent()
         const selected = []
+
         for (const item of content.items) {
           if (!("str" in item) || !item.str.trim()) {
             continue
           }
+
           const [left, baseline] = viewport.convertToViewportPoint(item.transform[4] ?? NaN, item.transform[5] ?? NaN)
           invariant(
             left !== undefined && baseline !== undefined && Number.isFinite(left) && Number.isFinite(baseline),
@@ -161,21 +171,26 @@ export async function extractReviewedFrPdfRegions(path: string) {
           const top = baseline - item.height
           const right = left + item.width
           const intersects = right > region.left && left < region.right && baseline > region.top && top < region.bottom
+
           if (!intersects) {
             continue
           }
+
           invariant(
             left >= region.left && right <= region.right && top >= region.top && baseline <= region.bottom,
             "fr_pdf_region_cuts_text"
           )
           selected.push(item.str)
         }
+
         invariant(selected.length > 0, "fr_pdf_region_empty")
         texts.push(selected.join(" "))
         page.cleanup()
       }
+
       documents.push(validateReviewedFrRegionText(plan.nativeIdentity, texts.join("\n")))
     }
+
     return resultSchema.parse({ contract, inspection, documents, publicationReady: false })
   } finally {
     await loading.destroy()
@@ -192,9 +207,11 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
     import.meta.resolve("pdfjs-dist/package.json"),
     import.meta.resolve("@napi-rs/canvas/package.json")
   ]
+
   const implementationHash = digest(
     JSON.stringify(await Promise.all(files.map(async (file) => digest(await readFile(new URL(file))))))
   )
+
   const sourceStat = await stat(path)
   invariant(sourceStat.isFile() && sourceStat.size === artifactBytes, "fr_pdf_regions_source_unreviewed")
   const input = await readFile(path)
@@ -202,6 +219,7 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
   const generation = digest(JSON.stringify([contract, artifactHash, implementationHash, plans]))
   const target = join(output, `${generation}.json`)
   const storedSchema = z.strictObject({ generation: hash, implementationHash: hash, result: resultSchema })
+
   const validate = (value: unknown) => {
     const stored = storedSchema.parse(value)
     invariant(
@@ -216,18 +234,23 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
       new Set(stored.result.documents.map((row) => row.nativeIdentity)).size === plans.length,
       "fr_pdf_regions_inventory_mismatch"
     )
+
     for (const row of stored.result.documents) {
       invariant(
         isDeepStrictEqual(validateReviewedFrRegionText(row.nativeIdentity, row.text), row),
         "fr_pdf_regions_evidence_changed"
       )
     }
+
     return stored
   }
+
   const readStored = async () => {
     invariant((await stat(target)).size <= 8 * 1024 * 1024, "fr_pdf_regions_artifact_size_limit")
+
     return validate(JSON.parse(await readFile(target, "utf8")))
   }
+
   try {
     return { artifact: await readStored(), reused: true, path: target }
   } catch (error) {
@@ -235,7 +258,9 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
       throw error
     }
   }
+
   const worker = fileURLToPath(new URL("./workers/extract-fr-pdf-regions.ts", import.meta.url))
+
   const result = await execute(process.execPath, ["--max-old-space-size=512", "--import", "tsx", worker, path], {
     timeout: 90000,
     maxBuffer: 8 * 1024 * 1024,
@@ -246,23 +271,28 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
       )
     )
   })
+
   const artifact = validate({ generation, implementationHash, result: JSON.parse(result.stdout) })
   await mkdir(output, { recursive: true })
   const temporary = join(output, `${randomUUID()}.tmp`)
   let reused = false
+
   try {
     await writeFile(temporary, JSON.stringify(artifact), { flag: "wx", flush: true })
+
     try {
       await link(temporary, target)
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
         throw error
       }
+
       invariant(isDeepStrictEqual(await readStored(), artifact), "fr_pdf_regions_immutable_conflict")
       reused = true
     }
   } finally {
     await rm(temporary, { force: true })
   }
+
   return { artifact, reused, path: target }
 }

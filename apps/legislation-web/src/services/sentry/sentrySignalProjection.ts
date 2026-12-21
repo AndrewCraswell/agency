@@ -31,13 +31,16 @@ const nativeError = z.enum([
   "LegislationError",
   "ZodError"
 ])
+
 const list = (value: unknown, maximum: number) => (Array.isArray(value) ? value.slice(-maximum) : [])
 
 export function projectSentryBreadcrumb(value: unknown, policy: SentryPayloadPolicy): Breadcrumb | null {
   const crumb = payloadRecord(value)
+
   if (typeof crumb.message !== "string" || !isTelemetryEventName(crumb.message)) {
     return null
   }
+
   return {
     type: "default",
     category: "rostra",
@@ -50,6 +53,7 @@ export function projectSentryBreadcrumb(value: unknown, policy: SentryPayloadPol
 
 export function projectSentrySpan(value: unknown, policy: SentryPayloadPolicy): SpanJSON | null {
   const input = payloadRecord(value)
+
   const identity = z
     .object({
       trace_id: p.eventId,
@@ -59,13 +63,16 @@ export function projectSentrySpan(value: unknown, policy: SentryPayloadPolicy): 
       timestamp: p.timestamp.optional()
     })
     .safeParse(input)
+
   if (
     !identity.success ||
     (identity.data.timestamp !== undefined && identity.data.timestamp < identity.data.start_timestamp)
   ) {
     return null
   }
+
   const op = readPayloadField(p.spanOperation, input.op) ?? "app.operation"
+
   return {
     ...identity.data,
     op,
@@ -77,6 +84,7 @@ export function projectSentrySpan(value: unknown, policy: SentryPayloadPolicy): 
 
 function traceContext(value: unknown, policy: SentryPayloadPolicy) {
   const input = payloadRecord(value)
+
   const identity = z
     .object({
       trace_id: p.eventId,
@@ -84,9 +92,11 @@ function traceContext(value: unknown, policy: SentryPayloadPolicy) {
       parent_span_id: p.spanId.optional()
     })
     .safeParse(input)
+
   if (!identity.success) {
     return undefined
   }
+
   return {
     ...identity.data,
     op: readPayloadField(p.spanOperation, input.op) ?? "app.operation",
@@ -97,14 +107,17 @@ function traceContext(value: unknown, policy: SentryPayloadPolicy) {
 
 export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy): ErrorEvent | TransactionEvent {
   const event = readPayloadField(z.record(z.string(), z.unknown()), input)
+
   if (!event) {
     throw new TelemetryContractError("invalid_schema")
   }
+
   const context = payloadRecord(event.contexts)
   const trace = traceContext(context.trace, policy)
   const correlation = telemetryCorrelationSchema.safeParse(context.correlation)
   const extra = payloadRecord(event.extra)
   const safeExtra: Record<string, unknown> = projectSentryMetadata(extra, policy)
+
   if (extra.measurement !== undefined) {
     const measurement = payloadRecord(extra.measurement)
     safeExtra.measurement = {
@@ -114,6 +127,7 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
       outcome: readPayloadField(researchToolMeasurementSchema.shape.outcome, measurement.outcome)
     }
   }
+
   const base: Event = {
     event_id: readPayloadField(p.eventId, event.event_id),
     timestamp: readPayloadField(p.timestamp, event.timestamp),
@@ -131,19 +145,23 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
     ),
     extra: safeExtra,
     contexts: {
-      ...(trace ? { trace } : {}),
-      ...(correlation.success ? { correlation: correlation.data } : {})
+      ...(trace && { trace }),
+      ...(correlation.success && { correlation: correlation.data })
     },
     breadcrumbs: list(event.breadcrumbs, 20).flatMap((crumb) => {
       const projected = projectSentryBreadcrumb(crumb, policy)
+
       return projected ? [projected] : []
     })
   }
+
   if (event.type === "transaction") {
     const spans = list(event.spans, 200).flatMap((span) => {
       const projected = projectSentrySpan(span, policy)
+
       return projected ? [projected] : []
     })
+
     return {
       ...base,
       type: "transaction",
@@ -159,11 +177,14 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
       spans
     }
   }
+
   const exception = payloadRecord(event.exception)
+
   const values = list(exception.values, 8).map((item) => {
     const entry = payloadRecord(item)
     const mechanism = payloadRecord(entry.mechanism)
     const stack = payloadRecord(entry.stacktrace)
+
     return {
       type: readPayloadField(nativeError, entry.type) ?? "Error",
       value: "Application exception (message omitted)",
@@ -171,18 +192,23 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
       stacktrace: { frames: list(stack.frames, 50).map(projectStackFrame) }
     }
   })
+
   const debug = payloadRecord(event.debug_meta)
+
   const images = list(debug.images, 50).flatMap((image) => {
     const entry = payloadRecord(image)
     const debugId = readPayloadField(f.id, entry.debug_id)
     const filename = safeCodeLocation(entry.code_file)
+
     return entry.type === "sourcemap" && debugId && filename
       ? [{ type: "sourcemap" as const, code_file: filename, debug_id: debugId }]
       : []
   })
+
   const fingerprint = z
     .tuple([z.literal("citation_resolution"), z.literal("unmatched_reference")])
     .safeParse(event.fingerprint)
+
   return {
     ...base,
     type: undefined,

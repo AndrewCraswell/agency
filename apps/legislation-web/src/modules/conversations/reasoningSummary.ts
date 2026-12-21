@@ -14,16 +14,20 @@ const reasoningMetadataSchema = z.object({
 
 function summaryText(part: Extract<TextStreamPart<ToolSet>, { type: "reasoning-end" }>) {
   const metadata = reasoningMetadataSchema.safeParse(part.providerMetadata)
+
   if (!metadata.success) {
     return undefined
   }
+
   const text = metadata.data.openrouter.reasoning_details
     .flatMap((detail) => {
       const summary = reasoningSummaryDetailSchema.safeParse(detail)
+
       return summary.success ? [summary.data.summary] : []
     })
     .join("")
     .trim()
+
   return text || undefined
 }
 
@@ -40,32 +44,43 @@ export function exposeReasoningSummaries<TOOLS extends ToolSet>(
           for (const bufferedPart of buffered) {
             controller.enqueue(bufferedPart)
           }
+
           reasoningId = part.id
           buffered = []
+
           return
         }
+
         if (part.type === "reasoning-delta" || part.type === "reasoning-file") {
           return
         }
+
         if (part.type === "reasoning-end") {
           const text = summaryText(part)
+
           if (text) {
             const id = reasoningId ?? part.id
             controller.enqueue({ type: "reasoning-start", id })
             controller.enqueue({ type: "reasoning-delta", id, text })
             controller.enqueue({ type: "reasoning-end", id })
           }
+
           for (const bufferedPart of buffered) {
             controller.enqueue(bufferedPart)
           }
+
           reasoningId = undefined
           buffered = []
+
           return
         }
+
         if (reasoningId !== undefined) {
           buffered.push(part)
+
           return
         }
+
         controller.enqueue(part)
       },
       flush(controller) {

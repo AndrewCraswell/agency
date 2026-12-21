@@ -2,6 +2,7 @@ import { expect, it } from "vitest"
 import { legalCitationRequestSchema, validateLegalCitationResponse } from "./legal-citation-contract"
 
 const request = { citation: "21 CFR 177.2800", jurisdictionId: "jurisdiction:us" }
+
 const candidate = {
   provisionId: "00000000-0000-4000-8000-000000000001",
   versionId: "00000000-0000-4000-8000-000000000002",
@@ -18,6 +19,7 @@ const candidate = {
   textUrl:
     "/api/legal/versions/00000000-0000-4000-8000-000000000002/text?editionId=00000000-0000-4000-8000-000000000004"
 }
+
 const envelope = (data: unknown) => ({
   data,
   links: { self: "/api/legal/provisions/resolve" },

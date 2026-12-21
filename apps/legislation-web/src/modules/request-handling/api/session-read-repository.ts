@@ -11,6 +11,7 @@ import {
 } from "../../legislation/persistence/queries/session-read"
 
 export type SessionListInput = JurisdictionSessionListInput
+
 export type SessionListPage = SessionPage
 
 export interface SessionReadRepository {
@@ -34,6 +35,7 @@ export class SessionRepository implements SessionReadRepository {
 
   async assertJurisdictionExists(jurisdictionId: string): Promise<void> {
     const id = requiredInputText(jurisdictionId, "jurisdictionId")
+
     if (!(await this.#store.jurisdictionExists(id))) {
       throw new LegislationError("not_found", `Jurisdiction ${id} was not found`)
     }
@@ -42,9 +44,11 @@ export class SessionRepository implements SessionReadRepository {
   async getSession(sessionId: string): Promise<SessionRead> {
     const id = requiredInputText(sessionId, "sessionId")
     const session = await this.#store.getSession(id)
+
     if (session === undefined) {
       throw new LegislationError("not_found", `Session ${id} was not found`)
     }
+
     return session
   }
 
@@ -65,6 +69,7 @@ export function createSessionRepository(database: LegislationDatabase): SessionR
         .from(jurisdictions)
         .where(eq(jurisdictions.id, jurisdictionId))
         .limit(1)
+
       return rows[0] !== undefined
     },
     listJurisdictionSessions: async (input) => await listJurisdictionSessions(database, input)
@@ -73,8 +78,10 @@ export function createSessionRepository(database: LegislationDatabase): SessionR
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }

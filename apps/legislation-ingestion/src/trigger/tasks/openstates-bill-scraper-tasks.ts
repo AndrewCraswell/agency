@@ -28,6 +28,7 @@ export function selectAvailableBillBatches<Batch>(
   width = dispatchWidth
 ) {
   const active = state.pending.length - state.available.length
+
   return state.available.slice(0, Math.max(width - active, 0))
 }
 
@@ -38,6 +39,7 @@ export const openStatesBillPlanPayload = z.strictObject({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
 })
+
 export const openStatesBillDispatchPayload = z.strictObject({ state: stateSchema, planPath: planPathSchema })
 export const openStatesBillCloudPayload = openStatesBillDispatchPayload.extend({ batchId: digestSchema.optional() })
 
@@ -51,13 +53,18 @@ export function billBatchConcurrencyKey(state: ScraperBillState, batchId: string
 
 export function attemptId(state: ScraperBillState, triggerRunId: string, attemptNumber: number) {
   const attempt = z.number().int().positive().parse(attemptNumber)
+
   return `${state}-bill-${createHash("sha256").update(`${triggerRunId}:${attempt}`).digest("hex").slice(0, 32)}`
 }
 
 export function assertBillPlanState(state: ScraperBillState, planPath: string) {
   const path = planPathSchema.parse(planPath)
   const expected = `openstates/scraper-plans/${state}/${scraperBillProfiles[state].session}/`
-  if (!path.startsWith(expected)) throw new Error("Frozen bill plan does not match requested state")
+
+  if (!path.startsWith(expected)) {
+    throw new Error("Frozen bill plan does not match requested state")
+  }
+
   return path
 }
 
@@ -69,15 +76,21 @@ export const openStatesBillScraperPlan = task({
     const { state, refreshDate } = openStatesBillPlanPayload.parse(raw)
     requireScraperActivation(state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const inventory = await acquireStateBillPlan(store, state, { refreshDate })
     const key = await idempotencyKeys.create(`${state}-bills:dispatch:${inventory.inventoryId}`, { scope: "global" })
+
     const handle = await tasks.trigger(
       "openstates-bill-scraper-dispatch",
       { state, planPath: inventory.planPath },
       { concurrencyKey: stateConcurrencyKey(state), idempotencyKey: key, version: ctx.deployment?.version }
     )
+
     return { ...inventory, status: "dispatched" as const, dispatchRunId: handle.id }
   }
 })
@@ -92,17 +105,24 @@ export const openStatesBillScraperSchedule = schedules.task({
   maxDuration: 60,
   run: async (payload) => {
     const state = billScheduleIdentities[payload.externalId as keyof typeof billScheduleIdentities]
-    if (state === undefined) throw new Error("Unexpected Open States bill scraper schedule identity")
+
+    if (state === undefined) {
+      throw new Error("Unexpected Open States bill scraper schedule identity")
+    }
+
     requireScraperActivation(state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const refreshDate = payload.timestamp.toISOString().slice(0, 10)
+
     const key = await idempotencyKeys.create(`${state}-bills:plan:${payload.scheduleId}:${refreshDate}`, {
       scope: "global"
     })
+
     const handle = await tasks.trigger(
       "openstates-bill-scraper-plan",
       { state, refreshDate },
       { concurrencyKey: stateConcurrencyKey(state), idempotencyKey: key }
     )
+
     return { status: "dispatched" as const, state, refreshDate, planRunId: handle.id }
   }
 })
@@ -116,27 +136,36 @@ export const openStatesBillScraperDispatch = task({
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     assertBillPlanState(payload.state, payload.planPath)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 1 })
     let state: Awaited<ReturnType<typeof inspectScraperBillCycle>>
+
     try {
       state = await inspectScraperBillCycle(database, store, payload.planPath)
     } finally {
       await pool.end()
     }
+
     const selected = selectAvailableBillBatches(state, payload.state === "wa" ? 1 : dispatchWidth)
+
     if (selected.length === 0) {
       return {
         status: state.promotionComplete ? ("cycle_promoted" as const) : ("awaiting_in_flight_batches" as const),
         inventoryId: state.inventoryId
       }
     }
+
     const runs = await Promise.all(
       selected.map(async (batch) => {
         const key = await idempotencyKeys.create(`${payload.state}-bills:${state.inventoryId}:${batch.id}`, {
           scope: "global"
         })
+
         const handle = await tasks.trigger(
           "openstates-bill-scraper-cloud",
           { ...payload, batchId: batch.id },
@@ -146,9 +175,11 @@ export const openStatesBillScraperDispatch = task({
             version: ctx.deployment?.version
           }
         )
+
         return { batchId: batch.id, runId: handle.id }
       })
     )
+
     return { status: "dispatched" as const, inventoryId: state.inventoryId, runs }
   }
 })
@@ -163,20 +194,30 @@ export const openStatesBillScraperCloud = task({
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     assertBillPlanState(payload.state, payload.planPath)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Hosted scraper requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Hosted scraper requires Azure Storage")
+    }
+
     const storageAccount = config.azure.storageAccount
     const storageQueue = scraperQueueFor(payload.state)
     const store = new AzureBlobArtifactStore(storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
     let result: Awaited<ReturnType<typeof executeScraperBillBatch>> | undefined
     let inventoryId: string
+
     try {
       const plan = await readScraperBillPlan(store, payload.planPath)
-      if (plan.jurisdiction !== payload.state) throw new Error("Frozen bill plan state changed after admission")
+
+      if (plan.jurisdiction !== payload.state) {
+        throw new Error("Frozen bill plan state changed after admission")
+      }
+
       inventoryId = plan.inventoryId
       const before = await inspectScraperBillCycle(database, store, payload.planPath)
       const requested = payload.batchId && before.pending.some((batch) => batch.id === payload.batchId)
       const selected = requested ? payload.batchId : before.pending[0]?.id
+
       if (!selected) {
         if (before.promotionComplete) {
           return await dispatchStateContent(
@@ -188,6 +229,7 @@ export const openStatesBillScraperCloud = task({
             ctx.deployment?.version
           )
         }
+
         return {
           status: "awaiting_in_flight_batches" as const,
           inventoryId,
@@ -195,6 +237,7 @@ export const openStatesBillScraperCloud = task({
           pending: before.pending.length
         }
       }
+
       const runId = attemptId(payload.state, ctx.run.id, ctx.attempt.number)
       result = await executeScraperBillBatch(database, {
         store,
@@ -211,16 +254,21 @@ export const openStatesBillScraperCloud = task({
             queueName: storageQueue,
             maxWaitSeconds: 1_800
           })
+
           return { manifestPath: paths.manifestPath }
         }
       })
       const after = await inspectScraperBillCycle(database, store, payload.planPath)
-      if (!after.promotionComplete)
+
+      if (!after.promotionComplete) {
         return await refillBillScraper(payload, inventoryId, after.promotedBatches, result, ctx.deployment?.version)
+      }
     } finally {
       await pool.end()
     }
+
     const plan = await readScraperBillPlan(store, payload.planPath)
+
     return {
       ...result,
       ...(await dispatchStateContent(
@@ -246,11 +294,13 @@ async function refillBillScraper(
   const key = await idempotencyKeys.create(`${payload.state}-bills:${inventoryId}:refill:${promotedBatches}`, {
     scope: "global"
   })
+
   const refill = await tasks.trigger(
     "openstates-bill-scraper-dispatch",
     { state: payload.state, planPath: payload.planPath },
     { concurrencyKey: stateConcurrencyKey(payload.state), idempotencyKey: key, version }
   )
+
   return {
     ...result,
     status: "refill_dispatched" as const,
@@ -268,15 +318,17 @@ async function dispatchStateContent(
   version?: string
 ) {
   const key = await idempotencyKeys.create(`${state}-bills:people:${inventoryId}`, { scope: "global" })
+
   const handle = await tasks.trigger(
     "openstates-scraper-person-reconcile",
     { state, session, inventoryId, planPath },
     { concurrencyKey: stateConcurrencyKey(state), idempotencyKey: key, version }
   )
+
   return {
     status: "cycle_promoted" as const,
     inventoryId,
-    ...(completed === undefined ? {} : { completed }),
+    ...(completed !== undefined && { completed }),
     reconciliationRunId: handle.id
   }
 }

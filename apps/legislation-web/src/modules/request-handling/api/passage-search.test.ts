@@ -94,18 +94,22 @@ async function start(api: PassageSearchApi, rankedPassageGeneration?: string): P
     apiBaseUrl: "https://api.example.test",
     rankedPassageGeneration
   })
+
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
       response.writeHead(404)
       response.end()
     }
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected TCP address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -146,10 +150,12 @@ describe("passage search HTTP API", () => {
     const observed: PassageSearchInput[] = []
     const input = { limit: 1, mode: "lexical" as const, query: "housing" }
     const cursor = encodePassageSearchCursor(1, input)
+
     const baseUrl = await start(
       service({
         searchBillText: async (value) => {
           observed.push(value)
+
           return { items: [candidate()], search: { isReranked: false, models: [] }, truncated: false }
         }
       })
@@ -169,10 +175,12 @@ describe("passage search HTTP API", () => {
     const generation = "full-corpus-2026-09-12"
     const input = { limit: 1, mode: "lexical" as const, query: "housing", rankingGeneration: generation }
     const cursor = encodePassageSearchCursor(1, input)
+
     const baseUrl = await start(
       service({
         searchBillText: async (value) => {
           observed.push(value)
+
           return { items: [], search: { isReranked: false, models: [] }, truncated: false }
         }
       }),
@@ -195,14 +203,17 @@ describe("passage search HTTP API", () => {
 
   it("rejects unsupported fields, invalid page ranges, and an oversized semantic request before invoking search", async () => {
     let calls = 0
+
     const baseUrl = await start(
       service({
         searchBillText: async () => {
           calls += 1
+
           return { items: [], search: { isReranked: false, models: [] }, truncated: false }
         }
       })
     )
+
     const [unknown, pages, limit] = await Promise.all([
       post(baseUrl, { query: "housing", ignored: true }),
       post(baseUrl, { pageFrom: 3, pageTo: 2, query: "housing" }),
@@ -238,6 +249,7 @@ describe("passage search HTTP API", () => {
         })
       })
     )
+
     const response = await post(baseUrl, { mode: "semantic", query: "housing" })
 
     expect(response.status).toBe(200)

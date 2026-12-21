@@ -47,6 +47,7 @@ export function createClarificationTool(
       observeTool("ask_clarification", async (span) => {
         signal.throwIfAborted()
         const parsed = inputSchema.parse(input)
+
         const question = clarificationInputSchema.parse({
           kind: parsed.kind,
           question: parsed.question,
@@ -61,10 +62,12 @@ export function createClarificationTool(
             maxSelections: parsed.maxSelections
           })
         })
+
         const clarification = store.create(sessionKey, question)
         onPending()
         span.setAttributes({ tool_name: "ask_clarification", outcome: "success" })
         diagnosticBreadcrumb("research.tool_finished", { tool_name: "ask_clarification", outcome: "success" })
+
         return { clarification }
       })
   })

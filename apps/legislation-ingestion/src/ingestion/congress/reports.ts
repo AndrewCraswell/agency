@@ -11,13 +11,17 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const billSchema = z
   .object({ congress: z.number().int().positive(), number: z.string().min(1), type: z.string().min(1) })
   .passthrough()
+
 const committeeSchema = z.object({ name: optionalString, systemCode: z.string().min(1) }).passthrough()
+
 const formatSchema = z
   .object({ isErrata: optionalString, type: z.string().min(1), url: z.string().url() })
   .passthrough()
+
 const bundleSchema = z.object({
   reference: z
     .object({
@@ -44,6 +48,7 @@ const bundleSchema = z.object({
 })
 
 type MaterialInsert = typeof supportingMaterials.$inferInsert
+
 type MaterialLinkInsert = typeof supportingMaterialLinks.$inferInsert
 
 export interface CongressCommitteeReportSnapshot {
@@ -56,9 +61,11 @@ function dateOnly(value: string | undefined): string | undefined {
 
 export function congressReportPublicationDate(text: string) {
   const header = text.slice(0, 2500).replaceAll(/\s+/g, " ")
+
   if (!/\b\d+(?:th|st|nd|rd)\s+Congress\b/i.test(header) || !/\bREPORT\b/i.test(header)) {
     return undefined
   }
+
   const months: Record<string, string> = {
     january: "01",
     february: "02",
@@ -73,30 +80,39 @@ export function congressReportPublicationDate(text: string) {
     november: "11",
     december: "12"
   }
+
   const dates = new Set<string>()
+
   for (const match of header.matchAll(
     /\b([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s*\.\s*[-\u2013\u2014]+\s*(?:Ordered to be printed|Committed to the Committee of the Whole House on the State of the Union and ordered to be printed)/gi
   )) {
     const month = months[match[1]!.toLowerCase()]
+
     if (!month) {
       continue
     }
+
     const date = z.iso.date().safeParse(`${match[3]}-${month}-${match[2]!.padStart(2, "0")}`)
+
     if (date.success) {
       dates.add(date.data)
     }
   }
+
   return dates.size === 1 ? [...dates][0] : undefined
 }
 
 function contentType(format: string): string | undefined {
   const normalized = format.toLowerCase()
+
   if (normalized.includes("pdf")) {
     return "application/pdf"
   }
+
   if (normalized.includes("html") || normalized.includes("formatted text")) {
     return "text/html"
   }
+
   return normalized.includes("text") ? "text/plain" : undefined
 }
 
@@ -104,21 +120,26 @@ export function normalizeCongressCommitteeReportBundle(input: unknown): Congress
   const source = bundleSchema.parse(input)
   const sourceIdentity = source.reference.cmte_rpt_id
   const title = source.report.title ?? source.reference.citation
+
   const billIds = [
     ...new Set(source.report.associatedBill.map((bill) => federalBillId(bill.congress, bill.type, bill.number)))
   ]
+
   const organizationIds = [
     ...new Set(source.report.committees.map((committee) => organizationId("congress", committee.systemCode)))
   ]
+
   const formats = [
     ...new Map(source.text.flatMap((entry) => entry.formats).map((format) => [format.url, format])).values()
   ]
+
   const representations =
     formats.length === 0 ? [{ isErrata: undefined, type: "API record", url: source.reference.url }] : formats
 
   return {
     materials: representations.map((format) => {
       const materialId = supportingMaterialId("congress", `${sourceIdentity}:${format.url}`)
+
       return {
         links: [
           ...billIds.map((billId) => ({ billId, classification: "reported-bill", materialId })),

@@ -15,6 +15,7 @@ import { z } from "zod"
 import { readLegalSearchResultPage } from "./legal-search-results"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const legalEditionSearchRequestSchema = z.strictObject({
   editionIds: z
     .array(z.uuid())
@@ -30,6 +31,7 @@ export const legalEditionSearchRequestSchema = z.strictObject({
   limit: z.int().min(1).max(100).default(20),
   requestBinding: hash.optional()
 })
+
 const editionSchema = z.object({
   id: z.uuid(),
   code_id: z.uuid(),
@@ -45,24 +47,28 @@ const editionSchema = z.object({
   published_at: z.iso.datetime(),
   attribution: z.string().nullable()
 })
+
 const registrationSchema = z.object({
   edition_id: z.uuid(),
   preparation_id: hash,
   inventory_hash: hash,
   expected_count: z.int().positive()
 })
+
 const summarySchema = z.object({
   scope_id: z.uuid(),
   generations: z.int().positive(),
   passages: z.int().nonnegative(),
   inventory: hash
 })
+
 const candidateSchema = legalTransferRowSchema.extend({
   edition_id: z.uuid(),
   generation_id: hash,
   metadata: legalTransferGenerationSchema,
   score: z.number().nonnegative()
 })
+
 const unavailable = () =>
   new LegislationError("dependency_unavailable", "Selected editions do not have a verified lexical search copy")
 
@@ -73,18 +79,23 @@ export function createLegalEditionSearch(
   allowedOrganizationIds: readonly string[]
 ) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
+
   return async (value: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const input = legalEditionSearchRequestSchema.parse(value)
     invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
     const editionIds = [...input.editionIds].sort()
     const source = await sourcePool.connect()
+
     try {
       invariant(
         !isLegalSearchDatabaseName((await source.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -93,6 +104,7 @@ export function createLegalEditionSearch(
       await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await source.query("SET LOCAL lock_timeout='5s'")
       await source.query("SET LOCAL statement_timeout='15s'")
+
       const editions = z.array(editionSchema).parse(
         (
           await source.query(
@@ -112,10 +124,13 @@ export function createLegalEditionSearch(
           )
         ).rows
       )
+
       if (editions.length !== editionIds.length) {
         throw new LegislationError("not_found", "Selected published editions were not found")
       }
+
       const rights: Record<string, string> = {}
+
       for (const profile of [...new Set(editions.map((edition) => edition.rights_profile_id))].sort()) {
         await requireRights(source, profile, "apiMcp")
         await requireRights(source, profile, "displayText")
@@ -129,6 +144,7 @@ export function createLegalEditionSearch(
           ).rows[0]?.policy_hash
         )
       }
+
       const registrations = z.array(registrationSchema).parse(
         (
           await source.query(
@@ -140,14 +156,18 @@ export function createLegalEditionSearch(
           )
         ).rows
       )
+
       // A selected target receipt chooses the preparation when multiple tokenizer preparations exist.
       if (registrations.length > 1000) {
         throw unavailable()
       }
+
       if (new Set(registrations.map((row) => row.edition_id)).size !== editionIds.length) {
         throw unavailable()
       }
+
       const target = await targetPool.connect()
+
       try {
         invariant(
           isLegalSearchDatabaseName((await target.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -156,6 +176,7 @@ export function createLegalEditionSearch(
         await target.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
         await target.query("SET LOCAL lock_timeout='5s'")
         await target.query("SET LOCAL statement_timeout='15s'")
+
         const receipts = z
           .array(
             z.object({
@@ -175,9 +196,11 @@ export function createLegalEditionSearch(
               )
             ).rows
           )
+
         if (receipts.length !== editionIds.length) {
           throw unavailable()
         }
+
         for (const receipt of receipts) {
           if (
             !registrations.some(
@@ -191,13 +214,16 @@ export function createLegalEditionSearch(
             throw unavailable()
           }
         }
+
         const revoked = await target.query(
           "SELECT 1 FROM legislation.legal_search_revocations WHERE scope_kind='edition' AND scope_id=ANY($1::uuid[]) LIMIT 1",
           [editionIds]
         )
+
         if (revoked.rows.length > 0) {
           throw unavailable()
         }
+
         // Compare sorted version/generation identities and counts in PostgreSQL, without transferring whole editions.
         const canonical = z.array(summarySchema).parse(
           (
@@ -215,6 +241,7 @@ export function createLegalEditionSearch(
             )
           ).rows
         )
+
         const copied = z.array(summarySchema).parse(
           (
             await target.query(
@@ -228,6 +255,7 @@ export function createLegalEditionSearch(
             )
           ).rows
         )
+
         if (
           !isDeepStrictEqual(canonical, copied) ||
           canonical.length !== receipts.length ||
@@ -243,6 +271,7 @@ export function createLegalEditionSearch(
         ) {
           throw unavailable()
         }
+
         const counts = z.array(z.object({ scope_id: z.uuid(), passages: z.int().nonnegative() })).parse(
           (
             await target.query(
@@ -253,6 +282,7 @@ export function createLegalEditionSearch(
             )
           ).rows
         )
+
         if (
           counts.length !== receipts.length ||
           counts.some(
@@ -262,6 +292,7 @@ export function createLegalEditionSearch(
         ) {
           throw unavailable()
         }
+
         const revisions = await requireLegalCopyReceiptRevisions(
           source,
           target,
@@ -272,7 +303,9 @@ export function createLegalEditionSearch(
             count: receipt.generation_count
           }))
         )
+
         const generation = digest(JSON.stringify([editions, receipts, canonical, rights, revisions]))
+
         const requestHash = digest(
           JSON.stringify([
             "legal-lexical-2026-09-15",
@@ -284,14 +317,16 @@ export function createLegalEditionSearch(
             input.requestBinding ?? null
           ])
         )
+
         const page = await readLegalSearchResultPage(target, {
           requestHash,
           generation,
           editionIds,
           query: input.query,
           limit: input.limit,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+          ...(input.cursor !== undefined && { cursor: input.cursor })
         })
+
         const selected = z.array(candidateSchema).parse(
           (
             await target.query(
@@ -306,10 +341,13 @@ export function createLegalEditionSearch(
             )
           ).rows
         )
+
         if (selected.length !== page.candidates.length) {
           throw unavailable()
         }
+
         const truncated = page.nextCursor !== null || page.candidateSetTruncated
+
         const originals = z
           .array(
             legalTransferRowSchema.extend({
@@ -337,6 +375,7 @@ export function createLegalEditionSearch(
               )
             ).rows
           )
+
         const hits = selected.map((candidate) => {
           const original = originals.find((row) => row.id === candidate.id && row.edition_id === candidate.edition_id)
           invariant(
@@ -353,6 +392,7 @@ export function createLegalEditionSearch(
           invariant(edition, "legal_search_scope_mismatch")
           const rightsPolicyHash = rights[edition.rights_profile_id]
           invariant(rightsPolicyHash, "legal_search_rights_missing")
+
           return {
             passageId: candidate.id,
             provisionId: original.provision_id,
@@ -380,8 +420,10 @@ export function createLegalEditionSearch(
             passage: candidate.data
           }
         })
+
         await target.query("COMMIT")
         await source.query("COMMIT")
+
         return {
           hits,
           truncated,
@@ -405,15 +447,18 @@ export function createLegalEditionSearch(
       }
     } catch (error) {
       await source.query("ROLLBACK")
+
       if (error instanceof Error && error.message === "Invariant failed: legal_search_scope_revision_changed") {
         throw unavailable()
       }
+
       if (
         error instanceof Error &&
         (error.message.startsWith("rights_denied:") || error.message === "Invariant failed: rights_profile_unavailable")
       ) {
         throw new LegislationError("forbidden", "Access denied", { cause: error })
       }
+
       throw error
     } finally {
       source.release()

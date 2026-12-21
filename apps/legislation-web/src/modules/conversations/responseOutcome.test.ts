@@ -57,6 +57,7 @@ describe("response outcomes", () => {
         }
       ]
     }
+
     expect(messageResponseOutcome(message)).toMatchObject({ status: "unknown", hasAnswer: false })
   })
 
@@ -98,6 +99,7 @@ describe("response outcomes", () => {
         }
       ]
     }
+
     const snapshot = await parseDevelopmentConversation(
       JSON.stringify({
         id: "session",
@@ -108,6 +110,7 @@ describe("response outcomes", () => {
         clarificationAnswers: {}
       })
     )
+
     expect(snapshot?.messages).toEqual([message])
     expect(snapshot?.messages[0] && messageResponseOutcome(snapshot.messages[0])).toMatchObject({ status: "completed" })
   })

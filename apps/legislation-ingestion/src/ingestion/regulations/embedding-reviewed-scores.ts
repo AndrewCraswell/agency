@@ -11,6 +11,7 @@ const judgmentSchema = z.strictObject({
   reviewer: z.string().trim().min(1),
   reviewerKind: z.enum(["human", "automated"])
 })
+
 const candidateSchema = z.object({
   id: z.string().min(1),
   versionId: z.string().min(1),
@@ -19,6 +20,7 @@ const candidateSchema = z.object({
   reviews: z.array(judgmentSchema).min(1).max(8),
   adjudication: judgmentSchema.nullable()
 })
+
 const systemsSchema = z.array(
   z.object({
     model: z.string(),
@@ -39,9 +41,11 @@ function resolveJudgment(candidate: z.infer<typeof candidateSchema>) {
   const human = candidate.reviews.filter(({ reviewerKind }) => reviewerKind === "human")
   const humanGrades = new Set(human.map(({ grade }) => grade))
   const allGrades = new Set(candidate.reviews.map(({ grade }) => grade))
+
   if (humanGrades.size > 1) {
     invariant(candidate.adjudication?.reviewerKind === "human", "regulatory_review_human_disagreement_unresolved")
   }
+
   const grade =
     humanGrades.size === 1
       ? human[0]!.grade
@@ -50,7 +54,9 @@ function resolveJudgment(candidate: z.infer<typeof candidateSchema>) {
         : allGrades.size === 1
           ? candidate.reviews[0]!.grade
           : candidate.adjudication?.grade
+
   invariant(grade !== undefined, "regulatory_review_automated_disagreement_unresolved")
+
   return {
     grade,
     humanComplete: human.length > 0 && (humanGrades.size <= 1 || candidate.adjudication?.reviewerKind === "human")
@@ -62,6 +68,7 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
   const manifest = regulatoryEmbeddingSmokeSchema.parse(manifestInput)
   const systems = systemsSchema.parse(systemsInput)
   const expected = buildRegulatoryJudgmentPool(manifest, systems, 25)
+
   const review = z
     .object({
       manifestHash: z.string(),
@@ -72,6 +79,7 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
         .max(64)
     })
     .parse(reviewInput)
+
   invariant(
     review.manifestHash === expected.manifestHash && review.systemsHash === expected.systemsHash,
     "regulatory_review_identity_mismatch"
@@ -81,6 +89,7 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
       new Set(review.queries.map((q) => q.id)).size === review.queries.length,
     "regulatory_review_query_coverage"
   )
+
   for (const query of expected.queries) {
     const supplied = review.queries.find((row) => row.id === query.id)
     invariant(
@@ -91,6 +100,7 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
       new Set(supplied.candidates.map((row) => row.id)).size === supplied.candidates.length,
       "regulatory_review_duplicate_candidate"
     )
+
     for (const candidate of query.candidates) {
       const actual = supplied.candidates.find((row) => row.id === candidate.id)
       invariant(
@@ -103,20 +113,25 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
       )
     }
   }
+
   const resolved = new Map(
     review.queries.flatMap((query) =>
       query.candidates.map((candidate) => [`${query.id}:${candidate.id}`, resolveJudgment(candidate)] as const)
     )
   )
+
   const humanReviewComplete = [...resolved.values()].every(({ humanComplete }) => humanComplete)
+
   const results = systems.map((system) => {
     const queries = system.queries.map((query) => {
       const definition = manifest.queries.find((row) => row.id === query.queryId)
       const judgment = review.queries.find((row) => row.id === query.queryId)
       invariant(definition && judgment, "regulatory_review_query_coverage")
+
       const grades = new Map(
         judgment.candidates.map((row) => [row.id, resolved.get(`${judgment.id}:${row.id}`)!.grade])
       )
+
       const relevant = judgment.candidates.filter((row) => grades.get(row.id)! >= 2)
       const noAnswer = definition.answerability === "no_answer"
       invariant(noAnswer ? relevant.length === 0 : relevant.length > 0, "regulatory_review_answerability_conflict")
@@ -125,13 +140,18 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
         ranked.every((id) => grades.has(id)),
         "regulatory_review_unjudged_candidate"
       )
+
       if (noAnswer) {
         return { queryId: query.queryId, metrics: null }
       }
+
       const relevantAt = (k: number) => ranked.slice(0, k).filter((id) => (grades.get(id) ?? 0) >= 2).length
+
       const gain = (values: number[]) =>
         values.slice(0, 10).reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0)
+
       const ideal = gain([...grades.values()].sort((a, b) => b - a))
+
       return {
         queryId: query.queryId,
         metrics: {
@@ -144,7 +164,9 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
         }
       }
     })
+
     const scored = queries.flatMap((query) => (query.metrics === null ? [] : [query.metrics]))
+
     return {
       model: system.model,
       queries,
@@ -153,6 +175,7 @@ export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systems
       meanNdcgAt10: scored.length ? scored.reduce((sum, row) => sum + row.ndcgAt10, 0) / scored.length : null
     }
   })
+
   return {
     manifestHash: expected.manifestHash,
     systemsHash: expected.systemsHash,

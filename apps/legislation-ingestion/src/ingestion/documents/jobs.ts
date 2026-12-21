@@ -64,6 +64,7 @@ export const DOCUMENT_REMEDIATION_COHORTS = [
   "vermont-tls",
   "west-virginia-legacy-origin"
 ] as const
+
 export type DocumentRemediationCohort = (typeof DOCUMENT_REMEDIATION_COHORTS)[number]
 
 export interface DocumentJobResult {
@@ -78,6 +79,7 @@ export interface DocumentJobResult {
 export function documentRetryAt(attempt: number, from = new Date()): Date {
   const exponent = Math.max(0, Math.min(attempt - 1, 30))
   const delay = Math.min(RETRY_BASE_DELAY_MS * 2 ** exponent, RETRY_MAX_DELAY_MS)
+
   return new Date(from.getTime() + delay)
 }
 
@@ -89,6 +91,7 @@ export function documentStatusForFailure(
   if (!failure.retryable) {
     return "unsupported"
   }
+
   return attempt < maximumAttempts ? "pending" : "failed"
 }
 
@@ -105,6 +108,7 @@ export async function classifyKnownUnavailableCaliforniaBillPdfs(
   limit = 10_000
 ): Promise<{ classified: number; identifiers: string[] }> {
   const boundedLimit = Math.min(Math.max(limit, 1), 100_000)
+
   const result = await database.execute<{ classified: number; identifiers: string[] }>(sql`
     with candidates as materialized (
       select id
@@ -138,6 +142,7 @@ export async function classifyKnownUnavailableCaliforniaBillPdfs(
       coalesce((array_agg(id order by id))[1:20], array[]::text[]) as identifiers
     from updated
   `)
+
   return result.rows[0] ?? { classified: 0, identifiers: [] }
 }
 
@@ -148,6 +153,7 @@ export async function prepareDocumentRemediation(
 ): Promise<{ identifiers: string[]; prepared: number }> {
   const boundedLimit = Math.min(Math.max(limit, 1), 100_000)
   let result
+
   if (cohort === "california-bill-pdf") {
     result = await database.execute<{ identifiers: string[]; prepared: number }>(sql`
           with candidates as materialized (
@@ -1081,6 +1087,7 @@ export async function prepareDocumentRemediation(
           `)
   } else {
     const terminalCategory = cohort === "image-ocr" ? "ocr-required" : "source-inaccessible"
+
     const terminalSelection =
       cohort === "image-ocr"
         ? sql`(
@@ -1089,6 +1096,7 @@ export async function prepareDocumentRemediation(
             or coalesce(processing_error, '') ~* 'unsupported document content type: (image/)?(gif|jpe?g|png|tiff?|bmp|webp)'
           )`
         : sql`lower(split_part(split_part(source_url, '://', 2), '/', 1)) = 'alisondb.legislature.state.al.us'`
+
     result = await database.execute<{ identifiers: string[]; prepared: number }>(sql`
             with candidates as materialized (
               select id
@@ -1113,6 +1121,7 @@ export async function prepareDocumentRemediation(
             from updated
           `)
   }
+
   return result.rows[0] ?? { identifiers: [], prepared: 0 }
 }
 
@@ -1136,25 +1145,33 @@ export async function classifyTerminalDocumentFailures(
     )
     .orderBy(asc(billDocuments.id))
     .limit(Math.min(Math.max(limit, 1), 100_000))
+
   const classifiedByDisposition = Map.groupBy(
     records.flatMap((record) => {
       if (record.processingError === null) {
         return []
       }
+
       const failure = classifyDocumentFailure(record.processingError, record.sourceUrl)
+
       return [{ category: failure.category, id: record.id, retryable: failure.retryable }]
     }),
     (record) => `${record.retryable ? "retryable" : "terminal"}:${record.category}`
   )
+
   let updated = 0
   let retryable = 0
   let terminal = 0
+
   for (const recordsForDisposition of classifiedByDisposition.values()) {
     const first = recordsForDisposition[0]
+
     if (first === undefined) {
       continue
     }
+
     const ids = recordsForDisposition.map((record) => record.id)
+
     for (let offset = 0; offset < ids.length; offset += MAX_UPDATE_BATCH_SIZE) {
       const batch = ids.slice(offset, offset + MAX_UPDATE_BATCH_SIZE)
       await database
@@ -1167,6 +1184,7 @@ export async function classifyTerminalDocumentFailures(
         })
         .where(inArray(billDocuments.id, batch))
       updated += batch.length
+
       if (first.retryable) {
         retryable += batch.length
       } else {
@@ -1174,6 +1192,7 @@ export async function classifyTerminalDocumentFailures(
       }
     }
   }
+
   return { inspected: records.length, retryable, terminal, updated }
 }
 
@@ -1190,6 +1209,7 @@ export async function requeueInterruptedDocuments(
   after = new Date(0)
 ): Promise<number> {
   const boundedLimit = Math.min(Math.max(limit, 1), 10_000)
+
   const result = await database.execute<{ requeued: number }>(sql`
     with candidates as materialized (
       select id
@@ -1221,6 +1241,7 @@ export async function requeueInterruptedDocuments(
     )
     select count(*)::int as requeued from requeued
   `)
+
   return result.rows[0]?.requeued ?? 0
 }
 
@@ -1251,10 +1272,13 @@ export async function nextDocumentBackfillAttempt(
     )
     .orderBy(sql`${billDocuments.nextAttemptAt} nulls first`, asc(billDocuments.updatedAt), asc(billDocuments.id))
     .limit(1)
+
   const record = records[0]
+
   if (record === undefined) {
     return nextInterruptedDocumentRecovery(database, options)
   }
+
   return record.nextAttemptAt === null ? { hasWork: true } : { hasWork: true, nextAttemptAt: record.nextAttemptAt }
 }
 
@@ -1276,6 +1300,7 @@ async function nextInterruptedDocumentRecovery(
   ) {
     return { hasWork: false }
   }
+
   const records = await database
     .select({ lastAttemptAt: billDocuments.lastAttemptAt })
     .from(billDocuments)
@@ -1290,13 +1315,17 @@ async function nextInterruptedDocumentRecovery(
     )
     .orderBy(asc(billDocuments.lastAttemptAt), asc(billDocuments.id))
     .limit(1)
+
   const record = records[0]
+
   if (record?.lastAttemptAt === undefined || record.lastAttemptAt === null) {
     return { hasWork: false }
   }
+
   if (record.lastAttemptAt < options.interruptedDocumentRecoveryAfter) {
     return { hasWork: true }
   }
+
   return {
     hasWork: true,
     nextAttemptAt: new Date(record.lastAttemptAt.getTime() + options.interruptedDocumentRecoveryDelayMs)
@@ -1328,6 +1357,7 @@ export async function processPendingDocuments(
   const limit = Math.min(options.limit ?? 100, 1000)
   const claimStartedAt = new Date()
   let processingSelection = inArray(billDocuments.processingStatus, ["pending", "failed"])
+
   if (options.documentId !== undefined) {
     processingSelection = and(
       eq(billDocuments.id, options.documentId),
@@ -1338,6 +1368,7 @@ export async function processPendingDocuments(
   } else if (options.status !== undefined) {
     processingSelection = eq(billDocuments.processingStatus, options.status)
   }
+
   const records = await database.transaction(async (transaction) => {
     const selected = await transaction
       .select({
@@ -1379,9 +1410,11 @@ export async function processPendingDocuments(
       .orderBy(asc(billDocuments.processingStatus), asc(billDocuments.updatedAt), asc(billDocuments.id))
       .limit(limit)
       .for("update", { skipLocked: true })
+
     const claimedIds = selected
       .filter((record) => record.processingStatus !== "processed" || options.force === true)
       .map((record) => record.id)
+
     if (claimedIds.length > 0) {
       await transaction
         .update(billDocuments)
@@ -1403,8 +1436,10 @@ export async function processPendingDocuments(
         })
         .where(inArray(billDocuments.id, claimedIds))
     }
+
     return selected
   })
+
   const counts = { ...createJobCounts({ discovered: records.length }), processed: 0, unsupported: 0 }
   let deferred = 0
   const failures: DocumentJobResult["failures"] = []
@@ -1417,12 +1452,16 @@ export async function processPendingDocuments(
     if (record.processingStatus === "processed" && options.force !== true) {
       counts.skipped += 1
       counts.unchanged += 1
+
       return
     }
+
     let persistedArtifact: { blobPath: string; contentType: string } | undefined
+
     try {
       const existingArtifactPath = options.force === true ? null : record.blobPath
       const hasArtifact = existingArtifactPath !== null && (await options.artifactStore.exists(existingArtifactPath))
+
       const downloaded = hasArtifact
         ? await options.artifactStore.read(existingArtifactPath).then((bytes) => ({
             bytes,
@@ -1436,15 +1475,19 @@ export async function processPendingDocuments(
               timeoutMs: options.timeoutMs
             })
           )
+
       const contentHash = createHash("sha256").update(downloaded.bytes).digest("hex")
       const path = artifactPath("documents", record.id, contentHash, downloaded.sourceUrl)
+
       if (!hasArtifact) {
         await options.artifactStore.put(path, downloaded.bytes)
       }
+
       persistedArtifact = { blobPath: path, contentType: downloaded.contentType }
       // Retain bounded source bytes even when we cannot yet extract their format.
       downloaded.contentType = detectDocumentContentType(downloaded.bytes, downloaded.contentType)
       persistedArtifact.contentType = downloaded.contentType
+
       const outcome = await pdfExtractionLimiter.run(
         downloaded.contentType,
         async () =>
@@ -1459,7 +1502,9 @@ export async function processPendingDocuments(
             { skipUnchangedCheck: true }
           )
       )
+
       counts.read += 1
+
       if (outcome === "unchanged") {
         counts.unchanged += 1
       } else {
@@ -1471,8 +1516,10 @@ export async function processPendingDocuments(
         await deferDocumentProcessing(database, record.id, documentDeferralAt(record.id))
         counts.skipped += 1
         deferred += 1
+
         return
       }
+
       const failure = classifyDocumentFailure(error, record.sourceUrl)
       const attempt = record.processingAttempts + 1
       const status = documentStatusForFailure(failure, attempt, options.maximumAttempts)
@@ -1486,9 +1533,11 @@ export async function processPendingDocuments(
         status
       })
       counts.failed += 1
+
       if (unsupported) {
         counts.unsupported += 1
       }
+
       if (failures.length < MAX_REPORTED_FAILURES) {
         failures.push({
           category: failure.category,
@@ -1497,11 +1546,13 @@ export async function processPendingDocuments(
           retryable
         })
       }
+
       if (failure.category === "ocr-required") {
         ocrDocumentIds.push(record.id)
       }
     }
   })
+
   return { counts, deferred, failures, ocrDocumentIds }
 }
 
@@ -1521,10 +1572,12 @@ function documentJurisdictionShardSelection(shardCount: number, shardIndex: numb
   if (shardCount === 1) {
     return undefined
   }
+
   if (shardCount === DOCUMENT_BACKFILL_SHARD_COUNT) {
     const knownLanes = documentBackfillCanonicalJurisdictionIds.map(
       (jurisdiction, lane) => sql`when ${bills.jurisdictionId} = ${jurisdiction} then ${lane}`
     )
+
     return sql`exists (
       select 1
       from ${bills}
@@ -1538,6 +1591,7 @@ function documentJurisdictionShardSelection(shardCount: number, shardIndex: numb
         ) = ${shardIndex}
     )`
   }
+
   return sql`exists (
     select 1
     from ${bills}
@@ -1550,6 +1604,7 @@ function documentJurisdictionSelection(jurisdiction: string | undefined) {
   if (jurisdiction === undefined) {
     return undefined
   }
+
   return sql`exists (
     select 1
     from ${bills}
@@ -1568,18 +1623,23 @@ function documentIdPartitionSelection(partitionCount: number | undefined, partit
   if (partitionCount === undefined && partitionIndex === undefined) {
     return undefined
   }
+
   if (partitionCount === undefined || partitionIndex === undefined) {
     throw new Error("Document partition count and index must be configured together")
   }
+
   if (!Number.isSafeInteger(partitionCount) || partitionCount < 1 || partitionCount > 8) {
     throw new Error("Document partition count must be a positive integer no greater than 8")
   }
+
   if (!Number.isSafeInteger(partitionIndex) || partitionIndex < 0 || partitionIndex >= partitionCount) {
     throw new Error("Document partition index must be a zero-based integer smaller than partition count")
   }
+
   if (partitionCount === 1) {
     return undefined
   }
+
   return sql`(
     ((hashtextextended(${billDocuments.id}, 0) % ${partitionCount}) + ${partitionCount}) % ${partitionCount}
   ) = ${partitionIndex}`
@@ -1587,9 +1647,11 @@ function documentIdPartitionSelection(partitionCount: number | undefined, partit
 
 function documentDeferralAt(documentId: string, from = new Date()): Date {
   let value = 0
+
   for (const character of documentId) {
     value = (value * 31 + character.charCodeAt(0)) % 20_000
   }
+
   return new Date(from.getTime() + 5_000 + (value % 15_000))
 }
 

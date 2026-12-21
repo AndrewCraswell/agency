@@ -13,6 +13,7 @@ export const stateContentPayload = z.strictObject({
   billLimit: z.number().int().min(1).max(10).default(8),
   extractionRepairs: z.array(extractionRepairEvidence).max(10).optional()
 })
+
 export const stateContentControllerPayload = stateContentPayload.extend({
   resumeAfterRunId: z
     .string()
@@ -31,13 +32,21 @@ export function stateContentPredecessorReady(value: unknown, state: string, sess
       payload: stateContentControllerPayload
     })
     .parse(value)
+
   const scope = (s: string, period: string | undefined) => `${s}:${stateContentSession(s, period)}`
+
   if (scope(predecessor.payload.state, predecessor.payload.session) !== scope(state, session)) {
     throw new Error("State content predecessor scope mismatch")
   }
-  if (!predecessor.isCompleted) return false
-  if (predecessor.status !== "COMPLETED")
+
+  if (!predecessor.isCompleted) {
+    return false
+  }
+
+  if (predecessor.status !== "COMPLETED") {
     throw new Error("State content predecessor failed; investigate before resuming")
+  }
+
   return true
 }
 
@@ -47,9 +56,11 @@ export function stateContentSchedulePlan(externalId: string | undefined, configu
     .string()
     .regex(/^[a-z]{2}:[A-Za-z0-9-]+$/)
     .parse(externalId)
+
   const [state, session] = identity.split(":")
   const payload = stateContentControllerPayload.parse({ state, session, maxContinuations: 1 })
   requireStateContentActivation(payload.state, configured)
+
   return { identity, payload }
 }
 
@@ -65,6 +76,7 @@ const successfulStateContentResult = z.object({
 /** A recorded job failure must fail the hosted task so its retry policy can run. */
 export function requireSuccessfulStateContentResult<T>(result: T): T {
   successfulStateContentResult.parse(result)
+
   return result
 }
 
@@ -77,11 +89,13 @@ export function requireStateContentActivation(
       ?.split(",")
       .map((value) => value.trim())
       .filter(Boolean) ?? []
+
   // The environment is shared across deployed versions. Another deployment may
   // support a newly enabled jurisdiction; that must not disable this worker's
   // existing jurisdictions. Only the requested state requires local support.
   const requested = stateContentScope.parse(state)
   const approved = z.array(z.string().regex(/^[a-z]{2}$/)).parse(enabled)
+
   if (!approved.includes(requested)) {
     throw new Error(`State content activation is not approved for ${state}`)
   }
@@ -96,10 +110,13 @@ export function requireStateRepairScope(
   if (repairs.length > 0 && !session) {
     throw new Error("Extraction repairs require an exact session")
   }
+
   const prefix = `bill:${state}:${session?.toLowerCase()}:`
+
   if (repairs.some((repair) => !repair.billId.startsWith(prefix))) {
     throw new Error("Extraction repair is outside the approved state/session")
   }
+
   if (new Set(repairs.map((repair) => repair.documentId)).size !== repairs.length) {
     throw new Error("Duplicate extraction repair target")
   }
@@ -114,18 +131,27 @@ export async function runStateContentContinuations(
   z.number().int().min(1).max(100).parse(maxContinuations)
   let scanRounds = 0
   const startedAt = now()
+
   for (let continuation = 0; continuation < maxContinuations; continuation += 1) {
     const result = await run(continuation)
+
     if (!result.ok) {
       throw new Error("State content child failed; resume from its durable state")
     }
+
     const output = successfulStateContentResult.parse(result.output)
+
     if (output.checkpoint.scanRoundComplete) {
       scanRounds += 1
     }
+
     const nextWork = output.checkpoint.nextWork
+
     if (nextWork.kind !== "continue") {
-      if (!output.checkpoint.scanRoundComplete) throw new Error("Cannot stop before a complete content scan")
+      if (!output.checkpoint.scanRoundComplete) {
+        throw new Error("Cannot stop before a complete content scan")
+      }
+
       return {
         reason: nextWork.kind,
         continuations: continuation + 1,
@@ -134,6 +160,7 @@ export async function runStateContentContinuations(
         nextWork
       }
     }
+
     // Yield between children well before the controller's four-hour deadline.
     if (now() - startedAt >= 10 * 60_000) {
       return {
@@ -145,6 +172,7 @@ export async function runStateContentContinuations(
       }
     }
   }
+
   return {
     reason: "continuation_budget" as const,
     continuations: maxContinuations,

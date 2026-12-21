@@ -21,6 +21,7 @@ export const card = style({
   selectors: { "&:is(a, button):hover": { background: "var(--accent)" } },
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 2 }
 })
+
 export const title = style({
   display: "block",
   fontSize: 12.5,
@@ -28,6 +29,7 @@ export const title = style({
   lineHeight: 1.35,
   overflowWrap: "anywhere"
 })
+
 export const metadata = style({
   display: "block",
   marginTop: 1,
@@ -37,6 +39,7 @@ export const metadata = style({
   overflowWrap: "anywhere",
   color: "var(--muted-foreground)"
 })
+
 export const trailing = style({
   minWidth: 0,
   textAlign: "right",
@@ -46,7 +49,9 @@ export const trailing = style({
   color: "var(--muted-foreground)",
   overflowWrap: "anywhere"
 })
+
 export const icon = style({ width: 14, height: 14, flexShrink: 0, color: "var(--primary)" })
+
 export const tallies = style({
   display: "flex",
   justifyContent: "flex-end",
@@ -57,13 +62,18 @@ export const tallies = style({
   fontWeight: 500,
   color: "var(--muted-foreground)"
 })
+
 export const tally = style({ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" })
+
 globalStyle(`${tally}[data-vote-option="yes"]`, { color: "var(--state-success)", fontWeight: 600 })
+
 globalStyle(`${tally}[data-vote-option="no"]`, { color: "var(--state-danger)", fontWeight: 600 })
+
 export const voteCard = style({
   gridTemplateColumns: "14px minmax(0,1fr) auto",
   "@media": { "(max-width: 40rem)": { gridTemplateColumns: "14px minmax(0,1fr) 104px" } }
 })
+
 export const group = style({
   width: "100%",
   maxWidth: 560,
@@ -71,7 +81,11 @@ export const group = style({
   borderRadius: 8,
   background: "var(--card)"
 })
+
 globalStyle(`${group} .${card}`, { maxWidth: "none", border: 0, borderRadius: 0 })
+
 globalStyle(`${group} > * + *`, { borderTop: "1px solid var(--border)" })
+
 globalStyle(`${group} > :first-child .${card}`, { borderTopLeftRadius: 8, borderTopRightRadius: 8 })
+
 globalStyle(`${group} > :last-child .${card}`, { borderBottomLeftRadius: 8, borderBottomRightRadius: 8 })

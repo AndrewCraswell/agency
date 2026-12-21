@@ -16,6 +16,7 @@ export async function collectChatStream(stream: ReadableStream<TextStreamPart<To
   const started = performance.now()
   let step = 0
   const events: EvalEvent[] = []
+
   const output: EvalTurn = {
     text: "",
     termination: "incomplete",
@@ -25,50 +26,66 @@ export async function collectChatStream(stream: ReadableStream<TextStreamPart<To
     outputTokens: null,
     responses: []
   }
+
   const reader = stream.getReader()
+
   try {
     for (;;) {
       const next = await reader.read()
+
       if (next.done) {
         break
       }
+
       const chunk = next.value
+
       if (chunk.type.startsWith("reasoning") || chunk.type === "raw") {
         continue
       }
+
       if (chunk.type === "start-step") {
         step++
       }
+
       if (chunk.type === "text-delta") {
         output.text += chunk.text
         output.firstTextMs ??= Math.round(performance.now() - started)
       }
+
       if (chunk.type === "tool-call" || chunk.type === "tool-result" || chunk.type === "tool-error") {
         let type: EvalEvent["type"] = "error"
         let value: unknown = chunk.type === "tool-error" ? redactCredentials(chunk.error) : null
+
         if (chunk.type === "tool-call") {
           type = "call"
           value = chunk.input
         }
+
         if (chunk.type === "tool-result") {
           type = "result"
           value = chunk.output
         }
+
         events.push({ turn: 0, step, type, tool: chunk.toolName, callId: chunk.toolCallId, value })
       }
+
       if (chunk.type === "finish-step") {
         output.responses.push({ id: chunk.response.id, modelId: chunk.response.modelId })
       }
+
       if (chunk.type === "finish") {
         if (output.termination !== "error" && output.termination !== "abort") {
           output.termination = chunk.finishReason
         }
+
         output.inputTokens = chunk.totalUsage.inputTokens ?? null
         output.outputTokens = chunk.totalUsage.outputTokens ?? null
       }
+
       if (chunk.type === "abort" || chunk.type === "error") {
         output.termination = chunk.type
       }
+
       if (chunk.type === "error") {
         events.push({
           turn: 0,
@@ -94,6 +111,7 @@ export async function collectChatStream(stream: ReadableStream<TextStreamPart<To
     reader.releaseLock()
     output.durationMs = Math.round(performance.now() - started)
   }
+
   if (
     output.termination !== "error" &&
     output.termination !== "abort" &&
@@ -101,6 +119,7 @@ export async function collectChatStream(stream: ReadableStream<TextStreamPart<To
   ) {
     output.termination = "clarification"
   }
+
   return { events, output }
 }
 
@@ -115,26 +134,34 @@ export function observeChatResponse(options: {
 }) {
   const stream = Promise.withResolvers<ReadableStream<TextStreamPart<ToolSet>>>()
   const requestCorrelation = currentTelemetryCorrelation()
+
   let correlation: TelemetryCorrelation = {
     ...requestCorrelation,
     parent_request_trace_id: requestCorrelation.sentry_trace_id
   }
+
   const redacted = redactCredentials(options.metadata)
+
   const redactedMetadata = Object.fromEntries(
     Object.entries(typeof redacted === "object" && redacted !== null ? redacted : {})
   )
+
   const metadata = Object.fromEntries(
     Object.entries(redactedMetadata).flatMap(([key, value]) => {
       if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
         return []
       }
+
       const serialized = String(redactCredentials(value))
+
       return serialized.length <= 200 ? [[key, serialized]] : []
     })
   )
+
   const completed = withIsolationScope(() =>
     context.with(trace.deleteSpan(context.active()), () => {
       getIsolationScope().setContext("correlation", correlation)
+
       return propagateAttributes(
         { sessionId: options.sessionId, traceName: "legislative-research-conversation", metadata },
         () =>
@@ -154,6 +181,7 @@ export function observeChatResponse(options: {
               stream.resolve(uiStream)
               const raw = await collectChatStream(captureStream)
               const composition = await options.composed
+
               const outcome =
                 composition?.outcome ??
                 classifyResponse({
@@ -163,21 +191,26 @@ export function observeChatResponse(options: {
                   isError: raw.output.termination === "error",
                   isInterrupted: raw.output.termination === "abort"
                 })
+
               const diagnostic = {
                 ...correlation,
                 origin: "server",
                 outcome: outcome.status,
                 durationMs: Math.max(0, performance.now() - startedAt),
-                ...(raw.output.firstTextMs === null ? {} : { firstModelTextMs: raw.output.firstTextMs }),
+                ...(raw.output.firstTextMs !== null && { firstModelTextMs: raw.output.firstTextMs }),
                 toolCount: raw.events.filter((event) => event.type === "call").length
               }
+
               getActiveSpan()?.setAttributes(diagnostic)
+
               if (outcome.status === "completed" || outcome.status === "clarification") {
                 getActiveSpan()?.setStatus({ code: 1 })
               } else if (outcome.status === "failed") {
                 getActiveSpan()?.setStatus({ code: 2 })
               }
+
               diagnosticBreadcrumb("conversation.finished", diagnostic)
+
               if (composition && options.citationTelemetry) {
                 createCitationFailureReporter(options.citationTelemetry)({
                   text: composition.text,
@@ -187,13 +220,15 @@ export function observeChatResponse(options: {
                   isInterrupted: composition.isInterrupted
                 })
               }
-              observation.update({ output: redactCredentials({ ...raw, ...(composition ? { composition } : {}) }) })
+
+              observation.update({ output: redactCredentials({ ...raw, ...(composition && { composition }) }) })
             },
             { asType: "agent" }
           )
       )
     })
   )
+
   return {
     stream: stream.promise,
     getCorrelation: () => correlation,

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
 const sourceHash = createHash("sha256")
   .update(new Uint8Array([1]))
   .digest("hex")
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   apply: false,
   category: "unsupported-format"
 }))
+
 vi.mock("commander", () => ({
   Command: class {
     requiredOption() {
@@ -36,6 +38,7 @@ vi.mock("commander", () => ({
     }
   }
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -46,7 +49,9 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("../../src/ingestion/documents/download.js", () => ({ downloadDocument: mocks.download }))
+
 vi.mock("../../src/ingestion/documents/extract.js", () => ({
   extractDocument: mocks.extract,
   DocumentExtractionError: class extends Error {
@@ -58,7 +63,9 @@ vi.mock("../../src/ingestion/documents/extract.js", () => ({
     }
   }
 }))
+
 const initialExitCode = process.exitCode
+
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
@@ -85,16 +92,19 @@ beforeEach(() => {
   mocks.download.mockResolvedValue({ bytes: new Uint8Array([1]), contentType: "text/plain" })
   mocks.extract.mockResolvedValue({ contentHash: "hash", text: "verified text" })
 })
+
 afterEach(() => {
   process.exitCode = initialExitCode
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
+
 it("validates without writing by default", async () => {
   await import("./retry-supported-documents.js")
   expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith("update"))).toBe(false)
   expect(mocks.end).toHaveBeenCalled()
 })
+
 it("guards applied changes using exact source and timestamp evidence", async () => {
   mocks.apply = true
   await import("./retry-supported-documents.js")
@@ -110,6 +120,7 @@ it("guards applied changes using exact source and timestamp evidence", async () 
     "unsupported"
   ])
 })
+
 it("does not queue changed publisher bytes", async () => {
   mocks.apply = true
   mocks.download.mockResolvedValue({ bytes: new Uint8Array([2]), contentType: "text/plain" })
@@ -117,6 +128,7 @@ it("does not queue changed publisher bytes", async () => {
   expect(process.exitCode).toBe(1)
   expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith("update"))).toBe(false)
 })
+
 it("leaves genuinely unsupported documents untouched", async () => {
   const { DocumentExtractionError } = await import("../../src/ingestion/documents/extract.js")
   mocks.apply = true
@@ -125,6 +137,7 @@ it("leaves genuinely unsupported documents untouched", async () => {
   expect(process.exitCode).toBeUndefined()
   expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith("update"))).toBe(false)
 })
+
 it("requeues recognized scanned content for the normal OCR pipeline", async () => {
   const { DocumentExtractionError } = await import("../../src/ingestion/documents/extract.js")
   mocks.apply = true
@@ -133,6 +146,7 @@ it("requeues recognized scanned content for the normal OCR pipeline", async () =
   expect(process.exitCode).toBeUndefined()
   expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith("update"))).toBe(true)
 })
+
 it("rolls back a concurrent change and reports failure", async () => {
   mocks.apply = true
   const original = mocks.query.getMockImplementation()
@@ -144,6 +158,7 @@ it("rolls back a concurrent change and reports failure", async () => {
   expect(mocks.query).toHaveBeenCalledWith("rollback")
   expect(mocks.query).not.toHaveBeenCalledWith("commit")
 })
+
 it("revalidates stale malformed classifications with the same guarded OCR handoff", async () => {
   const { DocumentExtractionError } = await import("../../src/ingestion/documents/extract.js")
   mocks.apply = true
@@ -154,6 +169,7 @@ it("revalidates stale malformed classifications with the same guarded OCR handof
   expect(update?.[0]).toContain("processing_error_category=$6")
   expect(update?.[1]?.[5]).toBe("malformed-document")
 })
+
 it("revalidates exhausted transient downloads only from failed state", async () => {
   mocks.apply = true
   mocks.category = "download-transient"
@@ -166,8 +182,9 @@ it("revalidates exhausted transient downloads only from failed state", async () 
   expect(update?.[1]?.[5]).toBe("download-transient")
   expect(update?.[1]?.[6]).toBe("failed")
 })
+
 it("rejects retry categories outside terminal extraction revalidation", async () => {
   mocks.category = "processing-transient"
-  await expect(import("./retry-supported-documents.js")).rejects.toThrow()
+  await expect(import("./retry-supported-documents.js")).rejects.toThrow(Error)
   expect(mocks.query).not.toHaveBeenCalled()
 })

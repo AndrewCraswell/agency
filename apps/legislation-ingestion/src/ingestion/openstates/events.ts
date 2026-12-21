@@ -18,9 +18,11 @@ const optionalString = z.preprocess(
   (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const linkSchema = z
   .object({ media_type: optionalString, text: optionalString, url: z.string().trim().min(1) })
   .passthrough()
+
 const documentSchema = z
   .object({
     classification: optionalString,
@@ -29,6 +31,7 @@ const documentSchema = z
     note: optionalString
   })
   .passthrough()
+
 const participantSchema = z
   .object({
     entity_type: optionalString,
@@ -41,12 +44,14 @@ const participantSchema = z
       .optional()
   })
   .passthrough()
+
 const agendaRelatedEntitySchema = z
   .object({
     bill: z.object({ session: optionalString }).passthrough().optional(),
     entity_type: optionalString
   })
   .passthrough()
+
 const agendaSchema = z
   .object({
     classification: z.array(z.string()).default([]),
@@ -57,6 +62,7 @@ const agendaSchema = z
     title: optionalString
   })
   .passthrough()
+
 const eventSchema = z
   .object({
     agenda: z.array(agendaSchema).default([]),
@@ -84,7 +90,9 @@ const eventSchema = z
   .passthrough()
 
 type EventInsert = typeof legislativeEvents.$inferInsert
+
 type ParticipantInsert = typeof eventParticipants.$inferInsert
+
 type DocumentInsert = typeof eventDocuments.$inferInsert
 
 export interface OpenStatesEventSnapshot {
@@ -103,9 +111,11 @@ function exactDate(value: string | undefined): string | undefined {
 
 function sourceDate(value: string, name: string): Date {
   const parsed = new Date(value)
+
   if (Number.isNaN(parsed.valueOf())) {
     throw new Error(`Open States event ${name} must be a valid timestamp`)
   }
+
   return parsed
 }
 
@@ -117,6 +127,7 @@ function httpsSourceUrl(value: string | undefined): value is string {
   if (value === undefined) {
     return false
   }
+
   try {
     return value.startsWith("https://") && new URL(value).protocol === "https:"
   } catch {
@@ -128,10 +139,13 @@ function northCarolinaNoticeIdentity(upstreamId: string | undefined, sources: re
   if (!upstreamId || !/^[1-9][0-9]*$/.test(upstreamId)) {
     return undefined
   }
+
   const prefix = `/Committees/NoticeDocument/${upstreamId}/`
+
   const source = sources.find(({ url }) => {
     try {
       const parsed = new URL(url)
+
       return (
         parsed.origin === "https://www.ncleg.gov" &&
         !parsed.username &&
@@ -144,6 +158,7 @@ function northCarolinaNoticeIdentity(upstreamId: string | undefined, sources: re
       return false
     }
   })
+
   return source === undefined ? undefined : { noticeId: upstreamId, sourceUrl: source.url }
 }
 
@@ -153,32 +168,41 @@ function uniqueBy<T>(values: T[], identity: (value: T) => string): T[] {
 
 function canonicalEventStatus(status: string): "cancelled" | "completed" | "other" | "postponed" | "scheduled" {
   const normalized = status.trim().toLowerCase().replaceAll("_", "-")
+
   if (["scheduled", "confirmed", "tentative"].includes(normalized)) {
     return "scheduled"
   }
+
   if (["completed", "passed", "held"].includes(normalized)) {
     return "completed"
   }
+
   if (["cancelled", "canceled"].includes(normalized)) {
     return "cancelled"
   }
+
   if (["postponed", "rescheduled", "deferred"].includes(normalized)) {
     return "postponed"
   }
+
   return "other"
 }
 
 function canonicalEventClassification(value: string | undefined): "hearing" | "meeting" | "other" | "session" {
   const normalized = value?.trim().toLowerCase().replaceAll("_", "-")
+
   if (normalized === "hearing" || normalized?.endsWith("-hearing")) {
     return "hearing"
   }
+
   if (normalized === "session" || normalized?.endsWith("-session")) {
     return "session"
   }
+
   if (normalized === "meeting" || normalized?.endsWith("-meeting")) {
     return "meeting"
   }
+
   return "other"
 }
 
@@ -186,11 +210,13 @@ function sourceDeclaredLocation(location: z.infer<typeof eventSchema>["location"
   if (location === undefined) {
     return undefined
   }
+
   const values = Object.fromEntries(
     Object.entries({ address: location.address, name: location.name, room: location.room }).filter(
       (entry): entry is [string, string] => entry[1] !== undefined
     )
   )
+
   return Object.keys(values).length === 0 ? undefined : values
 }
 
@@ -199,21 +225,26 @@ export function normalizeOpenStatesEvent(
   context: { jurisdictionCode: string; retrievedAt?: Date }
 ): OpenStatesEventSnapshot {
   const source = eventSchema.parse(input)
+
   const noticeIdentity =
     context.jurisdictionCode === "nc" ? northCarolinaNoticeIdentity(source.upstream_id, source.sources) : undefined
+
   const canonicalSourceId = noticeIdentity === undefined ? source.id : `nc-notice-${noticeIdentity.noticeId}`
   const canonicalEventId = legislativeEventId("openstates", canonicalSourceId)
   const sourceUrl = noticeIdentity?.sourceUrl ?? source.sources[0]?.url
   const publisherLocalDate = exactDate(source.start_date)
   const startAt = sourceDate(source.start_date, "start_date")
   const provenanceComplete = httpsSourceUrl(sourceUrl) && context.retrievedAt !== undefined
+
   const organizationReferences =
     context.jurisdictionCode === "nc"
       ? Object.keys(northCarolinaCommitteeIdentifiers(source.sources)).map((reference) => [reference])
       : []
+
   const agendaSessionIds = [
     ...new Set(source.agenda.flatMap((item) => item.related_entities.flatMap((entity) => entity.bill?.session ?? [])))
   ].map((session) => legislativeSessionId(context.jurisdictionCode, session))
+
   return {
     agendaItems: uniqueBy(
       source.agenda.map((item) => ({
@@ -286,7 +317,7 @@ export function normalizeOpenStatesEvent(
       virtualAccess: source.location?.url === undefined ? undefined : { url: source.location.url }
     },
     organizationIds: [],
-    ...(organizationReferences.length === 0 ? {} : { organizationReferences }),
+    ...(organizationReferences.length !== 0 && { organizationReferences }),
     participants: uniqueBy(
       source.participants.map((participant) => ({
         eventId: canonicalEventId,

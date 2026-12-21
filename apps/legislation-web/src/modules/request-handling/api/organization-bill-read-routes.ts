@@ -27,13 +27,16 @@ export function createOrganizationBillReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleOrganizationBillRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -47,15 +50,18 @@ async function handleOrganizationBillRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const organizationId = routeMatch(request.method, url.pathname)
+
   if (organizationId === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, ["cursor", "from", "limit", "relationship", "sessionId", "status", "to"])
   const from = queryDateBound(url, "from")
   const to = queryDateBound(url, "to")
   validateDateRange(from, to)
   const limit = queryLimit(url)
   await service.assertOrganizationExists(organizationId)
+
   const page = await service.listOrganizationBillReads({
     cursor: queryText(url, "cursor", 4096),
     from,
@@ -66,7 +72,9 @@ async function handleOrganizationBillRequest(
     status: queryText(url, "status", 256),
     to
   })
+
   sendApiJson(response, 200, apiPage(request, projectPage(page, apiBaseUrl), limit))
+
   return true
 }
 
@@ -81,6 +89,7 @@ function billSummaryRead(value: unknown): import("./canonical-read").BillSummary
       "The record cannot be returned because its canonical provenance is incomplete"
     )
   }
+
   return value
 }
 
@@ -88,6 +97,7 @@ function isBillSummaryRead(value: unknown): value is import("./canonical-read").
   if (!isRecord(value)) {
     return false
   }
+
   return (
     isStringArray(value.classification) &&
     isDateValue(value.createdAt) &&
@@ -110,6 +120,7 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -120,39 +131,51 @@ function routeMatch(method: string | undefined, pathname: string): string | unde
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments.length !== 4 || segments[0] !== "api" || segments[1] !== "organizations" || segments[3] !== "bills") {
     return undefined
   }
+
   const organizationId = segments[2]
+
   if (organizationId === undefined || organizationId.length < 1 || organizationId.length > 256) {
     throw new LegislationError("invalid_request", "organizationId must be between 1 and 256 characters")
   }
+
   return organizationId
 }
 
 function queryLimit(url: URL): number {
   const value = queryText(url, "limit", 16)
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", "limit must be a positive integer")
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function queryDateBound(url: URL, name: "from" | "to"): string | undefined {
   const value = queryText(url, name, 64)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!isIsoDate(value) && !isRfc3339Timestamp(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date or RFC3339 timestamp`)
   }
+
   return value
 }
 
@@ -160,11 +183,14 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
   if (from === undefined || to === undefined) {
     return
   }
+
   if (isIsoDate(from) !== isIsoDate(to)) {
     throw new LegislationError("invalid_request", "from and to must use the same format")
   }
+
   const fromTimestamp = Date.parse(from)
   const toTimestamp = Date.parse(to) + (isIsoDate(to) ? 86_400_000 : 0)
+
   if (fromTimestamp >= toTimestamp) {
     throw new LegislationError("invalid_request", "from must be less than or equal to to")
   }
@@ -174,6 +200,7 @@ function relationship(value: string | undefined): string | undefined {
   if (value === undefined) {
     return undefined
   }
+
   switch (value) {
     case "introduced-in":
     case "referred-to":
@@ -188,16 +215,21 @@ function relationship(value: string | undefined): string | undefined {
 
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
 

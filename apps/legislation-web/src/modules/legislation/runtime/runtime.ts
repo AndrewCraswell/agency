@@ -28,6 +28,7 @@ export function createNextLegislationRuntime<Application extends NextLegislation
 
   function getApplication(): Application {
     application ??= createApplication()
+
     return application
   }
 
@@ -85,5 +86,6 @@ export async function closeNextLegislationApplication(): Promise<void> {
 
 function getNextLegislationRuntime(): NextLegislationRuntime<NextLegislationApplication> {
   globalThis.__legislationNextRuntime ??= createNextLegislationRuntime(createNextLegislationApplication)
+
   return globalThis.__legislationNextRuntime
 }

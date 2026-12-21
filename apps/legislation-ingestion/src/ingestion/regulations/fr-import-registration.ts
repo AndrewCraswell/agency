@@ -9,6 +9,7 @@ import type { loadFrHtmlPublications } from "./fr-publication-files.js"
 import { withImportLease } from "./storage.js"
 
 type Loaded = Awaited<ReturnType<typeof loadFrHtmlPublications>>
+
 const contract = "fr-html-import-2026-09-14"
 
 /** Registers a locally revalidated, bounded HTML set. Caller retains the exact input artifact before registration. */
@@ -28,6 +29,7 @@ export async function registerFrHtmlImport(
   const profileId = `official-federal-text:${policyHash}`
   const id = digest(JSON.stringify([contract, data.metadata.id, artifactHash, profileId]))
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -48,17 +50,21 @@ export async function registerFrHtmlImport(
       "INSERT INTO legislation.legal_artifacts(hash,bytes,storage_locator,acquired_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
       [artifactHash, Buffer.byteLength(body), artifact.locator, artifact.acquiredAt]
     )
+
     for (const evidence of data.artifacts) {
       await client.query(
         "INSERT INTO legislation.legal_artifacts(hash,bytes,storage_locator,acquired_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
         [evidence.hash, evidence.bytes, evidence.locator, evidence.acquiredAt]
       )
+
       const stored = await client.query<{ bytes: string }>(
         "SELECT bytes FROM legislation.legal_artifacts WHERE hash=$1",
         [evidence.hash]
       )
+
       invariant(Number(stored.rows[0]?.bytes) === evidence.bytes, "fr_html_import_artifact_collision")
     }
+
     await client.query(
       `INSERT INTO legislation.legal_import_generations
       (id,manifest_id,unit_key,source_id,jurisdiction_id,rights_profile_id,artifact_hash,parser_hash,contract,unit,summary,expected_records)
@@ -82,6 +88,7 @@ export async function registerFrHtmlImport(
       ]
     )
     await client.query("COMMIT")
+
     return { generationId: id, artifactHash, contract }
   } catch (error) {
     await client.query("ROLLBACK")
@@ -95,10 +102,12 @@ export function frHtmlImportArtifact(data: Loaded) {
   const expected = data.metadata.records.filter(
     (row) => row.publication_date === data.date && isSupportedFrMetadataType(row.type)
   )
+
   const hashes = [
     ...data.publications.map((row) => row.metadataHash),
     ...data.quarantine.map((row) => row.metadataHash)
   ]
+
   invariant(
     expected.length > 0 &&
       expected.length <= 1000 &&
@@ -119,6 +128,7 @@ export function frHtmlImportArtifact(data: Loaded) {
     ),
     "fr_html_quarantine_evidence_missing"
   )
+
   return JSON.stringify({
     contract,
     metadataManifestId: data.metadata.id,
@@ -134,6 +144,7 @@ export function frHtmlImportArtifact(data: Loaded) {
 export async function stageFrHtmlImport(pool: pg.Pool, lease: RegulatoryLease, data: Loaded) {
   const body = frHtmlImportArtifact(data)
   invariant(Buffer.byteLength(body) <= storageBatchBytes, "fr_html_import_byte_limit")
+
   return withImportLease(pool, lease, async (client, generation) => {
     invariant(
       generation.contract === contract &&
@@ -142,6 +153,7 @@ export async function stageFrHtmlImport(pool: pg.Pool, lease: RegulatoryLease, d
       "fr_html_import_generation_mismatch"
     )
     invariant(generation.state === "staging" || generation.state === "validated", "fr_html_import_state_mismatch")
+
     const rows = data.publications.map((payload, ordinal) => ({
       key: payload.observationKey,
       native: payload.nativeNumber,
@@ -152,6 +164,7 @@ export async function stageFrHtmlImport(pool: pg.Pool, lease: RegulatoryLease, d
       hash: digest(JSON.stringify(payload)),
       payload
     }))
+
     const result = await client.query(
       `INSERT INTO legislation.legal_import_records
       (generation_id,record_key,native_id,ordinal,parent_key,node_kind,source_locator,identity_key,payload_bytes,record_hash,payload)
@@ -160,15 +173,19 @@ export async function stageFrHtmlImport(pool: pg.Pool, lease: RegulatoryLease, d
       ON CONFLICT(generation_id,record_key) DO UPDATE SET record_hash=legal_import_records.record_hash WHERE legal_import_records.record_hash=excluded.record_hash`,
       [lease.generationId, JSON.stringify(rows)]
     )
+
     invariant(result.rowCount === data.publications.length, "fr_html_staged_record_conflict")
+
     const count = await client.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM legislation.legal_import_records WHERE generation_id=$1",
       [lease.generationId]
     )
+
     invariant(count.rows[0]?.count === data.publications.length, "fr_html_staged_count_mismatch")
     await client.query("UPDATE legislation.legal_import_generations SET state='validated' WHERE id=$1", [
       lease.generationId
     ])
+
     return { generationId: lease.generationId, records: result.rowCount, state: "validated", published: false }
   })
 }

@@ -8,8 +8,10 @@ import { startLegalDiscoveryAttempt, commitLegalDiscoveryPage } from "./discover
 import { registerLegalDiscoveryManifest } from "./discovery-registration.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Regulatory registration checks require the dedicated local destructive-test database")
   }
@@ -36,6 +38,7 @@ describe.skipIf(databaseUrl === undefined).sequential("discovery manifest regist
   it("registers bounded immutable manifests and exhausts pending work without duplication", async () => {
     const query = { endpoint: "titles", titles: [1, 2, 3] }
     const attempt = await startLegalDiscoveryAttempt(pool, { sourceId: "ecfr", query })
+
     const units = [1, 2, 3].map((title) => {
       const values = {
         sourceId: "ecfr" as const,
@@ -53,8 +56,10 @@ describe.skipIf(databaseUrl === undefined).sequential("discovery manifest regist
         rightsProfileId: "official-federal-text" as const,
         externalStandardsIncluded: false as const
       }
+
       return { ...values, key: unitIdentity(values) }
     })
+
     await commitLegalDiscoveryPage(pool, {
       sourceId: "ecfr",
       query,
@@ -67,27 +72,32 @@ describe.skipIf(databaseUrl === undefined).sequential("discovery manifest regist
       sourceCutoff: { date: "2026-09-15" },
       units
     })
+
     const first = await registerLegalDiscoveryManifest(pool, {
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 2
     })
+
     const second = await registerLegalDiscoveryManifest(pool, {
       sourceId: "ecfr",
       scopeKey: attempt.scopeKey,
       limit: 2
     })
+
     expect(first?.units).toHaveLength(2)
     expect(second?.units).toHaveLength(1)
     expect(
       await registerLegalDiscoveryManifest(pool, { sourceId: "ecfr", scopeKey: attempt.scopeKey, limit: 2 })
     ).toBeNull()
+
     const counts = await pool.query(
       `SELECT
        (SELECT count(*)::integer FROM legislation.legal_discovery_units WHERE state='registered') registered,
        (SELECT count(*)::integer FROM legislation.legal_discovery_units WHERE state='pending') pending,
        (SELECT count(*)::integer FROM legislation.legal_import_manifests) manifests`
     )
+
     expect(counts.rows[0]).toEqual({ registered: 3, pending: 0, manifests: 2 })
   })
 })

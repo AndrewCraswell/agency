@@ -22,6 +22,7 @@ export const reviewCaptureSchema = z.object({
   input: z.record(z.string(), z.json()),
   output: z.object({ data: z.json(), resultSet: entityPageSchema.optional() })
 })
+
 export const reviewDatasetSchema = z
   .object({
     capturedAt: z.iso.datetime(),
@@ -33,11 +34,14 @@ export const reviewDatasetSchema = z
     const kinds = new Set(
       dataset.captures.flatMap((capture) => capture.output.resultSet?.items.map((record) => record.kind) ?? [])
     )
+
     for (const kind of entityKindSchema.options) {
       if (!kinds.has(kind)) {
         context.addIssue({ code: "custom", message: `No fetched ${kind} record was captured.` })
       }
     }
   })
+
 export type ReviewDataset = z.infer<typeof reviewDatasetSchema>
+
 export type ReviewCapture = z.infer<typeof reviewCaptureSchema>

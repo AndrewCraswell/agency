@@ -124,6 +124,7 @@ describe("people civic entity route handlers", () => {
     expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
     expect(response.headers.get("cache-control")).toBe("private, no-store")
     expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
     const expectedBody =
       method === "HEAD"
         ? ""
@@ -135,6 +136,7 @@ describe("people civic entity route handlers", () => {
               retryable: false
             }
           })
+
     await expect(response.text()).resolves.toBe(expectedBody)
     expect(handleCivicEntityRequest).not.toHaveBeenCalled()
   })

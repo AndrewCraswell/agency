@@ -28,15 +28,19 @@ const options = new Command()
     databaseEnv: string
     apply?: boolean
   }>()
+
 const config = loadConfig()
+
 const store = new AzureBlobArtifactStore(
   z.string().min(1).parse(config.azure.storageAccount),
   config.azure.stateSourceContainer
 )
+
 const manifestSha256 = z
   .string()
   .regex(/^[a-f0-9]{64}$/)
   .parse(options.manifestSha256)
+
 if (
   createHash("sha256")
     .update(await store.read(options.manifestPath))
@@ -44,32 +48,47 @@ if (
 ) {
   throw new Error("Scraper manifest checksum mismatch")
 }
+
 const rows = await normalizeArchivedScraperBills({
   store,
   manifestPath: options.manifestPath,
   approvedBuildInputsSha256: options.approvedBuildSha256,
   retrievedAt: new Date(z.iso.datetime({ offset: true }).parse(options.retrievedAt))
 })
+
 const matching = rows.filter((row) => row.aggregate.bill.id === options.billId)
 const aggregate = matching[0]?.aggregate
-if (matching.length !== 1 || !aggregate?.votes?.length)
+
+if (matching.length !== 1 || !aggregate?.votes?.length) {
   throw new Error("Exactly one source bill with votes is required")
+}
+
 const expected = aggregate.votes
+
 const { database, pool } = createDatabase({
   url: z.string().min(1).parse(process.env[options.databaseEnv]),
   maxConnections: 1,
   connectionTimeoutMs: 5000,
   idleTimeoutMs: 1000
 })
+
 try {
   const result = await database.transaction(async (transaction) => {
-    if (!options.apply) await transaction.execute(sql`set transaction read only`)
+    if (!options.apply) {
+      await transaction.execute(sql`set transaction read only`)
+    }
+
     await transaction.execute(sql`set local statement_timeout='15s'`)
     await transaction.execute(sql`set local lock_timeout='3s'`)
     const query = transaction.select({ id: bills.id }).from(bills).where(eq(bills.id, options.billId))
     const parents = await (options.apply ? query.for("update") : query)
-    if (parents.length !== 1) throw new Error("Canonical bill is missing")
+
+    if (parents.length !== 1) {
+      throw new Error("Canonical bill is missing")
+    }
+
     const stored = await transaction.select().from(votes).where(eq(votes.billId, options.billId))
+
     const positions = stored.length
       ? await transaction
           .select()
@@ -81,17 +100,21 @@ try {
             )
           )
       : []
+
     const planned = planVoteProvenance(
       expected,
       stored.map((vote) => ({ vote, positions: positions.filter((position) => position.voteId === vote.id) }))
     )
+
     if (options.apply) {
       for (const entry of planned) {
         await transaction.update(votes).set(entry.vote).where(eq(votes.id, entry.vote.id))
         await transaction.delete(votePositions).where(eq(votePositions.voteId, entry.vote.id))
+
         for (let offset = 0; offset < entry.positions.length; offset += 100) {
           await transaction.insert(votePositions).values(entry.positions.slice(offset, offset + 100))
         }
+
         await observeCanonicalRecord(transaction, {
           recordType: "vote",
           recordId: entry.vote.id,
@@ -108,6 +131,7 @@ try {
         })
       }
     }
+
     return {
       billId: options.billId,
       manifestSha256,
@@ -121,7 +145,8 @@ try {
       }))
     }
   })
-  console.log(JSON.stringify(result))
+
+  process.stdout.write(JSON.stringify(result) + "\n")
 } finally {
   await pool.end()
 }

@@ -4,14 +4,18 @@ const fieldSchema = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/)
   .max(180)
+
 const nameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)
 const valueSchema = z.union([z.string().max(500), z.number().finite(), z.boolean()])
+
 export const analyticsFilterSchema = z.strictObject({
   field: fieldSchema,
   op: z.enum(["eq", "in", "notIn", "gte", "lte", "contains", "isNull", "notNull"]),
   values: z.array(valueSchema).max(50).default([])
 })
+
 export const analyticsCatalogSchema = z.strictObject({ datasets: z.array(nameSchema).max(6).optional() })
+
 export const analyticsQuerySchema = z.strictObject({
   dataset: nameSchema.describe(
     "The starting record grain. For people with recorded votes, start from positions and group person.id/name; for people with sponsorships, start from sponsorships. This avoids scanning unrelated history and preserves explicit existence requirements. Start from parents when zero-child parents must remain eligible. The displayed group need not be the starting dataset."
@@ -67,4 +71,5 @@ export const analyticsQuerySchema = z.strictObject({
   limit: z.number().int().min(1).max(100).default(20),
   offset: z.number().int().min(0).max(10000).default(0)
 })
+
 export type AnalyticsQuery = z.output<typeof analyticsQuerySchema>

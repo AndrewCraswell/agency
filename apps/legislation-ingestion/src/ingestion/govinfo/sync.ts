@@ -45,9 +45,11 @@ export async function executeGovInfoCurrentSynchronization(
   if (!Number.isSafeInteger(input.congress) || input.congress < 1) {
     throw new Error("GovInfo current Congress must be a positive integer")
   }
+
   const billTypes = (input.billTypes ?? DEFAULT_GOVINFO_BILL_TYPES)
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean)
+
   if (billTypes.length === 0) {
     throw new Error("At least one GovInfo bill type is required")
   }
@@ -60,6 +62,7 @@ export async function executeGovInfoCurrentSynchronization(
   const sourceStore = dependencies.sourceStore ?? createSourceStore(input.config)
   const importPackages = dependencies.importPackages ?? importGovInfoPackages
   const run = dependencies.runIngestionJob ?? runIngestionJob
+
   const jobInput = {
     checkpointStream: stream,
     correlationId: input.correlationId,
@@ -81,12 +84,15 @@ export async function executeGovInfoCurrentSynchronization(
       : { ...jobInput, workflowExecutionId: input.workflowExecutionId },
     async () => {
       const previousObservation = await readCursor(input.database, stream)
+
       const modifiedSince = new Date(
         previousObservation === undefined
           ? observedThrough.getTime() - INITIAL_LOOKBACK_MILLISECONDS
           : Math.min(previousObservation.getTime(), observedThrough.getTime()) - REPLAY_WINDOW_MILLISECONDS
       )
+
       const packages = await client.discoverModified(input.congress, billTypes, modifiedSince, observedThrough)
+
       const imported = await importPackages(input.database, client, packages, {
         concurrency: input.config.ingestion.concurrency,
         force: true,
@@ -94,6 +100,7 @@ export async function executeGovInfoCurrentSynchronization(
         sourceStore,
         stream
       })
+
       return {
         ...imported,
         checkpoint: {
@@ -110,19 +117,25 @@ async function readObservedThroughCheckpoint(database: LegislationDatabase, stre
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "govinfo"), eq(syncCheckpoints.stream, stream))
   })
+
   const value = checkpoint?.cursor.observedThrough
+
   if (typeof value !== "string") {
     return undefined
   }
+
   const observedThrough = new Date(value)
+
   return Number.isNaN(observedThrough.getTime()) ? undefined : observedThrough
 }
 
 function createClient(config: LegislationConfig, admission?: ProviderRequestAdmission): GovInfoCurrentClient {
   const apiKey = config.ingestion.govInfoApiKey
+
   if (apiKey === undefined) {
     throw new Error("GOVINFO_API_KEY is required for recurring GovInfo synchronization")
   }
+
   const http = new RetryingHttpClient({
     afterAttemptComplete: admission === undefined ? undefined : (telemetry) => admission.afterAttempt(telemetry),
     beforeAttempt: admission === undefined ? undefined : () => admission.beforeAttempt(),
@@ -130,8 +143,10 @@ function createClient(config: LegislationConfig, admission?: ProviderRequestAdmi
     minimumIntervalMs: admission === undefined ? 100 : 0,
     requestTimeoutMs: config.ingestion.requestTimeoutMs
   })
+
   const api = new GovInfoApiClient({ apiKey, baseUrl: new URL(config.ingestion.govInfoApiUrl), http })
   const bulk = new GovInfoClient(http)
+
   return {
     discoverModified: api.discoverModified.bind(api),
     getBillStatus: bulk.getBillStatus.bind(bulk)
@@ -144,5 +159,6 @@ function createSourceStore(config: LegislationConfig): SourceStore {
       new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.federalSourceContainer)
     )
   }
+
   return new LocalSourceStore(resolve(config.ingestion.sourceDirectory, "federal"))
 }

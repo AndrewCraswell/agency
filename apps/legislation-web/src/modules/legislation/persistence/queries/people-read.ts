@@ -59,6 +59,7 @@ export function buildPeopleListQuery(database: LegislationDatabase, input: Perso
   const cursor = decodeCursor(input.cursor, scope)
   const partyPredicate = personPartyPredicate(scope)
   const organizationMembership = personOrganizationMembershipPredicate(database, scope)
+
   const aliasMatch =
     scope.q === null
       ? undefined
@@ -109,6 +110,7 @@ export async function listPeople(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeCursor(last, cursorScope(input)) : undefined,
@@ -126,14 +128,15 @@ function cursorScope(input: PersonListInput): PersonCursorScope {
     party: input.party === undefined ? null : requiredInputText(input.party, "party"),
     q: input.q === undefined ? null : requiredInputText(input.q, "q", 500),
     sort: input.sort ?? "name-asc",
-    ...(input.jurisdictionIds === undefined
-      ? {}
-      : { jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds") }),
-    ...(input.organizationIds === undefined
-      ? {}
-      : { organizationIds: inputTexts(input.organizationIds, "organizationIds") }),
-    ...(input.parties === undefined ? {} : { parties: inputTexts(input.parties, "parties") })
+    ...(input.jurisdictionIds !== undefined && {
+      jurisdictionIds: inputTexts(input.jurisdictionIds, "jurisdictionIds")
+    }),
+    ...(input.organizationIds !== undefined && {
+      organizationIds: inputTexts(input.organizationIds, "organizationIds")
+    }),
+    ...(input.parties !== undefined && { parties: inputTexts(input.parties, "parties") })
   }
+
   return { ...scope, ...updatedScope(input) }
 }
 
@@ -141,10 +144,13 @@ function cursorPredicate(cursor: PersonCursor | undefined): SQL | undefined {
   if (cursor === undefined) {
     return undefined
   }
+
   if (cursor.sort === "name-asc") {
     return or(gt(people.name, cursor.name), and(eq(people.name, cursor.name), gt(people.id, cursor.id)))
   }
+
   const updatedAt = new Date(cursor.updatedAt)
+
   return or(lt(people.updatedAt, updatedAt), and(eq(people.updatedAt, updatedAt), gt(people.id, cursor.id)))
 }
 
@@ -152,6 +158,7 @@ function personJurisdictionPredicate(scope: PersonCursorScope): SQL | undefined 
   if (scope.jurisdictionIds !== undefined) {
     return inArray(people.jurisdictionId, scope.jurisdictionIds)
   }
+
   return scope.jurisdictionId === null ? undefined : eq(people.jurisdictionId, scope.jurisdictionId)
 }
 
@@ -159,6 +166,7 @@ function personPartyPredicate(scope: PersonCursorScope): SQL | undefined {
   if (scope.parties !== undefined) {
     return inArray(people.party, scope.parties)
   }
+
   return scope.party === null ? undefined : eq(people.party, scope.party)
 }
 
@@ -169,10 +177,12 @@ function personOrganizationMembershipPredicate(
   if (scope.organizationIds === undefined && scope.organizationId === null) {
     return undefined
   }
+
   const organizationPredicate =
     scope.organizationIds === undefined
       ? eq(organizationMemberships.organizationId, scope.organizationId!)
       : inArray(organizationMemberships.organizationId, scope.organizationIds)
+
   return exists(
     database
       .select({ id: organizationMemberships.id })
@@ -187,6 +197,7 @@ function updatedScope(
   if (input.updatedFrom === undefined && input.updatedTo === undefined && input.updatedToExclusive === undefined) {
     return {}
   }
+
   return {
     updatedFrom: input.updatedFrom?.toISOString() ?? null,
     updatedTo: input.updatedTo?.toISOString() ?? null,
@@ -217,6 +228,7 @@ function encodeCursor(row: PersonCollectionRead, scope: PersonCursorScope): stri
     scope.sort === "name-asc"
       ? { id: row.id, name: row.name, scope, sort: scope.sort, version: 1 }
       : { id: row.id, scope, sort: scope.sort, updatedAt: row.updatedAt.toISOString(), version: 1 }
+
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url")
 }
 
@@ -224,7 +236,9 @@ function decodeCursor(value: string | undefined, expectedScope: PersonCursorScop
   if (value === undefined) {
     return undefined
   }
+
   const parsed = parseCursor(value)
+
   if (
     parsed === undefined ||
     parsed.version !== 1 ||
@@ -234,12 +248,15 @@ function decodeCursor(value: string | undefined, expectedScope: PersonCursorScop
   ) {
     throw invalidCursor()
   }
+
   if (parsed.sort === "name-asc" && isNonemptyString(parsed.name)) {
     return { id: parsed.id, name: parsed.name, scope: expectedScope, sort: parsed.sort, version: 1 }
   }
+
   if (parsed.sort === "updated-desc" && isRfc3339Timestamp(parsed.updatedAt)) {
     return { id: parsed.id, scope: expectedScope, sort: parsed.sort, updatedAt: parsed.updatedAt, version: 1 }
   }
+
   throw invalidCursor()
 }
 
@@ -247,8 +264,10 @@ function parseCursor(value: string): Record<string, unknown> | undefined {
   if (value.length > 4096) {
     return undefined
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     return isRecord(parsed) ? parsed : undefined
   } catch {
     return undefined
@@ -257,28 +276,35 @@ function parseCursor(value: string): Record<string, unknown> | undefined {
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredInputText(value: string, name: string, maximumLength = 256): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > maximumLength) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximumLength} characters`)
   }
+
   return normalized
 }
 
 function inputTexts(values: readonly string[], name: string): readonly string[] {
   const normalized = values.map((value) => value.trim())
+
   if (normalized.length === 0 || normalized.length > 25 || normalized.some((value) => value.length === 0)) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 values`)
   }
+
   if (new Set(normalized).size !== normalized.length) {
     throw new LegislationError("invalid_request", `${name} must contain unique values`)
   }
+
   return normalized.map((value) => requiredInputText(value, name))
 }
 

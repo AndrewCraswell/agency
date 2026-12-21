@@ -29,54 +29,69 @@ const options = new Command()
     databaseEnv: string
     apply?: boolean
   }>()
+
 const limit = z.coerce.number().int().min(1).max(25).parse(options.limit)
+
 if (
   options.sessionId
     ? Boolean(options.billId || options.keepId || options.removeId)
     : !(options.billId && options.keepId && options.removeId)
-)
+) {
   throw new Error("Specify either session-id or all of bill-id, keep-id and remove-id")
+}
+
 const pool = new pg.Pool({
   connectionString: z.string().min(1).parse(process.env[options.databaseEnv]),
   max: 1,
   connectionTimeoutMillis: 10000
 })
+
 try {
   const client = await pool.connect()
+
   try {
     let candidates: { billId: string; keepId: string; removeId: string; sourceUrl: string }[]
     let nextBillId: string | null = null
     await client.query("begin read only")
+
     try {
       await client.query("set local statement_timeout='15s'")
+
       if (options.sessionId) {
         const bills = await client.query<{ id: string }>(
           "select id from legislation.bills where session_id=$1 and id>$2 order by id limit $3",
           [options.sessionId, options.afterBillId, limit]
         )
+
         const ids = bills.rows.map(({ id }) => id)
+
         const rows = await client.query<typeof billDocuments.$inferSelect>(
           `select id, bill_id as "billId", classification, source_url as "sourceUrl", content_hash as "contentHash", processing_status as "processingStatus", processing_attempts as "processingAttempts", text, blob_path as "blobPath", ocr_status as "ocrStatus", ocr_provider as "ocrProvider", ocr_completed_at as "ocrCompletedAt", ocr_page_count as "ocrPageCount" from legislation.bill_documents where bill_id=any($1::text[]) order by id`,
           [ids]
         )
+
         const plan = planUntouchedDocumentAliases(rows.rows)
         candidates = plan.candidates
         nextBillId = ids.at(-1) ?? null
-        console.log(
+        process.stdout.write(
           JSON.stringify({
             sessionId: options.sessionId,
             billsScanned: ids.length,
             candidateCount: candidates.length,
             heldGroups: plan.held,
             dryRun: !options.apply
-          })
+          }) + "\n"
         )
       } else {
         const target = await client.query<{ sourceUrl: string }>(
           'select source_url as "sourceUrl" from legislation.bill_documents where id=$1 and bill_id=$2',
           [options.keepId, options.billId]
         )
-        if (target.rowCount !== 1 || !target.rows[0]) throw new Error("Exact retained document is missing")
+
+        if (target.rowCount !== 1 || !target.rows[0]) {
+          throw new Error("Exact retained document is missing")
+        }
+
         candidates = [
           {
             billId: z.string().parse(options.billId),
@@ -89,9 +104,11 @@ try {
     } finally {
       await client.query("rollback")
     }
+
     // Sequential source requests; on failure no completion cursor is printed. Rerun the same page safely.
     for (const candidate of candidates) {
       const downloaded = await downloadDocument(candidate.sourceUrl, { timeoutMs: 30000 })
+
       const result = await retryLockContention(() =>
         reconcileUntouchedDocumentAlias(client, {
           ...candidate,
@@ -99,9 +116,11 @@ try {
           apply: options.apply === true
         })
       )
-      console.log(JSON.stringify({ ...result, productionWrites: result.status === "reconciled" }))
+
+      process.stdout.write(JSON.stringify({ ...result, productionWrites: result.status === "reconciled" }) + "\n")
     }
-    console.log(JSON.stringify({ pageComplete: true, nextBillId, dryRun: !options.apply }))
+
+    process.stdout.write(JSON.stringify({ pageComplete: true, nextBillId, dryRun: !options.apply }) + "\n")
   } finally {
     client.release()
   }

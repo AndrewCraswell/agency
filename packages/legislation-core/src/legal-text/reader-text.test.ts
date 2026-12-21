@@ -16,6 +16,7 @@ const scope = {
   sourceObservationId: "observation-a",
   rightsPolicyHash: digest("rights")
 }
+
 const block = (text: string, ordinal = 0, kind: "text" | "table" | "heading" | "footnote" = "text") => ({
   text,
   ordinal,
@@ -27,12 +28,14 @@ const block = (text: string, ordinal = 0, kind: "text" | "table" | "heading" | "
 describe("legal reader contract and source projection", () => {
   it("uses the same exact stored HTML text for serving and retrieval anchors", () => {
     const body = "First line\n\nSecond line"
+
     const input = {
       versionId: "stored-version",
       body,
       inputContract: "fr-html-publication-2026-09-14",
       blocks: buildLegalTextProjection({ versionId: "source-version", body, blocks: [] }).blocks
     }
+
     expect(buildStoredLegalTextProjection(input)).toEqual(
       buildLegalTextProjection({ versionId: "stored-version", body, blocks: [] })
     )
@@ -76,6 +79,7 @@ describe("legal reader contract and source projection", () => {
       nativeId: "123",
       name: "Publisher agency"
     }
+
     expect(legalAgencyReferenceSchema.parse(value)).toEqual(value)
     expect(() => legalAgencyReferenceSchema.parse({ ...value, organizationId: "invented-id" })).toThrow(z.ZodError)
   })
@@ -95,6 +99,7 @@ describe("legal reader contract and source projection", () => {
       basis: "published_edition",
       legalStatus: "unknown"
     }
+
     expect(validateLegalEditionContext(context, { editionId: "e1", provisionId: "p", versionId: "v" }).parentId).toBe(
       "old-parent"
     )
@@ -112,11 +117,13 @@ describe("legal reader contract and source projection", () => {
   it("preserves tables, footnotes and whitespace exactly without repeating source context", () => {
     const parts = ["Heading", "Column A\tColumn B\nOne\tTwo", "Footnote 1"] as const
     const body = parts.join("\n")
+
     const projection = buildLegalTextProjection({
       versionId: "v",
       body,
       blocks: [block(parts[0], 0, "heading"), block(parts[1], 1, "table"), block(parts[2], 2, "footnote")]
     })
+
     expect(projection.blocks.map((item) => item.text).join("")).toBe(body)
     expect(projection.blocks.filter((item) => item.sourceOrdinal !== null).map((item) => item.kind)).toEqual([
       "heading",
@@ -132,6 +139,7 @@ describe("legal reader contract and source projection", () => {
     const projection = buildLegalTextProjection({ versionId: "v", body, blocks: [block(body)] })
     let cursor: string | undefined
     const output = []
+
     do {
       const window = readLegalTextWindow(projection, { scope, limit: 100, cursor })
       expect(window.blocks.reduce((sum, item) => sum + item.text.length, 0)).toBeLessThanOrEqual(100_000)
@@ -139,6 +147,7 @@ describe("legal reader contract and source projection", () => {
       output.push(...window.blocks)
       cursor = window.nextCursor ?? undefined
     } while (cursor !== undefined)
+
     expect(output.map((item) => item.text).join("")).toBe(body)
     expect(new Set(output.map((item) => item.id)).size).toBe(output.length)
   })
@@ -154,6 +163,7 @@ describe("legal reader contract and source projection", () => {
       "\n\u200B"
     ])
     expect(projection.blocks.at(-1)?.end).toBe(body.length)
+
     for (const altered of [body.replace("\n\u200B\n", "\n\u200Bunmapped\n"), `${body}unmapped`, `${body}\u202E`]) {
       expect(() => buildLegalTextProjection({ versionId: "spacing", body: altered, blocks })).toThrow(
         "legal_reader_unmapped_source_text"
@@ -180,18 +190,23 @@ describe("legal reader contract and source projection", () => {
       const cursor = readLegalTextWindow(projection, { scope, limit: 1 }).nextCursor
       expect(cursor).not.toBeNull()
       const changedScope = { ...scope }
+
       if (change === "caller") {
         changedScope.callerKey = "other"
       }
+
       if (change === "edition") {
         changedScope.editionId = "other"
       }
+
       if (change === "observation") {
         changedScope.sourceObservationId = "other"
       }
+
       if (change === "rights") {
         changedScope.rightsPolicyHash = digest("new-rights")
       }
+
       const selected =
         change === "version" || change === "content"
           ? buildLegalTextProjection({
@@ -200,6 +215,7 @@ describe("legal reader contract and source projection", () => {
               blocks: [block(body + "y")]
             })
           : projection
+
       expect(() =>
         readLegalTextWindow(selected, {
           scope: changedScope,

@@ -26,6 +26,7 @@ function amendmentReference(number: number): CongressAmendmentReference {
 function createDatabaseHarness(): { database: LegislationDatabase; offsets: number[] } {
   let checkpoint: { cursor: { nextOffset: number } } | undefined
   const offsets: number[] = []
+
   const database = {
     insert: () => ({
       values: (value: { cursor: { nextOffset: number } }) => ({
@@ -38,6 +39,7 @@ function createDatabaseHarness(): { database: LegislationDatabase; offsets: numb
     query: { syncCheckpoints: { findFirst: async () => checkpoint } },
     select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) })
   } as unknown as LegislationDatabase
+
   return { database, offsets }
 }
 
@@ -49,9 +51,11 @@ describe("Congress amendment synchronization", () => {
   it("checkpoints a bounded chunk and resumes at the durable offset", async () => {
     const references = [1, 2, 3].map(amendmentReference)
     const starts: number[] = []
+
     const client: AmendmentClient = {
       async *amendments(_congress, startOffset = 0) {
         starts.push(startOffset)
+
         for (const [offset, reference] of references.entries()) {
           if (offset >= startOffset) {
             yield { offset, reference }
@@ -67,6 +71,7 @@ describe("Congress amendment synchronization", () => {
         }
       }
     }
+
     const harness = createDatabaseHarness()
 
     const first = await synchronizeCongressAmendments(harness.database, client, 114, { limit: 2 })

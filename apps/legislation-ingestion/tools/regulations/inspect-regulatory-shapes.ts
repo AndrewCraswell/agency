@@ -21,7 +21,10 @@ import {
   inspectLegalPassagePreparation,
   legalPreparationInspectionSchema
 } from "../../src/ingestion/regulations/passage-inspection.js"
-import { inspectLegalPassageShape, legalPassageShapeContract } from "../../src/ingestion/regulations/passage-shapes.js"
+import {
+  inspectLegalPassageLayout,
+  legalPassageLayoutContract
+} from "../../src/ingestion/regulations/passage-shapes.js"
 
 const { values } = parseArgs({
   options: {
@@ -30,20 +33,25 @@ const { values } = parseArgs({
     prepare: { type: "boolean", default: false }
   }
 })
+
 const output = resolve(z.string().min(1).parse(values.output))
 const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
 const target = new URL(connectionString)
+
 invariant(
   ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
   "shape_inventory_requires_local_pilot"
 )
+
 const pool = new pg.Pool({
   connectionString,
   max: 1,
   connectionTimeoutMillis: 10_000,
   options: "-c default_transaction_read_only=on -c statement_timeout=60000"
 })
+
 const requested = values.edition === undefined ? null : z.array(z.uuid()).min(1).max(200).parse(values.edition)
+
 const tokenizers = values.prepare
   ? await Promise.all(
       (["openai/text-embedding-3-small", "voyageai/voyage-4"] as const).map(async (model) => ({
@@ -52,9 +60,12 @@ const tokenizers = values.prepare
       }))
     )
   : []
+
 const preparation = tokenizers.map(({ model, tokenizer }) => ({ model, tokenizerId: tokenizer.id }))
+
 async function fingerprint() {
   const lockfile = await readFile(new URL("../../../../pnpm-lock.yaml", import.meta.url), "utf8")
+
   const dependencies = [
     regulatoryDependencyFingerprint(lockfile, "apps/legislation-ingestion", [
       "cheerio",
@@ -67,6 +78,7 @@ async function fingerprint() {
     ]),
     regulatoryDependencyFingerprint(lockfile, "packages/legislation-core", ["@huggingface/tokenizers", "tiktoken"])
   ]
+
   return digest(
     (
       await Promise.all(
@@ -95,7 +107,9 @@ async function fingerprint() {
       .join("\n")
   )
 }
+
 const implementationHash = await fingerprint()
+
 const editionSchema = z.object({
   id: z.uuid(),
   source_id: z.enum(["ecfr", "govinfo-cfr"]),
@@ -104,7 +118,9 @@ const editionSchema = z.object({
   native_key: z.string(),
   currency_date: z.string().nullable()
 })
+
 type Edition = z.infer<typeof editionSchema>
+
 const memberSchema = z.object({
   ordinal: z.int().nonnegative(),
   version_id: z.uuid(),
@@ -114,7 +130,9 @@ const memberSchema = z.object({
   source_locator: z.string(),
   context: z.string().max(16000)
 })
+
 const sizedSchema = memberSchema.extend({ body_bytes: z.int().nonnegative(), blocks_bytes: z.int().nonnegative() })
+
 const storedSchema = z.object({
   id: z.uuid(),
   body: z.string(),
@@ -124,6 +142,7 @@ const storedSchema = z.object({
   input_contract: z.string(),
   language: z.literal("en")
 })
+
 const countersSchema = z
   .object({
     records: z.int(),
@@ -155,6 +174,7 @@ const countersSchema = z
     reasons: z.record(z.string(), z.int())
   })
   .strict()
+
 const recordSchema = z.object({
   ordinal: z.int(),
   versionId: z.uuid(),
@@ -183,8 +203,9 @@ const recordSchema = z.object({
       .optional()
   })
 })
+
 const summarySchema = z.strictObject({
-  contract: z.literal(legalPassageShapeContract),
+  contract: z.literal(legalPassageLayoutContract),
   implementationHash: z.string(),
   preparation: z.array(z.strictObject({ model: z.string(), tokenizerId: z.string() })),
   edition: editionSchema,
@@ -213,6 +234,7 @@ function counters() {
     reasons: {}
   })
 }
+
 function add(total: ReturnType<typeof counters>, value: unknown) {
   const { inspection, preparation: prepared } = recordSchema.parse(value)
   invariant(
@@ -222,6 +244,7 @@ function add(total: ReturnType<typeof counters>, value: unknown) {
     ),
     "shape_preparation_models_mismatch"
   )
+
   for (const item of prepared) {
     const counts = (total.preparation[item.model] ??= {
       prepared: 0,
@@ -233,6 +256,7 @@ function add(total: ReturnType<typeof counters>, value: unknown) {
       continuations: 0,
       reasons: {}
     })
+
     if (item.status === "blocked") {
       counts.blocked++
       counts.reasons[item.reason] = (counts.reasons[item.reason] ?? 0) + 1
@@ -245,21 +269,25 @@ function add(total: ReturnType<typeof counters>, value: unknown) {
       counts.continuations += item.continuations
     }
   }
+
   total.records++
   total.empty += Number(inspection.isEmpty === true)
   total.invalid += Number(inspection.status === "invalid_source")
   total.oversized += Number(inspection.status === "oversized")
   total.bodyCharacters += inspection.bodyCharacters ?? 0
   total.maximumBodyBytes = Math.max(total.maximumBodyBytes, inspection.bodyBytes ?? 0)
+
   const reason = (code: string | null | undefined) => {
     if (code) {
       total.reasons[code] = (total.reasons[code] ?? 0) + 1
     }
   }
+
   reason(inspection.reason)
   const tables = inspection.tableBlocks ?? []
   total.withTables += Number(tables.length > 0)
   total.tableBlocks += tables.length
+
   for (const table of tables) {
     total.nestedTableBlocks += Number((table.nestedTables ?? 0) > 0)
     total.rowSpanBlocks += Number((table.rowSpanAttributes ?? 0) > 0)
@@ -269,19 +297,23 @@ function add(total: ReturnType<typeof counters>, value: unknown) {
     reason(table.reason ?? table.layoutFailure)
   }
 }
+
 async function editions() {
   const result = await pool.query(
     `SELECT e.id,e.source_id,e.generation_id,e.rights_profile_id,e.native_key,e.currency_date::text
     FROM legislation.legal_editions e WHERE e.published_at IS NOT NULL AND ${requested === null ? "e.id IN (SELECT edition_id FROM legislation.legal_code_heads WHERE source_id='ecfr')" : "e.id=ANY($1::uuid[])"} ORDER BY e.id`,
     requested === null ? [] : [requested]
   )
+
   const rows = z.array(editionSchema).parse(result.rows)
   invariant(
     rows.length > 0 && (requested === null || rows.length === new Set(requested).size),
     "shape_edition_scope_unavailable"
   )
+
   return rows
 }
+
 async function rights(edition: Edition) {
   const row = z
     .object({ policy: z.unknown(), policy_hash: z.string() })
@@ -292,15 +324,19 @@ async function rights(edition: Edition) {
         ])
       ).rows[0]
     )
+
   const policy = assertRights(row.policy, "displayText")
   assertRights(policy, "localSearch")
   invariant(digest(JSON.stringify(policy)) === row.policy_hash, "shape_rights_hash_mismatch")
+
   return row.policy_hash
 }
+
 async function inventory(edition: Edition) {
   const hash = createHash("sha256")
   let count = 0
   let after = -1
+
   while (true) {
     const rows = z.array(memberSchema).parse(
       (
@@ -314,28 +350,36 @@ async function inventory(edition: Edition) {
         )
       ).rows
     )
+
     for (const row of rows) {
       hash.update(JSON.stringify(row) + "\n")
       count++
       after = row.ordinal
     }
+
     if (rows.length < 1000) {
       break
     }
   }
+
   invariant(count > 0, "shape_inventory_empty")
+
   return { count, hash: hash.digest("hex") }
 }
+
 async function inspect(edition: Edition) {
   const initial = await inventory(edition)
   const rightsHash = await rights(edition)
+
   const key = digest(
-    JSON.stringify([legalPassageShapeContract, implementationHash, preparation, edition, initial, rightsHash])
+    JSON.stringify([legalPassageLayoutContract, implementationHash, preparation, edition, initial, rightsHash])
   )
+
   const directory = join(output, key)
   await mkdir(directory, { recursive: true })
   const reportPath = join(directory, "report.json")
   let previous: string | undefined
+
   try {
     previous = await readFile(reportPath, "utf8")
   } catch (error) {
@@ -343,6 +387,7 @@ async function inspect(edition: Edition) {
       throw error
     }
   }
+
   if (previous !== undefined) {
     const report = summarySchema.parse(JSON.parse(previous))
     invariant(
@@ -357,9 +402,11 @@ async function inspect(edition: Edition) {
     const hash = createHash("sha256")
     const stream = createReadStream(join(directory, "records.ndjson"))
     stream.on("data", (bytes) => hash.update(bytes))
+
     for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
       add(total, JSON.parse(line))
     }
+
     invariant(
       hash.digest("hex") === report.dataHash &&
         isDeepStrictEqual(total, report.counters) &&
@@ -370,20 +417,24 @@ async function inspect(edition: Edition) {
       (await rights(edition)) === rightsHash && isDeepStrictEqual(await inventory(edition), initial),
       "shape_source_changed"
     )
+
     return { key, reused: true, ...report }
   }
+
   const lock = await open(join(directory, "active.lock"), "wx")
   const pending = join(directory, `${randomUUID()}.pending`)
   let file: Awaited<ReturnType<typeof open>> | undefined
   const total = counters()
   const hash = createHash("sha256")
   const scanned = createHash("sha256")
+
   const emit = async (
     member: z.infer<typeof memberSchema>,
     inspection: unknown,
     prepared: z.infer<typeof legalPreparationInspectionSchema>[]
   ) => {
     scanned.update(JSON.stringify(member) + "\n")
+
     const value = {
       ordinal: member.ordinal,
       versionId: member.version_id,
@@ -393,17 +444,21 @@ async function inspect(edition: Edition) {
       preparation: prepared,
       inspection
     }
+
     add(total, value)
     const line = JSON.stringify(value) + "\n"
     hash.update(line)
     invariant(file, "shape_output_unavailable")
     await file.writeFile(line)
   }
+
   try {
     file = await open(pending, "wx")
     let after = -1
+
     while (true) {
       invariant((await rights(edition)) === rightsHash, "shape_rights_changed")
+
       const page = z.array(sizedSchema).parse(
         (
           await pool.query(
@@ -416,10 +471,13 @@ async function inspect(edition: Edition) {
           )
         ).rows
       )
+
       let start = 0
+
       while (start < page.length) {
         const first = page[start]
         invariant(first, "shape_page_empty")
+
         if (first.body_bytes + first.blocks_bytes > 16 * 1024 * 1024) {
           await emit(
             memberSchema.parse(first),
@@ -438,18 +496,24 @@ async function inspect(edition: Edition) {
           start++
           continue
         }
+
         let end = start
         let bytes = 0
+
         while (end < page.length) {
           const item = page[end]
           invariant(item, "shape_page_empty")
+
           if (bytes + item.body_bytes + item.blocks_bytes > 16 * 1024 * 1024) {
             break
           }
+
           bytes += item.body_bytes + item.blocks_bytes
           end++
         }
+
         const group = page.slice(start, end)
+
         const bodies = z
           .array(storedSchema)
           .parse(
@@ -460,13 +524,16 @@ async function inspect(edition: Edition) {
               )
             ).rows
           )
+
         const byId = new Map(bodies.map((row) => [row.id, row]))
+
         for (const item of group) {
           const row = byId.get(item.version_id)
           invariant(
             row && row.input_contract === regulatoryStorageContract && row.input_contract === item.input_contract,
             "shape_version_changed"
           )
+
           const contentHash = provisionContent({
             contract: regulatoryParserContract,
             nodeKind: row.node_kind,
@@ -474,10 +541,11 @@ async function inspect(edition: Edition) {
             text: row.body,
             blocks: storedLegalSourceBlocks({ body: row.body, blocks: row.blocks, inputContract: row.input_contract })
           })
+
           invariant(contentHash === item.content_hash, "shape_canonical_content_mismatch")
           await emit(
             memberSchema.parse(item),
-            inspectLegalPassageShape({
+            inspectLegalPassageLayout({
               versionId: row.id,
               body: row.body,
               blocks: row.blocks,
@@ -497,15 +565,19 @@ async function inspect(edition: Edition) {
             )
           )
         }
+
         start = end
       }
+
       if (page.length < 100) {
         break
       }
+
       const last = page.at(-1)
       invariant(last && last.ordinal > after, "shape_cursor_stalled")
       after = last.ordinal
     }
+
     invariant(
       total.records === initial.count &&
         scanned.digest("hex") === initial.hash &&
@@ -516,8 +588,9 @@ async function inspect(edition: Edition) {
     await file.close()
     invariant((await fingerprint()) === implementationHash, "shape_implementation_changed")
     await rename(pending, join(directory, "records.ndjson"))
+
     const report = {
-      contract: legalPassageShapeContract,
+      contract: legalPassageLayoutContract,
       implementationHash,
       preparation,
       edition,
@@ -526,7 +599,9 @@ async function inspect(edition: Edition) {
       dataHash: hash.digest("hex"),
       counters: total
     }
+
     await writeFile(reportPath, JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
+
     return { key, reused: false, ...report }
   } finally {
     try {
@@ -540,10 +615,13 @@ async function inspect(edition: Edition) {
     }
   }
 }
+
 await mkdir(output, { recursive: true })
+
 try {
   const selected = await editions()
   const results = []
+
   for (const edition of selected) {
     const result = await inspect(edition)
     results.push(result)
@@ -558,18 +636,19 @@ try {
     await writeFile(
       join(output, "progress.json"),
       JSON.stringify(
-        { contract: legalPassageShapeContract, implementationHash, preparation, selected, results, complete: false },
+        { contract: legalPassageLayoutContract, implementationHash, preparation, selected, results, complete: false },
         null,
         2
       ) + "\n"
     )
   }
+
   invariant(isDeepStrictEqual(await editions(), selected), "shape_selected_heads_changed")
   invariant((await fingerprint()) === implementationHash, "shape_implementation_changed")
   await writeFile(
     join(output, "inventory.json"),
     JSON.stringify(
-      { contract: legalPassageShapeContract, implementationHash, preparation, selected, results, complete: true },
+      { contract: legalPassageLayoutContract, implementationHash, preparation, selected, results, complete: true },
       null,
       2
     ) + "\n"

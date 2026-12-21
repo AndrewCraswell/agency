@@ -28,12 +28,14 @@ type ReviewGalleryProps = Readonly<{
   kind?: EntityKind
   state?: ActivityState
 }>
+
 type ProfileSelection = { kind: "person" | "organization" | "material"; recordId: string; resultId: string }
 
 function AccordionExamples() {
   const read = toolCaptures.find((capture) => capture.toolName === "get_bill")!
   const search = toolCaptures.find((capture) => capture.toolName === "search_bills")!
   const empty = toolCaptures.find((capture) => capture.output.resultSet?.items.length === 0)!
+
   const examples = [
     { label: "Complete / collapsed", parts: [activityPart(read, "Complete").part], running: false },
     {
@@ -60,10 +62,12 @@ function AccordionExamples() {
     { label: "No tools", parts: [], running: false },
     { label: "No matches", parts: [activityPart(empty, "Complete").part], running: false }
   ]
+
   return (
     <div className={styles.grid}>
       {examples.map((example, index) => {
         const message: UIMessage = { id: `review-accordion-${index}`, role: "assistant", parts: example.parts }
+
         return (
           <section key={example.label} className={styles.sample} aria-label={example.label}>
             <h3 className={styles.label}>{example.label}</h3>
@@ -89,6 +93,7 @@ export function ReviewGallery({ view = "all", toolName, kind, state }: ReviewGal
   const content = useRef<HTMLDivElement>(null)
   const selectedTools = toolCaptures.filter((capture) => !toolName || capture.toolName === toolName)
   const selectedKinds = entityKindSchema.options.filter((candidate) => !kind || candidate === kind)
+
   function returnToReview() {
     setProfile(undefined)
     requestAnimationFrame(() => {
@@ -97,32 +102,43 @@ export function ReviewGallery({ view = "all", toolName, kind, state }: ReviewGal
         ?.focus({ preventScroll: true })
     })
   }
+
   function onNavigate(event: MouseEvent<HTMLDivElement>) {
     const link = event.target instanceof Element ? event.target.closest("a") : null
+
     if (!link) {
       return
     }
+
     const url = new URL(link.href)
+
     if (profile && url.pathname.startsWith("/conversations/")) {
       event.preventDefault()
       event.stopPropagation()
       returnToReview()
+
       return
     }
+
     const match = /^\/records\/(person|organization|material)\/([^/]+)$/.exec(url.pathname)
     const resultId = url.searchParams.get("result")
+
     if (!match || !resultId) {
       return
     }
+
     const selectedKind = match[1]
+
     if (selectedKind !== "person" && selectedKind !== "organization" && selectedKind !== "material") {
       return
     }
+
     event.preventDefault()
     event.stopPropagation()
     lastHref.current = link.getAttribute("href") ?? undefined
     setProfile({ kind: selectedKind, recordId: decodeURIComponent(match[2]!), resultId })
   }
+
   if (profile) {
     return (
       <div onClickCapture={onNavigate}>
@@ -134,6 +150,7 @@ export function ReviewGallery({ view = "all", toolName, kind, state }: ReviewGal
       </div>
     )
   }
+
   return (
     <StickToBottom initial={false} resize="instant">
       <div ref={content} onClickCapture={onNavigate}>
@@ -164,12 +181,14 @@ export function ReviewGallery({ view = "all", toolName, kind, state }: ReviewGal
                 {selectedKinds.map((kind) => {
                   const candidates = capturedCards.filter((candidate) => candidate.record.kind === kind)
                   const selected = allVariants ? candidates : candidates.slice(0, 1)
+
                   return (
                     <section key={kind} className={styles.group} aria-label={`${entityLabels[kind].singular} examples`}>
                       <h3 className={styles.groupHeading}>{entityLabels[kind].plural}</h3>
                       <div className={styles.grid}>
                         {selected.map(({ record, resultId, toolName }) => {
                           const blockId = `review-${record.id}`
+
                           return (
                             <div key={record.id} className={styles.sample}>
                               <p className={styles.metadata}>

@@ -19,16 +19,21 @@ describe("result recovery", () => {
     const bill = { id: "bill:large", title: "Exact title ".repeat(20000) }
     const raw = { items: [bill], nextCursor: "upstream" }
     expect(Buffer.byteLength(JSON.stringify(raw))).toBeGreaterThan(researchResultByteLimit)
+
     const load = vi.fn<(cursor: string) => Promise<unknown>>(async (cursor) => {
       if (cursor === "start") {
         return prepareResultPage("search_bills", input, raw, 0)
       }
+
       const page = readResultPage("search_bills", { ...input, cursor })
+
       if (page.input.cursor === "upstream") {
         return { items: [{ id: "bill:last", title: "Last" }] }
       }
+
       return prepareResultPage("search_bills", page.input, raw, page.offset, page.snapshot, undefined, page.fragment)
     })
+
     const initial = store.create(
       owner,
       "search_bills",
@@ -39,6 +44,7 @@ describe("result recovery", () => {
       input.query,
       load
     )!
+
     const next = await store.page(owner, initial.id, 1, new AbortController().signal)
     expect(next.items.map((item) => item.id)).toEqual([bill.id, "bill:last"])
     expect(next.items[0]?.title).toHaveLength(1000)
@@ -61,6 +67,7 @@ describe("result recovery", () => {
     const card = projectEntityResult("get_organization", {
       organization: { id: "org:coverage", name: "Committee", ...organization }
     })?.items[0]
+
     expect(card?.organizationSummary?.membershipCompleteness).toBe(completeness)
     expect(card?.fields.find((field) => field.id === "members")?.value).toBe(value)
     expect(entityCardSchema.safeParse(card).success).toBe(true)
@@ -70,7 +77,9 @@ describe("result recovery", () => {
     const card = projectEntityResult("get_bill", {
       bill: { id: "bill:typed-facts", title: "Bill", introducedDate: "2025-01-01" }
     })?.items[0]
+
     expect(entityCardSchema.safeParse(card).success).toBe(true)
+
     for (const id of [undefined, "Introduced", "unknown-fact"]) {
       expect(
         entityCardSchema.safeParse({ ...card, fields: [{ id, label: "Introduced", value: "2025-01-01" }] }).success
@@ -80,6 +89,7 @@ describe("result recovery", () => {
 
   it("restores session-owned snapshots and resumes pagination after a process restart", async () => {
     const records = new Map<string, RetainedResult>()
+
     const persistence: ResultPersistence = {
       save: async (id, value) => {
         records.set(id, structuredClone(value))
@@ -87,8 +97,10 @@ describe("result recovery", () => {
       read: async (sessionKey, id) => (records.get(id)?.sessionKey === sessionKey ? records.get(id) : undefined),
       load: vi.fn<ResultPersistence["load"]>(async () => ({ items: [{ id: "bill:next", title: "Next" }] }))
     }
+
     const owner = "11111111-1111-4111-8111-111111111111"
     const original = createResultStore(() => 1000, persistence)
+
     const initial = original.create(
       owner,
       "search_bills",
@@ -100,6 +112,7 @@ describe("result recovery", () => {
       async () => ({}),
       { query: "housing", limit: 5 }
     )!
+
     await original.persist(initial.id)
     const restarted = createResultStore(() => 2000, persistence)
     await expect(restarted.recover("22222222-2222-4222-8222-222222222222", initial.id)).rejects.toBeInstanceOf(
@@ -125,12 +138,15 @@ describe("result recovery", () => {
       chamber: "House",
       classification: "committee"
     }
+
     const card = projectEntityResult("search_organizations", { items: [record] })?.items[0]
     expect(card?.subtitle).toBe("Colorado, House")
     expect(card?.organizationSummary?.classification).toBe("committee")
+
     const withoutLocation = projectEntityResult("search_organizations", {
       items: [{ id: "org:2", name: "Housing", classification: "committee" }]
     })?.items[0]
+
     expect(withoutLocation?.subtitle).toBeUndefined()
     expect(withoutLocation?.organizationSummary?.classification).toBe("committee")
   })
@@ -141,6 +157,7 @@ describe("result recovery", () => {
       documents: [{ classification: "supplemental" }],
       truncated: true
     }
+
     expect(projectEntityResult("get_bill", input)?.items[0]?.fields).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: "introduced", label: "Introduced", value: "2024-02-14" }),
@@ -158,6 +175,7 @@ describe("result recovery", () => {
       agendaItems: [{ eventId: "event:1" }],
       documents: []
     }
+
     const card = projectEntityResult("get_event", input)?.items[0]
     expect(card?.meetingSummary?.location).toBe("H-313")
     expect(card?.fields).toEqual(
@@ -178,6 +196,7 @@ describe("result recovery", () => {
       person: { id: "person:1", name: "Member", recordedCommitteeRoleCount: 2 },
       terms: [{ isActive: true, startDate: "2025-01-03" }]
     })?.items[0]
+
     expect(person?.fields).toContainEqual({
       id: "committeeRoles",
       label: "Committee roles",
@@ -185,6 +204,7 @@ describe("result recovery", () => {
       detail: "Recorded active roles"
     })
     expect(person?.fields.some((field) => field.id === "inOfficeSince")).toBe(false)
+
     const organization = projectEntityResult("get_organization", {
       organization: {
         id: "org:1",
@@ -194,6 +214,7 @@ describe("result recovery", () => {
         chairName: "Published chair"
       }
     })?.items[0]
+
     expect(organization?.fields).toContainEqual({
       id: "members",
       label: "Members",
@@ -219,17 +240,22 @@ describe("result recovery", () => {
         contentType: "application/xml"
       }
     })?.items[0]
+
     expect(document?.identifier).toBe("HB 1")
     expect(document?.fields).toContainEqual({ id: "sections", label: "Sections", value: "7", detail: undefined })
     expect(document?.fields).toContainEqual({ id: "pages", label: "Pages", value: "Not paginated", detail: undefined })
+
     const material = projectEntityResult("get_supporting_material", {
       material: { id: "material:1", title: "Report" },
       links: [{ materialId: "material:1", billIdentifier: "HB 1", amendmentIdentifier: "A 2" }]
     })?.items[0]
+
     expect(material?.fields).toContainEqual({ id: "attachedTo", label: "Attached to", value: "HB 1", detail: "A 2" })
+
     const vote = projectEntityResult("get_vote", {
       vote: { id: "vote:1", motion: "Agreed", heldDate: "2026-02-03", heldAt: null }
     })?.items[0]
+
     expect(vote?.subtitle).toBe("2026-02-03")
   })
 
@@ -241,11 +267,13 @@ describe("result recovery", () => {
       submittedDate: "2025-01-10",
       status: "agreed"
     }
+
     const actions = [
       { amendmentId: amendment.id, ordinal: 0, description: "Agreed to", actionDate: "2025-01-15" },
       { amendmentId: amendment.id, ordinal: 1, description: "Offered", actionDate: "2025-01-10" },
       { amendmentId: amendment.id, ordinal: 2, description: "Undated record", actionDate: null }
     ]
+
     const input = { amendment, actions: newestFirst ? actions : actions.toReversed(), truncated: false }
     const card = projectEntityResult("get_amendment", input)?.items[0]
     expect(card?.amendmentSummary).toMatchObject({ submittedDate: "2025-01-10", status: "agreed" })
@@ -255,6 +283,7 @@ describe("result recovery", () => {
       value: "2025-01-15",
       detail: "Agreed to"
     })
+
     for (const incomplete of [
       { ...input, truncated: true },
       { ...input, actions: actions.map((action) => ({ ...action, actionDate: null })) }
@@ -263,6 +292,7 @@ describe("result recovery", () => {
         projectEntityResult("get_amendment", incomplete)?.items[0]?.fields.some((field) => field.id === "latestAction")
       ).toBe(false)
     }
+
     const tied = projectEntityResult("get_amendment", {
       ...input,
       actions: [
@@ -270,6 +300,7 @@ describe("result recovery", () => {
         { amendmentId: amendment.id, ordinal: 3, description: "Considered", actionDate: "2025-01-15" }
       ]
     })?.items[0]
+
     expect(tied?.fields).toContainEqual({
       id: "latestAction",
       label: "Latest action",
@@ -280,12 +311,14 @@ describe("result recovery", () => {
 
   it.each([true, false])("uses the independent latest action with truncated=%s", (truncated) => {
     const bill = { id: "bill:ca:20232024:sb:1047", title: "SB 1047" }
+
     const data = {
       bill,
       truncated,
       actions: [{ ordinal: 0, description: "Introduced" }],
       latestAction: { billId: bill.id, ordinal: 50, description: "Vetoed by Governor.", actionDate: "2024-09-29" }
     }
+
     expect(projectEntityResult("get_bill", data)?.items[0]?.billSummary?.latestAction).toEqual({
       description: "Vetoed by Governor.",
       date: "2024-09-29"
@@ -301,6 +334,7 @@ describe("result recovery", () => {
       truncated: false,
       actions: [{ ordinal: 5, description: "Read" }]
     }
+
     expect(projectEntityResult("get_bill", data)?.items[0]?.billSummary?.latestAction).toBeUndefined()
     expect(
       projectEntityResult("get_bill", { ...data, latestAction: { billId: "bill:other", description: "Vetoed" } })
@@ -318,6 +352,7 @@ describe("result recovery", () => {
         bill: { id: "bill:1", title: "Bill", introducedAt: "2024-05-06" },
         latestAction: { billId: "bill:1", description: "Reported", actionAt, actionDate: "2020-01-01" }
       })
+
       expect(result?.items[0]?.billSummary?.latestAction).toEqual({ description: "Reported", date: "2024-12-27" })
       expect(result?.items[0]?.fields).toContainEqual({ id: "introduced", label: "Introduced", value: "2024-05-06" })
     }
@@ -326,9 +361,11 @@ describe("result recovery", () => {
   function setup() {
     let time = 0
     const store = createResultStore(() => time)
+
     const load = vi.fn<() => Promise<{ items: { id: string; title: string }[] }>>(async () => ({
       items: [{ id: "bill:2", title: "Second bill" }]
     }))
+
     const first = store.create(
       "owner",
       "search_bills",
@@ -336,9 +373,11 @@ describe("result recovery", () => {
       undefined,
       load
     )
+
     if (!first) {
       throw new Error("Expected a result snapshot")
     }
+
     return {
       store,
       first,

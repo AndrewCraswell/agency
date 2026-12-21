@@ -27,11 +27,14 @@ function fixture(searchEnabled = true) {
   const target = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   vi.spyOn(sourcePool, "connect").mockImplementation(async () => source)
   vi.spyOn(targetPool, "connect").mockImplementation(async () => target)
+
   const sourceQuery = vi.spyOn(source, "query").mockImplementation(async (query) => {
     const sql = String(query)
+
     if (!sql.startsWith("SELECT")) {
       return result([])
     }
+
     if (sql.includes("FROM legislation.legal_rights_profiles r")) {
       return result([
         {
@@ -41,9 +44,11 @@ function fixture(searchEnabled = true) {
         }
       ])
     }
+
     if (sql.includes("SELECT e.id FROM legislation.legal_editions")) {
       return result([{ id: editionId }])
     }
+
     if (sql.includes("count(m.provision_id)")) {
       return result([
         {
@@ -64,16 +69,21 @@ function fixture(searchEnabled = true) {
         }
       ])
     }
+
     if (sql.includes("FROM legislation.legal_passage_preparations")) {
       return result([{ edition_id: editionId, preparation_id: preparationId }])
     }
+
     throw new Error(`Unexpected source query: ${sql}`)
   })
+
   const targetQuery = vi.spyOn(target, "query").mockImplementation(async (query) => {
     const sql = String(query)
+
     if (!sql.startsWith("SELECT")) {
       return result([])
     }
+
     if (sql.includes("FROM legislation.legal_search_scopes")) {
       return result([
         {
@@ -86,6 +96,7 @@ function fixture(searchEnabled = true) {
         }
       ])
     }
+
     if (sql.includes("JOIN legislation.legal_embedding_generations")) {
       return result([
         {
@@ -99,11 +110,15 @@ function fixture(searchEnabled = true) {
         }
       ])
     }
+
     throw new Error(`Unexpected target query: ${sql}`)
   })
+
   const reader = createLegalCoverageReader(sourcePool, searchEnabled ? targetPool : undefined, ["org"])
+
   const read = (input: unknown = {}, organizationId = "org", userId = "user") =>
     runWithRequestContext({ correlationId: "test", identity: { organizationId, userId } }, () => reader(input))
+
   return { read, sourceQuery, targetQuery }
 }
 
@@ -155,25 +170,33 @@ it("does not disclose editions whose rights profile denies API access", async ()
   const f = fixture(false)
   f.sourceQuery.mockReset().mockImplementation(async (query) => {
     const sql = String(query)
+
     if (!sql.startsWith("SELECT")) {
       return result([])
     }
+
     if (sql.includes("FROM legislation.legal_rights_profiles r")) {
       const policy = { ...officialFederalRights, apiMcp: false }
+
       return result([{ id: "official", policy, policy_hash: digest(JSON.stringify(policy)) }])
     }
+
     if (sql.includes("SELECT e.id FROM legislation.legal_editions")) {
       return result([])
     }
+
     if (sql.includes("FROM legislation.legal_passage_preparations")) {
       return result([])
     }
+
     throw new Error(`Unexpected source query: ${sql}`)
   })
   const page = await f.read()
   expect(page.items).toEqual([])
+
   const catalogCall = f.sourceQuery.mock.calls.find((call) =>
     String(call[0]).includes("SELECT e.id FROM legislation.legal_editions")
   )
+
   expect(catalogCall?.[1]?.[0]).toEqual([])
 })

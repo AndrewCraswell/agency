@@ -9,6 +9,7 @@ import { crawlNcDocumentLibrary } from "../../src/ingestion/openstates/nc-docume
 
 const [siteId, rootFolder, runId, limitText = "5", ...extra] = process.argv.slice(2)
 const limit = Number(limitText)
+
 if (
   !siteId ||
   !rootFolder ||
@@ -21,7 +22,9 @@ if (
 ) {
   throw new Error("Expected site, root, retained crawl ID, and processing limit (1-20)")
 }
+
 const retained = new LocalArtifactStore(`artifacts/openstates-runtime/nc-document-library-crawls/${runId}`)
+
 const inventory = await crawlNcDocumentLibrary({
   siteId,
   rootFolder,
@@ -32,24 +35,32 @@ const inventory = await crawlNcDocumentLibrary({
     throw new Error("Import requires a complete retained crawl; live discovery is disabled")
   }
 })
+
 if (!inventory.complete) {
   throw new Error("Incomplete library inventory")
 }
+
 const files = new Map<string, { id: string; name: string; url: string }>()
+
 for (const page of inventory.pages) {
   for (const file of page.files) {
     const previous = files.get(file.id)
+
     if (previous && (previous.name !== file.name || previous.url !== file.url)) {
       throw new Error(`Conflicting publisher file ${file.id}`)
     }
+
     files.set(file.id, file)
   }
 }
+
 const config = loadConfig({
   NODE_ENV: "test",
   DATABASE_URL: "postgresql://legislation:legislation@127.0.0.1:55432/legislation_test"
 })
+
 const { database, pool } = createDatabase(config.database)
+
 try {
   // Keep missing meeting/date/type facts null or unclassified. File titles alone do not establish them.
   await database.transaction(async (transaction) => {
@@ -65,25 +76,31 @@ try {
           sourceUrl: file.url
         })
         .onConflictDoNothing({ target: supportingMaterials.id })
+
       const [stored] = await transaction
         .select({ title: supportingMaterials.title, url: supportingMaterials.sourceUrl })
         .from(supportingMaterials)
         .where(eq(supportingMaterials.id, `material:ncleg:file:${file.id}`))
+
       if (stored?.title !== file.name || stored.url !== file.url) {
         throw new Error(`Publisher metadata changed for ${file.id}; reconcile source evidence before processing`)
       }
     }
   })
   let attempted = 0
+
   for (const file of files.values()) {
     const materialId = `material:ncleg:file:${file.id}`
+
     const [record] = await database
       .select({ status: supportingMaterials.processingStatus })
       .from(supportingMaterials)
       .where(eq(supportingMaterials.id, materialId))
+
     if (record?.status !== "pending") {
       continue
     }
+
     const result = await processPendingSupportingMaterials(database, {
       materialId,
       concurrency: 1,
@@ -91,11 +108,14 @@ try {
       timeoutMs: 25000,
       artifactStore: new LocalArtifactStore("artifacts/openstates-runtime/content-canary")
     })
+
     process.stdout.write(JSON.stringify({ materialId, ...result, productionWrites: false }) + "\n")
+
     if (++attempted >= limit) {
       break
     }
   }
+
   process.stdout.write(JSON.stringify({ inventoried: files.size, attempted, productionWrites: false }) + "\n")
 } finally {
   await pool.end()

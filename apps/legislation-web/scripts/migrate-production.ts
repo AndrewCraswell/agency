@@ -21,15 +21,18 @@ async function releaseProductionMigrations(): Promise<void> {
       lockTimeoutMs: process.env.LEGISLATION_MIGRATION_LOCK_TIMEOUT_MS ?? "30000",
       maxConnections: 1
     })
+
   if (!config.success) {
     throw new Error("Invalid production migration configuration")
   }
 
   const { pool } = createDatabase(config.data)
+
   try {
     await waitForDatabase(pool)
     const client = await pool.connect()
     let locked = false
+
     try {
       await client.query("select set_config('lock_timeout', $1, false)", [`${config.data.lockTimeoutMs}ms`])
       await client.query("select pg_advisory_lock(hashtextextended('legislation-schema-migration', 0))")

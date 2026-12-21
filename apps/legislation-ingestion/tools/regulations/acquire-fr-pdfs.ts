@@ -15,10 +15,13 @@ const { values } = parseArgs({
     limit: { type: "string", default: "100" }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
 const date = z.iso.date().parse(values.date)
+
 invariant(date >= metadata.scope.start && date <= metadata.scope.end, "fr_pdf_date_outside_manifest")
+
 const report = await acquireFrPdfs({
   metadataManifestId: metadata.id,
   records: metadata.records,
@@ -27,10 +30,13 @@ const report = await acquireFrPdfs({
   limit: z.coerce.number().parse(values.limit),
   onProgress: (documentNumber, status) => process.stdout.write(`${JSON.stringify({ documentNumber, status })}\n`)
 })
+
 await writeFile(path(values.output), JSON.stringify(report, null, 2), { flag: "wx" })
+
 process.stdout.write(
   `${JSON.stringify({ output: values.output, expected: report.expected, acquisitionComplete: report.acquisitionComplete })}\n`
 )
+
 if (!report.acquisitionComplete) {
   process.exitCode = 1
 }

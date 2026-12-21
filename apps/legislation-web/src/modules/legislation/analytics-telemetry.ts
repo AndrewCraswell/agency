@@ -8,6 +8,7 @@ import { currentTelemetryCorrelation } from "../../services/sentry/requestTeleme
 
 export function createAnalyticsTelemetry(): Telemetry {
   const safeMetadata = (metadata: unknown) => z.record(z.string(), z.unknown()).parse(sanitizeTelemetry(metadata))
+
   return {
     observe: async (name, metadata, operation) =>
       await startActiveObservation(
@@ -26,9 +27,11 @@ export function createAnalyticsTelemetry(): Telemetry {
             async (span) => {
               const startedAt = performance.now()
               observation.update({ input: sanitizeTelemetry(metadata.input), metadata: safeMetadata(metadata) })
+
               try {
                 const result = await operation()
                 span.setStatus({ code: 1 })
+
                 return result
               } catch (error) {
                 const failure = normalizeLegislationError(error)
@@ -46,6 +49,7 @@ export function createAnalyticsTelemetry(): Telemetry {
                   "analytics.duration_ms": durationMs,
                   "analytics.query_hash": String(metadata.queryHash ?? "")
                 })
+
                 for (const [field, attribute] of Object.entries({
                   joinCount: "analytics.join_count",
                   databaseRows: "analytics.database_rows",
@@ -56,6 +60,7 @@ export function createAnalyticsTelemetry(): Telemetry {
                     span.setAttribute(attribute, metadata[field])
                   }
                 }
+
                 observation.update({
                   output: sanitizeTelemetry({
                     queryHash: metadata.queryHash,

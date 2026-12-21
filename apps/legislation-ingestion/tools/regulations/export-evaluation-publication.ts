@@ -19,24 +19,29 @@ const { values } = parseArgs({
     output: { type: "string" }
   }
 })
+
 const selection = evaluationPublicationSelectionSchema.parse({
   observationId: values.observation,
   versionId: values.version,
   contentHash: values["content-hash"]
 })
+
 const output = resolve(z.string().min(1).parse(values.output))
 const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
 const target = new URL(connectionString)
+
 invariant(
   ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
   "evaluation_publication_local_database_required"
 )
+
 const pool = new pg.Pool({
   connectionString,
   max: 1,
   connectionTimeoutMillis: 10000,
   options: "-c default_transaction_read_only=on -c statement_timeout=60000"
 })
+
 try {
   const result = await pool.query(
     `SELECT o.id AS observation_id,o.document_id,v.id AS version_id,v.content_hash,v.pdf_hash,
@@ -52,11 +57,13 @@ try {
     WHERE o.id=$1 AND v.id=$2 AND octet_length(v.body)+octet_length(v.blocks::text)<=16777216`,
     [selection.observationId, selection.versionId]
   )
+
   invariant(result.rows.length === 1, "evaluation_publication_observation_unavailable")
   const source = verifyEvaluationPublicationSnapshot(result.rows[0], selection)
   const prepared = await prepareCommonRegulatoryPassages(source.input)
   invariant(prepared.passages.length <= 512, "evaluation_publication_passage_limit")
   const evidence = { provenance: source.provenance, prepared }
+
   const report = {
     ...evidence,
     evidenceHash: digest(JSON.stringify(evidence)),
@@ -67,6 +74,7 @@ try {
     modelSelected: false,
     bulkEmbeddingAuthorized: false
   }
+
   await writeFile(output, JSON.stringify(report, null, 2) + "\n", { flag: "wx" })
   process.stdout.write(
     JSON.stringify({

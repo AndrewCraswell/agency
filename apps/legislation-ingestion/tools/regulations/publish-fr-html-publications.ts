@@ -20,7 +20,9 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 const required = (value: unknown) => z.string().min(1).parse(value)
+
 if (!values.apply) {
   process.stdout.write(
     JSON.stringify({ mode: "preview", target: "local disposable regulations_test", lexicalOutboxOnly: true })
@@ -32,10 +34,12 @@ if (!values.apply) {
     ["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) && target.pathname === "/regulations_test",
     "local_disposable_database_required"
   )
+
   const generationId = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(values.generation)
+
   const data = await loadFrHtmlPublications({
     metadata: required(values.metadata),
     date: required(values.date),
@@ -43,9 +47,12 @@ if (!values.apply) {
     pdf: required(values.pdf),
     validation: required(values.validation)
   })
+
   const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10_000 })
+
   try {
     const lease = await claimRegulatoryLease(pool, generationId)
+
     try {
       const report = await publishFrHtmlImport(pool, lease, data)
       await writeFile(resolve(required(values.output)), JSON.stringify(report, null, 2), { flag: "wx" })

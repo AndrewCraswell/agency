@@ -6,6 +6,7 @@ export const stateContentScope = z.enum(["nc", "ak", "wa"])
 
 export function stateContentSession(state: string, session?: string) {
   const jurisdiction = stateContentScope.parse(state)
+
   return z
     .string()
     .regex(/^[A-Za-z0-9-]+$/)

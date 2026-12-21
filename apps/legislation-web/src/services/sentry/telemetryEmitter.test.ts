@@ -6,6 +6,7 @@ import type { TelemetryEventInput } from "./telemetryEvents"
 type EmitterOptions = Parameters<typeof createTelemetryEmitter>[0]
 
 const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`
+
 const milestone = (operation = id(1), attempt = 1): TelemetryEventInput => ({
   event_name: "conversation.milestone",
   operation_id: operation,
@@ -18,13 +19,17 @@ function fixture(overrides: Partial<EmitterOptions> = {}) {
   const metrics: TelemetryMetricRecord[] = []
   const clock = vi.fn<() => Date>(() => new Date("2026-09-18T12:00:00Z"))
   const onDiagnostic = vi.fn<EmitterOptions["onDiagnostic"]>()
+
   const enqueueEvent = vi.fn<EmitterOptions["enqueueEvent"]>((event) => {
     events.push(event)
   })
+
   const enqueueMetric = vi.fn<EmitterOptions["enqueueMetric"]>((metric) => {
     metrics.push(metric)
   })
+
   let sequence = 0
+
   const emitter = createTelemetryEmitter({
     context: {
       environment: "test",
@@ -43,6 +48,7 @@ function fixture(overrides: Partial<EmitterOptions> = {}) {
     randomId: () => id(++sequence + 100),
     ...overrides
   })
+
   return { emitter, events, metrics, clock, onDiagnostic, enqueueEvent, enqueueMetric }
 }
 
@@ -107,6 +113,7 @@ describe("event emission", () => {
 
   it("does not replace a terminal rendered completion with a late failure", () => {
     const test = fixture()
+
     const event = {
       event_name: "conversation.rendered",
       operation_id: id(1),
@@ -120,6 +127,7 @@ describe("event emission", () => {
         failed_blocks: 0
       }
     } as const satisfies TelemetryEventInput
+
     expect(test.emitter.emitEvent(event).status).toBe("enqueued")
     expect(test.emitter.emitEvent({ ...event, attributes: { ...event.attributes, outcome: "failed" } }).status).toBe(
       "duplicate"
@@ -129,12 +137,14 @@ describe("event emission", () => {
 
   it("allows distinct user actions while deduplicating their stable event IDs", () => {
     const test = fixture()
+
     const event = {
       event_name: "conversation.activity_toggled",
       operation_id: id(1),
       attempt: 1,
       attributes: { tool_name: "get_bill", expanded: true, state: "succeeded" }
     } as const satisfies TelemetryEventInput
+
     test.emitter.emitEvent(event)
     test.emitter.emitEvent({ ...event, attributes: { ...event.attributes, expanded: false } })
     expect(test.events).toHaveLength(2)
@@ -151,12 +161,14 @@ describe("event emission", () => {
         content_mode: "live"
       }
     })
+
     const event = {
       event_name: "research.tool_finished",
       operation_id: id(1),
       attempt: 1,
       attributes: { tool_name: "get_bill", tool_call_id: id(2), outcome: "success", duration_ms: 1 }
     } as const satisfies TelemetryEventInput
+
     test.emitter.emitEvent(event)
     test.emitter.emitEvent({ ...event, attributes: { ...event.attributes, tool_call_id: id(3) } })
     expect(test.emitter.emitEvent(event).status).toBe("duplicate")
@@ -165,9 +177,11 @@ describe("event emission", () => {
 
   it("bounds deduplication state without silently evicting known terminals", () => {
     const test = fixture()
+
     for (let index = 0; index < telemetryLimits.dedupeEntries; index++) {
       test.emitter.emitEvent(milestone(id(index)))
     }
+
     expect(test.emitter.emitEvent(milestone(id(9000)))).toEqual({ status: "dropped", reason: "dedupe_limit" })
     expect(test.emitter.emitEvent(milestone(id(0))).status).toBe("duplicate")
     expect(test.onDiagnostic).toHaveBeenCalledWith({ signal: "event", reason: "dedupe_limit", count: 1 })
@@ -188,15 +202,18 @@ describe("metric emission", () => {
 
   it("enforces the exact local daily series ceiling without resetting it on sign-out", () => {
     const test = fixture()
+
     const metric = (index: number) =>
       ({
         name: "rostra.ai.cost",
         value: 0.01,
         attributes: { model: `model-${index}`, provider: "fixture", currency: "USD", source: "estimated" }
       }) as const
+
     for (let index = 0; index < telemetryLimits.seriesPerMetric; index++) {
       test.emitter.emitMetric(metric(index))
     }
+
     expect(test.metrics).toHaveLength(1000)
     expect(test.emitter.emitMetric(metric(999)).status).toBe("enqueued")
     expect(test.emitter.emitMetric(metric(1000))).toEqual({ status: "dropped", reason: "cardinality_limit" })
@@ -253,13 +270,16 @@ describe("explicit, bounded failure reporting", () => {
         throw new Error("synthetic-private-value")
       }
     })
+
     expect(sync.emitter.emitEvent(milestone())).toEqual({ status: "dropped", reason: "sink_failure" })
     expect(sync.onDiagnostic).toHaveBeenCalledWith({ signal: "event", reason: "sink_failure", count: 1 })
+
     const asynchronous = fixture({
       enqueueEvent: async () => {
         throw new Error("synthetic-private-value")
       }
     })
+
     expect(asynchronous.emitter.emitEvent(milestone()).status).toBe("enqueued")
     await Promise.resolve()
     expect(asynchronous.onDiagnostic).toHaveBeenCalledWith({ signal: "event", reason: "sink_failure", count: 1 })
@@ -272,6 +292,7 @@ describe("explicit, bounded failure reporting", () => {
         throw new Error("fixture")
       })
       .mockReturnValue(undefined)
+
     const test = fixture({ enqueueEvent })
     expect(test.emitter.emitEvent({ ...milestone(), event_id: id(99) }).status).toBe("dropped")
     expect(test.emitter.emitEvent({ ...milestone(), event_id: id(99) }).status).toBe("enqueued")
@@ -279,9 +300,11 @@ describe("explicit, bounded failure reporting", () => {
 
   it("bounds diagnostic notifications while retaining aggregate drop counts", () => {
     const test = fixture()
+
     for (let index = 0; index < 30; index++) {
       Reflect.apply(test.emitter.emitEvent, undefined, [{ event_name: "invalid" }])
     }
+
     expect(test.onDiagnostic).toHaveBeenCalledTimes(telemetryLimits.diagnosticNotifications)
     expect(test.emitter.diagnostics()).toContainEqual({ signal: "event", reason: "invalid_schema", count: 30 })
   })
@@ -291,8 +314,10 @@ describe("explicit, bounded failure reporting", () => {
     const test = fixture({ onDiagnostic: () => onDiagnostic() })
     onDiagnostic = () => {
       test.emitter.emitEvent(milestone())
+
       return undefined
     }
+
     Reflect.apply(test.emitter.emitEvent, undefined, [{}])
     expect(test.emitter.diagnostics()).toContainEqual({ signal: "event", reason: "reentrant", count: 1 })
     expect(test.events).toHaveLength(0)
@@ -300,20 +325,24 @@ describe("explicit, bounded failure reporting", () => {
     const recursive = fixture({ enqueueEvent: () => reenter() })
     reenter = () => {
       recursive.emitter.emitEvent(milestone())
+
       return undefined
     }
+
     expect(recursive.emitter.emitEvent(milestone()).status).toBe("enqueued")
     expect(recursive.emitter.diagnostics()).toContainEqual({ signal: "event", reason: "reentrant", count: 1 })
   })
 
   it("has a bounded local fallback when the diagnostic callback itself fails", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+
     try {
       const test = fixture({
         onDiagnostic: () => {
           throw new Error("synthetic-private-value")
         }
       })
+
       Reflect.apply(test.emitter.emitEvent, undefined, [{}])
       expect(warn).toHaveBeenCalledWith("Telemetry diagnostic callback failed", {
         signal: "event",

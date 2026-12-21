@@ -108,6 +108,7 @@ export async function listMeetingDocuments(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit).map(meetingDocumentReadFromPersistence)
   const last = rows.at(Math.min(rows.length, limit) - 1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeCursor(last, cursorScope(input)) : undefined,
@@ -141,6 +142,7 @@ function cursorPredicate(cursor: MeetingDocumentCursor | undefined): SQL | undef
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     gt(eventDocuments.classification, cursor.classification),
     and(eq(eventDocuments.classification, cursor.classification), gt(eventDocuments.title, cursor.title)),
@@ -168,11 +170,14 @@ function decodeCursor(value: string | undefined, scope: MeetingDocumentCursorSco
   if (value === undefined) {
     return undefined
   }
+
   if (value.length > 4096) {
     throw invalidCursor()
   }
+
   try {
     const decoded: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (
       !isCursor(decoded) ||
       decoded.scope.meetingId !== scope.meetingId ||
@@ -180,11 +185,13 @@ function decodeCursor(value: string | undefined, scope: MeetingDocumentCursorSco
     ) {
       throw invalidCursor()
     }
+
     return decoded
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw invalidCursor()
   }
 }
@@ -193,6 +200,7 @@ function isCursor(value: unknown): value is MeetingDocumentCursor {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.scope)) {
     return false
   }
+
   return (
     isNonemptyString(value.classification) &&
     isNonemptyString(value.id) &&
@@ -204,17 +212,21 @@ function isCursor(value: unknown): value is MeetingDocumentCursor {
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 
@@ -222,6 +234,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must not be empty`)
   }
+
   return value
 }
 

@@ -52,6 +52,7 @@ it("renders safe Markdown structure and literal code without executing source HT
       ].join("\n")}
     />
   )
+
   expect(screen.getByRole("heading", { name: "Retained heading" })).toBeDefined()
   expect(screen.getByRole("cell", { name: "Exact words" })).toBeDefined()
   expect(container.querySelectorAll("br")).toHaveLength(1)

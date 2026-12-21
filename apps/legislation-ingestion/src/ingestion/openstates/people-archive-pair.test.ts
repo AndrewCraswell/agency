@@ -9,6 +9,7 @@ describe("people archive pairing", () => {
     revision: peopleSourceProfiles.ak.revision,
     retrievedAt: new Date("2026-09-14T00:00:00Z")
   } as const
+
   const history = { ...current, lane: "history", retrievedAt: new Date("2026-09-14T01:00:00Z") } as const
   it("uses the same shared contract for NC and Alaska and retains the later observation", () => {
     for (const state of ["nc", "ak"] as const) {

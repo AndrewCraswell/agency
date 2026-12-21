@@ -51,6 +51,7 @@ export function buildPersonMembershipListQuery(database: LegislationDatabase, in
   const scope = personMembershipCursorScope(input)
   const cursor = decodePersonMembershipCursor(input.cursor, scope)
   const sortDate = membershipStartDateSort()
+
   const cursorPredicate =
     cursor === undefined
       ? undefined
@@ -89,6 +90,7 @@ export async function listPersonMemberships(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -139,7 +141,9 @@ function decodePersonMembershipCursor(
   if (cursor === undefined) {
     return undefined
   }
+
   const parsed = decodeCursor(cursor)
+
   if (
     parsed === undefined ||
     parsed.version !== 1 ||
@@ -150,12 +154,14 @@ function decodePersonMembershipCursor(
   ) {
     throw new LegislationError("invalid_request", "Invalid person membership pagination cursor")
   }
+
   return { id: parsed.id, scope: expectedScope, sortDate: parsed.sortDate, version: 1 }
 }
 
 function decodeCursor(cursor: string): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     return isRecord(parsed) ? parsed : undefined
   } catch {
     return undefined
@@ -164,17 +170,21 @@ function decodeCursor(cursor: string): Record<string, unknown> | undefined {
 
 function parseLimit(limit: number | undefined): number {
   const value = limit ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(value) || value < 1 || value > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be an integer between 1 and ${MAX_LIMIT}`)
   }
+
   return value
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 
@@ -186,16 +196,20 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
   if (from !== undefined && !validDateBound(from)) {
     throw new LegislationError("invalid_request", "from must be an ISO date or RFC3339 timestamp")
   }
+
   if (to !== undefined && !validDateBound(to)) {
     throw new LegislationError("invalid_request", "to must be an ISO date or RFC3339 timestamp")
   }
+
   if (from !== undefined && to !== undefined) {
     if (isDateOnly(from) !== isDateOnly(to)) {
       throw new LegislationError("invalid_request", "from and to must use the same format")
     }
+
     const fromTimestamp = Date.parse(from)
     const toTimestamp = Date.parse(to)
     const inverted = isDateOnly(to) ? fromTimestamp >= toTimestamp + 86_400_000 : fromTimestamp > toTimestamp
+
     if (inverted) {
       throw new LegislationError("invalid_request", "from must be less than or equal to to")
     }

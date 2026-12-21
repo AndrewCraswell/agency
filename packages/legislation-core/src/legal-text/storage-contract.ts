@@ -3,6 +3,7 @@ import { regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser
 import { z } from "zod"
 
 export const regulatoryStorageContract = "regulatory-edition-storage-2026-09-14"
+
 export const rightsPolicySchema = z.strictObject({
   retainRaw: z.boolean(),
   displayText: z.boolean(),
@@ -17,6 +18,7 @@ export const rightsPolicySchema = z.strictObject({
   termination: z.enum(["retain", "restrict", "delete"]),
   externalStandardsIncluded: z.literal(false)
 })
+
 export const officialFederalRights = rightsPolicySchema.parse({
   retainRaw: true,
   displayText: true,
@@ -34,22 +36,27 @@ export const officialFederalRights = rightsPolicySchema.parse({
 
 export function assertRights(value: unknown, operation: "retainRaw" | "displayText" | "localSearch" | "apiMcp") {
   const policy = rightsPolicySchema.parse(value)
+
   if (!policy[operation]) {
     throw new Error(`rights_denied:${operation}`)
   }
+
   if (operation === "apiMcp" && !policy.territories.includes("worldwide")) {
     throw new Error("rights_denied:territory")
   }
+
   return policy
 }
 
 export type RegulatoryRecord = z.infer<typeof regulatoryRecordSchema>
+
 export function provisionIdentity(record: RegulatoryRecord) {
   // Source-only structure stays namespaced. Licensed aliases require reviewed resolution before sharing identities.
   return record.identityBasis === "citation"
     ? record.nativeId
     : `source:${record.provenance.sourceId}:${record.nativeId}`
 }
+
 export function provisionContent(
   record: Pick<RegulatoryRecord, "contract" | "nodeKind" | "heading" | "text" | "blocks">
 ) {
@@ -61,6 +68,8 @@ export const leaseSchema = z.strictObject({
   token: z.uuid(),
   fence: z.int().positive()
 })
+
 export type RegulatoryLease = z.infer<typeof leaseSchema>
+
 export const storageBatchRecords = 100
 export const storageBatchBytes = 8 * 1024 * 1024

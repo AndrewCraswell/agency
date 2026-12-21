@@ -41,6 +41,7 @@ export function MentionSuggestions({
 }>) {
   const isInitialQuery = query.trim().length < 2
   const hasSkeletons = isInitialQuery || isLoading
+
   return (
     <section ref={popupRef} className={cn(styles.picker, className)} aria-label="People and committees">
       <div className={styles.query} aria-hidden={queryControl ? undefined : true}>
@@ -65,16 +66,20 @@ export function MentionSuggestions({
       >
         {(["person", "organization"] as const).map((kind) => {
           const grouped = isLoading ? [] : items.filter((item) => item.record.kind === kind)
+
           if (grouped.length === 0) {
             return null
           }
+
           const label = kind === "person" ? "People" : "Committees"
           const Icon = kind === "person" ? User : Landmark
+
           return (
             <fieldset key={kind} className={styles.group}>
               <legend className={styles.groupHeading}>{label}</legend>
               {grouped.map((reference) => {
                 const index = items.indexOf(reference)
+
                 return (
                   <button
                     key={`${reference.record.kind}:${reference.recordId}`}

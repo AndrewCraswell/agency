@@ -27,18 +27,23 @@ export async function searchCopiedLegalPassages(
   }
 ) {
   const scope = legalPassageScopeSchema.parse(input.scope)
+
   const id = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.generationId)
+
   const query = z.string().trim().min(1).max(500).parse(input.query)
+
   const limit = z
     .int()
     .min(1)
     .max(50)
     .parse(input.limit ?? 10)
+
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const source = await sourcePool.connect()
+
   try {
     invariant(
       !isLegalSearchDatabaseName((await source.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -48,6 +53,7 @@ export async function searchCopiedLegalPassages(
     await source.query("SET LOCAL lock_timeout='5s'")
     await source.query("SET LOCAL statement_timeout='15s'")
     const sourceScope = await readLegalPassageScope(source, scope)
+
     if (input.apiAccess) {
       invariant(
         sourceScope.jurisdiction_id === "jurisdiction:us" &&
@@ -57,6 +63,7 @@ export async function searchCopiedLegalPassages(
       await requireRights(source, sourceScope.rights_profile_id, "apiMcp")
       invariant(input.preparationId !== undefined, "legal_api_acknowledgement_required")
     }
+
     if (input.requireCurrent) {
       invariant(scope.kind === "provision", "legal_search_current_scope_unsupported")
       invariant(
@@ -68,14 +75,17 @@ export async function searchCopiedLegalPassages(
         "legal_search_head_changed"
       )
     }
+
     const scopeKind = scope.kind === "provision" ? "edition" : "publication"
     const scopeId = scope.kind === "provision" ? scope.editionId : scope.observationId
     let registration: { inventory_hash: string; expected_count: number } | undefined
+
     if (input.preparationId !== undefined) {
       const preparationId = z
         .string()
         .regex(/^[a-f0-9]{64}$/)
         .parse(input.preparationId)
+
       const prepared =
         scope.kind === "provision"
           ? await source.query(
@@ -94,18 +104,22 @@ export async function searchCopiedLegalPassages(
           AND p.state='prepared' AND p.lease_token IS NULL AND o.state='acknowledged' FOR SHARE OF p,i,o`,
               [preparationId, scopeId, scope.versionId, id]
             )
+
       invariant(prepared.rows.length === 1, "legal_search_scope_not_acknowledged")
       registration = z.object({ inventory_hash: z.string(), expected_count: z.int() }).parse(prepared.rows[0])
     }
+
     const metadata = legalTransferGenerationSchema.parse(
       (await source.query("SELECT * FROM legislation.legal_passage_generations WHERE id=$1 FOR SHARE", [id])).rows[0]
     )
+
     invariant(
       metadata.provision_version_id === (scope.kind === "provision" ? scope.versionId : null) &&
         metadata.document_version_id === (scope.kind === "publication" ? scope.versionId : null),
       "legal_search_scope_mismatch"
     )
     const target = await targetPool.connect()
+
     try {
       invariant(
         isLegalSearchDatabaseName((await target.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -124,12 +138,14 @@ export async function searchCopiedLegalPassages(
         ).rowCount === 1,
         "legal_search_scope_copy_missing"
       )
+
       if (registration) {
         const receipt = await target.query(
           `SELECT 1 FROM legislation.legal_search_scopes WHERE scope_kind=$1 AND scope_id=$2
           AND preparation_id=$3 AND inventory_hash=$4 AND generation_count=$5 FOR SHARE`,
           [scopeKind, scopeId, input.preparationId, registration.inventory_hash, registration.expected_count]
         )
+
         invariant(receipt.rowCount === 1, "legal_search_scope_receipt_changed")
         await requireLegalCopyReceiptRevisions(source, target, [
           {
@@ -140,19 +156,24 @@ export async function searchCopiedLegalPassages(
           }
         ])
       }
+
       const stored = await target.query(
         "SELECT metadata FROM legislation.legal_search_generations WHERE id=$1 FOR SHARE",
         [id]
       )
+
       invariant(
         stored.rows.length === 1 && isDeepStrictEqual(stored.rows[0].metadata, metadata),
         "legal_search_generation_unavailable"
       )
+
       const count = await target.query(
         "SELECT count(*)::integer AS n FROM legislation.legal_search_passages WHERE generation_id=$1",
         [id]
       )
+
       invariant(count.rows[0]?.n === metadata.passage_count, "legal_search_incomplete_generation")
+
       const candidates = z.array(legalTransferRowSchema.extend({ score: z.number().nonnegative() })).parse(
         (
           await target.query(
@@ -163,6 +184,7 @@ export async function searchCopiedLegalPassages(
           )
         ).rows
       )
+
       const originals = z
         .array(legalTransferRowSchema)
         .parse(
@@ -173,7 +195,9 @@ export async function searchCopiedLegalPassages(
             )
           ).rows
         )
+
       const byId = new Map(originals.map((row) => [row.id, row]))
+
       const hits = candidates.map(({ score, ...row }) => {
         invariant(
           isDeepStrictEqual(byId.get(row.id), row) &&
@@ -181,10 +205,13 @@ export async function searchCopiedLegalPassages(
             row.data.versionId === scope.versionId,
           "legal_search_candidate_mismatch"
         )
+
         return { id: row.id, ordinal: row.ordinal, body: row.body, data: row.data, score }
       })
+
       await target.query("COMMIT")
       await source.query("COMMIT")
+
       return hits
     } catch (error) {
       await target.query("ROLLBACK")
@@ -214,29 +241,36 @@ export async function searchCurrentLegalProvision(
   const codeId = z.uuid().parse(input.codeId)
   const sourceId = z.string().min(1).max(256).parse(input.sourceId)
   const nativeId = z.string().min(1).max(1000).parse(input.nativeId)
+
   const current = await source.query(
     `SELECT h.edition_id,m.version_id FROM legislation.legal_code_heads h
     JOIN legislation.legal_edition_provisions m ON m.edition_id=h.edition_id
     WHERE h.code_id=$1 AND h.source_id=$2 AND m.native_id=$3`,
     [codeId, sourceId, nativeId]
   )
+
   invariant(current.rows.length === 1, "legal_search_current_provision_unavailable")
   const row = z.object({ edition_id: z.uuid(), version_id: z.uuid() }).parse(current.rows[0])
   invariant(
     isLegalSearchDatabaseName((await target.query("SELECT current_database() AS name")).rows[0]?.name),
     "legal_search_wrong_target"
   )
+
   const receipt = await target.query(
     "SELECT preparation_id FROM legislation.legal_search_scopes WHERE scope_kind='edition' AND scope_id=$1",
     [row.edition_id]
   )
+
   invariant(receipt.rows.length === 1, "legal_search_current_copy_unavailable")
   const preparationId = z.string().parse(receipt.rows[0].preparation_id)
+
   const item = await source.query(
     "SELECT generation_id FROM legislation.legal_passage_preparation_items WHERE preparation_id=$1 AND version_id=$2",
     [preparationId, row.version_id]
   )
+
   invariant(item.rows.length === 1, "legal_search_current_copy_unavailable")
+
   return searchCopiedLegalPassages(source, target, {
     scope: { kind: "provision", editionId: row.edition_id, versionId: row.version_id },
     generationId: z.string().parse(item.rows[0].generation_id),

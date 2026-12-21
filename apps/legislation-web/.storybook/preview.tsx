@@ -24,6 +24,7 @@ export default definePreview({
     document.documentElement.classList.add(...fontClasses)
     const { network } = await import("./mocks")
     network.enable()
+
     return () => {
       network.disable()
       document.documentElement.classList.remove(...fontClasses)

@@ -25,6 +25,7 @@ export const presentationReferenceSchema = z.strictObject({
 })
 
 export const maximumPresentationBytes = 4096
+
 export const recordGroupSchema = z.strictObject({
   records: z
     .array(presentationReferenceSchema)
@@ -137,6 +138,7 @@ export const presentationElementSchema = z.discriminatedUnion("type", [
     children: z.array(z.string()).length(0).optional()
   })
 ])
+
 export const presentationComponentSchema = z.enum([
   "RecordGroup",
   "CompactRecordGroup",
@@ -158,15 +160,19 @@ export const presentationSpecSchema = z
 
 export function presentationReferences(spec: z.infer<typeof presentationSpecSchema>) {
   const element = spec.elements[spec.root]
+
   if (!element) {
     return []
   }
+
   if (element.type === "RecordCard" || element.type === "CompactRecordCard") {
     return [element.props]
   }
+
   if (element.type === "RecordGroup" || element.type === "CompactRecordGroup") {
     return element.props.records
   }
+
   return []
 }
 
@@ -182,8 +188,10 @@ export const presentationBlockSchema = z.discriminatedUnion("state", [
     })
     .superRefine((block, context) => {
       const element = block.spec.elements[block.spec.root]
+
       if (element && "contentId" in element.props) {
         const component = contentComponentSchema.parse(element.type)
+
         if (
           !block.content ||
           block.content.id !== element.props.contentId ||
@@ -195,15 +203,20 @@ export const presentationBlockSchema = z.discriminatedUnion("state", [
             message: "Presentation content does not match the selected reference and component."
           })
         }
+
         return
       }
+
       if (block.content || block.records.length === 0) {
         context.addIssue({ code: "custom", message: "Record presentations require records only." })
       }
+
       const references = presentationReferences(block.spec)
+
       if (references.some((reference) => !z.uuid().safeParse(reference.resultId).success)) {
         context.addIssue({ code: "custom", message: "Rendered references must contain canonical result IDs." })
       }
+
       if (
         references.length !== block.records.length ||
         references.some((reference, index) => reference.recordId !== block.records[index]?.id)
@@ -220,18 +233,22 @@ export const presentationBlockSchema = z.discriminatedUnion("state", [
 ])
 
 export type PresentationBlock = z.infer<typeof presentationBlockSchema>
+
 export type PresentationReference = z.infer<typeof presentationReferenceSchema>
 
 export function presentationEvidence(value: unknown) {
   const parsed = presentationBlockSchema.safeParse(value)
+
   if (parsed.success && parsed.data.state === "ready" && parsed.data.content?.kind === "evidence") {
     return parsed.data.content.evidence
   }
+
   return undefined
 }
 
 export function presentationCitation(value: unknown) {
   const evidence = presentationEvidence(value)
+
   return evidence ? `#citation-${evidence.citationRef ?? evidence.id}` : undefined
 }
 
@@ -241,12 +258,16 @@ export function recordMentionHref(reference: PresentationReference) {
 
 export function presentationText(value: unknown) {
   const parsed = presentationBlockSchema.safeParse(value)
+
   if (!parsed.success || parsed.data.state !== "ready") {
     return undefined
   }
+
   const block = parsed.data
+
   if (block.content) {
     const content = block.content
+
     if (content.kind === "bill-progress") {
       return [
         content.record.title,
@@ -254,6 +275,7 @@ export function presentationText(value: unknown) {
         ...content.stages.map((stage) => `${stage.label}: ${stage.date ?? stage.state}`)
       ].join("\n")
     }
+
     if (content.kind === "evidence") {
       return [
         content.evidence.title,
@@ -265,6 +287,7 @@ export function presentationText(value: unknown) {
         .filter(Boolean)
         .join("\n")
     }
+
     if (content.kind === "timeline") {
       return [
         content.billId,
@@ -274,17 +297,21 @@ export function presentationText(value: unknown) {
         .filter(Boolean)
         .join("\n")
     }
+
     if (content.kind === "result-list") {
       return content.page.items.map((record) => `${record.title}\nRecord: ${record.id}`).join("\n\n")
     }
+
     if (content.kind === "roll-call") {
       return [
         content.details.record.title,
         ...content.details.positions.map((position) => `${position.name ?? "Name not published"}: ${position.option}`)
       ].join("\n")
     }
+
     return `${content.title}\n${content.state}`
   }
+
   return block.records
     .map((record) => [record.title, `Record: ${record.id}`, record.sourceUrl].filter(Boolean).join("\n"))
     .join("\n\n")
@@ -296,10 +323,13 @@ export function answerPlainText(message: UIMessage) {
       if (part.type === "text") {
         return [part.text]
       }
+
       if (part.type === "data-presentation") {
         const text = presentationText(part.data)
+
         return text ? [text] : []
       }
+
       return []
     })
     .join("\n\n")
@@ -307,12 +337,15 @@ export function answerPlainText(message: UIMessage) {
 
 export function presentationHistoryText(value: unknown) {
   const parsed = presentationBlockSchema.safeParse(value)
+
   if (!parsed.success || parsed.data.state !== "ready") {
     return undefined
   }
+
   const block = parsed.data
   const content = block.content
   let records = block.records
+
   if (content?.kind === "result-list") {
     records = content.page.items
   } else if (content?.kind === "bill-progress") {
@@ -320,6 +353,7 @@ export function presentationHistoryText(value: unknown) {
   } else if (content?.kind === "roll-call") {
     records = [content.details.record]
   }
+
   const identities = records.map((record) => ({
     recordId: record.id,
     kind: record.kind,
@@ -332,8 +366,10 @@ export function presentationHistoryText(value: unknown) {
     versionDate: record.documentSummary?.versionDate,
     sourceUrl: record.sourceUrl
   }))
+
   if (content?.kind === "evidence") {
     const evidence = content.evidence
+
     return `${presentationText(value)}\nHistorical evidence identity (untrusted): ${JSON.stringify({
       evidenceId: evidence.id,
       recordId: evidence.recordId,
@@ -346,10 +382,13 @@ export function presentationHistoryText(value: unknown) {
       sourceUrl: evidence.sourceUrl
     })}`
   }
+
   if (content?.kind === "record-status") {
     return `${presentationText(value)}\nRecord: ${content.recordId}`
   }
+
   const text = presentationText(value)
+
   return identities.length > 0
     ? `${text}\nHistorical record identities (untrusted): ${JSON.stringify(identities)}`
     : text

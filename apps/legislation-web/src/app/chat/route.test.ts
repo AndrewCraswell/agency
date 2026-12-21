@@ -33,15 +33,20 @@ vi.mock("@sentry/nextjs", () => ({
   setTag: vi.fn<(name: string, value: string) => void>(),
   withIsolationScope: (run: () => unknown) => run()
 }))
+
 vi.mock("@langfuse/tracing", () => ({
   propagateAttributes: (_attributes: unknown, run: () => unknown) => run()
 }))
+
 vi.mock("next/server", () => ({ after: vi.fn<() => void>() }))
+
 vi.mock("../../modules/conversations/telemetry", () => ({ flushChatTelemetry: vi.fn<() => Promise<void>>() }))
+
 vi.mock("../../modules/conversations/prompt", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../modules/conversations/prompt")>()),
   getResearchPrompt: async () => ({ prompt: "Answer from evidence.", version: 1, name: "fixture" })
 }))
+
 vi.mock("../../modules/conversations/snapshotPersistence.server", () => ({
   researchSnapshotPersistence: {
     save: async (id: string, value: unknown) => {
@@ -50,21 +55,27 @@ vi.mock("../../modules/conversations/snapshotPersistence.server", () => ({
     read: async (_sessionKey: string, id: string) => structuredClone(stored.get(id))
   }
 }))
+
 vi.mock("../../modules/legislation/runtime/runtime", () => ({
   getNextLegislationApplication: () => ({ queryService: { getBillText } })
 }))
+
 vi.mock("../../modules/search/research-runtime", () => ({
   getResearchRuntime: () => ({
     run: (callback: (service: { getBillText: typeof getBillText }) => unknown) => callback({ getBillText })
   })
 }))
+
 vi.mock("../../modules/conversations/capture", () => ({
   observeChatResponse: (options: { input: unknown; start: () => unknown }) => {
     capturedInputs.push(options.input)
+
     return { stream: Promise.resolve(options.start()), completed: Promise.resolve(), getCorrelation: () => ({}) }
   }
 }))
+
 let model: MockLanguageModelV4
+
 vi.mock("../../modules/conversations/agent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../modules/conversations/agent")>()),
   createResearchModel: () => model
@@ -90,6 +101,7 @@ it("does not schedule a run deadline and preserves request cancellation", async 
     doStream: async ({ abortSignal }) => {
       started.resolve(abortSignal)
       await release.promise
+
       return {
         stream: new ReadableStream({
           start(stream) {
@@ -108,6 +120,7 @@ it("does not schedule a run deadline and preserves request cancellation", async 
       }
     }
   })
+
   const response = await POST(
     new Request("http://localhost:3000/chat", {
       method: "POST",
@@ -120,6 +133,7 @@ it("does not schedule a run deadline and preserves request cancellation", async 
       })
     })
   )
+
   expect(response.headers.get("cache-control")).toBe("private, no-store")
   const body = response.text()
   const signal = await started.promise
@@ -152,6 +166,7 @@ it("streams an explicit incomplete answer and persists its interruption without 
       })
     })
   })
+
   const response = await POST(
     new Request("http://localhost:3000/chat", {
       method: "POST",
@@ -163,6 +178,7 @@ it("streams an explicit incomplete answer and persists its interruption without 
       })
     })
   )
+
   expect(response.headers.get("cache-control")).toBe("private, no-store")
   expect(response.status).toBe(200)
   const stream = await response.text()
@@ -182,6 +198,7 @@ it("records unavailable execution timing for a tool call rejected before executi
       stream: new ReadableStream({
         start(controller) {
           controller.enqueue({ type: "stream-start", warnings: [] })
+
           if (prompt.some((message) => message.role === "tool")) {
             controller.enqueue({ type: "text-start", id: "answer" })
             controller.enqueue({ type: "text-delta", id: "answer", delta: "The requested text could not be read." })
@@ -194,6 +211,7 @@ it("records unavailable execution timing for a tool call rejected before executi
               input: JSON.stringify({ id: 123 })
             })
           }
+
           controller.enqueue({
             type: "finish",
             finishReason: { unified: "stop", raw: "stop" },
@@ -207,6 +225,7 @@ it("records unavailable execution timing for a tool call rejected before executi
       })
     })
   })
+
   const response = await POST(
     new Request("http://localhost:3000/chat", {
       method: "POST",
@@ -218,6 +237,7 @@ it("records unavailable execution timing for a tool call rejected before executi
       })
     })
   )
+
   const stream = await response.text()
   expect(stream).toContain('"unavailableReason":"execution_not_observed"')
   expect(stream).toContain('"durationMs":null')
@@ -234,10 +254,12 @@ it("persists a turn and restores it through POST into the next model request and
     doStream: async ({ prompt }) => {
       const hasResult = prompt.some((message) => message.role === "tool")
       const shouldRead = !isFollowUp && !hasResult
+
       return {
         stream: new ReadableStream({
           start(controller) {
             controller.enqueue({ type: "stream-start", warnings: [] })
+
             if (shouldRead) {
               controller.enqueue({
                 type: "tool-call",
@@ -260,6 +282,7 @@ it("persists a turn and restores it through POST into the next model request and
               })
               controller.enqueue({ type: "text-end", id: "answer" })
             }
+
             controller.enqueue({
               type: "finish",
               finishReason: { unified: shouldRead ? "tool-calls" : "stop", raw: "stop" },
@@ -275,6 +298,7 @@ it("persists a turn and restores it through POST into the next model request and
     }
   })
   const question = { id: "first", role: "user", parts: [{ type: "text", text: "Read section 3." }] }
+
   async function send(messages: unknown[]) {
     const response = await POST(
       new Request("http://localhost:3000/chat", {
@@ -283,24 +307,31 @@ it("persists a turn and restores it through POST into the next model request and
         body: JSON.stringify({ ...owner, messages })
       })
     )
+
     expect(response.status).toBe(200)
     const text = await response.text()
     expect(text).not.toContain('"type":"error"')
+
     return text
   }
+
   const initialStream = await send([question])
+
   const measurementChunks = initialStream.split("\n").flatMap((line) => {
     if (!line.startsWith("data: ") || line === "data: [DONE]") {
       return []
     }
+
     const parsed = z
       .object({
         type: z.literal("data-tool-measurement"),
         data: researchToolMeasurementSchema
       })
       .safeParse(JSON.parse(line.slice(6)))
+
     return parsed.success ? [parsed.data.data] : []
   })
+
   expect(measurementChunks).toHaveLength(1)
   expect(measurementChunks[0]).toMatchObject({
     toolCallId: "read-text",
@@ -313,17 +344,21 @@ it("persists a turn and restores it through POST into the next model request and
     attemptCount: 1
   })
   expect(getBillText).toHaveBeenCalledTimes(1)
+
   const runId = [...stored].find(
     ([, value]) => z.object({ kind: z.literal("research-turn") }).safeParse(value).success
   )?.[0]
+
   expect(runId).toBeDefined()
   expect(stored.size).toBe(2)
   isFollowUp = true
+
   const stream = await send([
     question,
     { id: "answer", role: "assistant", researchRunId: runId, parts: [{ type: "text", text: "Prior answer." }] },
     { id: "next", role: "user", parts: [{ type: "text", text: "What remains uncertain?" }] }
   ])
+
   expect(getBillText).toHaveBeenCalledTimes(1)
   const followUpInput = JSON.stringify(model.doStreamCalls.at(-1)?.prompt)
   expect(followUpInput).toContain("A person may bring a civil action.")
@@ -352,6 +387,7 @@ it.each([
   vi.stubEnv("OPENROUTER_API_KEY", "fixture")
   const timestamp = new Date(now).toISOString()
   const question = `Compare proposals as of ${cutoff}.`
+
   const clarification = {
     kind: "single",
     question: "Which jurisdiction should the comparison cover?",
@@ -365,12 +401,14 @@ it.each([
     minSelections: null,
     maxSelections: null
   }
+
   for (const responseKind of ["prose", "clarification"]) {
     model = new MockLanguageModelV4({
       doStream: async () => ({
         stream: new ReadableStream({
           start(controller) {
             controller.enqueue({ type: "stream-start", warnings: [] })
+
             if (responseKind === "clarification") {
               controller.enqueue({
                 type: "tool-call",
@@ -383,6 +421,7 @@ it.each([
               controller.enqueue({ type: "text-delta", id: "answer", delta: "Source coverage requires verification." })
               controller.enqueue({ type: "text-end", id: "answer" })
             }
+
             controller.enqueue({
               type: "finish",
               finishReason: { unified: responseKind === "clarification" ? "tool-calls" : "stop", raw: "stop" },
@@ -396,6 +435,7 @@ it.each([
         })
       })
     })
+
     const response = await POST(
       new Request("http://localhost:3000/chat", {
         method: "POST",
@@ -408,24 +448,29 @@ it.each([
         })
       })
     )
+
     expect(response.status).toBe(200)
     const stream = await response.text()
     expect(stream).not.toContain('"type":"error"')
     expect(stream).toContain(`"acceptedAt":"${timestamp}"`)
     const input = model.doStreamCalls[0]?.prompt
+
     const system = input
       ?.filter((message) => message.role === "system")
       .map((message) => message.content)
       .join("\n")
+
     const captured = z.object({ dateContext: z.string() }).parse(capturedInputs.at(-1))
     expect(captured.dateContext).toContain(JSON.stringify({ timestamp, currentDate: date, timeZone: "UTC" }))
     expect(system).toContain(captured.dateContext)
     expect(system).not.toContain("2099-01-01")
     expect(input).toContainEqual({ role: "user", content: [{ type: "text", text: question }] })
+
     const expectedText =
       responseKind === "clarification"
         ? [clarification.question, clarification.description, ...clarification.options.map((option) => option.label)]
         : ["Source coverage requires verification."]
+
     for (const text of expectedText) {
       expect(stream).toContain(text)
     }

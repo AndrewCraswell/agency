@@ -10,6 +10,7 @@ const config: StorybookConfig = {
   staticDirs: ["../public"],
   async viteFinal(config) {
     const { mergeConfig } = await import("vite")
+
     return mergeConfig(config, {
       plugins: [vanillaExtractPlugin()],
       server: {

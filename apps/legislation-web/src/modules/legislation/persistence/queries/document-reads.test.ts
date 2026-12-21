@@ -126,6 +126,7 @@ describe("bill document reads", () => {
 
   it("fails closed when the persisted OCR status has not been canonicalized", () => {
     let error: unknown
+
     try {
       documentReadFromPersistence({
         billId: "bill:us:119:hr:1",
@@ -260,6 +261,7 @@ describe("document section traversal", () => {
 
   it("fails closed for half-persisted page mappings", () => {
     let error: unknown
+
     try {
       documentSectionReadFromPersistence(
         {
@@ -350,6 +352,7 @@ describe("supporting-material section traversal", () => {
       materialId: "material:1",
       pageFrom: 4
     }).toSQL().sql
+
     const toOnly = buildSupportingMaterialSectionListQuery(database, {
       materialId: "material:1",
       pageTo: 4

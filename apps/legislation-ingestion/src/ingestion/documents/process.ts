@@ -30,20 +30,25 @@ const KNOWN_INACCESSIBLE_DOCUMENT_HOSTS = new Set(["alisondb.legislature.state.a
 
 export function classifyDocumentFailure(error: unknown, sourceUrl?: string): DocumentFailureClassification {
   let failureMessage = "Unknown document processing failure"
+
   if (error instanceof Error) {
     failureMessage = error.message
   } else if (typeof error === "string") {
     failureMessage = error
   }
+
   const message = boundedProcessingError(failureMessage)
   const normalized = message.toLowerCase()
+
   if (error instanceof DocumentExtractionError) {
     return { category: error.category, message, retryable: false }
   }
+
   const errorName = error instanceof Error ? error.name.toLowerCase() : ""
   const status = /document download failed with http (\d{3})/i.exec(message)?.[1]
   const statusCode = status === undefined ? undefined : Number(status)
   let sourceHost: string | undefined
+
   try {
     sourceHost = sourceUrl === undefined ? undefined : new URL(sourceUrl).hostname.toLowerCase()
   } catch {
@@ -53,28 +58,36 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
   if (statusCode === 404 || statusCode === 410) {
     return { category: "not-found", message, retryable: false }
   }
+
   if (normalized.includes("california bill pdf is not available from publisher")) {
     return { category: "not-found", message, retryable: false }
   }
+
   if (normalized.includes("congress committee repository reports document not found")) {
     return { category: "not-found", message, retryable: false }
   }
+
   if (statusCode !== undefined) {
     const retryable = statusCode === 408 || statusCode === 425 || statusCode === 429 || statusCode >= 500
+
     return { category: retryable ? "download-transient" : "download-permanent", message, retryable }
   }
+
   if (
     normalized.includes("document url must use https") ||
     normalized.includes("document redirect changed to an unsupported protocol")
   ) {
     return { category: "unsafe-url", message, retryable: false }
   }
+
   if (normalized.includes("document exceeds the")) {
     return { category: "oversized", message, retryable: false }
   }
+
   if (normalized.includes("unsupported document content type")) {
     return { category: "unsupported-format", message, retryable: false }
   }
+
   if (
     errorName === "passwordexception" ||
     normalized.includes("no password given") ||
@@ -84,18 +97,23 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
   ) {
     return { category: "unsupported-format", message, retryable: false }
   }
+
   if (normalized.includes("document source is inaccessible")) {
     return { category: "source-inaccessible", message, retryable: false }
   }
+
   if (normalized.includes("document response contains html instead of advertised pdf")) {
     return { category: "download-transient", message, retryable: true }
   }
+
   if (normalized.includes("document host limiter timed out")) {
     return { category: "download-transient", message, retryable: true }
   }
+
   if (normalized.includes("image-only") || normalized.includes("requires ocr")) {
     return { category: "ocr-required", message, retryable: false }
   }
+
   if (
     errorName === "invalidpdfexception" ||
     normalized.includes("invalid pdf structure") ||
@@ -111,6 +129,7 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
   ) {
     return { category: "malformed-document", message, retryable: false }
   }
+
   if (
     sourceHost !== undefined &&
     KNOWN_INACCESSIBLE_DOCUMENT_HOSTS.has(sourceHost) &&
@@ -121,6 +140,7 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
   ) {
     return { category: "source-inaccessible", message, retryable: false }
   }
+
   if (
     normalized.includes("fetch failed") ||
     normalized.includes("timeout") ||
@@ -132,9 +152,11 @@ export function classifyDocumentFailure(error: unknown, sourceUrl?: string): Doc
   ) {
     return { category: "download-transient", message, retryable: true }
   }
+
   if (normalized.includes("california bill pdf download form is incomplete")) {
     return { category: "download-permanent", message, retryable: false }
   }
+
   return { category: "processing-transient", message, retryable: true }
 }
 
@@ -152,12 +174,14 @@ export async function persistProcessedDocument(
   options: Readonly<{ skipUnchangedCheck?: boolean }> = {}
 ): Promise<"processed" | "unchanged"> {
   const extraction = await extractDocument(input.documentId, input.bytes, input.contentType)
+
   if (options.skipUnchangedCheck !== true) {
     const existing = await database
       .select({ contentHash: billDocuments.contentHash, processingStatus: billDocuments.processingStatus })
       .from(billDocuments)
       .where(eq(billDocuments.id, input.documentId))
       .limit(1)
+
     if (existing[0]?.contentHash === extraction.contentHash && existing[0].processingStatus === "processed") {
       if (extraction.pageCount !== undefined) {
         await database
@@ -165,11 +189,13 @@ export async function persistProcessedDocument(
           .set({ pageCount: extraction.pageCount })
           .where(and(eq(billDocuments.id, input.documentId), eq(billDocuments.contentHash, extraction.contentHash)))
       }
+
       return "unchanged"
     }
   }
 
   await persistDocumentExtraction(database, input, extraction)
+
   return "processed"
 }
 
@@ -188,10 +214,12 @@ export async function persistOcrDocument(
 ): Promise<void> {
   const textBytes = new TextEncoder().encode(input.text)
   const extractedText = await extractDocument(input.documentId, textBytes, "text/plain")
+
   const pageRanges =
     input.pages === undefined
       ? new Map()
       : mapOcrPagesToDocumentSections(input.text, extractedText.text, extractedText.sections, input.pages)
+
   await persistDocumentExtraction(
     database,
     {
@@ -228,7 +256,7 @@ async function persistDocumentExtraction(
     await transaction
       .update(billDocuments)
       .set({
-        ...(input.blobPath === undefined ? {} : { blobPath: input.blobPath }),
+        ...(input.blobPath !== undefined && { blobPath: input.blobPath }),
         contentHash: extraction.contentHash,
         contentType: input.contentType,
         pageCount: ocr?.pageCount ?? extraction.pageCount ?? null,
@@ -254,6 +282,7 @@ async function persistDocumentExtraction(
       })
       .where(eq(billDocuments.id, input.documentId))
     await transaction.delete(documentSections).where(eq(documentSections.documentId, input.documentId))
+
     if (extraction.sections.length > 0) {
       await transaction.insert(documentSections).values(
         extraction.sections.map((section) => ({
@@ -290,8 +319,8 @@ export async function markDocumentProcessingFailure(
   await database
     .update(billDocuments)
     .set({
-      ...(input.blobPath === undefined ? {} : { blobPath: input.blobPath }),
-      ...(input.contentType === undefined ? {} : { contentType: input.contentType }),
+      ...(input.blobPath !== undefined && { blobPath: input.blobPath }),
+      ...(input.contentType !== undefined && { contentType: input.contentType }),
       ocrStatus: ocrStatus ?? null,
       ocrCompletedAt: null,
       ocrPageCount: null,
@@ -320,9 +349,11 @@ export function ocrStatusForDocumentFailure(
   if (input.ocrStatus !== undefined) {
     return input.ocrStatus
   }
+
   if (input.category === "ocr-required") {
     return "pending"
   }
+
   return input.status === "unsupported" ? "unsupported" : undefined
 }
 

@@ -9,6 +9,7 @@ import { providerFailure, recoverProviderCall, type ProviderAttempt } from "./pr
 import type { CaseResult, createCallBudget } from "./runner"
 
 const grade = z.number().int().min(0).max(4).nullable()
+
 const judgeSchema = z.object({
   applicability: z.enum(["gradable", "ungradable"]),
   correctness: grade,
@@ -19,6 +20,7 @@ const judgeSchema = z.object({
   rationale: z.string().min(1).max(6000),
   evidenceIds: z.array(z.string()).max(100)
 })
+
 const criticSchema = z.object({
   issues: z
     .array(
@@ -51,6 +53,7 @@ export async function evaluateResult(options: {
   if (options.result.status === "ungradable") {
     return { status: "ungradable" as const }
   }
+
   const { input, inputHash, inputCharacters } = buildEvaluationInput(options.item, options.result)
   assertSafeArtifact(input)
   const prompt = JSON.stringify(input)
@@ -59,6 +62,7 @@ export async function evaluateResult(options: {
   const criticPrompt = options.prompts.critic.prompt
   const attempts: { stage: string; failures: ProviderAttempt[] }[] = []
   let stage = "judge"
+
   const identity = {
     inputHash,
     inputContract: evaluationInputContract,
@@ -70,11 +74,14 @@ export async function evaluateResult(options: {
       critic: { prompt: criticPrompt, version: options.prompts.critic.version }
     }
   }
+
   const journal = options.checkpointDirectory ? createStageJournal(options.checkpointDirectory) : undefined
+
   async function gradeStage<Value>(name: string, instructions: string, schema: z.ZodType<Value>) {
     stage = name
     const failures: ProviderAttempt[] = []
     attempts.push({ stage: name, failures })
+
     const operation = () =>
       recoverProviderCall({
         signal: options.signal,
@@ -90,21 +97,27 @@ export async function evaluateResult(options: {
             maxRetries: 0,
             abortSignal: AbortSignal.any([options.signal, AbortSignal.timeout(120000)])
           })
+
           return {
             output: schema.parse(response.output),
             usage: z.json().parse(JSON.parse(canonicalJson(response.totalUsage)))
           }
         }
       })
+
     const savedSchema = z.object({ output: schema, usage: z.json() })
+
     if (journal) {
       return journal.stage(name, { ...identity, schema: z.toJSONSchema(schema) }, savedSchema, operation)
     }
+
     return operation()
   }
+
   try {
     const judge = await gradeStage("judge", judgePrompt, judgeSchema)
     const critic = await gradeStage("critic", criticPrompt, criticSchema)
+
     const result = {
       status: "scored" as const,
       model: options.modelId,
@@ -121,16 +134,21 @@ export async function evaluateResult(options: {
       judgeUsage: judge.usage,
       criticUsage: critic.usage
     }
+
     assertSafeArtifact(result)
+
     return result
   } catch (error) {
     if (error instanceof CheckpointMismatch) {
       throw error
     }
+
     const failure = providerFailure(error)
+
     if (failure.stopRun || options.signal.aborted) {
       options.budget.stop()
     }
+
     const failed = {
       status: "ungradable" as const,
       ...failure,
@@ -142,9 +160,11 @@ export async function evaluateResult(options: {
       errorCategory: failure.infrastructure ? "provider" : "local-or-validation",
       reason: "Evaluator failed or its budget was exhausted; frozen candidate output is unchanged."
     }
+
     if (options.checkpointDirectory) {
       await writeArtifact(path.join(options.checkpointDirectory, `failure-${crypto.randomUUID()}.json`), failed)
     }
+
     return failed
   }
 }

@@ -11,9 +11,11 @@ export function initializeBrowserWebVitals() {
   if (reporter || typeof window === "undefined") {
     return dispose
   }
+
   const instance = createBrowserWebVitals({
     isEnabled: () => {
       const options = getClient()?.getOptions()
+
       return options?.enabled !== false && options?.enableMetrics === true && Boolean(options.dsn)
     },
     enqueue: (metric) => {
@@ -21,16 +23,21 @@ export function initializeBrowserWebVitals() {
     },
     onDiagnostic: (reason) => console.warn("Browser Web Vital was not recorded", { reason })
   })
+
   function startPage(isBackForwardRestore = false) {
     const options = getClient()?.getOptions()
     const environment = readPayloadField(telemetryFields.environment, options?.environment)
+
     if (!environment) {
       instance.discard()
       console.warn("Browser telemetry requires a recognized environment")
+
       return
     }
+
     const width = window.innerWidth
     let device: Parameters<typeof instance.startPage>[1] = "unknown"
+
     if (Number.isFinite(width) && width > 0) {
       if (width <= 640) {
         device = "mobile"
@@ -40,6 +47,7 @@ export function initializeBrowserWebVitals() {
         device = "desktop"
       }
     }
+
     instance.startPage(
       {
         environment,
@@ -52,22 +60,27 @@ export function initializeBrowserWebVitals() {
       isBackForwardRestore
     )
   }
+
   startPage()
+
   function handlePageShow(event: PageTransitionEvent) {
     if (event.persisted) {
       startPage(true)
     }
   }
+
   window.addEventListener("pageshow", handlePageShow)
   reporter = instance
   dispose = () => {
     window.removeEventListener("pageshow", handlePageShow)
     instance.discard()
+
     if (reporter === instance) {
       reporter = undefined
       dispose = undefined
     }
   }
+
   return dispose
 }
 

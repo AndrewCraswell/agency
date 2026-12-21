@@ -24,10 +24,13 @@ type NormalizedCitation = Readonly<{
 
 function cfr(title: string, section: string): NormalizedCitation {
   const numericTitle = Number(title)
+
   if (!Number.isSafeInteger(numericTitle) || numericTitle < 1 || numericTitle > 50) {
     throw new LegislationError("invalid_request", "Invalid CFR title in citation")
   }
+
   const identity = `cfr:${numericTitle}:section:${section.toLocaleLowerCase("en-US")}`
+
   return {
     aliases: [identity],
     cfrTitle: numericTitle,
@@ -40,16 +43,22 @@ function cfr(title: string, section: string): NormalizedCitation {
 export function normalizeLegalCitation(value: string): NormalizedCitation {
   const input = value.trim().replaceAll(/\s+/g, " ")
   const canonical = cfrIdentity.exec(input)
+
   if (canonical?.[1] && canonical[2]) {
     return cfr(canonical[1], canonical[2])
   }
+
   const printed = printedCfr.exec(input)
+
   if (printed?.[1] && printed[2]) {
     return cfr(printed[1], printed[2])
   }
+
   const bare = bareSection.exec(input)
+
   if (bare?.[1]) {
     const section = bare[1]
+
     return {
       aliases: [],
       normalizedInput: `section:${section.toLocaleLowerCase("en-US")}`,
@@ -57,7 +66,9 @@ export function normalizeLegalCitation(value: string): NormalizedCitation {
       section
     }
   }
+
   const exact = input.toLocaleLowerCase("en-US")
+
   return { aliases: [exact], normalizedInput: exact, requiresCodeContext: false }
 }
 
@@ -70,22 +81,29 @@ const selectedEditionSchema = z.strictObject({
 
 export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
+
   return async (value: unknown) => {
     const identity = getRequestContext()?.identity
+
     if (!identity?.userId) {
       throw new LegislationError("unauthorized", "Bearer token is absent or invalid")
     }
+
     if (!identity.organizationId || !allowed.has(identity.organizationId)) {
       throw new LegislationError("forbidden", "Access denied")
     }
+
     const input = legalCitationRequestSchema.parse(value)
+
     if (input.asOf !== undefined) {
       throw new LegislationError("conflict", "Historical date selection is not available", {
         details: { reason: "historical_coverage_unavailable" }
       })
     }
+
     const normalized = normalizeLegalCitation(input.citation)
     const client = await pool.connect()
+
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
       await client.query("SET LOCAL lock_timeout='5s'")
@@ -96,11 +114,14 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
           "SELECT code_key,jurisdiction_id FROM legislation.legal_codes WHERE id=$1 FOR SHARE",
           [input.codeId]
         )
+
         if (code.rows.length === 0) {
           throw new LegislationError("invalid_request", "Unknown legal code")
         }
+
         invariant(code.rows.length === 1, "legal_code_identity_ambiguous")
         const selected = z.strictObject({ code_key: z.string(), jurisdiction_id: z.string() }).parse(code.rows[0])
+
         if (
           selected.jurisdiction_id !== input.jurisdictionId ||
           (normalized.cfrTitle !== undefined && selected.code_key !== `cfr-title-${normalized.cfrTitle}`)
@@ -135,6 +156,7 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
             )
           ).rows
         )
+
       if (input.editionId !== undefined && editions.length === 0) {
         const conflicting = await client.query(
           `SELECT e.code_id,e.jurisdiction_id,c.code_key FROM legislation.legal_editions e
@@ -142,10 +164,12 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
           WHERE e.id=$1 AND e.published_at IS NOT NULL FOR SHARE OF e,c`,
           [input.editionId]
         )
+
         if (conflicting.rows.length === 1) {
           const selected = z
             .strictObject({ code_id: z.uuid(), code_key: z.string(), jurisdiction_id: z.string() })
             .parse(conflicting.rows[0])
+
           if (
             selected.jurisdiction_id !== input.jurisdictionId ||
             (input.codeId !== undefined && selected.code_id !== input.codeId) ||
@@ -160,6 +184,7 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
       }
 
       const authorized: string[] = []
+
       for (const edition of editions) {
         try {
           await requireRights(client, edition.rights_profile_id, "apiMcp")
@@ -175,6 +200,7 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
           }
         }
       }
+
       if (editions.length > 0 && authorized.length === 0) {
         throw new LegislationError("forbidden", "Access denied")
       }
@@ -203,9 +229,11 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
             )
           ).rows
         )
+
       const visible = candidates.slice(0, 25)
       const needsScope = normalized.requiresCodeContext && input.codeId === undefined && input.editionId === undefined
       let resolution: z.infer<typeof legalCitationResolutionSchema>
+
       if (candidates.length === 1 && !needsScope) {
         resolution = legalCitationResolutionSchema.parse({
           input: input.citation,
@@ -237,7 +265,9 @@ export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationId
           refinement: null
         })
       }
+
       await client.query("COMMIT")
+
       return resolution
     } catch (error) {
       await client.query("ROLLBACK")

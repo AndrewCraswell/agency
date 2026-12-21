@@ -9,6 +9,7 @@ describe("scheduled Congress routing", () => {
         "congress-wave-coordinator"
       )
     }
+
     expect(scheduledTaskIdentifierFor(createCongressSynchronizationIdentity("bills"))).toBe("congress-wave-coordinator")
   })
 

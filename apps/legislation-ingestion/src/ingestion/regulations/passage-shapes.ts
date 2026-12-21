@@ -6,24 +6,27 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 import { legalTableLayout, legalTableRows } from "./table-passages.js"
 
-export const legalPassageShapeContract = "legal-passage-shapes-2026-09-15"
+export const legalPassageLayoutContract = "legal-passage-shapes-2026-09-15"
 
 function sourceFailure(error: unknown) {
   if (error instanceof z.ZodError) {
     return "invalid_source_blocks"
   }
+
   const code =
     error instanceof Error
       ? /(?:Invariant failed: )?((?:legal_reader_|legal_passage_|passage_table_|passage_shape_)[a-z_]+)$/.exec(
           error.message
         )?.[1]
       : undefined
+
   // Programming and infrastructure errors stop the scan rather than becoming false source dispositions.
   invariant(code !== undefined, "unexpected_passage_shape_failure")
+
   return code
 }
 
-function tableShape(block: { ordinal: number; tag: string; text: string; xml: string }) {
+function tableLayout(block: { ordinal: number; tag: string; text: string; xml: string }) {
   const basic = {
     ordinal: block.ordinal,
     tag: block.tag,
@@ -31,6 +34,7 @@ function tableShape(block: { ordinal: number; tag: string; text: string; xml: st
     characters: block.text.length,
     xmlBytes: Buffer.byteLength(block.xml)
   }
+
   try {
     invariant(basic.xmlBytes <= 32 * 1024 * 1024, "passage_shape_xml_limit")
     invariant(!/<!DOCTYPE|<!ENTITY/i.test(block.xml), "passage_shape_xml_declaration")
@@ -40,19 +44,23 @@ function tableShape(block: { ordinal: number; tag: string; text: string; xml: st
     const cells = tables.find("ENT,TD,TH")
     let maximumRawCellCharacters = 0
     let maximumRawFirstCellCharacters = 0
+
     for (const cell of cells.toArray()) {
       maximumRawCellCharacters = Math.max(maximumRawCellCharacters, $(cell).text().length)
     }
+
     for (const row of tables.find("ROW,TR").toArray()) {
       maximumRawFirstCellCharacters = Math.max(
         maximumRawFirstCellCharacters,
         $(row).children("ENT,TD,TH").first().text().length
       )
     }
+
     let layoutFailure: string | null = null
     let layouts = 0
     let dataRows = 0
     let atomicLayouts = 0
+
     try {
       for (const layout of legalTableLayout(block)) {
         try {
@@ -61,16 +69,19 @@ function tableShape(block: { ordinal: number; tag: string; text: string; xml: st
           if (sourceFailure(error) !== "passage_table_data_rows_required") {
             throw error
           }
+
           // Tables containing only publisher-designated headings or blank form cells are still
           // exact, useful source text. Passage preparation can retain each table atomically and
           // its tokenizer gate remains responsible for proving that the input fits the model.
           atomicLayouts++
         }
+
         layouts++
       }
     } catch (error) {
       layoutFailure = sourceFailure(error)
     }
+
     return {
       ...basic,
       status: "classified" as const,
@@ -97,7 +108,7 @@ function tableShape(block: { ordinal: number; tag: string; text: string; xml: st
 }
 
 /** Structural inventory only. Passing this check does not establish tokenizer or embedding eligibility. */
-export function inspectLegalPassageShape(input: {
+export function inspectLegalPassageLayout(input: {
   versionId: string
   body: string
   blocks: unknown
@@ -105,12 +116,13 @@ export function inspectLegalPassageShape(input: {
   nodeKind: string
 }) {
   const basic = {
-    contract: legalPassageShapeContract,
+    contract: legalPassageLayoutContract,
     versionId: input.versionId,
     nodeKind: input.nodeKind,
     bodyCharacters: input.body.length,
     bodyBytes: Buffer.byteLength(input.body)
   }
+
   try {
     const blocks = storedLegalSourceBlocks(input)
     const projection = buildLegalTextProjection({ ...input, blocks })
@@ -118,7 +130,8 @@ export function inspectLegalPassageShape(input: {
       projection.blocks.map((block) => block.text).join("") === input.body,
       "passage_shape_reconstruction_mismatch"
     )
-    const tables = blocks.filter((block) => block.kind === "table").map(tableShape)
+    const tables = blocks.filter((block) => block.kind === "table").map(tableLayout)
+
     return {
       ...basic,
       status: "classified" as const,

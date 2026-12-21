@@ -17,11 +17,15 @@ import { capturedCards } from "./reviewFixtures"
 import * as mentionStyles from "./MentionComposerExample.css"
 
 const meta = { title: "Conversation/Inputs", parameters: { layout: "padded" } } satisfies Meta
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 const references: StagedReference[] = capturedCards
   .slice(0, 5)
   .map(({ record, resultId }) => ({ recordId: record.id, resultId, record }))
+
 const suggestions = Promise.resolve(
   researchSuggestionsSchema.parse({
     suggestions: [
@@ -58,6 +62,7 @@ const suggestions = Promise.resolve(
     ]
   }).suggestions
 )
+
 const loading = new Promise<never[]>(() => undefined)
 const unavailable = Promise.resolve([])
 
@@ -110,6 +115,7 @@ const mentionRecords: StagedReference["record"][] = [
     tallies: []
   }
 ]
+
 const mentionIndex = new Fuse(mentionRecords, {
   keys: [
     { name: "title", weight: 0.9 },
@@ -128,6 +134,7 @@ function MentionComposerExample({
   const [draft, setDraft] = useState(() => textDraft(initialDraft))
   const [sent, setSent] = useState("")
   const attempts = useRef(0)
+
   return (
     <div className={mentionStyles.stage}>
       <div className={mentionStyles.workspace}>
@@ -148,14 +155,17 @@ function MentionComposerExample({
           searchMentions={async (query, signal) => {
             signal.throwIfAborted()
             attempts.current += 1
+
             if (state === "loading") {
               await new Promise<void>((_resolve, reject) =>
                 signal.addEventListener("abort", () => reject(signal.reason), { once: true })
               )
             }
+
             if (state === "failed" && attempts.current === 1) {
               throw new Error("Simulated name search failure")
             }
+
             return mentionIndex.search(query).map(({ item }) => ({
               resultId: "23974c17-3898-4b92-96f7-1c600704e12e",
               recordId: item.id,
@@ -176,6 +186,7 @@ function ComposerExample({
   const [selected, setSelected] = useState(withReferences ? references.slice(0, 2) : [])
   const [open, setOpen] = useState(false)
   const composer = useRef<ComposerHandle>(null)
+
   return (
     <>
       <ChatComposer
@@ -215,9 +226,11 @@ function ComposerExample({
     </>
   )
 }
+
 export const Composer: Story = { render: () => <ComposerExample /> }
 export const ComposerWithReferences: Story = { render: () => <ComposerExample withReferences /> }
 export const ComposerRunning: Story = { render: () => <ComposerExample running /> }
+
 export const MentionAutocomplete: Story = {
   parameters: {
     layout: "fullscreen",
@@ -230,10 +243,12 @@ export const MentionAutocomplete: Story = {
   },
   render: () => <MentionComposerExample initialDraft="Compare proposals from @house" />
 }
+
 export const MentionPeople: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="What has @Ocasio" />
 }
+
 export const MentionFirstName: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="What has @Alexandria" />,
@@ -243,6 +258,7 @@ export const MentionFirstName: Story = {
     ).toBeVisible()
   }
 }
+
 export const MentionFuzzySearch: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="What has @Ocassio" />,
@@ -252,10 +268,12 @@ export const MentionFuzzySearch: Story = {
     ).toBeVisible()
   }
 }
+
 export const MentionCommittees: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="Find hearings from @education" />
 }
+
 export const MentionNoResults: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="Find @zzzz" />,
@@ -265,6 +283,7 @@ export const MentionNoResults: Story = {
     ).toBeVisible()
   }
 }
+
 export const MentionLoading: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="Ask @Ocasio" state="loading" />,
@@ -274,6 +293,7 @@ export const MentionLoading: Story = {
     ).toBeVisible()
   }
 }
+
 export const MentionSearchFailed: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample initialDraft="Ask @Ocasio" state="failed" />,
@@ -283,6 +303,7 @@ export const MentionSearchFailed: Story = {
     )
   }
 }
+
 export const MentionSelected: Story = {
   ...MentionAutocomplete,
   play: async ({ canvasElement, userEvent }) => {
@@ -299,6 +320,7 @@ export const MentionSelected: Story = {
     await expect(canvas.queryByRole("listbox")).not.toBeInTheDocument()
   }
 }
+
 export const MentionKeyboard: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample />,
@@ -318,6 +340,7 @@ export const MentionKeyboard: Story = {
     await expect(input.querySelector('[data-type="mention"]')).toHaveAttribute("data-label", "Rep. Ana Ortega")
   }
 }
+
 export const MentionDismissed: Story = {
   ...MentionAutocomplete,
   render: () => <MentionComposerExample />,
@@ -330,6 +353,7 @@ export const MentionDismissed: Story = {
     await expect(canvas.queryByRole("listbox")).not.toBeInTheDocument()
   }
 }
+
 export const Suggestions: Story = {
   parameters: { layout: "fullscreen" },
   render: () => <HomepageLanding suggestions={suggestions} isAvailable />,
@@ -341,14 +365,17 @@ export const Suggestions: Story = {
     await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveFocus()
   }
 }
+
 export const SuggestionsLoading: Story = {
   parameters: { layout: "fullscreen" },
   render: () => <HomepageLanding suggestions={loading} isAvailable />
 }
+
 export const SuggestionsUnavailable: Story = {
   parameters: { layout: "fullscreen" },
   render: () => <HomepageLanding suggestions={unavailable} isAvailable />
 }
+
 export const ReferenceLibrary: Story = {
   render: () => (
     <DrawerExample label="Add references">
@@ -367,6 +394,7 @@ export const ReferenceLibrary: Story = {
     </DrawerExample>
   )
 }
+
 function referenceResponse(state: "empty" | "failed" | "loading") {
   return () => {
     network.use(
@@ -374,21 +402,25 @@ function referenceResponse(state: "empty" | "failed" | "loading") {
         if (state === "loading") {
           await delay("infinite")
         }
+
         return HttpResponse.json(
           state === "empty" ? { references: [] } : { error: "Simulated reference search failure" },
           { status: state === "failed" ? 503 : 200 }
         )
       })
     )
+
     return () => network.resetHandlers()
   }
 }
+
 const search: NonNullable<Story["play"]> = async ({ canvasElement, userEvent }) => {
   await userEvent.type(
     within(canvasElement.ownerDocument.body).getByRole("textbox", { name: "Search references" }),
     "housing"
   )
 }
+
 export const ReferenceSearchEmpty: Story = {
   render: ReferenceLibrary.render,
   beforeEach: referenceResponse("empty"),
@@ -399,6 +431,7 @@ export const ReferenceSearchEmpty: Story = {
     ).toBeVisible()
   }
 }
+
 export const ReferenceSearchFailed: Story = {
   render: ReferenceLibrary.render,
   beforeEach: referenceResponse("failed"),
@@ -409,6 +442,7 @@ export const ReferenceSearchFailed: Story = {
     ).toBeVisible()
   }
 }
+
 export const ReferenceSearchLoading: Story = {
   render: ReferenceLibrary.render,
   beforeEach: referenceResponse("loading"),

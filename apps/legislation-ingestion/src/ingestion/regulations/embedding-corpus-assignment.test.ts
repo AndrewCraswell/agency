@@ -11,6 +11,7 @@ const cohorts = [
   ["notices_scope_and_deadlines", 4],
   ["no_answer_in_selected_corpus", 3]
 ] as const
+
 function fixture() {
   const queries = ["development", "held-out"].flatMap((split) =>
     cohorts.flatMap(([cohort, count]) =>
@@ -18,14 +19,16 @@ function fixture() {
         id: `${split}:${cohort}:${index}`,
         input: `${split} question ${cohort} ${index}`,
         relevantIds: cohort === "no_answer_in_selected_corpus" ? [] : [split],
-        ...(cohort === "no_answer_in_selected_corpus" ? { answerability: "no_answer" } : {})
+        ...(cohort === "no_answer_in_selected_corpus" && { answerability: "no_answer" })
       }))
     )
   )
+
   const manifest = {
     records: ["development", "held-out"].map((id) => ({ id, versionId: `${id}-version`, input: `${id} passage` })),
     queries
   }
+
   const assignment = {
     protocolHash: "8bf27836fb7ba2a891ab65ea8d1fe275a5f284f88aa29b8bea2a6546e3797d9e",
     manifestHash: digest(JSON.stringify(manifest)),
@@ -49,8 +52,10 @@ function fixture() {
       )
     )
   }
+
   return { manifest, assignment }
 }
+
 describe("regulatory corpus split assignments", () => {
   it("binds all sixty declared allocations without claiming source or model qualification", () => {
     const { manifest, assignment } = fixture()
@@ -88,10 +93,12 @@ describe("regulatory corpus split assignments", () => {
         records: assignment.records.map((r) => ({ ...r, nearDuplicateGroup: "shared" }))
       })
     ).toThrow("split_leakage")
+
     const changed = {
       ...manifest,
       queries: manifest.queries.map((q) => ({ ...q, relevantIds: q.relevantIds.length ? ["development"] : [] }))
     }
+
     expect(() =>
       validateRegulatoryCorpusAssignment(changed, { ...assignment, manifestHash: digest(JSON.stringify(changed)) })
     ).toThrow("answer_split_mismatch")

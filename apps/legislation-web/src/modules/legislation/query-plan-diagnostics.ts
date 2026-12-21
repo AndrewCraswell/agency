@@ -6,6 +6,7 @@ import { buildLexicalSupportingMaterialCandidateQuery } from "./query-service"
 
 const diagnosticQueryNameSchema = z.enum(["supporting_material.search.lexical", "bill.search.lexical"])
 const diagnosticFixtureNameSchema = z.enum(["student-data", "career-technical-california", "school-vouchers-federal"])
+
 const diagnosticInputSchema = z
   .object({
     fixture: diagnosticFixtureNameSchema,
@@ -16,6 +17,7 @@ const diagnosticInputSchema = z
     (input) => (input.query === "bill.search.lexical") === (input.fixture !== "student-data"),
     "Fixture does not belong to the selected query"
   )
+
 const planEnvelopeSchema = z
   .array(
     z
@@ -28,6 +30,7 @@ const planEnvelopeSchema = z
       .passthrough()
   )
   .length(1)
+
 const planNodeSchema = z
   .object({
     "Actual Loops": z.number().finite().nonnegative().optional(),
@@ -162,6 +165,7 @@ const definitions: Record<
           0
         )
       }
+
       return buildLexicalBillSearchQuery(
         {
           query: "work-based learning",
@@ -207,6 +211,7 @@ export async function runQueryPlanDiagnostic(
   assertReadOnlyStatement(statement.sql)
 
   let hasTransaction = false
+
   try {
     await client.query("begin read only")
     hasTransaction = true
@@ -214,11 +219,14 @@ export async function runQueryPlanDiagnostic(
       String(input.timeoutMs),
       "1000"
     ])
+
     const explained = await client.query(`explain (analyze, buffers, wal, settings, format json) ${statement.sql}`, [
       ...statement.params
     ])
+
     const result = await client.query(statement.sql, [...statement.params])
     const plan = parsePlan(explained.rows)
+
     const report: QueryPlanDiagnosticReport = {
       query: {
         database: definition.database,
@@ -241,9 +249,11 @@ export async function runQueryPlanDiagnostic(
       },
       plan
     }
+
     if (Buffer.byteLength(JSON.stringify(report), "utf8") > MAX_REPORT_BYTES) {
       throw new Error("Sanitized query plan report exceeded the output limit")
     }
+
     return report
   } finally {
     if (hasTransaction) {
@@ -254,9 +264,11 @@ export async function runQueryPlanDiagnostic(
 
 function assertReadOnlyStatement(statement: string): void {
   const normalized = statement.trim().toLowerCase()
+
   if (!normalized.startsWith("select") && !normalized.startsWith("with")) {
     throw new Error("Registered diagnostic statement must be a SELECT or WITH query")
   }
+
   if (/\b(?:alter|call|copy|create|delete|do|drop|grant|insert|merge|revoke|truncate|update)\b/u.test(normalized)) {
     throw new Error("Registered diagnostic statement contains a prohibited operation")
   }
@@ -264,21 +276,26 @@ function assertReadOnlyStatement(statement: string): void {
 
 function orderedResultDigest(rows: readonly Record<string, unknown>[]): string {
   const hash = createHash("sha256")
+
   for (const row of rows) {
     hash.update(JSON.stringify(row))
     hash.update("\n")
   }
+
   return `sha256:${hash.digest("hex")}`
 }
 
 function parsePlan(rows: readonly Record<string, unknown>[]): QueryPlanDiagnosticReport["plan"] {
   const envelope = planEnvelopeSchema.parse(rows[0]?.["QUERY PLAN"])
   const root = envelope[0]
+
   if (root === undefined) {
     throw new Error("PostgreSQL did not return an execution plan")
   }
+
   const nodes: QueryPlanNodeSummary[] = []
   collectPlanNodes(root.Plan, "0", undefined, 0, nodes)
+
   return {
     executionTimeMs: root["Execution Time"],
     nodes,
@@ -297,6 +314,7 @@ function collectPlanNodes(
   if (depth > MAX_PLAN_DEPTH || output.length >= MAX_PLAN_NODES) {
     throw new Error("PostgreSQL execution plan exceeded the structural limit")
   }
+
   const node = planNodeSchema.parse(input)
   output.push({
     actualLoops: node["Actual Loops"],
@@ -332,6 +350,7 @@ function collectPlanNodes(
     walFullPageImages: node["WAL FPI"],
     walRecords: node["WAL Records"]
   })
+
   for (const [index, child] of (node.Plans ?? []).entries()) {
     collectPlanNodes(child, `${path}.${index}`, path, depth + 1, output)
   }
@@ -351,5 +370,6 @@ function safePlanSettings(input: Readonly<Record<string, unknown>> | undefined) 
       work_mem: z.union([z.string(), z.number(), z.boolean()]).optional()
     })
     .parse(input ?? {})
+
   return Object.fromEntries(Object.entries(allowed).filter((entry) => entry[1] !== undefined))
 }

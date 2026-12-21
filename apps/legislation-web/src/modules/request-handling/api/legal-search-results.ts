@@ -5,6 +5,7 @@ import type pg from "pg"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const candidateSchema = z.strictObject({
   id: hash,
   scopeKind: z.enum(["edition", "publication"]),
@@ -13,10 +14,12 @@ const candidateSchema = z.strictObject({
   versionId: z.uuid(),
   score: z.number().nonnegative()
 })
+
 const candidatesSchema = z
   .array(candidateSchema)
   .max(1000)
   .refine((rows) => new Set(rows.map((row) => row.versionId)).size === rows.length)
+
 const cursorSchema = z.strictObject({ id: z.uuid(), offset: z.int().min(1).max(999), hash })
 const stale = () => new LegislationError("conflict", "Search continuation expired or no longer matches the request")
 
@@ -37,33 +40,42 @@ async function readFrozenLegalSearchResultPage(client: pg.PoolClient, input: Fro
   let candidates: z.infer<typeof candidatesSchema>
   let windowTruncated: boolean
   let candidateHash: string
+
   if (input.cursor !== undefined) {
     let cursor: z.infer<typeof cursorSchema>
+
     try {
       cursor = cursorSchema.parse(JSON.parse(Buffer.from(input.cursor, "base64url").toString("utf8")))
     } catch {
       throw new LegislationError("invalid_request", "Invalid search continuation")
     }
+
     if (cursor.offset % input.limit !== 0) {
       throw stale()
     }
+
     const rows = await client.query(
       `SELECT candidates,candidate_hash,window_truncated FROM legislation.legal_search_results
       WHERE id=$1 AND request_hash=$2 AND generation=$3 AND expires_at>clock_timestamp() FOR SHARE`,
       [cursor.id, input.requestHash, input.generation]
     )
+
     if (rows.rows.length !== 1) {
       throw stale()
     }
+
     const parsed = z
       .object({ candidates: candidatesSchema, candidate_hash: hash, window_truncated: z.boolean() })
       .safeParse(rows.rows[0])
+
     if (!parsed.success) {
       throw stale()
     }
+
     const stored = parsed.data
     candidates = stored.candidates
     candidateHash = digest(JSON.stringify(candidates))
+
     if (
       candidateHash !== stored.candidate_hash ||
       candidateHash !== cursor.hash ||
@@ -71,6 +83,7 @@ async function readFrozenLegalSearchResultPage(client: pg.PoolClient, input: Fro
     ) {
       throw stale()
     }
+
     windowTruncated = stored.window_truncated
     snapshotId = cursor.id
     offset = cursor.offset
@@ -79,9 +92,11 @@ async function readFrozenLegalSearchResultPage(client: pg.PoolClient, input: Fro
       .array(candidateSchema)
       .max(1001)
       .parse(await input.rank())
+
     windowTruncated = ranked.length > 1000
     candidates = candidatesSchema.parse(ranked.slice(0, 1000))
     candidateHash = digest(JSON.stringify(candidates))
+
     if (candidates.length > input.limit) {
       // Bounded cleanup skips active readers; source text and embeddings never enter this cache.
       await client.query(`DELETE FROM legislation.legal_search_results WHERE id IN (
@@ -95,7 +110,9 @@ async function readFrozenLegalSearchResultPage(client: pg.PoolClient, input: Fro
       )
     }
   }
+
   const selected = candidates.slice(offset, offset + input.limit)
+
   if (
     selected.some(
       (candidate) =>
@@ -105,11 +122,14 @@ async function readFrozenLegalSearchResultPage(client: pg.PoolClient, input: Fro
   ) {
     throw stale()
   }
+
   const nextOffset = offset + selected.length
+
   const nextCursor =
     snapshotId !== undefined && nextOffset < candidates.length
       ? Buffer.from(JSON.stringify({ id: snapshotId, offset: nextOffset, hash: candidateHash })).toString("base64url")
       : null
+
   return { candidates: selected, nextCursor, candidateSetTruncated: windowTruncated }
 }
 
@@ -130,7 +150,7 @@ export async function readLegalSearchResultPage(
     limit: input.limit,
     scopeKind: "edition",
     scopeIds: input.editionIds,
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(input.cursor !== undefined && { cursor: input.cursor }),
     rank: async () =>
       (
         await client.query(
@@ -169,7 +189,7 @@ export async function readLegalPublicationSearchResultPage(
     generation: input.generation,
     limit: input.limit,
     scopeKind: "publication",
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(input.cursor !== undefined && { cursor: input.cursor }),
     rank: async () =>
       (
         await client.query(

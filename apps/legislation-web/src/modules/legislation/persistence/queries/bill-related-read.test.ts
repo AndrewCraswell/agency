@@ -101,6 +101,7 @@ describe("bill related explicit query paging", () => {
       similarityScore: null,
       version: 1
     }
+
     const query = buildBillRelatedExplicitQuery(database, {
       billId: scope.billId,
       classifications: [],
@@ -126,6 +127,7 @@ describe("bill related explicit query paging", () => {
       similarityScore: null,
       version: 1
     }
+
     const generated = buildBillRelatedExplicitQuery(database, {
       billId: scope.billId,
       classifications: [],

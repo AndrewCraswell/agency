@@ -14,11 +14,13 @@ type ConversationExportProps = Readonly<{
 export function ConversationExport({ json }: ConversationExportProps) {
   const clipboard = useClipboard({ timeout: 1800 })
   let copyStatus = ""
+
   if (clipboard.error) {
     copyStatus = "Couldn't copy. Select the JSON and copy it manually."
   } else if (clipboard.copied) {
     copyStatus = "Copied"
   }
+
   return (
     <article aria-label="Rostra export" tabIndex={-1} className={styles.answerTurn}>
       <div className={styles.answerHead}>

@@ -19,8 +19,10 @@ function fixture() {
     end: "2025-01-13",
     daysPerWindow: 1
   })
+
   const window = plan.windows[0]!
   const database = drizzle("postgresql://unused:unused@localhost/unused", { schema })
+
   const input = {
     store: { exists: async () => false, read: async () => new Uint8Array(), put: async () => true },
     planPath: "plan.json",
@@ -30,6 +32,7 @@ function fixture() {
     queueName: "scrapers",
     runId: "test-run"
   }
+
   const dependencies = {
     readPlan: vi.fn(async () => plan),
     readReceipt: vi.fn<() => Promise<Record<string, unknown> | undefined>>(async () => undefined),
@@ -44,10 +47,11 @@ function fixture() {
       planId: plan.id,
       windowId: window.id
     })),
-    promote: vi.fn(async () => {}),
-    promoteEmpty: vi.fn(async () => {}),
+    promote: vi.fn<() => Promise<void>>(async () => undefined),
+    promoteEmpty: vi.fn<() => Promise<void>>(async () => undefined),
     now: () => new Date()
   }
+
   return { database, input, dependencies, plan }
 }
 
@@ -72,7 +76,7 @@ describe("meeting window coordination", () => {
     expect(reconcile).toHaveBeenCalledWith(database, [], { refreshReadiness: true })
     expect(dependencies.dispatch).not.toHaveBeenCalled()
     dependencies.readReceipt.mockResolvedValue(undefined)
-    await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow()
+    await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow(Error)
     expect(reconcile).toHaveBeenCalledTimes(1)
   })
   it("rejects mismatched receipt counts and unknown windows before relationship writes", async () => {
@@ -116,7 +120,7 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
-    await expect(inspectEventWindowCycle(database, input, dependencies)).rejects.toThrow()
+    await expect(inspectEventWindowCycle(database, input, dependencies)).rejects.toThrow(Error)
   })
   it("advances from committed receipts and resumes a finished cycle without executing again", async () => {
     const { database, input, plan } = fixture()

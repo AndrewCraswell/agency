@@ -19,6 +19,7 @@ export function ComparisonCard({ defaultOpen = false, ...presentation }: Compari
   const headingId = useId()
   const { state } = presentation
   const isViewerOpen = isOpen && state.status === "ready"
+
   return (
     <section className={styles.root} aria-labelledby={headingId} aria-busy={state.status === "loading"}>
       <Collapsible open={isViewerOpen} onOpenChange={setIsOpen}>

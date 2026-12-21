@@ -53,6 +53,7 @@ describe("post-OCR document-section embeddings", () => {
           if (options.afterId === "") {
             return { complete: false, cursor: "section-64", embedded: 64, scanned: 64, skipped: 0 }
           }
+
           return await embed(options)
         }
       })

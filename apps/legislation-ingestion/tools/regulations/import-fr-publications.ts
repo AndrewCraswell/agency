@@ -28,11 +28,14 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(path(values.manifest), "utf8")))
 const date = z.iso.date().parse(values.date)
 const unit = manifest.units.find((unit) => unit.sourceId === "govinfo-fr" && unit.issueDate === date)
+
 invariant(unit, "fr_issue_missing_from_manifest")
+
 if (!values.apply) {
   process.stdout.write(
     JSON.stringify({
@@ -50,6 +53,7 @@ if (!values.apply) {
     "local_disposable_database_required"
   )
   const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
+
   const validation = z
     .object({
       metadataManifestId: z.string(),
@@ -59,6 +63,7 @@ if (!values.apply) {
       results: z.array(z.object({ status: z.literal("parsed"), receipt: z.unknown(), inspection: z.unknown() }))
     })
     .parse(JSON.parse(await readFile(path(values.validation), "utf8")))
+
   invariant(validation.metadataManifestId === metadata.id && validation.date === date, "fr_validation_scope_mismatch")
   invariant(
     validation.validatorCodeHash ===
@@ -66,12 +71,14 @@ if (!values.apply) {
     "fr_pdf_validator_changed"
   )
   const renditions = []
+
   for (const result of validation.results) {
     const parsed = frRenditionSchema.parse({
       receipt: result.receipt,
       inspection: result.inspection,
       storageLocator: "pending"
     })
+
     const storageLocator = join(path(values.pdfs), "blobs", `${parsed.receipt.sha256}.pdf`)
     const bytes = await readFile(storageLocator)
     invariant(
@@ -80,14 +87,19 @@ if (!values.apply) {
     )
     renditions.push({ ...parsed, storageLocator })
   }
+
   const receipt = receiptSchema.parse(
     JSON.parse(await readFile(join(path(values.raw), "units", `${unit.key}.json`), "utf8"))
   )
+
   const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))
+
   const generation = digest(
     JSON.stringify([regulatoryParserContract, parserCodeHash, unit.key, receipt.sha256, parserLimits])
   )
+
   const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10_000 })
+
   try {
     await migrate(drizzle(pool), {
       migrationsFolder: fileURLToPath(
@@ -99,6 +111,7 @@ if (!values.apply) {
     await pool.query(
       "INSERT INTO legislation.jurisdictions(id,name,classification,country_code) VALUES('jurisdiction:us','United States','country','US') ON CONFLICT DO NOTHING"
     )
+
     const staged = await importNormalizedRegulatoryUnit(pool, {
       manifest,
       receipt,
@@ -106,7 +119,9 @@ if (!values.apply) {
       directory: join(path(values.normalized), generation),
       artifactLocator: join(path(values.raw), "blobs", `${receipt.sha256}.xml`)
     })
+
     const lease = await claimRegulatoryLease(pool, staged.generationId)
+
     try {
       const result = await publishFrIssue(pool, lease, { metadata, renditions })
       await writeFile(

@@ -7,20 +7,24 @@ import { afterEach, describe, expect, it } from "vitest"
 import { stageReviewedFrPdfRegions, validateReviewedFrRegionText } from "./fr-pdf-regions.js"
 
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
 describe("reviewed Federal Register shared-page boundaries", () => {
   it("isolates the three real source documents, atomically reuses evidence and rejects altered regions", async () => {
     const output = await mkdtemp(join(tmpdir(), "fr-pdf-regions-"))
     directories.push(output)
     const path = fileURLToPath(new URL("./fixtures/fr-2000-01-18.pdf", import.meta.url))
+
     const results = await Promise.all([
       stageReviewedFrPdfRegions(path, output),
       stageReviewedFrPdfRegions(path, output)
     ])
+
     expect(results.map((row) => row.reused).sort()).toEqual([false, true])
     const result = results[0]
     invariant(result, "region_fixture_missing")
@@ -41,6 +45,7 @@ describe("reviewed Federal Register shared-page boundaries", () => {
       "4cb69056e53c54e2cd9371482d6500d2d5a9a45789daf0c3ec7a46e3fc6b094b",
       "03088a3b5a2b99d8476d2bb55e67ff7c926bb25026f752f39cd0d8afca454ca5"
     ])
+
     for (const row of documents) {
       expect(row.publicationReady).toBe(false)
       expect(() =>
@@ -53,6 +58,7 @@ describe("reviewed Federal Register shared-page boundaries", () => {
         validateReviewedFrRegionText(row.nativeIdentity, row.text.replace(/\[FR Doc\.[^\]]+\]/i, ""))
       ).toThrow("footer_mismatch")
     }
+
     expect((await stageReviewedFrPdfRegions(path, output)).reused).toBe(true)
     const tampered = result.artifact
     const firstRegion = tampered.result.documents[0]?.regions[0]

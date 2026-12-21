@@ -15,8 +15,10 @@ import { createLegalTextApiHandler } from "./legal-text-routes"
 import { executeNextHttpApiHandler } from "./next/node-handler"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Regulatory integration checks require the dedicated local regulations_destructive_test database")
   }
@@ -68,6 +70,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
       VALUES($1,$2,'reader',$3,'jurisdiction:us','reader-rights',$4,$4,$5,'{}','{}',1,'published')`,
       [id, manifest, source, artifact, regulatoryParserContract]
     )
+
     return id
   }
 
@@ -77,12 +80,14 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
 
   async function provision(body: string) {
     const generationId = await generation("ecfr")
+
     const code = z.uuid().parse(
       (
         await pool.query(`INSERT INTO legislation.legal_codes(jurisdiction_id,code_key,name,kind)
       VALUES('jurisdiction:us','reader','Reader','regulation') RETURNING id`)
       ).rows[0].id
     )
+
     const editionId = z.uuid().parse(
       (
         await pool.query(
@@ -93,6 +98,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
         )
       ).rows[0].id
     )
+
     const provisionId = z.uuid().parse(
       (
         await pool.query(
@@ -102,6 +108,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
         )
       ).rows[0].id
     )
+
     const id = z.uuid().parse(
       (
         await pool.query(
@@ -112,12 +119,14 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
         )
       ).rows[0].id
     )
+
     await pool.query(
       `INSERT INTO legislation.legal_edition_provisions
       (edition_id,code_id,provision_id,version_id,ordinal,source_locator,source_attributes,native_id)
       VALUES($1,$2,$3,$4,0,'/reader','{}','reader')`,
       [editionId, code, provisionId, id]
     )
+
     return { id, body, editionId }
   }
 
@@ -129,8 +138,10 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
       VALUES($1,$2,'{}',$2,'{}')`,
       [generationId, manifest]
     )
+
     for (const number of [1, 2]) {
       const body = `Publication ${number}`
+
       const document = z.uuid().parse(
         (
           await pool.query(
@@ -140,6 +151,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
           )
         ).rows[0].id
       )
+
       const version = z.uuid().parse(
         (
           await pool.query(
@@ -150,6 +162,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
           )
         ).rows[0].id
       )
+
       await pool.query(
         `INSERT INTO legislation.regulatory_document_observations
         (generation_id,document_id,version_id,source_id,jurisdiction_id,rights_profile_id,publication_date,metadata,source_locator,pdf_receipt,pdf_inspection)
@@ -157,6 +170,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
         [generationId, document, version]
       )
     }
+
     return z
       .array(z.object({ id: z.uuid(), version_id: z.uuid(), body: z.string() }))
       .parse(
@@ -173,11 +187,13 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
     const reader = createLegalTextReader(pool, ["org-reader", "org-other"])
     let identity = { userId: "user-reader", organizationId: "org-reader" }
     const handler = createLegalTextApiHandler(reader)
+
     const api = new LegislationApiClient({
       baseUrl: "https://api.example",
       fetch: async (url, init) =>
         executeNextHttpApiHandler(new Request(url, init), handler, { requestContext: { identity } })
     })
+
     const first = await api.getLegalText(source.id, { editionId: source.editionId, limit: 1 })
     expect(first.data.selectedContext).toMatchObject({
       kind: "provision",
@@ -189,11 +205,13 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
     invariant(first.data.nextCursor, "missing_test_cursor")
     let reconstructed = first.data.blocks.map((block) => block.text).join("")
     let cursor: string | null = first.data.nextCursor
+
     while (cursor) {
       const page = await api.getLegalText(source.id, { editionId: source.editionId, limit: 1, cursor })
       reconstructed += page.data.blocks.map((block) => block.text).join("")
       cursor = page.data.nextCursor
     }
+
     expect(reconstructed).toBe(source.body)
     identity = { ...identity, organizationId: "org-other" }
     await expect(
@@ -216,9 +234,11 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical legal text read
     const second = rows[1]
     const reader = createLegalTextReader(pool, ["org-reader"])
     const context = { correlationId: "fr-reader", identity: { userId: "user-reader", organizationId: "org-reader" } }
+
     const window = await runWithRequestContext(context, () =>
       reader(first.version_id, { sourceObservationId: first.id, limit: 100 })
     )
+
     expect(window.blocks.map((block) => block.text).join("")).toBe(first.body)
     expect(window.selectedContext).toMatchObject({
       kind: "publication",

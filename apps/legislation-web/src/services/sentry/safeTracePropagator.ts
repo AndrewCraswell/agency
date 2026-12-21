@@ -8,9 +8,11 @@ export class SafeTracePropagator extends SentryPropagator {
   override extract(context: Context, carrier: unknown, getter: TextMapGetter): Context {
     const parsed = readTelemetryHeaders((name) => getter.get(carrier, name), this.report)
     const safe = new Map<string, string>()
+
     if (parsed.sentryTrace) {
       safe.set("sentry-trace", parsed.sentryTrace)
     }
+
     return super.extract(context, safe, {
       keys: () => [...safe.keys()],
       get: (_carrier, name) => safe.get(name)
@@ -25,9 +27,11 @@ export class SafeTracePropagator extends SentryPropagator {
       }
     })
     const parsed = readTelemetryHeaders((name) => collected.get(name), this.report, true)
+
     if (parsed.sentryTrace) {
       setter.set(carrier, "sentry-trace", parsed.sentryTrace)
     }
+
     if (parsed.traceparent) {
       setter.set(carrier, "traceparent", parsed.traceparent)
     }

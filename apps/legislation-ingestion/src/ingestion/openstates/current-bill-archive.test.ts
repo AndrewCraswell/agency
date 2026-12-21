@@ -12,6 +12,7 @@ class MemorySourceStore implements SourceStore {
     metadata: Readonly<Record<string, unknown>> = {}
   ): Promise<StoredSource> {
     this.writes.push({ content, metadata, scope })
+
     return {
       bytes: content.byteLength,
       contentHash: `hash-${scope}`,

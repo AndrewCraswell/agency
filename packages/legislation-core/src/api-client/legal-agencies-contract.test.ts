@@ -22,6 +22,7 @@ describe("legal agency directory contract", () => {
       links: { self: "/api/legal/agencies?q=office", next: null },
       meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
     }
+
     expect(validateLegalAgenciesResponse(response, { q: "OFFICE" }).data).toEqual([entry])
   })
 
@@ -31,10 +32,11 @@ describe("legal agency directory contract", () => {
       links: { self: "/api/legal/agencies", next: null },
       meta: { correlationId: "test", limit: 20, nextCursor: null, truncated: false, warnings: [] }
     })
+
     expect(() =>
       validateLegalAgenciesResponse(envelope([{ ...entry, organizationId: "organization:us:opm" }]), {})
-    ).toThrow()
-    expect(() => validateLegalAgenciesResponse(envelope([{ ...entry, aliases: [entry.name] }]), {})).toThrow()
+    ).toThrow(Error)
+    expect(() => validateLegalAgenciesResponse(envelope([{ ...entry, aliases: [entry.name] }]), {})).toThrow(Error)
     expect(() => validateLegalAgenciesResponse(envelope([entry]), { q: "treasury" })).toThrow(
       "legal_agencies_response_mismatch"
     )

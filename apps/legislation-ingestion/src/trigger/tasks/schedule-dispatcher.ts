@@ -37,8 +37,10 @@ async function dispatchSynchronization(
   const identity = parseManagedSynchronizationIdentity(payload.externalId, manifest)
   const identityKey = formatSynchronizationIdentity(identity)
   const occurrenceKey = `${payload.scheduleId}:${payload.timestamp.toISOString()}`
+
   if (identity.provider === "congress") {
     const hour = payload.timestamp.toISOString().slice(0, 13)
+
     const handle = await tasks.trigger<typeof congressWaveCoordinator>(
       "congress-wave-coordinator",
       { currentCongress, kind: "recurring" },
@@ -48,6 +50,7 @@ async function dispatchSynchronization(
         tags: ["provider:congress", "sync:congress-wave"]
       }
     )
+
     return {
       dispatched: true,
       identity: identityKey,
@@ -56,12 +59,15 @@ async function dispatchSynchronization(
       workerRunId: handle.id
     }
   }
+
   const taskIdentifier = synchronizationTaskIdentifierFor(identity)
+
   const workerPayload: SynchronizationWorkerTaskPayload = {
     correlationId: `${identityKey}:${occurrenceKey}`,
     identity: identityKey,
     occurrenceKey
   }
+
   const handle = await tasks.trigger<SynchronizationWorkerTask>(taskIdentifier, workerPayload, {
     concurrencyKey: identityKey,
     idempotencyKey: occurrenceKey,

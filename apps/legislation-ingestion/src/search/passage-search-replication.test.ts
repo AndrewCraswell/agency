@@ -19,18 +19,23 @@ const section = (id: string) => ({
 
 function fixture(pages: unknown[][]) {
   const calls: { side: string; text: string; values: unknown[] | undefined }[] = []
+
   const source: ReplicationConnection = {
     query: vi.fn<ReplicationConnection["query"]>(async (text, values) => {
       calls.push({ side: "source", text, values })
+
       return { rows: text.startsWith("select s.id") ? (pages.shift() ?? []) : [] }
     })
   }
+
   const target: ReplicationConnection = {
     query: vi.fn<ReplicationConnection["query"]>(async (text, values) => {
       calls.push({ side: "target", text, values })
+
       return { rows: [] }
     })
   }
+
   return { source, target, calls }
 }
 
@@ -40,12 +45,15 @@ describe("passage document replication", () => {
     const original = source.query
     source.query = async (text, values) =>
       text.includes("pg_export_snapshot") ? { rows: [{ snapshot: "00000003-0000001A-1" }] } : original(text, values)
+
     const reader: ReplicationConnection = {
       query: async (text, values) => {
         calls.push({ side: "reader", text, values })
+
         return { rows: text.startsWith("select s.id") ? [{ ...section("b"), document_id: "other" }] : [] }
       }
     }
+
     await expect(
       replicatePassageDocuments(source, target, ["document", "other"], { readers: [reader] })
     ).resolves.toEqual({ sections: 1 })
@@ -73,22 +81,29 @@ describe("passage document replication", () => {
       if (text.includes("pg_export_snapshot")) {
         return { rows: [{ snapshot: "00000003-0000001A-1" }] }
       }
+
       if (text.startsWith("select s.id")) {
         throw new Error("source failed")
       }
+
       return original(text, values)
     }
+
     const reader: ReplicationConnection = {
       query: async (text, values) => {
         calls.push({ side: "reader", text, values })
+
         if (text.startsWith("select s.id")) {
           await new Promise((resolve) => setTimeout(resolve, 10))
           hasPrematureRollback = calls.some((call) => call.side === "target" && call.text === "rollback")
+
           return { rows: [{ ...section("b"), document_id: "other" }] }
         }
+
         return { rows: [] }
       }
     }
+
     await expect(
       replicatePassageDocuments(source, target, ["document", "other"], { readers: [reader] })
     ).rejects.toThrow("source failed")
@@ -154,8 +169,10 @@ describe("passage document replication", () => {
       if (text.startsWith(side === "source" ? "select s.id" : "insert into")) {
         throw new Error("connection lost")
       }
+
       return original(text, values)
     }
+
     await expect(replicatePassageDocument(source, target, "document")).rejects.toThrow("connection lost")
     expect(calls.filter((call) => call.text === "rollback").map((call) => call.side)).toEqual(["source", "target"])
     expect(calls.some((call) => call.text === "commit")).toBe(false)
@@ -167,11 +184,14 @@ describe("passage document replication", () => {
     const original = target.query
     target.query = async (text, values) => {
       const response = await original(text, values)
+
       if (text.startsWith("insert into")) {
         clock = 1001
       }
+
       return response
     }
+
     await expect(
       replicatePassageDocument(source, target, "document", { batchSize: 1, budgetMs: 1000, now: () => clock })
     ).rejects.toThrow("time budget")
@@ -194,8 +214,10 @@ describe("passage document replication", () => {
       if (text === "rollback") {
         throw new Error("source disconnected")
       }
+
       return original(text, values)
     }
+
     await expect(replicatePassageDocument(source, target, "document")).rejects.toThrow("source disconnected")
     expect(calls.at(-1)).toMatchObject({ side: "target", text: "rollback" })
   })
@@ -207,8 +229,10 @@ describe("passage document replication", () => {
       if (text === "commit") {
         throw new Error("commit response lost")
       }
+
       return original(text, values)
     }
+
     await expect(replicatePassageDocument(source, target, "document")).rejects.toThrow("commit response lost")
     expect(calls.at(-1)).toMatchObject({ side: "target", text: "rollback" })
   })

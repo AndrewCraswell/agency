@@ -8,10 +8,12 @@ import invariant from "tiny-invariant"
 import { z } from "zod"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 const routeSchema = z.discriminatedUnion("model", [
   z.strictObject({ model: z.literal("openai/text-embedding-3-small"), dimensions: z.literal(1536) }),
   z.strictObject({ model: z.literal("voyageai/voyage-4"), dimensions: z.literal(1024) })
 ])
+
 const generationRequestSchema = z.strictObject({
   passageGenerationId: hash,
   model: z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"]),
@@ -19,11 +21,13 @@ const generationRequestSchema = z.strictObject({
   manifestHash: hash,
   expectedCount: z.int().positive()
 })
+
 const vectorItemSchema = z.strictObject({
   passageId: hash,
   inputHash: hash,
   embedding: z.array(z.number()).min(1)
 })
+
 const batchRequestSchema = z.strictObject({
   generationId: hash,
   model: z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"]),
@@ -43,6 +47,7 @@ const routes = {
 
 async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => Promise<T>) {
   const client = await pool.connect()
+
   try {
     invariant(
       isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
@@ -53,6 +58,7 @@ async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => 
     await client.query("SET LOCAL statement_timeout='60s'")
     const result = await action(client)
     await client.query("COMMIT")
+
     return result
   } catch (error) {
     await client.query("ROLLBACK")
@@ -75,6 +81,7 @@ async function requireActiveSearchMembership(client: pg.PoolClient, generationId
     ) LIMIT 1 FOR SHARE OF m`,
     [generationId]
   )
+
   invariant(result.rowCount === 1, "legal_embedding_search_membership_unavailable")
 }
 
@@ -83,6 +90,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
   const request = generationRequestSchema.parse(input)
   const selected = route(request.model)
   const tokenizer = await embeddingTokenizer(request.model)
+
   const id = digest(
     JSON.stringify([
       "legal-embedding-generation",
@@ -94,9 +102,11 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
       request.expectedCount
     ])
   )
+
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [id])
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [request.passageGenerationId])
   await requireActiveSearchMembership(client, request.passageGenerationId)
+
   const source = (
     await client.query<{ passage_count: number; eligibility: string; tokenizer_id: string; actual_count: number }>(
       `SELECT (g.metadata->>'passage_count')::integer AS passage_count,
@@ -108,6 +118,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
       [request.passageGenerationId]
     )
   ).rows[0]
+
   invariant(source, "legal_embedding_passage_generation_missing")
   invariant(source.eligibility === "eligible", "legal_embedding_passage_generation_ineligible")
   invariant(source.tokenizer_id === tokenizer.id, "legal_embedding_tokenizer_mismatch")
@@ -115,6 +126,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
     source.passage_count === request.expectedCount && source.actual_count === request.expectedCount,
     "legal_embedding_passage_inventory_mismatch"
   )
+
   const inserted = await client.query(
     `INSERT INTO legislation.legal_embedding_generations
       (id,passage_generation_id,model,dimensions,input_contract,manifest_hash,expected_count)
@@ -129,6 +141,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
       request.expectedCount
     ]
   )
+
   const stored = (
     await client.query(
       `SELECT passage_generation_id,model,dimensions,input_contract,manifest_hash,expected_count,state
@@ -136,6 +149,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
       [id]
     )
   ).rows[0]
+
   invariant(
     stored?.passage_generation_id === request.passageGenerationId &&
       stored.model === request.model &&
@@ -145,6 +159,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
       stored.expected_count === request.expectedCount,
     "legal_embedding_generation_replay_conflict"
   )
+
   return {
     generationId: id,
     model: request.model,
@@ -169,6 +184,7 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
     "legal_embedding_duplicate_passage"
   )
   const selected = route(request.model)
+
   const rows = request.items.map((item) => {
     invariant(
       item.embedding.length === selected.dimensions && item.embedding.every(Number.isFinite),
@@ -176,8 +192,10 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
     )
     const norm = Math.hypot(...item.embedding)
     invariant(Number.isFinite(norm) && norm > 0, "legal_embedding_invalid_vector")
+
     return { ...item, vectorHash: digest(JSON.stringify(item.embedding)) }
   })
+
   return transaction(pool, async (client) => {
     const generation = (
       await client.query<{ passage_generation_id: string; model: string; dimensions: number; state: string }>(
@@ -186,9 +204,11 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
         [request.generationId]
       )
     ).rows[0]
+
     invariant(generation, "legal_embedding_generation_missing")
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [generation.passage_generation_id])
     await requireActiveSearchMembership(client, generation.passage_generation_id)
+
     const current = (
       await client.query<{ passage_generation_id: string; model: string; dimensions: number; state: string }>(
         `SELECT passage_generation_id,model,dimensions,state FROM legislation.legal_embedding_generations
@@ -196,20 +216,24 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
         [request.generationId]
       )
     ).rows[0]
+
     invariant(isDeepStrictEqual(current, generation), "legal_embedding_generation_changed")
     invariant(
       generation.model === request.model && generation.dimensions === selected.dimensions,
       "legal_embedding_generation_route_mismatch"
     )
     invariant(["pending", "embedded"].includes(generation.state), "legal_embedding_generation_not_writable")
+
     const passages = await client.query<{ id: string; input_hash: string }>(
       `SELECT id,data->>'inputHash' AS input_hash FROM legislation.legal_search_passages
       WHERE generation_id=$1 AND id=ANY($2::text[]) ORDER BY id FOR SHARE`,
       [generation.passage_generation_id, rows.map((row) => row.passageId)]
     )
+
     const expected = rows
       .map((row) => ({ id: row.passageId, input_hash: row.inputHash }))
       .toSorted((left, right) => left.id.localeCompare(right.id))
+
     invariant(isDeepStrictEqual(passages.rows, expected), "legal_embedding_input_mismatch")
 
     const payload = JSON.stringify(
@@ -220,7 +244,9 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
         embedding: JSON.stringify(row.embedding)
       }))
     )
+
     const table = routes[request.model].table
+
     const inserted = await client.query(
       `INSERT INTO ${table}
       (generation_id,passage_generation_id,passage_id,model,dimensions,input_hash,vector_hash,embedding)
@@ -230,12 +256,15 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
       ON CONFLICT(generation_id,passage_id) DO NOTHING`,
       [request.generationId, generation.passage_generation_id, request.model, selected.dimensions, payload]
     )
+
     invariant(generation.state === "pending" || inserted.rowCount === 0, "legal_embedding_completed_generation_changed")
+
     const stored = await client.query<{ passage_id: string; input_hash: string; vector_hash: string }>(
       `SELECT passage_id,input_hash,vector_hash FROM ${table}
       WHERE generation_id=$1 AND passage_id=ANY($2::text[]) ORDER BY passage_id`,
       [request.generationId, rows.map((row) => row.passageId)]
     )
+
     invariant(
       isDeepStrictEqual(
         stored.rows,
@@ -246,6 +275,7 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
       "legal_embedding_batch_replay_conflict"
     )
     const insertedCount = inserted.rowCount ?? 0
+
     return { inserted: insertedCount, reused: rows.length - insertedCount }
   })
 }
@@ -253,6 +283,7 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
 /** Marks a generation complete only after every expected passage has one verified vector. */
 export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: unknown) {
   const generationId = hash.parse(generationIdInput)
+
   return transaction(pool, async (client) => {
     const identity = (
       await client.query<{
@@ -265,9 +296,11 @@ export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generation
         [generationId]
       )
     ).rows[0]
+
     invariant(identity, "legal_embedding_generation_missing")
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [identity.passage_generation_id])
     await requireActiveSearchMembership(client, identity.passage_generation_id)
+
     const generation = (
       await client.query<{
         model: keyof typeof routes
@@ -279,18 +312,24 @@ export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generation
         [generationId]
       )
     ).rows[0]
+
     invariant(isDeepStrictEqual(generation, identity), "legal_embedding_generation_changed")
+
     if (["embedded", "ready"].includes(generation.state)) {
       return { generationId, vectors: generation.expected_count, reused: true }
     }
+
     invariant(generation.state === "pending", "legal_embedding_generation_not_pending")
     const table = routes[generation.model].table
+
     const count = (
       await client.query<{ count: number }>(`SELECT count(*)::integer AS count FROM ${table} WHERE generation_id=$1`, [
         generationId
       ])
     ).rows[0]?.count
+
     invariant(count === generation.expected_count, "legal_embedding_generation_incomplete")
+
     const shards = (
       await client.query<{ complete: number; total: number }>(
         `SELECT count(*)::integer AS total,
@@ -299,13 +338,17 @@ export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generation
         [generationId]
       )
     ).rows[0]
+
     invariant(shards?.total === 16 && shards.complete === 16, "legal_embedding_shards_incomplete")
+
     const updated = await client.query(
       `UPDATE legislation.legal_embedding_generations
       SET state='embedded',completed_at=clock_timestamp() WHERE id=$1 AND state='pending'`,
       [generationId]
     )
+
     invariant(updated.rowCount === 1, "legal_embedding_generation_state_changed")
+
     return { generationId, vectors: count, reused: false }
   })
 }

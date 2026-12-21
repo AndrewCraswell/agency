@@ -8,6 +8,7 @@ const source = {
   sourceUpdatedAt: null,
   sourceUrl: "https://congress.gov/bill/1"
 }
+
 const page = {
   data: [
     {
@@ -63,10 +64,10 @@ describe("canonical search wire output", () => {
   it("rejects missing provenance instead of filling canonical fields", () => {
     const hit = page.data[0]!
     const { sources: _sources, ...record } = hit.record
-    expect(() => normalizeHttpBillSearchPage({ ...page, data: [{ ...hit, record }] })).toThrow()
+    expect(() => normalizeHttpBillSearchPage({ ...page, data: [{ ...hit, record }] })).toThrow(Error)
   })
   it("rejects internal fields and noncanonical page shapes", () => {
-    expect(() => normalizeHttpBillSearchPage({ items: [] })).toThrow()
-    expect(() => normalizeHttpBillSearchPage({ ...page, data: [{ ...page.data[0], embedding: [0.1] }] })).toThrow()
+    expect(() => normalizeHttpBillSearchPage({ items: [] })).toThrow(Error)
+    expect(() => normalizeHttpBillSearchPage({ ...page, data: [{ ...page.data[0], embedding: [0.1] }] })).toThrow(Error)
   })
 })

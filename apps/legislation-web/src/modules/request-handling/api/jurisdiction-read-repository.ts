@@ -23,9 +23,11 @@ export class JurisdictionRepository implements JurisdictionReadRepository {
   async getJurisdiction(jurisdictionId: string): Promise<JurisdictionRead> {
     const id = requiredInputText(jurisdictionId, "jurisdictionId")
     const jurisdiction = await this.#store.findJurisdiction(id)
+
     if (jurisdiction === undefined) {
       throw new LegislationError("not_found", `Jurisdiction ${id} was not found`)
     }
+
     return jurisdiction
   }
 }
@@ -46,8 +48,10 @@ export function createJurisdictionReadRepository(database: LegislationDatabase):
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }

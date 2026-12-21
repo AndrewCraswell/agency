@@ -5,6 +5,7 @@ import { readLegalPublicationSearchResultPage, readLegalSearchResultPage } from 
 
 const editionId = "00000000-0000-4000-8000-000000000001"
 const snapshotId = "00000000-0000-4000-8000-000000000002"
+
 const request = {
   requestHash: "a".repeat(64),
   generation: "b".repeat(64),
@@ -12,6 +13,7 @@ const request = {
   query: "ethics",
   limit: 2
 }
+
 const candidate = (index: number) => ({
   id: digest(String(index)),
   scopeKind: "edition" as const,
@@ -20,13 +22,17 @@ const candidate = (index: number) => ({
   versionId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   score: 1 / (index + 1)
 })
+
 const candidates = [candidate(0), candidate(1), candidate(2)]
 const candidateHash = digest(JSON.stringify(candidates))
 const cursor = Buffer.from(JSON.stringify({ id: snapshotId, offset: 2, hash: candidateHash })).toString("base64url")
+
 afterEach(() => vi.restoreAllMocks())
+
 function fixture() {
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   const query = vi.spyOn(client, "query")
+
   const rows = (values: unknown[] = []) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -35,6 +41,7 @@ function fixture() {
       oid: 0,
       fields: []
     }))
+
   return { client, query, rows }
 }
 
@@ -117,6 +124,7 @@ it("freezes filtered publication identities and resumes without reranking", asyn
   f.rows(publications)
   f.rows()
   f.rows()
+
   const first = await readLegalPublicationSearchResultPage(f.client, {
     requestHash: request.requestHash,
     generation: request.generation,
@@ -127,6 +135,7 @@ it("freezes filtered publication identities and resumes without reranking", asyn
     publishedTo: "2000-01-18",
     limit: 2
   })
+
   expect(first.candidates).toEqual(publications.slice(0, 2))
   expect(first.nextCursor).toBeTruthy()
   expect(f.query.mock.calls[0]?.[0]).toContain("legal_search_scope_projections")

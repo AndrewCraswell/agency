@@ -9,6 +9,7 @@ import { createLegalCoverageApiHandler } from "./legal-coverage-routes"
 
 const codeId = "00000000-0000-4000-8000-000000000001"
 const editionId = "00000000-0000-4000-8000-000000000002"
+
 const available = {
   status: "available" as const,
   isStale: false,
@@ -17,6 +18,7 @@ const available = {
   availableEditions: 1,
   excludedEditions: 0
 }
+
 const coverage = regulatoryCoverageSchema.parse({
   id: editionId,
   jurisdictionId: "jurisdiction:us",
@@ -52,8 +54,10 @@ const coverage = regulatoryCoverageSchema.parse({
     }
   }
 })
+
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: "rostra-api",
@@ -64,10 +68,12 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_JWKS_URL: `${issuer}/jwks`
 })
+
 const authenticate = createWorkosAuthenticator(
   { m2m: { issuer, audience: "rostra-api", jwksUrl: `${issuer}/jwks` } },
   { m2m: async () => pair.publicKey }
 )
+
 async function token(audience = "rostra-api") {
   return new SignJWT({ org_id: "org" })
     .setProtectedHeader({ alg: "RS256" })
@@ -78,9 +84,11 @@ async function token(audience = "rostra-api") {
     .setExpirationTime("5m")
     .sign(pair.privateKey)
 }
+
 const read = vi.fn<(input: unknown) => Promise<{ items: (typeof coverage)[]; truncated: false; warnings: string[] }>>(
   async () => ({ items: [coverage], truncated: false, warnings: [] })
 )
+
 const execute = (request: Request) =>
   executeAuthenticatedApiRequest(request, createLegalCoverageApiHandler(read), {
     getApplication: () => ({ config }),
@@ -89,14 +97,17 @@ const execute = (request: Request) =>
 
 it("rejects wrong audiences, duplicate selectors and invalid coverage filters before reading", async () => {
   read.mockClear()
+
   for (const bearer of [undefined, await token("rostra-mcp")]) {
     const response = await execute(
       new Request("https://api.example/api/legal/coverage", {
         headers: bearer ? { authorization: `Bearer ${bearer}` } : {}
       })
     )
+
     expect(response.status).toBe(401)
   }
+
   for (const query of [
     "limit=101",
     "limit=1&limit=2",
@@ -110,8 +121,10 @@ it("rejects wrong audiences, duplicate selectors and invalid coverage filters be
         headers: { authorization: `Bearer ${await token()}` }
       })
     )
+
     expect(response.status).toBe(400)
   }
+
   expect(read).not.toHaveBeenCalled()
 })
 
@@ -122,9 +135,11 @@ it("delivers independently staged coverage through the typed client", async () =
     fetch: async (url, init) => {
       const response = await execute(new Request(url, init))
       expect(response.headers.get("cache-control")).toBe("private, no-store")
+
       return response
     }
   })
+
   const response = await api.getRegulatoryCoverage({
     jurisdictionId: "jurisdiction:us",
     codeId,
@@ -132,6 +147,7 @@ it("delivers independently staged coverage through the typed client", async () =
     sourceId: "ecfr",
     limit: 10
   })
+
   expect(response.data[0]).toMatchObject({
     id: editionId,
     stages: {
@@ -171,6 +187,7 @@ it("rejects internally inconsistent stage scope returned by an upstream server",
         { headers: { "x-correlation-id": "test" } }
       )
   })
+
   await expect(api.getRegulatoryCoverage({}, { correlationId: "test" })).rejects.toThrow(
     "Invalid regulatory coverage response"
   )

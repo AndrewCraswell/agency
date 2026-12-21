@@ -10,7 +10,9 @@ const arrayFields = [
   "subjects",
   "sponsorIds"
 ] as const
+
 const rangeFields = ["introducedAt", "updatedAt", "submittedAt", "documentUpdatedAt"] as const
+
 export type RankedSectionFilters = {
   any?: Partial<Record<(typeof arrayFields)[number], readonly string[]>>
   range?: Partial<Record<(typeof rangeFields)[number], { gte?: string; lte?: string; lt?: string }>>
@@ -41,6 +43,7 @@ export function rankedSectionPageQuery(input: {
   offset?: number
 }) {
   const offset = input.offset ?? 0
+
   if (
     !Number.isSafeInteger(input.limit) ||
     input.limit < 1 ||
@@ -50,20 +53,26 @@ export function rankedSectionPageQuery(input: {
   ) {
     throw new Error("Invalid ranked section page")
   }
+
   const body = compileRankedTextQuery(input.query, "body")
   const expression = input.amendmentsOnly ? `(${body} OR ${compileRankedTextQuery(input.query, "title")})` : body
+
   const predicates: SQL[] = [
     sql`id @@@ pdb.parse(${expression}, lenient => false, conjunction_mode => true)`,
     metadataEquals("processingStatus", "processed")
   ]
+
   if (input.amendmentsOnly) {
     predicates.push(metadataEquals("documentClassifications", "amendment"))
   }
+
   for (const field of arrayFields) {
     const values = input.filters?.any?.[field]
+
     if (values === undefined) {
       continue
     }
+
     predicates.push(
       values.length === 0
         ? sql`false`
@@ -73,6 +82,7 @@ export function rankedSectionPageQuery(input: {
           )})`
     )
   }
+
   for (const [field, values] of [
     ["documentClassifications", input.filters?.documentClassifications],
     ["versionCodes", input.filters?.versionCodes]
@@ -80,6 +90,7 @@ export function rankedSectionPageQuery(input: {
     if (values === undefined) {
       continue
     }
+
     predicates.push(
       values.length === 0
         ? sql`false`
@@ -89,11 +100,14 @@ export function rankedSectionPageQuery(input: {
           )})`
     )
   }
+
   for (const field of rangeFields) {
     const range = input.filters?.range?.[field]
+
     if (range === undefined) {
       continue
     }
+
     // Epoch milliseconds avoid lexicographic timestamp/offset ordering mistakes.
     for (const [operator, value] of [
       [">=", range.gte],
@@ -103,13 +117,17 @@ export function rankedSectionPageQuery(input: {
       if (value === undefined) {
         continue
       }
+
       const epoch = Date.parse(value)
+
       if (!Number.isFinite(epoch)) {
         throw new Error("Invalid ranked search date")
       }
+
       predicates.push(indexedFilter(`search_metadata.${field}:${operator}${epoch}`))
     }
   }
+
   for (const [column, values] of [
     ["document_id", input.filters?.documentIds],
     ["heading", input.filters?.headings]
@@ -117,6 +135,7 @@ export function rankedSectionPageQuery(input: {
     if (values === undefined) {
       continue
     }
+
     predicates.push(
       values.length === 0
         ? sql`false`
@@ -126,11 +145,13 @@ export function rankedSectionPageQuery(input: {
           )})`
     )
   }
+
   for (const page of [input.filters?.pageFrom, input.filters?.pageTo]) {
     if (page !== undefined && (!Number.isSafeInteger(page) || page < 1)) {
       throw new Error("Invalid ranked search page bound")
     }
   }
+
   if (
     input.filters?.pageFrom !== undefined &&
     input.filters.pageTo !== undefined &&
@@ -138,16 +159,21 @@ export function rankedSectionPageQuery(input: {
   ) {
     throw new Error("Ranked search page bounds are reversed")
   }
+
   if (input.filters?.pageFrom !== undefined) {
     predicates.push(indexedFilter(`page_end:>=${input.filters.pageFrom}`))
   }
+
   if (input.filters?.pageTo !== undefined) {
     predicates.push(indexedFilter(`page_start:<=${input.filters.pageTo}`))
   }
+
   const documentOrder = input.amendmentsOnly ? sql`document_id collate "C" asc,` : sql``
+
   const hydrationFields = input.includeHydrationFields
     ? sql`, content_hash, heading, page_start, page_end, search_document_title`
     : sql``
+
   return sql`select id, document_id${hydrationFields}, pdb.score(id) as score
     from legislation.document_sections where ${sql.join(predicates, sql` and `)}
     order by pdb.score(id) desc, ${documentOrder} id collate "C" asc
@@ -184,19 +210,24 @@ export async function collectRankedAmendments(
   ) {
     throw new Error("Invalid amendment collection size")
   }
+
   const seen = new Set<string>()
   const results: RankedSectionHit[] = []
   let offset = 0
   let previous: RankedSectionHit | undefined
+
   for (;;) {
     const rows = await fetchPage(offset, batchSize)
+
     if (rows.length > batchSize) {
       throw new Error("Ranked search exceeded its requested batch")
     }
+
     for (const row of rows) {
       if (!Number.isFinite(row.score) || row.score < 0) {
         throw new Error("Invalid ranked search score")
       }
+
       if (
         previous !== undefined &&
         (row.score > previous.score ||
@@ -207,19 +238,25 @@ export async function collectRankedAmendments(
       ) {
         throw new Error("Ranked amendment stream is not strictly ordered")
       }
+
       previous = row
+
       if (!seen.has(row.document_id)) {
         seen.add(row.document_id)
         results.push(row)
+
         if (results.length === count) {
           return results
         }
       }
     }
+
     if (rows.length < batchSize) {
       return results
     }
+
     offset += rows.length
+
     if (!Number.isSafeInteger(offset)) {
       throw new Error("Ranked search offset overflow")
     }

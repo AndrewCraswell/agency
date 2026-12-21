@@ -10,10 +10,12 @@ describe("canonical change planning", () => {
     const created = planCanonicalChange(input)
     expect(created).toMatchObject({ changeType: "create", changedFields: ["status", "title"] })
     expect(planCanonicalChange(input, { fields: created!.after, fingerprint: created!.fingerprint })).toBeUndefined()
+
     const updated = planCanonicalChange(
       { ...input, fields: { status: "passed", title: "A bill" } },
       { fields: created!.after, fingerprint: created!.fingerprint }
     )
+
     expect(updated).toMatchObject({ changeType: "update", changedFields: ["status"] })
     expect(updated?.id).toBe(
       planCanonicalChange(
@@ -29,6 +31,7 @@ describe("canonical change planning", () => {
       recordId: "event:1",
       recordType: "event"
     })!
+
     expect(
       planCanonicalChange(
         {
@@ -67,6 +70,7 @@ describe("canonical change planning", () => {
       recordId: "bill:1",
       recordType: "bill"
     })!
+
     expect(
       planCanonicalChange(
         { fields: { relationships: ["bill:3"], title: "A bill" }, recordId: "bill:1", recordType: "bill" },
@@ -135,6 +139,7 @@ describe("canonical change planning", () => {
   it("persists the source reference captured before a later source update", async () => {
     let source = { sourceUrl: "https://api.congress.gov/v3/bill/119/hr/1" }
     let persisted: Record<string, unknown> | undefined
+
     const database = {
       insert: (table: unknown) => ({
         values: (values: Record<string, unknown>) => ({

@@ -44,6 +44,7 @@ const GLOBAL_PARAMETERS = [
   "status",
   "to"
 ] as const
+
 const JURISDICTION_AND_SESSION_PARAMETERS = [
   "classification",
   "cursor",
@@ -53,6 +54,7 @@ const JURISDICTION_AND_SESSION_PARAMETERS = [
   "status",
   "to"
 ] as const
+
 const ORGANIZATION_PARAMETERS = ["classification", "cursor", "from", "limit", "sort", "status", "to"] as const
 
 export interface MeetingReadApi extends MeetingReadRepository {
@@ -67,13 +69,16 @@ export function createMeetingReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleMeetingRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -87,24 +92,32 @@ async function handleMeetingRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   if (route.name === "detail") {
     await handleDetail(service, request, response, url, route.id, apiBaseUrl)
+
     return true
   }
+
   assertAllowedQueryParameters(url, route.name === "global" ? GLOBAL_PARAMETERS : parametersForScope(route.name))
   const input = inputFromQuery(url, route)
+
   if (route.name === "jurisdiction") {
     await service.assertJurisdictionExists(route.id)
   }
+
   if (route.name === "organization") {
     await service.assertOrganizationExists(route.id)
   }
+
   if (route.name === "session") {
     await service.assertSessionExists(route.id)
   }
+
   const page = await service.listMeetings(input)
   sendApiJson(
     response,
@@ -115,6 +128,7 @@ async function handleMeetingRequest(
       input.limit ?? DEFAULT_LIMIT
     )
   )
+
   return true
 }
 
@@ -128,6 +142,7 @@ async function handleDetail(
 ): Promise<void> {
   assertAllowedQueryParameters(url, ["childLimit"])
   const childLimit = queryInteger(url, "childLimit", DEFAULT_CHILD_LIMIT, MAX_CHILD_LIMIT)
+
   const [meeting, organizations, agenda, documents, participants] = await Promise.all([
     service.getMeetingRead(meetingId),
     service.listMeetingOrganizations(meetingId),
@@ -135,6 +150,7 @@ async function handleDetail(
     service.listMeetingDocuments({ limit: childLimit, meetingId }),
     service.listMeetingParticipants({ limit: childLimit, meetingId })
   ])
+
   sendApiJson(
     response,
     200,
@@ -155,6 +171,7 @@ export function projectMeetingDetailRead(
   childLimit: number
 ) {
   const summary = projectMeetingRead(meeting, apiBaseUrl)
+
   return {
     ...summary,
     agenda: agenda.items.map((item) => projectMeetingAgendaItemRead(item, apiBaseUrl)),
@@ -181,9 +198,12 @@ function inputFromQuery(url: URL, route: MeetingCollectionRoute): MeetingCollect
   const from = queryOptionalIsoDateOrRfc3339(url, "from")
   const to = queryOptionalIsoDateOrRfc3339(url, "to")
   assertTemporalRange(from, to)
+
   const classifications =
     route.name === "global" ? enumQueryValues(url, "classification", MEETING_CLASSIFICATIONS) : undefined
+
   const statuses = route.name === "global" ? enumQueryValues(url, "status", MEETING_STATUSES) : undefined
+
   return {
     billId: route.name === "global" ? boundedQuery(url, "billId", 256) : undefined,
     cursor: boundedQuery(url, "cursor", 4096),
@@ -211,41 +231,53 @@ function jurisdictionIdForRoute(url: URL, route: MeetingCollectionRoute): string
   if (route.name === "jurisdiction") {
     return route.id
   }
+
   if (route.name === "global") {
     return boundedQuery(url, "jurisdictionId", 256)
   }
+
   return undefined
 }
 
 type MeetingCollectionRoute = { name: "global" } | { id: string; name: "jurisdiction" | "organization" | "session" }
+
 type MeetingRoute = MeetingCollectionRoute | { id: string; name: "detail" }
 
 function routeMatch(method: string | undefined, pathname: string): MeetingRoute | undefined {
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname.split("/")
+
   if (segments[0] !== "" || segments[1] !== "api") {
     return undefined
   }
+
   if (segments.length === 3 && segments[2] === "meetings") {
     return { name: "global" }
   }
+
   if (segments.length === 4 && segments[2] === "meetings") {
     return { id: pathId(decodePathSegment(segments[3]), "meetingId"), name: "detail" }
   }
+
   if (segments.length !== 5 || segments[4] !== "meetings") {
     return undefined
   }
+
   if (segments[2] === "jurisdictions") {
     return { id: pathId(decodePathSegment(segments[3]), "jurisdictionId"), name: "jurisdiction" }
   }
+
   if (segments[2] === "organizations") {
     return { id: pathId(decodePathSegment(segments[3]), "organizationId"), name: "organization" }
   }
+
   if (segments[2] === "sessions") {
     return { id: pathId(decodePathSegment(segments[3]), "sessionId"), name: "session" }
   }
+
   return undefined
 }
 
@@ -255,12 +287,15 @@ const MAXIMUM_ENUM_VALUES = 25
 
 function enumQuery<const T extends readonly string[]>(url: URL, name: string, values: T): T[number] | undefined {
   const value = boundedQuery(url, name, 64)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!(values as readonly string[]).includes(value)) {
     throw new LegislationError("invalid_request", `${name} is not supported`)
   }
+
   return value as T[number]
 }
 
@@ -270,20 +305,27 @@ function enumQueryValues<const T extends readonly string[]>(
   values: T
 ): readonly T[number][] | undefined {
   const received = url.searchParams.getAll(name)
+
   if (received.length === 0) {
     return undefined
   }
+
   const selected = new Set<string>()
+
   for (const raw of received) {
     const value = raw.trim()
+
     if (value.length === 0 || value.length > 64 || !(values as readonly string[]).includes(value)) {
       throw new LegislationError("invalid_request", `${name} is not supported`)
     }
+
     selected.add(value)
+
     if (selected.size > MAXIMUM_ENUM_VALUES) {
       throw new LegislationError("invalid_request", `${name} supports at most ${MAXIMUM_ENUM_VALUES} unique values`)
     }
   }
+
   return values.filter((value): value is T[number] => selected.has(value))
 }
 
@@ -295,38 +337,49 @@ function enumFilterInput<const T extends string>(
   if (values === undefined) {
     return { [singular]: undefined }
   }
+
   if (values.length === 1) {
     return { [singular]: values[0] }
   }
+
   return { [plural]: values }
 }
 
 function booleanQuery(url: URL, name: string): boolean | undefined {
   const value = boundedQuery(url, name, 5)
+
   if (value === undefined) {
     return undefined
   }
+
   if (value === "true") {
     return true
   }
+
   if (value === "false") {
     return false
   }
+
   throw new LegislationError("invalid_request", `${name} must be true or false`)
 }
 
 function boundedQuery(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
 
@@ -334,6 +387,7 @@ function decodePathSegment(value: string | undefined): string {
   if (value === undefined) {
     throw new LegislationError("invalid_request", "Path is incomplete")
   }
+
   try {
     return decodeURIComponent(value)
   } catch {
@@ -345,5 +399,6 @@ function pathId(value: string, name: string): string {
   if (value.trim().length === 0 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }

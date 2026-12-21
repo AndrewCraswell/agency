@@ -10,9 +10,13 @@ import { validateFrPdfDate } from "./fr-pdf-backfill-validation.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const record = fixture.results.find((item) => item.type === "Rule")
+
 invariant(record, "fixture_rule_missing")
+
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
@@ -29,6 +33,7 @@ describe("Federal Register PDF backfill validation", () => {
     const validatorCodeHash = digest("validator")
     const records = [record, { ...record, document_number: "2023-27784" }]
     const pdfBytes = 1234
+
     const acquiredResult = (documentNumber: string) => ({
       documentNumber,
       status: "acquired",
@@ -50,6 +55,7 @@ describe("Federal Register PDF backfill validation", () => {
         reused: false
       }
     })
+
     const acquisitionCheckpoint = {
       metadataManifestId,
       date: record.publication_date,
@@ -60,12 +66,15 @@ describe("Federal Register PDF backfill validation", () => {
       publicationReady: false,
       canonicalWrites: false
     }
+
     let failSecond = true
+
     const inspect = vi.fn(async (_path: string, documentNumber: string) => {
       if (documentNumber === "2023-27784" && failSecond) {
         failSecond = false
         throw new Error("simulated interruption")
       }
+
       return {
         contract: "fr-pdf-parse-2026-09-14" as const,
         artifactHash: pdfSha256,
@@ -80,6 +89,7 @@ describe("Federal Register PDF backfill validation", () => {
         renderingChecked: false as const
       }
     })
+
     const input = {
       records,
       acquisitionCheckpoint,
@@ -90,6 +100,7 @@ describe("Federal Register PDF backfill validation", () => {
       concurrency: 2,
       inspect
     }
+
     const initial = await validateFrPdfDate(input)
     const replay = await validateFrPdfDate(input)
     expect(initial).toMatchObject({

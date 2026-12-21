@@ -9,6 +9,7 @@ class MemoryStore implements ProviderRequestAdmissionStore {
 
   async admit(provider: string, minimumIntervalMs: number) {
     this.admissions.push({ provider, minimumIntervalMs })
+
     return this.decisions.shift() ?? { admitted: true, waitMs: 0 }
   }
 
@@ -30,6 +31,7 @@ describe("cross-worker provider request admission", () => {
     const store = new MemoryStore()
     store.decisions.push({ admitted: false, waitMs: 375 }, { admitted: true, waitMs: 0 })
     const wait = vi.fn(async () => undefined)
+
     const admission = new ProviderRequestAdmission(
       store,
       { provider: "govinfo", minimumIntervalMs: 500 },

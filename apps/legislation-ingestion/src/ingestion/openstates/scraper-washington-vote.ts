@@ -1,8 +1,10 @@
 import { z } from "zod"
 
 const chamberSelector = z.strictObject({ classification: z.enum(["lower", "upper"]) })
+
 function chamber(value: unknown) {
   const selector = z.string().startsWith("~").parse(value)
+
   return chamberSelector.parse(JSON.parse(selector.slice(1))).classification
 }
 
@@ -25,11 +27,17 @@ export function washingtonVoteEvidence(
       votes: z.array(z.object({ voter_name: z.string().min(1), option: z.enum(["yes", "no", "other"]) })).min(1)
     })
     .parse(value)
+
   const votingChamber = chamber(vote.organization)
   const motion = /^(.*?) \(#([1-9][0-9]*)\)$/.exec(vote.motion_text)
-  if (!motion) throw new Error("Washington roll call lacks its source sequence")
+
+  if (!motion) {
+    throw new Error("Washington roll call lacks its source sequence")
+  }
+
   const sources = vote.sources.filter(({ url }) => {
     const source = new URL(url)
+
     return (
       source.origin === "https://wslwebservices.leg.wa.gov" &&
       !source.username &&
@@ -41,9 +49,15 @@ export function washingtonVoteEvidence(
       source.searchParams.get("biennium") === "2025-26"
     )
   })
+
   const sourceUrl = sources[0]?.url
-  if (sources.length !== 1 || sourceUrl === undefined) throw new Error("Invalid Washington roll-call source")
+
+  if (sources.length !== 1 || sourceUrl === undefined) {
+    throw new Error("Invalid Washington roll-call source")
+  }
+
   const counts = new Map(vote.counts.map((entry) => [entry.option, entry.value]))
+
   if (
     counts.size !== 3 ||
     new Set(vote.votes.map((entry) => entry.voter_name)).size !== vote.votes.length ||
@@ -51,27 +65,38 @@ export function washingtonVoteEvidence(
   ) {
     throw new Error("Washington roll-call positions do not match source totals")
   }
+
   // The XML has no outcome field. A unique same-day/chamber final-passage action with exact tallies is evidence;
   // all other motions remain unknown rather than applying a simple-majority rule.
   const outcomes: string[] = []
+
   if (/^(?:3rd Reading & )?Final Passage$/i.test(motion[1]!)) {
     for (const action of bill.actions) {
-      if (action.date !== vote.start_date) continue
+      if (action.date !== vote.start_date) {
+        continue
+      }
+
       const result =
         typeof action.description === "string"
           ? /^(?:Third reading, )?(passed|failed); yeas, (\d+); nays, (\d+); absent, (\d+); excused, (\d+)\.$/i.exec(
               action.description
             )
           : null
-      if (!result || chamber(action.organization_id) !== votingChamber) continue
+
+      if (!result || chamber(action.organization_id) !== votingChamber) {
+        continue
+      }
+
       if (
         Number(result[2]) === counts.get("yes") &&
         Number(result[3]) === counts.get("no") &&
         Number(result[4]) + Number(result[5]) === counts.get("other")
-      )
+      ) {
         outcomes.push(result[1]!.toLowerCase())
+      }
     }
   }
+
   return {
     identity: JSON.stringify(["wa", "2025-2026", bill.identifier, votingChamber, vote.start_date, motion[2]]),
     chamber: votingChamber,

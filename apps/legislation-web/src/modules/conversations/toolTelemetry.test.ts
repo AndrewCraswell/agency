@@ -5,6 +5,7 @@ import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
 import { observeTool, recordToolMeasurement } from "./toolTelemetry"
 
 let runtime: ReturnType<typeof startNodeTelemetry>
+
 beforeAll(() => {
   runtime = startNodeTelemetry({
     sentry: {
@@ -15,6 +16,7 @@ beforeAll(() => {
     }
   })
 })
+
 afterAll(async () => {
   await runtime.shutdown()
 })

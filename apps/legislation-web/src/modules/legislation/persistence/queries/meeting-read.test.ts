@@ -37,6 +37,7 @@ describe("meeting read queries", () => {
       status: "scheduled",
       to: "2026-08-31"
     }
+
     const generated = buildMeetingListQuery(database, {
       classification: "meeting",
       cursor: cursor(scope),
@@ -101,6 +102,7 @@ describe("meeting read queries", () => {
       from: "2026-03-08",
       to: "2026-03-08"
     }).toSQL()
+
     const fall = buildMeetingListQuery(database, {
       calendarId: "calendar:wa:committee-schedule",
       dateTimezone: "America/Los_Angeles",

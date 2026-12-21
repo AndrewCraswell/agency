@@ -10,6 +10,7 @@ import "./styles.css"
 const publicSans = Public_Sans({ subsets: ["latin"], display: "swap", variable: "--font-public-sans" })
 const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--font-fraunces" })
 const newsreader = Newsreader({ subsets: ["latin"], display: "swap", variable: "--font-newsreader" })
+
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],

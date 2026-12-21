@@ -6,6 +6,7 @@ import { requireLegalPreparationRights } from "./passage-preparation.js"
 import { replicateLegalPassageGeneration } from "./passage-replication.js"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const legalPassageCopyRequestSchema = z.strictObject({
   preparationId: hash,
   afterOrdinal: z.int().min(-1).default(-1),
@@ -17,6 +18,7 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
   const input = legalPassageCopyRequestSchema.parse(unparsed)
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const source = await sourcePool.connect()
+
   const plan = await (async () => {
     try {
       invariant(
@@ -26,6 +28,7 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
       await source.query("BEGIN")
       await source.query("SET LOCAL lock_timeout='5s'")
       await source.query("SET LOCAL statement_timeout='15s'")
+
       const job = z
         .object({
           edition_id: z.uuid().nullable(),
@@ -41,12 +44,16 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
             ])
           ).rows[0]
         )
+
       invariant((job.edition_id === null) !== (job.observation_id === null), "legal_copy_scope_mismatch")
+
       const scope =
         job.edition_id === null
           ? { kind: "publication" as const, id: z.uuid().parse(job.observation_id) }
           : { kind: "edition" as const, id: job.edition_id }
+
       await requireLegalPreparationRights(source, scope)
+
       const counts = z
         .object({ total: z.int(), complete: z.int() })
         .parse(
@@ -57,10 +64,12 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
             )
           ).rows[0]
         )
+
       invariant(
         counts.total === job.expected_count && counts.complete === counts.total,
         "legal_copy_preparation_incomplete"
       )
+
       if (input.afterOrdinal !== -1) {
         invariant(
           (
@@ -72,6 +81,7 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
           "legal_copy_cursor_not_in_inventory"
         )
       }
+
       const items = z
         .array(z.object({ ordinal: z.int().nonnegative(), version_id: z.uuid(), generation_id: hash }))
         .parse(
@@ -82,7 +92,9 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
             )
           ).rows
         )
+
       await source.query("COMMIT")
+
       return { scope, items, total: counts.total }
     } catch (error) {
       await source.query("ROLLBACK")
@@ -97,10 +109,12 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
   let afterOrdinal = input.afterOrdinal
   let copied = 0
   const deadline = Date.now() + 45_000
+
   for (const item of plan.items.slice(0, input.limit)) {
     if (copied > 0 && Date.now() >= deadline) {
       break
     }
+
     await replicateLegalPassageGeneration(sourcePool, targetPool, {
       scope:
         plan.scope.kind === "edition"
@@ -111,6 +125,7 @@ export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: 
     afterOrdinal = item.ordinal
     copied++
   }
+
   return {
     preparationId: input.preparationId,
     afterOrdinal,

@@ -32,9 +32,11 @@ function FreshSuggestions({
   onSelect
 }: Readonly<{ suggestions: Promise<ResearchSuggestion[]>; onSelect: (text: string) => void }>) {
   const questions = use(suggestions)
+
   if (questions.length === 0) {
     return null
   }
+
   return (
     <div className={styles.questions} aria-label="Suggested research questions">
       {questionRows.map(([start, end]) => (
@@ -66,6 +68,7 @@ export function HomepageLanding({
   const composer = useRef<ComposerHandle>(null)
   const isNavigating = useRef(false)
   const [isPickerOpen, setPickerOpen] = useState(false)
+
   const submissionBlockedReason = composerSubmissionBlockedReason({
     draft: session.draft,
     references: session.references,
@@ -79,6 +82,7 @@ export function HomepageLanding({
     if (submissionBlockedReason !== undefined || isNavigating.current) {
       return
     }
+
     isNavigating.current = true
     const id = session.startConversation(session.draft)
     router.push(`/conversations/${encodeURIComponent(id)}`)
@@ -91,9 +95,11 @@ export function HomepageLanding({
 
   function showAnswer(event: MouseEvent<HTMLAnchorElement>) {
     const section = document.getElementById("example-answer")
+
     if (!section || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return
     }
+
     event.preventDefault()
     section.focus({ preventScroll: true })
     section.scrollIntoView({
@@ -105,19 +111,24 @@ export function HomepageLanding({
   function addMentions(references: StagedReference[]) {
     const existing = composerReferences(session.draft, session.references)
     const draft: ComposerDraft = [...session.draft]
+
     for (const reference of references) {
       if (existing.length >= MAX_CONVERSATION_REFERENCES) {
         break
       }
+
       if (existing.some((item) => item.recordId === reference.recordId && item.record.kind === reference.record.kind)) {
         continue
       }
+
       if (draft.length > 0) {
         draft.push({ type: "text", text: " " })
       }
+
       draft.push({ type: "mention", reference }, { type: "text", text: " " })
       existing.push(reference)
     }
+
     session.setDraft(draft)
     composer.current?.focus()
   }

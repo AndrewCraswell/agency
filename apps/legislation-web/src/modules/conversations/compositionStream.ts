@@ -24,6 +24,7 @@ const maximumBlocks = 3
 const maximumPatches = 16
 const unsafeKeys = new Set(["__proto__", "prototype", "constructor", ...Object.getOwnPropertyNames(Object.prototype)])
 const rootSchema = presentationSpecSchema.shape.root.refine((root) => !unsafeKeys.has(root))
+
 const patchSchema = z.union([
   z.strictObject({ op: z.enum(["add", "replace"]), path: z.literal("/root"), value: rootSchema }),
   z.strictObject({
@@ -32,10 +33,12 @@ const patchSchema = z.union([
     value: presentationElementSchema
   })
 ])
+
 const specChunkSchema = z.strictObject({
   type: z.literal("data-spec"),
   data: z.strictObject({ type: z.literal("patch"), patch: patchSchema })
 })
+
 const textChunkSchema = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("text-start"), id: z.string() }),
   z.looseObject({ type: z.literal("text-delta"), id: z.string(), delta: z.string() }),
@@ -50,12 +53,14 @@ type CompositionStreamOptions = {
   onBlock?: (block: PresentationBlock) => void
   onComplete?: (answer: ComposedAnswer) => void
 }
+
 export type ComposedAnswer = {
   text: string
   blocks: PresentationBlock[]
   isInterrupted: boolean
   outcome: ResponseOutcome
 }
+
 type PendingBlock = {
   blockId: string
   root: string
@@ -64,6 +69,7 @@ type PendingBlock = {
   bytes: number
   patches: number
 }
+
 type TextChunk = Extract<UIMessageChunk, { type: "text-start" | "text-delta" | "text-end" }>
 
 export function createCompositionStream(
@@ -108,8 +114,10 @@ export function createCompositionStream(
     if (!outgoingText) {
       return false
     }
+
     controller.enqueue(outgoingText)
     outgoingText = undefined
+
     return true
   }
 
@@ -122,13 +130,16 @@ export function createCompositionStream(
     ) {
       return
     }
+
     interruption = "Research ended without an answer."
     report(interruption)
     let id = "incomplete-answer"
+
     while (textIds.has(id)) {
       nextTextId += 1
       id = `incomplete-answer-${nextTextId}`
     }
+
     textIds.add(id)
     renderedText += incompleteAnswerText
     hasSyntheticText = true
@@ -182,10 +193,13 @@ export function createCompositionStream(
     const validated = presentationBlockSchema.parse(block)
     renderedBlocks.set(validated.blockId, validated)
     const citation = presentationCitation(validated)
+
     if (citation) {
       renderedText += `\n[source](${citation})\n`
     }
+
     controller?.enqueue({ type: "data-presentation", id: validated.blockId, data: validated })
+
     try {
       options.onBlock?.(presentationBlockSchema.parse(validated))
     } catch {
@@ -195,6 +209,7 @@ export function createCompositionStream(
 
   function reject(reason: string, controller?: ReadableStreamDefaultController<UIMessageChunk>) {
     report(reason)
+
     if (pending) {
       const { blockId, component } = pending
       pending = undefined
@@ -209,48 +224,66 @@ export function createCompositionStream(
     if (!pending) {
       return
     }
+
     if (interruption) {
       reject(interruption, controller)
+
       return
     }
+
     const block = pending
     pending = undefined
     const spec = presentationSpecSchema.safeParse(block.spec)
+
     if (!spec.success) {
       report("Incomplete presentation block.")
       emit({ state: "error", blockId: block.blockId, component: block.component, reason: "presentation" }, controller)
+
       return
     }
+
     const references = presentationReferences(spec.data)
     const element = spec.data.elements[spec.data.root]
     const contentReference = element && contentReferenceSchema.safeParse(element.props)
+
     if (references.length === 0 && !contentReference?.success) {
       report("Missing presentation reference.")
       emit({ state: "error", blockId: block.blockId, component: block.component, reason: "presentation" }, controller)
+
       return
     }
+
     let resolving = false
+
     try {
       if (!answerCatalog.validate(spec.data).success) {
         throw new Error("Invalid catalog element.")
       }
+
       resolving = true
+
       if (options.canonicalReference) {
         for (const reference of references) {
           reference.resultId = options.canonicalReference(reference).resultId
         }
       }
+
       let content: PresentationContent | undefined
+
       if (contentReference?.success) {
         if (!options.resolveContent) {
           throw new Error("Content resolver is unavailable")
         }
+
         content = options.resolveContent(contentReference.data)
       }
+
       const resolvedRecords = references.map((reference) =>
         options.resolveRecord(presentationReferenceSchema.parse(reference))
       )
+
       resolving = false
+
       const ready = presentationBlockSchema.parse({
         state: "ready",
         blockId: block.blockId,
@@ -258,10 +291,13 @@ export function createCompositionStream(
         records: resolvedRecords,
         content
       })
+
       if (ready.state !== "ready") {
         return
       }
+
       const recordKeys = ready.records.map((record) => JSON.stringify([record.kind, record.id]))
+
       if (ready.content) {
         recordKeys.push(
           JSON.stringify([
@@ -270,11 +306,14 @@ export function createCompositionStream(
           ])
         )
       }
+
       if (recordKeys.some((key) => records.has(key))) {
         report("Duplicate presentation record.")
         emit({ state: "error", blockId: block.blockId, component: block.component, reason: "presentation" }, controller)
+
         return
       }
+
       recordKeys.forEach((key) => records.add(key))
       emit(ready, controller)
     } catch {
@@ -295,10 +334,13 @@ export function createCompositionStream(
     if (invalidFence) {
       return
     }
+
     if (isTerminated) {
       report("Presentation patch arrived after termination.")
+
       return
     }
+
     const identity = z
       .object({
         data: z.object({
@@ -309,29 +351,42 @@ export function createCompositionStream(
         })
       })
       .safeParse(chunk)
+
     if (pending && identity.success && identity.data.data.patch.path === `/elements/${pending.root}`) {
       pending.component = identity.data.data.patch.value.type
     }
+
     const parsed = specChunkSchema.safeParse(chunk)
+
     if (!parsed.success) {
       reject("Invalid or unsupported presentation patch.", controller)
+
       return
     }
+
     const patch = parsed.data.data.patch
+
     if (patch.path === "/root" && typeof patch.value === "string") {
       if (pending?.root === patch.value) {
         reject("Duplicate presentation root.", controller)
+
         return
       }
+
       seal(controller)
+
       if (roots.has(patch.value)) {
         report("Duplicate presentation root.")
+
         return
       }
+
       if (renderedBlocks.size >= maximumBlocks) {
         report("Presentation block limit exceeded.")
+
         return
       }
+
       roots.add(patch.value)
       pending = {
         blockId: `presentation-${patch.value}`,
@@ -343,17 +398,23 @@ export function createCompositionStream(
       emit({ state: "pending", blockId: pending.blockId }, controller)
     } else if (!pending || patch.path !== `/elements/${pending.root}`) {
       reject("Presentation element does not belong to an open root.", controller)
+
       return
     }
+
     if (!pending) {
       return
     }
+
     pending.bytes += encoder.encode(JSON.stringify(patch)).byteLength
     pending.patches += 1
+
     if (pending.bytes > maximumPresentationBytes || pending.patches > maximumPatches) {
       reject("Presentation block size limit exceeded.", controller)
+
       return
     }
+
     applySpecPatch(pending.spec, patch)
   }
 
@@ -364,6 +425,7 @@ export function createCompositionStream(
     if (diagnostic.type === "invalid") {
       controller.enqueue({ type: "text-end", id: "composition-flush" })
     }
+
     const marker: UIMessageChunk = { type: "data-composition-diagnostic", data: null }
     diagnostics.set(marker, diagnostic)
     controller.enqueue(marker)
@@ -373,9 +435,11 @@ export function createCompositionStream(
     const marker: UIMessageChunk = { type: "data-composition-context", data: null }
     contexts.set(marker, chunk)
     controller.enqueue(marker)
+
     if (chunk.type === "data-presentation" || chunk.type === "data-spec" || chunk.type === "data-response-outcome") {
       return
     }
+
     if (chunk.type === "text-start" || chunk.type === "text-delta" || chunk.type === "text-end") {
       if (!textChunkSchema.safeParse(chunk).success) {
         return
@@ -383,15 +447,19 @@ export function createCompositionStream(
     } else {
       controller.enqueue({ type: "text-end", id: "composition-flush" })
     }
+
     if (chunk.type === "text-delta") {
       let start = 0
+
       for (const event of inspect.push(chunk.delta)) {
         if (event.end > start) {
           controller.enqueue({ ...chunk, delta: chunk.delta.slice(start, event.end) })
         }
+
         start = event.end
         enqueueDiagnostic(event.diagnostic, controller)
       }
+
       if (start < chunk.delta.length) {
         controller.enqueue({ ...chunk, delta: chunk.delta.slice(start) })
       }
@@ -399,11 +467,14 @@ export function createCompositionStream(
       if (chunk.type === "finish" || chunk.type === "abort" || chunk.type === "error") {
         inspect.flush(true).forEach((diagnostic) => enqueueDiagnostic(diagnostic, controller))
       }
+
       controller.enqueue(chunk)
+
       if (chunk.type === "text-end") {
         inspect.flush().forEach((diagnostic) => enqueueDiagnostic(diagnostic, controller))
       }
     }
+
     const boundary: UIMessageChunk = { type: "data-composition-boundary", data: null }
     boundaries.add(boundary)
     controller.enqueue(boundary)
@@ -413,31 +484,40 @@ export function createCompositionStream(
     async pull(controller) {
       if (isSourceClosed) {
         controller.close()
+
         return
       }
+
       try {
         const next = await source.read()
+
         if (isCancelled) {
           return
         }
+
         if (next.done) {
           isSourceClosed = true
           source.releaseLock()
           controller.enqueue({ type: "text-end", id: "composition-flush" })
           inspect.flush(true).forEach((diagnostic) => enqueueDiagnostic(diagnostic, controller))
+
           return
         }
+
         if (next.value.type === "text-delta") {
           receivedCharacters += next.value.delta.length
+
           if (receivedCharacters > 256000) {
             throw new Error("Composition input limit exceeded")
           }
         }
+
         enqueueSource(next.value, controller)
       } catch {
         if (isCancelled) {
           return
         }
+
         isSourceClosed = true
         source.releaseLock()
         enqueueSource({ type: "error", errorText: "The response stream ended unexpectedly." }, controller)
@@ -445,8 +525,10 @@ export function createCompositionStream(
     },
     async cancel(reason: unknown) {
       isCancelled = true
+
       if (!isSourceClosed) {
         isSourceClosed = true
+
         try {
           await source.cancel(reason)
         } finally {
@@ -455,6 +537,7 @@ export function createCompositionStream(
       }
     }
   })
+
   const reader = pipeJsonRender(normalized).getReader()
 
   return new ReadableStream<UIMessageChunk>({
@@ -462,9 +545,11 @@ export function createCompositionStream(
       try {
         while (!isCancelled && (controller.desiredSize ?? 0) > 0) {
           const next = await reader.read()
+
           if (isCancelled) {
             return
           }
+
           if (next.done) {
             flushText(controller)
             seal(controller)
@@ -473,28 +558,37 @@ export function createCompositionStream(
             complete()
             controller.close()
             reader.releaseLock()
+
             return
           }
+
           const chunk = next.value
+
           if (boundaries.has(chunk)) {
             if (flushText(controller)) {
               return
             }
+
             continue
           }
+
           if (chunk.type !== "text-delta") {
             flushText(controller)
           }
+
           const diagnostic = diagnostics.get(chunk)
+
           if (diagnostic) {
             if (diagnostic.type === "closed") {
               invalidFence = false
             } else {
               invalidFence = true
+
               if (pending) {
                 reject(diagnostic.reason, controller)
               } else {
                 report(diagnostic.reason)
+
                 if (renderedBlocks.size < maximumBlocks) {
                   invalidBlockId += 1
                   emit(
@@ -504,9 +598,12 @@ export function createCompositionStream(
                 }
               }
             }
+
             continue
           }
+
           const context = contexts.get(chunk)
+
           if (context) {
             if (context.type === "tool-input-start" || context.type === "tool-input-available") {
               pendingToolCalls.add(context.toolCallId)
@@ -516,12 +613,14 @@ export function createCompositionStream(
               context.type === "tool-output-denied"
             ) {
               pendingToolCalls.delete(context.toolCallId)
+
               if (context.type !== "tool-output-available") {
                 failedToolCalls.add(context.toolCallId)
               }
             } else if (context.type === "finish") {
               finishReason = context.finishReason ?? null
             }
+
             if (
               (context.type === "tool-input-start" || context.type === "tool-input-available") &&
               context.toolName === "ask_clarification"
@@ -532,12 +631,15 @@ export function createCompositionStream(
                 .object({ clarification: clarificationRequestSchema })
                 .safeParse(context.output).success
             }
+
             if (context.type === "text-start" || context.type === "text-delta" || context.type === "text-end") {
               if (!textChunkSchema.safeParse(context).success) {
                 reject("Invalid presentation text chunk.", controller)
                 continue
               }
+
               sourceText = context
+
               if (context.type !== "text-end") {
                 textMetadata = context.providerMetadata
               }
@@ -553,67 +655,90 @@ export function createCompositionStream(
             ) {
               report("Incoming presentation data is not accepted.")
             }
+
             continue
           }
+
           if (chunk.type === "data-spec") {
             acceptPatch(chunk, controller)
             continue
           }
+
           if (chunk.type === "data-presentation") {
             report("Incoming presentation data is not accepted.")
             continue
           }
+
           if (chunk.type === "text-start" || chunk.type === "text-delta" || chunk.type === "text-end") {
             const parsed = textChunkSchema.safeParse(chunk)
+
             if (!parsed.success) {
               reject("Invalid presentation text chunk.", controller)
               continue
             }
+
             if (chunk.type === "text-start") {
               let id = chunk.id
+
               while (textIds.has(id)) {
                 nextTextId += 1
                 id = `composition-text-${nextTextId}`
               }
+
               textIds.add(id)
               activeTextId = id
             }
+
             if (chunk.type === "text-delta" && chunk.delta.trim()) {
               seal(controller)
             }
+
             if (chunk.type === "text-delta") {
               renderedText += chunk.delta
             }
+
             let providerMetadata = chunk.providerMetadata ?? textMetadata
+
             if (chunk.type === "text-end" && sourceText?.type === "text-end") {
               providerMetadata = sourceText.providerMetadata
             }
+
             const id = activeTextId ?? chunk.id
+
             if (chunk.type === "text-delta") {
               outgoingText = { ...chunk, id, providerMetadata, delta: (outgoingText?.delta ?? "") + chunk.delta }
               continue
             }
+
             controller.enqueue({ ...chunk, id, providerMetadata })
+
             if (chunk.type === "text-end") {
               activeTextId = undefined
             }
+
             return
           }
+
           if (chunk.type === "finish" || chunk.type === "abort" || chunk.type === "error") {
             seal(controller)
+
             if (chunk.type === "finish") {
               emitIncompleteAnswer(controller)
             }
+
             emitOutcome(controller)
             isTerminated = true
           }
+
           controller.enqueue(chunk)
+
           return
         }
       } catch {
         if (isCancelled) {
           return
         }
+
         interruption = "Presentation stream failed."
         hasStreamError = true
         reject(interruption, controller)
@@ -629,6 +754,7 @@ export function createCompositionStream(
       isCancelled = true
       reject("Presentation stream cancelled.")
       complete()
+
       try {
         await reader.cancel(reason)
       } finally {

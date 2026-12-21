@@ -5,10 +5,15 @@ export function deploymentCommitSha(
   variableName = "RAILWAY_GIT_COMMIT_SHA"
 ): string | undefined {
   const value = environment[variableName]?.trim()
-  if (!value) return undefined
+
+  if (!value) {
+    return undefined
+  }
+
   if (!fullGitCommitSha.test(value)) {
     throw new Error(`${variableName} must be a full 40-character Git commit SHA`)
   }
+
   return value.toLowerCase()
 }
 

@@ -5,22 +5,30 @@ import { z } from "zod"
 if (process.argv.slice(2).join(" ") !== "--apply") {
   throw new Error("Use --apply after applying the amendment search projection migration")
 }
+
 const connectionString = process.env.DATABASE_URL
+
 if (!connectionString || !/^postgres(?:ql)?:\/\//.test(connectionString)) {
   throw new Error("An explicit PostgreSQL DATABASE_URL is required")
 }
+
 const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 })
 const records: unknown[] = []
 const batchSize = 250
+
 function report(record: unknown) {
   records.push(record)
   process.stdout.write(`${JSON.stringify(record)}\n`)
 }
+
 const started = performance.now()
+
 await client.connect()
+
 try {
   await client.query("begin read only")
   await client.query("set local statement_timeout=15000")
+
   const documents = z.array(z.object({ id: z.string() })).parse(
     (
       await client.query(`
@@ -28,6 +36,7 @@ try {
     order by (document_date is null),document_date desc nulls first,id`)
     ).rows
   )
+
   await client.query("rollback")
   documents.sort((a, b) => Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)))
   report({
@@ -35,10 +44,13 @@ try {
     documents: documents.length,
     consistency: "parent locks; fresh READ COMMITTED statements; idempotent upsert"
   })
+
   for (let offset = 0; offset < documents.length; offset += batchSize) {
     const ids = documents.slice(offset, offset + batchSize).map(({ id }) => id)
+
     for (let attempt = 1; ; attempt++) {
       await client.query("begin isolation level read committed")
+
       try {
         await client.query("set local statement_timeout=15000")
         await client.query("set local lock_timeout=1000")
@@ -55,6 +67,7 @@ try {
             where d.id=p.document_id and s.id=p.section_id and d.classification='amendment')`,
           [ids]
         )
+
         const changed = await client.query(
           `insert into legislation.amendment_section_search
           (section_id,document_id,section_vector,title_vector)
@@ -68,6 +81,7 @@ try {
             is distinct from (excluded.document_id,excluded.section_vector,excluded.title_vector)`,
           [ids]
         )
+
         const integrity = z.object({ mismatches: z.number() }).parse(
           (
             await client.query(
@@ -82,9 +96,11 @@ try {
             )
           ).rows[0]
         )
+
         if (integrity.mismatches !== 0) {
           throw new Error("Projection integrity mismatch; batch rolled back")
         }
+
         await client.query("commit")
         report({
           phase: "batch",
@@ -98,6 +114,7 @@ try {
         break
       } catch (error) {
         await client.query("rollback")
+
         if (
           attempt >= 3 ||
           !(error instanceof pg.DatabaseError) ||
@@ -105,10 +122,12 @@ try {
         ) {
           throw error
         }
+
         await new Promise((resolve) => setTimeout(resolve, attempt * 500))
       }
     }
   }
+
   await client.query("begin")
   await client.query("set local statement_timeout=60000")
   await client.query("analyze legislation.amendment_section_search")

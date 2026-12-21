@@ -14,6 +14,7 @@ export function scraperBillPromotionOwnership(scope: {
   if (scope.session !== scraperBillProfiles[scope.jurisdiction].session) {
     throw new Error("Unsupported scraper ownership scope")
   }
+
   return { source: "openstates", stream: `ownership:${scope.jurisdiction}-bills:${scope.session}` }
 }
 
@@ -38,10 +39,12 @@ export async function promoteArchivedScraperBillBatch(
   resolvePeople: typeof resolveScraperAggregatePeople = resolveScraperAggregatePeople
 ) {
   const prepared = await prepareArchivedScraperBillBatch(input)
+
   const aggregates = await resolvePeople(
     database,
     prepared.rows.map((row) => row.aggregate)
   )
+
   const receipt = {
     source: "openstates",
     stream: `${prepared.scope.jurisdiction}-bills:${prepared.scope.session}:${prepared.provenance.inventoryId}:${prepared.provenance.batchId}`,
@@ -64,6 +67,7 @@ export async function promoteArchivedScraperBillBatch(
       )
     }
   }
+
   await persist(database, aggregates, {
     ownership: scraperBillBatchOwnership(
       prepared.provenance.inventoryId,
@@ -74,5 +78,6 @@ export async function promoteArchivedScraperBillBatch(
     receipt,
     preserveResolvedLinks: true
   })
+
   return { status: "promoted" as const, receipt, sessionComplete: false as const }
 }

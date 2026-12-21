@@ -7,6 +7,7 @@ import { planRegulatoryBackfill } from "./backfill-plan.js"
 import { cacheRegulatoryInventoryEvidence, createCachedRegulatoryInventoryReader } from "./inventory-evidence-cache.js"
 
 const directories: string[] = []
+
 afterEach(async () => Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true }))))
 
 function evidence(url: string, retrievedAt = "2026-09-17T12:00:00.000Z", body = JSON.stringify({ files: [] })) {
@@ -38,6 +39,7 @@ it("resumes a bounded annual inventory plan from the last retained official list
   directories.push(directory)
   const yearUrl = "https://www.govinfo.gov/bulkdata/json/CFR/2025/"
   const titleUrl = "https://www.govinfo.gov/bulkdata/json/CFR/2025/title-1/"
+
   const bodies = new Map([
     [
       yearUrl,
@@ -65,17 +67,24 @@ it("resumes a bounded annual inventory plan from the last retained official list
       })
     ]
   ])
+
   const fetchEvidence = vi.fn(async (_source: "ecfr" | "govinfo-fr" | "govinfo-cfr", url: string) => {
     const body = bodies.get(url)
-    if (body === undefined) throw new Error("unexpected_inventory_request")
+
+    if (body === undefined) {
+      throw new Error("unexpected_inventory_request")
+    }
+
     return evidence(url, "2026-09-17T12:00:00.000Z", body)
   })
+
   const scope = {
     cutoff: "2025-12-31",
     ecfrTitles: [],
     federalRegister: null,
     annualCfr: { years: [2025], titles: [1] }
   }
+
   const first = createCachedRegulatoryInventoryReader({ directory, maximumRequests: 1, fetchEvidence })
   await expect(planRegulatoryBackfill(scope, first.read)).rejects.toThrow("inventory_request_limit_reached")
   expect(first.stats()).toEqual({ maximumRequests: 1, requested: 1, reused: 0 })

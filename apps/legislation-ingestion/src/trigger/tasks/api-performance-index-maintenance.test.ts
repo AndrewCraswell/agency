@@ -29,12 +29,15 @@ describe("API performance index maintenance", () => {
 
   it("keeps the browse and identifier indexes in the canonical schema", () => {
     const billIndex = getTableConfig(bills).indexes.find(({ config }) => config.name === "bills_global_introduced_idx")
+
     const identifierIndex = getTableConfig(bills).indexes.find(
       ({ config }) => config.name === "bills_identifier_lower_idx"
     )
+
     const amendmentIndex = getTableConfig(billDocuments).indexes.find(
       ({ config }) => config.name === "bill_documents_amendment_date_idx"
     )
+
     const sponsorNameIndex = getTableConfig(billSponsors).indexes.find(
       ({ config }) => config.name === "bill_sponsors_name_search_gin_idx"
     )

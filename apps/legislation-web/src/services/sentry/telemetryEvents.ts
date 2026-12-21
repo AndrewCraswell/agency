@@ -3,8 +3,8 @@ import { telemetryFields as f } from "./telemetryFields"
 
 type EventPhase = "state" | "intent" | "accepted" | "terminal" | "rendered" | "milestone" | "summary"
 
-function event<const Shape extends z.ZodRawShape>(
-  attributes: Shape,
+function event<const Fields extends Readonly<Record<string, z.ZodType>>>(
+  attributes: Fields,
   category: "usage" | "operational",
   phase: EventPhase,
   origin: "browser" | "server" | "either" = "browser",
@@ -383,6 +383,7 @@ export const telemetryEvents = {
 } as const
 
 export type TelemetryEventName = keyof typeof telemetryEvents
+
 export type TelemetryEventInput = {
   [Name in TelemetryEventName]: Readonly<{
     event_name: Name

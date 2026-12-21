@@ -17,18 +17,23 @@ export async function upsertCongressHearingSnapshot(
   if (snapshot.materials.length === 0) {
     return
   }
+
   const materialIds = snapshot.materials.map((item) => item.material.id)
   const organizationIds = snapshot.materials.flatMap((item) => item.links.flatMap((link) => link.organizationId ?? []))
+
   const known = organizationIds.length
     ? await database
         .select({ id: organizations.id })
         .from(organizations)
         .where(inArray(organizations.id, organizationIds))
     : []
+
   const knownIds = new Set(known.map((item) => item.id))
+
   const links = snapshot.materials.flatMap((item) =>
     item.links.filter((link) => link.organizationId && knownIds.has(link.organizationId))
   )
+
   await database.transaction(async (transaction) => {
     await transaction
       .insert(supportingMaterials)
@@ -55,6 +60,7 @@ export async function upsertCongressHearingSnapshot(
           eq(supportingMaterialLinks.classification, "published-hearing")
         )
       )
+
     if (links.length) {
       await transaction.insert(supportingMaterialLinks).values(links)
     }
@@ -68,6 +74,7 @@ export async function upsertCongressEventSnapshot(
   const organizationIds = snapshot.participants.flatMap((participant) =>
     participant.organizationId === undefined || participant.organizationId === null ? [] : [participant.organizationId]
   )
+
   const existingOrganizations =
     organizationIds.length === 0
       ? []
@@ -75,7 +82,9 @@ export async function upsertCongressEventSnapshot(
           .select({ id: organizations.id })
           .from(organizations)
           .where(inArray(organizations.id, organizationIds))
+
   const validOrganizationIds = new Set(existingOrganizations.map((item) => item.id))
+
   const normalized: CongressEventSnapshot = {
     ...snapshot,
     participants: snapshot.participants.map((participant) => ({
@@ -88,13 +97,17 @@ export async function upsertCongressEventSnapshot(
           : undefined
     }))
   }
+
   await upsertEventSnapshots(database, [normalized])
+
   const existingBills =
     snapshot.billIds.length === 0
       ? []
       : await database.select({ id: bills.id }).from(bills).where(inArray(bills.id, snapshot.billIds))
+
   await database.transaction(async (transaction) => {
     await transaction.delete(eventBills).where(eq(eventBills.eventId, snapshot.event.id))
+
     if (existingBills.length > 0) {
       await transaction
         .insert(eventBills)
@@ -102,6 +115,7 @@ export async function upsertCongressEventSnapshot(
           existingBills.map((bill) => ({ billId: bill.id, classification: "related", eventId: snapshot.event.id }))
         )
     }
+
     if (snapshot.materials.length > 0) {
       await transaction
         .insert(supportingMaterials)

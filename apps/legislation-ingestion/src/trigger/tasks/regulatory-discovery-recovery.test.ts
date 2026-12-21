@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
   trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -19,12 +20,14 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger },
   runs: { retrieve: mocks.retrieve },
   idempotencyKeys: { create: mocks.key }
 }))
+
 vi.mock("../../ingestion/regulations/discovery-recovery.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/discovery-recovery.js")>()),
   recoverLegalDiscoveryDispatchPage: mocks.recover
@@ -42,11 +45,13 @@ beforeEach(() => {
   mocks.trigger.mockResolvedValue({ id: "replacement-run" })
   mocks.recover.mockImplementation(async (_pool, value, inspect, submit) => {
     const observed = await inspect("old-run")
+
     const replacement = await submit(
       "parsing",
       { manifestId: "b".repeat(64), unitKey: "c".repeat(64) },
       { idempotencyKey: "legal-discovery:key:1", idempotencyKeyTTL: "7d" }
     )
+
     return {
       inspected: 1,
       afterDispatchId: value,
@@ -62,6 +67,7 @@ beforeEach(() => {
     }
   })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("reads remote disposition and submits a replacement with the persisted global key", async () => {
@@ -85,6 +91,6 @@ it("treats a retained-history 404 as missing and propagates other inspection fai
 })
 
 it("rejects an invalid page before opening the database", async () => {
-  await expect(runRegulatoryDiscoveryRecovery({ ...input, limit: 26 })).rejects.toThrow()
+  await expect(runRegulatoryDiscoveryRecovery({ ...input, limit: 26 })).rejects.toThrow(Error)
   expect(mocks.pool).not.toHaveBeenCalled()
 })

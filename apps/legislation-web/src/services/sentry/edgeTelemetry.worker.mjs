@@ -3,20 +3,27 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { registerHooks } from "node:module"
 
 globalThis.AsyncLocalStorage = AsyncLocalStorage
+
 const mode = process.argv[2]
+
 assert.ok(["enabled", "disabled", "offline"].includes(mode))
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     assert.ok(
       !/^@(?:sentry\/node(?:-core)?|opentelemetry\/sdk-node|langfuse\/otel)(?:\/|$)/u.test(specifier),
       `Node-only telemetry import: ${specifier}`
     )
+
     return nextResolve(specifier, context)
   }
 })
+
 const requests = []
+
 globalThis.fetch = async (input, init) => {
   let url
+
   if (typeof input === "string") {
     url = input
   } else if (input instanceof URL) {
@@ -24,18 +31,24 @@ globalThis.fetch = async (input, init) => {
   } else {
     url = input.url
   }
+
   requests.push({
     url,
     headers: new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   })
+
   return new Response("fixture", { status: 200 })
 }
+
 const Sentry = await import("@sentry/nextjs")
 const { assertEdgeTelemetryRuntime, createEdgeSentryOptions } = await import("./edgeSentryOptions.ts")
 const { withRequestTelemetry } = await import("./requestTelemetry.ts")
+
 assertEdgeTelemetryRuntime()
+
 const envelopes = []
 let sendFailures = 0
+
 const clientOptions = createEdgeSentryOptions(
   {
     NODE_ENV: "test",
@@ -44,6 +57,7 @@ const clientOptions = createEdgeSentryOptions(
   },
   Sentry.winterCGFetchIntegration
 )
+
 Sentry.init({
   ...clientOptions,
   tracesSampleRate: mode === "disabled" ? 0 : 1,
@@ -55,7 +69,9 @@ Sentry.init({
         sendFailures++
         throw new Error("synthetic transport offline")
       }
+
       envelopes.push(structuredClone(envelope))
+
       return { statusCode: 200 }
     },
     async flush() {
@@ -63,10 +79,15 @@ Sentry.init({
     }
   })
 })
+
 const client = Sentry.getClient()
+
 assert.ok(client)
+
 assert.equal(client.constructor.name, "VercelEdgeClient")
+
 const completed = []
+
 async function request(operation, traceId) {
   await withRequestTelemetry(
     new Request("https://trusted.example.test/api/bills", {
@@ -94,10 +115,12 @@ async function request(operation, traceId) {
         { routerKind: "App Router", routePath: "/api/bills/[billId]", routeType: "route" }
       )
       completed.push(operation)
+
       return new Response("fixture")
     }
   )
 }
+
 try {
   await Promise.all([request("record_inspection", "a".repeat(32)), request("reference_search", "b".repeat(32))])
   assert.equal(await client.flush(2000), true)
@@ -111,6 +134,7 @@ try {
   const items = envelopes.flatMap((envelope) => envelope[1])
   const errors = items.filter(([header]) => header.type === "event").map(([, payload]) => payload)
   const transactions = items.filter(([header]) => header.type === "transaction").map(([, payload]) => payload)
+
   if (mode === "enabled") {
     assert.equal(errors.length, 2)
     assert.equal(transactions.length, 2)
@@ -131,6 +155,7 @@ try {
     assert.equal(envelopes.length, 0)
     assert.equal(sendFailures > 0, mode === "offline")
   }
+
   process.stdout.write(
     `${JSON.stringify({
       mode,

@@ -7,6 +7,7 @@ const stored = {
   classification: "version",
   sourceUrl: "http://example.gov/1000.pdf?version=1"
 }
+
 const incoming = { ...stored, id: "new", sourceUrl: "https://example.gov/1000.pdf?version=1" }
 
 it("reuses the identity of the same default HTTPS download target", () => {

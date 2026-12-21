@@ -44,12 +44,14 @@ import {
 } from "./derived-policy.js"
 
 const MAX_REPORTED_FAILURES = 20
+
 // A bounded document batch can spend more than 15 minutes inside a slow
 // publisher download or PDF extraction while the worker's single database
 // connection is occupied. The lease must cover that bounded unit because its
 // heartbeat cannot borrow a second connection from the intentionally one-slot
 // pool. Trigger still provides the outer task timeout and retry boundary.
 const DERIVED_JOB_LEASE_DURATION_MINUTES = 30
+
 // Supporting-material PDF extraction is serialized per worker, and unusually
 // long PDFs are handed to managed OCR before page-by-page local extraction.
 // Keep a separate lease window for material download, extraction, and OCR
@@ -168,9 +170,11 @@ export async function executeDerivedBackfill(
   if (request.kind === "bill-documents") {
     return drainBillDocuments(input, request.options, dependencies)
   }
+
   if (request.kind === "supporting-materials") {
     return drainSupportingMaterials(input, request.options, dependencies)
   }
+
   return drainEmbeddings(input, request.options, dependencies)
 }
 
@@ -183,26 +187,34 @@ export async function drainBillDocuments(
   const maxBatches = boundedPositiveInteger(options.maxBatches ?? 1, "max batches")
   const shard = normalizeShard(options)
   const documentPartition = normalizeDocumentPartition(options)
+
   if (shard.count > 1 && (options.billId !== undefined || options.documentId !== undefined)) {
     throw new Error("Document sharding cannot be combined with targeted document or bill IDs")
   }
+
   if (options.failureCategory !== undefined && options.status !== "failed") {
     throw new Error("A document failure category requires failed status")
   }
+
   const { operation, scopeKey } = documentJobIdentity(options, shard, documentPartition)
   const process = dependencies.processBillDocuments ?? processPendingDocuments
+
   const classifyUnavailableCaliforniaPdfs =
     dependencies.classifyKnownUnavailableCaliforniaBillPdfs ?? classifyKnownUnavailableCaliforniaBillPdfs
+
   const recoverInterruptedDocuments =
     dependencies.requeueInterruptedDocuments ??
     (dependencies.processBillDocuments === undefined ? requeueInterruptedDocuments : async () => 0)
+
   const getNextDocumentBackfillAttempt: typeof nextDocumentBackfillAttempt =
     dependencies.nextDocumentBackfillAttempt ??
     (dependencies.processBillDocuments === undefined
       ? nextDocumentBackfillAttempt
       : async () => ({ hasWork: false as const }))
+
   const artifactStore = dependencies.artifactStore ?? createDocumentArtifactStore(input.config)
   const hostLimiter = dependencies.documentHostLimiter ?? createDerivedDocumentHostLimiter(input.database, input.config)
+
   const documentScope =
     documentPartition === undefined && options.jurisdictionId === undefined
       ? undefined
@@ -228,6 +240,7 @@ export async function drainBillDocuments(
     async () => {
       const interruptedRecoveryDelayMs = interruptedDocumentRecoveryDelayMs(input.config)
       const interruptedCutoff = new Date(Date.now() - interruptedRecoveryDelayMs)
+
       const recovered =
         documentScope === undefined
           ? await recoverInterruptedDocuments(input.database, interruptedCutoff, Math.min(batchSize, 1_000), shard)
@@ -238,12 +251,16 @@ export async function drainBillDocuments(
               shard,
               documentScope
             )
+
       const terminalClassification = shouldClassifyUnavailableCaliforniaPdfs(options)
         ? await classifyUnavailableCaliforniaPdfs(input.database, Math.min(batchSize * maxBatches, 100_000))
         : { classified: 0, identifiers: [] }
+
       const statuses: Array<NonNullable<BillDocumentDrainOptions["status"]>> =
         options.status === undefined ? ["pending", "failed"] : [options.status]
+
       let remainingBatches = maxBatches
+
       let drained: DrainResult = {
         batches: 0,
         counts: createJobCounts(),
@@ -253,10 +270,12 @@ export async function drainBillDocuments(
         ocrDocumentIds: [],
         ocrMaterialIds: []
       }
+
       for (const status of statuses) {
         if (remainingBatches === 0) {
           break
         }
+
         const result = await drainBatches<DocumentJobResult>(batchSize, remainingBatches, async () =>
           process(input.database, {
             artifactStore,
@@ -277,16 +296,19 @@ export async function drainBillDocuments(
             timeoutMs: input.config.ingestion.requestTimeoutMs
           })
         )
+
         drained = combineDrainResults(drained, result)
         // A status probe that finds no records is only a bounded check for the
         // next status; it must not spend this run's productive-work budget.
         // Otherwise a shard with no pending rows can never reach due failed
         // rows when maxBatches is one.
         remainingBatches -= productiveBatchCount(result)
+
         if (result.hasMore) {
           break
         }
       }
+
       const nextAttempt = await getNextDocumentBackfillAttempt(input.database, {
         interruptedDocumentRecoveryAfter: interruptedCutoff,
         interruptedDocumentRecoveryDelayMs: interruptedRecoveryDelayMs,
@@ -297,12 +319,13 @@ export async function drainBillDocuments(
         shardCount: shard.count,
         shardIndex: shard.index
       })
+
       return {
         checkpoint: {
           ...drainCheckpoint("bill-documents", drained, nextAttempt.hasWork),
           deferred: drained.deferred,
-          ...(drained.ocrDocumentIds.length === 0 ? {} : { ocrDocumentIds: drained.ocrDocumentIds }),
-          ...(nextAttempt.nextAttemptAt === undefined ? {} : { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
+          ...(drained.ocrDocumentIds.length !== 0 && { ocrDocumentIds: drained.ocrDocumentIds }),
+          ...(nextAttempt.nextAttemptAt !== undefined && { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
         },
         counts: {
           ...drained.counts,
@@ -324,12 +347,15 @@ export async function drainSupportingMaterials(
   const maxBatches = boundedPositiveInteger(options.maxBatches ?? 1, "max batches")
   const process = dependencies.processSupportingMaterials ?? processPendingSupportingMaterials
   const getNextAttempt = dependencies.nextSupportingMaterialBackfillAttempt ?? nextSupportingMaterialBackfillAttempt
+
   const recoverInterrupted =
     dependencies.requeueInterruptedSupportingMaterials ??
     (dependencies.processSupportingMaterials === undefined ? requeueInterruptedSupportingMaterials : async () => 0)
+
   const artifactStore = dependencies.artifactStore ?? createDocumentArtifactStore(input.config)
   const hostLimiter = dependencies.documentHostLimiter ?? createDerivedDocumentHostLimiter(input.database, input.config)
   const shard = normalizeShard(options)
+
   const jobIdentity =
     shard.count === 1
       ? { operation: "process-supporting-materials", scopeKey: "all" }
@@ -355,6 +381,7 @@ export async function drainSupportingMaterials(
       const interruptedRecoveryDelayMs = interruptedDocumentRecoveryDelayMs(input.config)
       const interruptedCutoff = new Date(Date.now() - interruptedRecoveryDelayMs)
       const recovered = await recoverInterrupted(input.database, interruptedCutoff, Math.min(batchSize, 1_000), shard)
+
       const drained = await drainBatches<SupportingMaterialJobResult>(batchSize, maxBatches, async () =>
         process(input.database, {
           artifactStore,
@@ -371,6 +398,7 @@ export async function drainSupportingMaterials(
           timeoutMs: input.config.ingestion.requestTimeoutMs
         })
       )
+
       const nextAttempt = await getNextAttempt(input.database, {
         interruptedRecoveryAfter: interruptedCutoff,
         interruptedRecoveryDelayMs,
@@ -379,11 +407,12 @@ export async function drainSupportingMaterials(
         shardCount: shard.count,
         shardIndex: shard.index
       })
+
       return {
         checkpoint: {
           ...drainCheckpoint("supporting-materials", drained, nextAttempt.hasWork),
-          ...(drained.ocrMaterialIds.length === 0 ? {} : { ocrMaterialIds: drained.ocrMaterialIds }),
-          ...(nextAttempt.nextAttemptAt === undefined ? {} : { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
+          ...(drained.ocrMaterialIds.length !== 0 && { ocrMaterialIds: drained.ocrMaterialIds }),
+          ...(nextAttempt.nextAttemptAt !== undefined && { nextAttemptAt: nextAttempt.nextAttemptAt.toISOString() })
         },
         counts: {
           ...drained.counts,
@@ -404,52 +433,69 @@ export async function drainEmbeddings(
   if (input.config.model.apiKey === undefined && dependencies.embeddingClients === undefined) {
     throw new Error("OPENROUTER_API_KEY is required for embedding backfill")
   }
+
   const batchSize = boundedPositiveInteger(options.batchSize ?? 64, "batch size")
   const maxBatches = boundedPositiveInteger(options.maxBatches ?? 1, "max batches")
+
   const bulkMode =
     maxBatches > 1 &&
     options.amendmentId === undefined &&
     options.billId === undefined &&
     options.documentId === undefined &&
     options.materialId === undefined
+
   const selectionBatchSize = bulkMode ? batchSize * maxBatches : batchSize
   const drainIterations = bulkMode ? 1 : maxBatches
   const providerBatchSize = options.providerBatchSize ?? batchSize
+
   const persistenceBatchSize =
     options.persistenceBatchSize ?? (bulkMode ? Math.min(selectionBatchSize, 128) : batchSize)
+
   const shard = normalizeShard(options)
+
   const targets = {
     amendmentId: options.amendmentId,
     billId: options.billId,
     documentId: options.documentId,
     materialId: options.materialId
   }
+
   const hasTarget = Object.values(targets).some((value) => value !== undefined)
+
   if (Object.values(targets).some((value) => value !== undefined && value.trim().length === 0)) {
     throw new Error("Embedding target IDs must not be empty")
   }
+
   const scopedProducts = EMBEDDING_JOB_KINDS.filter((product) => {
     if (!hasTarget) {
       return true
     }
+
     if (product === "amendments") {
       return options.amendmentId !== undefined
     }
+
     if (product === "bills") {
       return options.billId !== undefined
     }
+
     if (product === "materials") {
       return options.materialId !== undefined
     }
+
     return options.billId !== undefined || options.documentId !== undefined
   })
+
   const products = [...new Set(options.products ?? scopedProducts)].sort()
+
   if (products.some((product) => !scopedProducts.includes(product))) {
     throw new Error("Targeted embedding products require a matching target ID")
   }
+
   if (products.length === 0) {
     throw new Error("Embedding backfill requires at least one product")
   }
+
   if (
     shard.count > 1 &&
     (options.amendmentId !== undefined ||
@@ -459,19 +505,26 @@ export async function drainEmbeddings(
   ) {
     throw new Error("Embedding sharding cannot be combined with targeted IDs")
   }
+
   const clients = dependencies.embeddingClients ?? createEmbeddingClients(input.config)
   const embedAmendmentRecords = dependencies.embedAmendments ?? embedAmendments
   const embedBillRecords = dependencies.embedBills ?? embedBills
   const embedDocumentSectionRecords = dependencies.embedDocumentSections ?? embedDocumentSections
+
   const embedSupportingMaterialSectionRecords =
     dependencies.embedSupportingMaterialSections ?? embedSupportingMaterialSections
+
   const productScope = products.join("+")
+
   const operation =
     shard.count === 1 ? `refresh-embeddings-${productScope}` : `refresh-embeddings-${productScope}-shard-${shard.index}`
+
   let scopeKey = shard.count === 1 ? productScope : `${productScope}:shard:${shard.index}-of-${shard.count}`
+
   if (hasTarget) {
     scopeKey = `${productScope}:target:${createHash("sha256").update(JSON.stringify(targets)).digest("hex")}`
   }
+
   const checkpointStream = `embeddings:${scopeKey}`
 
   return runBackfillJob(
@@ -481,8 +534,8 @@ export async function drainEmbeddings(
       checkpointStream,
       executionSettings: {
         databasePoolMaxConnections: input.config.backfill.derivedDatabaseMaxConnections,
-        ...(bulkMode || options.persistenceBatchSize !== undefined ? { persistenceBatchSize } : {}),
-        ...(bulkMode || options.providerBatchSize !== undefined ? { providerBatchSize } : {}),
+        ...((bulkMode || options.persistenceBatchSize !== undefined) && { persistenceBatchSize }),
+        ...((bulkMode || options.providerBatchSize !== undefined) && { providerBatchSize }),
         shardCount: shard.count,
         shardIndex: shard.index
       },
@@ -499,27 +552,32 @@ export async function drainEmbeddings(
         input.database,
         checkpointStream
       )
+
       // A completed targeted pass must inspect freshness again after later source/OCR updates.
       // Incomplete passes retain their cursor so bounded continuations still make progress.
       const loadedCheckpoint =
         hasTarget && products.every((product) => persistedCheckpoint[product].complete)
           ? initialEmbeddingCheckpoint
           : persistedCheckpoint
+
       const enabled = new Set<EmbeddingJobKind>(products)
+
       const checkpoint: EmbeddingDrainCheckpoint = {
         amendments: enabled.has("amendments") ? loadedCheckpoint.amendments : { complete: true, cursor: "" },
         bills: enabled.has("bills") ? loadedCheckpoint.bills : { complete: true, cursor: "" },
         materials: enabled.has("materials") ? loadedCheckpoint.materials : { complete: true, cursor: "" },
         sections: enabled.has("sections") ? loadedCheckpoint.sections : { complete: true, cursor: "" }
       }
+
       const drained = await drainEmbeddingBatches(drainIterations, checkpoint, async (progress) => {
         const selection = {
           limit: selectionBatchSize,
-          ...(bulkMode || options.persistenceBatchSize !== undefined ? { persistenceBatchSize } : {}),
-          ...(bulkMode || options.providerBatchSize !== undefined ? { providerBatchSize } : {}),
+          ...((bulkMode || options.persistenceBatchSize !== undefined) && { persistenceBatchSize }),
+          ...((bulkMode || options.providerBatchSize !== undefined) && { providerBatchSize }),
           shardCount: shard.count,
           shardIndex: shard.index
         }
+
         const amendments = progress.amendments.complete
           ? completedEmbeddingJobResult()
           : await embedAmendmentRecords(input.database, requireEmbeddingClient(clients, "amendments"), {
@@ -528,6 +586,7 @@ export async function drainEmbeddings(
               amendmentId: options.amendmentId,
               rolloutId: input.correlationId
             })
+
         const bills = progress.bills.complete
           ? completedEmbeddingJobResult()
           : await embedBillRecords(input.database, requireEmbeddingClient(clients, "bills"), {
@@ -536,6 +595,7 @@ export async function drainEmbeddings(
               billId: options.billId,
               rolloutId: input.correlationId
             })
+
         const sections = progress.sections.complete
           ? completedEmbeddingJobResult()
           : await embedDocumentSectionRecords(input.database, requireEmbeddingClient(clients, "sections"), {
@@ -545,6 +605,7 @@ export async function drainEmbeddings(
               documentId: options.documentId,
               rolloutId: input.correlationId
             })
+
         const materials = progress.materials.complete
           ? completedEmbeddingJobResult()
           : await embedSupportingMaterialSectionRecords(input.database, requireEmbeddingClient(clients, "materials"), {
@@ -553,8 +614,10 @@ export async function drainEmbeddings(
               materialId: options.materialId,
               rolloutId: input.correlationId
             })
+
         return { amendments, bills, materials, sections }
       })
+
       return {
         checkpoint: { ...drainCheckpoint("embeddings", drained), embedding: drained.checkpoint },
         counts: drained.counts,
@@ -593,6 +656,7 @@ async function runBackfillJob(
   >
 ): Promise<JobResult> {
   const run = jobRunner ?? runIngestionJob
+
   const jobInput = {
     checkpointStream: details.checkpointStream,
     correlationId: input.correlationId,
@@ -600,16 +664,18 @@ async function runBackfillJob(
     operation: details.operation,
     scope: {
       batchSize: details.batchSize,
-      ...(details.executionSettings === undefined ? {} : { executionSettings: details.executionSettings }),
+      ...(details.executionSettings !== undefined && { executionSettings: details.executionSettings }),
       kind: details.kind,
       maxBatches: details.maxBatches
     },
     scopeKey: details.scopeKey,
     source: details.source
   }
+
   if (input.workflowExecutionId === undefined) {
     return run(input.database, jobInput, execute)
   }
+
   return run(input.database, { ...jobInput, workflowExecutionId: input.workflowExecutionId }, execute)
 }
 
@@ -625,22 +691,29 @@ async function drainBatches<Result extends { counts: JobCounts; failures: JobRes
   let hasMore = true
   const ocrDocumentIds: string[] = []
   const ocrMaterialIds: string[] = []
+
   while (batches < maxBatches && hasMore) {
     const result = await process()
     addCounts(counts, result.counts)
+
     if ("deferred" in result && typeof result.deferred === "number") {
       deferred += result.deferred
     }
+
     failures.push(...result.failures.slice(0, Math.max(0, MAX_REPORTED_FAILURES - failures.length)))
+
     if ("ocrDocumentIds" in result && Array.isArray(result.ocrDocumentIds)) {
       ocrDocumentIds.push(...result.ocrDocumentIds.filter((id): id is string => typeof id === "string"))
     }
+
     if ("ocrMaterialIds" in result && Array.isArray(result.ocrMaterialIds)) {
       ocrMaterialIds.push(...result.ocrMaterialIds.filter((id): id is string => typeof id === "string"))
     }
+
     batches += 1
     hasMore = result.counts.discovered === batchSize
   }
+
   return { batches, counts, deferred, failures, hasMore, ocrDocumentIds, ocrMaterialIds }
 }
 
@@ -648,6 +721,7 @@ function combineDrainResults(left: DrainResult, right: DrainResult): DrainResult
   const counts = createJobCounts()
   addCounts(counts, left.counts)
   addCounts(counts, right.counts)
+
   return {
     batches: left.batches + right.batches,
     counts,
@@ -679,12 +753,16 @@ async function drainEmbeddingBatches(
   let batches = 0
   let checkpoint = initialCheckpoint
   let hasMore = !embeddingCheckpointComplete(checkpoint)
+
   while (batches < maxBatches && hasMore) {
     const result = await embed(checkpoint)
+
     const embedded =
       result.amendments.embedded + result.bills.embedded + result.sections.embedded + result.materials.embedded
+
     const skipped =
       result.amendments.skipped + result.bills.skipped + result.sections.skipped + result.materials.skipped
+
     counts.inserted += embedded
     counts.skipped += skipped
     batches += 1
@@ -696,6 +774,7 @@ async function drainEmbeddingBatches(
     }
     hasMore = !embeddingCheckpointComplete(checkpoint)
   }
+
   return { batches, checkpoint, counts, deferred: 0, failures: [], hasMore, ocrDocumentIds: [], ocrMaterialIds: [] }
 }
 
@@ -726,6 +805,7 @@ async function loadEmbeddingCheckpoint(
   const existing = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "openrouter"), eq(syncCheckpoints.stream, stream))
   })
+
   return parseEmbeddingCheckpoint(existing?.cursor)
 }
 
@@ -733,10 +813,13 @@ function parseEmbeddingCheckpoint(value: unknown): EmbeddingDrainCheckpoint {
   if (!isRecord(value) || !("embedding" in value)) {
     return initialEmbeddingCheckpoint
   }
+
   const embedding = value.embedding
+
   if (!isRecord(embedding)) {
     return initialEmbeddingCheckpoint
   }
+
   return {
     amendments: parseEmbeddingProgress(embedding, "amendments"),
     bills: parseEmbeddingProgress(embedding, "bills"),
@@ -754,11 +837,14 @@ function parseEmbeddingProgress(
   key: "amendments" | "bills" | "materials" | "sections"
 ): Readonly<{ complete: boolean; cursor: string }> {
   const progress = value[key]
+
   if (typeof progress !== "object" || progress === null) {
     return { complete: false, cursor: "" }
   }
+
   const complete = "complete" in progress && progress.complete === true
   const cursor = "cursor" in progress && typeof progress.cursor === "string" ? progress.cursor : ""
+
   return { complete, cursor }
 }
 
@@ -766,6 +852,7 @@ function createDocumentArtifactStore(config: LegislationConfig): ArtifactStore {
   if (config.azure.storageAccount !== undefined) {
     return new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.normalizedDocumentContainer)
   }
+
   return new LocalArtifactStore(resolve(config.ingestion.sourceDirectory, "documents"))
 }
 
@@ -801,12 +888,10 @@ function documentExecutionSettings(
     documentHostDefaultSlots: config.backfill.documentHostDefaultSlots,
     documentHostLeaseMs: Math.max(config.backfill.documentHostLeaseMs, config.ingestion.requestTimeoutMs + 30_000),
     downloadConcurrency: config.ingestion.concurrency,
-    ...(documentPartition === undefined
-      ? {}
-      : {
-          documentPartitionCount: documentPartition.count,
-          documentPartitionIndex: documentPartition.index
-        }),
+    ...(documentPartition !== undefined && {
+      documentPartitionCount: documentPartition.count,
+      documentPartitionIndex: documentPartition.index
+    }),
     shardCount: shard.count,
     shardIndex: shard.index
   }
@@ -814,9 +899,11 @@ function documentExecutionSettings(
 
 function createEmbeddingClients(config: LegislationConfig): Record<EmbeddingJobKind, EmbeddingClient> {
   const apiKey = config.model.apiKey
+
   if (apiKey === undefined) {
     throw new Error("OPENROUTER_API_KEY is required for embedding backfill")
   }
+
   const create = (product: EmbeddingRouteProduct) =>
     new OpenRouterEmbeddingClient({
       apiKey,
@@ -825,6 +912,7 @@ function createEmbeddingClients(config: LegislationConfig): Record<EmbeddingJobK
       route: embeddingRouteFor(product),
       timeoutMs: config.ingestion.requestTimeoutMs
     })
+
   return {
     amendments: create("structured-amendment"),
     bills: create("bill"),
@@ -838,9 +926,11 @@ function requireEmbeddingClient(
   kind: EmbeddingJobKind
 ): EmbeddingClient {
   const client = clients[kind]
+
   if (client === undefined) {
     throw new Error(`Embedding client for ${kind} is not configured`)
   }
+
   return client
 }
 
@@ -850,9 +940,11 @@ function normalizeShard(input: Readonly<{ shardCount?: number; shardIndex?: numb
 } {
   const count = boundedPositiveInteger(input.shardCount ?? 1, "shard count")
   const index = input.shardIndex ?? 0
+
   if (!Number.isSafeInteger(index) || index < 0 || index >= count) {
     throw new Error("Shard index must be a zero-based integer smaller than shard count")
   }
+
   return { count, index }
 }
 
@@ -866,17 +958,22 @@ function normalizeDocumentPartition(
   if (input.documentPartitionCount === undefined && input.documentPartitionIndex === undefined) {
     return undefined
   }
+
   if (input.documentPartitionCount === undefined || input.documentPartitionIndex === undefined) {
     throw new Error("Document partition count and index must be configured together")
   }
+
   if (input.jurisdictionId === undefined) {
     throw new Error("Document partitioning requires an exact jurisdiction ID")
   }
+
   const count = boundedPositiveInteger(input.documentPartitionCount, "document partition count", 8)
   const index = input.documentPartitionIndex
+
   if (!Number.isSafeInteger(index) || index < 0 || index >= count) {
     throw new Error("Document partition index must be a zero-based integer smaller than partition count")
   }
+
   return count === 1 ? undefined : { count, index }
 }
 
@@ -887,20 +984,24 @@ function documentJobIdentity(
 ): Readonly<{ operation: string; scopeKey: string }> {
   if (options.billId !== undefined || options.documentId !== undefined) {
     const target = options.billId !== undefined ? `bill:${options.billId}` : `document:${options.documentId}`
+
     return { operation: "process-documents", scopeKey: `target:${createHash("sha256").update(target).digest("hex")}` }
   }
+
   if (documentPartition !== undefined) {
     return {
       operation: `process-documents-jurisdiction-${options.jurisdictionId}-partition-${documentPartition.index}-of-${documentPartition.count}`,
       scopeKey: `jurisdiction:${options.jurisdictionId}:partition:${documentPartition.index}-of-${documentPartition.count}`
     }
   }
+
   if (shard.count === 1) {
     return {
       operation: "process-documents",
       scopeKey: options.jurisdictionId === undefined ? "all" : `jurisdiction:${options.jurisdictionId}`
     }
   }
+
   return { operation: `process-documents-shard-${shard.index}`, scopeKey: `shard:${shard.index}-of-${shard.count}` }
 }
 
@@ -919,6 +1020,7 @@ function boundedPositiveInteger(value: number, name: string, maximum?: number): 
   if (!Number.isSafeInteger(value) || value < 1 || (maximum !== undefined && value > maximum)) {
     throw new Error(`${name} must be a positive integer${maximum === undefined ? "" : ` no greater than ${maximum}`}`)
   }
+
   return value
 }
 

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 export const linksSchema = z.object({ self: z.string().min(1) }).strict()
+
 export const resourceSchema = z
   .object({
     data: z.json(),
@@ -8,6 +9,7 @@ export const resourceSchema = z
     meta: z.object({ correlationId: z.string().min(1), warnings: z.array(z.string()) }).strict()
   })
   .strict()
+
 export const pageSchema = z
   .object({
     data: z.array(z.json()),
@@ -23,6 +25,7 @@ export const pageSchema = z
       .strict()
   })
   .strict()
+
 export const searchPageSchema = pageSchema.extend({
   meta: pageSchema.shape.meta.extend({
     isReranked: z.boolean(),

@@ -14,6 +14,7 @@ const BILL_ID = "bill:us:119:hr:1"
 
 function amendment(index: number, recordType: "document" | "structured"): AmendmentSummary {
   const id = recordType === "structured" ? `amendment:structured:${index}` : `amendment:document:document:${index}`
+
   return {
     billId: BILL_ID,
     canonicalUrl: `${API_BASE_URL}/api/amendments/${encodeURIComponent(id)}`,
@@ -42,6 +43,7 @@ function amendment(index: number, recordType: "document" | "structured"): Amendm
 describe("bill detail query contracts", () => {
   it("uses the shared amendment continuation codec across structured and document child pages", () => {
     const childLimit = 25
+
     const page = billDetailAmendmentPage(
       Array.from({ length: childLimit + 1 }, (_value, index) => amendment(index + 1, "structured")).concat(
         Array.from({ length: childLimit + 1 }, (_value, index) => amendment(index + 1, "document"))

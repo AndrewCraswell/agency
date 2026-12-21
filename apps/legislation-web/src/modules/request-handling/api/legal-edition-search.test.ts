@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createLegalEditionSearch } from "./legal-edition-search"
 
 vi.mock("@repo/legislation-core/legal-text/rights", () => ({ requireRights: vi.fn<() => Promise<void>>() }))
+
 const editionId = "00000000-0000-4000-8000-000000000001"
 const versionId = "00000000-0000-4000-8000-000000000002"
 const generationId = "b".repeat(64)
@@ -14,6 +15,7 @@ const inventoryHash = "d".repeat(64)
 const signature = "e".repeat(64)
 const body = "Ethical conduct standards."
 const id = digest(JSON.stringify([generationId, 0]))
+
 const data = {
   id,
   versionId,
@@ -28,6 +30,7 @@ const data = {
   inputHash: digest(body),
   rowContinuation: null
 }
+
 const metadata = {
   id: generationId,
   provision_version_id: versionId,
@@ -40,7 +43,9 @@ const metadata = {
   passage_count: 1,
   eligibility: "eligible"
 }
+
 const passage = { id, ordinal: 0, body, input_text: body, data }
+
 const edition = {
   id: editionId,
   code_id: editionId,
@@ -56,12 +61,14 @@ const edition = {
   published_at: "2026-09-15T01:00:00Z",
   attribution: null
 }
+
 const registration = {
   edition_id: editionId,
   preparation_id: preparationId,
   inventory_hash: inventoryHash,
   expected_count: 1
 }
+
 const receipt = {
   scope_id: editionId,
   preparation_id: preparationId,
@@ -69,8 +76,10 @@ const receipt = {
   generation_count: 1,
   passage_count: 1
 }
+
 const summary = { scope_id: editionId, generations: 1, passages: 1, inventory: signature }
 const candidate = { ...passage, edition_id: editionId, generation_id: generationId, metadata, score: 0.1 }
+
 const original = {
   ...passage,
   generation_id: generationId,
@@ -83,18 +92,22 @@ const original = {
   parent_id: null,
   content_hash: "a".repeat(64)
 }
+
 const pools: pg.Pool[] = []
+
 afterEach(async () => {
   vi.restoreAllMocks()
   vi.mocked(requireRights).mockReset()
   await Promise.all(pools.splice(0).map((pool) => pool.end()))
 })
+
 function connection() {
   const pool = new pg.Pool()
   pools.push(pool)
   const client = Object.assign(new pg.Client(), { release: vi.fn<() => void>() })
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
+
   const rows = (values: unknown[] = []) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -103,17 +116,22 @@ function connection() {
       oid: 0,
       fields: []
     }))
+
   return { pool, connect, rows, query }
 }
+
 function fixture() {
   const source = connection(),
     target = connection()
+
   const search = createLegalEditionSearch(source.pool, target.pool, ["org"])
   const request = { editionIds: [editionId], query: "ethical" }
+
   const run = () =>
     runWithRequestContext({ correlationId: "test", identity: { userId: "user", organizationId: "org" } }, () =>
       search(request)
     )
+
   function sourcePlan(registrations = [registration]) {
     source.rows([{ name: "canonical" }])
     source.rows()
@@ -123,6 +141,7 @@ function fixture() {
     source.rows([{ policy_hash: "a".repeat(64) }])
     source.rows(registrations)
   }
+
   function targetPlan(receipts = [receipt]) {
     target.rows([{ name: "legislation_passage_search" }])
     target.rows()
@@ -130,6 +149,7 @@ function fixture() {
     target.rows()
     target.rows(receipts)
   }
+
   return { source, target, search, request, run, sourcePlan, targetPlan }
 }
 
@@ -167,11 +187,13 @@ it("rejects changed target receipts and missing memberships before ranking", asy
     const f = fixture()
     f.sourcePlan()
     f.targetPlan(changedReceipt ? [{ ...receipt, inventory_hash: "f".repeat(64) }] : [receipt])
+
     if (!changedReceipt) {
       f.target.rows()
       f.source.rows([summary])
       f.target.rows([{ ...summary, inventory: "f".repeat(64) }])
     }
+
     f.target.rows()
     f.source.rows()
     await expect(f.run()).rejects.toMatchObject({ category: "dependency_unavailable" })
@@ -196,6 +218,7 @@ function readyFixture(corrupt = false) {
   f.source.rows([original])
   f.target.rows()
   f.source.rows()
+
   return f
 }
 
@@ -240,11 +263,13 @@ it.each(["revocation", "missing_passage"])("rejects %s before ranking", async (k
   f.sourcePlan()
   f.targetPlan()
   f.target.rows(kind === "revocation" ? [{}] : [])
+
   if (kind === "missing_passage") {
     f.source.rows([summary])
     f.target.rows([summary])
     f.target.rows([{ scope_id: editionId, passages: 0 }])
   }
+
   f.target.rows()
   f.source.rows()
   await expect(f.run()).rejects.toMatchObject({ category: "dependency_unavailable" })

@@ -2,23 +2,29 @@ import { z } from "zod"
 
 export function parseActionProvenanceSessionScope(input: { state: string; session: string }) {
   const state = z.enum(["ak", "nc", "ca"]).parse(input.state)
+
   const session = z
     .string()
     .regex(/^[a-z0-9-]+$/)
     .parse(input.session)
+
   const names = { ak: "Alaska", nc: "North Carolina", ca: "California" }
+
   return { state, session, jurisdictionName: names[state] }
 }
 
 export function parseActionProvenanceScope(input: { state: string; session: string; billId: string }) {
   const scope = parseActionProvenanceSessionScope(input)
   const { state, session } = scope
+
   if (!input.billId.startsWith(`bill:${state}:${session}:`)) {
     throw new Error("Bill must belong to the explicitly selected state and session")
   }
+
   if (state === "ca" && input.billId !== "bill:ca:20232024:ab:2652") {
     throw new Error("California action provenance repair is limited to AB 2652 in the 2023-2024 session")
   }
+
   return scope
 }
 
@@ -36,6 +42,7 @@ export function planActionProvenance(expectedInput: unknown, storedInput: unknow
   const expected = z.array(actionSchema).min(1).parse(expectedInput)
   const stored = z.array(actionSchema).parse(storedInput)
   const byId = new Map(expected.map((action) => [action.id, action]))
+
   if (
     expected.length !== stored.length ||
     byId.size !== expected.length ||
@@ -45,9 +52,12 @@ export function planActionProvenance(expectedInput: unknown, storedInput: unknow
   ) {
     throw new Error("Action timeline identity or count differs from retained evidence")
   }
+
   const updates: Array<{ id: string; sourceUrl: string }> = []
+
   for (const actual of stored) {
     const source = byId.get(actual.id)
+
     if (
       !source ||
       source.ordinal !== actual.ordinal ||
@@ -57,12 +67,15 @@ export function planActionProvenance(expectedInput: unknown, storedInput: unknow
     ) {
       throw new Error("Action timeline content differs from retained evidence")
     }
+
     if (source.sourceUrl === null || (actual.sourceUrl !== null && actual.sourceUrl !== source.sourceUrl)) {
       throw new Error("Action source is absent from evidence or conflicts with stored provenance")
     }
+
     if (actual.sourceUrl === null) {
       updates.push({ id: actual.id, sourceUrl: source.sourceUrl })
     }
   }
+
   return updates
 }

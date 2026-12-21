@@ -10,6 +10,7 @@ const ownerId = "00000000-0000-4000-8000-000000000002"
 const codeId = "00000000-0000-4000-8000-000000000003"
 const editionId = "00000000-0000-4000-8000-000000000004"
 const observationId = "00000000-0000-4000-8000-000000000005"
+
 const provisionVersion = {
   id: versionId,
   provisionId: ownerId,
@@ -20,6 +21,7 @@ const provisionVersion = {
   nodeKind: "section",
   language: "en"
 }
+
 const publicationVersion = {
   id: versionId,
   documentId: ownerId,
@@ -28,6 +30,7 @@ const publicationVersion = {
   heading: "Published rule",
   publicationKind: "final_rule"
 }
+
 const editionContext = {
   edition: {
     id: editionId,
@@ -51,6 +54,7 @@ const editionContext = {
   isLatestValidated: true,
   textUrl: `/api/legal/versions/${versionId}/text?editionId=${editionId}`
 }
+
 const publicationContext = {
   sourceObservationId: observationId,
   documentId: ownerId,
@@ -64,7 +68,9 @@ const publicationContext = {
   updatedAt: "2026-09-17T00:00:00.000000Z",
   textUrl: `/api/legal/versions/${versionId}/text?sourceObservationId=${observationId}`
 }
+
 const pools: pg.Pool[] = []
+
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(pools.splice(0).map((pool) => pool.end()))
@@ -77,8 +83,10 @@ function fixture() {
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
   const read = createLegalVersionReader(pool, ["org"])
+
   const invoke = <T>(operation: () => Promise<T>) =>
     runWithRequestContext({ correlationId: "test", identity: { userId: "user", organizationId: "org" } }, operation)
+
   const rows = (values: unknown[] = []) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -87,16 +95,19 @@ function fixture() {
       oid: 0,
       fields: []
     }))
+
   const begin = () => {
     rows()
     rows()
     rows()
   }
+
   const rights = () => {
     const stored = { policy: officialFederalRights, policy_hash: digest(JSON.stringify(officialFederalRights)) }
     rows([stored])
     rows([stored])
   }
+
   return { read, invoke, rows, begin, rights, connect, query }
 }
 

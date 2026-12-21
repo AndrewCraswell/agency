@@ -88,6 +88,7 @@ describe("meeting participant projection", () => {
 
   it("keeps a singleton read valid when its participant selection has no event ID", () => {
     const singletonRead = read()
+
     const participant = {
       id: singletonRead.participant.id,
       name: singletonRead.participant.name,
@@ -101,9 +102,11 @@ describe("meeting participant projection", () => {
 
   it("fails closed for incomplete linked provenance or a mismatched parent ID", () => {
     const incomplete = read()
+
     if (incomplete.person === null) {
       throw new Error("Expected person fixture")
     }
+
     const incompletePerson = { ...incomplete.person, provenanceComplete: false }
     expect(() =>
       projectMeetingParticipantRead({ ...incomplete, person: incompletePerson }, "https://api.example.test")

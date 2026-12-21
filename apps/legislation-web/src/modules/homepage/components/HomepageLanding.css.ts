@@ -3,10 +3,12 @@ import { createVar, keyframes, style } from "@vanilla-extract/css"
 export const entrancePose = createVar()
 const entranceRange = createVar()
 const entranceEasing = createVar()
+
 const cardEntrance = keyframes({
   from: { opacity: 0, transform: entrancePose },
   to: { opacity: 1, transform: "none" }
 })
+
 export const scrollEntrance = style({
   vars: {
     [entrancePose]: "translate3d(0, 120px, 0) scale(0.96)",
@@ -38,12 +40,14 @@ const inviteScroll = keyframes({
   "0%, 100%": { transform: "translateY(0)" },
   "50%": { transform: "translateY(6px)" }
 })
+
 const hoverScroll = keyframes({
   "0%, 100%": { transform: "translateY(0)" },
   "50%": { transform: "translateY(10px)" }
 })
 
 export const page = style({ minHeight: "100dvh" })
+
 export const skip = style({
   position: "absolute",
   top: 8,
@@ -55,6 +59,7 @@ export const skip = style({
   transform: "translateY(-200%)",
   ":focus": { transform: "translateY(0)", outline: "2px solid var(--ring)" }
 })
+
 export const hero = style({
   display: "flex",
   flexDirection: "column",
@@ -67,6 +72,7 @@ export const hero = style({
     "(max-height: 48rem) and (min-width: 48rem)": { paddingTop: 56, gap: 40 }
   }
 })
+
 export const heroContent = style({
   display: "flex",
   flexDirection: "column",
@@ -76,7 +82,9 @@ export const heroContent = style({
   alignItems: "center",
   "@media": { "(max-width: 48rem)": { gap: 44 } }
 })
+
 export const heading = style({ display: "grid", gap: 16, maxWidth: 720, textAlign: "center" })
+
 export const title = style({
   margin: 0,
   fontFamily: "var(--font-fraunces), Georgia, serif",
@@ -87,6 +95,7 @@ export const title = style({
   letterSpacing: 0,
   "@media": { "(max-width: 48rem)": { fontSize: 36 }, "(max-width: 24rem)": { fontSize: 32 } }
 })
+
 export const description = style({
   margin: "0 auto",
   maxWidth: 600,
@@ -95,7 +104,9 @@ export const description = style({
   color: "var(--muted-foreground)",
   textWrap: "pretty"
 })
+
 export const composer = style({ width: "100%", maxWidth: 720, minWidth: 0 })
+
 export const questions = style({
   display: "flex",
   flexDirection: "column",
@@ -106,6 +117,7 @@ export const questions = style({
   paddingInline: 16,
   "@media": { "(max-width: 40rem)": { paddingInline: 0 } }
 })
+
 export const questionRow = style({
   display: "flex",
   justifyContent: "center",
@@ -129,7 +141,8 @@ export const questionRow = style({
     }
   }
 })
-const questionShape = style({
+
+const questionFields = style({
   display: "inline-flex",
   boxSizing: "border-box",
   border: "1px solid var(--border)",
@@ -145,8 +158,9 @@ const questionShape = style({
   lineHeight: 1.4,
   fontWeight: 500
 })
+
 export const questionSkeleton = style([
-  questionShape,
+  questionFields,
   {
     width: "44ch",
     height: "calc(1lh + 18px)",
@@ -158,8 +172,9 @@ export const questionSkeleton = style([
     }
   }
 ])
+
 export const question = style([
-  questionShape,
+  questionFields,
   {
     textAlign: "center",
     color: "var(--foreground)",
@@ -171,6 +186,7 @@ export const question = style([
     "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } }
   }
 ])
+
 export const handoff = style({
   display: "flex",
   flexDirection: "column",
@@ -184,6 +200,7 @@ export const handoff = style({
   ":focus-visible": { outline: "2px solid var(--ring)", outlineOffset: 4 },
   ":hover": { color: "var(--primary)" }
 })
+
 export const handoffArrow = style({
   animation: `${inviteScroll} 1.8s ease-in-out infinite`,
   selectors: {
@@ -191,6 +208,7 @@ export const handoffArrow = style({
   },
   "@media": { "(prefers-reduced-motion: reduce)": { animation: "none" } }
 })
+
 export const band = style({
   padding: "96px 24px",
   borderTop: "1px solid var(--border)",
@@ -198,8 +216,10 @@ export const band = style({
   overflowX: "clip",
   "@media": { "(max-width: 48rem)": { padding: "56px 20px" } }
 })
+
 export const inner = style({ maxWidth: 1040, margin: "0 auto", minWidth: 0 })
 export const sectionHead = style({ display: "grid", gap: 16, marginBottom: 48, maxWidth: 760 })
+
 export const sectionDescription = style({
   maxWidth: 640,
   fontSize: 16,
@@ -207,6 +227,7 @@ export const sectionDescription = style({
   color: "var(--muted-foreground)",
   textWrap: "pretty"
 })
+
 export const eyebrow = style({
   fontFamily: "var(--font-public-sans), sans-serif",
   fontSize: 12,
@@ -214,6 +235,7 @@ export const eyebrow = style({
   color: "var(--subtle)",
   textTransform: "uppercase"
 })
+
 export const sectionTitle = style({
   fontFamily: "var(--font-fraunces), Georgia, serif",
   fontSize: 30,
@@ -222,6 +244,7 @@ export const sectionTitle = style({
   textWrap: "pretty",
   "@media": { "(max-width: 40rem)": { fontSize: 26 } }
 })
+
 export const proof = style({
   display: "grid",
   gridTemplateColumns: "minmax(0, 596fr) minmax(280px, 380fr)",
@@ -232,6 +255,7 @@ export const proof = style({
     "(max-width: 48rem)": { gridTemplateColumns: "minmax(0, 1fr)", gap: 32 }
   }
 })
+
 export const answer = style([
   scrollEntrance,
   {
@@ -244,6 +268,7 @@ export const answer = style([
     minWidth: 0
   }
 ])
+
 export const rail = style([
   scrollEntrance,
   {

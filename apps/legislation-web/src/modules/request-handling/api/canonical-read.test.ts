@@ -213,6 +213,7 @@ function timelineAction() {
     sequence: 1,
     type: "bill-action" as const
   }
+
   return {
     action,
     date: action.date,
@@ -385,6 +386,7 @@ describe("canonical section reads", () => {
       },
       "https://api.example.test"
     )
+
     const supportingMaterialSection = projectSupportingMaterialSectionRead(
       {
         material: {

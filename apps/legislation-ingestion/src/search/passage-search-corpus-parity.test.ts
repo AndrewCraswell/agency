@@ -7,6 +7,7 @@ describe("passage search corpus parity", () => {
       { bucket: 1, checksum: "42", documents: "2", rows: "5" },
       { bucket: 7, checksum: "-9", documents: "1", rows: "3" }
     ]
+
     expect(comparePassageCorpusBuckets("jurisdiction", "Alaska", buckets, buckets)).toMatchObject({
       matches: true,
       mismatchedBuckets: [],
@@ -28,6 +29,7 @@ describe("passage search corpus parity", () => {
         { bucket: 8, checksum: "9", documents: "1", rows: "3" }
       ]
     )
+
     expect(result.matches).toBe(false)
     expect(result.mismatchedBuckets).toEqual([1, 7, 8])
   })

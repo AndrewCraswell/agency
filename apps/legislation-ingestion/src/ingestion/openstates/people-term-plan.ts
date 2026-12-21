@@ -13,25 +13,33 @@ export function planPeopleLegislativeTerms(
   if (!Number.isFinite(retrievedAt.getTime())) {
     throw new Error("Invalid retrieval date")
   }
+
   const inventory = inventoryPeopleHistory(files, state)
+
   if (inventory.issues.length > 0 || inventory.partialDates > 0) {
     throw new Error("Historical terms require review before normalization")
   }
+
   const ids = new Set<string>()
+
   const terms: Array<typeof legislativeTerms.$inferInsert> = inventory.sourceRoles.map((role) => {
     const canonicalPersonId = personId("openstates", role.personId)
     // End dates, file order and current/retired file location must not change identity.
     // Indistinguishable unknown-start terms require review, never silent merging.
     const sourceId = JSON.stringify(["people-role", state, role.chamber, role.district, role.start])
     const id = legislativeTermId(canonicalPersonId, sourceId)
+
     if (ids.has(id)) {
       throw new Error("Ambiguous legislative term identity")
     }
+
     ids.add(id)
     let isActive: boolean | null = true
+
     if (role.end !== null) {
       isActive = role.end > retrievedAt.toISOString().slice(0, 10) ? null : false
     }
+
     return {
       id,
       personId: canonicalPersonId,
@@ -55,5 +63,6 @@ export function planPeopleLegislativeTerms(
       provenanceComplete: true
     }
   })
+
   return { terms, canonicalWrites: false as const }
 }

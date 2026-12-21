@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { createDatabase, withReadOnlyDatabase } from "./database"
 
 const pools: Array<ReturnType<typeof createDatabase>["pool"]> = []
+
 const config = {
   connectionTimeoutMs: 1_000,
   idleTimeoutMs: 1_000,
@@ -17,19 +18,27 @@ afterEach(async () => {
 describe("read-only connection failures", () => {
   it("still times out a stalled connection handshake after research admission", async () => {
     const sockets = new Set<Socket>()
+
     const server = createServer((socket) => {
       sockets.add(socket)
       socket.once("close", () => sockets.delete(socket))
     })
+
     server.listen(0, "127.0.0.1")
     await once(server, "listening")
+
     try {
       const address = server.address()
-      if (address === null || typeof address === "string") throw new Error("Missing test listener")
+
+      if (!(address instanceof Object)) {
+        throw new Error("Missing test listener")
+      }
+
       const { pool } = createDatabase(
         { ...config, url: `postgresql://fixture@127.0.0.1:${address.port}/fixture`, connectionTimeoutMs: 100 },
         { waitForConnection: true }
       )
+
       pools.push(pool)
       const operation = vi.fn<() => Promise<string>>()
       await expect(withReadOnlyDatabase(pool, 1000, operation)).rejects.toMatchObject({
@@ -39,7 +48,10 @@ describe("read-only connection failures", () => {
       expect(operation).not.toHaveBeenCalled()
       expect(pool.totalCount).toBe(0)
     } finally {
-      for (const socket of sockets) socket.destroy()
+      for (const socket of sockets) {
+        socket.destroy()
+      }
+
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()))
       })
@@ -126,5 +138,6 @@ describe("createDatabase", () => {
     expect(() => createDatabase(config, { statementTimeoutMs: 60_001 })).toThrow(RangeError)
   })
 })
+
 import { once } from "node:events"
 import { createServer, type Socket } from "node:net"

@@ -9,6 +9,7 @@ const scopeSchema = z.object({
   preparationId: z.string().regex(/^[a-f0-9]{64}$/),
   count: z.int().positive()
 })
+
 const summarySchema = z.object({
   kind: z.enum(["edition", "publication"]),
   id: z.uuid(),
@@ -23,8 +24,10 @@ export async function requireLegalCopyReceiptRevisions(
 ) {
   const scopes = z.array(scopeSchema).min(1).max(100).parse(value)
   const input = JSON.stringify(scopes)
+
   const contextWhitespace =
     "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
   const canonical = z.array(summarySchema).parse(
     (
       await source.query(
@@ -68,6 +71,7 @@ export async function requireLegalCopyReceiptRevisions(
       )
     ).rows
   )
+
   const copied = z.array(summarySchema.extend({ target_hash: z.string().regex(/^[a-f0-9]{64}$/) })).parse(
     (
       await target.query(
@@ -94,6 +98,7 @@ export async function requireLegalCopyReceiptRevisions(
       )
     ).rows
   )
+
   invariant(
     canonical.length === scopes.length &&
       canonical.every((row) =>
@@ -105,5 +110,6 @@ export async function requireLegalCopyReceiptRevisions(
       ),
     "legal_search_scope_revision_changed"
   )
+
   return copied
 }

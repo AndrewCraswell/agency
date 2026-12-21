@@ -14,24 +14,30 @@ const { values } = parseArgs({
     apply: { type: "boolean", default: false }
   }
 })
+
 if (!values.apply) {
   process.stdout.write(JSON.stringify({ mode: "preview", fieldReviewOnly: true, publicationReady: false }))
 } else {
   const connectionString = z.url().parse(process.env.REGULATORY_TEST_DATABASE_URL)
   const url = new URL(connectionString)
+
   if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.pathname !== "/regulations_test") {
     throw new Error("local_disposable_database_required")
   }
+
   const generation = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(values.generation)
+
   const metadata = JSON.parse(await readFile(z.string().min(1).parse(values.metadata), "utf8"))
   const issuePdfPath = z.string().min(1).parse(values.pdf)
   const output = z.string().min(1).parse(values.output)
   const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10000 })
+
   try {
     const lease = await claimRegulatoryLease(pool, generation)
+
     try {
       const report = await registerFrSourceReviews(pool, lease, { metadata, issuePdfPath })
       await writeFile(output, JSON.stringify(report, null, 2), { flag: "wx" })

@@ -43,13 +43,16 @@ export function createDocumentReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handleDocumentReadRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -63,15 +66,18 @@ async function handleDocumentReadRequest(
   apiBaseUrl: string
 ): Promise<boolean> {
   const route = routeMatch(request.method, url.pathname)
+
   if (route === undefined) {
     return false
   }
+
   assertAllowedQueryParameters(url, allowedQueryParameters(route.name))
 
   switch (route.name) {
     case "listBillDocuments": {
       const limit = queryInteger(url, "limit", 20)
       await service.assertBillExists(route.billId)
+
       const page = await service.listBillDocuments({
         billId: route.billId,
         classification: documentClassification(singleQueryString(url, "classification")),
@@ -80,30 +86,40 @@ async function handleDocumentReadRequest(
         processingStatus: processingStatus(singleQueryString(url, "processingStatus")),
         versionCode: singleQueryString(url, "versionCode")
       })
+
       sendApiJson(response, 200, apiPage(request, projectDocumentPage(page, apiBaseUrl), limit))
+
       return true
     }
+
     case "getDocument": {
       const document = await service.getDocumentDetail(route.documentId)
       sendApiJson(response, 200, apiResource(request, projectDocumentDetailRead(document, apiBaseUrl)))
+
       return true
     }
+
     case "getDocumentSection": {
       const section = await service.getDocumentSection({ documentId: route.documentId, sectionId: route.sectionId })
       sendApiJson(response, 200, apiResource(request, projectDocumentSectionRead(section, apiBaseUrl)))
+
       return true
     }
+
     case "listDocumentSections": {
       const limit = queryInteger(url, "limit", 20)
       const pageFrom = optionalPositiveInteger(url, "pageFrom")
       const pageTo = optionalPositiveInteger(url, "pageTo")
+
       if (pageFrom !== undefined && pageTo !== undefined && pageFrom > pageTo) {
         throw new LegislationError("invalid_request", "pageFrom must not be greater than pageTo")
       }
+
       // Establish that the parent exists before treating an empty child page
       // as a valid collection response. The detail read also keeps historical
       // rows without canonical OCR/provenance facts fail-closed.
       await service.getDocumentDetail(route.documentId)
+
       const page = await service.listDocumentSections({
         cursor: singleQueryString(url, "cursor"),
         documentId: route.documentId,
@@ -112,7 +128,9 @@ async function handleDocumentReadRequest(
         pageFrom,
         pageTo
       })
+
       sendApiJson(response, 200, apiPage(request, projectDocumentSectionPage(page, apiBaseUrl), limit))
+
       return true
     }
   }
@@ -153,6 +171,7 @@ function routeMatch(method: string | undefined, pathname: string): DocumentReadR
   if (method !== "GET") {
     return undefined
   }
+
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -163,9 +182,11 @@ function routeMatch(method: string | undefined, pathname: string): DocumentReadR
         throw new LegislationError("invalid_request", "Path contains invalid percent encoding")
       }
     })
+
   if (segments[0] !== "api") {
     return undefined
   }
+
   if (
     segments[1] === "bills" &&
     segments.length === 4 &&
@@ -174,15 +195,19 @@ function routeMatch(method: string | undefined, pathname: string): DocumentReadR
   ) {
     return { billId: segments[2], name: "listBillDocuments" }
   }
+
   if (segments[1] !== "documents" || typeof segments[2] !== "string") {
     return undefined
   }
+
   if (segments.length === 3) {
     return { documentId: segments[2], name: "getDocument" }
   }
+
   if (segments.length === 4 && segments[3] === "sections") {
     return { documentId: segments[2], name: "listDocumentSections" }
   }
+
   return segments.length === 5 && segments[3] === "sections" && typeof segments[4] === "string"
     ? {
         documentId: canonicalPathId(segments[2], "documentId"),
@@ -208,36 +233,47 @@ function canonicalPathId(value: string, name: string): string {
   if (value.length < 1 || value.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return value
 }
 
 function singleQueryString(url: URL, name: string): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0) {
     throw new LegislationError("invalid_request", `${name} must not be empty`)
   }
+
   return value
 }
 
 function optionalPositiveInteger(url: URL, name: string): number | undefined {
   const value = singleQueryString(url, name)
+
   if (value === undefined) {
     return undefined
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", `${name} must be a positive integer`)
   }
+
   const result = Number(value)
+
   if (!Number.isSafeInteger(result) || result < 1) {
     throw new LegislationError("invalid_request", `${name} must be a positive integer`)
   }
+
   return result
 }
 
@@ -245,6 +281,7 @@ function documentClassification(value: string | undefined): DocumentClassificati
   if (value === undefined) {
     return undefined
   }
+
   switch (value) {
     case "amendment":
     case "analysis":
@@ -261,6 +298,7 @@ function processingStatus(value: string | undefined): ProcessingStatus | undefin
   if (value === undefined) {
     return undefined
   }
+
   switch (value) {
     case "failed":
     case "pending":

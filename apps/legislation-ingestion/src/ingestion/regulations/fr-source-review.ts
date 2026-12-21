@@ -76,6 +76,7 @@ export async function registerFrSourceReviews(
   const bytes = await readFile(input.issuePdfPath)
   invariant(bytes.length === pdfBytes && digest(bytes) === pdfHash, "fr_review_pdf_unreviewed")
   const inventory = await registerFrSourceInventory(pool, lease, input.metadata)
+
   return withLease(pool, lease, async (client, generation) => {
     invariant(
       generation.summary.inputHash === xmlHash &&
@@ -85,9 +86,11 @@ export async function registerFrSourceReviews(
       "fr_review_source_unreviewed"
     )
     const reviews = []
+
     for (const correction of corrections) {
       const source = inventory.observations.find((row) => row.sourceLocator === correction.sourceLocator)
       invariant(source && source.nativeIdentity === correction.nativeId, "fr_review_identity_mismatch")
+
       const row = (
         await client.query<{ payload: unknown; record_hash: string; evidence: unknown }>(
           `SELECT r.payload,r.record_hash,s.evidence FROM legislation.legal_import_records r
@@ -96,6 +99,7 @@ export async function registerFrSourceReviews(
           [lease.generationId, source.recordKey]
         )
       ).rows[0]
+
       invariant(row && isDeepStrictEqual(row.evidence, source), "fr_review_source_changed")
       const record = regulatoryRecordSchema.parse(row.payload)
       invariant(
@@ -109,6 +113,7 @@ export async function registerFrSourceReviews(
           correction.anchors.every((anchor) => record.text.includes(anchor)),
         "fr_review_record_changed"
       )
+
       const evidence = {
         contract,
         sourceObservationKey: source.sourceObservationKey,
@@ -137,13 +142,16 @@ export async function registerFrSourceReviews(
         individualPdf: "unreviewed",
         publicationReady: false
       }
+
       const reviewHash = digest(JSON.stringify(evidence))
+
       const existing = (
         await client.query<{ review_hash: string; evidence: unknown }>(
           "SELECT review_hash,evidence FROM legislation.regulatory_source_reviews WHERE generation_id=$1 AND record_key=$2",
           [lease.generationId, source.recordKey]
         )
       ).rows[0]
+
       if (existing) {
         invariant(
           existing.review_hash === reviewHash && isDeepStrictEqual(existing.evidence, evidence),
@@ -155,6 +163,7 @@ export async function registerFrSourceReviews(
           [lease.generationId, source.recordKey, reviewHash, evidence]
         )
       }
+
       reviews.push({
         recordKey: source.recordKey,
         nativeIdentity: source.nativeIdentity,
@@ -163,6 +172,7 @@ export async function registerFrSourceReviews(
         evidence
       })
     }
+
     return {
       generationId: lease.generationId,
       sourceRecords: inventory.sourceRecords,

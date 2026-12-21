@@ -12,11 +12,14 @@ function fixture() {
   const plan = planNcBillBatches({ H: xml("H1"), S: xml("S1") }, "resume-step")
   const before = assessScraperBillCycle(plan, [])
   const after = { ...before, promotedBatches: 1, promotedBills: 1, pending: before.pending.slice(1) }
+
   const dependencies = {
     inspect: vi.fn<typeof inspectScraperBillCycle>().mockResolvedValueOnce(before).mockResolvedValue(after),
     execute: vi.fn<typeof executeScraperBillBatch>()
   }
+
   const database = drizzle({ connection: "postgresql://unused", schema })
+
   const input = {
     store: { exists: async () => false, put: async () => false, read: async () => new Uint8Array() },
     planPath: "unused",
@@ -24,6 +27,7 @@ function fixture() {
     approvedBuildInputsSha256: "a".repeat(64),
     extractAndArchive: vi.fn<Parameters<typeof executeScraperBillBatch>[1]["extractAndArchive"]>()
   }
+
   return { before, after, database, input, dependencies }
 }
 

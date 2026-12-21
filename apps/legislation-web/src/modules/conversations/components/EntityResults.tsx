@@ -55,24 +55,31 @@ export function recordActionUnavailable() {
 function CardStatus({ outcome, isMeeting = false }: Readonly<{ outcome: string; isMeeting?: boolean }>) {
   let tone = resultTone(outcome)
   const normalized = outcome.trim().toLowerCase()
+
   if (["serving", "active", "text available", "current text", "agreed"].includes(normalized)) {
     tone = "success"
   }
+
   if (["in committee", "referred to committee"].includes(normalized)) {
     tone = "pending"
   }
+
   if (isMeeting && outcome.trim().toLowerCase() === "scheduled") {
     tone = "success"
   }
+
   let Icon = CircleDot
+
   if (tone === "success") {
     Icon = CircleCheck
   } else if (tone === "danger") {
     Icon = CircleX
   }
+
   if (isMeeting && normalized === "scheduled") {
     Icon = CalendarClock
   }
+
   const labels: Record<string, string> = {
     pass: "Passed",
     fail: "Failed",
@@ -81,6 +88,7 @@ function CardStatus({ outcome, isMeeting = false }: Readonly<{ outcome: string; 
     cancelled: "Cancelled",
     canceled: "Canceled"
   }
+
   return (
     <span className={styles.statusRow} data-result-tone={tone}>
       <Icon className={styles.statusIcon} aria-hidden="true" />
@@ -97,19 +105,24 @@ export function RecordIdentity({
 }: Readonly<{ record: EntityCard; children: ReactNode; isGrouped?: boolean; label?: string }>) {
   const Icon = icons[record.kind]
   let status = compactRecordDetails(record).status
+
   if (record.kind === "document" || record.kind === "material") {
     status = suppliedFact(record, "status")
   }
+
   if (record.kind === "organization") {
     status = undefined
+
     if (record.organizationSummary?.isActive !== undefined) {
       status = record.organizationSummary.isActive ? "Active" : "Inactive"
     }
   }
+
   const kindLabel =
     record.kind === "organization" && record.organizationSummary?.classification === "committee"
       ? "Committee"
       : entityLabels[record.kind].singular
+
   return (
     <div className={styles.identity}>
       <div className={styles.eyebrow}>
@@ -148,6 +161,7 @@ export function CardActions({
   const href = recordHref(record, resultId)
   const textHref = evidenceSourceUrl(record)
   const inspector = kind === "vote" || kind === "meeting"
+
   return (
     <div className={styles.fullActions}>
       {inspector && (
@@ -199,6 +213,7 @@ export function CardActions({
 }
 
 type CardFact = { label: string; value?: ReactNode; detail?: ReactNode; voteOption?: string }
+
 function FactGrid({ facts }: Readonly<{ facts: CardFact[] }>) {
   return (
     <dl className={styles.facts}>
@@ -219,6 +234,7 @@ function DateFact({ value }: Readonly<{ value: string }>) {
   if (/^\d{4}$/.test(value)) {
     return <>{value}</>
   }
+
   return <time dateTime={value}>{compactDate(value) ?? value}</time>
 }
 
@@ -234,6 +250,7 @@ function billActionLabel(description: string | undefined) {
   if (!description) {
     return description
   }
+
   const labels: ReadonlyArray<readonly [RegExp, string]> = [
     [
       /^(?:In (?:Senate|Assembly|House)\.\s*)?Consideration of Governor['\u2019]s veto pending\.?$/i,
@@ -246,7 +263,9 @@ function billActionLabel(description: string | undefined) {
     [/^In committee:\s*Held under submission\.?$/i, "Waiting for a committee decision"],
     [/^Read first time\.\s*To print\.?$/i, "First reading done"]
   ]
+
   const normalized = description.trim().replaceAll(/\s+/g, " ")
+
   return labels.find(([pattern]) => pattern.test(normalized))?.[1] ?? description
 }
 
@@ -255,6 +274,7 @@ function BillCardBody({ record, isGrouped = false }: Readonly<{ record: EntityCa
   const action = summary?.latestAction
   const actionLabel = billActionLabel(action?.description)
   const introduced = suppliedFact(record, "introduced")
+
   return (
     <FactGrid
       facts={[
@@ -272,12 +292,15 @@ function BillCardBody({ record, isGrouped = false }: Readonly<{ record: EntityCa
 
 function VoteCardBody({ record }: Readonly<{ record: EntityCard }>) {
   const counts = compactVoteCounts(record.tallies)
+
   const breakdown = record.tallies
     .filter((tally) => !["yes", "no", "other", "not recorded"].includes(tally.label.toLowerCase()))
     .map((tally) => `${new Intl.NumberFormat().format(tally.value)} ${tally.label.toLowerCase()}`)
     .join(", ")
+
   const facts: CardFact[] = ["yes", "no", "other"].map((option) => {
     const tally = counts.find((tally) => tally.label === option)
+
     return {
       label: option,
       value: tally ? new Intl.NumberFormat().format(tally.value) : undefined,
@@ -285,10 +308,13 @@ function VoteCardBody({ record }: Readonly<{ record: EntityCard }>) {
       detail: option === "other" ? breakdown : undefined
     }
   })
+
   const missing = counts.find((tally) => tally.label === "not recorded")
+
   if (missing) {
     facts.push({ label: "Not recorded", value: new Intl.NumberFormat().format(missing.value) })
   }
+
   return <FactGrid facts={facts} />
 }
 
@@ -298,6 +324,7 @@ function CivicCardBody({ record }: Readonly<{ record: EntityCard }>) {
     const since = suppliedFact(record, "inOfficeSince")
     const start = term?.startDate ?? term?.startYear?.toString()
     const end = term?.endDate ?? term?.endYear?.toString()
+
     return (
       <FactGrid
         facts={[
@@ -321,6 +348,7 @@ function CivicCardBody({ record }: Readonly<{ record: EntityCard }>) {
       />
     )
   }
+
   if (record.kind === "organization") {
     return (
       <FactGrid
@@ -328,6 +356,7 @@ function CivicCardBody({ record }: Readonly<{ record: EntityCard }>) {
       />
     )
   }
+
   return (
     <FactGrid
       facts={[
@@ -351,17 +380,22 @@ function RecordMetadata({ record }: Readonly<{ record: EntityCard }>) {
       </div>
     )
   }
+
   if (record.kind === "amendment") {
     return <AmendmentMetadata record={record} />
   }
+
   if (!record.subtitle) {
     return null
   }
+
   if (record.kind === "vote") {
     const date = new Date(record.subtitle)
+
     if (Number.isNaN(date.getTime())) {
       return null
     }
+
     return (
       <p className={styles.subtitle}>
         <time dateTime={record.subtitle}>
@@ -375,14 +409,17 @@ function RecordMetadata({ record }: Readonly<{ record: EntityCard }>) {
       </p>
     )
   }
+
   return <p className={styles.subtitle}>{record.subtitle}</p>
 }
 
 function AmendmentMetadata({ record }: Readonly<{ record: EntityCard }>) {
   const summary = record.amendmentSummary
+
   if (!summary?.sponsorName && !summary?.submittedDate) {
     return null
   }
+
   return (
     <p className={styles.subtitle}>
       {summary.sponsorName && <>Offered by {summary.sponsorName}</>}
@@ -405,10 +442,12 @@ function AmendmentMetadata({ record }: Readonly<{ record: EntityCard }>) {
 function AmendmentCardBody({ record }: Readonly<{ record: EntityCard }>) {
   const date = record.amendmentSummary?.submittedDate
   const latest = storedFact(record, "latestAction")
+
   const latestDetail =
     typeof latest.detail === "string"
       ? latest.detail.replace(/^House amendment offered\b/i, "Amendment proposed")
       : latest.detail
+
   return (
     <FactGrid
       facts={[
@@ -436,16 +475,19 @@ function DocumentCard({
   const isMaterial = record.kind === "material"
   const primaryLabel = isMaterial ? "Open" : "Open in reader"
   let dateFact: CardFact = { label: "Dated", value: versionDate ? <DateFact value={versionDate} /> : undefined }
+
   if (summary?.hearingDates) {
     dateFact = { label: "Hearing dates" }
     const dates = summary.hearingDates
     const firstDate = dates[0]
     const lastDate = dates.at(-1)
+
     if (firstDate && lastDate) {
       const format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" })
       dateFact.value = format.formatRange(new Date(`${firstDate}T00:00:00Z`), new Date(`${lastDate}T00:00:00Z`))
     }
   }
+
   const facts: CardFact[] = isMaterial
     ? [dateFact, storedFact(record, "pages"), storedFact(record, "attachedTo")]
     : [
@@ -457,6 +499,7 @@ function DocumentCard({
         storedFact(record, "sections"),
         storedFact(record, "pages")
       ]
+
   return (
     <section className={styles.fullCard} aria-label={`${entityLabels[record.kind].singular}: ${record.title}`}>
       <RecordIdentity record={record}>
@@ -524,6 +567,7 @@ export function recordHref(record: EntityCard, resultId: string) {
   if (!["person", "organization", "material"].includes(record.kind)) {
     return evidenceSourceUrl(record) ?? undefined
   }
+
   return `/records/${record.kind}/${encodeURIComponent(record.id)}?${new URLSearchParams({ result: resultId })}`
 }
 
@@ -546,18 +590,23 @@ export function CompactRecordCard({
   let metadata = details.metadata
   const status = details.status
   const counts = record.kind === "vote" ? compactVoteCounts(record.tallies) : []
+
   if (isGrouped && counts.length) {
     metadata = counts.map(({ label, value }) => `${new Intl.NumberFormat().format(value)} ${label}`).join(", ")
   }
+
   if (isGrouped && record.kind === "meeting") {
     metadata = record.metadata?.[0] || record.subtitle
   }
+
   const hasInlineTallies = !isGrouped && counts.length > 0
   const className = `${compactStyles.card} ${hasInlineTallies ? compactStyles.voteCard : ""}`
+
   const describedBy =
     [metadata ? `${descriptionId}-meta` : undefined, hasInlineTallies || status ? `${descriptionId}-status` : undefined]
       .filter(Boolean)
       .join(" ") || undefined
+
   const body = (
     <>
       <Icon className={compactStyles.icon} aria-hidden="true" />
@@ -586,6 +635,7 @@ export function CompactRecordCard({
       )}
     </>
   )
+
   if (opensDetails) {
     return (
       <button
@@ -600,6 +650,7 @@ export function CompactRecordCard({
       </button>
     )
   }
+
   if (href) {
     return (
       <Link
@@ -615,6 +666,7 @@ export function CompactRecordCard({
       </Link>
     )
   }
+
   return (
     <section className={className} aria-label={record.title} aria-describedby={describedBy}>
       {body}
@@ -626,10 +678,13 @@ function compactDate(value: string | undefined) {
   if (!value) {
     return undefined
   }
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) {
     return undefined
   }
+
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
@@ -641,6 +696,7 @@ function compactDate(value: string | undefined) {
 function compactRecordDetails(record: EntityCard) {
   let metadata = record.metadata?.join(", ") || record.subtitle
   let status: string | undefined
+
   if (record.kind === "bill") {
     status = record.billSummary?.status
     const date = compactDate(record.billSummary?.latestAction?.date)
@@ -649,20 +705,25 @@ function compactRecordDetails(record: EntityCard) {
       .join(", ")
   } else if (record.kind === "person") {
     const active = record.personSummary?.isActive ?? record.personSummary?.term?.isActive
+
     if (active !== undefined) {
       status = active ? "Serving" : "Inactive"
     }
   } else if (record.kind === "organization") {
     const members = suppliedFact(record, "members")
+
     if (members) {
       status = `${members} members`
+
       if (record.organizationSummary?.membershipCompleteness === "partial") {
         status = `${members} recorded members`
       }
     } else if (record.organizationSummary?.isActive !== undefined) {
       status = record.organizationSummary.isActive ? "Active" : "Inactive"
     }
+
     const classification = record.organizationSummary?.classification
+
     if (classification && !metadata?.toLowerCase().includes(classification.toLowerCase())) {
       metadata = [metadata, classification].filter(Boolean).join(", ")
     }
@@ -675,15 +736,19 @@ function compactRecordDetails(record: EntityCard) {
     const date = compactDate(summary?.versionDate)
     const sections = suppliedFact(record, "sections")
     let dated: string | undefined
+
     if (date) {
       dated = record.kind === "material" ? `Dated ${date}` : `Version dated ${date}`
     }
+
     if (record.kind === "material") {
       metadata = [summary?.sourceHost, date].filter(Boolean).join(", ")
     } else {
       metadata = [dated, sections ? `${sections} sections` : undefined].filter(Boolean).join(", ")
     }
+
     status = record.kind === "material" ? record.subtitle : summary?.versionCode
+
     if (!metadata) {
       metadata = summary?.sourceHost
     }
@@ -700,6 +765,7 @@ function compactRecordDetails(record: EntityCard) {
     metadata = record.metadata?.join(", ") || compactDate(record.subtitle)
     status = record.voteSummary?.outcome
   }
+
   const statusLabels: Record<string, string> = {
     pass: "Passed",
     fail: "Failed",
@@ -711,9 +777,11 @@ function compactRecordDetails(record: EntityCard) {
     cancelled: "Cancelled",
     canceled: "Canceled"
   }
+
   if (status) {
     status = statusLabels[status.trim().toLowerCase()] ?? status
   }
+
   return { metadata, status }
 }
 
@@ -721,23 +789,31 @@ function compactVoteCounts(tallies: EntityCard["tallies"]) {
   const yes = tallies.find((tally) => tally.label.toLowerCase() === "yes")
   const no = tallies.find((tally) => tally.label.toLowerCase() === "no")
   const other = tallies.find((tally) => tally.label.toLowerCase() === "other")
+
   const remaining = tallies.filter(
     (tally) => !["yes", "no", "other", "not recorded"].includes(tally.label.toLowerCase())
   )
+
   const counts: Array<{ label: string; value: number }> = []
+
   if (yes) {
     counts.push({ label: "yes", value: yes.value })
   }
+
   if (no) {
     counts.push({ label: "no", value: no.value })
   }
+
   if (other || remaining.length > 0) {
     counts.push({ label: "other", value: other?.value ?? remaining.reduce((total, tally) => total + tally.value, 0) })
   }
+
   const missing = tallies.find((tally) => tally.label.toLowerCase() === "not recorded")
+
   if (missing) {
     counts.push({ label: "not recorded", value: missing.value })
   }
+
   return counts
 }
 
@@ -755,21 +831,26 @@ export function RecordCard({
   isGrouped?: boolean
 }>) {
   const href = recordHref(record, resultId)
+
   if (record.kind === "material") {
     return <DocumentCard record={record} href={href} isGrouped={isGrouped} />
   }
+
   if (record.kind === "document") {
     return <DocumentCard record={record} isGrouped={isGrouped} />
   }
+
   const displayTitle =
     record.kind !== "amendment" && record.identifier && record.title.startsWith(`${record.identifier} `)
       ? record.title.slice(record.identifier.length + 1)
       : record.title
+
   let heading = (
     <h4 tabIndex={-1} data-result-focus className={styles.fullTitle} aria-label={record.title}>
       {displayTitle}
     </h4>
   )
+
   if (record.kind === "vote" || record.kind === "meeting") {
     heading = (
       <button
@@ -796,6 +877,7 @@ export function RecordCard({
       </Link>
     )
   }
+
   return (
     <section className={styles.fullCard} aria-label={`${entityLabels[record.kind].singular}: ${record.title}`}>
       <RecordIdentity record={record} isGrouped={isGrouped}>
@@ -819,6 +901,7 @@ function ResultRow({
   onOpenVote
 }: Readonly<{ record: EntityCard; index: number; resultId: string; onOpenVote: (recordId: string) => void }>) {
   const href = recordHref(record, resultId)
+
   const body = (
     <>
       <span className={styles.index}>{new Intl.NumberFormat().format(index)}</span>
@@ -831,6 +914,7 @@ function ResultRow({
       )}
     </>
   )
+
   if (record.kind === "vote" || record.kind === "meeting") {
     return (
       <button type="button" className={styles.row} data-result-focus onClick={() => onOpenVote(record.id)}>
@@ -838,6 +922,7 @@ function ResultRow({
       </button>
     )
   }
+
   if (href) {
     return (
       <Link
@@ -851,6 +936,7 @@ function ResultRow({
       </Link>
     )
   }
+
   return (
     <div className={styles.row} tabIndex={-1} data-result-focus>
       {body}
@@ -897,6 +983,7 @@ export function EntityResults({ initialPage, answerId }: Readonly<{ initialPage:
   function openVote(recordId: string) {
     stopScroll()
     voteTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+
     if (page.items.find((record) => record.id === recordId)?.kind === "meeting") {
       setMeetingSelection({ resultId: page.id, recordId })
     } else {
@@ -908,16 +995,20 @@ export function EntityResults({ initialPage, answerId }: Readonly<{ initialPage:
     if (request.current || expiryMessage) {
       return
     }
+
     stopScroll()
     const controller = new AbortController()
     request.current = controller
     setIsLoading(true)
     setFailedPage(undefined)
+
     try {
       const next = await loadResultPage(page.id, target, controller.signal)
+
       if (controller.signal.aborted) {
         return
       }
+
       shouldFocusResult.current = true
       setPage(next)
     } catch (error) {
@@ -932,6 +1023,7 @@ export function EntityResults({ initialPage, answerId }: Readonly<{ initialPage:
       if (!controller.signal.aborted) {
         setIsLoading(false)
       }
+
       if (request.current === controller) {
         request.current = null
       }
@@ -939,6 +1031,7 @@ export function EntityResults({ initialPage, answerId }: Readonly<{ initialPage:
   }
 
   let records: ReactNode
+
   if (page.presentation === "card") {
     records = page.items.map((record) => (
       <RecordCard key={record.id} record={record} resultId={page.id} onOpenVote={openVote} />
@@ -964,6 +1057,7 @@ export function EntityResults({ initialPage, answerId }: Readonly<{ initialPage:
       />
     ))
   }
+
   return (
     <section aria-label={label} aria-busy={isLoading} className="min-w-0 space-y-3">
       <h3 className="text-sm font-semibold">{label}</h3>

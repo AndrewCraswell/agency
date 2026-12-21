@@ -32,5 +32,6 @@ export function readDirectoryObservation(value: unknown): CommitteeDirectoryObse
   if (value === undefined) {
     return undefined
   }
+
   return observationSchema.parse(value)
 }

@@ -22,6 +22,7 @@ const fileSchema = z.strictObject({
     .max(64 * 1024 * 1024),
   sha256: z.string().regex(/^[a-f0-9]{64}$/)
 })
+
 const requestSchema = z
   .strictObject({
     jurisdiction: z.enum(["nc", "ak", "wa"]),
@@ -76,6 +77,7 @@ const requestSchema = z
           new Set(request.bill_ids).size === request.bill_ids.length &&
           new Set(request.bill_ids.map((id) => id[0])).size === 1)
   )
+
 const resultSchema = z
   .strictObject({
     status: z.enum(["extracted", "failed", "timed_out", "rejected"]),
@@ -117,12 +119,14 @@ const resultSchema = z
     if (attempt.files.some((file) => !file.path.startsWith(`_data/${attempt.request.jurisdiction}/`))) {
       context.addIssue({ code: "custom", message: "Cross-jurisdiction scraper inventory" })
     }
+
     if (
       new Set(attempt.files.map((file) => file.path)).size !== attempt.files.length ||
       attempt.files.reduce((sum, file) => sum + file.bytes, 0) > 2 * 1024 * 1024 * 1024
     ) {
       context.addIssue({ code: "custom", message: "Invalid scraper file inventory" })
     }
+
     if (
       attempt.status === "extracted" &&
       (attempt.exit_code !== 0 || attempt.reason !== null || attempt.files.length === 0)
@@ -130,6 +134,7 @@ const resultSchema = z
       context.addIssue({ code: "custom", message: "Inconsistent scraper success" })
     }
   })
+
 const retainedSchema = z.strictObject({ runId: runIdSchema, attempt: resultSchema })
 
 /** Report the validated runtime reason without exposing arbitrary subprocess output or accepting partial data. */
@@ -146,44 +151,55 @@ export function assertSuccessfulScraperAttempt(
 function digest(bytes: Uint8Array) {
   return createHash("sha256").update(bytes).digest("hex")
 }
+
 function parseJson(bytes: Uint8Array) {
   const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"))
+
   return value
 }
+
 function checked(bytes: Uint8Array, entry: z.infer<typeof fileSchema>) {
   if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256) {
     throw new Error("Scraper artifact checksum mismatch")
   }
+
   return bytes
 }
 
 /** Retain evidence only. An archive marker is never permission to promote canonical data. */
 export async function archiveScraperAttempt(source: Pick<ArtifactStore, "read">, target: ArtifactStore, runId: string) {
   runIdSchema.parse(runId)
+
   // The machine-local work path is never trusted for reads or exposed in the retained manifest.
   const input = z
     .object({ work_directory: z.string() })
     .passthrough()
     .parse(parseJson(await source.read("attempt.json")))
+
   const { work_directory: _workDirectory, ...rest } = input
   const attempt = resultSchema.parse(rest)
   const prefix = `openstates/scrapers/${revision}/${attempt.request.jurisdiction}/${attempt.request.domain}/${runId}`
+
   // Validate the complete inventory before publishing any completion marker; uploads can be retried.
   for (const entry of attempt.files) {
     checked(await source.read(entry.path), entry)
   }
+
   for (const entry of attempt.files) {
     const bytes = checked(await source.read(entry.path), entry)
     const path = `${prefix}/files/${entry.path}`
     await target.put(path, bytes)
     checked(await target.read(path), entry)
   }
+
   const manifestPath = `${prefix}/retained.json`
   const bytes = Buffer.from(JSON.stringify({ runId, attempt }))
   await target.put(manifestPath, bytes)
+
   if (digest(await target.read(manifestPath)) !== digest(bytes)) {
     throw new Error("Scraper attempt archive conflict")
   }
+
   return { manifestPath, status: attempt.status, files: attempt.files.length, canonicalWrites: false as const }
 }
 
@@ -192,11 +208,14 @@ export async function readArchivedScraperAttempt(store: Pick<ArtifactStore, "rea
     /^openstates\/scrapers\/([a-f0-9]{40})\/(nc|ak|wa)\/(bills|events)\/([a-zA-Z0-9][a-zA-Z0-9-]{0,100})\/retained\.json$/.exec(
       manifestPath
     )
+
   if (!match || match[1] !== revision) {
     throw new Error("Invalid scraper archive path")
   }
+
   const manifestBytes = await store.read(manifestPath)
   const manifest = retainedSchema.parse(parseJson(manifestBytes))
+
   if (
     manifest.runId !== match[4] ||
     manifest.attempt.request.domain !== match[3] ||
@@ -204,11 +223,14 @@ export async function readArchivedScraperAttempt(store: Pick<ArtifactStore, "rea
   ) {
     throw new Error("Scraper archive identity mismatch")
   }
+
   const prefix = manifestPath.slice(0, -"retained.json".length)
   const records: Array<{ path: string; value: unknown }> = []
+
   for (const entry of manifest.attempt.files) {
     const bytes = checked(await store.read(`${prefix}files/${entry.path}`), entry)
     records.push({ path: entry.path, value: parseJson(bytes) })
   }
+
   return { ...manifest, manifestSha256: digest(manifestBytes), records }
 }

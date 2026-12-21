@@ -32,10 +32,13 @@ export function normalizeDirectBillSearchPage(
   if (!Number.isSafeInteger(context.rankOffset) || context.rankOffset < 0) {
     throw new RangeError("rankOffset must be a non-negative safe integer")
   }
+
   const data = page.items.map((candidate, index) =>
     projectBillSearchHit(candidate, context.mode, context.rankOffset + index + 1, context.apiBaseUrl)
   )
+
   const nextCursor = page.nextCursor ?? null
+
   return normalizeHttpBillSearchPage({
     data,
     links: {

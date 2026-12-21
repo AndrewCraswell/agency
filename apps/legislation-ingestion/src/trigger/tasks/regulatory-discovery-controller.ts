@@ -22,6 +22,7 @@ export const regulatoryDiscoveryController = task({
 export async function runRegulatoryDiscoveryController(value: unknown) {
   const input = legalDiscoveryDispatchPlanSchema.parse(value)
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+
   if (
     !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
     databaseUrl.pathname === "/" ||
@@ -29,18 +30,22 @@ export async function runRegulatoryDiscoveryController(value: unknown) {
   ) {
     throw new Error("Regulatory discovery controller requires a canonical PostgreSQL database")
   }
+
   const pool = new pg.Pool({
     connectionString: databaseUrl.href,
     max: 2,
     connectionTimeoutMillis: 10_000
   })
+
   try {
     const manifest = await registerLegalDiscoveryManifest(pool, {
       sourceId: input.sourceId,
       scopeKey: input.scopeKey,
       limit: input.limit
     })
+
     const plan = await planLegalDiscoveryDispatchPage(pool, input)
+
     const outcomes = await mapConcurrent(plan.dispatches, input.submissionConcurrency, async (dispatch) => {
       try {
         const result = await submitLegalDiscoveryDispatch(pool, dispatch.id, async (stage, payload, options) =>
@@ -49,19 +54,27 @@ export async function runRegulatoryDiscoveryController(value: unknown) {
             idempotencyKey: await idempotencyKeys.create(options.idempotencyKey, { scope: "global" })
           })
         )
+
         return { status: "fulfilled" as const, result }
       } catch (error) {
         return { status: "rejected" as const, error }
       }
     })
+
     const failure = outcomes.find((outcome) => outcome.status === "rejected")
+
     if (failure?.status === "rejected") {
       throw failure.error
     }
+
     const results = outcomes.map((outcome) => {
-      if (outcome.status !== "fulfilled") throw new Error("legal_discovery_submission_outcome_missing")
+      if (outcome.status !== "fulfilled") {
+        throw new Error("legal_discovery_submission_outcome_missing")
+      }
+
       return outcome.result
     })
+
     return {
       registered: manifest?.units.length ?? 0,
       manifestId: manifest?.id ?? null,

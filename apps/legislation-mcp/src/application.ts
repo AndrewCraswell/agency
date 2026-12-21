@@ -16,8 +16,10 @@ import { createMcpTelemetry, emitStagingCanary } from "./telemetry.js"
 
 const httpsUrl = z.url({ protocol: /^https$/ }).refine((value) => {
   const url = URL.parse(value)
+
   return url !== null && url.username === "" && url.password === "" && url.search === "" && url.hash === ""
 })
+
 const settingsSchema = z
   .object({
     AUTH_MODE: z.literal("workos"),
@@ -57,18 +59,22 @@ export function createMcpApplication(
   } = {}
 ) {
   const parsed = settingsSchema.safeParse(environment)
+
   if (!parsed.success) {
     throw new Error("Invalid MCP configuration")
   }
+
   const config = parsed.data
   const telemetry = createMcpTelemetry()
   const resource = new URL(config.WORKOS_MCP_AUDIENCE)
+
   const authenticateResourceToken = createWorkosAuthenticator(
     {
       m2m: { audience: resource.href, issuer: config.WORKOS_ISSUER, jwksUrl: config.WORKOS_JWKS_URL }
     },
     dependencies.keys
   )
+
   const authenticateSmokeClient =
     config.WORKOS_MCP_M2M_CLIENT_ID === undefined
       ? undefined
@@ -82,6 +88,7 @@ export function createMcpApplication(
           },
           dependencies.keys
         )
+
   const authenticate = async (authorization: string | undefined) => {
     try {
       return await authenticateResourceToken(authorization)
@@ -93,13 +100,17 @@ export function createMcpApplication(
       ) {
         throw error
       }
+
       const identity = await authenticateSmokeClient(authorization)
+
       if (identity.userId !== config.WORKOS_MCP_M2M_CLIENT_ID) {
         throw new AuthenticationError("invalid")
       }
+
       return identity
     }
   }
+
   const provider = createApiAccessTokenProvider(
     {
       issuer: config.WORKOS_ISSUER,
@@ -108,36 +119,36 @@ export function createMcpApplication(
     },
     dependencies.fetch === undefined ? {} : { fetch: dependencies.fetch }
   )
+
   const transport = createLegislationMcpHandler(
     createMcpHttpQueryAdapter({
       apiBaseUrl: config.MCP_API_BASE_URL,
       timeoutMs: config.MCP_API_TIMEOUT_MS,
       getApiAccessToken: provider,
-      ...(config.LEGISLATION_LEGAL_API_ORGANIZATIONS.length === 0
-        ? {}
-        : {
-            legalText: {
-              allowedOrganizationIds: config.LEGISLATION_LEGAL_API_ORGANIZATIONS,
-              getApiAccessToken: createIdentityBoundApiAccessTokenProvider({
-                getToken: provider,
-                authenticateApiToken: createWorkosAuthenticator(
-                  {
-                    m2m: {
-                      audience: config.WORKOS_API_AUDIENCE,
-                      issuer: config.WORKOS_ISSUER,
-                      jwksUrl: config.WORKOS_JWKS_URL
-                    }
-                  },
-                  dependencies.keys
-                )
-              })
-            }
-          }),
-      ...(dependencies.fetch === undefined ? {} : { fetch: dependencies.fetch })
+      ...(config.LEGISLATION_LEGAL_API_ORGANIZATIONS.length !== 0 && {
+        legalText: {
+          allowedOrganizationIds: config.LEGISLATION_LEGAL_API_ORGANIZATIONS,
+          getApiAccessToken: createIdentityBoundApiAccessTokenProvider({
+            getToken: provider,
+            authenticateApiToken: createWorkosAuthenticator(
+              {
+                m2m: {
+                  audience: config.WORKOS_API_AUDIENCE,
+                  issuer: config.WORKOS_ISSUER,
+                  jwksUrl: config.WORKOS_JWKS_URL
+                }
+              },
+              dependencies.keys
+            )
+          })
+        }
+      }),
+      ...(dependencies.fetch !== undefined && { fetch: dependencies.fetch })
     }),
     createLogger({ service: "legislation-mcp", level: "warn" }),
     telemetry
   )
+
   const metadataUrl = `${resource.origin}/.well-known/oauth-protected-resource/mcp`
   let isClosed = false
   let closing: Promise<void> | undefined
@@ -167,18 +178,23 @@ export function createMcpApplication(
       if (isClosed) {
         return jsonResponse(request, 503, { error: "service_unavailable" })
       }
+
       const host = request.headers.get("host") ?? new URL(request.url).host
       const origin = request.headers.get("origin")
+
       if (host.toLowerCase() !== resource.host.toLowerCase() || (origin !== null && origin !== resource.origin)) {
         return jsonResponse(request, 403, { error: "forbidden_origin" })
       }
+
       // Stateless MCP does not expose an indefinite GET event stream or sessions.
       if (request.method !== "POST") {
         return jsonResponse(request, 405, { error: "method_not_allowed" }, { headers: { allow: "POST" } })
       }
+
       try {
         const identity = await authenticate(request.headers.get("authorization") ?? undefined)
         const canaryMarker = request.headers.get("x-legislation-sentry-canary")
+
         if (canaryMarker !== null) {
           if (
             environment.SENTRY_ENVIRONMENT !== "staging" ||
@@ -188,25 +204,32 @@ export function createMcpApplication(
           ) {
             return jsonResponse(request, 403, { error: "forbidden_canary" })
           }
+
           await (dependencies.emitCanary ?? ((marker) => emitStagingCanary(marker, environment)))(canaryMarker)
+
           return jsonResponse(request, 500, { error: "controlled_telemetry_canary" })
         }
+
         const body = await boundedBody(request, shutdown.signal)
         const id = correlationId(request)
         const signal = AbortSignal.any([request.signal, shutdown.signal, AbortSignal.timeout(30_000)])
+
         const incoming = new Request(resource.href, {
           method: "POST",
           headers: request.headers,
           body,
           signal
         })
+
         const response = await runWithRequestContext(
           { identity, correlationId: id },
           async () => await requestSignals.run(signal, () => transport.fetch(incoming))
         )
+
         const headers = new Headers(response.headers)
         headers.set("x-correlation-id", id)
         headers.set("cache-control", "private, no-store")
+
         return new Response(response.body, { status: response.status, headers })
       } catch (error) {
         telemetry.reportFailure?.(
@@ -214,9 +237,11 @@ export function createMcpApplication(
           { stage: "request", correlationId: correlationId(request), method: request.method },
           error
         )
+
         if (error instanceof McpBodyError) {
           return jsonResponse(request, error.status, { error: "invalid_request_body" })
         }
+
         if (error instanceof AuthenticationError && error.category !== "temporary") {
           return jsonResponse(
             request,
@@ -229,6 +254,7 @@ export function createMcpApplication(
             }
           )
         }
+
         return jsonResponse(request, 503, { error: "service_unavailable" })
       }
     }
@@ -245,38 +271,50 @@ class McpBodyError extends Error {
 
 async function boundedBody(request: Request, shutdown: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   const reader = request.body?.getReader()
+
   if (reader === undefined) {
     return new Uint8Array()
   }
+
   const signal = AbortSignal.any([request.signal, shutdown, AbortSignal.timeout(10_000)])
   const chunks: Uint8Array[] = []
   let size = 0
   let abort: () => void = () => undefined
+
   const interrupted = new Promise<never>((_resolve, reject) => {
     abort = () => reject(new McpBodyError(408))
     signal.addEventListener("abort", abort, { once: true })
   })
+
   try {
     while (true) {
       if (signal.aborted) {
         throw new McpBodyError(408)
       }
+
       const { value, done } = await Promise.race([reader.read(), interrupted])
+
       if (done) {
         break
       }
+
       size += value.byteLength
+
       if (size > 1_048_576) {
         throw new McpBodyError(413)
       }
+
       chunks.push(value)
     }
+
     const body = new Uint8Array(size)
     let offset = 0
+
     for (const chunk of chunks) {
       body.set(chunk, offset)
       offset += chunk.byteLength
     }
+
     return body
   } finally {
     signal.removeEventListener("abort", abort)

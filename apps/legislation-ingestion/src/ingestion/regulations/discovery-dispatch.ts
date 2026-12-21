@@ -7,15 +7,19 @@ import { z } from "zod"
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 const sourceSchema = z.enum(["ecfr", "govinfo-fr", "govinfo-cfr"])
 export const legalDiscoveryStageSchema = z.enum(["acquisition", "parsing", "publication"])
+
 const taskByStage = {
   acquisition: "regulatory-discovery-acquisition",
   parsing: "regulatory-discovery-parsing",
   publication: "regulatory-discovery-publication"
 } as const
+
 export function legalDiscoveryTaskIdentifier(stage: z.infer<typeof legalDiscoveryStageSchema>) {
   return taskByStage[stage]
 }
+
 export const legalDiscoveryDispatchPayloadSchema = z.strictObject({ manifestId: hashSchema, unitKey: hashSchema })
+
 export const legalDiscoveryDispatchPlanSchema = z.strictObject({
   sourceId: sourceSchema,
   scopeKey: hashSchema,
@@ -31,6 +35,7 @@ const candidateSchema = z.object({
   manifest_id: hashSchema,
   state: z.enum(["registered", "acquired", "parsed"])
 })
+
 const stageByState = {
   registered: "acquisition",
   acquired: "parsing",
@@ -38,7 +43,9 @@ const stageByState = {
 } as const
 
 type Stage = z.infer<typeof legalDiscoveryStageSchema>
+
 type Payload = z.infer<typeof legalDiscoveryDispatchPayloadSchema>
+
 type Submit = (
   stage: Stage,
   payload: Payload,
@@ -53,10 +60,12 @@ function dispatchIdentity(stage: Stage, payload: Payload) {
 export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unknown) {
   const input = legalDiscoveryDispatchPlanSchema.parse(value)
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const selected = await client.query(
       `SELECT source_id,scope_key,unit_key,manifest_id,state
        FROM legislation.legal_discovery_units
@@ -76,16 +85,21 @@ export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unkno
        ORDER BY unit_key LIMIT $4 FOR UPDATE SKIP LOCKED`,
       [input.sourceId, input.scopeKey, input.afterUnitKey, input.limit]
     )
+
     const dispatches = []
+
     for (const value of selected.rows) {
       const candidate = candidateSchema.parse(value)
       const stage = stageByState[candidate.state]
+
       const payload = legalDiscoveryDispatchPayloadSchema.parse({
         manifestId: candidate.manifest_id,
         unitKey: candidate.unit_key
       })
+
       const payloadHash = digest(JSON.stringify(payload))
       const id = dispatchIdentity(stage, payload)
+
       const registered = await client.query(
         `INSERT INTO legislation.legal_discovery_dispatches
          (id,source_id,scope_key,unit_key,manifest_id,stage,payload_hash,payload)
@@ -109,10 +123,13 @@ export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unkno
           JSON.stringify(payload)
         ]
       )
+
       invariant(registered.rowCount === 1, "legal_discovery_dispatch_conflict")
       dispatches.push({ id, stage, payload, payloadHash })
     }
+
     await client.query("COMMIT")
+
     return {
       dispatches,
       selected: dispatches.length,
@@ -134,11 +151,14 @@ export async function completeAnnualCfrMaterializationDispatch(
   generationIdValue: unknown
 ) {
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
+
   const generationId = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(generationIdValue)
+
   const id = dispatchIdentity("publication", payload)
+
   const completed = await pool.query(
     `UPDATE legislation.legal_discovery_dispatches dispatch
      SET completed_at=COALESCE(completed_at,clock_timestamp()),last_observed_status='CANONICAL_MATERIALIZED',
@@ -153,7 +173,9 @@ export async function completeAnnualCfrMaterializationDispatch(
      RETURNING dispatch.source_id,dispatch.scope_key`,
     [id, payload.manifestId, payload.unitKey, generationId]
   )
+
   invariant(completed.rowCount === 1, "annual_cfr_materialization_dispatch_missing")
+
   return z
     .object({ source_id: z.literal("govinfo-cfr"), scope_key: hashSchema })
     .transform((row) => ({ sourceId: row.source_id, scopeKey: row.scope_key }))
@@ -165,6 +187,7 @@ export async function completeLegalDiscoveryDispatch(pool: pg.Pool, stageValue: 
   const stage = legalDiscoveryStageSchema.parse(stageValue)
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
   const id = dispatchIdentity(stage, payload)
+
   const completed = await pool.query(
     `UPDATE legislation.legal_discovery_dispatches dispatch
      SET completed_at=COALESCE(completed_at,clock_timestamp()),last_observed_status='CANONICAL_COMPLETED',
@@ -179,7 +202,9 @@ export async function completeLegalDiscoveryDispatch(pool: pg.Pool, stageValue: 
      RETURNING dispatch.source_id,dispatch.scope_key`,
     [id, stage, payload.manifestId, payload.unitKey]
   )
+
   invariant(completed.rowCount === 1, "legal_discovery_dispatch_canonical_completion_missing")
+
   return z
     .object({ source_id: sourceSchema, scope_key: hashSchema })
     .transform((row) => ({ sourceId: row.source_id, scopeKey: row.scope_key }))
@@ -190,6 +215,7 @@ export async function completeLegalDiscoveryDispatch(pool: pg.Pool, stageValue: 
 export async function submitLegalDiscoveryDispatch(pool: pg.Pool, dispatchId: string, submit: Submit) {
   const id = hashSchema.parse(dispatchId)
   const token = randomUUID()
+
   const claimed = await pool.query(
     `UPDATE legislation.legal_discovery_dispatches
      SET lease_token=$2,lease_expires_at=clock_timestamp()+interval '2 minutes',
@@ -200,6 +226,7 @@ export async function submitLegalDiscoveryDispatch(pool: pg.Pool, dispatchId: st
      RETURNING stage,payload_hash,payload,attempt`,
     [id, token]
   )
+
   if (claimed.rowCount !== 1) {
     const existing = z
       .object({
@@ -217,12 +244,18 @@ export async function submitLegalDiscoveryDispatch(pool: pg.Pool, dispatchId: st
           )
         ).rows[0]
       )
+
     if (existing.state === "submitted" && existing.run_id !== null) {
       return { dispatchId: id, runId: existing.run_id, attempt: existing.attempt, reused: true }
     }
-    if (existing.expired) throw new Error("legal_discovery_dispatch_requires_reconciliation")
+
+    if (existing.expired) {
+      throw new Error("legal_discovery_dispatch_requires_reconciliation")
+    }
+
     throw new Error("legal_discovery_dispatch_busy")
   }
+
   const row = z
     .object({
       stage: legalDiscoveryStageSchema,
@@ -231,7 +264,9 @@ export async function submitLegalDiscoveryDispatch(pool: pg.Pool, dispatchId: st
       attempt: z.int().nonnegative()
     })
     .parse(claimed.rows[0])
+
   invariant(row.payload_hash === digest(JSON.stringify(row.payload)), "legal_discovery_dispatch_payload_changed")
+
   try {
     const run = z.object({ id: z.string().min(1).max(256) }).parse(
       await submit(row.stage, row.payload, {
@@ -239,13 +274,16 @@ export async function submitLegalDiscoveryDispatch(pool: pg.Pool, dispatchId: st
         idempotencyKeyTTL: "7d"
       })
     )
+
     const saved = await pool.query(
       `UPDATE legislation.legal_discovery_dispatches
        SET state='submitted',run_id=$3,lease_token=NULL,lease_expires_at=NULL,last_error=NULL
        WHERE id=$1 AND lease_token=$2 AND lease_expires_at>clock_timestamp() RETURNING id`,
       [id, token, run.id]
     )
+
     invariant(saved.rowCount === 1, "legal_discovery_dispatch_lease_lost")
+
     return { dispatchId: id, runId: run.id, attempt: row.attempt, reused: false }
   } catch (error) {
     await pool.query(

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ discover: vi.fn(), end: vi.fn(), key: vi.fn(), pool: vi.fn(), trigger: vi.fn() }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
@@ -11,11 +12,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   task: (value: unknown) => value,
   idempotencyKeys: { create: mocks.key },
   tasks: { trigger: mocks.trigger }
 }))
+
 vi.mock("../../ingestion/regulations/ecfr-discovery.js", () => ({ discoverEcfrChanges: mocks.discover }))
 
 import {
@@ -39,10 +42,12 @@ beforeEach(() => {
   mocks.key.mockResolvedValue("global-controller-key")
   mocks.trigger.mockResolvedValue({ id: "controller-run" })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("accepts only a bounded unique title selection", () => {
   expect(regulatoryEcfrDiscoveryPayloadSchema.parse({ titles: [50, 1] })).toEqual({ titles: [50, 1] })
+
   for (const input of [{ titles: [1, 1] }, { titles: [0] }, { titles: [51] }, { titles: [] }, { active: true }]) {
     expect(regulatoryEcfrDiscoveryPayloadSchema.safeParse(input).success).toBe(false)
   }

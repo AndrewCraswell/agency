@@ -75,6 +75,7 @@ describe("canonical bill search projection", () => {
       score: 0.91,
       semanticScore: 0.78
     }
+
     expect(projectBillSearchHit(semantic, "semantic", 1, "https://api.example.test").match.semanticScore).toBe(0.78)
     expect(() => projectBillSearchHit({ ...semantic, score: 0.78 }, "semantic", 1, "https://api.example.test")).toThrow(
       CanonicalProjectionError

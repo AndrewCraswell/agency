@@ -14,9 +14,13 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("../../legislation/persistence/queries/meeting-read.js", () => ({ listMeetings: mocks.listMeetings }))
+
 vi.mock("../../legislation/persistence/queries/people-read.js", () => ({ listPeople: mocks.listPeople }))
+
 vi.mock("./canonical-search.js", () => ({ projectBillSearchHits: mocks.projectBillSearchHits }))
+
 vi.mock("./meeting-read-projection.js", () => ({ projectMeetingRead: mocks.projectMeetingRead }))
+
 vi.mock("./people-read-routes.js", () => ({ projectPersonRead: mocks.projectPersonRead }))
 
 const source = {
@@ -69,9 +73,11 @@ describe("production universal-search adapter", () => {
     mocks.listPeople.mockResolvedValueOnce({ items: [{ id: "person:ada" }], truncated: false })
     mocks.projectPersonRead.mockReturnValueOnce(canonical("person", "person:ada"))
     const database: LegislationDatabase = Object.create(null)
+
     const page = await createProductionUniversalSearchApi(service(), database, "https://api.example.test").search(
       input("person", "Ada")
     )
+
     expect(mocks.listPeople).toHaveBeenCalledWith(database, expect.objectContaining({ limit: 7, q: "Ada" }))
     expect(page.items[0]).toMatchObject({ recordId: "person:ada", recordType: "person" })
   })
@@ -131,6 +137,7 @@ describe("production universal-search adapter", () => {
 
   it("returns an empty group without querying when shared and product jurisdictions are disjoint", async () => {
     const database: LegislationDatabase = Object.create(null)
+
     const page = await createProductionUniversalSearchApi(service(), database, "https://api.example.test").search({
       filters: { jurisdictionIds: ["jurisdiction:ca"] },
       mode: "lexical",
@@ -139,6 +146,7 @@ describe("production universal-search adapter", () => {
       recordType: "person",
       shared: { jurisdictionIds: ["jurisdiction:wa"] }
     })
+
     expect(page).toEqual({ items: [], models: [], truncated: false })
     expect(mocks.listPeople).not.toHaveBeenCalled()
   })
@@ -151,10 +159,13 @@ describe("production universal-search adapter", () => {
       recordType: "bill" as const,
       sources: [source]
     }
+
     mocks.projectBillSearchHits.mockReturnValueOnce([hit])
+
     const page = await createProductionUniversalSearchApi(service(), undefined, "https://api.example.test").search(
       input("bill", "budget")
     )
+
     expect(page.items).toEqual([expect.objectContaining({ recordId: "bill:1", recordType: "bill" })])
   })
 })

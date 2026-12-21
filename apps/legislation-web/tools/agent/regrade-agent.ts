@@ -17,7 +17,9 @@ import { caseResultSchema, createCallBudget } from "../../src/modules/evaluation
 const { values } = parseArgs({
   options: { run: { type: "string" }, resume: { type: "string" }, execute: { type: "boolean", default: false } }
 })
+
 const promptSchema = z.object({ prompt: z.string(), version: z.number().int().positive() })
+
 const sourceManifestSchema = z.object({
   runId: z.string(),
   config: experimentSchema,
@@ -30,16 +32,19 @@ async function main() {
       "Provide --run SOURCE and --execute to regrade; --resume GRADING_DIRECTORY continues a matching regrade."
     )
   }
+
   const source = path.resolve(values.run)
   const manifest = sourceManifestSchema.parse(JSON.parse(await readFile(path.join(source, "manifest.json"), "utf8")))
   const dataset = datasetSchema.parse(JSON.parse(await readFile(path.join(source, "dataset.json"), "utf8")))
   const filenames = (await readdir(source)).filter((name) => name.endsWith(".result.json")).sort()
+
   const records = await Promise.all(
     filenames.map(async (file) => ({
       file,
       record: caseResultSchema.parse(JSON.parse(await readFile(path.join(source, file), "utf8")))
     }))
   )
+
   const implementation = await Promise.all(
     [
       "../../src/modules/evaluations/evaluators.ts",
@@ -49,6 +54,7 @@ async function main() {
       "./regrade-agent.ts"
     ].map(async (file) => ({ file, hash: digest(await readFile(new URL(file, import.meta.url), "utf8")) }))
   )
+
   const identity = {
     sourceRun: manifest.runId,
     source,
@@ -59,19 +65,25 @@ async function main() {
     inputContract: evaluationInputContract,
     implementation
   }
+
   const identityHash = digest(identity)
+
   if (!values.execute) {
     process.stdout.write(
       `${JSON.stringify({ mode: "dry-run", candidateCalls: 0, savedOutputs: records.length, identityHash, inputContract: evaluationInputContract }, null, 2)}\n`
     )
+
     return
   }
+
   const directory = values.resume ?? path.join("tmp/agent-regrades", crypto.randomUUID())
   await mkdir(directory, { recursive: true })
+
   if (values.resume) {
     const saved = z
       .object({ identityHash: z.string() })
       .parse(JSON.parse(await readFile(path.join(directory, "manifest.json"), "utf8")))
+
     if (saved.identityHash !== identityHash) {
       throw new Error("Regrade inputs changed; use a new grading directory.")
     }
@@ -82,6 +94,7 @@ async function main() {
       startedAt: new Date().toISOString()
     })
   }
+
   const langfuse = createEvalLangfuse(process.env)
   await langfuse.verifyProject()
   const controller = new AbortController()
@@ -94,16 +107,21 @@ async function main() {
   let scored = 0
   let ungradable = 0
   let pendingUploads = 0
+
   try {
     for (const { file, record } of records) {
       if (controller.signal.aborted || budget.blocked) {
         break
       }
+
       const item = dataset.cases.find((candidate) => candidate.id === record.caseId)
+
       if (!item || digest(item) !== record.caseHash) {
         throw new Error("Saved output does not match the frozen case.")
       }
+
       const unit = file.replace(".result.json", "")
+
       const observed = await observeEval(
         { sourceRun: manifest.runId, caseId: item.id },
         { purpose: "regrade", inputContract: evaluationInputContract, sourceRun: manifest.runId },
@@ -119,6 +137,7 @@ async function main() {
             checkpointDirectory: path.join(directory, "stages", unit)
           })
       )
+
       const evaluation = observed.result
       await writeArtifact(path.join(directory, `${unit}.evaluation.json`), {
         ...evaluation,
@@ -126,16 +145,20 @@ async function main() {
         sourceFile: file,
         sourceHash: digest(record)
       })
+
       if (evaluation.status === "scored") {
         scored++
       } else {
         ungradable++
       }
+
       if (evaluation.status === "scored") {
         const scores = ["correctness", "grounding", "completeness", "usefulness"] as const
+
         const originalUpload = z
           .object({ datasetItemId: z.string(), datasetVersion: z.string() })
           .parse(JSON.parse(await readFile(path.join(source, file.replace(".result.json", ".upload.json")), "utf8")))
+
         const upload = {
           ...originalUpload,
           runName: `regrade-${path.basename(directory)}-${unit}`,
@@ -150,10 +173,13 @@ async function main() {
             detail: evaluation.judge.rationale
           }))
         }
+
         await writeArtifact(path.join(directory, `${unit}.upload.json`), upload)
+
         try {
           await stages.stage(`${unit}-observed`, { identity, scores: upload.scores }, z.boolean(), async () => {
             await langfuse.publishResult(upload)
+
             return true
           })
         } catch {
@@ -176,6 +202,7 @@ async function main() {
     })
     await tracing.shutdown()
   }
+
   process.stdout.write(
     `${JSON.stringify({ directory, scored, ungradable, pendingUploads, modelCalls: budget.used, candidateCalls: 0 })}\n`
   )

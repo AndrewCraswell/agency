@@ -8,9 +8,11 @@ describe("ingestion diagnostics", () => {
       constraint: "people_provenance_complete_check",
       detail: "private row data"
     })
+
     const message = ingestionErrorSummary(
       new Error("Failed query: insert into people values ($1)\nparams: secret-value", { cause })
     )
+
     expect(message).toContain("Database query failed")
     expect(message).toContain("SQLSTATE 23514")
     expect(message).toContain("constraint people_provenance_complete_check")
@@ -20,6 +22,7 @@ describe("ingestion diagnostics", () => {
     const message = sanitizeIngestionMessage(
       'https://host/path?api_key=abc postgres://user:password@host/db Bearer xyz {"api_key":"sensitive"} password=hidden token:abc'
     )
+
     expect(message).not.toMatch(/abc|xyz|sensitive|hidden|user:password/)
     expect(message).toContain("[REDACTED]")
   })

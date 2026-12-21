@@ -11,6 +11,7 @@ vi.mock("../../../modules/request-handling/next/document-resource-route-handler"
 import * as route from "./[changeId]/route"
 
 type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT"
+
 type RouteModule = Readonly<Record<Method, (request: Request) => Promise<Response>>> & Readonly<{ runtime: "nodejs" }>
 
 const methods: readonly Method[] = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]

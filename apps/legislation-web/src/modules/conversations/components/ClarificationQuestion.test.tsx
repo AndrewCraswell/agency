@@ -58,10 +58,12 @@ describe("ClarificationQuestion", () => {
   it("validates multiple choices before submitting", async () => {
     const user = userEvent.setup()
     const onAnswer = vi.fn<(response: ClarificationResponse) => Promise<void>>().mockResolvedValue()
+
     const multiple = clarificationRequestSchema.parse({
       ...request,
       input: { ...request.input, kind: "multiple", minSelections: 2, maxSelections: 2 }
     })
+
     render(<ClarificationQuestion request={multiple} onAnswer={onAnswer} />)
     await user.click(screen.getByRole("checkbox", { name: "Washington" }))
     await user.click(screen.getByRole("button", { name: "Continue" }))
@@ -74,14 +76,17 @@ describe("ClarificationQuestion", () => {
 
   it("preserves free text after failure and allows retry", async () => {
     const user = userEvent.setup()
+
     const onAnswer = vi
       .fn<(response: ClarificationResponse) => Promise<void>>()
       .mockRejectedValueOnce(new Error("Private provider detail"))
       .mockResolvedValue()
+
     const text = clarificationRequestSchema.parse({
       ...request,
       input: { kind: "text", question: "What is your research goal?", allowSkip: false }
     })
+
     render(<ClarificationQuestion request={text} onAnswer={onAnswer} />)
     await user.type(screen.getByRole("textbox", { name: "Your answer" }), "Housing affordability")
     await user.click(screen.getByRole("button", { name: "Continue" }))

@@ -26,6 +26,7 @@ function normalizeBillType(value: string): string {
 
 function normalizeBillNumber(value: string | number): string {
   const normalized = normalizeSegment(String(value), "bill number")
+
   return /^\d+$/.test(normalized) ? normalized.replace(/^0+(?=\d)/, "") : normalized
 }
 
@@ -96,6 +97,7 @@ export function federalAmendmentId(congress: number, amendmentType: string, amen
   if (!Number.isSafeInteger(congress) || congress < 1) {
     throw new Error("congress must be a positive integer")
   }
+
   return `amendment:us:${congress}:${normalizeSegment(amendmentType, "amendment type")}:${normalizeBillNumber(amendmentNumber)}`
 }
 
@@ -139,13 +141,16 @@ export function assertCanonicalIdentitiesUnique(
   identities: ReadonlyArray<{ canonicalId: string; sourceIdentity: string }>
 ): void {
   const sourcesByCanonicalId = new Map<string, string>()
+
   for (const identity of identities) {
     const existing = sourcesByCanonicalId.get(identity.canonicalId)
+
     if (existing !== undefined && existing !== identity.sourceIdentity) {
       throw new Error(
         `Canonical identity collision for ${identity.canonicalId}: ${existing} and ${identity.sourceIdentity}`
       )
     }
+
     sourcesByCanonicalId.set(identity.canonicalId, identity.sourceIdentity)
   }
 }

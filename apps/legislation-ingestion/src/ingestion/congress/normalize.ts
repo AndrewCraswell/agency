@@ -15,7 +15,9 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const memberSchema = z.object({ bioguideId: z.string().min(1), fullName: z.string().min(1) }).passthrough()
+
 const actionSchema = z
   .object({
     actionCode: optionalString,
@@ -26,27 +28,33 @@ const actionSchema = z
     type: optionalString
   })
   .passthrough()
+
 const textVersionSchema = z.object({
   date: optionalString,
   formats: z.array(z.object({ type: optionalString, url: z.string().min(1) }).passthrough()).default([]),
   type: z.string().min(1)
 })
+
 function normalizeRelationshipDetails(value: unknown): unknown {
   if (!Array.isArray(value)) {
     return value
   }
+
   return value
     .flatMap((item) => {
       if (typeof item === "string") {
         return [item]
       }
+
       return typeof item === "object" && item !== null && "type" in item && typeof item.type === "string"
         ? [item.type]
         : []
     })
     .join(" ")
 }
+
 const relationshipDetailsSchema = z.preprocess(normalizeRelationshipDetails, optionalString)
+
 const relatedBillSchema = z.object({
   congress: z.number().int().positive(),
   number: z.union([z.string().min(1), z.number().int().nonnegative()]).transform(String),
@@ -82,15 +90,19 @@ export const congressBillBundleSchema = z.object({
 
 function canonicalClassification(type: string): string[] {
   const normalized = type.toLowerCase()
+
   if (normalized === "hr" || normalized === "s") {
     return ["bill"]
   }
+
   if (normalized === "hjres" || normalized === "sjres") {
     return ["joint-resolution"]
   }
+
   if (normalized === "hconres" || normalized === "sconres") {
     return ["concurrent-resolution"]
   }
+
   return ["resolution"]
 }
 
@@ -98,9 +110,11 @@ function canonicalChamber(value: string | undefined): string | undefined {
   if (value?.toLowerCase() === "house") {
     return "lower"
   }
+
   if (value?.toLowerCase() === "senate") {
     return "upper"
   }
+
   return undefined
 }
 
@@ -123,6 +137,7 @@ export function normalizeCongressBillBundle(
   const members = [...source.bill.sponsors, ...source.cosponsors]
   const uniqueMembers = new Map(members.map((member) => [member.bioguideId, member]))
   const sponsors = new Map<string, NonNullable<CanonicalBillAggregate["sponsors"]>[number]>()
+
   for (const [index, member] of members.entries()) {
     const sponsor = {
       billId: canonicalBillId,
@@ -132,10 +147,13 @@ export function normalizeCongressBillBundle(
       name: member.fullName,
       personId: personId("congress", member.bioguideId)
     }
+
     const existing = sponsors.get(sponsor.id)
+
     if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(sponsor)) {
       throw new Error(`Conflicting Congress sponsor observations for ${sponsor.id}`)
     }
+
     sponsors.set(sponsor.id, sponsor)
   }
 
@@ -224,6 +242,7 @@ export function normalizeCongressBillBundle(
         relation.updateDate === undefined && source.bill.updateDate === undefined
           ? undefined
           : new Date(relation.updateDate ?? source.bill.updateDate ?? "")
+
       return {
         billId: canonicalBillId,
         classification:

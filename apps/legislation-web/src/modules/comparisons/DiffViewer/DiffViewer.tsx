@@ -28,12 +28,15 @@ export type DiffViewerProps = ComparisonPresentationProps &
 
 function renderGutter({ change, renderDefault }: GutterOptions) {
   let marker = ""
+
   if (change.type === "insert") {
     marker = "+"
   }
+
   if (change.type === "delete") {
     marker = "-"
   }
+
   return (
     <span aria-label={`${change.type} line`}>
       {marker}
@@ -56,11 +59,14 @@ function ComparisonText({
   const parsed = readComparisonDiff(comparison)
   const oldSource = comparison.hunks.map((hunk) => hunk.leftText ?? "").join("")
   const lines = oldSource.split("\n")
+
   if (lines.at(-1) === "") {
     lines.pop()
   }
+
   const isUnchanged = parsed.addedLines === 0 && parsed.deletedLines === 0
   let hunks = parsed.hunks
+
   if (showContext && lines.length) {
     if (isUnchanged) {
       const context = textLinesToHunk(lines, 1, 1)
@@ -69,7 +75,9 @@ function ComparisonText({
       hunks = expandFromRawCode(hunks, lines, 1, lines.length + 1)
     }
   }
+
   const tokens = tokenize(hunks, { highlight: false, enhancers: [markEdits(hunks, { type: "line" })] })
+
   return (
     <>
       {isUnchanged && (
@@ -138,6 +146,7 @@ export function DiffViewer({
 }: DiffViewerProps) {
   const headingId = useId()
   const { state } = presentation
+
   return (
     <section className={styles.root} aria-labelledby={headingId} aria-busy={state.status === "loading"}>
       <h2 id={headingId} className={styles.heading}>

@@ -71,6 +71,7 @@ async function validateLegalProvisionSourceReview(client: pg.PoolClient, request
     request.disposition !== "quarantined_source_gap" || request.derivedPassagesAllowed === false,
     "legal_provision_source_review_quarantine_must_block_passages"
   )
+
   const canonical = canonicalRowSchema.parse(
     (
       await client.query(
@@ -88,6 +89,7 @@ async function validateLegalProvisionSourceReview(client: pg.PoolClient, request
       )
     ).rows[0]
   )
+
   const policy = assertRights(canonical.policy, "displayText")
   assertRights(policy, "localSearch")
   invariant(digest(JSON.stringify(policy)) === canonical.policy_hash, "legal_provision_source_review_rights_changed")
@@ -109,11 +111,13 @@ async function validateLegalProvisionSourceReview(client: pg.PoolClient, request
       canonical.policy_hash === request.expected.rightsHash,
     "legal_provision_source_review_rights_changed"
   )
+
   const blocks = storedLegalSourceBlocks({
     body: canonical.body,
     blocks: canonical.blocks,
     inputContract: canonical.input_contract
   })
+
   invariant(
     provisionContent({
       contract: regulatoryParserContract,
@@ -140,16 +144,19 @@ async function validateLegalProvisionSourceReview(client: pg.PoolClient, request
     contextInjected: request.contextInjected,
     derivedPassagesAllowed: request.derivedPassagesAllowed
   }
+
   return { request, evidence, reviewHash: digest(JSON.stringify(evidence)) }
 }
 
 /** Validate a proposed review against one stable database snapshot without writing it. */
 export async function inspectLegalProvisionSourceReview(pool: pg.Pool, requestInput: unknown) {
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
     const result = await validateLegalProvisionSourceReview(client, requestInput)
     await client.query("COMMIT")
+
     return result
   } catch (error) {
     await client.query("ROLLBACK")
@@ -165,9 +172,11 @@ export async function inspectLegalProvisionSourceReview(pool: pg.Pool, requestIn
  */
 export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestInput: unknown) {
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     const { request, evidence, reviewHash } = await validateLegalProvisionSourceReview(client, requestInput)
+
     const inserted = (
       await client.query(
         `INSERT INTO legislation.legal_provision_source_reviews
@@ -186,6 +195,7 @@ export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestI
         ]
       )
     ).rowCount
+
     const stored = (
       await client.query<{ block_hash: string; review_hash: string; disposition: string; evidence: unknown }>(
         `SELECT block_hash,review_hash,disposition,evidence
@@ -194,6 +204,7 @@ export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestI
         [request.editionId, request.versionId, request.tableIndex]
       )
     ).rows[0]
+
     invariant(
       stored?.block_hash === request.expected.blockHash &&
         stored.review_hash === reviewHash &&
@@ -202,6 +213,7 @@ export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestI
       "legal_provision_source_review_replay_conflict"
     )
     await client.query("COMMIT")
+
     return { reviewHash, evidence, reused: inserted === 0 }
   } catch (error) {
     await client.query("ROLLBACK")

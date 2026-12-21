@@ -45,6 +45,7 @@ describe("ingestion configuration", () => {
       OPENSTATES_API_KEY: "openstates-key",
       SENATE_VOTE_BASE_URL: "https://senate.example/"
     })
+
     expect(config.ingestion).toMatchObject({
       govInfoApiKey: "govinfo-key",
       govInfoApiUrl: "https://govinfo.example/api/",

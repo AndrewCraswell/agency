@@ -47,9 +47,14 @@ export const openStatesFoundationImport = schemaTask({
   queue: { name: "openstates-foundation-publication", concurrencyLimit: 1 },
   run: async (payload) => {
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Open States foundation import requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Open States foundation import requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
+
     try {
       return await importArchivedStateFoundation(database, { store, ...payload })
     } finally {
@@ -66,11 +71,17 @@ export const openStatesFoundationRefresh = schemaTask({
   run: async (payload) => {
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
-    if (!config.azure.storageAccount) throw new Error("Open States foundation refresh requires Azure Storage")
+
+    if (!config.azure.storageAccount) {
+      throw new Error("Open States foundation refresh requires Azure Storage")
+    }
+
     const store = new AzureBlobArtifactStore(config.azure.storageAccount, config.azure.stateSourceContainer)
     const { database, pool } = createDatabase({ ...config.database, maxConnections: 2 })
+
     try {
       const streams = [`${payload.state}-people-history`, `${payload.state}-committee-observations`]
+
       const checkpoints = await Promise.all(
         streams.map((stream) =>
           database.query.syncCheckpoints.findFirst({
@@ -78,7 +89,9 @@ export const openStatesFoundationRefresh = schemaTask({
           })
         )
       )
+
       const inventory = await acquireFoundationCommitteeInventory(payload.state, store)
+
       if (
         foundationSourcesUnchanged(
           payload.state,
@@ -90,17 +103,20 @@ export const openStatesFoundationRefresh = schemaTask({
       ) {
         return { status: "no_change" as const, state: payload.state, revision: payload.revision }
       }
+
       const files = await downloadPeopleRepositoryRevision(payload.revision, fetch, process.env.GITHUB_TOKEN)
+
       const archive = await archivePeopleRepositoryRevision(store, {
         files,
         retrievedAt: new Date(payload.retrievedAt),
         revision: payload.revision,
         state: payload.state
       })
+
       return await importArchivedStateFoundation(database, {
         store,
         ...archive,
-        ...(inventory ? { committeeInventoryPath: inventory.path } : {})
+        ...(inventory && { committeeInventoryPath: inventory.path })
       })
     } finally {
       await pool.end()
@@ -115,23 +131,33 @@ export const openStatesFoundationSchedule = schedules.task({
     if (payload.externalId !== "openstates-scraper:foundation:enabled") {
       throw new Error("Unexpected Open States foundation schedule identity")
     }
+
     const states = parseScheduledScraperJurisdictions(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
-    if (states.length === 0) throw new Error("Open States foundation schedule has no enabled jurisdictions")
+
+    if (states.length === 0) {
+      throw new Error("Open States foundation schedule has no enabled jurisdictions")
+    }
+
     const revision = await resolvePeopleRepositoryRevision(fetch, process.env.GITHUB_TOKEN)
     const runs = []
+
     for (const state of states) {
       requireScraperActivation(state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
+
       const key = await idempotencyKeys.create(
         `openstates-foundation:${state}:${revision}:${payload.timestamp.toISOString()}`,
         { scope: "global" }
       )
+
       const handle = await tasks.trigger(
         "openstates-foundation-refresh",
         { state, revision, retrievedAt: payload.timestamp.toISOString() },
         { concurrencyKey: `production:openstates-foundation:${state}`, idempotencyKey: key }
       )
+
       runs.push({ state, runId: handle.id })
     }
+
     return { status: "dispatched" as const, revision, runs }
   }
 })

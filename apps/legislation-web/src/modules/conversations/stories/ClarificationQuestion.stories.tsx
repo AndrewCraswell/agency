@@ -18,15 +18,20 @@ const request: ClarificationRequest = {
     ]
   }
 }
+
 const meta: Meta<typeof ClarificationQuestion> = {
   title: "Conversation/ClarificationQuestion",
   component: ClarificationQuestion,
   parameters: { layout: "padded" },
   args: { request, onAnswer: fn(async () => undefined) }
 }
+
 export default meta
+
 type Story = StoryObj<typeof meta>
+
 export const SingleChoice: Story = {}
+
 export const MultipleChoice: Story = {
   args: {
     request: {
@@ -45,6 +50,7 @@ export const MultipleChoice: Story = {
     }
   }
 }
+
 export const FreeText: Story = {
   args: {
     request: {
@@ -53,14 +59,17 @@ export const FreeText: Story = {
     }
   }
 }
+
 export const Answered: Story = {
   args: {
     acceptedResponse: { requestId: request.id, revision: 1, status: "answered", selectedIds: ["states"], text: "" }
   }
 }
+
 export const Skipped: Story = { args: { acceptedResponse: { requestId: request.id, revision: 1, status: "skipped" } } }
 export const Expired: Story = { args: { request: { ...request, state: "expired" } } }
 export const Superseded: Story = { args: { request: { ...request, state: "superseded" } } }
+
 export const SubmissionFailed: Story = {
   args: {
     onAnswer: async () => {

@@ -11,6 +11,7 @@ import { upsertBillAggregate } from "./bill-aggregates.js"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
 const describePostgres = databaseUrl === undefined ? describe.skip : describe
+
 if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation_test") {
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
@@ -20,6 +21,7 @@ describePostgres.sequential("OpenStates bill organization import ordering", () =
   const database = drizzle(pool, { schema })
   const context = { jurisdictionCode: "wa", jurisdictionName: "Washington" }
   const sourceOrganization = { classification: "lower", id: "ocd-organization/import-order", name: "House" }
+
   const source = {
     id: "ocd-bill/import-order",
     identifier: "HB 9987",
@@ -28,6 +30,7 @@ describePostgres.sequential("OpenStates bill organization import ordering", () =
     from_organization: sourceOrganization,
     sources: [{ url: "https://leg.wa.gov/bills/9987" }]
   }
+
   const aggregate = normalizeOpenStatesBill(source, context).aggregate
   const bareSource = { ...source, from_organization: sourceOrganization.id }
   const organizationId = "organization:openstates:ocd-organization-import-order"
@@ -118,11 +121,13 @@ describePostgres.sequential("OpenStates bill organization import ordering", () =
         }
       ]
     }
+
     const imported = await importOpenStatesRecords(database, context, [embeddedSource], {
       concurrency: 1,
       contentHash: "e".repeat(64),
       stream: "wa-embedded-organizations"
     })
+
     expect(imported.counts.failed).toBe(0)
     await expect(
       database
@@ -157,6 +162,7 @@ describePostgres.sequential("OpenStates bill organization import ordering", () =
       },
       context
     ).aggregate
+
     await upsertBillAggregate(database, single)
     await expect(
       database.select().from(schema.billOrganizations).where(eq(schema.billOrganizations.billId, single.bill.id))

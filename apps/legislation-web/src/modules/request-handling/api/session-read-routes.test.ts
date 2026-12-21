@@ -18,12 +18,15 @@ async function startServer(service: SessionReadApi) {
     apiHandler: createSessionReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -52,14 +55,17 @@ function session(overrides: Partial<SessionRead> = {}): SessionRead {
 describe("session read API handler", () => {
   it("returns a parent-bound canonical session page with interval filters", async () => {
     let received: unknown
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => undefined,
       getSession: async () => session(),
       listJurisdictionSessions: async (input) => {
         received = input
+
         return { items: [session()], nextCursor: "next-session", truncated: true }
       }
     })
+
     const path = "/api/jurisdictions/jurisdiction%3Awa/sessions?from=2025-01-01&isActive=true&limit=1&to=2025-12-31"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "session-page" } })
 
@@ -92,11 +98,13 @@ describe("session read API handler", () => {
 
   it("uses the shared default page limit", async () => {
     let received: { limit?: number } | undefined
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => undefined,
       getSession: async () => session(),
       listJurisdictionSessions: async (input) => {
         received = input
+
         return { items: [], truncated: false }
       }
     })
@@ -113,6 +121,7 @@ describe("session read API handler", () => {
       getSession: async () => session(),
       listJurisdictionSessions: async () => ({ items: [], truncated: false })
     })
+
     const response = await fetch(`${baseUrl}/api/sessions/session%3Awa%3A2025`, {
       headers: { "x-correlation-id": "session-detail" }
     })
@@ -137,6 +146,7 @@ describe("session read API handler", () => {
       getSession: async () => session({ classification: null, sourceUrl: null }),
       listJurisdictionSessions: async () => ({ items: [session({ isActive: null })], truncated: false })
     })
+
     const [detail, page] = await Promise.all([
       fetch(`${baseUrl}/api/sessions/session%3Awa%3A2025`),
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Awa/sessions`)
@@ -149,6 +159,7 @@ describe("session read API handler", () => {
 
   it("checks the parent and rejects unsupported or malformed requests", async () => {
     let listed = false
+
     const baseUrl = await startServer({
       assertJurisdictionExists: async () => {
         throw new LegislationError("not_found", "Jurisdiction was not found")
@@ -156,9 +167,11 @@ describe("session read API handler", () => {
       getSession: async () => session(),
       listJurisdictionSessions: async () => {
         listed = true
+
         return { items: [], truncated: false }
       }
     })
+
     const [missingParent, unsupported, duplicate, wrongMethod, extraPath] = await Promise.all([
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Amissing/sessions`),
       fetch(`${baseUrl}/api/jurisdictions/jurisdiction%3Awa/sessions?unknown=value`),

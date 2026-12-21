@@ -31,11 +31,15 @@ type LegislationTransaction = PgTransaction<
   typeof schema,
   ExtractTablesWithRelations<typeof schema>
 >
+
 type DatabaseHandle = LegislationDatabase | LegislationTransaction
 
 type SubscriptionRow = typeof schema.subscriptions.$inferSelect
+
 type SubscriptionEventRow = typeof schema.subscriptionEvents.$inferSelect
+
 type SubscriptionDeliveryRow = typeof schema.subscriptionDeliveries.$inferSelect
+
 type WebhookRow = typeof schema.webhooks.$inferSelect
 
 const subscriptionEventTypes = new Set<SubscriptionEventType>([
@@ -158,6 +162,7 @@ export type SubscriptionTransaction = SubscriptionRepository & SubscriptionEvent
 type IdempotencyRow = typeof schema.apiIdempotencyRecords.$inferSelect
 
 type CursorKind = "deliveries" | "events" | "subscriptions"
+
 type Cursor = Readonly<{
   filterFingerprint: string
   id: string
@@ -181,9 +186,11 @@ export function createEncryptedIdempotencyCipher(
     decrypt,
     encrypt: async (plaintext) => {
       const ciphertext = await encrypt(plaintext)
+
       if (ciphertext.length === 0 || ciphertext === plaintext) {
         throw new Error("Idempotency response protection must return non-empty ciphertext distinct from plaintext.")
       }
+
       return ciphertext
     }
   }
@@ -194,9 +201,11 @@ const idempotencyCipherAad = Buffer.from("legislation:idempotency-response:v1", 
 
 export function createAes256GcmIdempotencyCipher(key: Uint8Array): EncryptedIdempotencyCipher {
   const encryptionKey = Buffer.from(key)
+
   if (encryptionKey.byteLength !== 32) {
     throw new Error("Idempotency encryption key must contain exactly 32 bytes.")
   }
+
   return createEncryptedIdempotencyCipher(
     async (plaintext) => {
       const nonce = randomBytes(12)
@@ -204,6 +213,7 @@ export function createAes256GcmIdempotencyCipher(key: Uint8Array): EncryptedIdem
       cipher.setAAD(idempotencyCipherAad)
       const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
       const tag = cipher.getAuthTag()
+
       return [
         idempotencyCipherVersion,
         nonce.toString("base64url"),
@@ -213,6 +223,7 @@ export function createAes256GcmIdempotencyCipher(key: Uint8Array): EncryptedIdem
     },
     async (protectedValue) => {
       const [version, encodedNonce, encodedTag, encodedCiphertext, extra] = protectedValue.split(".")
+
       if (
         version !== idempotencyCipherVersion ||
         encodedNonce === undefined ||
@@ -225,19 +236,23 @@ export function createAes256GcmIdempotencyCipher(key: Uint8Array): EncryptedIdem
           "Stored idempotency response has an invalid cipher format."
         )
       }
+
       const nonce = decodeBase64Url(encodedNonce, "nonce")
       const tag = decodeBase64Url(encodedTag, "authentication tag")
       const ciphertext = decodeBase64Url(encodedCiphertext, "ciphertext")
+
       if (nonce.byteLength !== 12 || tag.byteLength !== 16 || ciphertext.byteLength === 0) {
         throw new SubscriptionRepositoryError(
           "invalid_persistence",
           "Stored idempotency response has invalid cipher values."
         )
       }
+
       try {
         const decipher = createDecipheriv("aes-256-gcm", encryptionKey, nonce)
         decipher.setAAD(idempotencyCipherAad)
         decipher.setAuthTag(tag)
+
         return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
       } catch {
         throw new SubscriptionRepositoryError(
@@ -253,13 +268,16 @@ function decodeBase64Url(value: string, name: string): Buffer {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Stored idempotency ${name} is not base64url.`)
   }
+
   const decoded = Buffer.from(value, "base64url")
+
   if (decoded.byteLength === 0 || decoded.toString("base64url") !== value) {
     throw new SubscriptionRepositoryError(
       "invalid_persistence",
       `Stored idempotency ${name} is not canonical base64url.`
     )
   }
+
   return decoded
 }
 
@@ -298,11 +316,13 @@ export class PostgresSubscriptionRepository
           updatedAt: input.subscription.updatedAt
         })
         .returning()
+
       return toSubscription(requireRow(rows[0], "The subscription insert did not return a row."))
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new SubscriptionRepositoryError("conflict", "An identical active subscription already exists.")
       }
+
       throw error
     }
   }
@@ -322,6 +342,7 @@ export class PostgresSubscriptionRepository
         )
       )
       .limit(1)
+
     return rows[0] === undefined ? undefined : toSubscription(rows[0])
   }
 
@@ -331,6 +352,7 @@ export class PostgresSubscriptionRepository
       .from(schema.subscriptions)
       .where(and(eq(schema.subscriptions.id, input.id), ownerScope(schema.subscriptions, input.owner)))
       .limit(1)
+
     return rows[0] === undefined ? undefined : toSubscription(rows[0])
   }
 
@@ -338,6 +360,7 @@ export class PostgresSubscriptionRepository
     const limit = pageLimit(input.limit)
     const filterFingerprint = subscriptionFilterFingerprint(input)
     const cursor = decodeCursor(input.cursor, "subscriptions", input.owner, filterFingerprint)
+
     const rows = await this.#database
       .select()
       .from(schema.subscriptions)
@@ -375,22 +398,23 @@ export class PostgresSubscriptionRepository
       )
       .orderBy(desc(schema.subscriptions.updatedAt), asc(schema.subscriptions.id))
       .limit(limit + 1)
+
     const page = rows.slice(0, limit).map(toSubscription)
     const hasMore = rows.length > limit
+
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "subscriptions",
-              owner: input.owner,
-              timestamp: page.at(-1)!.updatedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "subscriptions",
+            owner: input.owner,
+            timestamp: page.at(-1)!.updatedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }
@@ -408,21 +432,27 @@ export class PostgresSubscriptionRepository
       revision: randomUUID(),
       updatedAt: input.when
     }
+
     if (input.patch.delivery !== undefined) {
       values.delivery = input.patch.delivery.map(deliveryPreferenceToJson)
     }
+
     if (input.patch.eventTypes !== undefined) {
       values.eventTypes = [...input.patch.eventTypes]
     }
+
     if (input.patch.frequency !== undefined) {
       values.frequency = input.patch.frequency
     }
+
     if (input.patch.name !== undefined) {
       values.name = input.patch.name.trim()
     }
+
     if (input.patch.status !== undefined) {
       values.status = input.patch.status
     }
+
     if (input.patch.timezone !== undefined) {
       values.timezone = input.patch.timezone
     }
@@ -439,6 +469,7 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     return rows[0] === undefined ? undefined : toSubscription(rows[0])
   }
 
@@ -457,6 +488,7 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     return rows[0] === undefined ? undefined : toSubscription(rows[0])
   }
 
@@ -464,6 +496,7 @@ export class PostgresSubscriptionRepository
     const limit = pageLimit(input.limit)
     const filterFingerprint = subscriptionEventFilterFingerprint(input)
     const cursor = decodeCursor(input.cursor, "events", input.owner, filterFingerprint)
+
     const rows = await this.#database
       .select({ event: schema.subscriptionEvents })
       .from(schema.subscriptionEvents)
@@ -490,22 +523,23 @@ export class PostgresSubscriptionRepository
       )
       .orderBy(desc(schema.subscriptionEvents.matchedAt), desc(schema.subscriptionEvents.id))
       .limit(limit + 1)
+
     const page = rows.slice(0, limit).map((row) => toSubscriptionEvent(row.event))
     const hasMore = rows.length > limit
+
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "events",
-              owner: input.owner,
-              timestamp: page.at(-1)!.matchedAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "events",
+            owner: input.owner,
+            timestamp: page.at(-1)!.matchedAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }
@@ -514,6 +548,7 @@ export class PostgresSubscriptionRepository
     const limit = pageLimit(input.limit)
     const filterFingerprint = subscriptionDeliveryFilterFingerprint(input)
     const cursor = decodeCursor(input.cursor, "deliveries", input.owner, filterFingerprint)
+
     const rows = await this.#database
       .select({ delivery: schema.subscriptionDeliveries })
       .from(schema.subscriptionDeliveries)
@@ -539,22 +574,23 @@ export class PostgresSubscriptionRepository
       )
       .orderBy(desc(schema.subscriptionDeliveries.createdAt), desc(schema.subscriptionDeliveries.id))
       .limit(limit + 1)
+
     const page = rows.slice(0, limit).map((row) => toDelivery(row.delivery))
     const hasMore = rows.length > limit
+
     return {
       items: page,
-      ...(hasMore && page.at(-1) !== undefined
-        ? {
-            nextCursor: encodeCursor({
-              filterFingerprint,
-              id: page.at(-1)!.id,
-              kind: "deliveries",
-              owner: input.owner,
-              timestamp: page.at(-1)!.createdAt.toISOString(),
-              version: 1
-            })
-          }
-        : {}),
+      ...(hasMore &&
+        page.at(-1) !== undefined && {
+          nextCursor: encodeCursor({
+            filterFingerprint,
+            id: page.at(-1)!.id,
+            kind: "deliveries",
+            owner: input.owner,
+            timestamp: page.at(-1)!.createdAt.toISOString(),
+            version: 1
+          })
+        }),
       truncated: hasMore
     }
   }
@@ -576,6 +612,7 @@ export class PostgresSubscriptionRepository
         title: input.title
       })
       .returning()
+
     return toSubscriptionEvent(requireRow(rows[0], "The subscription event insert did not return a row."))
   }
 
@@ -596,6 +633,7 @@ export class PostgresSubscriptionRepository
         subscriptionId: input.subscriptionId
       })
       .returning()
+
     return toDelivery(requireRow(rows[0], "The subscription delivery insert did not return a row."))
   }
 
@@ -605,7 +643,9 @@ export class PostgresSubscriptionRepository
       .from(schema.webhooks)
       .where(and(eq(schema.webhooks.id, input.id), webhookOwnerScope(input.owner)))
       .limit(1)
+
     const row = rows[0]
+
     return row === undefined ? undefined : await this.#toWebhook(row)
   }
 
@@ -613,13 +653,16 @@ export class PostgresSubscriptionRepository
     input: Readonly<{ cursor?: string; limit: number; owner: SubscriptionOwner }>
   ): Promise<RepositoryPage<Webhook>> {
     const limit = pageLimit(input.limit)
+
     const rows = await this.#database
       .select()
       .from(schema.webhooks)
       .where(webhookOwnerScope(input.owner))
       .orderBy(desc(schema.webhooks.updatedAt), desc(schema.webhooks.id))
       .limit(limit + 1)
+
     const visible = rows.slice(0, limit)
+
     return {
       items: await Promise.all(visible.map(async (row) => await this.#toWebhook(row))),
       truncated: rows.length > limit
@@ -649,6 +692,7 @@ export class PostgresSubscriptionRepository
         url: input.webhook.url
       })
       .returning()
+
     const webhook = requireRow(rows[0], "The webhook insert did not return a row.")
     await this.#database.insert(schema.webhookSigningKeys).values({
       createdAt: input.webhook.createdAt,
@@ -658,6 +702,7 @@ export class PostgresSubscriptionRepository
       webhookId: webhook.id
     })
     await this.#audit(webhook.id, input.webhook.owner, "created", input.webhook.createdAt, { keyId: input.keyId })
+
     return await this.#toWebhook(webhook)
   }
 
@@ -668,19 +713,24 @@ export class PostgresSubscriptionRepository
       revision: randomUUID(),
       updatedAt: input.when
     }
+
     if (input.patch.eventTypes !== undefined) {
       values.eventTypes = [...input.patch.eventTypes]
     }
+
     if (input.patch.name !== undefined) {
       values.name = input.patch.name.trim()
     }
+
     if (input.patch.status !== undefined) {
       values.status = input.patch.status
     }
+
     if (input.patch.url !== undefined) {
       values.status = "pending-verification"
       values.url = input.patch.url
     }
+
     const rows = await this.#database
       .update(schema.webhooks)
       .set(values)
@@ -693,14 +743,18 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     const webhook = rows[0]
+
     if (webhook === undefined) {
       throw new SubscriptionRepositoryError("conflict", "Webhook update did not match a current row.")
     }
+
     await this.#audit(webhook.id, input.owner, "updated", input.when, {
       fields: Object.keys(input.patch).sort(),
       verificationReset: input.patch.url !== undefined
     })
+
     return await this.#toWebhook(webhook)
   }
 
@@ -719,10 +773,13 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     const webhook = rows[0]
+
     if (webhook === undefined) {
       throw new SubscriptionRepositoryError("conflict", "Webhook cancellation did not match a current row.")
     }
+
     await this.#database
       .update(schema.subscriptionDeliveries)
       .set({ failureCategory: "webhook_cancelled", nextAttemptAt: null, status: "suppressed" })
@@ -758,6 +815,7 @@ export class PostgresSubscriptionRepository
       .set({ expiresAt: input.when, isActive: false })
       .where(and(eq(schema.webhookSigningKeys.webhookId, input.id), eq(schema.webhookSigningKeys.isActive, true)))
     await this.#audit(webhook.id, input.owner, "cancelled", input.when, { linkedDeliveriesSuppressed: true })
+
     return await this.#toWebhook(webhook)
   }
 
@@ -790,10 +848,13 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     const webhook = rows[0]
+
     if (webhook === undefined) {
       throw new SubscriptionRepositoryError("conflict", "Webhook rotation did not match a current row.")
     }
+
     if (input.overlapEndsAt === null) {
       await this.#database
         .update(schema.webhookSigningKeys)
@@ -810,6 +871,7 @@ export class PostgresSubscriptionRepository
         where webhook_id = ${input.id} and is_active = true
       `)
     }
+
     await this.#database.insert(schema.webhookSigningKeys).values({
       createdAt: input.when,
       id: input.keyId,
@@ -821,6 +883,7 @@ export class PostgresSubscriptionRepository
       keyId: input.keyId,
       overlapEndsAt: input.overlapEndsAt?.toISOString() ?? null
     })
+
     return await this.#toWebhook(webhook)
   }
 
@@ -839,11 +902,15 @@ export class PostgresSubscriptionRepository
         )
       )
       .returning()
+
     const webhook = rows[0]
+
     if (webhook === undefined) {
       throw new SubscriptionRepositoryError("conflict", "Webhook activation did not match a current row.")
     }
+
     await this.#audit(webhook.id, input.owner, "verified", input.when, {})
+
     return await this.#toWebhook(webhook)
   }
 
@@ -864,7 +931,9 @@ export class PostgresSubscriptionRepository
       )
       .orderBy(desc(schema.webhookSigningKeys.createdAt), desc(schema.webhookSigningKeys.id))
       .limit(1)
+
     const row = rows[0]
+
     return row === undefined ? undefined : EncryptedWebhookSecret.fromPersistence(row.ciphertext)
   }
 
@@ -880,6 +949,7 @@ export class PostgresSubscriptionRepository
         )
       )
       .orderBy(asc(schema.webhookSigningKeys.createdAt), asc(schema.webhookSigningKeys.id))
+
     return {
       activeKeyIds: keys.map((key) => key.id),
       cancelledAt: row.cancelledAt,
@@ -939,14 +1009,18 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     operation: (repository: SubscriptionTransaction) => Promise<IdempotentResponse<T>>
   ): Promise<IdempotencyResult<T>> {
     const { expiresAt, now } = this.#validatedTiming(request)
+
     return await this.#database.transaction(async (transaction) => {
       const replay = await this.#replay<T>(transaction, request, now)
+
       if (replay !== undefined) {
         return replay
       }
+
       const repository = new PostgresSubscriptionRepository(transaction, this.#now)
       const response = await operation(repository)
       await this.#store(transaction, request, expiresAt, response)
+
       return { replayed: false, response }
     })
   }
@@ -957,14 +1031,18 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     operation: (repository: SubscriptionTransaction, preflight: Preflight) => Promise<IdempotentResponse<T>>
   ): Promise<IdempotencyResult<T>> {
     const { expiresAt, now } = this.#validatedTiming(request)
+
     return await this.#database.transaction(async (transaction) => {
       const replay = await this.#replay<T>(transaction, request, now)
+
       if (replay !== undefined) {
         return replay
       }
+
       const prepared = await preflight()
       const response = await operation(new PostgresSubscriptionRepository(transaction, this.#now), prepared)
       await this.#store(transaction, request, expiresAt, response)
+
       return { replayed: false, response }
     })
   }
@@ -973,9 +1051,11 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     validateIdempotencyRequest(request)
     const now = this.#now()
     const expiresAt = new Date(now.getTime() + (request.retentionMs ?? 24 * 60 * 60 * 1000))
+
     if (expiresAt <= now) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Idempotency retention must be positive.")
     }
+
     return { expiresAt, now }
   }
 
@@ -997,6 +1077,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
           lte(schema.apiIdempotencyRecords.expiresAt, now)
         )
       )
+
     const stored = (
       await transaction
         .select()
@@ -1011,9 +1092,11 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
         )
         .limit(1)
     )[0]
+
     if (stored === undefined) {
       return undefined
     }
+
     if (stored.requestHash !== request.requestHash) {
       throw new SubscriptionRepositoryError(
         "idempotency_conflict",
@@ -1021,6 +1104,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
         { reason: "idempotency_key_reused" }
       )
     }
+
     return { replayed: true, response: await decryptResponse<T>(this.#cipher, stored) }
   }
 
@@ -1032,9 +1116,11 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
   ): Promise<void> {
     const responsePlaintext = JSON.stringify(response)
     const responseCiphertext = await this.#cipher.encrypt(responsePlaintext)
+
     if (responseCiphertext.length === 0 || responseCiphertext === responsePlaintext) {
       throw new Error("Idempotency response protection must return non-empty ciphertext distinct from plaintext.")
     }
+
     await transaction.insert(schema.apiIdempotencyRecords).values({
       canonicalPath: request.canonicalPath,
       expiresAt,
@@ -1055,14 +1141,17 @@ async function decryptResponse<T>(
 ): Promise<IdempotentResponse<T>> {
   const plaintext = await cipher.decrypt(row.responseCiphertext)
   let parsed: unknown
+
   try {
     parsed = JSON.parse(plaintext)
   } catch {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency response is not valid JSON.")
   }
+
   if (!isRecord(parsed) || typeof parsed.statusCode !== "number" || !isRecord(parsed.headers) || !("body" in parsed)) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency response has an invalid shape.")
   }
+
   return {
     body: parsed.body as T,
     headers: stringRecord(parsed.headers),
@@ -1074,6 +1163,7 @@ function ownerScope(table: typeof schema.subscriptions, owner: SubscriptionOwner
   if (owner.organizationId === null) {
     return and(isNull(table.ownerOrganizationId), eq(table.ownerUserId, owner.userId))
   }
+
   return or(
     eq(table.ownerOrganizationId, owner.organizationId),
     and(isNull(table.ownerOrganizationId), eq(table.ownerUserId, owner.userId))
@@ -1093,6 +1183,7 @@ function pageLimit(limit: number): number {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Page limit must be an integer from 1 through 100.")
   }
+
   return limit
 }
 
@@ -1109,12 +1200,15 @@ function decodeCursor(
   if (value === undefined) {
     return undefined
   }
+
   let parsed: unknown
+
   try {
     parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
   } catch {
     throw new SubscriptionRepositoryError("invalid_cursor", "Cursor is not valid base64url JSON.")
   }
+
   if (
     !isRecord(parsed) ||
     parsed.version !== 1 ||
@@ -1129,6 +1223,7 @@ function decodeCursor(
   ) {
     throw new SubscriptionRepositoryError("invalid_cursor", "Cursor does not match this request scope.")
   }
+
   return {
     filterFingerprint,
     id: parsed.id,
@@ -1186,6 +1281,7 @@ function validateIdempotencyRequest(request: IdempotencyRequest): void {
       "Idempotency scope and request hash must be SHA-256 hex."
     )
   }
+
   if (
     !/^[A-Z]+$/.test(request.method) ||
     request.canonicalPath.length === 0 ||
@@ -1199,6 +1295,7 @@ function targetToJson(target: SubscriptionTarget): Record<string, unknown> {
   if (target.type === "record") {
     return { recordId: target.recordId, recordType: target.recordType, type: target.type }
   }
+
   return { request: target.request, searchType: target.searchType, type: target.type }
 }
 
@@ -1213,10 +1310,13 @@ function deliveryPreferenceToJson(preference: SubscriptionDeliveryPreference): R
 function toSubscription(row: SubscriptionRow): Subscription {
   const target = parseTarget(row.target)
   const delivery = parseDelivery(row.delivery)
+
   if (!subscriptionFrequencies.has(row.frequency) || !subscriptionStatuses.has(row.status)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Subscription ${row.id} contains an invalid status.`)
   }
+
   const eventTypes = row.eventTypes.map(parseEventType)
+
   return {
     cancelledAt: row.cancelledAt,
     createdAt: row.createdAt,
@@ -1254,6 +1354,7 @@ function toDelivery(row: SubscriptionDeliveryRow): Delivery {
   if (!deliveryChannels.has(row.channel) || !deliveryStatuses.has(row.status)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Delivery ${row.id} contains an invalid enum.`)
   }
+
   return {
     attemptCount: row.attemptCount,
     channel: row.channel as Delivery["channel"],
@@ -1282,6 +1383,7 @@ function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
       type: "record"
     }
   }
+
   if (
     value.type === "query" &&
     typeof value.searchType === "string" &&
@@ -1294,6 +1396,7 @@ function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
       type: "query"
     }
   }
+
   throw new SubscriptionRepositoryError("invalid_persistence", "Subscription target is not canonical JSON.")
 }
 
@@ -1307,12 +1410,15 @@ function parseDelivery(value: readonly Record<string, unknown>[]): readonly Subs
     ) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Subscription delivery is not canonical JSON.")
     }
+
     if (item.channel === "in-app" && item.destinationId !== null) {
       throw new SubscriptionRepositoryError("invalid_persistence", "In-app delivery must not have a destination.")
     }
+
     if (item.channel === "webhook" && (typeof item.destinationId !== "string" || item.destinationId.length === 0)) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Webhook delivery must have a destination.")
     }
+
     return {
       channel: item.channel as SubscriptionDeliveryPreference["channel"],
       destinationId: item.destinationId as string | null,
@@ -1325,6 +1431,7 @@ function parseEventType(value: string): SubscriptionEventType {
   if (!subscriptionEventTypes.has(value as SubscriptionEventType)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Unsupported subscription event type: ${value}.`)
   }
+
   return value as SubscriptionEventType
 }
 
@@ -1334,9 +1441,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function stringRecord(value: Record<string, unknown>): Record<string, string> {
   const entries = Object.entries(value)
+
   if (entries.some(([, entry]) => typeof entry !== "string")) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency headers are invalid.")
   }
+
   return Object.fromEntries(entries) as Record<string, string>
 }
 
@@ -1344,6 +1453,7 @@ function requireRow<T>(row: T | undefined, message: string): T {
   if (row === undefined) {
     throw new SubscriptionRepositoryError("invalid_persistence", message)
   }
+
   return row
 }
 

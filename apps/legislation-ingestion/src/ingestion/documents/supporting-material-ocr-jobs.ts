@@ -41,6 +41,7 @@ export async function listOcrRequiredSupportingMaterialIds(
 ): Promise<string[]> {
   const limit = Math.min(Math.max(input.limit ?? 100, 1), 100)
   const maximumAttempts = Math.min(input.maximumAttempts, OCR_MAXIMUM_ATTEMPTS)
+
   const records = await database
     .select({ id: supportingMaterials.id })
     .from(supportingMaterials)
@@ -58,6 +59,7 @@ export async function listOcrRequiredSupportingMaterialIds(
       asc(supportingMaterials.id)
     )
     .limit(limit)
+
   return records.map(({ id }) => id)
 }
 
@@ -86,6 +88,7 @@ export async function recoverOwnedOcrSupportingMaterials(
       )
     )
     .returning({ id: supportingMaterials.id })
+
   return recovered.length
 }
 
@@ -96,8 +99,10 @@ export async function findOcrSupportingMaterialRetryState(
   if (input.materialIds.length === 0) {
     return { materialIds: [] }
   }
+
   const now = new Date()
   const maximumAttempts = Math.min(input.maximumAttempts, OCR_MAXIMUM_ATTEMPTS)
+
   const records = await database
     .select({ id: supportingMaterials.id, nextAttemptAt: supportingMaterials.nextAttemptAt })
     .from(supportingMaterials)
@@ -112,9 +117,11 @@ export async function findOcrSupportingMaterialRetryState(
     .orderBy(sql`${supportingMaterials.nextAttemptAt} nulls first`, asc(supportingMaterials.id))
 
   const due = records.filter(({ nextAttemptAt }) => nextAttemptAt === null || nextAttemptAt <= now)
+
   if (due.length > 0) {
     return { materialIds: records.map(({ id }) => id) }
   }
+
   const nextAttemptAt = records.reduce<Date | undefined>(
     (earliest, record) =>
       record.nextAttemptAt !== null && (earliest === undefined || record.nextAttemptAt < earliest)
@@ -122,9 +129,10 @@ export async function findOcrSupportingMaterialRetryState(
         : earliest,
     undefined
   )
+
   return {
     materialIds: records.map(({ id }) => id),
-    ...(nextAttemptAt === undefined ? {} : { nextAttemptAt })
+    ...(nextAttemptAt !== undefined && { nextAttemptAt })
   }
 }
 
@@ -142,6 +150,7 @@ export async function processOcrRequiredSupportingMaterials(
   const concurrency = Math.min(Math.max(input.concurrency ?? 1, 1), 8)
   const now = new Date()
   const maximumAttempts = Math.min(input.maximumAttempts, OCR_MAXIMUM_ATTEMPTS)
+
   const candidates = await database.transaction(async (transaction) => {
     const records = await transaction
       .select({
@@ -164,6 +173,7 @@ export async function processOcrRequiredSupportingMaterials(
       .orderBy(asc(supportingMaterials.updatedAt), asc(supportingMaterials.id))
       .limit(Math.min(input.materialIds.length, 100))
       .for("update", { skipLocked: true })
+
     if (records.length > 0) {
       await transaction
         .update(supportingMaterials)
@@ -171,7 +181,7 @@ export async function processOcrRequiredSupportingMaterials(
           lastAttemptAt: now,
           nextAttemptAt: null,
           processingAttempts: sql`${supportingMaterials.processingAttempts} + 1`,
-          ...(input.ownerId === undefined ? {} : { processingError: ocrProcessingOwner(input.ownerId) }),
+          ...(input.ownerId !== undefined && { processingError: ocrProcessingOwner(input.ownerId) }),
           processingStatus: "processing",
           updatedAt: now
         })
@@ -182,6 +192,7 @@ export async function processOcrRequiredSupportingMaterials(
           )
         )
     }
+
     return records.filter((record): record is OcrSupportingMaterialCandidate => record.blobPath !== null)
   })
 
@@ -193,11 +204,13 @@ export async function processOcrRequiredSupportingMaterials(
     try {
       const sourceBytes = await input.artifactStore.read(record.blobPath)
       const contentType = detectDocumentContentType(sourceBytes, record.contentType ?? "")
+
       const result = await input.ocr.recognize({
         bytes: sourceBytes,
         contentType,
         documentId: record.id
       })
+
       await persistOcrSupportingMaterial(database, {
         blobPath: record.blobPath,
         contentType,
@@ -213,19 +226,22 @@ export async function processOcrRequiredSupportingMaterials(
       if (error instanceof ArtifactNotFoundError) {
         await requeueSupportingMaterialWithMissingOcrArtifact(database, record.id)
         rerouted += 1
+
         return
       }
+
       const attempt = record.processingAttempts + 1
       const failure = classifyOcrFailure(error, attempt)
       await markSupportingMaterialProcessingFailure(database, record.id, {
         category: failure.category,
-        ...(failure.nextAttemptAt === undefined ? {} : { nextAttemptAt: failure.nextAttemptAt }),
+        ...(failure.nextAttemptAt !== undefined && { nextAttemptAt: failure.nextAttemptAt }),
         processingError: failure.message,
         status: "unsupported"
       })
       failures.push({ identifier: record.id, message: failure.message, retryable: failure.retryable })
     }
   })
+
   return {
     claimed: candidates.length,
     failed: failures.length,

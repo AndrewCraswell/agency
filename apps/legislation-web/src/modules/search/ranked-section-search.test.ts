@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { collectRankedAmendments, rankedSectionPageQuery, type RankedSectionHit } from "./ranked-section-search"
 
 const dialect = new PgDialect()
+
 type FetchPage = (offset: number, limit: number) => Promise<readonly RankedSectionHit[]>
 
 describe("ranked section query", () => {
@@ -35,6 +36,7 @@ describe("ranked section query", () => {
     const query = dialect.sqlToQuery(
       rankedSectionPageQuery({ query: '"tax credit" -health OR education', amendmentsOnly: true, limit: 10 })
     )
+
     expect(query.params[0]).toBe(
       '((body:"tax credit" AND -body:"health") OR (body:"education") OR (title:"tax credit" AND -title:"health") OR (title:"education"))'
     )
@@ -45,6 +47,7 @@ describe("ranked section query", () => {
 
   it("parameterizes every caller filter and query instead of interpolating them", () => {
     const attack = "x'); drop table legislation.bills; --"
+
     const query = dialect.sqlToQuery(
       rankedSectionPageQuery({
         query: "title:health",
@@ -74,6 +77,7 @@ describe("ranked section query", () => {
         }
       })
     )
+
     expect(query.sql).not.toContain(attack)
     expect(query.sql).not.toContain("title:health")
     expect(query.params).toContain('(body:"title:health")')
@@ -104,6 +108,7 @@ describe("ranked section query", () => {
         filters: { any: { billIds: [] }, documentIds: [], headings: [], documentClassifications: [], versionCodes: [] }
       })
     )
+
     expect(query.sql.match(/\bfalse\b/gu)).toHaveLength(7)
     expect(query.sql).not.toContain("in ()")
   })
@@ -126,6 +131,7 @@ describe("ranked section query", () => {
 
   it("quotes metadata, document and heading literals without accepting field or boolean syntax", () => {
     const literal = 'a" OR search_metadata.processingStatus:"failed" \\b'
+
     const query = dialect.sqlToQuery(
       rankedSectionPageQuery({
         query: "health",
@@ -133,6 +139,7 @@ describe("ranked section query", () => {
         filters: { any: { subjects: [literal] }, documentIds: [literal], headings: [literal] }
       })
     )
+
     expect(query.params[2]).toBe(
       'search_metadata.subjects:"a\\" OR search_metadata.processingStatus:\\"failed\\" \\\\b"'
     )
@@ -159,9 +166,11 @@ describe("ranked section query", () => {
     expect(() => rankedSectionPageQuery({ query: "health", limit: 1, filters: { pageFrom: 4, pageTo: 3 } })).toThrow(
       "Ranked search page bounds are reversed"
     )
+
     const query = dialect.sqlToQuery(
       rankedSectionPageQuery({ query: "health", limit: 1, filters: { pageFrom: 4, pageTo: 4 } })
     )
+
     expect(query.params).toEqual([
       '(body:"health")',
       'search_metadata.processingStatus:"processed"',
@@ -180,6 +189,7 @@ describe("exact ranked amendment collection", () => {
       document_id: "a",
       score: 2
     }))
+
     const next = { id: "next", document_id: "b", score: 1 }
     const rows = [...repeated, next]
     const fetch = vi.fn<FetchPage>(async (offset, limit) => rows.slice(offset, offset + limit))
@@ -196,6 +206,7 @@ describe("exact ranked amendment collection", () => {
       { id: "t", document_id: "a", score: 2 },
       { id: "u", document_id: "b", score: 1 }
     ]
+
     const fetch = vi.fn<FetchPage>(async (offset, limit) => rows.slice(offset, offset + limit))
     expect(await collectRankedAmendments(fetch, 3, 2)).toEqual([rows[0], rows[2], rows[4]])
     expect(fetch.mock.calls).toEqual([
@@ -218,12 +229,15 @@ describe("exact ranked amendment collection", () => {
 
   it("propagates deadline errors without returning a partial prefix", async () => {
     const deadline = new Error("statement timeout")
+
     const fetch = vi.fn<FetchPage>(async (offset) => {
       if (offset > 0) {
         throw deadline
       }
+
       return [{ id: "s", document_id: "d", score: 1 }]
     })
+
     await expect(collectRankedAmendments(fetch, 2, 1)).rejects.toBe(deadline)
   })
 

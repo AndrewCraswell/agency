@@ -31,13 +31,16 @@ export function createPeopleReadApiHandler(
 ): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
+
     if (!url.pathname.startsWith("/api/")) {
       return false
     }
+
     try {
       return await handlePeopleRequest(service, request, response, url, options.apiBaseUrl)
     } catch (error) {
       sendApiError(request, response, toProjectionLegislationError(error))
+
       return true
     }
   }
@@ -53,6 +56,7 @@ async function handlePeopleRequest(
   if (!routeMatch(request.method, url.pathname)) {
     return false
   }
+
   assertAllowedQueryParameters(url, [
     "cursor",
     "isActive",
@@ -64,6 +68,7 @@ async function handlePeopleRequest(
     "sort"
   ])
   const limit = queryLimit(url)
+
   const page = await service.listPeople({
     cursor: queryText(url, "cursor", 4096),
     isActive: queryBoolean(url, "isActive"),
@@ -74,7 +79,9 @@ async function handlePeopleRequest(
     q: queryText(url, "q", 500),
     sort: personSort(queryText(url, "sort", 32))
   })
+
   sendApiJson(response, 200, apiPage(request, projectPage(page, apiBaseUrl), limit))
+
   return true
 }
 
@@ -84,6 +91,7 @@ function projectPage(page: PersonPage<PersonCollectionRead>, apiBaseUrl: string)
 
 export function projectPersonRead(read: PersonCollectionRead, apiBaseUrl: string) {
   const context = persistedSourceProjectionContext([read], apiBaseUrl, "person")
+
   return projectPersonSummary(
     {
       familyName: read.familyName,
@@ -106,30 +114,39 @@ function routeMatch(method: string | undefined, pathname: string): boolean {
 
 function queryLimit(url: URL): number {
   const value = queryText(url, "limit", 16)
+
   if (value === undefined) {
     return DEFAULT_LIMIT
   }
+
   if (!/^\d+$/.test(value)) {
     throw new LegislationError("invalid_request", "limit must be a positive integer")
   }
+
   const limit = Number(value)
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function queryBoolean(url: URL, name: string): boolean | undefined {
   const value = queryText(url, name, 5)
+
   if (value === undefined) {
     return undefined
   }
+
   if (value === "true") {
     return true
   }
+
   if (value === "false") {
     return false
   }
+
   throw new LegislationError("invalid_request", `${name} must be true or false`)
 }
 
@@ -137,24 +154,31 @@ function personSort(value: string | undefined): PersonSort | undefined {
   if (value === undefined) {
     return undefined
   }
+
   if (value === "name-asc" || value === "updated-desc") {
     return value
   }
+
   throw new LegislationError("invalid_request", "sort must be name-asc or updated-desc")
 }
 
 function queryText(url: URL, name: string, maximum: number): string | undefined {
   const values = url.searchParams.getAll(name)
+
   if (values.length === 0) {
     return undefined
   }
+
   if (values.length !== 1) {
     throw new LegislationError("invalid_request", `${name} must appear once`)
   }
+
   const value = values[0]?.trim() ?? ""
+
   if (value.length === 0 || value.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return value
 }
 
@@ -162,6 +186,7 @@ function requiredBoolean(value: boolean | null, name: string): boolean {
   if (typeof value !== "boolean") {
     throw new LegislationError("unprocessable", `${name} must be boolean`)
   }
+
   return value
 }
 
@@ -169,6 +194,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

@@ -10,7 +10,7 @@ const keyId = "webhook-key:test"
 const webhookId = "webhook:test-identifier"
 const path = "/Ck4VDQMZEb7dYQdyzj16sPpv1BT6G04D"
 
-test("accepts only a current, exact signed verification challenge", async () => {
+await test("accepts only a current, exact signed verification challenge", async () => {
   await withReceiver(async ({ port, logs }) => {
     const response = await send(port, signedChallenge())
     assert.equal(response.statusCode, 200)
@@ -20,7 +20,7 @@ test("accepts only a current, exact signed verification challenge", async () => 
   })
 })
 
-test("fails closed for an invalid route, method, duplicate headers, stale timestamps, and oversized bodies", async () => {
+await test("fails closed for an invalid route, method, duplicate headers, stale timestamps, and oversized bodies", async () => {
   await withReceiver(async ({ port }) => {
     assert.equal((await send(port, signedChallenge({ path: "/wrong" }))).statusCode, 404)
     assert.equal((await send(port, signedChallenge({ body: "", method: "GET" }))).statusCode, 405)
@@ -38,7 +38,7 @@ test("fails closed for an invalid route, method, duplicate headers, stale timest
   })
 })
 
-test("rejects malformed payloads and signatures without logging protected values", async () => {
+await test("rejects malformed payloads and signatures without logging protected values", async () => {
   await withReceiver(async ({ port, logs }) => {
     const body = JSON.stringify({
       challenge: "challenge-value",
@@ -47,8 +47,10 @@ test("rejects malformed payloads and signatures without logging protected values
       type: "webhook-verification",
       webhookId
     })
+
     const malformed = await send(port, signedChallenge({ body }))
     assert.equal(malformed.statusCode, 400)
+
     const wrongWebhook = await send(
       port,
       signedChallenge({
@@ -60,11 +62,14 @@ test("rejects malformed payloads and signatures without logging protected values
         })
       })
     )
+
     assert.equal(wrongWebhook.statusCode, 400)
+
     const badSignature = await send(
       port,
       signedChallenge({ signature: "v1;kid=webhook-key:test;sig=" + "0".repeat(64) })
     )
+
     assert.equal(badSignature.statusCode, 401)
     const wrongKey = await send(port, signedChallenge({ signature: `v1;kid=other;sig=${"0".repeat(64)}` }))
     assert.equal(wrongKey.statusCode, 401)
@@ -75,7 +80,7 @@ test("rejects malformed payloads and signatures without logging protected values
   })
 })
 
-test("validates strict RFC3339 calendar values and receiver configuration", () => {
+await test("validates strict RFC3339 calendar values and receiver configuration", () => {
   assert.equal(isRfc3339Timestamp("2026-02-28T12:00:00Z"), true)
   assert.equal(isRfc3339Timestamp("2026-02-30T12:00:00Z"), false)
   assert.equal(isRfc3339Timestamp("2026-08-26T24:00:00Z"), false)
@@ -98,11 +103,14 @@ function environment() {
 
 async function withReceiver(run) {
   const logs = []
+
   const receiver = createVerificationReceiver(configuration(environment()), {
     logger: (outcome) => logs.push(outcome),
     now: () => now
   })
+
   await new Promise((resolve) => receiver.listen(0, "127.0.0.1", resolve))
+
   try {
     const address = receiver.address()
     assert.notEqual(address, null)
@@ -129,9 +137,11 @@ function signedChallenge({
           webhookId
         })
       : body
+
   const signed =
     signature ??
     `v1;kid=${keyId};sig=${createHmac("sha256", secret).update(`${timestamp}.${requestBody}`).digest("hex")}`
+
   return {
     extraHeaders,
     headers: {
@@ -162,10 +172,13 @@ async function send(port, input) {
         )
       }
     )
+
     client.once("error", reject)
+
     for (const [name, value] of input.extraHeaders) {
       client.appendHeader(name, value)
     }
+
     client.end(input.body)
   })
 }

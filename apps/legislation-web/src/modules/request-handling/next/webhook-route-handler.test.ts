@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
+
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
 const idempotencyEncryptionKey = Buffer.alloc(32, 7).toString("base64")
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => {
   const handler = () =>
     vi.fn<HttpApiHandler>(async () => {
       observedIdentities.push(getRequestContext()?.identity)
+
       return true
     })
 
@@ -29,6 +31,7 @@ const mocks = vi.hoisted(() => {
               return true
             }
           }
+
           return false
         }),
         { handlers }
@@ -41,11 +44,15 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("../api/http.js", () => ({ createCompositeHttpApiHandler: mocks.createComposite }))
+
 vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks.execute }))
+
 vi.mock("../api/webhook-mutation-routes.js", () => ({
   createWebhookMutationApiHandler: mocks.mutationHandler
 }))
+
 vi.mock("../api/webhook-read-routes.js", () => ({ createWebhookReadApiHandler: mocks.readHandler }))
+
 vi.mock("../../legislation/runtime/runtime.js", () => ({
   getNextLegislationApplication: vi.fn<() => unknown>(() =>
     application(idempotencyEncryptionKey, webhookSecretEncryptionKey)
@@ -68,13 +75,17 @@ describe("webhook route composition", () => {
     expect(mocks.mutationHandler).toHaveBeenCalledWith(expect.any(Object), expect.any(Object), options)
 
     const composition = mocks.createComposite.mock.results[0]?.value
+
     if (typeof composition !== "function") {
       throw new Error("Expected webhook routes to create a composite handler")
     }
+
     const handlers = Reflect.get(composition, "handlers")
+
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
     }
+
     expect(handlers).toHaveLength(2)
 
     const routes = [
@@ -86,6 +97,7 @@ describe("webhook route composition", () => {
       ["POST", "/api/webhooks/webhook%3Aone/rotate-secret"],
       ["POST", "/api/webhooks/webhook%3Aone/verify"]
     ] as const
+
     for (const [method, url] of routes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(1)
     }
@@ -99,6 +111,7 @@ describe("webhook route composition", () => {
       ["GET", "/api/webhooks/webhook%3Aone/"],
       ["GET", "/api/subscriptions"]
     ] as const
+
     for (const [method, url] of excludedRoutes) {
       expect(await matchedHandlerCount(handlers, method, url)).toBe(0)
       expect(await runHandler(handler, method, url)).toBe(false)
@@ -120,9 +133,11 @@ describe("webhook route composition", () => {
 
   it("injects an explicit test identity without installing a production identity", async () => {
     const identity = { organizationId: "organization:test", userId: "user:test" }
+
     const injected = createWebhookHttpApiHandler(application(idempotencyEncryptionKey, webhookSecretEncryptionKey), {
       resolveRequestIdentity: () => identity
     })
+
     const production = createWebhookHttpApiHandler(application(idempotencyEncryptionKey, webhookSecretEncryptionKey))
 
     await runWithRequestContext({ correlationId: "injected" }, async () => {
@@ -204,6 +219,7 @@ function applicationWithoutPublicApiBaseUrl() {
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
   const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
+
   return results.filter(Boolean).length
 }
 

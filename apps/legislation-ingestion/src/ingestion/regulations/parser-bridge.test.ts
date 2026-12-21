@@ -10,10 +10,13 @@ import { z } from "zod"
 import { parseRegulatoryArtifact, resolveRegulatoryParserPath, validateRegulatoryOutput } from "./parser-bridge.js"
 
 const fixtures = fileURLToPath(new URL("./fixtures/", import.meta.url))
+
 const provenance = z
   .array(z.object({ fixture: z.string(), fixtureHash: z.string(), sourceUnit: acquisitionUnitSchema }))
   .parse(JSON.parse(await readFile(join(fixtures, "provenance.json"), "utf8")))
+
 const directories: string[] = []
+
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })))
 })
@@ -21,14 +24,17 @@ afterEach(async () => {
 async function temporary() {
   const path = await mkdtemp(join(tmpdir(), "rostra-regulatory-parser-"))
   directories.push(path)
+
   return path
 }
 
 async function fixtureInput(name: string) {
   const item = provenance.find((entry) => entry.fixture === name)
+
   if (item === undefined) {
     throw new Error("Missing source fixture")
   }
+
   return {
     unit: item.sourceUnit,
     artifactHash: item.fixtureHash,
@@ -39,20 +45,24 @@ async function fixtureInput(name: string) {
 
 async function records(directory: string) {
   const result = []
+
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".ndjson")).sort()) {
     for (const line of (await readFile(join(directory, name), "utf8")).trimEnd().split("\n")) {
       result.push(regulatoryRecordSchema.parse(JSON.parse(line)))
     }
   }
+
   return result
 }
 
 const simpleXml =
   '<ECFR><DIV1 N="1" TYPE="TITLE"><HEAD>Title 1</HEAD><DIV8 N="1.1" TYPE="SECTION"><HEAD>§ 1.1 Dose</HEAD><P>Use <I>10</I> mg daily.</P><FTNT><P>Footnote evidence.</P></FTNT></DIV8></DIV1></ECFR>'
+
 async function syntheticInput(xml: string) {
   const input = await fixtureInput("ecfr-title-1-excerpt.xml")
   const path = join(await temporary(), "input.xml")
   await writeFile(path, xml)
+
   return { ...input, path, artifactHash: digest(xml) }
 }
 
@@ -65,6 +75,7 @@ it("resolves the parser from the packaged runtime root before the bundled module
       moduleUrl: "file:///app/chunk-regulatory-discovery-parsing.mjs",
       exists: (path) => {
         checked.push(path)
+
         return path === packagedPath
       }
     })
@@ -125,10 +136,12 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
         expect.objectContaining({ kind: "printed_revision", value: "2025-01-01" })
       )
       const sections = parsed.filter((row) => row.nodeKind === "section")
+
       // The 16 printed future sections stay in their owning effective-date notes.
       const quotedSections = parsed
         .flatMap((row) => row.blocks)
         .reduce((count, block) => count + [...block.xml.matchAll(/<SECTION(?:\s|>)/g)].length, 0)
+
       expect(quotedSections).toBe(16)
       expect(sections.length + quotedSections).toBe(result.summary.sourceTagCounts.SECTION)
       expect(new Set(parsed.map((row) => row.nativeId)).size).toBe(parsed.length)
@@ -151,10 +164,12 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
       expect(laterParts).toHaveLength(40)
       expect(laterParts.every((row) => row.parentKey === part?.parentKey)).toBe(true)
       expect(laterParts.some((row) => row.text.includes("PART 990 [RESERVED]"))).toBe(true)
+
       // Every native section occurrence in the original must still be present exactly once,
       // either as a current record block or as retained future text, including repeated citations.
       const sectionNumbers = (value: string) =>
         [...value.matchAll(/<SECTNO(?:\s[^>]*)?>([\s\S]*?)<\/SECTNO>/g)].map((match) => match[1]).sort()
+
       expect(parsed.flatMap((row) => row.blocks.flatMap((block) => sectionNumbers(block.xml))).sort()).toEqual(
         sectionNumbers(xml.toString("utf8"))
       )
@@ -176,9 +191,11 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
     { timeout: 30_000 },
     async () => {
       const input = await fixtureInput("cfr-2024-title1-excerpt.xml")
+
       const xml = `<CFRDOC><TITLE><SECTION><SECTNO>§ 1.1</SECTNO><P>Current wording.</P>
       <EFFDNOTP><P>Effective next month.</P><REVTXT><SUBPART><SECTION><SECTNO>§ 1.1</SECTNO>
       <P>Future wording.</P></SECTION></SUBPART></REVTXT></EFFDNOTP></SECTION></TITLE></CFRDOC>`
+
       const path = join(await temporary(), "quoted-revision.xml")
       await writeFile(path, xml)
       const result = await parseRegulatoryArtifact({ ...input, path, artifactHash: digest(xml) })
@@ -198,6 +215,7 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
   )
   it("recognizes historical FRDOC formatting without guessing missing identities", { timeout: 30_000 }, async () => {
     const input = await fixtureInput("fr-2024-01-02-excerpt.xml")
+
     const xml =
       "<FEDREG>" +
       "<NOTICE><FRDOC>[FR DOC. 00-1108 Filed1-14-00;8:45am]</FRDOC></NOTICE>" +
@@ -207,6 +225,7 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
       "<NOTICE><FRDOC>[FR Doc. 2020-02441 2-6-20; 8:45 am]</FRDOC></NOTICE>" +
       "<NOTICE><FRDOC>[FR Doc. 2023-24109 Filed 10-AK-23; 8:45 am]</FRDOC></NOTICE>" +
       "</FEDREG>"
+
     const path = join(await temporary(), "historical.xml")
     await writeFile(path, xml)
     const result = await parseRegulatoryArtifact({ ...input, path, artifactHash: digest(xml) })
@@ -218,6 +237,7 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
       "2020-02441",
       "2023-24109"
     ])
+
     for (const fragment of [
       "<FRDOC>See FR Doc. 00-1108 Filed 1-14-00</FRDOC>",
       "<FRDOC>FR Doc. 00-1108 FiledWrong</FRDOC>",
@@ -239,6 +259,7 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
         { length: 5001 },
         (_, i) => `<DIV8 N="1.${i}" TYPE="SECTION"><P>Section ${i}</P></DIV8>`
       ).join("")
+
       const input = await syntheticInput(`<ECFR><DIV1 N="1" TYPE="TITLE"><HEAD>Title 1</HEAD>${sections}</DIV1></ECFR>`)
       const first = await parseRegulatoryArtifact(input)
       const second = await parseRegulatoryArtifact({ ...input, outputRoot: await temporary() })
@@ -344,9 +365,11 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
     await expect(parseRegulatoryArtifact({ ...input, artifactHash: "0".repeat(64) })).rejects.toThrow("checksum")
     const result = await parseRegulatoryArtifact(input)
     const shard = result.summary.shards[0]
+
     if (shard === undefined) {
       throw new Error("Missing shard")
     }
+
     const path = join(result.directory, shard.file)
     const body = await readFile(path, "utf8")
     await writeFile(path, body.replace("daily", "night"))
@@ -359,9 +382,11 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
     const rows = await records(result.directory)
     const section = rows.find((row) => row.nodeKind === "section")
     const shard = result.summary.shards[0]
+
     if (section === undefined || shard === undefined) {
       throw new Error("Missing parser output")
     }
+
     section.parentKey = "0".repeat(64)
     const body = rows.map((row) => JSON.stringify(row)).join("\n") + "\n"
     await writeFile(join(result.directory, shard.file), body)

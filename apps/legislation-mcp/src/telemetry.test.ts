@@ -24,6 +24,7 @@ it("exports MCP errors with correlation and cause metadata but no credentials or
     transport: () => ({
       send: async (envelope) => {
         envelopes.push(JSON.stringify(envelope))
+
         return { statusCode: 200 }
       },
       flush: async () => true
@@ -77,6 +78,7 @@ it("emits a bounded staging canary with deployment context", async () => {
     transport: () => ({
       send: async (envelope) => {
         envelopes.push(JSON.stringify(envelope))
+
         return { statusCode: 200 }
       },
       flush: async () => true

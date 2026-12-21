@@ -10,6 +10,7 @@ import { projectPersonDetailRead } from "../../../request-handling/api/person-de
 import { getPersonDetailRead } from "./person-detail-read"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation_test") {
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
@@ -38,6 +39,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical person detail p
   })
   it.each(["Senator", "Representative"])("projects a canonical %s without importer fixtures", async (officeTitle) => {
     const personId = `person:${prefix}:${officeTitle}`
+
     const provenance = {
       sourceProvider: "fixture",
       sourceUrl: "https://example.test/person",
@@ -45,6 +47,7 @@ describe.skipIf(databaseUrl === undefined).sequential("canonical person detail p
       sourceRetrievedAt: new Date("2026-09-14T00:00:00Z"),
       provenanceComplete: true
     }
+
     await database
       .insert(schema.people)
       .values({ id: personId, jurisdictionId, name: "Reader person", isActive: true, ...provenance })

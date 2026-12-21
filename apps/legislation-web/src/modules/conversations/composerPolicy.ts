@@ -21,18 +21,23 @@ export function composerSubmissionBlockedReason({
   if (!isAvailable) {
     return "unavailable"
   }
+
   if (isRestoring) {
     return "restoring"
   }
+
   if (isRunning || isConfirmingClarification) {
     return "busy"
   }
+
   if (composerReferences(draft, references).length > MAX_CONVERSATION_REFERENCES) {
     return "reference_limit"
   }
+
   if (!composerDraftText(draft).trim()) {
     return "empty"
   }
+
   return undefined
 }
 
@@ -42,6 +47,7 @@ export function canAddComposerReference(
   staged: readonly StagedReference[]
 ) {
   const references = composerReferences(draft, staged)
+
   return (
     references.length < MAX_CONVERSATION_REFERENCES ||
     references.some((item) => item.recordId === reference.recordId && item.record.kind === reference.record.kind)

@@ -23,15 +23,18 @@ import { sentryOptions } from "./sentryOptions"
 import { telemetryPropagationTarget } from "./telemetryPropagation"
 
 type LangfuseOptions = ConstructorParameters<typeof LangfuseSpanProcessor>[0]
+
 type RuntimeOptions = Readonly<{
   sentry?: NodeOptions
   langfuse?: LangfuseOptions
   lifecycleTimeoutMs?: number
 }>
+
 type RuntimeHandle = Readonly<{
   flush: () => Promise<void>
   shutdown: () => Promise<void>
 }>
+
 type Owner = { key: string; handle: RuntimeHandle; isClosing: boolean }
 
 declare global {
@@ -62,6 +65,7 @@ function snapshotForLangfuse(span: ReadableSpan): ReadableSpan {
 
 async function boundedLifecycle(operation: () => Promise<unknown>, timeout: number, name: string) {
   let timer: ReturnType<typeof setTimeout> | undefined
+
   try {
     await Promise.race([
       Promise.resolve().then(operation),
@@ -80,26 +84,33 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
   if (globalThis.__rostraNodeTelemetryOwner) {
     throw new Error("Node telemetry already has an owner; use runtime registration")
   }
+
   const timeout = options.lifecycleTimeoutMs ?? 5000
+
   if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 30000) {
     throw new Error("Node telemetry lifecycle timeout must be between 1 and 30000 milliseconds")
   }
+
   const contextManager = new SentryAsyncLocalStorageContextManager().enable()
   let hasContext = false
   let hasPropagator = false
   let hasProvider = false
   let provider: BasicTracerProvider | undefined
   let closeClient: (() => Promise<boolean>) | undefined
+
   function releaseRegistration() {
     if (hasProvider) {
       trace.disable()
     }
+
     if (hasPropagator) {
       propagation.disable()
     }
+
     if (hasContext) {
       context.disable()
     }
+
     hasProvider = false
     hasPropagator = false
     hasContext = false
@@ -107,13 +118,17 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
 
   try {
     hasContext = context.setGlobalContextManager(contextManager)
+
     if (!hasContext) {
       throw new Error("A conflicting OpenTelemetry context manager is already registered")
     }
+
     hasPropagator = propagation.setGlobalPropagator(new SafeTracePropagator())
+
     if (!hasPropagator) {
       throw new Error("A conflicting OpenTelemetry propagator is already registered")
     }
+
     const client = Sentry.init({
       ...sentryOptions,
       enabled: Boolean(options.sentry?.dsn),
@@ -125,22 +140,27 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
       traceLifecycle: "static",
       streamGenAiSpans: false
     })
+
     if (!client) {
       throw new Error("Sentry did not create the Node telemetry client")
     }
+
     closeClient = async () => client.close(timeout)
     const sentrySampler = new SentrySampler(client)
     const sentryProcessor = new SentrySpanProcessor({ client })
     const langfuse = options.langfuse ? new LangfuseSpanProcessor(options.langfuse) : undefined
+
     const sampler: Sampler = {
       shouldSample(...args) {
         const decision = sentrySampler.shouldSample(...args)
+
         return langfuse && decision.decision === SamplingDecision.NOT_RECORD
           ? { ...decision, decision: SamplingDecision.RECORD }
           : decision
       },
       toString: () => "RostraSinkSampler"
     }
+
     const processor: SpanProcessor = {
       onStart(span, parent) {
         sentryProcessor.onStart(span, parent)
@@ -150,10 +170,12 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
         if (client.getOptions().enabled !== false && span.spanContext().traceFlags === TraceFlags.SAMPLED) {
           sentryProcessor.onEnd(span)
         }
+
         langfuse?.onEnd(snapshotForLangfuse(span))
       },
       async forceFlush() {
         await Promise.all([sentryProcessor.forceFlush(), langfuse?.forceFlush()])
+
         if (!(await client.flush(timeout))) {
           throw new Error("Sentry telemetry did not flush")
         }
@@ -162,17 +184,23 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
         await Promise.all([sentryProcessor.shutdown(), langfuse?.shutdown()])
       }
     }
+
     provider = new BasicTracerProvider({ sampler, spanProcessors: [processor] })
     hasProvider = trace.setGlobalTracerProvider(provider)
+
     if (!hasProvider) {
       throw new Error("A conflicting OpenTelemetry tracer provider is already registered")
     }
+
     Sentry.validateOpenTelemetrySetup()
+
     if (langfuse) {
       registerTelemetry(new LangfuseVercelAiSdkIntegration())
     }
+
     const ownedProvider = provider
     let shutdown: Promise<void> | undefined
+
     const handle: RuntimeHandle = {
       flush: () =>
         shutdown
@@ -181,9 +209,11 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
       shutdown() {
         if (!shutdown) {
           const owner = globalThis.__rostraNodeTelemetryOwner
+
           if (owner?.handle === handle) {
             owner.isClosing = true
           }
+
           const stopping = (async () => {
             try {
               await processor.forceFlush()
@@ -192,16 +222,21 @@ export function startNodeTelemetry(options: RuntimeOptions): RuntimeHandle {
             }
           })().finally(() => {
             releaseRegistration()
+
             if (globalThis.__rostraNodeTelemetryOwner?.handle === handle) {
               globalThis.__rostraNodeTelemetryOwner = undefined
             }
           })
+
           shutdown = boundedLifecycle(() => stopping, timeout, "shutdown")
         }
+
         return shutdown
       }
     }
+
     globalThis.__rostraNodeTelemetryOwner = { key: "", handle, isClosing: false }
+
     return handle
   } catch (error) {
     releaseRegistration()
@@ -218,12 +253,16 @@ export function registerNodeTelemetry(
   if (environment.NEXT_PHASE === PHASE_PRODUCTION_BUILD) {
     return undefined
   }
+
   const publicKey = environment.LANGFUSE_PUBLIC_KEY?.trim()
   const secretKey = environment.LANGFUSE_SECRET_KEY?.trim()
+
   if (Boolean(publicKey) !== Boolean(secretKey)) {
     throw new Error("Langfuse telemetry requires both public and secret keys")
   }
+
   const langfuseConfiguration = publicKey && secretKey ? langfuseSettings(environment) : undefined
+
   const configuration = {
     dsn: environment.NEXT_PUBLIC_SENTRY_DSN?.trim(),
     environment: diagnosticEnvironment(environment.NEXT_PUBLIC_SENTRY_ENVIRONMENT, environment.NODE_ENV),
@@ -233,20 +272,27 @@ export function registerNodeTelemetry(
     baseUrl: langfuseConfiguration?.baseUrl,
     apiBaseUrl: environment.LEGISLATION_PUBLIC_API_BASE_URL
   }
+
   const key = createHash("sha256")
     .update(JSON.stringify({ ...configuration, mask: mask?.toString() }))
     .digest("hex")
+
   const owner = globalThis.__rostraNodeTelemetryOwner
+
   if (owner) {
     if (owner.isClosing) {
       throw new Error("Node telemetry is shutting down; restart the runtime")
     }
+
     if (owner.key !== key) {
       throw new Error("Node telemetry configuration changed; restart the runtime")
     }
+
     return owner.handle
   }
+
   let target: RegExp | undefined
+
   if (configuration.dsn) {
     try {
       target = telemetryPropagationTarget(configuration.apiBaseUrl, environment.NODE_ENV)
@@ -254,6 +300,7 @@ export function registerNodeTelemetry(
       console.warn("Node telemetry trace propagation is disabled: first-party URL is not eligible")
     }
   }
+
   const handle = startNodeTelemetry({
     sentry: {
       dsn: configuration.dsn,
@@ -286,11 +333,14 @@ export function registerNodeTelemetry(
           }
         : undefined
   })
+
   globalThis.__rostraNodeTelemetryOwner = { key, handle, isClosing: false }
+
   return handle
 }
 
 export async function flushNodeTelemetry() {
   await globalThis.__rostraNodeTelemetryOwner?.handle.flush()
 }
+
 import { deploymentSentryRelease } from "@repo/legislation-core/observability/deployment-identity"

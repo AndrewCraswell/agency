@@ -10,33 +10,44 @@ export function checkRun(item: EvalCase, turns: EvalTurn[], events: EvalEvent[])
   let invalidAnchors = 0
   let anchorCount = 0
   let numberingErrors = 0
+
   for (const [turnIndex, turn] of turns.entries()) {
     const evidence = events
       .filter((event) => event.turn === turnIndex && event.type === "result")
       .flatMap((event) => {
         const parsed = evidenceOutput.safeParse(event.value)
+
         return parsed.success ? parsed.data.evidence : []
       })
+
     const numbers = new Map<string, string>()
     const presentation = createCitationPresentation(String(turnIndex), turn.text, evidence)
+
     for (const citation of turn.text.matchAll(/\[(\d+)\]\((#[^\s)]+)\)/g)) {
       const [, number, href] = citation
+
       if (!href || !number) {
         continue
       }
+
       const selection = presentation.resolveCitation(href)
       const id = selection?.evidence.id ?? href.slice("#citation-".length)
       anchorCount++
+
       if (!selection) {
         invalidAnchors++
       }
+
       const previous = numbers.get(id)
+
       if (previous ? previous !== number : Number(number) !== numbers.size + 1) {
         numberingErrors++
       }
+
       numbers.set(id, number)
     }
   }
+
   scores.push({
     name: "citation-validity",
     value: anchorCount ? Number(invalidAnchors === 0) : null,
@@ -54,11 +65,13 @@ export function checkRun(item: EvalCase, turns: EvalTurn[], events: EvalEvent[])
   })
   const calls = events.filter((event) => event.type === "call")
   const clarificationCalls = calls.filter((event) => event.tool === "ask_clarification")
+
   const parallelClarification = clarificationCalls.some((question) =>
     calls.some(
       (event) => event.turn === question.turn && event.step === question.step && event.callId !== question.callId
     )
   )
+
   scores.push({
     name: "clarification-isolation",
     value: Number(!parallelClarification),
@@ -79,10 +92,12 @@ export function checkRun(item: EvalCase, turns: EvalTurn[], events: EvalEvent[])
     ),
     detail: `Expected ${item.expected.terminal}; received ${finalTurn?.termination ?? "no turn"}.`
   })
+
   const text = turns
     .map((turn) => turn.text)
     .join("\n")
     .toLowerCase()
+
   for (const [index, required] of item.expected.requiredText.entries()) {
     scores.push({
       name: `required-text-${index + 1}`,
@@ -90,6 +105,7 @@ export function checkRun(item: EvalCase, turns: EvalTurn[], events: EvalEvent[])
       detail: required
     })
   }
+
   for (const [index, forbidden] of item.expected.forbiddenText.entries()) {
     scores.push({
       name: `forbidden-text-${index + 1}`,
@@ -97,5 +113,6 @@ export function checkRun(item: EvalCase, turns: EvalTurn[], events: EvalEvent[])
       detail: forbidden
     })
   }
+
   return scores
 }

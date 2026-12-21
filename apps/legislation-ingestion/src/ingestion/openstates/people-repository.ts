@@ -48,7 +48,9 @@ const roleSchema = z.object({
   start_date: z.string().optional(),
   type: z.string()
 })
+
 const namedSchema = z.object({ name: z.string().min(1) })
+
 const personSchema = z
   .object({
     id: z.string().startsWith("ocd-person/"),
@@ -58,6 +60,7 @@ const personSchema = z
     other_names: z.array(namedSchema).default([])
   })
   .passthrough()
+
 const committeeSchema = z
   .object({
     id: z.string().startsWith("ocd-organization/"),
@@ -88,6 +91,7 @@ export function validatePeopleRepositorySnapshot(
   const committeeInputs = []
   const paths = new Set<string>()
   const ids = new Set<string>()
+
   for (const file of files) {
     if (
       !new RegExp(`^data/${source.state}/(legislature|committees)/[^/\\\\]+\\.ya?ml$`).test(file.path) ||
@@ -95,27 +99,37 @@ export function validatePeopleRepositorySnapshot(
     ) {
       throw new Error("Unexpected or duplicate source path")
     }
+
     paths.add(file.path)
     const document = parseDocument(file.content, { uniqueKeys: true })
+
     if (document.errors.length > 0) {
       throw new Error(`Invalid YAML: ${file.path}`)
     }
+
     const input: unknown = document.toJS({ maxAliasCount: 0 })
+
     if (file.path.includes("/legislature/")) {
       const person = personSchema.parse(input)
+
       if (ids.has(person.id)) {
         throw new Error("Duplicate source identity")
       }
+
       ids.add(person.id)
       const roles = person.roles.filter((role) => role.end_date === undefined)
       const role = roles[0]
+
       if (roles.length !== 1 || role?.jurisdiction !== source.jurisdiction || !["upper", "lower"].includes(role.type)) {
         throw new Error(`Ambiguous current role: ${person.id}`)
       }
+
       const parties = person.party.filter((party) => party.end_date === undefined)
+
       if (parties.length > 1) {
         throw new Error(`Ambiguous current party: ${person.id}`)
       }
+
       peopleInputs.push({
         ...person,
         current_role: { district: role.district, org_classification: role.type },
@@ -124,32 +138,42 @@ export function validatePeopleRepositorySnapshot(
       })
     } else {
       const committee = committeeSchema.parse(input)
+
       if (committee.jurisdiction !== source.jurisdiction) {
         throw new Error("Committee jurisdiction does not match source profile")
       }
+
       if (ids.has(committee.id)) {
         throw new Error("Duplicate source identity")
       }
+
       ids.add(committee.id)
       committeeInputs.push(committee)
     }
   }
+
   if (peopleInputs.length === 0 || committeeInputs.length === 0) {
     throw new Error("Incomplete source lanes")
   }
+
   const peopleById = new Map(peopleInputs.map((person) => [person.id, person]))
   const unresolved: Array<{ committeeId: string; name: string; personId: string | null }> = []
+
   const committees = committeeInputs.map((committee) => ({
     ...committee,
     memberships: committee.members.flatMap((member) => {
       const person = member.person_id === undefined ? undefined : peopleById.get(member.person_id)
+
       if (person === undefined) {
         unresolved.push({ committeeId: committee.id, name: member.name, personId: member.person_id ?? null })
+
         return []
       }
+
       return [{ person, role: member.role }]
     })
   }))
+
   const counts = {
     committees: committees.length,
     lower: peopleInputs.filter((person) => person.current_role.org_classification === "lower").length,
@@ -157,33 +181,43 @@ export function validatePeopleRepositorySnapshot(
     people: peopleInputs.length,
     upper: peopleInputs.filter((person) => person.current_role.org_classification === "upper").length
   }
+
   // Capacity is jurisdiction configuration, not inferred from observed occupants. A missing seat
   // requires review even for a genuine vacancy; this check never invents seat/position identities.
   const coverageIssues: Array<{ chamber: string; district: string; count: number }> = []
+
   for (const chamber of ["lower", "upper"] as const) {
     const districts = new Map<string, number>()
+
     for (const person of peopleInputs) {
       if (person.current_role.org_classification === chamber) {
         const district = person.current_role.district ?? "unknown"
         districts.set(district, (districts.get(district) ?? 0) + 1)
       }
     }
+
     const expected = new Set<string>(source.districts[chamber])
+
     for (const district of new Set([...expected, ...districts.keys()])) {
       const count = districts.get(district) ?? 0
+
       if (count !== source.seatsPerDistrict[chamber] || !expected.has(district)) {
         coverageIssues.push({ chamber, district, count })
       }
     }
   }
+
   // Partial snapshots are never returned as a promotable canonical batch.
   if (unresolved.length > 0 || coverageIssues.length > 0) {
     return { counts, coverageIssues, snapshot: null, status: "rejected" as const, unresolved }
   }
+
   const context = { jurisdictionCode: source.state, retrievedAt }
+
   const snapshot = mergeOpenStatesEntitySnapshots(
     normalizeOpenStatesPeople(peopleInputs, context),
     normalizeOpenStatesCommittees(committees, context)
   )
+
   return { counts, coverageIssues, snapshot, status: "validated" as const, unresolved }
 }

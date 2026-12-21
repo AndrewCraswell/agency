@@ -18,19 +18,23 @@ const icons = {
 
 export function MessageReferences({ message }: Readonly<{ message: UIMessage }>) {
   const inline = composerReferences(messageComposerDraft(message))
+
   const references = messageReferenceSnapshots(message).filter(
     (reference) =>
       !inline.some(
         (mention) => mention.recordId === reference.recordId && mention.record.kind === reference.record.kind
       )
   )
+
   if (references.length === 0) {
     return null
   }
+
   return (
     <ul className={styles.list} aria-label="Submitted references">
       {references.map(({ record, recordId }) => {
         const Icon = icons[record.kind]
+
         return (
           <li key={`${record.kind}:${recordId}`} className={styles.item}>
             <Badge variant="outline" className={styles.chip}>
@@ -52,7 +56,9 @@ export function MessageQuestion({ message }: Readonly<{ message: UIMessage }>) {
         if (segment.type === "text") {
           return segment.text
         }
+
         const Icon = icons[segment.reference.record.kind]
+
         return (
           <span
             key={`${segment.reference.recordId}-${index}`}

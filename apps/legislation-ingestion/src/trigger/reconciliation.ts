@@ -77,14 +77,23 @@ export function selectSynchronizationScheduleScope(
   remoteSchedules: readonly RemoteSynchronizationSchedule[]
 }> {
   const selectsOpenStates = scope === "openstates"
+
   return {
     manifest: manifest.filter((schedule) => (schedule.identity.provider === "openstates") === selectsOpenStates),
     remoteSchedules: remoteSchedules.filter((schedule) => {
       const externalMatch = schedule.externalId?.startsWith("openstates:") ?? false
       const keyMatch = schedule.deduplicationKey?.includes(":openstates:") ?? false
-      if (externalMatch !== keyMatch && schedule.externalId != null && schedule.deduplicationKey != null) {
+
+      if (
+        externalMatch !== keyMatch &&
+        schedule.externalId !== null &&
+        schedule.externalId !== undefined &&
+        schedule.deduplicationKey !== null &&
+        schedule.deduplicationKey !== undefined
+      ) {
         throw new Error(`Trigger.dev schedule provider identity is inconsistent: ${schedule.id}`)
       }
+
       return (externalMatch || keyMatch) === selectsOpenStates
     })
   }
@@ -101,34 +110,42 @@ export function planSynchronizationScheduleReconciliation<TSchedule extends Mana
 
   for (const remote of remoteSchedules) {
     const key = remote.deduplicationKey
+
     if (key !== null && key !== undefined && key.startsWith(environmentPrefix)) {
       if (remoteByKey.has(key)) {
         throw new Error(`Trigger.dev returned duplicate managed schedule key: ${key}`)
       }
+
       remoteByKey.set(key, remote)
     }
   }
 
   let unchanged = 0
+
   for (const schedule of manifest) {
     const remote = remoteByKey.get(schedule.deduplicationKey)
+
     if (remote === undefined) {
       actions.push({ schedule, type: "create" })
       continue
     }
 
     let changed = false
+
     if (!scheduleMatchesRemote(schedule, remote)) {
       actions.push({ id: remote.id, schedule, type: "update" })
       changed = true
     }
+
     if (remote.active) {
       if (schedule.active) {
         if (!changed) {
           unchanged += 1
         }
+
         continue
       }
+
       actions.push({
         deduplicationKey: schedule.deduplicationKey,
         externalId: remote.externalId,
@@ -141,6 +158,7 @@ export function planSynchronizationScheduleReconciliation<TSchedule extends Mana
       actions.push({ id: remote.id, schedule, type: "activate" })
       changed = true
     }
+
     if (!changed) {
       unchanged += 1
     }
@@ -148,6 +166,7 @@ export function planSynchronizationScheduleReconciliation<TSchedule extends Mana
 
   for (const remote of remoteByKey.values()) {
     const key = remote.deduplicationKey
+
     if (key !== null && key !== undefined && !desiredByKey.has(key) && remote.active) {
       actions.push({
         deduplicationKey: key,
@@ -175,27 +194,33 @@ export async function applySynchronizationScheduleReconciliation(
       counts.deactivated += 1
       continue
     }
+
     if (action.type === "update") {
       await client.update(action.id, mutationInput(action.schedule))
       counts.updated += 1
       continue
     }
+
     if (action.type === "create") {
       const created = await client.create({
         ...disabledMutationInput(action.schedule),
         deduplicationKey: action.schedule.deduplicationKey
       })
+
       counts.created += 1
       await client.deactivate(created.id)
       counts.deactivated += 1
       await client.update(created.id, mutationInput(action.schedule))
       counts.updated += 1
+
       if (action.schedule.active) {
         await client.activate(created.id)
         counts.activated += 1
       }
+
       continue
     }
+
     await client.activate(action.id)
     counts.activated += 1
   }
@@ -205,17 +230,23 @@ export async function applySynchronizationScheduleReconciliation(
 
 function managedEnvironmentPrefix(manifest: readonly ManagedScheduleManifestEntry[]): string {
   const firstKey = manifest[0]?.deduplicationKey
+
   if (firstKey === undefined) {
     throw new Error("Synchronization schedule manifest cannot be empty")
   }
+
   const separator = firstKey.indexOf(":")
+
   if (separator < 1) {
     throw new Error("Synchronization schedule manifest has an invalid deduplication key")
   }
+
   const prefix = firstKey.slice(0, separator + 1)
+
   if (!manifest.every((schedule) => schedule.deduplicationKey.startsWith(prefix))) {
     throw new Error("Synchronization schedule manifest cannot mix environments")
   }
+
   return prefix
 }
 
@@ -232,12 +263,15 @@ function actionPriority(type: SynchronizationScheduleReconciliationAction["type"
   if (type === "deactivate") {
     return 0
   }
+
   if (type === "update") {
     return 1
   }
+
   if (type === "create") {
     return 2
   }
+
   return 3
 }
 
@@ -256,4 +290,5 @@ function disabledMutationInput(schedule: ManagedScheduleManifestEntry) {
     externalId: `disabled:${schedule.externalId}`
   }
 }
+
 import type { SynchronizationScheduleManifestEntry } from "./manifest.js"

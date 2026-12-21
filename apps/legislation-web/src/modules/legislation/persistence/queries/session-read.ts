@@ -72,6 +72,7 @@ export async function listJurisdictionSessions(
   const items = rows.slice(0, limit)
   const truncated = rows.length > limit
   const last = items.at(-1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeCursor(last, cursorScope(input)) : undefined,
@@ -103,6 +104,7 @@ function cursorPredicate(cursor: SessionCursor | undefined, startDate: SQL<strin
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     lt(startDate, cursor.startDate),
     and(eq(startDate, cursor.startDate), gt(legislativeSessions.name, cursor.name)),
@@ -139,11 +141,14 @@ function decodeCursor(value: string | undefined, scope: SessionCursorScope): Ses
   if (value === undefined) {
     return undefined
   }
+
   if (value.length > 4_096) {
     throw invalidCursor()
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (
       !isCursor(parsed) ||
       parsed.scope.jurisdictionId !== scope.jurisdictionId ||
@@ -153,11 +158,13 @@ function decodeCursor(value: string | undefined, scope: SessionCursorScope): Ses
     ) {
       throw invalidCursor()
     }
+
     return parsed
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw invalidCursor()
   }
 }
@@ -166,6 +173,7 @@ function isCursor(value: unknown): value is SessionCursor {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.scope)) {
     return false
   }
+
   return (
     isNonemptyString(value.id) &&
     isNonemptyString(value.name) &&
@@ -184,6 +192,7 @@ function sessionStartDateValue(value: string | null): string {
 function validateDateRange(from: string | undefined, to: string | undefined): void {
   const normalizedFrom = from === undefined ? undefined : requiredDate(from, "from")
   const normalizedTo = to === undefined ? undefined : requiredDate(to, "to")
+
   if (normalizedFrom !== undefined && normalizedTo !== undefined && normalizedFrom > normalizedTo) {
     throw new LegislationError("invalid_request", "from must not be after to")
   }
@@ -191,9 +200,11 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
@@ -201,14 +212,17 @@ function requiredDate(value: string, name: string): string {
   if (!isIsoDate(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
+
   return value
 }
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 
@@ -216,6 +230,7 @@ function requiredText(value: string | null, name: string): string {
   if (!isNonemptyString(value)) {
     throw new LegislationError("unprocessable", `${name} must be non-empty`)
   }
+
   return value
 }
 

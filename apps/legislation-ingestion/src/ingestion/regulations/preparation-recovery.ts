@@ -4,12 +4,14 @@ import { z } from "zod"
 import { preparationDispatchSchema, submitLegalPreparation } from "./preparation-dispatch.js"
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const preparationRecoverySchema = z.strictObject({
   waveId: z.uuid(),
   afterId: hash.optional(),
   limit: z.int().min(1).max(10).default(10),
   execute: z.boolean().default(false)
 })
+
 const recordSchema = z.object({
   id: hash,
   wave_id: z.uuid(),
@@ -31,6 +33,7 @@ export async function recoverLegalPreparationPage(
   submit: Parameters<typeof submitLegalPreparation>[2]
 ) {
   const input = preparationRecoverySchema.parse(unparsed)
+
   const rows = z
     .array(recordSchema)
     .max(11)
@@ -46,7 +49,9 @@ export async function recoverLegalPreparationPage(
         )
       ).rows
     )
+
   const selected = rows.slice(0, input.limit)
+
   // Validate the entire selected page before submitting any child. Never replay a corrupted payload.
   for (const row of selected) {
     if (
@@ -61,19 +66,24 @@ export async function recoverLegalPreparationPage(
       throw new Error("legal_dispatch_stored_payload_mismatch")
     }
   }
+
   const results = []
+
   for (const row of selected) {
     if (row.state === "submitted") {
       results.push({ dispatchId: row.id, disposition: "already_submitted", runId: row.run_id })
       continue
     }
+
     if (row.expired || row.busy || !input.execute) {
       let disposition = "ready"
+
       if (row.expired) {
         disposition = "requires_reconciliation"
       } else if (row.busy) {
         disposition = "busy"
       }
+
       results.push({
         dispatchId: row.id,
         disposition,
@@ -81,6 +91,7 @@ export async function recoverLegalPreparationPage(
       })
       continue
     }
+
     try {
       const result = await submitLegalPreparation(pool, { waveId: row.wave_id, ...row.payload }, submit)
       results.push({
@@ -103,6 +114,7 @@ export async function recoverLegalPreparationPage(
       }
     }
   }
+
   return {
     waveId: input.waveId,
     executed: input.execute,

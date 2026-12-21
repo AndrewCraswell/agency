@@ -9,6 +9,7 @@ import { validateLegalDiscoveryManifest } from "./discovery-registration.js"
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 export const legalDiscoveryManifestCompletionSchema = z.strictObject({ manifestId: hashSchema })
 const unitStateSchema = z.enum(["pending", "registered", "acquired", "parsed", "published", "quarantined"])
+
 const unitSchema = z.object({
   source_id: z.enum(["ecfr", "govinfo-fr", "govinfo-cfr"]),
   unit_key: hashSchema,
@@ -23,6 +24,7 @@ const unitSchema = z.object({
   publication_count: z.int().nonnegative(),
   publication_outbox_count: z.int().nonnegative()
 })
+
 const dispatchSchema = z.object({
   unit_key: hashSchema,
   stage: legalDiscoveryStageSchema,
@@ -33,12 +35,14 @@ const dispatchSchema = z.object({
   failed_attempts: z.int().nonnegative(),
   cancelled_attempts: z.int().nonnegative()
 })
+
 const stages = legalDiscoveryStageSchema.options
 
 /** Reconciles one immutable bounded source manifest without advancing or dispatching any stage. */
 export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, value: unknown) {
   const input = legalDiscoveryManifestCompletionSchema.parse(value)
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ")
     await client.query("SET LOCAL lock_timeout='5s'")
@@ -47,11 +51,14 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
       !isLegalSearchDatabaseName((await client.query("SELECT current_database() AS name")).rows[0]?.name),
       "legal_discovery_manifest_wrong_database"
     )
+
     const manifestResult = await client.query("SELECT body FROM legislation.legal_import_manifests WHERE id=$1", [
       input.manifestId
     ])
+
     invariant(manifestResult.rowCount === 1, "legal_discovery_manifest_not_found")
     const manifest = validateLegalDiscoveryManifest(manifestResult.rows[0]?.body)
+
     const units = z
       .array(unitSchema)
       .max(100)
@@ -90,9 +97,11 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
           )
         ).rows
       )
+
     const rightsProfiles = [
       ...new Set(units.map((unit) => unit.rights_profile_id).filter((profile) => profile !== null))
     ]
+
     const availableProfiles = z
       .array(z.object({ id: z.string().min(1), is_active: z.boolean() }))
       .parse(
@@ -102,17 +111,21 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
           ])
         ).rows
       )
+
     const activeProfiles = new Set(
       availableProfiles.filter((profile) => profile.is_active).map((profile) => profile.id)
     )
+
     const rightsUnavailable = units.filter(
       (unit) =>
         unit.state === "published" && (unit.rights_profile_id === null || !activeProfiles.has(unit.rights_profile_id))
     ).length
+
     for (const profile of activeProfiles) {
       await requireRights(client, profile, "displayText")
       await requireRights(client, profile, "localSearch")
     }
+
     const dispatches = z
       .array(dispatchSchema)
       .max(300)
@@ -132,44 +145,68 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
           )
         ).rows
       )
+
     const expectedKeys = manifest.units.map((unit) => unit.key).sort()
     const actualKeys = units.map((unit) => unit.unit_key)
     const missingUnits = expectedKeys.filter((key) => !actualKeys.includes(key))
     const unexpectedUnits = actualKeys.filter((key) => !expectedKeys.includes(key))
     const exactInventory = missingUnits.length === 0 && unexpectedUnits.length === 0
+
     const stateCounts = Object.fromEntries(unitStateSchema.options.map((state) => [state, 0])) as Record<
       z.infer<typeof unitStateSchema>,
       number
     >
-    for (const unit of units) stateCounts[unit.state] += 1
+
+    for (const unit of units) {
+      stateCounts[unit.state] += 1
+    }
+
     const dispatchByUnit = new Map<string, Set<string>>()
+
     const stageCounts = Object.fromEntries(stages.map((stage) => [stage, 0])) as Record<
       z.infer<typeof legalDiscoveryStageSchema>,
       number
     >
+
     let completedDispatches = 0
     let activeDispatches = 0
     let submissionUncertain = 0
     let remoteStateMismatch = 0
     let failedAttempts = 0
     let cancelledAttempts = 0
+
     for (const dispatch of dispatches) {
       stageCounts[dispatch.stage] += 1
-      if (dispatch.completed_at !== null) completedDispatches += 1
-      if (dispatch.lease_active) activeDispatches += 1
-      if (dispatch.submission_uncertain) submissionUncertain += 1
-      if (dispatch.remote_state_mismatch) remoteStateMismatch += 1
+
+      if (dispatch.completed_at !== null) {
+        completedDispatches += 1
+      }
+
+      if (dispatch.lease_active) {
+        activeDispatches += 1
+      }
+
+      if (dispatch.submission_uncertain) {
+        submissionUncertain += 1
+      }
+
+      if (dispatch.remote_state_mismatch) {
+        remoteStateMismatch += 1
+      }
+
       failedAttempts += dispatch.failed_attempts
       cancelledAttempts += dispatch.cancelled_attempts
       const registered = dispatchByUnit.get(dispatch.unit_key) ?? new Set<string>()
       registered.add(dispatch.stage)
       dispatchByUnit.set(dispatch.unit_key, registered)
     }
+
     const publishedMissingStages = units.filter(
       (unit) =>
         unit.state === "published" &&
         stages.some((stage) => !(dispatchByUnit.get(unit.unit_key) ?? new Set<string>()).has(stage))
     ).length
+
     const publishedMissingCanonical = units.filter(
       (unit) =>
         unit.state === "published" &&
@@ -182,17 +219,20 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
               unit.publication_outbox_count !== unit.publication_count
             : unit.edition_id === null))
     ).length
+
     const lexicalMissing = units.filter((unit) => unit.state === "published" && unit.lexical_state === null).length
     const lexicalPending = units.filter((unit) => unit.lexical_state === "pending").length
     const lexicalDelayed = units.filter((unit) => unit.lexical_delayed).length
     const lexicalAcknowledged = units.filter((unit) => unit.lexical_state === "acknowledged").length
     const terminalUnits = stateCounts.published + stateCounts.quarantined
     const incompleteDispatches = dispatches.length - completedDispatches
+
     const accounted =
       exactInventory &&
       terminalUnits === expectedKeys.length &&
       incompleteDispatches === 0 &&
       publishedMissingStages === 0
+
     const ready =
       accounted &&
       expectedKeys.length > 0 &&
@@ -206,7 +246,9 @@ export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, val
       remoteStateMismatch === 0 &&
       rightsUnavailable === 0 &&
       activeDispatches === 0
+
     await client.query("COMMIT")
+
     return {
       manifestId: manifest.id,
       sourceId: manifest.sourceId,

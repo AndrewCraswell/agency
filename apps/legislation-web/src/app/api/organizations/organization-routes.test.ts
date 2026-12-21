@@ -25,9 +25,11 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
+
 type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const organizationId = "organization%3Aak%3Ahouse"
+
 const routes: readonly [string, RouteModule, string][] = [
   ["collection", collection, "https://legislation.test/api/organizations?limit=1"],
   ["detail", detail, `https://legislation.test/api/organizations/${organizationId}`],
@@ -77,6 +79,7 @@ describe("organization civic entity route handlers", () => {
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
         expect(response.headers.get("cache-control")).toBe("private, no-store")
         expect(response.headers.get("x-correlation-id")).toBe(correlationId)
+
         const expectedBody =
           method === "HEAD"
             ? ""
@@ -88,8 +91,10 @@ describe("organization civic entity route handlers", () => {
                   retryable: false
                 }
               })
+
         await expect(response.text()).resolves.toBe(expectedBody)
       }
+
       expect(handleCivicEntityRequest).not.toHaveBeenCalled()
     }
   )
@@ -110,6 +115,7 @@ describe("organization civic entity route handlers", () => {
     const request = new Request(
       `https://legislation.test/api/organizations/${organizationId}/memberships/membership%3Afixture`
     )
+
     const response = await membership.GET(request)
 
     expect(response.status).toBe(200)

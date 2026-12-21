@@ -25,9 +25,11 @@ function safeSegment(value: string): string {
     .trim()
     .toLowerCase()
     .replaceAll(/[^a-z0-9._-]+/g, "-")
+
   if (segment.length === 0 || segment === "." || segment === "..") {
     throw new Error("Invalid source path segment")
   }
+
   return segment
 }
 
@@ -50,21 +52,25 @@ export class LocalSourceStore implements SourceStore {
     const metadataPath = resolve(directory, `${contentHash}.json`)
     await mkdir(directory, { recursive: true })
     let unchanged = false
+
     try {
       unchanged = (await stat(contentPath)).size === content.byteLength
     } catch {
       unchanged = false
     }
+
     if (!unchanged) {
       const temporaryPath = `${contentPath}.${process.pid}.tmp`
       await writeFile(temporaryPath, content, { flag: "wx" })
       await rename(temporaryPath, contentPath)
     }
+
     await writeFile(
       metadataPath,
       `${JSON.stringify({ acquiredAt: new Date().toISOString(), bytes: content.byteLength, contentHash, ...metadata }, null, 2)}\n`,
       "utf8"
     )
+
     return { bytes: content.byteLength, contentHash, contentPath, metadataPath, unchanged }
   }
 
@@ -84,9 +90,11 @@ export class LocalSourceStore implements SourceStore {
 
   #resolve(...segments: string[]): string {
     const target = resolve(this.#root, ...segments.map(safeSegment))
+
     if (target !== this.#root && !target.startsWith(`${this.#root}${sep}`)) {
       throw new Error("Source path escapes configured root")
     }
+
     return target
   }
 }
@@ -115,6 +123,7 @@ export class ArtifactSourceStore implements SourceStore {
         `${JSON.stringify({ acquiredAt: new Date().toISOString(), bytes: content.byteLength, contentHash, ...metadata }, null, 2)}\n`
       )
     )
+
     return { bytes: content.byteLength, contentHash, contentPath, metadataPath, unchanged }
   }
 }

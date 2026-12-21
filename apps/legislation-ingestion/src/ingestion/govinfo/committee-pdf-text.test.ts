@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { extractGovInfoCommitteePdfText } from "./committee-pdf-text.js"
 
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn<() => unknown>() }))
+
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ getDocument: mocks.getDocument }))
 
 describe("GovInfo PDF coordinate reading order", () => {

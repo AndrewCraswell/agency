@@ -6,6 +6,7 @@ export async function planRegulatoryDelivery(value: unknown) {
   const manifest = await replayRegulatoryBackfill(value)
   const recentStart = new Date(Date.parse(manifest.scope.cutoff) - 89 * 86_400_000).toISOString().slice(0, 10)
   const partitions = []
+
   for (const title of manifest.scope.ecfrTitles) {
     const nativeId = `title-${title}`
     const units = manifest.units.filter((unit) => unit.sourceId === "ecfr" && unit.nativeId === nativeId)
@@ -31,26 +32,32 @@ export async function planRegulatoryDelivery(value: unknown) {
       documentCount: null
     })
   }
+
   if (manifest.scope.federalRegister) {
     let start = manifest.scope.federalRegister.start
     const end = manifest.scope.federalRegister.end
+
     while (start <= end) {
       const nextMonth = new Date(`${start.slice(0, 7)}-01T00:00:00Z`)
       nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
       // Split at cohort boundaries too, so a month never silently crosses from history into the current 90-day baseline.
       const boundaries = [Date.parse(end), nextMonth.getTime() - 86_400_000]
+
       for (const boundary of ["2020-01-01", recentStart]) {
         if (boundary > start && boundary <= end) {
           boundaries.push(Date.parse(boundary) - 86_400_000)
         }
       }
+
       const through = new Date(Math.min(...boundaries)).toISOString().slice(0, 10)
       let wave = "extended_history"
+
       if (start >= recentStart) {
         wave = "current"
       } else if (start >= "2020-01-01") {
         wave = "recent_history"
       }
+
       const units = manifest.units.filter(
         (unit) =>
           unit.sourceId === "govinfo-fr" &&
@@ -58,6 +65,7 @@ export async function planRegulatoryDelivery(value: unknown) {
           unit.issueDate >= start &&
           unit.issueDate <= through
       )
+
       partitions.push({
         key: `govinfo-fr:${start}:${through}`,
         sourceId: "govinfo-fr",
@@ -82,22 +90,28 @@ export async function planRegulatoryDelivery(value: unknown) {
         volumeNumbers: [],
         documentCount: null
       })
+
       if (through === end) {
         break
       }
+
       start = new Date(Date.parse(through) + 86_400_000).toISOString().slice(0, 10)
     }
   }
+
   if (manifest.scope.annualCfr) {
     for (const year of manifest.scope.annualCfr.years) {
       for (const title of manifest.scope.annualCfr.titles) {
         const prefix = `CFR-${year}-title${title}-vol`
+
         const excluded = manifest.exclusions.find(
           (item) => item.sourceId === "govinfo-cfr" && item.nativeId === `CFR-${year}-title${title}`
         )
+
         const units = manifest.units.filter(
           (unit) => unit.sourceId === "govinfo-cfr" && unit.nativeId.startsWith(prefix)
         )
+
         partitions.push({
           key: `govinfo-cfr:${year}:title-${title}`,
           sourceId: "govinfo-cfr",
@@ -121,6 +135,7 @@ export async function planRegulatoryDelivery(value: unknown) {
       }
     }
   }
+
   const contents = {
     contract: "regulatory-delivery-plan",
     acquisitionManifestId: manifest.id,
@@ -138,5 +153,6 @@ export async function planRegulatoryDelivery(value: unknown) {
     recurringIngestionEnabled: false,
     embeddingsEnabled: false
   }
+
   return { id: digest(JSON.stringify(contents)), ...contents }
 }

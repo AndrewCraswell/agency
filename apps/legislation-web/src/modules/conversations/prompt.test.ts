@@ -6,6 +6,7 @@ const environment = {
   LANGFUSE_PUBLIC_KEY: "test-public",
   LANGFUSE_SECRET_KEY: "test-secret"
 }
+
 const prompt = {
   name: "legislative-research",
   type: "text",
@@ -73,7 +74,9 @@ describe("getResearchPrompt", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("private upstream detail", { status: 401 }))
       .mockRejectedValueOnce(new Error("private transport detail"))
+
     vi.stubGlobal("fetch", fetchMock)
+
     for (const attempt of [1, 2]) {
       await expect(getResearchPrompt(environment, new AbortController().signal), `attempt ${attempt}`).rejects.toThrow(
         "Langfuse research prompt is unavailable."
@@ -92,11 +95,14 @@ describe("getResearchPrompt", () => {
 
   it("propagates request cancellation to the fetch signal", async () => {
     const controller = new AbortController()
+
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
       expect(init?.signal?.aborted).toBe(true)
       init?.signal?.throwIfAborted()
+
       return Response.json(prompt)
     })
+
     vi.stubGlobal("fetch", fetchMock)
     controller.abort()
     await expect(getResearchPrompt(environment, controller.signal)).rejects.toThrow("unavailable")

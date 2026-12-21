@@ -17,13 +17,16 @@ vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
   generateText: mocks.generate
 }))
+
 vi.mock("@sentry/nextjs", () => ({ captureException: mocks.report }))
+
 vi.mock("@langfuse/tracing", () => ({
   startActiveObservation: <Value>(
     _name: string,
     operation: (observation: { update: typeof mocks.update }) => Promise<Value>
   ) => operation({ update: mocks.update })
 }))
+
 vi.mock("./agent", () => ({ researchModelId: "openai/gpt-6-luna", createResearchModel: () => "test-luna" }))
 
 const prompt = {
@@ -33,6 +36,7 @@ const prompt = {
   labels: ["production"],
   prompt: "Generate varied, neutral research ideas for {{current_date}}."
 }
+
 const output = researchSuggestionsSchema.parse({
   suggestions: [
     {
@@ -67,6 +71,7 @@ const output = researchSuggestionsSchema.parse({
     }
   ]
 })
+
 const generated = { output, totalUsage: { inputTokens: 300, outputTokens: 200 } }
 
 beforeEach(async () => {

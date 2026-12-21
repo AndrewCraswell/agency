@@ -24,12 +24,15 @@ const meta = {
   render: ({ toolName, failureCode }) => {
     const capture = toolCaptures.find((candidate) => candidate.toolName === toolName)
     invariant(capture, `Missing capture for ${toolName}`)
+
     const previousParts = toolCaptures
       .slice(0, toolCaptures.indexOf(capture))
       .map((previous) => activityPart(previous, "Complete").part)
+
     if (toolName === "get_supporting_material") {
       previousParts.push({ ...activityPart(capture, "Complete").part, toolCallId: "previous-material-read" })
     }
+
     return (
       <section aria-label={`${researchToolLabels[toolName]} states`}>
         <h2 className={styles.groupHeading}>{researchToolLabels[toolName]}</h2>
@@ -111,42 +114,53 @@ const meta = {
   },
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement)
+
     for (const state of activityStates) {
       await expect(canvas.getByRole("region", { name: state })).toBeVisible()
     }
+
     const collapsed = within(canvas.getByRole("region", { name: "Failed" }))
     await expect(collapsed.getByRole("button")).toHaveAttribute("aria-expanded", "false")
     const expanded = within(canvas.getByRole("region", { name: "Failed expanded" }))
     const trigger = expanded.getByRole("button")
+
     if (trigger.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(trigger)
     }
+
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
     await expect(expanded.getByText("Failed")).toBeVisible()
     const denied = within(canvas.getByRole("region", { name: "Denied expanded" }))
     const denialTrigger = denied.getByRole("button")
+
     if (denialTrigger.getAttribute("aria-expanded") !== "true") {
       await userEvent.click(denialTrigger)
     }
+
     await expect(denied.getByText("This operation was not permitted.")).toBeVisible()
     await expect(denied.getByText("Denied", { selector: "span" })).toBeVisible()
   }
 } satisfies Meta<ActivityArgs>
+
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const SearchBills: Story = { args: { toolName: "search_bills" } }
 export const Timeout: Story = { args: { toolName: "search_bills", failureCode: "timeout" } }
+
 export const FragmentAssembly: Story = {
   render: () => {
     const capture = toolCaptures.find((candidate) => candidate.toolName === "get_person")
     invariant(capture, "Missing person fixture")
+
     const samples = [
       { label: "Partial record", output: { assembly: { status: "pending" }, data: { partial: true } } },
       { label: "Record assembled", output: { assembly: { status: "complete" }, data: { partial: true } } },
       { label: "More evidence available", output: { evidencePage: { partial: true } } },
       { label: "Partial text", output: { data: { partial: true } } }
     ]
+
     return (
       <section aria-label="Synthetic oversized-result states" className={styles.grid}>
         {samples.map(({ label, output }) => (
@@ -170,6 +184,7 @@ export const FragmentAssembly: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+
     for (const label of ["Partial record", "Record assembled", "More evidence available", "Partial text"]) {
       const sample = within(canvas.getByRole("region", { name: label }))
       await expect(sample.getByLabelText(`Read person: ${label}`)).toBeVisible()
@@ -177,6 +192,7 @@ export const FragmentAssembly: Story = {
     }
   }
 }
+
 export const ReadBill: Story = { args: { toolName: "get_bill" } }
 export const ReadBills: Story = { args: { toolName: "get_bills" } }
 export const ReadBillTimeline: Story = { args: { toolName: "get_bill_timeline" } }
@@ -203,10 +219,12 @@ export const ReadSupportingMaterial: Story = { args: { toolName: "get_supporting
 export const SearchRecordedChanges: Story = { args: { toolName: "search_changes" } }
 
 type ActivityExample = { name: string; props: ComponentProps<typeof ResearchActivity> }
+
 const comparisonInput = {
   billId: "bill:ca:20232024:ab:2652",
   documentIds: ["simulation-document-first", "simulation-document-second"]
 }
+
 const comparisonDocuments = [
   {
     id: comparisonInput.documentIds[0],
@@ -221,12 +239,14 @@ const comparisonDocuments = [
     documentDate: "2024-04-18"
   }
 ]
+
 const comparisonBase = {
   type: "dynamic-tool",
   toolCallId: "simulation-comparison",
   toolName: "compare_bill_versions",
   input: comparisonInput
 } as const
+
 const versionExamples: ActivityExample[] = [
   {
     name: "Identical labels with different dates",
@@ -276,7 +296,9 @@ const versionExamples: ActivityExample[] = [
     }
   }
 ]
+
 const maximumBillIds = Array.from({ length: 25 }, (_, index) => `bill:ca:20232024:ab:${9000 + index}`)
+
 const batchExamples: ActivityExample[] = [
   {
     name: "One requested bill",
@@ -354,9 +376,11 @@ export const VersionComparisons: Story = {
   render: () => <ActivityExamples examples={versionExamples} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+
     for (const example of versionExamples) {
       await expect(canvas.getByRole("region", { name: example.name })).toBeVisible()
     }
+
     const before = within(canvas.getByRole("region", { name: "Before metadata arrives" }))
     await expect(before.getByText("Version 1 (label unavailable) vs. Version 2 (label unavailable)")).toBeVisible()
     const after = within(canvas.getByRole("region", { name: "After metadata arrives" }))
@@ -370,9 +394,11 @@ export const BatchReads: Story = {
   render: () => <ActivityExamples examples={batchExamples} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+
     for (const example of batchExamples) {
       await expect(canvas.getByRole("region", { name: example.name })).toBeVisible()
     }
+
     const maximum = within(canvas.getByRole("region", { name: "Maximum batch (25 bills)" }))
     await expect(maximum.getByText(/AB 9000, CA, 2023-2024.*AB 9024, CA, 2023-2024/)).toBeVisible()
     const partial = within(canvas.getByRole("region", { name: "Partial results (1 of 3 requested bills)" }))
@@ -385,6 +411,7 @@ export const FailureMessages: Story = {
   render: () => {
     const capture = toolCaptures.find((candidate) => candidate.toolName === "search_bills")
     invariant(capture, "Missing search bills capture")
+
     return (
       <div className={styles.grid}>
         {failureCodes.map((code) => (
@@ -398,12 +425,15 @@ export const FailureMessages: Story = {
   },
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement)
+
     for (const code of failureCodes) {
       const region = within(canvas.getByRole("region", { name: code }))
       const trigger = region.getByRole("button")
+
       if (trigger.getAttribute("aria-expanded") !== "true") {
         await userEvent.click(trigger)
       }
+
       await expect(trigger).toHaveAttribute("aria-expanded", "true")
       await expect(region.getByText("Failed")).toBeVisible()
     }

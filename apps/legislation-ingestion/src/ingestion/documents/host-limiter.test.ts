@@ -98,6 +98,7 @@ describe("durable document host limiter", () => {
 
   it("bounds host-slot waiting and exposes the timeout to telemetry", async () => {
     const onEvent = vi.fn<(event: unknown) => void>()
+
     const limiter = createDocumentHostLimiterForTest(
       {
         acquire: async () => undefined,
@@ -117,6 +118,7 @@ describe("durable document host limiter", () => {
     vi.useFakeTimers()
     const renew = vi.fn<() => Promise<boolean>>(async () => true)
     const onEvent = vi.fn<(event: unknown) => void>()
+
     const limiter = createDocumentHostLimiterForTest(
       {
         acquire: async () => 1,
@@ -127,11 +129,14 @@ describe("durable document host limiter", () => {
       },
       { leaseDurationMs: 1_000, onEvent }
     )
+
     let complete: ((value: string) => void) | undefined
+
     const result = limiter.withLease(
       "https://example.gov/document.pdf",
       () => new Promise<string>((resolve) => (complete = resolve))
     )
+
     await vi.advanceTimersByTimeAsync(1_000)
     expect(renew).toHaveBeenCalledTimes(1)
     complete?.("downloaded")
@@ -169,10 +174,13 @@ class RecordingLeaseRepository implements DocumentHostLeaseRepository {
     }>
   ): Promise<number | undefined> {
     this.acquireInputs.push(input)
+
     if (this.#remaining === 0) {
       return undefined
     }
+
     this.#remaining -= 1
+
     return 1
   }
 
@@ -184,6 +192,7 @@ class RecordingLeaseRepository implements DocumentHostLeaseRepository {
     input: Readonly<{ host: string; leaseDurationMs: number; ownerId: string; slot: number }>
   ): Promise<boolean> {
     this.renewInputs.push(input)
+
     return true
   }
 }

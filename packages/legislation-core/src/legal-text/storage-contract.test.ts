@@ -23,6 +23,7 @@ describe("regulatory source rights", () => {
       apiMcp: false,
       sharing: false
     }
+
     expect(rightsPolicySchema.parse(licensed)).toMatchObject({
       embeddings: false,
       apiMcp: false,
@@ -33,6 +34,7 @@ describe("regulatory source rights", () => {
 
   it("locks an active rights profile and verifies its retained policy hash", async () => {
     const client = new pg.Client()
+
     const query = vi.spyOn(client, "query").mockImplementation(async () => ({
       command: "SELECT",
       fields: [],

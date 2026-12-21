@@ -18,10 +18,13 @@ import { LegislationQueryService } from "../../query-service"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
 const describePostgres = databaseUrl === undefined ? describe.skip : describe
+
 const migrationsFolder = dirname(
   fileURLToPath(import.meta.resolve("@repo/legislation-core/database/migrations/0000_melted_captain_america.sql"))
 )
+
 const contentHash = "a".repeat(64)
+
 const billSearchPageSchema = z.object({
   data: z.array(
     z.object({
@@ -50,6 +53,7 @@ const billSearchPageSchema = z.object({
     warnings: z.array(z.string())
   })
 })
+
 const supportingMaterialSearchPageSchema = z.object({
   data: z.array(
     z.object({
@@ -115,6 +119,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       sections.map((text, ordinal) => {
         const sourceStartOffset = offset
         offset += text.length + 2
+
         return {
           contentHash,
           documentId,
@@ -380,6 +385,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       rerank: async (_tool: string, _query: string, candidates: Array<{ id: string; text: string }>) =>
         candidates.map((candidate, index) => ({ ...candidate, relevanceScore: 1 - index / 100 }))
     }
+
     const service = new LegislationQueryService(database, retrievalClient)
     await expect(service.searchBills({ mode: "lexical", query: "Federal data" })).resolves.toMatchObject({
       items: [{ id: "bill:us:119:hr:1234" }]
@@ -429,10 +435,12 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       ],
       truncated: false
     })
+
     const billText = await service.searchBillText({
       billIds: ["bill:us:119:hr:1234"],
       query: '"data shall be open"'
     })
+
     expect(billText.items.some((item) => item.bill.id === "bill:us:119:hr:1234")).toBe(true)
     await expect(service.getBillText({ id: "bill:us:119:hr:1234", versionCode: "ih" })).resolves.toMatchObject({
       document: { id: documentId },
@@ -456,6 +464,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     const sessionId = "session:search:2026"
     const query = "bounded public budget allocation"
     const candidateId = (index: number) => `bill:search:2026:ab:${index.toString().padStart(4, "0")}`
+
     const request = {
       jurisdictionIds: [jurisdictionId],
       query,
@@ -515,18 +524,22 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     const handler = createCivicSearchApiHandler(new LegislationQueryService(database), {
       apiBaseUrl: "https://api.example.test"
     })
+
     const server = createServer(async (requestMessage, response) => {
       if (!(await handler(requestMessage, response))) {
         response.writeHead(404)
         response.end()
       }
     })
+
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen))
     const address = server.address()
-    if (address === null || typeof address === "string") {
+
+    if (!(address instanceof Object)) {
       await closeServer(server)
       throw new Error("Expected a TCP server address")
     }
+
     const baseUrl = `http://127.0.0.1:${address.port}`
 
     try {
@@ -535,6 +548,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json", "x-correlation-id": "search-db-integration" },
         method: "POST"
       })
+
       expect(firstResponse.status).toBe(200)
       const firstPage = billSearchPageSchema.parse(await firstResponse.json())
       const firstCursor = encodeSearchCursor(2, request)
@@ -562,6 +576,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(secondResponse.status).toBe(200)
       expect(billSearchPageSchema.parse(await secondResponse.json()).data).toMatchObject([
         { rank: 3, recordId: candidateId(2) },
@@ -569,11 +584,13 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       ])
 
       const boundaryCursor = encodeSearchCursor(900, request)
+
       const boundaryResponse = await fetch(`${baseUrl}/api/search/bills`, {
         body: JSON.stringify({ ...request, cursor: boundaryCursor, limit: 100 }),
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(boundaryResponse.status).toBe(200)
       const boundaryPage = billSearchPageSchema.parse(await boundaryResponse.json())
       expect(boundaryPage.data.map((item) => item.recordId)).toEqual(
@@ -590,6 +607,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(changedFilterResponse.status).toBe(400)
 
       const filteredResponse = await fetch(`${baseUrl}/api/search/bills`, {
@@ -597,6 +615,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(filteredResponse.status).toBe(200)
       const filteredPage = billSearchPageSchema.parse(await filteredResponse.json())
       expect(filteredPage.data.map((item) => item.recordId)).toEqual(["bill:search:2026:ab:excluded"])
@@ -614,8 +633,10 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     const amendmentId = "amendment:material-search:2026:hb:1:a"
     const eventId = "event:material-search:2026:committee:1"
     const query = "public data"
+
     const candidateId = (index: number) =>
       `material:material-search:2026:committee-report:${(index + 1_000).toString().padStart(4, "0")}`
+
     const request = {
       amendmentIds: [amendmentId],
       billIds: [billId],
@@ -755,18 +776,22 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     const handler = createCivicSearchApiHandler(new LegislationQueryService(database), {
       apiBaseUrl: "https://api.example.test"
     })
+
     const server = createServer(async (requestMessage, response) => {
       if (!(await handler(requestMessage, response))) {
         response.writeHead(404)
         response.end()
       }
     })
+
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen))
     const address = server.address()
-    if (address === null || typeof address === "string") {
+
+    if (!(address instanceof Object)) {
       await closeServer(server)
       throw new Error("Expected a TCP server address")
     }
+
     const baseUrl = `http://127.0.0.1:${address.port}`
 
     try {
@@ -775,12 +800,15 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json", "x-correlation-id": "material-search-db-integration" },
         method: "POST"
       })
+
       expect(firstResponse.status).toBe(200)
       const firstPage = supportingMaterialSearchPageSchema.parse(await firstResponse.json())
       const firstCursor = firstPage.meta.nextCursor
+
       if (firstCursor === null) {
         throw new Error("Expected a cursor for the first bounded material search page")
       }
+
       // The fixed source sample is ordered by section ID, not material ID. With
       // unpadded section suffixes, 99 sorts after 250 and is outside the sample.
       // Equal-score material ranking happens only after that bounded selection.
@@ -790,6 +818,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         .map(Number)
         .sort((left, right) => left - right)
         .map(candidateId)
+
       expect(sampledMaterialIds).not.toContain(candidateId(99))
       expect(sampledMaterialIds).toContain(candidateId(250))
       expect(firstPage.data.map((item) => item.recordId)).toEqual(sampledMaterialIds.slice(0, 100))
@@ -808,9 +837,11 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         }
       })
       const firstHit = firstPage.data[0]
+
       if (firstHit === undefined) {
         throw new Error("Expected a material search hit")
       }
+
       expect(firstHit).toMatchObject({
         match: { lexicalScore: firstHit.score, matchedFields: ["sectionText"], mode: "lexical" },
         record: {
@@ -837,11 +868,13 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(secondResponse.status).toBe(200)
       const secondPage = supportingMaterialSearchPageSchema.parse(await secondResponse.json())
       expect(secondPage.data.map((item) => item.recordId)).toEqual(sampledMaterialIds.slice(100, 200))
       expect(secondPage.data.map((item) => item.rank)).toEqual(Array.from({ length: 100 }, (_, index) => index + 101))
       const secondCursor = secondPage.meta.nextCursor
+
       if (secondCursor === null) {
         throw new Error("Expected a cursor for the second bounded material search page")
       }
@@ -851,6 +884,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(thirdResponse.status).toBe(200)
       const thirdPage = supportingMaterialSearchPageSchema.parse(await thirdResponse.json())
       expect(thirdPage.data.map((item) => item.recordId)).toEqual(sampledMaterialIds.slice(200))
@@ -865,6 +899,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
         headers: { "content-type": "application/json" },
         method: "POST"
       })
+
       expect(changedFilterResponse.status).toBe(400)
     } finally {
       await closeServer(server)
@@ -904,6 +939,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       rolloutId: "test",
       sectionId
     })
+
     const retrievalClient = {
       embed: async (_product: string, input: string[]) => ({
         embeddings: input.map(() => embedding),
@@ -912,6 +948,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       rerank: async (_tool: string, _query: string, candidates: Array<{ id: string; text: string }>) =>
         candidates.map((candidate, index) => ({ ...candidate, relevanceScore: 1 - index / 100 }))
     }
+
     const service = new LegislationQueryService(database)
     const searchResult = await service.searchSupportingMaterials({ query: "improved public data access" })
     expect(searchResult).toMatchObject({ items: [{ id: materialId }] })
@@ -924,9 +961,11 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     })
     expect(detailResult.material).not.toHaveProperty("text")
     const section = detailResult.sections[0]
+
     if (section === undefined) {
       throw new Error("Supporting-material processing should persist a section")
     }
+
     await expect(service.getSupportingMaterialSection({ materialId, sectionId: section.id })).resolves.toMatchObject({
       material: { id: materialId },
       section: { id: section.id, materialId }
@@ -936,15 +975,19 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     ).rejects.toMatchObject({ category: "not_found" })
 
     const retrievalService = new LegislationQueryService(database, retrievalClient)
+
     const semanticSearch = await retrievalService.searchSupportingMaterials({
       mode: "semantic",
       query: "improved public data access"
     })
+
     expect(semanticSearch.items).toEqual([expect.objectContaining({ distance: expect.any(Number), id: materialId })])
+
     const hybridSearch = await retrievalService.searchSupportingMaterials({
       mode: "hybrid",
       query: "improved public data access"
     })
+
     expect(hybridSearch.items).toEqual([expect.objectContaining({ id: materialId, score: expect.any(Number) })])
   })
 
@@ -954,12 +997,14 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     const primaryMaterialId = "material:or:2025:committee-report:links"
     const alphaMaterialId = "material:or:2025:committee-report:alpha"
     const excludedMaterialId = "material:or:2025:committee-report:excluded"
+
     const first = {
       amendmentId: "amendment:or:2025:hamdt:links-a",
       billId: "bill:or:2025:hb:9901",
       eventId: "event:or:2025:committee:links-a",
       organizationId: "organization:or:committee:links-a"
     }
+
     const second = {
       amendmentId: "amendment:or:2025:hamdt:links-b",
       billId: "bill:or:2025:hb:9902",
@@ -1102,6 +1147,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     ])
 
     const service = new LegislationQueryService(database)
+
     const collection = await service.searchSupportingMaterials({
       documentFrom: "2026-01-15",
       documentTo: "2026-01-16",
@@ -1109,6 +1155,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       processingStatus: "processed",
       sort: "title-asc"
     })
+
     expect(collection.items.map((item) => item.id)).toEqual([alphaMaterialId, primaryMaterialId])
     expect(collection.items[1]).toMatchObject({
       amendmentIds: [first.amendmentId, second.amendmentId],
@@ -1217,11 +1264,13 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     expect(firstCursor).not.toBeNull()
 
     const continuationItems: (typeof detail.amendments)[number][] = []
+
     for (let cursor = firstCursor; cursor !== null; ) {
       const page = await amendmentRepository.listAmendments({ billId, cursor, limit: childLimit })
       continuationItems.push(...page.items)
       cursor = page.nextCursor ?? null
     }
+
     const fullCollection = await amendmentRepository.listAmendments({ billId, limit: 100 })
     const combinedIds = [...detail.amendments, ...continuationItems].map((item) => item.id)
 
@@ -1255,6 +1304,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
 
   it("inspects representative structured, lexical, semantic, and passage query plans within the latency gate", async () => {
     const vector = `[${Array.from({ length: 1536 }, () => "0.1").join(",")}]`
+
     const cases = [
       {
         indexes: ["bills_introduced_idx"],
@@ -1289,19 +1339,24 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
     ]
 
     const client = await pool.connect()
+
     try {
       await client.query("begin")
       await client.query("set local enable_seqscan = off")
+
       for (const queryCase of cases) {
         const result = await client.query<{ "QUERY PLAN": Array<Record<string, unknown>> }>(
           `explain (analyze, buffers, format json) ${queryCase.query}`
         )
+
         const plan = result.rows[0]?.["QUERY PLAN"]
         expect(plan).toBeDefined()
         const serialized = JSON.stringify(plan)
+
         for (const index of queryCase.indexes) {
           expect(serialized).toContain(index)
         }
+
         const executionTime = Number(plan?.[0]?.["Execution Time"])
         expect(executionTime).toBeLessThan(2000)
       }

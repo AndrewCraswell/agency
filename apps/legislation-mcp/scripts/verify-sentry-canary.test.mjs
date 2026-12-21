@@ -27,6 +27,7 @@ test("polls recent project events and matches the exact canary tag client-side",
   await verifySentryCanary(configuration, {
     fetch: async (input, init) => {
       requests.push({ input: String(input), init })
+
       return Response.json(
         requests.length === 1
           ? [{ id: "other", tags: [{ key: "canary", value: "legislation-staging-123-20" }] }]

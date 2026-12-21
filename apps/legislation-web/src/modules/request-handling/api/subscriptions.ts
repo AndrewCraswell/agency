@@ -35,6 +35,7 @@ export type SubscriptionTarget =
     }>
 
 export type SubscriptionFrequency = "daily" | "hourly" | "immediate"
+
 export type SubscriptionStatus = "active" | "cancelled" | "paused"
 
 export type Subscription = Readonly<{
@@ -133,9 +134,11 @@ export class EncryptedWebhookSecret {
     encrypt: (plaintext: string) => Promise<string>
   ): Promise<EncryptedWebhookSecret> {
     const ciphertext = await encrypt(plaintext)
+
     if (ciphertext.length === 0 || ciphertext === plaintext) {
       throw new Error("Webhook secret protection must return non-empty ciphertext distinct from plaintext.")
     }
+
     return new EncryptedWebhookSecret(ciphertext)
   }
 
@@ -143,6 +146,7 @@ export class EncryptedWebhookSecret {
     if (ciphertext.length === 0 || ciphertext.trim() !== ciphertext) {
       throw new Error("Webhook secret ciphertext must be a non-empty canonical value.")
     }
+
     return new EncryptedWebhookSecret(ciphertext)
   }
 
@@ -167,9 +171,11 @@ export function createWebhookSecretProtector(
     protect: async (plaintext) => await EncryptedWebhookSecret.protect(plaintext, encrypt),
     unprotect: async (ciphertext) => {
       const plaintext = await decrypt(ciphertext.unwrapForPersistence())
+
       if (!/^[A-Za-z0-9_-]{43}$/.test(plaintext)) {
         throw new Error("Webhook secret decryption returned an invalid signing secret.")
       }
+
       return plaintext
     }
   }
@@ -185,15 +191,18 @@ const webhookSecretCipherAad = Buffer.from("legislation:webhook-signing-secret:v
  */
 export function createAes256GcmWebhookSecretProtector(key: Uint8Array): WebhookSecretProtector {
   const encryptionKey = Buffer.from(key)
+
   if (encryptionKey.byteLength !== 32) {
     throw new Error("Webhook secret encryption key must contain exactly 32 bytes.")
   }
+
   return createWebhookSecretProtector(
     async (plaintext) => {
       const nonce = randomBytes(12)
       const cipher = createCipheriv("aes-256-gcm", encryptionKey, nonce)
       cipher.setAAD(webhookSecretCipherAad)
       const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
+
       return [
         webhookSecretCipherVersion,
         nonce.toString("base64url"),
@@ -203,6 +212,7 @@ export function createAes256GcmWebhookSecretProtector(key: Uint8Array): WebhookS
     },
     async (protectedValue) => {
       const [version, encodedNonce, encodedTag, encodedCiphertext, extra] = protectedValue.split(".")
+
       if (
         version !== webhookSecretCipherVersion ||
         encodedNonce === undefined ||
@@ -212,9 +222,11 @@ export function createAes256GcmWebhookSecretProtector(key: Uint8Array): WebhookS
       ) {
         throw new Error("Webhook secret ciphertext has an invalid format.")
       }
+
       const nonce = Buffer.from(encodedNonce, "base64url")
       const tag = Buffer.from(encodedTag, "base64url")
       const ciphertext = Buffer.from(encodedCiphertext, "base64url")
+
       if (
         nonce.byteLength !== 12 ||
         tag.byteLength !== 16 ||
@@ -225,10 +237,12 @@ export function createAes256GcmWebhookSecretProtector(key: Uint8Array): WebhookS
       ) {
         throw new Error("Webhook secret ciphertext is not canonical.")
       }
+
       try {
         const decipher = createDecipheriv("aes-256-gcm", encryptionKey, nonce)
         decipher.setAAD(webhookSecretCipherAad)
         decipher.setAuthTag(tag)
+
         return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
       } catch {
         throw new Error("Webhook secret ciphertext could not be authenticated.")
@@ -431,11 +445,13 @@ function normalizeSubscriptionTarget(target: SubscriptionTarget): SubscriptionTa
   if (target.type === "record") {
     return target
   }
+
   const request = Object.fromEntries(
     Object.entries(target.request).filter(
       ([key]) => key !== "cursor" && key !== "explain" && key !== "limit" && key !== "perTypeLimit"
     )
   )
+
   return { ...target, request }
 }
 
@@ -455,12 +471,15 @@ function validateSubscriptionInput(input: CreateSubscriptionInput): void {
   if (input.name.trim().length === 0 || input.name.trim().length > 120) {
     throw new SubscriptionApiError("invalid_request", "Subscription name must contain 1 to 120 characters.")
   }
+
   if (input.eventTypes.length === 0) {
     throw new SubscriptionApiError("invalid_request", "At least one subscription event type is required.")
   }
+
   if (!input.delivery.some((item) => item.isEnabled)) {
     throw new SubscriptionApiError("invalid_request", "At least one subscription delivery channel must be enabled.")
   }
+
   try {
     Intl.DateTimeFormat(undefined, { timeZone: input.timezone })
   } catch {
@@ -469,6 +488,7 @@ function validateSubscriptionInput(input: CreateSubscriptionInput): void {
 
   if (input.target.type === "query") {
     const allowed = new Set<SubscriptionEventType>(["query-match", "record-created", "record-updated"])
+
     if (input.eventTypes.some((eventType) => !allowed.has(eventType))) {
       throw new SubscriptionApiError(
         "invalid_request",
@@ -477,6 +497,7 @@ function validateSubscriptionInput(input: CreateSubscriptionInput): void {
     }
   } else {
     const allowed = allowedRecordEvents(input.target.recordType)
+
     if (input.eventTypes.some((eventType) => !allowed.has(eventType))) {
       throw new SubscriptionApiError(
         "invalid_request",
@@ -559,6 +580,7 @@ export class SubscriptionService {
         "Webhook mutations require a transaction-scoped webhook repository."
       )
     }
+
     return new SubscriptionService(repository, this.secretProtector, this.now, this.identifiers, repository)
   }
 
@@ -569,20 +591,24 @@ export class SubscriptionService {
         "Webhook persistence is unavailable until its durable security adapters are configured."
       )
     }
+
     return this.webhookRepository
   }
 
   async createSubscription(identity: RequestIdentity, input: CreateSubscriptionInput): Promise<Subscription> {
     validateSubscriptionInput(input)
     const owner = ownerFor(identity)
+
     for (const preference of input.delivery) {
       if (preference.channel !== "webhook" || !preference.isEnabled) {
         continue
       }
+
       const webhook = await this.requireWebhookRepository().getWebhook({
         id: preference.destinationId,
         owner
       })
+
       if (webhook === undefined || !canAccess(identity, webhook.owner) || webhook.status !== "active") {
         throw new SubscriptionApiError(
           "unprocessable",
@@ -590,13 +616,17 @@ export class SubscriptionService {
         )
       }
     }
+
     const duplicate = await this.repository.findExactSubscription(owner, subscriptionFingerprint(owner, input))
+
     if (duplicate !== undefined) {
       throw new SubscriptionApiError("conflict", "An identical subscription already exists.", {
         existingSubscriptionId: duplicate.id
       })
     }
+
     const now = this.now()
+
     return await this.repository.createSubscription({
       fingerprint: subscriptionFingerprint(owner, input),
       subscription: {
@@ -618,9 +648,11 @@ export class SubscriptionService {
 
   async getSubscription(identity: RequestIdentity, id: string): Promise<Subscription> {
     const subscription = await this.repository.getSubscription({ id, owner: ownerFor(identity) })
+
     if (subscription === undefined || !canAccess(identity, subscription.owner)) {
       throw new SubscriptionApiError("not_found", "Subscription was not found.")
     }
+
     return subscription
   }
 
@@ -640,9 +672,11 @@ export class SubscriptionService {
     requireMutableInput(patch)
     const subscription = await this.getSubscription(identity, id)
     requireRevision(subscription.revision, revision)
+
     if (subscription.status === "cancelled") {
       throw new SubscriptionApiError("conflict", "Cancelled subscriptions cannot be updated.")
     }
+
     const candidate: CreateSubscriptionInput = {
       delivery: patch.delivery ?? subscription.delivery,
       eventTypes: patch.eventTypes ?? subscription.eventTypes,
@@ -651,15 +685,19 @@ export class SubscriptionService {
       target: subscription.target,
       timezone: patch.timezone ?? subscription.timezone
     }
+
     validateSubscriptionInput(candidate)
+
     for (const preference of candidate.delivery) {
       if (preference.channel !== "webhook" || !preference.isEnabled) {
         continue
       }
+
       const webhook = await this.requireWebhookRepository().getWebhook({
         id: preference.destinationId,
         owner: ownerFor(identity)
       })
+
       if (webhook === undefined || !canAccess(identity, webhook.owner) || webhook.status !== "active") {
         throw new SubscriptionApiError(
           "unprocessable",
@@ -667,6 +705,7 @@ export class SubscriptionService {
         )
       }
     }
+
     const updated = await this.repository.updateSubscription({
       id,
       owner: ownerFor(identity),
@@ -674,24 +713,29 @@ export class SubscriptionService {
       revision,
       when: this.now()
     })
+
     if (updated === undefined) {
       throw new SubscriptionApiError("precondition_failed", "The subscription changed before it could be updated.")
     }
+
     return updated
   }
 
   async cancelSubscription(identity: RequestIdentity, id: string, revision: string): Promise<Subscription> {
     const subscription = await this.getSubscription(identity, id)
     requireRevision(subscription.revision, revision)
+
     const cancelled = await this.repository.cancelSubscription({
       id,
       owner: ownerFor(identity),
       revision,
       when: this.now()
     })
+
     if (cancelled === undefined) {
       throw new SubscriptionApiError("precondition_failed", "The subscription changed before it could be cancelled.")
     }
+
     return cancelled
   }
 
@@ -701,6 +745,7 @@ export class SubscriptionService {
     input: Omit<SubscriptionEventListInput, "owner" | "subscriptionId">
   ): Promise<RepositoryPage<SubscriptionEvent>> {
     await this.getSubscription(identity, id)
+
     return await this.repository.listSubscriptionEvents({ ...input, owner: ownerFor(identity), subscriptionId: id })
   }
 
@@ -710,14 +755,17 @@ export class SubscriptionService {
     input: Omit<SubscriptionDeliveryListInput, "owner" | "subscriptionId">
   ): Promise<RepositoryPage<Delivery>> {
     await this.getSubscription(identity, id)
+
     return await this.repository.listDeliveries({ ...input, owner: ownerFor(identity), subscriptionId: id })
   }
 
   async getWebhook(identity: RequestIdentity, id: string): Promise<Webhook> {
     const webhook = await this.requireWebhookRepository().getWebhook({ id, owner: ownerFor(identity) })
+
     if (webhook === undefined || !canAccess(identity, webhook.owner)) {
       throw new SubscriptionApiError("not_found", "Webhook was not found.")
     }
+
     return webhook
   }
 
@@ -734,6 +782,7 @@ export class SubscriptionService {
     const secret = randomBytes(32).toString("base64url")
     const secretCiphertext = await this.secretProtector.protect(secret)
     const keyId = `webhook-key:${this.identifiers()}`
+
     const webhook: Webhook = {
       activeKeyIds: [keyId],
       cancelledAt: null,
@@ -751,7 +800,9 @@ export class SubscriptionService {
       updatedAt: now,
       url: input.url
     }
+
     const created = await this.requireWebhookRepository().createWebhook({ keyId, secretCiphertext, webhook })
+
     return { keyId, secret, webhook: created }
   }
 
@@ -764,18 +815,23 @@ export class SubscriptionService {
     requireMutableInput(patch)
     const webhook = await this.getWebhook(identity, id)
     requireRevision(webhook.revision, revision)
+
     if (webhook.status === "cancelled") {
       throw new SubscriptionApiError("conflict", "Cancelled webhooks cannot be updated.")
     }
+
     if (patch.name !== undefined) {
       validateWebhookName(patch.name)
     }
+
     if (patch.status === "active" && webhook.status === "pending-verification") {
       throw new SubscriptionApiError("conflict", "Pending webhooks must be verified before activation.")
     }
+
     if (patch.url !== undefined) {
       validateWebhookInput({ eventTypes: webhook.eventTypes, name: webhook.name, url: patch.url })
     }
+
     return await this.requireWebhookRepository().updateWebhook({
       id,
       owner: ownerFor(identity),
@@ -788,6 +844,7 @@ export class SubscriptionService {
   async cancelWebhook(identity: RequestIdentity, id: string, revision: string): Promise<Webhook> {
     const webhook = await this.getWebhook(identity, id)
     requireRevision(webhook.revision, revision)
+
     return await this.requireWebhookRepository().cancelWebhook({
       id,
       owner: ownerFor(identity),
@@ -805,15 +862,19 @@ export class SubscriptionService {
     if (!Number.isInteger(overlapSeconds) || overlapSeconds < 0 || overlapSeconds > 86_400) {
       throw new SubscriptionApiError("invalid_request", "overlapSeconds must be an integer from 0 through 86400.")
     }
+
     const webhook = await this.getWebhook(identity, id)
     requireRevision(webhook.revision, revision)
+
     if (webhook.status === "cancelled") {
       throw new SubscriptionApiError("conflict", "Cancelled webhooks cannot rotate signing keys.")
     }
+
     const now = this.now()
     const secret = randomBytes(32).toString("base64url")
     const secretCiphertext = await this.secretProtector.protect(secret)
     const keyId = `webhook-key:${this.identifiers()}`
+
     const rotated = await this.requireWebhookRepository().rotateWebhookSecret({
       id,
       keyId,
@@ -824,15 +885,18 @@ export class SubscriptionService {
       secretLastFour: secret.slice(-4),
       when: now
     })
+
     return { keyId, secret, webhook: rotated }
   }
 
   async activateWebhook(identity: RequestIdentity, id: string, revision: string): Promise<Webhook> {
     const webhook = await this.getWebhook(identity, id)
     requireRevision(webhook.revision, revision)
+
     if (webhook.status === "cancelled") {
       throw new SubscriptionApiError("conflict", "Cancelled webhooks cannot be verified.")
     }
+
     return await this.requireWebhookRepository().activateWebhook({
       id,
       owner: ownerFor(identity),
@@ -847,19 +911,23 @@ export class SubscriptionService {
   ): Promise<Readonly<{ secret: string; webhook: Webhook }>> {
     const webhook = await this.getWebhook(identity, id)
     const repository = this.requireWebhookRepository()
+
     if (typeof (repository as Partial<WebhookVerificationRepository>).activeSigningSecret !== "function") {
       throw new SubscriptionApiError(
         "unprocessable",
         "Webhook verification is unavailable until secret decryption is configured."
       )
     }
+
     const encrypted = await (repository as WebhookVerificationRepository).activeSigningSecret({
       id,
       owner: ownerFor(identity)
     })
+
     if (encrypted === undefined) {
       throw new SubscriptionApiError("unprocessable", "Webhook verification has no active signing key.")
     }
+
     return { secret: await this.secretProtector.unprotect(encrypted), webhook }
   }
 }
@@ -867,11 +935,13 @@ export class SubscriptionService {
 export function validateWebhookInput(input: CreateWebhookInput): void {
   validateWebhookName(input.name)
   let url: URL
+
   try {
     url = new URL(input.url)
   } catch {
     throw new SubscriptionApiError("invalid_request", "Webhook URL must be absolute.")
   }
+
   if (url.protocol !== "https:" || url.username.length > 0 || url.password.length > 0 || input.url.length > 2048) {
     throw new SubscriptionApiError(
       "invalid_request",
@@ -882,6 +952,7 @@ export function validateWebhookInput(input: CreateWebhookInput): void {
 
 function validateWebhookName(name: string): void {
   const trimmed = name.trim()
+
   if (trimmed.length === 0 || [...trimmed].length > 120) {
     throw new SubscriptionApiError("invalid_request", "Webhook name must contain 1 to 120 characters.")
   }

@@ -67,6 +67,7 @@ describe("organization collection queries", () => {
         sort: "name-asc"
       }
     )
+
     const query = buildOrganizationListQuery(database, {
       chamber: "lower",
       classification: "committee",
@@ -78,6 +79,7 @@ describe("organization collection queries", () => {
       query: "rule",
       sort: "name-asc"
     })
+
     const generated = query.toSQL().sql
 
     expect(generated).toContain('"organizations"."jurisdiction_id" =')
@@ -120,6 +122,7 @@ describe("organization collection queries", () => {
   it("binds updated-at bounds into the pagination cursor scope", () => {
     const updatedFrom = new Date("2026-08-01T00:00:00.000Z")
     const updatedToExclusive = new Date("2026-09-01T00:00:00.000Z")
+
     const scope = {
       chamber: null,
       classification: null,
@@ -132,6 +135,7 @@ describe("organization collection queries", () => {
       updatedTo: null,
       updatedToExclusive: updatedToExclusive.toISOString()
     }
+
     const cursor = Buffer.from(
       JSON.stringify({
         id: "organization:ca:committee:1",
@@ -141,6 +145,7 @@ describe("organization collection queries", () => {
         version: 1
       })
     ).toString("base64url")
+
     const base = { cursor, sort: "updated-desc" as const, updatedFrom, updatedToExclusive }
 
     expect(() => buildOrganizationListQuery(database, base)).not.toThrow()
@@ -256,6 +261,7 @@ describe("organization pagination validation", () => {
         sort: "name-asc"
       }
     )
+
     await expect(listOrganizations(database, { cursor, sort: "updated-desc" })).rejects.toMatchObject({
       category: "invalid_request"
     })
@@ -293,6 +299,7 @@ describe("organization pagination validation", () => {
         sort: "name-asc"
       }
     )
+
     await expect(
       listOrganizations(database, { classification: "subcommittee", cursor: scopedCursor })
     ).rejects.toMatchObject({
@@ -307,6 +314,7 @@ describe("organization pagination validation", () => {
       role: "member",
       scope: { from: null, isCurrent: true, organizationId: "organization:ak:committee:1", role: "member", to: null }
     })
+
     expect(() =>
       buildOrganizationMembershipListQuery(database, {
         cursor: membershipCursor,
@@ -327,6 +335,7 @@ describe("organization pagination validation", () => {
       },
       sortAt: "2026-06-01T00:00:00.000Z"
     })
+
     expect(() =>
       buildOrganizationBillListQuery(database, {
         cursor: billCursor,

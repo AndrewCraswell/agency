@@ -9,6 +9,7 @@ import { close, createLegislationServer } from "../test-http-server"
 import { createCivicScopedReadApiHandler, type CivicScopedReadApi } from "./civic-scoped-read-routes"
 
 const servers = new Set<ReturnType<typeof createLegislationServer>>()
+
 const logger = createLogger({
   level: "error",
   service: "legislation-civic-scoped-read-api-test",
@@ -25,12 +26,15 @@ async function startServer(service: CivicScopedReadApi) {
     apiHandler: createCivicScopedReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -115,16 +119,20 @@ function service(): CivicScopedReadApi {
 describe("civic scoped read API handler", () => {
   it("returns a canonical term only through its requested person path", async () => {
     const inputs: unknown[] = []
+
     const baseUrl = await startServer({
       ...service(),
       getPersonTerm: async (input) => {
         inputs.push(input)
+
         if (input.personId !== "person:us:example") {
           throw new LegislationError("not_found", "Term was not found")
         }
+
         return term(input.termId)
       }
     })
+
     const path = "/api/people/person%3Aus%3Aexample/terms/term%3Aus%3A119%3A1"
     const response = await fetch(`${baseUrl}${path}`, { headers: { "x-correlation-id": "term-read-1" } })
     const mismatch = await fetch(`${baseUrl}/api/people/person%3Aus%3Aother/terms/term%3Aus%3A119%3A1`)
@@ -157,18 +165,23 @@ describe("civic scoped read API handler", () => {
 
   it("returns a canonical membership only through its requested organization path", async () => {
     const inputs: unknown[] = []
+
     const baseUrl = await startServer({
       ...service(),
       getOrganizationMembership: async (input) => {
         inputs.push(input)
+
         if (input.organizationId !== "organization:us:house") {
           throw new LegislationError("not_found", "Membership was not found")
         }
+
         return membership(input.membershipId)
       }
     })
+
     const path = "/api/organizations/organization%3Aus%3Ahouse/memberships/membership%3Aus%3A1"
     const response = await fetch(`${baseUrl}${path}`)
+
     const mismatch = await fetch(
       `${baseUrl}/api/organizations/organization%3Aus%3Asenate/memberships/membership%3Aus%3A1`
     )
@@ -207,6 +220,7 @@ describe("civic scoped read API handler", () => {
     })
 
     const incomplete = await fetch(`${baseUrl}/api/people/person%3Aus%3Aexample/terms/term%3Aus%3A119%3A1`)
+
     const unsupported = await fetch(
       `${baseUrl}/api/organizations/organization%3Aus%3Ahouse/memberships/membership%3Aus%3A1?limit=1`
     )

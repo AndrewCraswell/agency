@@ -108,6 +108,7 @@ export async function assertMeetingExists(database: LegislationDatabase, meeting
 export function buildMeetingParticipantListQuery(database: LegislationDatabase, input: MeetingParticipantListInput) {
   const scope = cursorScope(input)
   const cursor = decodeCursor(input.cursor, scope)
+
   return database
     .select({
       meeting: {
@@ -185,6 +186,7 @@ export async function listMeetingParticipants(
   const truncated = rows.length > limit
   const items = rows.slice(0, limit)
   const last = items.at(-1)
+
   return {
     items,
     nextCursor: truncated && last !== undefined ? encodeCursor(last.participant, cursorScope(input)) : undefined,
@@ -205,6 +207,7 @@ function cursorPredicate(cursor: ParticipantCursor | undefined): SQL | undefined
   if (cursor === undefined) {
     return undefined
   }
+
   return or(
     gt(eventParticipants.name, cursor.name),
     and(eq(eventParticipants.name, cursor.name), gt(eventParticipants.id, cursor.id))
@@ -224,8 +227,10 @@ function decodeCursor(cursor: string | undefined, scope: ParticipantCursorScope)
   if (cursor === undefined) {
     return undefined
   }
+
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
+
     if (
       !isRecord(value) ||
       value.version !== 1 ||
@@ -235,6 +240,7 @@ function decodeCursor(cursor: string | undefined, scope: ParticipantCursorScope)
     ) {
       throw new Error("Invalid cursor")
     }
+
     return { id: value.id, name: value.name, scope, version: 1 }
   } catch {
     throw new LegislationError("invalid_request", "Invalid meeting participant pagination cursor")
@@ -253,9 +259,11 @@ function sameScope(value: unknown, scope: ParticipantCursorScope): boolean {
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
@@ -265,9 +273,11 @@ function optionalInputText(value: string | undefined, name: string): string | un
 
 function requiredInputText(value: string, name: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 

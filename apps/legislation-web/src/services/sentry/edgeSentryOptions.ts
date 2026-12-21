@@ -15,6 +15,7 @@ export function createEdgeSentryOptions(
 ): EdgeOptions {
   const dsn = environment.NEXT_PUBLIC_SENTRY_DSN?.trim()
   const target = telemetryPropagationTarget(environment.LEGISLATION_PUBLIC_API_BASE_URL, environment.NODE_ENV)
+
   return {
     ...sentryOptions,
     dsn,
@@ -33,4 +34,5 @@ export function createEdgeSentryOptions(
     ]
   }
 }
+
 import { deploymentSentryRelease } from "@repo/legislation-core/observability/deployment-identity"

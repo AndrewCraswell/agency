@@ -8,7 +8,9 @@ import { readArchivedPeoplePilot } from "./pilot-archive.js"
 import { readWashingtonCommitteeInventory } from "./washington-committee-inventory.js"
 
 type ArchivedPeoplePilot = Awaited<ReturnType<typeof readArchivedPeoplePilot>>
+
 type FoundationState = ArchivedPeoplePilot["state"]
+
 type FoundationDependencies = {
   read(store: Pick<ArtifactStore, "read">, manifestPath: string): Promise<ArchivedPeoplePilot>
   importPeople(
@@ -61,17 +63,25 @@ export async function importArchivedStateFoundation(
     dependencies.read(input.store, input.currentManifestPath),
     dependencies.read(input.store, input.historyManifestPath)
   ])
+
   const pair = validatePeopleArchivePair(current, history)
+
   if (pair.state !== input.state) {
     throw new Error("People archive pair does not match requested state")
   }
-  if (input.committeeInventoryPath && input.state !== "wa")
+
+  if (input.committeeInventoryPath && input.state !== "wa") {
     throw new Error("Committee inventory does not match jurisdiction")
-  if (input.state === "wa" && !input.committeeInventoryPath)
+  }
+
+  if (input.state === "wa" && !input.committeeInventoryPath) {
     throw new Error("Washington foundation replay requires retained committee inventory")
+  }
+
   const officialInventory = input.committeeInventoryPath
     ? await readWashingtonCommitteeInventory(input.store, input.committeeInventoryPath)
     : undefined
+
   const people = await dependencies.importPeople(
     database,
     input.state,
@@ -80,6 +90,7 @@ export async function importArchivedStateFoundation(
     pair.retrievedAt,
     current.revision
   )
+
   const committees = await dependencies.importCommittees(
     database,
     input.state,
@@ -89,6 +100,7 @@ export async function importArchivedStateFoundation(
     current.revision,
     officialInventory
   )
+
   return {
     status: "foundation_imported" as const,
     state: input.state,

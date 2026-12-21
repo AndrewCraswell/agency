@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   finalize: vi.fn<typeof import("../../ingestion/regulations/passage-copy-readiness.js").finalizeLegalPassageCopy>(),
   trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
 }))
+
 vi.mock("pg", () => ({
   default: {
     Pool: class {
@@ -18,7 +19,9 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value, tasks: { trigger: mocks.trigger } }))
+
 vi.mock("../../ingestion/regulations/passage-copy-readiness.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/passage-copy-readiness.js")>()),
   verifyLegalPassageCopyPage: mocks.page,
@@ -29,6 +32,7 @@ import { continueRegulatoryCopyValidation } from "./regulatory-copy-validation.j
 
 const preparationId = "a".repeat(64)
 const payload = { preparationId, afterOrdinal: -1, limit: 10 }
+
 const page = {
   preparationId,
   scope: { kind: "edition" as const, id: "00000000-0000-4000-8000-000000000001" },
@@ -60,11 +64,13 @@ beforeEach(() => {
   })
   mocks.trigger.mockResolvedValue({ id: "child" })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("continues bounded validation from its committed ordinal", async () => {
   mocks.trigger.mockImplementationOnce(async () => {
     expect(mocks.end).toHaveBeenCalledTimes(2)
+
     return { id: "child" }
   })
   await expect(continueRegulatoryCopyValidation(payload, "parent")).resolves.toMatchObject({

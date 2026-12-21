@@ -29,6 +29,7 @@ export async function runOcrPageRangeRepairTask(
   dependencies: OcrPageRangeRepairTaskDependencies
 ) {
   const payload = ocrPageRangeRepairPayloadSchema.parse(unparsedPayload)
+
   return await dependencies.repair(payload.documentIds)
 }
 
@@ -39,20 +40,25 @@ export const ocrPageRangeRepair = task({
   queue: { concurrencyLimit: 4, name: "legislation-ocr-page-range-repair" },
   run: async (payload: unknown) => {
     const config = loadConfig()
+
     if (config.azure.storageAccount === undefined || config.ocr.endpoint === undefined) {
       throw new Error("OCR page-range repair requires Azure Blob Storage and Azure Document Intelligence configuration")
     }
+
     const { database, pool } = createDatabase({
       ...config.database,
       connectionTimeoutMs: Math.max(config.database.connectionTimeoutMs, 120_000),
       maxConnections: 1
     })
+
     try {
       const artifactStore = new AzureBlobArtifactStore(
         config.azure.storageAccount,
         config.azure.normalizedDocumentContainer
       )
+
       const ocr = new AzureDocumentIntelligenceClient(config.ocr.endpoint)
+
       return await runOcrPageRangeRepairTask(payload, {
         repair: async (documentIds) => await repairOcrDocumentPageRanges(database, { artifactStore, documentIds, ocr })
       })

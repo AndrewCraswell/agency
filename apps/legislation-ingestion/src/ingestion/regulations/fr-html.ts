@@ -27,6 +27,7 @@ export function parseFrHtml(body: string, recordValue: unknown) {
   const text = $("pre").text().replaceAll("\r\n", "\n").trim()
   const headers = [...text.matchAll(/^\[FR Doc No:\s*([^\]]+)\]\s*$/gm)]
   invariant(headers.length === 1 && headers[0]?.[1] === number, "fr_html_document_identity_mismatch")
+
   const dateLabel = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     year: "numeric",
@@ -34,6 +35,7 @@ export function parseFrHtml(body: string, recordValue: unknown) {
     day: "numeric",
     timeZone: "UTC"
   }).format(new Date(`${record.publication_date}T00:00:00Z`))
+
   invariant(
     text.startsWith(`[Federal Register Volume ${record.volume}, Number `) &&
       text.split("\n")[0]?.endsWith(`(${dateLabel})]`),
@@ -44,6 +46,7 @@ export function parseFrHtml(body: string, recordValue: unknown) {
     pages && Number(pages[1]) === record.start_page && Number(pages[2] ?? pages[1]) === record.end_page,
     "fr_html_page_range_mismatch"
   )
+
   const kind = {
     Rule: "Rules and Regulations",
     "Proposed Rule": "Proposed Rules",
@@ -51,6 +54,7 @@ export function parseFrHtml(body: string, recordValue: unknown) {
     "Presidential Document": null,
     "Uncategorized Document": null
   }[record.type]
+
   invariant(
     kind !== null && text.split("\n").some((line) => line.trim() === `[${kind}]`),
     "fr_html_publication_kind_mismatch"
@@ -59,14 +63,17 @@ export function parseFrHtml(body: string, recordValue: unknown) {
   // Compare the subject area only; a reference to the metadata title later in the body is not identity evidence.
   const subjectEnd = text.search(/^\s*(?:AGENCY|ACTION|SUMMARY):/m)
   const subjectArea = text.slice(0, subjectEnd >= 0 ? subjectEnd : 4096)
+
   if (!frSubjectKey(subjectArea).includes(frSubjectKey(record.title))) {
     throw new FrHtmlSubjectMismatch()
   }
+
   const boundaries = auditFrPdfBoundaries(text, number)
   invariant(
     boundaries.expectedFooterFound && boundaries.foreignDocumentNumbers.length === 0,
     "fr_html_publication_boundary_mismatch"
   )
+
   return {
     text,
     textHash: digest(text),
@@ -98,39 +105,48 @@ export async function acquireFrHtmlEvidence(
   client = new RegulatorySourceClient()
 ) {
   const record = frMetadataRecordSchema.parse(input.record)
+
   const manifestId = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .parse(input.metadataManifestId)
+
   invariant(record.pdf_url, "fr_html_pdf_locator_missing")
   const number = normalizeFrDocumentNumber(record.document_number)
   const pdfUrl = frPdfLocation(record.pdf_url, number, record.publication_date)
   const sourceUrl = pdfUrl.replace(`/pdf/${number}.pdf`, `/html/${number}.htm`)
   const key = digest(sourceUrl)
   const receiptPath = join(input.directory, "receipts", `${key}.json`)
+
   for (const folder of ["receipts", "blobs", "temporary"]) {
     await mkdir(join(input.directory, folder), { recursive: true })
   }
+
   async function retain(target: string, bytes: Uint8Array) {
     const temporary = join(input.directory, "temporary", randomUUID())
+
     try {
       await writeFile(temporary, bytes, { flag: "wx", flush: true })
+
       try {
         await link(temporary, target)
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
           throw error
         }
+
         invariant(digest(await readFile(target)) === digest(bytes), "fr_html_immutable_conflict")
       }
     } finally {
       await rm(temporary, { force: true })
     }
   }
+
   let receipt: z.infer<typeof receiptSchema>
   let bytes: Uint8Array
   let reused = false
   let saved: string | null = null
+
   try {
     saved = await readFile(receiptPath, "utf8")
   } catch (error) {
@@ -138,6 +154,7 @@ export async function acquireFrHtmlEvidence(
       throw error
     }
   }
+
   if (saved !== null) {
     receipt = receiptSchema.parse(JSON.parse(saved))
     invariant(receipt.sourceUrl === sourceUrl, "fr_html_receipt_scope_mismatch")
@@ -147,10 +164,12 @@ export async function acquireFrHtmlEvidence(
   } else {
     const response = await client.response("govinfo-fr", sourceUrl, "text/html")
     const contentType = response.headers.get("content-type") ?? ""
+
     if (!/^text\/html(?:;|$)/i.test(contentType)) {
       await response.body?.cancel()
       throw new Error("fr_html_content_type_mismatch")
     }
+
     bytes = await readBounded(response, 8 * 1024 * 1024)
     receipt = receiptSchema.parse({
       sourceUrl,
@@ -162,6 +181,7 @@ export async function acquireFrHtmlEvidence(
     await retain(join(input.directory, "blobs", `${receipt.sha256}.htm`), bytes)
     await retain(receiptPath, Buffer.from(JSON.stringify(receipt)))
   }
+
   return {
     contract: "fr-html-rendition-2026-09-14",
     metadataManifestId: manifestId,
@@ -177,5 +197,6 @@ export async function acquireFrHtml(
   client = new RegulatorySourceClient()
 ) {
   const { bytes, ...evidence } = await acquireFrHtmlEvidence(input, client)
+
   return { ...evidence, parsed: parseFrHtml(new TextDecoder("utf-8", { fatal: true }).decode(bytes), input.record) }
 }

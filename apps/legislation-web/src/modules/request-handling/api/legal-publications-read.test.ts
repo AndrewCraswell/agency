@@ -23,6 +23,7 @@ const first = {
   attribution: "Federal Register",
   updatedAt: "2026-09-17T00:00:00Z"
 }
+
 const second = {
   ...first,
   id: "00000000-0000-4000-8000-000000000004",
@@ -32,7 +33,9 @@ const second = {
   documentNumber: "00-101",
   title: "Second rule"
 }
+
 const pools: pg.Pool[] = []
+
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(pools.splice(0).map((pool) => pool.end()))
@@ -45,8 +48,10 @@ function fixture() {
   const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
   const query = vi.spyOn(client, "query")
   const reader = createLegalPublicationsReader(pool, ["org"])
+
   const invoke = <T>(operation: () => Promise<T>) =>
     runWithRequestContext({ correlationId: "test", identity: { userId: "user", organizationId: "org" } }, operation)
+
   const rows = (values: unknown[]) =>
     query.mockImplementationOnce(async () => ({
       rows: values,
@@ -55,6 +60,7 @@ function fixture() {
       oid: 0,
       fields: []
     }))
+
   const catalog = (items: unknown[], policy = officialFederalRights) => {
     rows([])
     rows([])
@@ -63,6 +69,7 @@ function fixture() {
     rows(items)
     rows([])
   }
+
   return { reader, invoke, catalog, connect, query }
 }
 
@@ -75,9 +82,11 @@ it("requires approved identity before publication access", async () => {
 it("returns exact source agencies and stable keyset continuation", async () => {
   const f = fixture()
   f.catalog([first, second])
+
   const page = await f.invoke(() =>
     f.reader.listPublications({ sourceId: "federal-register", sourceAgencyId: "fr-agency-406", limit: 1 })
   )
+
   expect(page.items[0]).toMatchObject({
     id: first.id,
     agencies: [{ sourceAgencyId: "fr-agency-406", organizationId: null }]
@@ -86,6 +95,7 @@ it("returns exact source agencies and stable keyset continuation", async () => {
   const sql = f.query.mock.calls.find((call) => typeof call[0] === "string" && call[0].includes("CROSS JOIN LATERAL"))
   expect(sql?.[1]?.[5]).toBe("fr-agency-406")
   f.catalog([second])
+
   const resumed = await f.invoke(() =>
     f.reader.listPublications({
       sourceId: "federal-register",
@@ -94,6 +104,7 @@ it("returns exact source agencies and stable keyset continuation", async () => {
       cursor: page.nextCursor
     })
   )
+
   expect(resumed.items[0]?.id).toBe(second.id)
 })
 

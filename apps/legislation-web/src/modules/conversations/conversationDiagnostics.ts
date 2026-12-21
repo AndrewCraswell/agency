@@ -16,6 +16,7 @@ type Attempt = {
 
 export function createConversationDiagnostics(now = () => performance.now()) {
   let current: Attempt | undefined
+
   function record(message: TelemetryEventName, data: Readonly<Record<string, unknown>> = {}) {
     if (current) {
       diagnosticBreadcrumb(message, {
@@ -27,21 +28,26 @@ export function createConversationDiagnostics(now = () => performance.now()) {
       })
     }
   }
+
   function finish(outcome: ResponseOutcome["status"], operationId = current?.id) {
     if (!current || current.finished || current.id !== operationId) {
       return
     }
+
     current.finished = true
     const data = { outcome, durationMs: Math.max(0, now() - current.started) }
     current.span.setAttributes({ ...current.correlation, ...data })
+
     if (outcome === "completed" || outcome === "clarification") {
       current.span.setStatus({ code: 1 })
     } else if (outcome === "failed") {
       current.span.setStatus({ code: 2 })
     }
+
     record("conversation.milestone", { milestone: "terminal_received", ...data })
     current.span.end()
   }
+
   return {
     begin(isRetry: boolean) {
       const previousId = current?.id
@@ -57,7 +63,7 @@ export function createConversationDiagnostics(now = () => performance.now()) {
             browser_request_id: id,
             operation_id: id,
             origin: "browser",
-            ...(isRetry && previousId ? { retry_of_operation_id: previousId } : {})
+            ...(isRetry && previousId && { retry_of_operation_id: previousId })
           }
         }),
         started: now(),
@@ -69,27 +75,33 @@ export function createConversationDiagnostics(now = () => performance.now()) {
         isRetry ? "conversation.retry_requested" : "conversation.submitted",
         isRetry && previousId ? { retry_of_operation_id: previousId } : {}
       )
+
       return { id, span: current.span }
     },
     response(response: Response, operationId: string) {
       if (!current || current.id !== operationId) {
         return
       }
+
       const parsed = z.uuid().safeParse(response.headers.get("x-rostra-request-id"))
+
       if (parsed.success) {
         current.correlation = { ...current.correlation, request_id: parsed.data }
       }
+
       record("conversation.milestone", {
         milestone: "acknowledgement_received",
         durationMs: Math.max(0, now() - current.started),
         "http.response.status_code": response.status
       })
+
       if (!response.ok) {
         finish("failed")
       }
     },
     link(metadata: unknown) {
       const parsed = z.object({ correlation: telemetryCorrelationSchema }).safeParse(metadata)
+
       if (current && parsed.success && parsed.data.correlation.browser_request_id === current.id) {
         current.correlation = { ...parsed.data.correlation, browser_request_id: current.id }
       }

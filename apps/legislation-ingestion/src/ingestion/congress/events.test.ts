@@ -80,6 +80,7 @@ describe("Congress event normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/hearing/119/house/58978"
     })
+
     if (snapshot === undefined) {
       throw new Error("Expected a hearing publication snapshot")
     }
@@ -115,6 +116,7 @@ describe("Congress event normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/committee-meeting/119/house/ambiguous-location"
     })
+
     const virtualLocation = normalizeMeeting({
       meeting: {
         chamber: "House",
@@ -129,6 +131,7 @@ describe("Congress event normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/committee-meeting/119/house/virtual-location"
     })
+
     const missingTypeAndStatus = normalizeMeeting({
       meeting: {
         chamber: "House",
@@ -141,6 +144,7 @@ describe("Congress event normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/committee-meeting/119/house/missing-type-and-status"
     })
+
     const missingCommitteeCollection = normalizeMeeting({
       meeting: {
         chamber: "House",
@@ -154,6 +158,7 @@ describe("Congress event normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/committee-meeting/119/house/missing-committees"
     })
+
     const missingRetrieval = normalizeCongressCommitteeMeeting(
       {
         meeting: {

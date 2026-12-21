@@ -18,10 +18,12 @@ export const legalTextRequestSchema = z
     if ((value.editionId === undefined) === (value.sourceObservationId === undefined)) {
       ctx.addIssue({ code: "custom", message: "Select exactly one editionId or sourceObservationId" })
     }
+
     if (value.anchor !== undefined && value.cursor !== undefined) {
       ctx.addIssue({ code: "custom", message: "Choose anchor or cursor" })
     }
   })
+
 export type LegalTextRequest = z.input<typeof legalTextRequestSchema>
 
 export const legalSelectedTextContextSchema = z.discriminatedUnion("kind", [
@@ -45,6 +47,7 @@ export const legalTextResponseSchema = resourceSchema
   })
   .superRefine(({ data }, ctx) => {
     const end = data.startBlock + data.blocks.length
+
     if (
       data.versionId !== data.selectedContext.versionId ||
       end > data.totalBlocks ||
@@ -66,6 +69,7 @@ export function validateLegalTextResponse(value: unknown, versionId: string, req
   const input = legalTextRequestSchema.parse(request)
   const data = result.data
   const context = data.selectedContext
+
   if (
     data.versionId !== versionId ||
     data.blocks.length > input.limit ||
@@ -77,5 +81,6 @@ export function validateLegalTextResponse(value: unknown, versionId: string, req
   ) {
     throw new Error("legal_text_response_selection_mismatch")
   }
+
   return result
 }

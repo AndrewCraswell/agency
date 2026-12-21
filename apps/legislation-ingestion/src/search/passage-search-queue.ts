@@ -15,16 +15,19 @@ export async function countReadyPassageChanges(source: ReplicationConnection) {
     select id from legislation.passage_search_changes where retry_at<=statement_timestamp() limit 500
   ) pending`
   )
+
   return z.object({ count: z.number().int().nonnegative() }).parse(response.rows[0]).count
 }
 
 async function queueQuery(source: ReplicationConnection, text: string, values?: unknown[]) {
   await source.query("begin")
+
   try {
     await source.query("set local statement_timeout='15s'")
     await source.query("set local lock_timeout='1s'")
     const result = await source.query(text, values)
     await source.query("commit")
+
     return result
   } catch (error) {
     await source.query("rollback")
@@ -42,21 +45,26 @@ export async function drainPassageChanges(
   options: { budgetMs?: number; now?: () => number; readers?: readonly ReplicationConnection[] } = {}
 ) {
   const budgetMs = options.budgetMs ?? 240_000
+
   if (!Number.isSafeInteger(budgetMs) || budgetMs < 1000 || budgetMs > 300_000) {
     throw new Error("Invalid passage drain budget")
   }
+
   const now = options.now ?? Date.now
   const deadline = now() + budgetMs
+
   const result = await queueQuery(
     source,
     `select id::text,entity_kind,entity_id,after_document_id
     from legislation.passage_search_changes where retry_at<=statement_timestamp() order by id limit 100`
   )
+
   const events = z.array(eventSchema).parse(result.rows)
   let sections = 0
   let copiedDocuments = 0
   let deferred = 0
   const documents = new Map<string, string[]>()
+
   const defer = async (ids: string[]) => {
     await queueQuery(
       source,
@@ -67,16 +75,19 @@ export async function drainPassageChanges(
     )
     deferred += ids.length
   }
+
   for (const event of events) {
     if (deadline - now() < 1000) {
       break
     }
+
     if (event.entity_kind === "document") {
       const ids = documents.get(event.entity_id) ?? []
       ids.push(event.id)
       documents.set(event.entity_id, ids)
       continue
     }
+
     // Lock/re-read the event inside the single expansion statement. A racing
     // worker cannot overwrite a newer cursor or resurrect an acknowledged event.
     try {
@@ -102,11 +113,14 @@ export async function drainPassageChanges(
       await defer([event.id])
     }
   }
+
   const copy = async (entries: [string, string[]][]): Promise<void> => {
     if (entries.length === 0 || deadline - now() < 1000) {
       return
     }
+
     let copied: { sections: number }
+
     try {
       copied = await replicatePassageDocuments(
         source,
@@ -129,8 +143,10 @@ export async function drainPassageChanges(
           await copy([entry])
         }
       }
+
       return
     }
+
     sections += copied.sections
     copiedDocuments += entries.length
     // Exact observed IDs, not <= max(id): a lower sequence may commit later.
@@ -138,7 +154,9 @@ export async function drainPassageChanges(
       entries.flatMap(([, ids]) => ids)
     ])
   }
+
   await copy([...documents])
+
   return { events: events.length, documents: copiedDocuments, sections, deferred }
 }
 
@@ -148,6 +166,7 @@ export async function enqueuePassageBackfill(source: ReplicationConnection) {
     source,
     `insert into legislation.passage_search_backfill(name) values('documents') on conflict do nothing`
   )
+
   const result = await queueQuery(
     source,
     `with checkpoint as materialized (
@@ -165,6 +184,8 @@ export async function enqueuePassageBackfill(source: ReplicationConnection) {
   where name='documents' and exists(select 1 from checkpoint)
   returning (select count(*)::integer from page) enqueued`
   )
+
   const rows = z.array(z.object({ enqueued: z.number().int().nonnegative() })).parse(result.rows)
+
   return rows[0]?.enqueued ?? 0
 }

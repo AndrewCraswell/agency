@@ -12,6 +12,7 @@ import { withLease } from "./storage.js"
 
 const contract = "fr-source-inventory-2026-09-15"
 const reviewedIssueHash = "5c8fa553adc3c2c5b041ac8b1b1cc6cac1edd4945111037bd4f4fbf574566201"
+
 const reviewedCitations = new Map([
   [
     "fr:2000-01-18:65:2537:rule",
@@ -37,11 +38,13 @@ export function buildFrSourceInventory(input: {
   const unit = acquisitionUnitSchema.parse(input.unit)
   const summary = regulatoryParseSummarySchema.parse(input.summary)
   const records = z.array(regulatoryRecordSchema).min(1).max(1000).parse(input.records)
+
   const metadata = z
     .array(frMetadataRecordSchema)
     .max(50000)
     .parse(input.metadata)
     .filter((row) => row.publication_date === unit.issueDate && isSupportedFrMetadataType(row.type))
+
   invariant(
     unit.sourceId === "govinfo-fr" && unit.issueDate !== null && summary.warnings.length === 0,
     "fr_source_inventory_scope_required"
@@ -55,6 +58,7 @@ export function buildFrSourceInventory(input: {
           (summary.sourceTagCounts.NOTICE ?? 0),
     "fr_source_inventory_incomplete"
   )
+
   const rows = records.map((record) => {
     invariant(
       record.recordType === "publication" &&
@@ -65,12 +69,15 @@ export function buildFrSourceInventory(input: {
       "fr_source_inventory_provenance_mismatch"
     )
     const footers = record.blocks.filter((block) => block.tag === "FRDOC")
+
     const number = /^\s*\[?FR Doc\.\s+([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)\s+Filed(?=\s|[0-9])/i.exec(
       footers[0]?.text ?? ""
     )?.[1]
+
     invariant(footers.length === 1 && number, "fr_source_number_missing")
     const publisherNumber = normalizeFrDocumentNumber(number)
     const citation = record.identityBasis === "citation" ? reviewedCitations.get(record.nativeId) : undefined
+
     if (record.identityBasis === "citation") {
       invariant(
         citation &&
@@ -88,6 +95,7 @@ export function buildFrSourceInventory(input: {
         "fr_source_identity_mismatch"
       )
     }
+
     return {
       recordKey: record.recordKey,
       recordHash: digest(JSON.stringify(record)),
@@ -102,18 +110,22 @@ export function buildFrSourceInventory(input: {
       kind: record.publicationKind
     }
   })
+
   invariant(
     new Set(rows.map((row) => row.recordKey)).size === rows.length &&
       new Set(rows.map((row) => row.sourceObservationKey)).size === rows.length &&
       new Set(rows.map((row) => `${row.identityNamespace}:${row.nativeIdentity}`)).size === rows.length,
     "fr_source_inventory_duplicate"
   )
+
   const observations = rows.map((row) => {
     const candidates = metadata.filter(
       (candidate) => normalizeFrDocumentNumber(candidate.document_number) === row.publisherNumber
     )
+
     const aliases = rows.filter((candidate) => candidate.publisherNumber === row.publisherNumber)
     const candidate = candidates[0]
+
     const expectedKind = candidate
       ? {
           Rule: "final_rule",
@@ -123,7 +135,9 @@ export function buildFrSourceInventory(input: {
           "Uncategorized Document": null
         }[candidate.type]
       : null
+
     let metadataStatus = "candidate"
+
     if (candidates.length === 0) {
       metadataStatus = "missing"
     } else if (candidates.length > 1) {
@@ -136,9 +150,12 @@ export function buildFrSourceInventory(input: {
     ) {
       metadataStatus = "conflict"
     }
+
     return { ...row, metadataStatus, metadataCandidates: candidates }
   })
+
   const numbers = new Set(rows.map((row) => row.publisherNumber))
+
   return {
     contract,
     sourceRecords: rows.length,
@@ -163,13 +180,16 @@ export async function resolveFrSourceNumber(pool: pg.Pool, date: string, number:
     WHERE s.publication_date=$1 AND s.publisher_number=$2 ORDER BY d.id LIMIT 101`,
     [z.iso.date().parse(date), normalizeFrDocumentNumber(number)]
   )
+
   invariant(rows.rows.length <= 100, "fr_source_alias_requires_pagination")
   let status = "missing"
+
   if (rows.rows.length > 1) {
     status = "ambiguous"
   } else if (rows.rows.length === 1) {
     status = "unique"
   }
+
   return {
     status,
     documents: rows.rows,
@@ -180,42 +200,53 @@ export async function resolveFrSourceNumber(pool: pg.Pool, date: string, number:
 /** Fenced registration of identities and source observations only. Existing publication gates remain mandatory. */
 export async function registerFrSourceInventory(pool: pg.Pool, lease: RegulatoryLease, metadataInput: unknown) {
   const metadata = await replayFrMetadata(metadataInput)
+
   return withLease(pool, lease, async (client, generation) => {
     invariant(["blocked", "validated", "published"].includes(generation.state), "fr_source_inventory_requires_staging")
+
     const count = (
       await client.query<{ count: number; bytes: number }>(
         "SELECT count(*)::int AS count,coalesce(sum(payload_bytes),0)::float8 AS bytes FROM legislation.legal_import_records WHERE generation_id=$1",
         [lease.generationId]
       )
     ).rows[0]
+
     invariant(
       count && count.count <= 1000 && count.bytes <= 64 * 1024 * 1024,
       "fr_source_inventory_requires_partitioning"
     )
+
     const staged = await client.query<{ payload: unknown; record_hash: string }>(
       "SELECT payload,record_hash FROM legislation.legal_import_records WHERE generation_id=$1 ORDER BY ordinal",
       [lease.generationId]
     )
+
     const records = staged.rows.map((row) => {
       const record = regulatoryRecordSchema.parse(row.payload)
       invariant(digest(JSON.stringify(record)) === row.record_hash, "fr_source_inventory_staging_changed")
+
       return record
     })
+
     const report = buildFrSourceInventory({
       unit: generation.unit,
       summary: generation.summary,
       records,
       metadata: metadata.records
     })
+
     const snapshotHash = digest(JSON.stringify([contract, metadata.id, report]))
+
     const existing = (
       await client.query<{ snapshot_hash: string }>(
         "SELECT snapshot_hash FROM legislation.regulatory_source_inventories WHERE generation_id=$1",
         [lease.generationId]
       )
     ).rows[0]
+
     if (existing) {
       invariant(existing.snapshot_hash === snapshotHash, "fr_source_inventory_snapshot_conflict")
+
       const stored = await client.query<{
         record_key: string
         source_observation_key: string
@@ -232,10 +263,12 @@ export async function registerFrSourceInventory(pool: pg.Pool, lease: Regulatory
         WHERE s.generation_id=$1`,
         [lease.generationId]
       )
+
       invariant(
         stored.rows.length === report.sourceRecords &&
           stored.rows.every((row) => {
             const expected = report.observations.find((item) => item.recordKey === row.record_key)
+
             return (
               expected &&
               isDeepStrictEqual(row.evidence, expected) &&
@@ -250,12 +283,15 @@ export async function registerFrSourceInventory(pool: pg.Pool, lease: Regulatory
           }),
         "fr_source_inventory_retention_incomplete"
       )
+
       return { generationId: lease.generationId, ...report, reused: true }
     }
+
     await client.query(
       "INSERT INTO legislation.regulatory_source_inventories(generation_id,metadata_manifest_id,metadata_manifest,snapshot_hash,coverage) VALUES($1,$2,$3,$4,$5)",
       [lease.generationId, metadata.id, metadata, snapshotHash, report]
     )
+
     for (const row of report.observations) {
       const document = (
         await client.query<{ id: string }>(
@@ -265,6 +301,7 @@ export async function registerFrSourceInventory(pool: pg.Pool, lease: Regulatory
           [row.identityNamespace, row.nativeIdentity]
         )
       ).rows[0]
+
       invariant(document, "fr_source_document_missing")
       await client.query(
         `INSERT INTO legislation.regulatory_source_documents
@@ -283,6 +320,7 @@ export async function registerFrSourceInventory(pool: pg.Pool, lease: Regulatory
         ]
       )
     }
+
     return { generationId: lease.generationId, ...report, reused: false }
   })
 }

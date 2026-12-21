@@ -113,6 +113,7 @@ export function buildMeetingListQuery(database: LegislationDatabase, input: Meet
   const cursor = decodeCursor(input.cursor, scope)
   const sortColumn = scope.sort === "updated-desc" ? legislativeEvents.updatedAt : legislativeEvents.startAt
   const sourceSequence = sourceSequenceSort()
+
   return database
     .select({
       allDay: legislativeEvents.allDay,
@@ -151,17 +152,21 @@ export async function listMeetings(database: LegislationDatabase, input: Meeting
   const scope = cursorScope(input)
   const rows = await buildMeetingListQuery(database, input)
   const visible = rows.slice(0, limit)
+
   const relations = await relationIds(
     database,
     visible.map((row) => row.id)
   )
+
   const items = visible.map((row) => ({
     ...row,
     calendarId: relations.calendars.get(row.id) ?? null,
     organizationIds: relations.organizations.get(row.id) ?? [],
     sessionIds: relations.sessions.get(row.id) ?? []
   }))
+
   const last = visible.at(-1)
+
   return {
     items,
     nextCursor: rows.length > limit && last !== undefined ? encodeCursor(last, scope) : undefined,
@@ -177,15 +182,20 @@ export async function listMeetings(database: LegislationDatabase, input: Meeting
  */
 export async function getMeetingRead(database: LegislationDatabase, meetingId: string): Promise<MeetingRead> {
   const id = optionalId(meetingId, "meetingId")
+
   if (id === null) {
     throw new LegislationError("invalid_request", "meetingId must be between 1 and 256 characters")
   }
+
   const rows = await buildMeetingListQuery(database, { limit: 1, meetingId: id })
   const row = rows[0]
+
   if (row === undefined) {
     throw new LegislationError("not_found", `Meeting ${id} was not found`)
   }
+
   const relations = await relationIds(database, [row.id])
+
   return {
     ...row,
     calendarId: relations.calendars.get(row.id) ?? null,
@@ -200,9 +210,11 @@ export async function listMeetingOrganizations(
   meetingId: string
 ): Promise<MeetingOrganizationRead[]> {
   const id = optionalId(meetingId, "meetingId")
+
   if (id === null) {
     throw new LegislationError("invalid_request", "meetingId must be between 1 and 256 characters")
   }
+
   const rows = await database
     .select()
     .from(eventOrganizations)
@@ -210,9 +222,11 @@ export async function listMeetingOrganizations(
     .where(eq(eventOrganizations.eventId, id))
     .orderBy(asc(organizations.name), asc(organizations.id))
     .limit(51)
+
   if (rows.length > 50) {
     throw new LegislationError("unprocessable", "meeting organization set exceeds the public maximum of 50")
   }
+
   return rows.map((row) => row.organizations)
 }
 
@@ -246,9 +260,11 @@ function lowerDateBound(value: string, dateTimezone: string | null): SQL {
   if (!isIsoDate(value)) {
     return gte(legislativeEvents.startAt, new Date(value))
   }
+
   if (dateTimezone === null) {
     return gte(legislativeEvents.publisherLocalDate, value)
   }
+
   return sql`${legislativeEvents.startAt} >= ${localDateAtTimezone(value, dateTimezone)}`
 }
 
@@ -256,6 +272,7 @@ function meetingJurisdictionPredicate(scope: MeetingCursorScope): SQL | undefine
   if (scope.jurisdictionIds !== undefined) {
     return inArray(legislativeEvents.jurisdictionId, scope.jurisdictionIds)
   }
+
   return scope.jurisdictionId === null ? undefined : eq(legislativeEvents.jurisdictionId, scope.jurisdictionId)
 }
 
@@ -263,6 +280,7 @@ function meetingClassificationPredicate(scope: MeetingCursorScope): SQL | undefi
   if (scope.classifications !== undefined) {
     return inArray(legislativeEvents.classification, scope.classifications)
   }
+
   return scope.classification === null ? undefined : sql`${legislativeEvents.classification} = ${scope.classification}`
 }
 
@@ -270,6 +288,7 @@ function meetingStatusPredicate(scope: MeetingCursorScope): SQL | undefined {
   if (scope.statuses !== undefined) {
     return inArray(legislativeEvents.status, scope.statuses)
   }
+
   return scope.status === null ? undefined : sql`${legislativeEvents.status} = ${scope.status}`
 }
 
@@ -277,6 +296,7 @@ function meetingOrganizationPredicate(scope: MeetingCursorScope): SQL | undefine
   if (scope.organizationIds !== undefined) {
     return sql`exists (select 1 from ${eventOrganizations} where ${eventOrganizations.eventId} = ${legislativeEvents.id} and ${inArray(eventOrganizations.organizationId, scope.organizationIds)})`
   }
+
   return scope.organizationId === null
     ? undefined
     : sql`exists (select 1 from ${eventOrganizations} where ${eventOrganizations.eventId} = ${legislativeEvents.id} and ${eventOrganizations.organizationId} = ${scope.organizationId})`
@@ -286,6 +306,7 @@ function meetingSessionPredicate(scope: MeetingCursorScope): SQL | undefined {
   if (scope.sessionIds !== undefined) {
     return sql`exists (select 1 from ${eventSessions} where ${eventSessions.eventId} = ${legislativeEvents.id} and ${inArray(eventSessions.sessionId, scope.sessionIds)})`
   }
+
   return scope.sessionId === null
     ? undefined
     : sql`exists (select 1 from ${eventSessions} where ${eventSessions.eventId} = ${legislativeEvents.id} and ${eventSessions.sessionId} = ${scope.sessionId})`
@@ -295,9 +316,11 @@ function upperDateBound(value: string, dateTimezone: string | null): SQL {
   if (!isIsoDate(value)) {
     return lte(legislativeEvents.startAt, new Date(value))
   }
+
   if (dateTimezone === null) {
     return lte(legislativeEvents.publisherLocalDate, value)
   }
+
   return sql`${legislativeEvents.startAt} < ${localDateAtTimezone(nextIsoDate(value), dateTimezone)}`
 }
 
@@ -308,6 +331,7 @@ function localDateAtTimezone(value: string, dateTimezone: string): SQL {
 function nextIsoDate(value: string): string {
   const date = new Date(`${value}T00:00:00.000Z`)
   date.setUTCDate(date.getUTCDate() + 1)
+
   return date.toISOString().slice(0, 10)
 }
 
@@ -320,7 +344,9 @@ function cursorPredicate(
   if (cursor === undefined) {
     return undefined
   }
+
   const value = new Date(cursor.sortValue)
+
   if (scope.sort === "starts-asc") {
     return or(
       gt(sortColumn, value),
@@ -328,6 +354,7 @@ function cursorPredicate(
       and(eq(sortColumn, value), eq(sourceSequence, cursor.sourceSequence), gt(legislativeEvents.id, cursor.id))
     )
   }
+
   if (scope.sort === "starts-desc") {
     return or(
       lt(sortColumn, value),
@@ -335,6 +362,7 @@ function cursorPredicate(
       and(eq(sortColumn, value), eq(sourceSequence, cursor.sourceSequence), gt(legislativeEvents.id, cursor.id))
     )
   }
+
   return or(lt(sortColumn, value), and(eq(sortColumn, value), gt(legislativeEvents.id, cursor.id)))
 }
 
@@ -346,9 +374,11 @@ async function relationIds(database: LegislationDatabase, eventIds: readonly str
   const calendars = new Map<string, string | null>(eventIds.map((id) => [id, null]))
   const sessions = new Map<string, string[]>(eventIds.map((id) => [id, []]))
   const organizations = new Map<string, string[]>(eventIds.map((id) => [id, []]))
+
   if (eventIds.length === 0) {
     return { calendars, organizations, sessions }
   }
+
   const [calendarRows, sessionRows, organizationRows] = await Promise.all([
     database
       .select({ calendarId: calendarEvents.calendarId, eventId: calendarEvents.eventId })
@@ -366,13 +396,17 @@ async function relationIds(database: LegislationDatabase, eventIds: readonly str
       .where(inArray(eventOrganizations.eventId, eventIds))
       .orderBy(asc(eventOrganizations.organizationId))
   ])
+
   applyCalendarRelations(calendars, calendarRows)
+
   for (const row of sessionRows) {
     sessions.get(row.eventId)?.push(row.sessionId)
   }
+
   for (const row of organizationRows) {
     organizations.get(row.eventId)?.push(row.organizationId)
   }
+
   return { calendars, organizations, sessions }
 }
 
@@ -387,12 +421,15 @@ export function applyCalendarRelations(
 ): void {
   for (const row of rows) {
     const current = calendars.get(row.eventId)
+
     if (current === undefined) {
       continue
     }
+
     if (current !== null && current !== row.calendarId) {
       throw new LegislationError("unprocessable", `Meeting ${row.eventId} has multiple calendar relations`)
     }
+
     calendars.set(row.eventId, row.calendarId)
   }
 }
@@ -400,9 +437,11 @@ export function applyCalendarRelations(
 function cursorScope(input: MeetingListInput): MeetingCursorScope {
   const from = input.from === undefined ? null : dateOrTimestamp(input.from, "from")
   const to = input.to === undefined ? null : dateOrTimestamp(input.to, "to")
+
   if (from !== null && to !== null && comparableDateValue(from) > comparableDateValue(to)) {
     throw new LegislationError("invalid_request", "from must not be after to")
   }
+
   return {
     billId: optionalId(input.billId, "billId"),
     calendarId: optionalId(input.calendarId, "calendarId"),
@@ -421,22 +460,23 @@ function cursorScope(input: MeetingListInput): MeetingCursorScope {
     sort: input.sort ?? "starts-asc",
     status: input.status ?? null,
     to,
-    ...(input.classifications === undefined
-      ? {}
-      : { classifications: enumValues(input.classifications, "classifications") }),
-    ...(input.jurisdictionIds === undefined
-      ? {}
-      : { jurisdictionIds: textValues(input.jurisdictionIds, "jurisdictionIds") }),
-    ...(input.organizationIds === undefined
-      ? {}
-      : { organizationIds: textValues(input.organizationIds, "organizationIds") }),
-    ...(input.sessionIds === undefined ? {} : { sessionIds: textValues(input.sessionIds, "sessionIds") }),
-    ...(input.statuses === undefined ? {} : { statuses: enumValues(input.statuses, "statuses") })
+    ...(input.classifications !== undefined && {
+      classifications: enumValues(input.classifications, "classifications")
+    }),
+    ...(input.jurisdictionIds !== undefined && {
+      jurisdictionIds: textValues(input.jurisdictionIds, "jurisdictionIds")
+    }),
+    ...(input.organizationIds !== undefined && {
+      organizationIds: textValues(input.organizationIds, "organizationIds")
+    }),
+    ...(input.sessionIds !== undefined && { sessionIds: textValues(input.sessionIds, "sessionIds") }),
+    ...(input.statuses !== undefined && { statuses: enumValues(input.statuses, "statuses") })
   }
 }
 
 function encodeCursor(row: MeetingPersistenceRead, scope: MeetingCursorScope): string {
   const value = scope.sort === "updated-desc" ? row.updatedAt : row.startAt
+
   return Buffer.from(
     JSON.stringify({
       id: row.id,
@@ -452,19 +492,24 @@ function decodeCursor(value: string | undefined, scope: MeetingCursorScope): Mee
   if (value === undefined) {
     return undefined
   }
+
   if (value.length > 4096) {
     throw invalidCursor()
   }
+
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"))
+
     if (!isCursor(parsed) || JSON.stringify(parsed.scope) !== JSON.stringify(scope)) {
       throw invalidCursor()
     }
+
     return parsed
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
     }
+
     throw invalidCursor()
   }
 }
@@ -486,20 +531,25 @@ function isCursor(value: unknown): value is MeetingCursor {
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function textValues(values: readonly string[], name: string): readonly string[] {
   const normalized = values.map((value) => value.trim())
+
   if (normalized.length === 0 || normalized.length > 25 || normalized.some((value) => value.length === 0)) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 non-empty values`)
   }
+
   if (new Set(normalized).size !== normalized.length) {
     throw new LegislationError("invalid_request", `${name} must contain unique values`)
   }
+
   return normalized
 }
 
@@ -507,6 +557,7 @@ function enumValues<T extends string>(values: readonly T[], name: string): reado
   if (values.length === 0 || values.length > 25 || new Set(values).size !== values.length) {
     throw new LegislationError("invalid_request", `${name} must contain between 1 and 25 values`)
   }
+
   return [...values]
 }
 
@@ -514,10 +565,13 @@ function optionalId(value: string | undefined, name: string): string | null {
   if (value === undefined) {
     return null
   }
+
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and 256 characters`)
   }
+
   return normalized
 }
 
@@ -525,10 +579,13 @@ function optionalText(value: string | undefined, name: string, maximum: number):
   if (value === undefined) {
     return null
   }
+
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > maximum) {
     throw new LegislationError("invalid_request", `${name} must be between 1 and ${maximum} characters`)
   }
+
   return normalized
 }
 
@@ -536,6 +593,7 @@ function dateOrTimestamp(value: string, name: string): string {
   if (isIsoDate(value) || isRfc3339Timestamp(value)) {
     return value
   }
+
   throw new LegislationError("invalid_request", `${name} must be an ISO date or RFC 3339 timestamp`)
 }
 

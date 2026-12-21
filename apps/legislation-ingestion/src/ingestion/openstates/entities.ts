@@ -26,11 +26,14 @@ const optionalString = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.string().trim().min(1).optional()
 )
+
 const optionalHttpsUrl = z.preprocess(
   (value) => (value === null || (typeof value === "string" && value.trim().length === 0) ? undefined : value),
   z.url({ protocol: /^https$/ }).optional()
 )
+
 const sourceSchema = z.object({ url: z.string().trim().min(1) }).passthrough()
+
 const externalIdentifierSchema = z
   .object({
     identifier: optionalString,
@@ -38,8 +41,10 @@ const externalIdentifierSchema = z
     value: optionalString
   })
   .passthrough()
+
 const personLinkSchema = z.object({ note: optionalString, url: z.string().trim().min(1) }).passthrough()
 const publicLinkSchema = z.object({ note: optionalString, url: optionalHttpsUrl }).passthrough()
+
 const currentRoleSchema = z
   .object({
     district: optionalString,
@@ -48,6 +53,7 @@ const currentRoleSchema = z
     title: optionalString
   })
   .passthrough()
+
 const embeddedPersonSchema = z
   .object({
     current_role: currentRoleSchema.optional(),
@@ -56,6 +62,7 @@ const embeddedPersonSchema = z
     party: optionalString
   })
   .passthrough()
+
 const personSchema = embeddedPersonSchema.extend({
   family_name: optionalString,
   given_name: optionalString,
@@ -68,6 +75,7 @@ const personSchema = embeddedPersonSchema.extend({
   sources: z.array(sourceSchema).default([]),
   updated_at: optionalString
 })
+
 const membershipSchema = z
   .object({
     person: embeddedPersonSchema,
@@ -75,9 +83,11 @@ const membershipSchema = z
     role: optionalString
   })
   .passthrough()
+
 const publicContactSchema = z
   .object({ address: optionalString, email: optionalString, phone: optionalString })
   .passthrough()
+
 const committeeSchema = z
   .object({
     classification: z.string().trim().min(1),
@@ -96,12 +106,19 @@ const committeeSchema = z
   .passthrough()
 
 type PersonInsert = typeof people.$inferInsert
+
 type PersonAliasInsert = typeof personAliases.$inferInsert
+
 type PersonDetailInsert = typeof personDetails.$inferInsert
+
 type PersonExternalIdentifierInsert = typeof personExternalIdentifiers.$inferInsert
+
 type PersonJurisdictionInsert = typeof personJurisdictions.$inferInsert
+
 type OrganizationInsert = typeof organizations.$inferInsert
+
 type TermInsert = typeof legislativeTerms.$inferInsert
+
 type MembershipInsert = typeof organizationMemberships.$inferInsert
 
 export interface OpenStatesEntityContext {
@@ -144,6 +161,7 @@ function sourceUrl(sources: Array<{ url: string }>, fallback?: string): string |
 
 function canonicalChamber(value: string): z.output<typeof canonicalChamberSchema> | null {
   const parsed = canonicalChamberSchema.safeParse(value.trim().toLowerCase())
+
   return parsed.success ? parsed.data : null
 }
 
@@ -151,6 +169,7 @@ function canonicalOrganizationClassification(
   value: string
 ): z.output<typeof canonicalOrganizationClassificationSchema> | null {
   const parsed = canonicalOrganizationClassificationSchema.safeParse(value.trim().toLowerCase())
+
   return parsed.success ? parsed.data : null
 }
 
@@ -207,6 +226,7 @@ function normalizePerson(
   const detailSourceUrl = sourceUrl(details?.sources ?? [], details?.openstates_url)
   const detailProvenanceComplete = detailSourceUrl !== undefined && detailSourceUrl.startsWith("https://")
   const officialUrl = details === undefined ? undefined : declaredOfficialUrl(details.links)
+
   return {
     aliases:
       details === undefined
@@ -247,9 +267,11 @@ function normalizePerson(
         : details.identifiers.flatMap((identifier) => {
             const scheme = identifier.scheme
             const value = identifier.identifier ?? identifier.value
+
             if (scheme === undefined || value === undefined) {
               return []
             }
+
             return [
               {
                 personId: canonicalPersonId,
@@ -339,8 +361,10 @@ export function normalizeOpenStatesPeople(
 > {
   const normalized = inputs.map((input) => {
     const parsed = personSchema.parse(input)
+
     return normalizePerson(parsed, context, parsed)
   })
+
   return {
     personAliasPersonIds: normalized.map((value) => value.person.id),
     personAliases: normalized.flatMap((value) => value.aliases),
@@ -357,6 +381,7 @@ function httpsUrl(value: string | undefined): string | undefined {
   if (value === undefined) {
     return undefined
   }
+
   try {
     return new URL(value).protocol === "https:" ? value : undefined
   } catch {
@@ -370,11 +395,14 @@ function declaredOfficialUrl(links: readonly { note?: string; url: string }[]): 
     if (!/\b(official|website|web\s*site|home\s*page)\b/i.test(link.note ?? "")) {
       continue
     }
+
     const value = httpsUrl(link.url)
+
     if (value !== undefined) {
       return value
     }
   }
+
   return undefined
 }
 
@@ -389,26 +417,33 @@ export function normalizeOpenStatesCommittees(
   const termsById = new Map<string, TermInsert>()
   const memberships: MembershipInsert[] = []
   const canonicalJurisdictionId = jurisdictionId(context.jurisdictionCode)
+
   const committees = inputs.map((input) => ({
     detailFactsComplete: profileFactsWereSupplied(input),
     membershipRelationsComplete: membershipFactsWereSupplied(input),
     record: committeeSchema.parse(input)
   }))
+
   const canonicalOrganizationIds = new Map(
     committees.map(({ record }) => [record.id, organizationId("openstates", record.id)])
   )
+
   const normalizedOrganizations = committees.map(
     ({ detailFactsComplete, membershipRelationsComplete, record: committee }) => {
       const canonicalOrganizationId = organizationId("openstates", committee.id)
       const canonicalSourceUrl = sourceUrl(committee.sources)
+
       for (const membership of committee.memberships ?? []) {
         const normalizedPerson = normalizePerson(membership.person, context)
         peopleById.set(normalizedPerson.person.id, normalizedPerson.person)
+
         if (normalizedPerson.term !== undefined) {
           termsById.set(normalizedPerson.term.id, normalizedPerson.term)
         }
+
         const sourceIdentity =
           membership.role === undefined ? membership.person.id : `${membership.person.id}:${membership.role}`
+
         memberships.push({
           detectedStartDate: context.retrievedAt.toISOString().slice(0, 10),
           id: organizationMembershipId(canonicalOrganizationId, normalizedPerson.person.id, sourceIdentity),
@@ -425,6 +460,7 @@ export function normalizeOpenStatesCommittees(
           lastObservedDate: context.retrievedAt.toISOString().slice(0, 10)
         })
       }
+
       return {
         chamber: null,
         classification: canonicalOrganizationClassification(committee.classification),
@@ -443,9 +479,9 @@ export function normalizeOpenStatesCommittees(
         termsOfReference: committee.terms_of_reference ?? null,
         upstreamIds: {
           openstates: committee.id,
-          ...(committee.parent_id === undefined || canonicalOrganizationIds.has(committee.parent_id)
-            ? {}
-            : { openstatesParent: committee.parent_id })
+          ...(!(committee.parent_id === undefined || canonicalOrganizationIds.has(committee.parent_id)) && {
+            openstatesParent: committee.parent_id
+          })
         },
         publicContactAddress: committee.contact?.address ?? null,
         publicContactEmail: committee.contact?.email ?? null,
@@ -458,6 +494,7 @@ export function normalizeOpenStatesCommittees(
       } satisfies OrganizationInsert
     }
   )
+
   return {
     memberships,
     organizations: normalizedOrganizations,

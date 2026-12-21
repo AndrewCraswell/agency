@@ -13,8 +13,10 @@ import {
 import { discoverEcfrChanges } from "./ecfr-discovery.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL
+
 if (databaseUrl !== undefined) {
   const url = new URL(databaseUrl)
+
   if (url.pathname !== "/regulations_destructive_test" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
     throw new Error("Regulatory discovery checks require the dedicated local destructive-test database")
   }
@@ -37,6 +39,7 @@ function unit(title: number) {
     rightsProfileId: "official-federal-text" as const,
     externalStandardsIncluded: false as const
   }
+
   return legalDiscoveryUnitSchema.parse({ ...values, key: unitIdentity(values) })
 }
 
@@ -70,6 +73,7 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
        VALUES($1,$2,$3,$4,'{}')`,
       [scope.sourceId, scope.scopeKey, conflict.key, "f".repeat(64)]
     )
+
     const page = {
       sourceId: "ecfr",
       query,
@@ -82,7 +86,8 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
       sourceCutoff: { inventoryDate: "2026-09-11" },
       units
     }
-    await expect(commitLegalDiscoveryPage(pool, page)).rejects.toThrow()
+
+    await expect(commitLegalDiscoveryPage(pool, page)).rejects.toThrow(Error)
     expect(
       (
         await pool.query(
@@ -107,12 +112,14 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
     expect(committed).toMatchObject({ newUnits: 2, registeredUnits: 2, reused: false })
     expect(committed.checkpoint).toMatchObject({ revision: 1, committedCursor: page.nextCursor })
     expect(await commitLegalDiscoveryPage(pool, page)).toMatchObject({ newUnits: 0, registeredUnits: 2, reused: true })
+
     const counts = await pool.query(
       `SELECT
       (SELECT count(*)::integer FROM legislation.legal_discovery_units WHERE source_id=$1 AND scope_key=$2) units,
       (SELECT count(*)::integer FROM legislation.legal_discovery_pages WHERE source_id=$1 AND scope_key=$2) pages`,
       [scope.sourceId, scope.scopeKey]
     )
+
     expect(counts.rows[0]).toEqual({ units: 2, pages: 1 })
   })
 
@@ -125,7 +132,9 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
       latest_amended_on: index === 1 ? null : "2026-09-09",
       up_to_date_as_of: index === 1 ? null : "2026-09-11"
     }))
+
     const body = JSON.stringify({ titles, meta: { date: "2026-09-11", import_in_progress: false } })
+
     const evidence = {
       sourceId: "ecfr" as const,
       url: "https://www.ecfr.gov/api/versioner/v1/titles.json",
@@ -135,15 +144,18 @@ describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discov
       body,
       retrievedAt: "2026-09-16T23:00:00.000Z"
     }
+
     const client = { inventory: async () => evidence }
     const first = await discoverEcfrChanges(pool, { client, titles: [1, 2] })
     expect(first).toMatchObject({ changedTitles: [1], reservedTitles: [2], newUnits: 1, reused: false })
     const replay = await discoverEcfrChanges(pool, { client, titles: [1, 2] })
     expect(replay).toMatchObject({ changedTitles: [1], reservedTitles: [2], newUnits: 0, reused: false })
     expect(replay.checkpoint.revision).toBe(2)
+
     const counts = await pool.query(`SELECT
       (SELECT count(*)::integer FROM legislation.legal_discovery_units) units,
       (SELECT count(*)::integer FROM legislation.legal_discovery_pages) pages`)
+
     expect(counts.rows[0]).toEqual({ units: 1, pages: 2 })
   })
 })

@@ -21,16 +21,19 @@ export const stateWordingExample = example(
   "REPORTING REQUIREMENTS\n\nThe department shall publish a report within 30 days.\n\nRecords remain public.",
   "REPORTING REQUIREMENTS\n\nThe department may publish a report within 45 days.\n\nRecords remain public."
 )
+
 export const chapterCollisionExample = example(
   "chapter-reference",
   "Chapter 53\nOwnership reporting remains required.",
   "Chapter 53\nWhistleblower reports remain protected."
 )
+
 export const unchangedExample = example(
   "identical",
   "Retained text.\n\nSecond paragraph.",
   "Retained text.\n\nSecond paragraph."
 )
+
 export const pendingDocuments = {
   left: stateWordingExample.state.comparison.left,
   right: stateWordingExample.state.comparison.right

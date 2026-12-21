@@ -11,7 +11,7 @@ const environment = {
   PRODUCTION_COMMIT_SHA: "a".repeat(40)
 }
 
-test("validates a bounded production release selection", () => {
+await test("validates a bounded production release selection", () => {
   assert.equal(productionReleaseConfig(environment).commitSha, "a".repeat(40))
   assert.throws(
     () =>
@@ -26,8 +26,9 @@ test("validates a bounded production release selection", () => {
   assert.throws(() => productionReleaseConfig({ ...environment, PRODUCTION_COMMIT_SHA: "main" }), /full Git commit/)
 })
 
-test("requires one staging run to cover every selected service", async () => {
+await test("requires one staging run to cover every selected service", async () => {
   const configuration = productionReleaseConfig(environment)
+
   const responses = [
     {
       workflow_runs: [
@@ -59,17 +60,21 @@ test("requires one staging run to cover every selected service", async () => {
       ]
     }
   ]
+
   const requests = []
+
   const result = await findStagingAcceptance(configuration, async (input) => {
     requests.push(String(input))
+
     return Response.json(responses.shift())
   })
+
   assert.equal(result.runId, 2)
   assert.equal(requests.length, 3)
   assert.match(requests[0], new RegExp(`head_sha=${"a".repeat(40)}`))
 })
 
-test("fails closed without exact staging evidence", async () => {
+await test("fails closed without exact staging evidence", async () => {
   await assert.rejects(
     findStagingAcceptance(productionReleaseConfig(environment), async () => Response.json({ workflow_runs: [] })),
     /No successful staging acceptance/

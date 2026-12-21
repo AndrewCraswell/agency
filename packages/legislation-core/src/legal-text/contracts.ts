@@ -26,6 +26,7 @@ export const backfillScopeSchema = z
     ) {
       context.addIssue({ code: "custom", message: "FR XML requires 2000+ and start <= end <= cutoff" })
     }
+
     if (
       scope.annualCfr !== null &&
       (scope.annualCfr.years.length === 0 ||
@@ -37,10 +38,12 @@ export const backfillScopeSchema = z
         message: "Annual CFR requires nonempty years/titles no later than cutoff year"
       })
     }
+
     if (scope.ecfrTitles.length === 0 && scope.federalRegister === null && scope.annualCfr === null) {
       context.addIssue({ code: "custom", message: "Select at least one corpus" })
     }
   })
+
 export type BackfillScope = z.infer<typeof backfillScopeSchema>
 
 export function digest(value: string | Uint8Array) {
@@ -50,6 +53,7 @@ export function digest(value: string | Uint8Array) {
 export function canonicalScope(input: unknown): BackfillScope {
   const scope = backfillScopeSchema.parse(input)
   const numbers = (values: number[]) => [...new Set(values)].sort((a, b) => a - b)
+
   return {
     ...scope,
     ecfrTitles: numbers(scope.ecfrTitles),
@@ -67,6 +71,7 @@ export function canonicalScope(input: unknown): BackfillScope {
 export function officialUrl(value: string, sourceId: z.infer<typeof source>) {
   const url = new URL(value)
   const host = sourceId === "ecfr" ? "www.ecfr.gov" : "www.govinfo.gov"
+
   if (
     url.protocol !== "https:" ||
     url.hostname !== host ||
@@ -78,14 +83,19 @@ export function officialUrl(value: string, sourceId: z.infer<typeof source>) {
   ) {
     throw new Error("Unexpected regulatory source URL")
   }
+
   const prefix = sourceId === "ecfr" ? "/api/versioner/v1/" : "/bulkdata/"
+
   const isFrPdf =
     sourceId === "govinfo-fr" && /^\/content\/pkg\/FR-\d{4}-\d{2}-\d{2}\/pdf\/[A-Za-z0-9-]+\.pdf$/.test(url.pathname)
+
   const isFrHtml =
     sourceId === "govinfo-fr" && /^\/content\/pkg\/FR-\d{4}-\d{2}-\d{2}\/html\/[A-Za-z0-9-]+\.htm$/.test(url.pathname)
+
   if (!url.pathname.startsWith(prefix) && !isFrPdf && !isFrHtml) {
     throw new Error("Unexpected regulatory source path")
   }
+
   return url
 }
 
@@ -106,6 +116,7 @@ export const acquisitionUnitSchema = z.strictObject({
   rightsProfileId: z.literal("official-federal-text"),
   externalStandardsIncluded: z.literal(false)
 })
+
 export type AcquisitionUnit = z.infer<typeof acquisitionUnitSchema>
 
 export function unitIdentity(unit: Pick<AcquisitionUnit, "sourceId" | "nativeId" | "edition" | "inventoryRevision">) {
@@ -123,6 +134,7 @@ export const inventoryEvidenceSchema = z.strictObject({
   contentType: z.string(),
   body: z.string()
 })
+
 export type InventoryEvidence = z.infer<typeof inventoryEvidenceSchema>
 
 export const backfillManifestSchema = z.strictObject({
@@ -138,12 +150,14 @@ export const backfillManifestSchema = z.strictObject({
   estimatedKnownBytes: z.int().nonnegative(),
   unknownSizeUnits: z.int().nonnegative()
 })
+
 export type BackfillManifest = z.infer<typeof backfillManifestSchema>
 
 /** Inventory envelopes may differ while the complete acquisition semantics remain identical. */
 export function sameRegulatoryAcquisition(left: AcquisitionUnit, right: AcquisitionUnit) {
   const { inventoryHash: _left, ...leftFields } = left
   const { inventoryHash: _right, ...rightFields } = right
+
   return (
     unitIdentity(left) === left.key && unitIdentity(right) === right.key && isDeepStrictEqual(leftFields, rightFields)
   )
@@ -164,32 +178,40 @@ export function manifestIdentity(manifest: Pick<BackfillManifest, "scope" | "inv
 export function validateManifest(value: unknown) {
   const manifest = backfillManifestSchema.parse(value)
   const inventoryHashes = new Set(manifest.inventory.map((item) => `${item.sourceId}:${item.sha256}`))
+
   if (
     manifest.id !== manifestIdentity(manifest) ||
     new Set(manifest.units.map((unit) => unit.key)).size !== manifest.units.length
   ) {
     throw new Error("Backfill manifest identity or unit uniqueness mismatch")
   }
+
   if (new Set(manifest.inventory.map((item) => `${item.sourceId}:${item.url}`)).size !== manifest.inventory.length) {
     throw new Error("Backfill inventory request is duplicated")
   }
+
   if (
     manifest.estimatedKnownBytes !== manifest.units.reduce((sum, unit) => sum + (unit.expectedBytes ?? 0), 0) ||
     manifest.unknownSizeUnits !== manifest.units.filter((unit) => unit.expectedBytes === null).length
   ) {
     throw new Error("Backfill manifest size accounting mismatch")
   }
+
   for (const evidence of manifest.inventory) {
     officialUrl(evidence.url, evidence.sourceId)
+
     if (digest(evidence.body) !== evidence.sha256 || Buffer.byteLength(evidence.body) !== evidence.bytes) {
       throw new Error("Backfill inventory checksum mismatch")
     }
   }
+
   for (const unit of manifest.units) {
     officialUrl(unit.sourceUrl, unit.sourceId)
+
     if (unit.key !== unitIdentity(unit) || !inventoryHashes.has(`${unit.sourceId}:${unit.inventoryHash}`)) {
       throw new Error("Backfill unit identity or inventory evidence mismatch")
     }
   }
+
   return manifest
 }

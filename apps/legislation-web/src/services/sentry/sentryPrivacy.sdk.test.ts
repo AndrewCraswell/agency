@@ -8,17 +8,20 @@ const id = "d2bbbc76-7cf3-42f0-b566-644db71c86af"
 const traceId = "a".repeat(32)
 const spanId = "b".repeat(16)
 const secret = "PRIVATE_RESEARCH alice@example.com Bearer secret-value"
+
 type Diagnostic = NonNullable<NonNullable<Parameters<typeof createSentryPrivacy>[0]>["onDiagnostic"]>
 
 function clientFixture() {
   const envelopes: Envelope[] = []
   const onDiagnostic = vi.fn<Diagnostic>()
+
   const { integration, ...hooks } = createSentryPrivacy({
     models: ["approved/model"],
     providers: ["approved"],
     release: "fixture-release",
     onDiagnostic
   })
+
   const sdkAddedFields: Integration = {
     name: "SyntheticSdkMetadata",
     setup(client) {
@@ -28,6 +31,7 @@ function clientFixture() {
       })
     }
   }
+
   const client = new NodeClient({
     ...sentryOptions,
     ...hooks,
@@ -41,17 +45,21 @@ function clientFixture() {
     transport: () => ({
       send: async (envelope) => {
         envelopes.push(structuredClone(envelope))
+
         return { statusCode: 200 }
       },
       flush: async () => true
     })
   })
+
   client.init()
+
   return { client, envelopes, onDiagnostic }
 }
 
 it("filters real SDK error, log and metric envelopes after SDK metadata is added", async () => {
   const { client, envelopes } = clientFixture()
+
   try {
     withScope((scope) => {
       scope.setClient(client)
@@ -109,6 +117,7 @@ it("filters real SDK error, log and metric envelopes after SDK metadata is added
 
 it("retains allowlisted database attributes from a real SDK span envelope", async () => {
   const { client, envelopes } = clientFixture()
+
   try {
     await withScope(async (scope) => {
       scope.setClient(client)
@@ -145,6 +154,7 @@ it("retains allowlisted database attributes from a real SDK span envelope", asyn
 
 it("projects streamed AI child spans and drops recordings, attachments and unknown signal types", async () => {
   const { client, envelopes, onDiagnostic } = clientFixture()
+
   const span = {
     trace_id: traceId,
     span_id: spanId,
@@ -162,6 +172,7 @@ it("projects streamed AI child spans and drops recordings, attachments and unkno
     },
     links: [{ attributes: { secret } }]
   }
+
   try {
     await Reflect.apply(client.sendEnvelope, client, [
       [
@@ -201,6 +212,7 @@ it("projects streamed AI child spans and drops recordings, attachments and unkno
 
 it("applies final typed-attribute byte limits and rejects malformed SDK containers", async () => {
   const { client, envelopes, onDiagnostic } = clientFixture()
+
   try {
     await Reflect.apply(client.sendEnvelope, client, [
       [

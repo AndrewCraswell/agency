@@ -11,10 +11,13 @@ import { RegulatorySourceClient } from "./source-client.js"
 const fixture = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const original = fixture.results[0]
+
 if (!original) {
   throw new Error("Missing fixture record")
 }
+
 const record = {
   ...original,
   document_number: "99-33595",
@@ -25,6 +28,7 @@ const record = {
   end_page: 138,
   pdf_url: "https://www.govinfo.gov/content/pkg/FR-2000-01-03/pdf/99-33595.pdf"
 }
+
 const html = `<html><body><pre>[Federal Register Volume 65, Number 1 (Monday, January 3, 2000)]
 [Notices]
 [Pages 137-138]
@@ -33,7 +37,9 @@ ${record.title}
 Text with &amp; punctuation.\n    Indented source text.
 [FR Doc. 99-33595 Filed 12-30-99; 8:45 am]
 BILLING CODE 4510-27-M</pre></body></html>`
+
 const directories: string[] = []
+
 afterEach(async () => {
   for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true })
@@ -66,9 +72,11 @@ describe("document-specific FR HTML rendition", () => {
   it("acquires bounded official content, replays it offline, and rejects changed raw bytes", async () => {
     const directory = await mkdtemp(join(tmpdir(), "fr-html-"))
     directories.push(directory)
+
     const fetch = vi.fn<typeof globalThis.fetch>(
       async () => new Response(html, { headers: { "content-type": "text/html" } })
     )
+
     const client = new RegulatorySourceClient({ fetch, minimumIntervalMs: 0 })
     const input = { record, metadataManifestId: digest("metadata"), directory }
     const first = await acquireFrHtml(input, client)

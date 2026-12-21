@@ -4,6 +4,7 @@ import { migrateDatabase } from "../src/database/migrate.js"
 import { waitForDatabase } from "../src/database/readiness.js"
 
 const operation = z.enum(["migrate", "wait"]).parse(process.argv[2])
+
 const config = z
   .object({
     url: z.url({ protocol: /^postgres(?:ql)?$/ }),
@@ -17,10 +18,12 @@ const config = z
     idleTimeoutMs: process.env.DATABASE_IDLE_TIMEOUT_MS ?? "30000",
     maxConnections: 1
   })
+
 const { database, pool } = createDatabase(config)
 
 try {
   await waitForDatabase(pool)
+
   if (operation === "migrate") {
     await migrateDatabase(database)
   }

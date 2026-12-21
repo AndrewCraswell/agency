@@ -10,7 +10,10 @@ type Candidate = Readonly<{
 }>
 
 function isoDate(value: Date): string {
-  if (!Number.isFinite(value.getTime())) throw new Error("Membership observation has an invalid retrieval timestamp")
+  if (!Number.isFinite(value.getTime())) {
+    throw new Error("Membership observation has an invalid retrieval timestamp")
+  }
+
   return value.toISOString().slice(0, 10)
 }
 
@@ -18,6 +21,7 @@ export function completeMembershipObservationDates(candidate: Candidate) {
   const observed = isoDate(candidate.sourceRetrievedAt)
   const detectedStartDate = candidate.detectedStartDate ?? minDate(observed, candidate.lastObservedDate)
   const lastObservedDate = candidate.lastObservedDate ?? maxDate(observed, candidate.detectedStartDate)
+
   return { detectedStartDate, lastObservedDate }
 }
 
@@ -59,20 +63,27 @@ export async function repairOpenStatesMembershipObservations(
   database: LegislationDatabase,
   input: Readonly<{ apply?: boolean; jurisdictionId: string }>
 ) {
-  if (!input.jurisdictionId.startsWith("jurisdiction:")) throw new Error("Invalid jurisdiction repair scope")
+  if (!input.jurisdictionId.startsWith("jurisdiction:")) {
+    throw new Error("Invalid jurisdiction repair scope")
+  }
+
   if (input.apply !== true) {
     const candidates = (await candidateQuery(database, input.jurisdictionId)) as Candidate[]
+
     return {
       candidates: candidates.map((candidate) => ({ ...candidate, ...completeMembershipObservationDates(candidate) })),
       repaired: 0,
       status: "inspected" as const
     }
   }
+
   return await database.transaction(async (transaction) => {
     const candidates = (await candidateQuery(transaction, input.jurisdictionId).for("update")) as Candidate[]
     let repaired = 0
+
     for (const candidate of candidates) {
       const dates = completeMembershipObservationDates(candidate)
+
       const rows = await transaction
         .update(organizationMemberships)
         .set({ ...dates, updatedAt: new Date() })
@@ -85,9 +96,14 @@ export async function repairOpenStatesMembershipObservations(
           )
         )
         .returning({ id: organizationMemberships.id })
-      if (rows.length !== 1) throw new Error("Membership observation changed during locked repair")
+
+      if (rows.length !== 1) {
+        throw new Error("Membership observation changed during locked repair")
+      }
+
       repaired += 1
     }
+
     return { candidates, repaired, status: "repaired" as const }
   })
 }

@@ -76,6 +76,7 @@ export async function ingestionJobHandoffRetryAt(
   const groupScopeKey = scopeGroup === undefined ? input.scopeKey : `${scopeGroup}:all`
   const groupPattern = scopeGroup === undefined ? input.scopeKey : `${scopeGroup}:%`
   const isGroupScope = input.scopeKey === groupScopeKey
+
   const result = await database.execute<{ expires_at: unknown }>(sql`
     select expires_at
     from legislation.ingestion_locks
@@ -90,16 +91,19 @@ export async function ingestionJobHandoffRetryAt(
     order by expires_at asc
     limit 1
   `)
+
   return ingestionLeaseHandoffAt(result.rows[0]?.expires_at, now)
 }
 
 export function ingestionLeaseHandoffAt(expiresAt: unknown, now = new Date()): Date {
   let parsed: Date | undefined
+
   if (expiresAt instanceof Date) {
     parsed = expiresAt
   } else if (typeof expiresAt === "string" || typeof expiresAt === "number") {
     parsed = new Date(expiresAt)
   }
+
   return new Date(
     (parsed !== undefined && !Number.isNaN(parsed.getTime()) ? parsed.getTime() : now.getTime()) +
       JOB_LEASE_HANDOFF_MARGIN_MS
@@ -111,6 +115,7 @@ export async function recoverInterruptedIngestionJob(
   input: Readonly<{ before: Date; operation: string; scopeKey: string; source: string }>
 ): Promise<{ releasedLease: boolean; runIds: string[] }> {
   validateLeaseIdentity(input)
+
   return database.transaction(async (transaction) => {
     const released = await transaction
       .delete(ingestionLocks)
@@ -123,9 +128,11 @@ export async function recoverInterruptedIngestionJob(
         )
       )
       .returning({ source: ingestionLocks.source })
+
     if (released.length === 0) {
       return { releasedLease: false, runIds: [] }
     }
+
     const recovered = await transaction
       .update(ingestionRuns)
       .set({
@@ -143,6 +150,7 @@ export async function recoverInterruptedIngestionJob(
         )
       )
       .returning({ id: ingestionRuns.id })
+
     return { releasedLease: true, runIds: recovered.map((run) => run.id) }
   })
 }
@@ -159,9 +167,11 @@ export async function recoverRetriedIngestionJob(
   input: Readonly<{ operation: string; scopeKey: string; source: string; workflowExecutionId: string }>
 ): Promise<{ releasedLease: boolean; runIds: string[]; startedAt?: Date }> {
   validateLeaseIdentity(input)
+
   if (input.workflowExecutionId.trim().length === 0) {
     throw new Error("workflowExecutionId must not be empty")
   }
+
   return database.transaction(async (transaction) => {
     const interrupted = await transaction
       .select({ id: ingestionRuns.id, startedAt: ingestionRuns.startedAt })
@@ -176,10 +186,13 @@ export async function recoverRetriedIngestionJob(
         )
       )
       .limit(1)
+
     const ownedRun = interrupted[0]
+
     if (ownedRun === undefined) {
       return { releasedLease: false, runIds: [] }
     }
+
     const released = await transaction
       .delete(ingestionLocks)
       .where(
@@ -191,9 +204,11 @@ export async function recoverRetriedIngestionJob(
         )
       )
       .returning({ source: ingestionLocks.source })
+
     if (released.length === 0) {
       return { releasedLease: false, runIds: [] }
     }
+
     const recovered = await transaction
       .update(ingestionRuns)
       .set({
@@ -211,6 +226,7 @@ export async function recoverRetriedIngestionJob(
         )
       )
       .returning({ id: ingestionRuns.id })
+
     return { releasedLease: true, runIds: recovered.map((run) => run.id), startedAt: ownedRun.startedAt }
   })
 }
@@ -232,6 +248,7 @@ export async function runIngestionJob(
   validateLeaseIdentity(input)
   const leaseDurationMinutes = validateLeaseDurationMinutes(input.leaseDurationMinutes)
   const ownerId = randomUUID()
+
   const acquired = await database.transaction(async (transaction) => {
     const scopeGroup = input.scopeKey.includes(":") ? input.scopeKey.slice(0, input.scopeKey.indexOf(":")) : undefined
     const groupScopeKey = scopeGroup === undefined ? input.scopeKey : `${scopeGroup}:all`
@@ -240,6 +257,7 @@ export async function runIngestionJob(
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([input.source, input.operation])}, 0))`
     )
+
     const lock = await transaction.execute<{ owner_id: string }>(sql`
       insert into legislation.ingestion_locks (source, operation, scope_key, owner_id, expires_at)
       select ${input.source}, ${input.operation}, ${input.scopeKey}, ${ownerId}::uuid,
@@ -261,11 +279,14 @@ export async function runIngestionJob(
         where legislation.ingestion_locks.expires_at < now()
       returning owner_id
     `)
+
     return lock.rows.length === 1
   })
+
   if (!acquired) {
     throw new JobAlreadyRunningError(input.source, input.operation, input.scopeKey)
   }
+
   await database
     .update(ingestionRuns)
     .set({
@@ -283,10 +304,12 @@ export async function runIngestionJob(
     )
   let heartbeatError: unknown
   let heartbeatInFlight: Promise<void> | undefined
+
   const heartbeat = setInterval(() => {
     if (heartbeatInFlight !== undefined) {
       return
     }
+
     heartbeatInFlight = renewJobLease(
       database,
       input.source,
@@ -307,9 +330,11 @@ export async function runIngestionJob(
         heartbeatInFlight = undefined
       })
   }, JOB_LEASE_HEARTBEAT_MS)
+
   heartbeat.unref()
   let runId: string | undefined
   let operationFailed = false
+
   try {
     const inserted = await database
       .insert(ingestionRuns)
@@ -321,7 +346,9 @@ export async function runIngestionJob(
         workflowExecutionId: input.workflowExecutionId
       })
       .returning({ id: ingestionRuns.id })
+
     runId = inserted[0]?.id
+
     if (runId === undefined) {
       throw new Error("Unable to create ingestion run")
     }
@@ -329,13 +356,16 @@ export async function runIngestionJob(
     const currentRunId = runId
     const result = await withIngestionRun(currentRunId, () => operation(currentRunId))
     await heartbeatInFlight
+
     if (
       heartbeatError !== undefined ||
       !(await renewJobLease(database, input.source, input.operation, input.scopeKey, ownerId, leaseDurationMinutes))
     ) {
       throw heartbeatError ?? new Error("Ingestion job lost its renewable lease before completion")
     }
+
     const status: JobResult["status"] = result.counts.failed > 0 ? "partial" : "succeeded"
+
     if (status === "succeeded" && input.checkpointStream !== undefined) {
       await database
         .insert(syncCheckpoints)
@@ -354,6 +384,7 @@ export async function runIngestionJob(
           target: [syncCheckpoints.source, syncCheckpoints.stream]
         })
     }
+
     await database
       .update(ingestionRuns)
       .set({
@@ -363,6 +394,7 @@ export async function runIngestionJob(
         status
       })
       .where(eq(ingestionRuns.id, runId))
+
     const completed = {
       ...result,
       correlationId: input.correlationId,
@@ -371,11 +403,13 @@ export async function runIngestionJob(
       source: input.source,
       status
     }
+
     return input.workflowExecutionId === undefined
       ? completed
       : { ...completed, workflowExecutionId: input.workflowExecutionId }
   } catch (error) {
     operationFailed = true
+
     if (runId !== undefined) {
       if (isDeferredIngestionError(error)) {
         await database
@@ -385,17 +419,18 @@ export async function runIngestionJob(
             errorSummary: `Deferred until ${error.retryAt.toISOString()}: ${error.message}`,
             scope: {
               ...input.scope,
-              ...(error.deferKind === undefined ? {} : { deferKind: error.deferKind }),
+              ...(error.deferKind !== undefined && { deferKind: error.deferKind }),
               retryAt: error.retryAt.toISOString(),
               scopeKey: input.scopeKey
             },
             status: "deferred"
           })
           .where(eq(ingestionRuns.id, runId))
+
         const deferred = {
           correlationId: input.correlationId,
           counts: createJobCounts(),
-          ...(error.deferKind === undefined ? {} : { deferKind: error.deferKind }),
+          ...(error.deferKind !== undefined && { deferKind: error.deferKind }),
           failures: [],
           operation: input.operation,
           retryAt: error.retryAt,
@@ -403,10 +438,12 @@ export async function runIngestionJob(
           source: input.source,
           status: "deferred" as const
         }
+
         return input.workflowExecutionId === undefined
           ? deferred
           : { ...deferred, workflowExecutionId: input.workflowExecutionId }
       }
+
       try {
         await database
           .update(ingestionRuns)
@@ -416,6 +453,7 @@ export async function runIngestionJob(
         // The original failure remains the task's cause if recording it also fails.
       }
     }
+
     throw error
   } finally {
     clearInterval(heartbeat)
@@ -455,13 +493,16 @@ async function renewJobLease(
     where source = ${source} and operation = ${operation} and scope_key = ${scopeKey} and owner_id = ${ownerId}::uuid
     returning owner_id
   `)
+
   return renewed.rows.length === 1
 }
 
 function validateLeaseDurationMinutes(value: number | undefined): number {
   const duration = value ?? DEFAULT_JOB_LEASE_DURATION_MINUTES
+
   if (!Number.isSafeInteger(duration) || duration < 1 || duration > MAXIMUM_JOB_LEASE_DURATION_MINUTES) {
     throw new Error(`Job lease duration must be an integer from 1 to ${MAXIMUM_JOB_LEASE_DURATION_MINUTES} minutes`)
   }
+
   return duration
 }

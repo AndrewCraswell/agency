@@ -65,6 +65,7 @@ export async function replicatePassageDocument(
   options: ReplicationOptions = {}
 ) {
   const result = await replicatePassageDocuments(source, target, [documentId], options)
+
   return { documentId, sections: result.sections }
 }
 
@@ -81,6 +82,7 @@ export async function replicatePassageDocuments(
   const budgetMs = options.budgetMs ?? 60_000
   const now = options.now ?? Date.now
   const readers = options.readers ?? []
+
   if (
     documentIds.length === 0 ||
     documentIds.length > 100 ||
@@ -97,19 +99,25 @@ export async function replicatePassageDocuments(
   ) {
     throw new Error("Invalid passage replication request")
   }
+
   const deadline = now() + budgetMs
   let hasSourceTransaction = false
   let hasTargetTransaction = false
+
   const remaining = () => {
     const milliseconds = Math.floor(deadline - now())
+
     if (milliseconds < 1) {
       throw new Error("Passage document replication exceeded its time budget")
     }
+
     return Math.min(milliseconds, 15_000)
   }
+
   const setDeadline = async (connection: ReplicationConnection) => {
     await connection.query("select set_config('statement_timeout',$1,true)", [String(remaining())])
   }
+
   try {
     await target.query("begin")
     hasTargetTransaction = true
@@ -124,28 +132,36 @@ export async function replicatePassageDocuments(
     await setDeadline(target)
     await target.query("delete from legislation.document_sections where document_id=any($1::text[])", [documentIds])
     const activeReaders = readers.slice(0, documentIds.length - 1)
+
     const snapshot =
       activeReaders.length > 0
         ? z
             .object({ snapshot: z.string().regex(/^[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9]+$/) })
             .parse((await source.query("select pg_export_snapshot() snapshot")).rows[0]).snapshot
         : null
+
     let publication = Promise.resolve()
+
     const read = async (connection: ReplicationConnection, ids: readonly string[]) => {
       let copied = 0
       let after: string | null = null
+
       for (;;) {
         await setDeadline(connection)
         const response = await connection.query(sectionPageSql, [ids, after, batchSize])
         const rows = z.array(sectionSchema).max(batchSize).parse(response.rows)
+
         if (rows.some((row) => !ids.includes(row.document_id))) {
           throw new Error("Passage replication returned another document")
         }
+
         if (rows.length > 0) {
           const lastId = rows.at(-1)?.id
+
           if (lastId === undefined || lastId === after) {
             throw new Error("Passage replication cursor did not advance")
           }
+
           publication = publication.then(async () => {
             await setDeadline(target)
             await target.query(insertSectionPageSql, [JSON.stringify(rows)])
@@ -154,46 +170,59 @@ export async function replicatePassageDocuments(
           copied += rows.length
           after = lastId
         }
+
         if (rows.length < batchSize) {
           break
         }
       }
+
       return copied
     }
+
     // Only reads fan out. A single target connection/transaction owns the lock,
     // deletes and publication, including on coordinator failure. Never commit
     // or roll back while another reader can still enqueue a target write.
     const connections = [source, ...activeReaders]
+
     const results = await Promise.allSettled(
       connections.map(async (connection, index) => {
         const ids = documentIds.filter((_, documentIndex) => documentIndex % connections.length === index)
+
         if (connection === source) {
           return read(connection, ids)
         }
+
         await connection.query("begin isolation level repeatable read read only")
+
         try {
           // PostgreSQL does not parameterize SET TRANSACTION SNAPSHOT. The token
           // above is strictly validated before interpolation; no query precedes it.
           await connection.query(`set transaction snapshot '${snapshot}'`)
+
           return await read(connection, ids)
         } finally {
           await connection.query("rollback")
         }
       })
     )
+
     let copied = 0
+
     for (const result of results) {
       if (result.status === "rejected") {
         throw result.reason
       }
+
       copied += result.value
     }
+
     await setDeadline(source)
     await source.query("commit")
     hasSourceTransaction = false
     await setDeadline(target)
     await target.query("commit")
     hasTargetTransaction = false
+
     return { sections: copied }
   } finally {
     // Attempt both rollbacks even if one connection has failed. A failed/unknown

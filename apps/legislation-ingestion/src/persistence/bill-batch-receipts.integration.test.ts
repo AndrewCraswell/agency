@@ -12,15 +12,19 @@ import { reconcileUntouchedDocumentAlias } from "./document-alias-reconciliation
 import { commitOwnedEmptyPromotion } from "./promotion-receipt.js"
 
 const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
+
 if (databaseUrl && new URL(databaseUrl).pathname !== "/legislation_test") {
   throw new Error("Only the isolated legislation_test database is allowed")
 }
+
 const describePostgres = databaseUrl ? describe : describe.skip
+
 describePostgres.sequential("atomic bill batch receipts", () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 })
   const database = drizzle(pool, { schema })
   const jurisdictionId = "jurisdiction:receipt-test"
   const source = "bill-receipt-integration-test"
+
   const aggregate = (suffix: string) => ({
     jurisdiction: { id: jurisdictionId, name: "Receipt test", classification: "state", countryCode: "US" },
     session: { id: "session:receipt-test", jurisdictionId, identifier: "2025", name: "Receipt test" },
@@ -33,8 +37,10 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       title: "Original"
     }
   })
+
   it.each(["single", "batch"])("preserves document OCR lifecycle through %s metadata replay", async (mode) => {
     const bill = aggregate(`ocr-${mode}`)
+
     const document = {
       id: `${bill.bill.id}:document`,
       billId: bill.bill.id,
@@ -42,15 +48,19 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       classification: "version",
       title: "Bill"
     }
+
     const value = { ...bill, documents: [{ document }] }
+
     const write = () =>
       mode === "single" ? upsertBillAggregate(database, value) : upsertBillAggregates(database, [value])
+
     await write()
     const read = () => database.query.billDocuments.findFirst({ where: eq(schema.billDocuments.id, document.id) })
     expect(await read()).toMatchObject({ processingStatus: "pending", ocrStatus: "pending" })
     await database.update(schema.billDocuments).set({ ocrStatus: null }).where(eq(schema.billDocuments.id, document.id))
     await write()
     expect(await read()).toMatchObject({ processingStatus: "pending", ocrStatus: "pending" })
+
     const processed = {
       processingStatus: "processed",
       ocrStatus: "processed",
@@ -60,6 +70,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       processingAttempts: 2,
       text: "OCR text"
     }
+
     await database.update(schema.billDocuments).set(processed).where(eq(schema.billDocuments.id, document.id))
     await write()
     await write()
@@ -67,6 +78,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
   })
   it.each(["single", "batch"])("reuses archive HTTP document identity on %s HTTPS scraper replay", async (mode) => {
     const bill = aggregate(`alias-${mode}`)
+
     const original = {
       id: `${bill.bill.id}:archive`,
       billId: bill.bill.id,
@@ -79,7 +91,9 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       text: "Already processed",
       blobPath: "retained/original.pdf"
     }
+
     await upsertBillAggregate(database, { ...bill, documents: [{ document: original }] })
+
     const incoming = {
       ...bill,
       documents: [
@@ -94,10 +108,15 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         }
       ]
     }
+
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (mode === "single") await upsertBillAggregate(database, incoming)
-      else await upsertBillAggregates(database, [incoming])
+      if (mode === "single") {
+        await upsertBillAggregate(database, incoming)
+      } else {
+        await upsertBillAggregates(database, [incoming])
+      }
     }
+
     const rows = await database.select().from(schema.billDocuments).where(eq(schema.billDocuments.billId, bill.bill.id))
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ ...original, title: "Current title", sourceUrl: "https://example.test/1000.pdf" })
@@ -106,6 +125,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
     const bill = aggregate("alias-repair")
     const bytes = Buffer.from("Verified source bytes")
     const contentHash = createHash("sha256").update(bytes).digest("hex")
+
     const keeper = {
       id: `${bill.bill.id}:old`,
       billId: bill.bill.id,
@@ -116,6 +136,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       contentHash,
       text: "Text"
     }
+
     await upsertBillAggregate(database, { ...bill, documents: [{ document: keeper }] })
     const removeId = `${bill.bill.id}:new`
     const stream = `untouched-document-alias:${removeId}`
@@ -146,11 +167,14 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       embedding: Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0)),
       embeddingModel: "retained-model"
     })
+
     const before = await database
       .select()
       .from(schema.documentSections)
       .where(eq(schema.documentSections.documentId, keeper.id))
+
     const client = await pool.connect()
+
     const input = {
       billId: bill.bill.id,
       keepId: keeper.id,
@@ -159,6 +183,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       bytes,
       apply: false
     }
+
     try {
       await expect(reconcileUntouchedDocumentAlias(client, input)).resolves.toMatchObject({ status: "eligible" })
       expect(
@@ -179,12 +204,14 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       expect(
         await database.select().from(schema.documentSections).where(eq(schema.documentSections.documentId, keeper.id))
       ).toEqual(before)
+
       const receipt = await database.query.syncCheckpoints.findFirst({
         where: and(
           eq(schema.syncCheckpoints.source, "document-alias-reconciliation"),
           eq(schema.syncCheckpoints.stream, stream)
         )
       })
+
       expect(receipt?.cursor).toMatchObject({
         keepId: keeper.id,
         downloadedHash: contentHash,
@@ -232,13 +259,16 @@ describePostgres.sequential("atomic bill batch receipts", () => {
   })
   it("replaces changed archive vote identities without duplicates and rolls back failed replacement", async () => {
     const input = aggregate("archive-vote-identity")
+
     const snapshot = (identity: string, motion: string) => ({
       vote: { id: `${input.bill.id}:${identity}`, billId: input.bill.id, motion },
       positions: [{ voteId: `${input.bill.id}:${identity}`, sourceIdentity: "recorded-name", option: "yes" }]
     })
+
     const ordinal = snapshot("ordinal", "Passage")
     const stable = snapshot("stable", "Passage")
     await upsertBillAggregates(database, [{ ...input, votes: [ordinal] }])
+
     for (let replay = 0; replay < 2; replay++) {
       await upsertBillAggregates(database, [{ ...input, votes: [stable] }])
       const rows = await database.select().from(schema.votes).where(eq(schema.votes.billId, input.bill.id))
@@ -250,7 +280,8 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         await database.select().from(schema.votePositions).where(eq(schema.votePositions.voteId, stable.vote.id))
       ).toHaveLength(1)
     }
-    await expect(upsertBillAggregates(database, [{ ...input, votes: [ordinal, ordinal] }])).rejects.toThrow()
+
+    await expect(upsertBillAggregates(database, [{ ...input, votes: [ordinal, ordinal] }])).rejects.toThrow(Error)
     expect(
       (await database.select().from(schema.votes).where(eq(schema.votes.billId, input.bill.id))).map((row) => row.id)
     ).toEqual([stable.vote.id])
@@ -261,12 +292,14 @@ describePostgres.sequential("atomic bill batch receipts", () => {
 
   it("commits empty-work receipts only under ownership and rejects conflicting replay", async () => {
     const owner = { source, stream: "ownership:empty-window", token: "empty-token" }
+
     const receipt = {
       source,
       stream: "empty-window",
       cursor: { status: "promoted", events: 0, manifestPath: "verified-empty.json" }
     }
-    await expect(commitOwnedEmptyPromotion(database, owner, receipt)).rejects.toThrow()
+
+    await expect(commitOwnedEmptyPromotion(database, owner, receipt)).rejects.toThrow(Error)
     expect(
       await database
         .select()
@@ -381,6 +414,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       .select({ searchVector: sql<string>`${schema.bills.searchVector}::text`, status: schema.bills.status })
       .from(schema.bills)
       .where(eq(schema.bills.id, input.bill.id))
+
     expect(stored).toEqual({ searchVector: "'sentinel':1", status: "Referred to committee" })
   })
   it("releases only its own lease, rejects renewal, and allows the next batch immediately", async () => {
@@ -455,10 +489,12 @@ describePostgres.sequential("atomic bill batch receipts", () => {
   it("admits one concurrent owner, rejects stale writers and permits takeover only after expiry", async () => {
     const owner = { source, stream: "ownership:concurrent", token: "first" }
     const other = { ...owner, token: "second" }
+
     const outcomes = await Promise.allSettled([
       claimBillBatchOwnership(database, owner, 120),
       claimBillBatchOwnership(database, other, 120)
     ])
+
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1)
     const winner = outcomes[0]?.status === "fulfilled" ? owner : other
     const loser = winner.token === owner.token ? other : owner
@@ -495,6 +531,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
     await database.execute(
       sql`create trigger receipt_test_expiry after insert on legislation.bills for each row execute function legislation.expire_receipt_test_owner()`
     )
+
     try {
       const input = aggregate("late-expiry")
       await expect(
@@ -525,6 +562,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       sourceId: "sponsor-example",
       sourceUrl: "https://example.test/sponsor"
     })
+
     const sponsor = {
       id: `${input.bill.id}:sponsor`,
       billId: input.bill.id,
@@ -532,6 +570,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       classification: "primary",
       sourceUrl: input.bill.sourceUrl
     }
+
     await upsertBillAggregates(database, [{ ...input, sponsors: [{ ...sponsor, personId }] }])
     const before = await database.query.billSponsors.findFirst({ where: eq(schema.billSponsors.id, sponsor.id) })
     await upsertBillAggregates(database, [{ ...input, sponsors: [sponsor, { ...sponsor, id: `${sponsor.id}:new` }] }], {
@@ -579,6 +618,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       sourceId: "stable-sponsor",
       sourceUrl: "https://example.test/stable-sponsor"
     })
+
     const sponsor = {
       billId: input.bill.id,
       classification: "cosponsor",
@@ -587,13 +627,17 @@ describePostgres.sequential("atomic bill batch receipts", () => {
       personId,
       sourceUrl: input.bill.sourceUrl
     }
+
     await upsertBillAggregates(database, [{ ...input, sponsors: [{ ...sponsor, id: `${input.bill.id}:sponsor:old` }] }])
+
     const first = await database.query.billSponsors.findFirst({
       where: eq(schema.billSponsors.billId, input.bill.id)
     })
+
     if (first?.firstObservedAt === null || first?.latestObservedAt === null || first === undefined) {
       throw new Error("Expected the initial sponsor observation bounds")
     }
+
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 5))
     await upsertBillAggregates(database, [
       {
@@ -604,10 +648,12 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         ]
       }
     ])
+
     const refreshed = await database
       .select()
       .from(schema.billSponsors)
       .where(eq(schema.billSponsors.billId, input.bill.id))
+
     expect(refreshed).toHaveLength(1)
     expect(refreshed[0]).toMatchObject({ id: first?.id, personId })
     expect(refreshed[0]?.firstObservedAt).toEqual(first.firstObservedAt)
@@ -648,6 +694,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         ]
       }
     ])
+
     const refreshed = {
       ...input,
       actions: [action],
@@ -661,6 +708,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         }
       ]
     }
+
     await upsertBillAggregates(database, [refreshed], { preserveResolvedLinks: true })
     expect(await database.query.billActions.findFirst({ where: eq(schema.billActions.id, action.id) })).toMatchObject({
       organizationId
@@ -709,6 +757,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         sourceUrl: "https://example.test/committee"
       })
       .onConflictDoNothing()
+
     for (const input of [kept, cleared]) {
       await upsertBillAggregates(database, [
         {
@@ -734,6 +783,7 @@ describePostgres.sequential("atomic bill batch receipts", () => {
         }
       ])
     }
+
     await upsertBillAggregates(database, [
       kept,
       { ...cleared, actions: [], votes: [], relations: [], organizations: [] }

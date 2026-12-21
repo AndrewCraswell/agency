@@ -8,11 +8,13 @@ import { z } from "zod"
 import { createResearchSelections } from "./researchSelection"
 
 const billId = "bill:us:119:hr:9619"
+
 const document = {
   id: `${billId}:document:51af43854225cf7d760326df`,
   billId,
   versionCode: "ih"
 }
+
 const alteredId = `${billId}:document:51af43854225cf7d760760df`
 const input = { id: billId, documentId: document.id, versionCode: "ih", limit: 50 }
 
@@ -46,6 +48,7 @@ it("retires consumed fragment-only cursors while retaining source and independen
   const firstCursor = cursor
   const evidenceCursor = page(name, selection, "research-evidence:retained").nextCursor
   selections.register({ evidencePage: { nextCursor: evidenceCursor } }, "evidence")
+
   for (let index = 0; index < 3; index++) {
     const consumed = { ...selection, cursor }
     selections.validate(name, consumed, "read")
@@ -54,6 +57,7 @@ it("retires consumed fragment-only cursors while retaining source and independen
     selections.register(result, "next", { tool: name, input: consumed })
     cursor = z.object({ nextCursor: z.string() }).parse(result).nextCursor
   }
+
   expect(() => selections.validate(name, { ...selection, cursor: firstCursor }, "old")).toThrow(
     expect.objectContaining({ code: "invalid_cursor" })
   )
@@ -70,12 +74,14 @@ it("does not accumulate consumed citation continuations across long chains", () 
   const input = { id: billId }
   let cursor = page(name, input, "research-evidence:0").nextCursor
   selections.register({ nextCursor: cursor }, "initial")
+
   for (let index = 1; index <= 1700; index++) {
     const consumed = { ...input, cursor }
     selections.validate(name, consumed, "read")
     cursor = page(name, input, `research-evidence:${index}`).nextCursor
     selections.register({ nextCursor: cursor }, "next", { tool: name, input: consumed })
   }
+
   expect(() => selections.validate(name, { ...input, cursor }, "final")).not.toThrow()
 })
 
@@ -113,6 +119,7 @@ it("validates a fresh case-028 continuation but rejects altered bytes and foreig
     versionCode: "ih",
     limit: 50
   }
+
   const returned = page("get_bill_text", selection, "eyJvZmZzZXQiOjUwfQ")
   const altered = page("get_bill_text", selection, "eyJvZmZzZXQiOjUwqQ").nextCursor
   const selections = createResearchSelections()
@@ -156,8 +163,10 @@ it.each([
 it("keeps nested child continuations bound to their producing tool and field", () => {
   const selection = { id: billId, childLimit: 1 }
   const returned = prepareResultPage("get_bill", selection, { documents: { nextChildCursor: "child-page" } }, 0)
+
   const cursor = z.object({ documents: z.object({ nextChildCursor: z.string() }) }).parse(returned)
     .documents.nextChildCursor
+
   const selections = createResearchSelections()
   selections.register(returned, "page")
   expect(() => selections.validate("get_bill", { ...selection, childCursor: cursor }, "child")).not.toThrow()

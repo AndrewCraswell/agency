@@ -23,12 +23,15 @@ async function startServer(service: PersonDetailReadApi) {
     apiHandler: createPersonDetailReadApiHandler(service, { apiBaseUrl: "https://api.example.test" }),
     logger
   })
+
   servers.add(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
-  if (address === null || typeof address === "string") {
+
+  if (!(address instanceof Object)) {
     throw new Error("Expected a TCP server address")
   }
+
   return `http://127.0.0.1:${address.port}`
 }
 
@@ -37,6 +40,7 @@ function detail(): PersonDetailRead {
   const updatedAt = new Date("2026-08-21T15:00:00.000Z")
   const sourceRetrievedAt = new Date("2026-08-20T15:00:00.000Z")
   const sourceUpdatedAt = new Date("2026-08-19T15:00:00.000Z")
+
   return {
     aliases: [
       {
@@ -199,9 +203,11 @@ describe("person detail read API handler", () => {
 
   it("returns the documented source-complete resource and rejects queries", async () => {
     let received: string | undefined
+
     const baseUrl = await startServer({
       getPersonDetail: async (personId) => {
         received = personId
+
         return detail()
       }
     })
@@ -266,6 +272,7 @@ describe("person detail read API handler", () => {
       fetch(`${baseUrl}/api/%70eople/person%3Aus%3Aalex-example`),
       fetch(`${baseUrl}/api/people/person%ZZ`)
     ])
+
     expect([queried.status, encodedApi.status, encodedPeople.status, malformedId.status]).toEqual([400, 404, 404, 400])
   })
 

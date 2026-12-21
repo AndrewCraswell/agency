@@ -3,6 +3,7 @@ import { z } from "zod"
 export const regulatoryParserContract = "regulatory-xml-2026-09-14"
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const date = z.iso.date().nullable()
+
 export const parserLimits = {
   maximumInputBytes: 512 * 1024 * 1024,
   maximumOutputBytes: 2 * 1024 * 1024 * 1024,

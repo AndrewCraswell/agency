@@ -5,6 +5,7 @@ import { expect, it } from "vitest"
 import { z } from "zod"
 
 const execute = promisify(execFile)
+
 const reportSchema = z.strictObject({
   mode: z.enum(["enabled", "disabled", "offline"]),
   runtime: z.literal("VercelEdgeClient"),
@@ -33,6 +34,7 @@ it.each(["enabled", "disabled", "offline"])(
         timeout: 20000
       }
     )
+
     const report = reportSchema.parse(JSON.parse(result.stdout))
     expect(report).toMatchObject({
       mode,

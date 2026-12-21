@@ -29,11 +29,13 @@ describe("AzureDocumentIntelligenceClient", () => {
           }
         })
       )
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: mockFetch,
       pollIntervalMs: 0
     })
+
     await expect(
       client.recognize({ bytes: new Uint8Array([1]), contentType: "image/png", documentId: "failed" })
     ).rejects.toMatchObject({
@@ -58,11 +60,13 @@ describe("AzureDocumentIntelligenceClient", () => {
         })
       )
       .mockResolvedValueOnce(Response.json({ status: "succeeded", analyzeResult: { content } }))
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: mockFetch,
       pollIntervalMs: 0
     })
+
     await expect(
       client.recognize({ bytes: new Uint8Array([1]), contentType: "application/pdf", documentId: "empty" })
     ).rejects.toMatchObject(name === "AzureDocumentIntelligenceError" ? { name, retryable: true } : { name })
@@ -71,14 +75,17 @@ describe("AzureDocumentIntelligenceClient", () => {
 
   it("submits source bytes and returns the prebuilt Read text, pages, and page count", async () => {
     let requestCount = 0
+
     const mockFetch = vi.fn<typeof fetch>(async () => {
       requestCount += 1
+
       if (requestCount === 1) {
         return new Response(null, {
           headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
           status: 202
         })
       }
+
       return Response.json({
         analyzeResult: {
           content: "Recognized legislative text",
@@ -90,6 +97,7 @@ describe("AzureDocumentIntelligenceClient", () => {
         status: "succeeded"
       })
     })
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: mockFetch as typeof fetch,
@@ -122,10 +130,12 @@ describe("AzureDocumentIntelligenceClient", () => {
 
   it("combines multiple ordered page spans when absorbed gaps contain only whitespace", async () => {
     let requestCount = 0
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: vi.fn<typeof fetch>(async () => {
         requestCount += 1
+
         return requestCount === 1
           ? new Response(null, {
               headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -166,10 +176,12 @@ describe("AzureDocumentIntelligenceClient", () => {
 
   it("preserves a trailing blank page represented by one zero-length span", async () => {
     let requestCount = 0
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: vi.fn<typeof fetch>(async () => {
         requestCount += 1
+
         return requestCount === 1
           ? new Response(null, {
               headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -204,10 +216,12 @@ describe("AzureDocumentIntelligenceClient", () => {
 
   it("omits page spans rather than absorbing meaningful content between provider spans", async () => {
     let requestCount = 0
+
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
       fetch: vi.fn<typeof fetch>(async () => {
         requestCount += 1
+
         return requestCount === 1
           ? new Response(null, {
               headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -262,10 +276,12 @@ describe("AzureDocumentIntelligenceClient", () => {
       }
     ]) {
       let requestCount = 0
+
       const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
         credential,
         fetch: vi.fn<typeof fetch>(async () => {
           requestCount += 1
+
           return requestCount === 1
             ? new Response(null, {
                 headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -302,10 +318,12 @@ describe("AzureDocumentIntelligenceClient", () => {
       }
     ]) {
       let requestCount = 0
+
       const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
         credential,
         fetch: vi.fn<typeof fetch>(async () => {
           requestCount += 1
+
           return requestCount === 1
             ? new Response(null, {
                 headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -385,10 +403,12 @@ describe("AzureDocumentIntelligenceClient", () => {
       }
     ]) {
       let requestCount = 0
+
       const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
         credential,
         fetch: vi.fn<typeof fetch>(async () => {
           requestCount += 1
+
           return requestCount === 1
             ? new Response(null, {
                 headers: { "operation-location": "https://ocr.example/operations/123?api-version=2024-11-30" },
@@ -415,6 +435,7 @@ describe("AzureDocumentIntelligenceClient", () => {
     const error = await client
       .recognize({ bytes: new Uint8Array([1]), contentType: "image/png", documentId: "doc-1" })
       .catch((caught: unknown) => caught)
+
     expect(error).toBeInstanceOf(AzureDocumentIntelligenceError)
     expect(error).toMatchObject({ retryAfterMs: 7_000, retryable: true, status: 429 })
   })

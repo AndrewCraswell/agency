@@ -12,6 +12,7 @@ export const responseOutcomeSchema = z.object({
   pendingToolCalls: z.array(z.string()),
   failedToolCalls: z.array(z.string())
 })
+
 export type ResponseOutcome = z.infer<typeof responseOutcomeSchema>
 
 const observationSchema = z.object({
@@ -36,6 +37,7 @@ export function classifyResponse(options: {
   const failedToolCalls = options.failedToolCalls ?? []
   const finishReason = options.finishReason ?? null
   let status: ResponseOutcome["status"] = "unknown"
+
   if (options.isCancelled) {
     status = "cancelled"
   } else if (finishReason === "length") {
@@ -69,6 +71,7 @@ export function classifyResponse(options: {
   } else if (finishReason === "stop") {
     status = "partial"
   }
+
   return { status, finishReason, hasAnswer: options.hasAnswer, pendingToolCalls, failedToolCalls }
 }
 
@@ -78,38 +81,51 @@ export function messageResponseOutcome(message: UIMessage): ResponseOutcome {
       if (part.type !== "data-response-outcome") {
         return []
       }
+
       const parsed = responseOutcomeSchema.safeParse(part.data)
+
       return parsed.success ? [parsed.data] : []
     })
     .at(-1)
+
   const metadata = z.object({ responseObservation: observationSchema }).safeParse(message.metadata)
   const observation = metadata.success ? metadata.data.responseObservation : undefined
+
   // A delivered terminal answer is not undone by an ambiguous late transport failure.
   if (recorded && (!observation?.isCancelled || recorded.status === "completed")) {
     return recorded
   }
+
   const tools = message.parts.filter(isToolUIPart)
+
   const hasAnswer =
     message.role === "assistant" &&
     message.parts.some((part) => {
       if (part.type === "text") {
         return Boolean(part.text.replace(incompleteAnswerText, "").trim())
       }
+
       const block = part.type === "data-presentation" ? presentationBlockSchema.safeParse(part.data) : undefined
+
       return block?.success && block.data.state === "ready"
     })
+
   const hasClarification =
     message.role === "assistant" &&
     tools.some((part) => {
       if (getToolName(part) !== "ask_clarification" || part.state !== "output-available") {
         return false
       }
+
       return z.object({ clarification: clarificationRequestSchema }).safeParse(part.output).success
     })
+
   const hasFailedPresentation = message.parts.some((part) => {
     const block = part.type === "data-presentation" ? presentationBlockSchema.safeParse(part.data) : undefined
+
     return block?.success && block.data.state === "error"
   })
+
   return classifyResponse({
     hasAnswer: recorded?.hasAnswer ?? hasAnswer,
     hasClarification,

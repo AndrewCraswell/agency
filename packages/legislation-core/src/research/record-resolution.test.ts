@@ -9,6 +9,7 @@ import { normalizedRecordIdentifier, resolveRecord } from "./record-resolution"
 
 const pool = new pg.Pool({ connectionString: "postgresql://resolver-test.invalid/legislation" })
 const database = drizzle(pool, { schema })
+
 afterAll(async () => {
   await pool.end()
 })
@@ -27,6 +28,7 @@ describe("record identity resolution", () => {
     const query = vi
       .spyOn(pool, "query")
       .mockImplementation(async () => ({ rows: [], fields: [], command: "SELECT", rowCount: 0, oid: 0 }))
+
     try {
       await readRecordCollection(database, {
         collection: "document-sections",
@@ -77,6 +79,7 @@ describe("record identity resolution", () => {
     const query = vi
       .spyOn(pool, "query")
       .mockImplementation(async () => ({ rows: [], fields: [], command: "SELECT", rowCount: 0, oid: 0 }))
+
     try {
       await resolveRecord(database, {
         kind: "person",
@@ -93,6 +96,7 @@ describe("record identity resolution", () => {
     const query = vi
       .spyOn(pool, "query")
       .mockImplementation(async () => ({ rows: [], fields: [], command: "SELECT", rowCount: 0, oid: 0 }))
+
     try {
       const result = await resolveRecord(database, {
         kind: "bill",
@@ -100,6 +104,7 @@ describe("record identity resolution", () => {
         jurisdictionId: "jurisdiction:us",
         sessionId: "session:us:116"
       })
+
       expect(result.status).toBe("not-found")
       expect(JSON.stringify(query.mock.calls)).toContain("bill:us:116:hr:1")
       expect(JSON.stringify(query.mock.calls)).not.toContain("document_sections")

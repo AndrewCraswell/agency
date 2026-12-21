@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { runRegulatoryEmbeddingDispatch, runRegulatoryEmbeddingShardTask } from "./regulatory-embedding-tasks.js"
 
 const generationId = "a".repeat(64)
+
 const mocks = vi.hoisted(() => ({
   complete: vi.fn<() => Promise<void>>(),
   embedClient: vi.fn<(options: unknown) => void>(),
@@ -25,11 +26,13 @@ vi.mock("pg", () => ({
     }
   }
 }))
+
 vi.mock("@trigger.dev/sdk", () => ({
   idempotencyKeys: { create: mocks.key },
   task: (value: unknown) => value,
   tasks: { trigger: mocks.trigger }
 }))
+
 vi.mock("@repo/legislation-core/embeddings/openrouter-embeddings", () => ({
   OpenRouterEmbeddingClient: class {
     constructor(options: unknown) {
@@ -37,10 +40,12 @@ vi.mock("@repo/legislation-core/embeddings/openrouter-embeddings", () => ({
     }
   }
 }))
+
 vi.mock("../../ingestion/regulations/vector-jobs.js", () => ({
   initializeLegalEmbeddingShards: mocks.initialize,
   runLegalEmbeddingShardJob: mocks.runShard
 }))
+
 vi.mock("../../ingestion/regulations/vector-storage.js", () => ({
   completeLegalEmbeddingGeneration: mocks.complete
 }))
@@ -57,6 +62,7 @@ beforeEach(() => {
   }))
   mocks.initialize.mockResolvedValue({ generationId, shardCount: 16 })
 })
+
 afterEach(() => vi.unstubAllEnvs())
 
 it("initializes and submits the fixed shard inventory with stable global keys", async () => {

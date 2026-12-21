@@ -7,9 +7,11 @@ import { cn } from "@/components/ui/utils"
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
+
 function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
+
 function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
@@ -27,6 +29,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
     </DialogPrimitive.Portal>
   )
 }
+
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
@@ -36,4 +39,5 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
     />
   )
 }
+
 export { Dialog, DialogClose, DialogContent, DialogTitle }

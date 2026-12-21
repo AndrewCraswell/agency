@@ -16,26 +16,33 @@ const collection = <T extends z.ZodType>(item: T) =>
     if (typeof value === "string") {
       return undefined
     }
+
     if (typeof value !== "object" || value === null || !("item" in value) || !Array.isArray(value.item)) {
       return value
     }
+
     return {
       ...value,
       item: value.item.flatMap((candidate) => {
         const parsed = item.safeParse(candidate)
+
         return parsed.success ? [parsed.data] : []
       })
     }
   }, z.object({ item: z.array(item).default([]) }).optional())
+
 const optionalString = z.preprocess(
   (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
   z.string().optional()
 )
+
 const optionalNonemptyString = z.preprocess(
   (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
   z.string().min(1).optional()
 )
+
 const sponsorSchema = z.object({ bioguideId: optionalString, fullName: z.string().min(1) }).passthrough()
+
 const actionSchema = z
   .object({
     actionCode: optionalString,
@@ -46,7 +53,9 @@ const actionSchema = z
     type: optionalString
   })
   .passthrough()
+
 const committeeSchema = z.object({ name: z.string().min(1) }).passthrough()
+
 const relationshipDetailsSchema = z.union([
   z.string(),
   z
@@ -55,12 +64,14 @@ const relationshipDetailsSchema = z.union([
     })
     .passthrough()
 ])
+
 function normalizeBillFieldNames(value: unknown): unknown {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return value
   }
 
   const bill = value as Record<string, unknown>
+
   return {
     ...bill,
     number: bill.number ?? bill.billNumber,
@@ -79,6 +90,7 @@ const relatedBillSchema = z.preprocess(
     })
     .passthrough()
 )
+
 const textVersionSchema = z
   .object({
     date: optionalString,
@@ -89,6 +101,7 @@ const textVersionSchema = z
     type: z.string().min(1)
   })
   .passthrough()
+
 const billStatusSchema = z
   .object({
     billStatus: z.object({
@@ -146,26 +159,33 @@ export interface GovInfoNormalizationContext {
 
 function chamber(value: string | undefined): string | undefined {
   const normalized = value?.toLowerCase()
+
   if (normalized === "house") {
     return "lower"
   }
+
   if (normalized === "senate") {
     return "upper"
   }
+
   return undefined
 }
 
 function classification(type: string): string[] {
   const normalized = type.toLowerCase()
+
   if (normalized === "hr" || normalized === "s") {
     return ["bill"]
   }
+
   if (normalized === "hjres" || normalized === "sjres") {
     return ["joint-resolution"]
   }
+
   if (normalized === "hconres" || normalized === "sconres") {
     return ["concurrent-resolution"]
   }
+
   return ["resolution"]
 }
 
@@ -178,38 +198,49 @@ function relationType(value: z.infer<typeof relationshipDetailsSchema> | undefin
           .filter((type): type is string => type !== undefined)
           .join(" ")
           .toLowerCase() ?? "")
+
   return normalized.includes("companion") ? "companion" : "related"
 }
 
 function uniqueActions(actions: z.infer<typeof actionSchema>[] | undefined) {
   const seen = new Set<string>()
+
   return (actions ?? []).filter((action): action is typeof action & { text: string } => {
     if (action.text === undefined || action.text.trim().length === 0) {
       return false
     }
+
     const identity = `${action.actionDate ?? "undated"}:${action.actionTime ?? ""}:${action.text}`
+
     if (seen.has(identity)) {
       return false
     }
+
     seen.add(identity)
+
     return true
   })
 }
 
 function uniqueSponsors(sponsors: z.infer<typeof sponsorSchema>[]) {
   const seen = new Set<string>()
+
   return sponsors.filter((sponsor) => {
     const identity = sponsor.bioguideId?.toLowerCase() ?? sponsor.fullName.trim().toLowerCase()
+
     if (seen.has(identity)) {
       return false
     }
+
     seen.add(identity)
+
     return true
   })
 }
 
 function contentType(url: URL): string | undefined {
   const extension = url.pathname.split(".").at(-1)?.toLowerCase()
+
   return {
     htm: "text/html",
     html: "text/html",
@@ -226,17 +257,23 @@ function embeddedDocuments(
   return (textVersions ?? []).flatMap((version) => {
     const documents = (version.formats?.item ?? []).flatMap((format) => {
       const url = new URL(format.url)
+
       if (url.protocol !== "https:") {
         return []
       }
+
       const packageId = url.pathname.match(/\/content\/pkg\/(BILLS-[^/]+)/i)?.[1]
+
       if (packageId === undefined || !packageId.toLowerCase().startsWith(packagePrefix.toLowerCase())) {
         return []
       }
+
       const versionCode = packageId.slice(packagePrefix.length).toLowerCase()
+
       if (!/^[a-z][a-z0-9]*$/.test(versionCode)) {
         return []
       }
+
       return [
         {
           contentType: contentType(url),
@@ -247,6 +284,7 @@ function embeddedDocuments(
         } as GovInfoDocumentInput
       ]
     })
+
     return documents
   })
 }
@@ -258,6 +296,7 @@ export function normalizeGovInfoBillStatus(xml: string, context: GovInfoNormaliz
   const packagePrefix = `BILLS-${source.congress}${source.type.toLowerCase()}${source.number}`
   const federalJurisdictionId = jurisdictionId("us")
   const sessionId = legislativeSessionId("us", String(source.congress))
+
   const title =
     source.titles?.item.find((item) => item.titleType?.toLowerCase().includes("official"))?.title ??
     source.titles?.item[0]?.title
@@ -274,6 +313,7 @@ export function normalizeGovInfoBillStatus(xml: string, context: GovInfoNormaliz
     if (sponsor.bioguideId === undefined) {
       return []
     }
+
     return [
       {
         id: personId("congress", sponsor.bioguideId),

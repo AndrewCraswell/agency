@@ -11,16 +11,19 @@ import {
 } from "./scraper-washington-events.js"
 
 const context = { start: "2025-01-13", end: "2025-01-19", retrievedAt: new Date("2026-09-19T00:00:00Z") }
+
 it("resolves renamed committee codes through the same scoped publisher ID", () => {
   const raw = fixture()
   raw.extras.committees = [{ id: "34080", agency: "Senate", code: "LGLT", name: "Prior publisher name" }]
   raw.participants[0]!.name = "Prior publisher name"
   const snapshots = normalizeWashingtonScraperEvents([raw], context)
+
   const candidate = {
     id: "organization:local-government",
     jurisdictionId: "jurisdiction:wa",
     upstreamIds: { "waCommitteeId:2025-26:senate:34080": "retained-source", "waCommittee:senate:LGV": "roster" }
   }
+
   const [resolved] = resolveEventOrganizationReferences(snapshots, [candidate])
   expect(resolved?.event.organizationRelationsComplete).toBe(true)
   expect(resolved?.organizationIds).toEqual([candidate.id])
@@ -30,6 +33,7 @@ it("resolves renamed committee codes through the same scoped publisher ID", () =
     ])[0]?.event.organizationRelationsComplete
   ).toBe(false)
 })
+
 function fixture() {
   return {
     _id: "temporary-extraction-uuid",
@@ -78,14 +82,17 @@ it.each(["Other", "Agency"])("resolves %s hosts only by exact accepted publisher
   const rows = normalizeWashingtonScraperEvents([raw], context)
   const reference = `waCommitteeId:2025-26:${agency.toLowerCase()}:21488`
   expect(rows[0]?.organizationReferences).toEqual([[reference]])
+
   const candidate = {
     id: "organization:accepted-host",
     jurisdictionId: "jurisdiction:wa",
     upstreamIds: { [reference]: "retained publisher evidence" }
   }
+
   const [resolved] = resolveEventOrganizationReferences(rows, [candidate])
   expect(resolved?.organizationIds).toEqual([candidate.id])
   expect(resolved?.event.organizationRelationsComplete).toBe(true)
+
   for (const candidates of [
     [],
     [{ ...candidate, jurisdictionId: "jurisdiction:ak" }],
@@ -102,24 +109,34 @@ it.each(["Other", "Agency"])("resolves %s hosts only by exact accepted publisher
 it("still rejects malformed nonempty abbreviations", () => {
   const raw = fixture()
   raw.extras.committees[0]!.code = "invalid/code"
-  expect(() => normalizeWashingtonScraperEvents([raw], context)).toThrow()
+  expect(() => normalizeWashingtonScraperEvents([raw], context)).toThrow(Error)
 })
 
 async function archivedWindow(ids: string[], records: unknown[]) {
   const objects = new Map<string, Uint8Array>()
+
   const store = {
     exists: async (path: string) => objects.has(path),
     read: async (path: string) => {
       const bytes = objects.get(path)
-      if (!bytes) throw new Error("missing")
+
+      if (!bytes) {
+        throw new Error("missing")
+      }
+
       return bytes
     },
     put: async (path: string, bytes: Uint8Array) => {
-      if (objects.has(path)) return false
+      if (objects.has(path)) {
+        return false
+      }
+
       objects.set(path, bytes)
+
       return true
     }
   }
+
   const entries = [
     {
       path: "_data/wa/meeting_window.json",
@@ -134,11 +151,14 @@ async function archivedWindow(ids: string[], records: unknown[]) {
     },
     ...records.map((value, index) => ({ path: `_data/wa/event_${index}.json`, value }))
   ]
+
   const files = entries.map(({ path, value }) => {
     const bytes = Buffer.from(JSON.stringify(value))
     objects.set(path, bytes)
+
     return { path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }
   })
+
   const revision = "d43f853796ceeeb49205f7d144790647764ce105"
   objects.set(
     "attempt.json",
@@ -166,6 +186,7 @@ async function archivedWindow(ids: string[], records: unknown[]) {
     )
   )
   const retained = await archiveScraperAttempt(store, store, "wa-events-test")
+
   return { store, manifestPath: retained.manifestPath, approvedBuild: "a".repeat(64), retrievedAt: context.retrievedAt }
 }
 
@@ -174,18 +195,22 @@ it("admits complete retained windows, including empty windows, but never partial
   const empty = await prepareWashingtonEventWindow(await archivedWindow([], []))
   expect(empty.snapshots).toEqual([])
   expect(empty.completeSnapshot).toBe(false)
+
   for (const [ids, records] of [
     [["32346"], []],
     [[], [fixture()]],
     [["32346", "32346"], [fixture()]]
-  ] as const)
-    await expect(prepareWashingtonEventWindow(await archivedWindow([...ids], [...records]))).rejects.toThrow()
+  ] as const) {
+    await expect(prepareWashingtonEventWindow(await archivedWindow([...ids], [...records]))).rejects.toThrow(Error)
+  }
+
   const input = await archivedWindow(["32346"], [fixture()])
   await expect(prepareWashingtonEventWindow({ ...input, approvedBuild: "c".repeat(64) })).rejects.toThrow(/approved/)
 })
 
 it("binds even empty extractions to the exact frozen work item", async () => {
   const input = await archivedWindow([], [])
+
   const { path, plan } = await retainEventWindowPlan(input.store, {
     jurisdiction: "wa",
     session: "2025-2026",
@@ -194,11 +219,13 @@ it("binds even empty extractions to the exact frozen work item", async () => {
     end: "2025-01-26",
     daysPerWindow: 7
   })
+
   const prepared = await preparePlannedWashingtonEventWindow({
     ...input,
     planPath: path,
     windowId: plan.windows[0]!.id
   })
+
   expect(prepared.planId).toBe(plan.id)
   expect(prepared.snapshots).toEqual([])
   await expect(
@@ -221,15 +248,18 @@ describe("Washington shared event preparation", () => {
     expect(row?.organizationIds).toEqual([])
     expect(row?.event.organizationRelationsComplete).toBe(true)
     expect(resolveEventOrganizationReferences([row!], [])[0]?.event.organizationRelationsComplete).toBe(false)
+
     const candidate = {
       id: "organization:fixture:joint",
       jurisdictionId: "jurisdiction:wa",
       upstreamIds: { "waCommittee:joint:JLARC": "https://leg.wa.gov/about-the-legislature/committees/joint/jlarc" }
     }
+
     expect(resolveEventOrganizationReferences([row!], [candidate])[0]?.organizationIds).toEqual([candidate.id])
+
     for (const id of ["0", "-0", "-05", "+5", "5.0", "", "--5"]) {
       record.extras.committees[0]!.id = id
-      expect(() => normalizeWashingtonScraperEvents([record], context)).toThrow()
+      expect(() => normalizeWashingtonScraperEvents([record], context)).toThrow(Error)
     }
   })
   it("preserves publisher date when UTC serialization crosses midnight", () => {
@@ -243,6 +273,7 @@ describe("Washington shared event preparation", () => {
       ],
       { ...context, start: "2025-01-14", end: "2025-01-14" }
     )
+
     expect(row?.event.publisherLocalDate).toBe("2025-01-14")
     expect(row?.event.startAt?.toISOString()).toBe("2025-01-15T00:00:00.000Z")
   })
@@ -266,18 +297,23 @@ describe("Washington shared event preparation", () => {
   })
   it("reuses relationship resolvers and refuses unresolved or ambiguous identities", () => {
     const rows = normalizeWashingtonScraperEvents([fixture()], context)
+
     const resolved = resolveEventOrganizationReferences(rows, [
       { id: "org-ed", jurisdictionId: "jurisdiction:wa", upstreamIds: { "waCommittee:house:ED": "source" } }
     ])
+
     expect(resolved[0]?.organizationIds).toEqual(["org-ed"])
     expect(resolveEventOrganizationReferences(rows, [])[0]?.event.organizationRelationsComplete).toBe(false)
+
     const bills = resolveAgendaBillReferences(rows, [
       { id: "bill", identifier: "HB1000", jurisdictionId: "jurisdiction:wa", sessionId: "session:wa:2025-2026" }
     ])
+
     expect(bills[0]?.agendaItems[1]?.billIds).toEqual(["bill"])
   })
   it("keeps meeting identity when a new extraction changes UUID, title or scheduled time", () => {
     const [first] = normalizeWashingtonScraperEvents([fixture()], context)
+
     const [changed] = normalizeWashingtonScraperEvents(
       [
         {
@@ -290,6 +326,7 @@ describe("Washington shared event preparation", () => {
       ],
       context
     )
+
     expect(changed?.event.id).toBe(first?.event.id)
   })
   it("rejects invalid source identity, duplicate meetings, clock offsets and scope", () => {
@@ -299,8 +336,10 @@ describe("Washington shared event preparation", () => {
       { start_date: "2025-01-14T13:30:00-05:00" },
       { start_date: "2025-01-20T13:30:00-08:00" },
       { participants: [] }
-    ])
-      expect(() => normalizeWashingtonScraperEvents([{ ...fixture(), ...change }], context)).toThrow()
+    ]) {
+      expect(() => normalizeWashingtonScraperEvents([{ ...fixture(), ...change }], context)).toThrow(Error)
+    }
+
     expect(() => normalizeWashingtonScraperEvents([fixture(), fixture()], context)).toThrow(/unique/)
     expect(() => normalizeWashingtonScraperEvents([], { ...context, end: "2025-01-20" })).toThrow(/seven/)
     expect(() => normalizeWashingtonScraperEvents([], { ...context, start: "2024-01-01", end: "2024-01-01" })).toThrow(

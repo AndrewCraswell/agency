@@ -22,29 +22,38 @@ it.each([
     let generations = 0
     let calls = 0
     const abort = new AbortController()
+
     const prepareStep = vi.fn<NonNullable<Parameters<typeof runResearchAgent>[0]["prepareStep"]>>(() => ({
       toolChoice: "auto"
     }))
+
     const execute = vi.fn<() => Promise<unknown>>(async () => {
       calls++
+
       if (ending === "cancel" && calls === researchSteps * callsPerStep) {
         abort.abort()
       }
+
       if (shouldFail) {
         throw new ResearchFailure("dependency_unavailable", "fixture-failure")
       }
+
       return { evidence: "Agencies must publish procurement reports." }
     })
+
     const clarify = vi.fn<() => Promise<{ question: string }>>(async () => ({ question: "Which jurisdiction?" }))
+
     const model = new MockLanguageModelV4({
       doStream: async () => {
         generations++
         const isEnding = generations > researchSteps
         const isSynthesis = isEnding && ending !== "clarification"
+
         return {
           stream: new ReadableStream({
             start(controller) {
               controller.enqueue({ type: "stream-start", warnings: [] })
+
               if (isSynthesis) {
                 controller.enqueue({ type: "text-start", id: "answer" })
                 controller.enqueue({
@@ -70,6 +79,7 @@ it.each([
                   })
                 }
               }
+
               controller.enqueue({
                 type: "finish",
                 finishReason: {
@@ -87,6 +97,7 @@ it.each([
         }
       }
     })
+
     const result = await collectChatStream(
       runResearchAgent({
         sessionId: "continued-research",
@@ -101,11 +112,13 @@ it.each([
         prepareStep
       }).stream
     )
+
     const expectedGenerations = researchSteps + (ending === "cancel" ? 0 : 1)
     expect(model.doStreamCalls).toHaveLength(expectedGenerations)
     expect(model.doStreamCalls.every((call) => call.toolChoice?.type === "auto")).toBe(true)
     expect(prepareStep).toHaveBeenCalledTimes(expectedGenerations)
     expect(execute).toHaveBeenCalledTimes(researchSteps * callsPerStep)
+
     const expectedOutput =
       ending === "answer"
         ? {
@@ -113,6 +126,7 @@ it.each([
             text: shouldFail ? "Research is incomplete." : "Agencies must publish procurement reports."
           }
         : { termination: ending === "cancel" ? "abort" : "clarification", text: "" }
+
     expect(result.output).toMatchObject(expectedOutput)
     expect(clarify).toHaveBeenCalledTimes(ending === "clarification" ? 1 : 0)
     expect(result.events.filter((event) => event.type === "call" && event.tool === "get_bill")).toHaveLength(

@@ -69,6 +69,7 @@ function candidate(recordType: "document" | "structured", id: string): Amendment
       snippet: null
     }
   }
+
   return {
     document: {
       billId: "bill:1",

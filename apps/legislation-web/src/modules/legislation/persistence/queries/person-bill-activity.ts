@@ -72,6 +72,7 @@ export function buildPersonBillActivityListQuery(database: LegislationDatabase, 
   const scope = cursorScope(input)
   const cursor = decodeCursor(input.cursor, scope)
   const sponsorRole = normalizedSponsorRole()
+
   const activities = database
     .select({
       billId: billSponsors.billId,
@@ -94,6 +95,7 @@ export function buildPersonBillActivityListQuery(database: LegislationDatabase, 
     )
     .groupBy(billSponsors.billId)
     .as("person_bill_activities")
+
   const latestActions = database
     .select({
       latestActionAt: sql<Date | null>`max(${billActionTimestamp()})`
@@ -103,6 +105,7 @@ export function buildPersonBillActivityListQuery(database: LegislationDatabase, 
     .from(billActions)
     .where(eq(billActions.billId, bills.id))
     .as("person_bill_activity_latest_actions")
+
   const cursorPredicate =
     cursor === undefined
       ? undefined
@@ -142,13 +145,16 @@ export async function listPersonBillActivity(
 ): Promise<PersonBillActivityPage> {
   const limit = parseLimit(input.limit)
   const rows = await buildPersonBillActivityListQuery(database, input)
+
   const items = rows.slice(0, limit).map((row) => ({
     bill: { ...row.bill, latestActionAt: row.latestActionAt },
     firstObservedAt: requiredObservationDate(row.firstObservedAt, "firstObservedAt"),
     latestObservedAt: requiredObservationDate(row.latestObservedAt, "latestObservedAt"),
     roles: row.roles
   }))
+
   const last = items.at(-1)
+
   return {
     items,
     nextCursor:
@@ -167,6 +173,7 @@ function requiredObservationDate(value: Date | null, name: string): Date {
   if (!(value instanceof Date) || Number.isNaN(value.valueOf())) {
     throw new LegislationError("unprocessable", `Person bill activity ${name} is incomplete`)
   }
+
   return value
 }
 
@@ -201,22 +208,27 @@ function dateBound(expression: SQLWrapper, value: string, direction: "from" | "t
       ? sql`${expression} >= ${value}::date`
       : sql`${expression} < (${value}::date + interval '1 day')`
   }
+
   return direction === "from" ? sql`${expression} >= ${value}` : sql`${expression} <= ${value}`
 }
 
 function parseLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_LIMIT
+
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new LegislationError("invalid_request", `limit must be between 1 and ${MAX_LIMIT}`)
   }
+
   return limit
 }
 
 function requiredPersonId(value: string): string {
   const normalized = value.trim()
+
   if (normalized.length === 0 || normalized.length > 256) {
     throw new LegislationError("invalid_request", "personId must be between 1 and 256 characters")
   }
+
   return normalized
 }
 
@@ -224,15 +236,19 @@ function validateDateRange(from: string | undefined, to: string | undefined): vo
   if (from !== undefined && !validDateBound(from)) {
     throw new LegislationError("invalid_request", "from must be an ISO date or RFC3339 timestamp")
   }
+
   if (to !== undefined && !validDateBound(to)) {
     throw new LegislationError("invalid_request", "to must be an ISO date or RFC3339 timestamp")
   }
+
   if (from !== undefined && to !== undefined) {
     if (isIsoDate(from) !== isIsoDate(to)) {
       throw new LegislationError("invalid_request", "from and to must use the same format")
     }
+
     const fromTimestamp = Date.parse(from)
     const toTimestamp = Date.parse(to) + (isIsoDate(to) ? 86_400_000 : 0)
+
     if (isIsoDate(to) ? fromTimestamp >= toTimestamp : fromTimestamp > toTimestamp) {
       throw new LegislationError("invalid_request", "from must be less than or equal to to")
     }
@@ -254,18 +270,23 @@ function decodeCursor(
   if (cursor === undefined) {
     return undefined
   }
+
   let parsed: unknown
+
   try {
     parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
   } catch {
     throw invalidCursor()
   }
+
   if (!isRecord(parsed) || parsed.version !== 1 || !isText(parsed.id) || !isText(parsed.latestObservedAt)) {
     throw invalidCursor()
   }
+
   if (!isRfc3339Timestamp(parsed.latestObservedAt) || !sameScope(parsed.scope, expectedScope)) {
     throw invalidCursor()
   }
+
   return { id: parsed.id, latestObservedAt: parsed.latestObservedAt, scope: expectedScope, version: 1 }
 }
 

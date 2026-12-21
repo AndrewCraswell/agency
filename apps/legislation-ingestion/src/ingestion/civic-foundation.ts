@@ -94,14 +94,19 @@ export async function auditCanonicalCivicFoundation(
       .from(organizationMemberships)
       .orderBy(organizationMemberships.id)
   ])
+
   const incompletePersonIds = personRows.filter((row) => !isPersonCivicFoundationComplete(row)).map((row) => row.id)
+
   const incompleteOrganizationIds = organizationRows
     .filter((row) => !isOrganizationCivicFoundationComplete(row))
     .map((row) => row.id)
+
   const incompleteTermIds = termRows.filter((row) => !isTermCivicFoundationComplete(row)).map((row) => row.id)
+
   const incompleteMembershipIds = membershipRows
     .filter((row) => !isMembershipCivicFoundationComplete(row))
     .map((row) => row.id)
+
   return {
     complete:
       incompletePersonIds.length === 0 &&
@@ -135,10 +140,12 @@ async function requireOrganizationInJurisdiction(
   if (organizationId === null) {
     return
   }
+
   const organization = await database.query.organizations.findFirst({
     columns: { jurisdictionId: true },
     where: eq(organizations.id, organizationId)
   })
+
   if (organization === undefined || organization.jurisdictionId !== jurisdictionId) {
     throw new Error(
       `Canonical foundation organization is not authoritative in the required jurisdiction: ${organizationId}`
@@ -156,9 +163,11 @@ async function requireTermScope(
     columns: { jurisdictionId: true },
     where: eq(people.id, personId)
   })
+
   if (person === undefined || person.jurisdictionId !== jurisdictionId) {
     throw new Error(`Canonical foundation term person is not in jurisdiction: ${personId}`)
   }
+
   await requireOrganizationInJurisdiction(database, organizationId, jurisdictionId)
 }
 
@@ -172,19 +181,24 @@ export async function applyCanonicalCivicFoundationRecord(
   record: CanonicalCivicFoundationRecord
 ): Promise<void> {
   const source = sourceUpdate(record.source)
+
   if (record.kind === "person") {
     const updated = await database
       .update(people)
       .set({ ...source, isActive: record.isActive, name: record.name })
       .where(and(eq(people.id, record.id), eq(people.jurisdictionId, record.jurisdictionId)))
       .returning({ id: people.id })
+
     if (updated.length === 0) {
       throw new Error(`Canonical civic foundation source referenced unknown person: ${record.id}`)
     }
+
     return
   }
+
   if (record.kind === "organization") {
     await requireOrganizationInJurisdiction(database, record.parentOrganizationId, record.jurisdictionId)
+
     const updated = await database
       .update(organizations)
       .set({
@@ -197,13 +211,17 @@ export async function applyCanonicalCivicFoundationRecord(
       })
       .where(and(eq(organizations.id, record.id), eq(organizations.jurisdictionId, record.jurisdictionId)))
       .returning({ id: organizations.id })
+
     if (updated.length === 0) {
       throw new Error(`Canonical civic foundation source referenced unknown organization: ${record.id}`)
     }
+
     return
   }
+
   if (record.kind === "term") {
     await requireTermScope(database, record.personId, record.jurisdictionId, record.organizationId)
+
     const updated = await database
       .update(legislativeTerms)
       .set({
@@ -221,11 +239,14 @@ export async function applyCanonicalCivicFoundationRecord(
         )
       )
       .returning({ id: legislativeTerms.id })
+
     if (updated.length === 0) {
       throw new Error(`Canonical civic foundation source referenced unknown term: ${record.id}`)
     }
+
     return
   }
+
   const [organization, person] = await Promise.all([
     database.query.organizations.findFirst({
       columns: { jurisdictionId: true },
@@ -233,6 +254,7 @@ export async function applyCanonicalCivicFoundationRecord(
     }),
     database.query.people.findFirst({ columns: { jurisdictionId: true }, where: eq(people.id, record.personId) })
   ])
+
   if (
     organization === undefined ||
     person === undefined ||
@@ -241,6 +263,7 @@ export async function applyCanonicalCivicFoundationRecord(
   ) {
     throw new Error(`Canonical civic foundation membership links are not authoritative: ${record.id}`)
   }
+
   const updated = await database
     .update(organizationMemberships)
     .set({ ...source, isActive: record.isActive, label: record.label, role: record.role })
@@ -252,6 +275,7 @@ export async function applyCanonicalCivicFoundationRecord(
       )
     )
     .returning({ id: organizationMemberships.id })
+
   if (updated.length === 0) {
     throw new Error(`Canonical civic foundation source referenced unknown membership: ${record.id}`)
   }
@@ -278,10 +302,13 @@ export async function importCanonicalCivicFoundationRecords(
   const contentHash = parseCanonicalFoundationContentHash(options.contentHash)
   const counts = createJobCounts({ discovered: records.length })
   const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
+
   const existing = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, canonicalCivicFoundationCheckpointSource), eq(syncCheckpoints.stream, stream))
   })
+
   const cursor = existing?.cursor
+
   const startingIndex =
     cursor?.contentHash === contentHash &&
     typeof cursor.index === "number" &&
@@ -289,15 +316,19 @@ export async function importCanonicalCivicFoundationRecords(
     cursor.index >= 0
       ? Math.min(cursor.index, records.length)
       : 0
+
   counts.skipped = startingIndex
   let index = startingIndex
+
   for (const rawRecord of records.slice(startingIndex)) {
     const parsed = canonicalCivicFoundationRecordSchema.safeParse(rawRecord)
+
     if (!parsed.success) {
       counts.failed += 1
       failures.push({ message: parsed.error.issues.map((issue) => issue.message).join("; "), retryable: false })
       break
     }
+
     try {
       await applyCanonicalCivicFoundationRecord(database, parsed.data)
       counts.read += 1
@@ -314,8 +345,10 @@ export async function importCanonicalCivicFoundationRecords(
       break
     }
   }
+
   const audit = await auditCanonicalCivicFoundation(database)
   const complete = failures.length === 0 && index === records.length && audit.complete
+
   const checkpoint = {
     complete,
     contentHash,
@@ -325,7 +358,9 @@ export async function importCanonicalCivicFoundationRecords(
     incompleteTermCount: audit.incompleteTermIds.length,
     index
   }
+
   await saveCivicFoundationCheckpoint(database, stream, contentHash, index, complete, checkpoint)
+
   return { audit, checkpoint, counts, failures }
 }
 

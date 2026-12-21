@@ -18,6 +18,7 @@ export const frRenditionSchema = z.strictObject({
   inspection: frPdfInspectionSchema,
   storageLocator: z.string().min(1)
 })
+
 const contract = "fr-publication-storage-2026-09-14"
 
 /** Initial bounded issue writer. No source requests, model calls or external work inside the transaction. */
@@ -33,27 +34,33 @@ export async function publishFrIssue(
   const renditions = z.array(frRenditionSchema).max(1000).parse(input.renditions)
   const byNumber = new Map(renditions.map((rendition) => [rendition.receipt.unit.documentNumber, rendition]))
   invariant(byNumber.size === renditions.length, "fr_duplicate_rendition")
+
   return withLease(pool, lease, async (client, generation) => {
     invariant(generation.unit.sourceId === "govinfo-fr" && generation.unit.issueDate !== null, "fr_issue_required")
     invariant(generation.summary.warnings.length === 0, "fr_source_review_required")
     invariant(["blocked", "validated", "published"].includes(generation.state), "fr_staging_not_validated")
     await requireRights(client, generation.rights_profile_id, "displayText")
     await requireRights(client, generation.rights_profile_id, "localSearch")
+
     const count = await client.query<{ bytes: number; count: number }>(
       `SELECT coalesce(sum(payload_bytes),0)::float8 AS bytes,count(*)::int AS count
        FROM legislation.legal_import_records WHERE generation_id=$1`,
       [lease.generationId]
     )
+
     const totals = count.rows[0]
     invariant(
       totals && totals.bytes <= storageBatchBytes && totals.count <= 1000,
       "fr_issue_requires_partitioned_writer"
     )
+
     const staged = await client.query<{ payload: unknown }>(
       "SELECT payload FROM legislation.legal_import_records WHERE generation_id=$1 ORDER BY ordinal",
       [lease.generationId]
     )
+
     const records = staged.rows.map((row) => regulatoryRecordSchema.parse(row.payload))
+
     const reconciliation = reconcileFrIssue({
       unit: generation.unit,
       summary: generation.summary,
@@ -61,13 +68,16 @@ export async function publishFrIssue(
       metadata: metadata.records,
       metadataManifestId: metadata.id
     })
+
     invariant(reconciliation.metadataComplete, "fr_metadata_incomplete")
     invariant(renditions.length === records.length, "fr_rendition_count_mismatch")
+
     const selectedMetadata = new Map(
       metadata.records
         .filter((record) => record.publication_date === generation.unit.issueDate)
         .map((record) => [normalizeFrDocumentNumber(record.document_number), record])
     )
+
     const prepared = records.map((record) => {
       const number = normalizeFrDocumentNumber(record.nativeId)
       const source = selectedMetadata.get(number)
@@ -86,6 +96,7 @@ export async function publishFrIssue(
         expectedPages: source.end_page - source.start_page + 1
       })
       invariant(record.textHash === digest(record.text), "fr_staged_text_hash_mismatch")
+
       return {
         number,
         record,
@@ -96,6 +107,7 @@ export async function publishFrIssue(
         )
       }
     })
+
     const snapshotHash = digest(
       JSON.stringify([
         contract,
@@ -103,23 +115,28 @@ export async function publishFrIssue(
         prepared.map((row) => [row.number, row.contentHash, row.rendition.receipt.sha256, row.rendition.inspection])
       ])
     )
+
     const existing = await client.query<{ snapshot_hash: string }>(
       "SELECT snapshot_hash FROM legislation.regulatory_publication_batches WHERE generation_id=$1",
       [lease.generationId]
     )
+
     if (existing.rows[0]) {
       invariant(
         existing.rows[0].snapshot_hash === snapshotHash && generation.state === "published",
         "fr_snapshot_conflict"
       )
+
       return { generationId: lease.generationId, publications: records.length, reused: true }
     }
+
     invariant(generation.state !== "published", "fr_published_snapshot_missing")
     await client.query(
       `INSERT INTO legislation.regulatory_publication_batches
       (generation_id,metadata_manifest_id,metadata_manifest,snapshot_hash,reconciliation) VALUES($1,$2,$3,$4,$5)`,
       [lease.generationId, metadata.id, metadata, snapshotHash, reconciliation]
     )
+
     for (const row of prepared) {
       await writeFrPublication(client, {
         identity: { kind: "publisher_number" },
@@ -129,10 +146,12 @@ export async function publishFrIssue(
         row
       })
     }
+
     await client.query(
       "UPDATE legislation.legal_import_generations SET state='published',blocked_reason=NULL WHERE id=$1",
       [lease.generationId]
     )
+
     return { generationId: lease.generationId, publications: records.length, reused: false }
   })
 }

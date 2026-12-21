@@ -30,6 +30,7 @@ describe("Open States schedule cutover selection", () => {
       externalId: "openstates-scraper:bills:ak:34",
       deduplicationKey: "production:openstates-scraper:bills:ak"
     })
+
     expect(isManagedScraperSchedule(scraper, "production")).toBe(true)
     expect(isLegacyAlaskaOrNorthCarolinaApiSchedule(scraper)).toBe(false)
   })

@@ -6,9 +6,12 @@ const manifest = {
   records: ["a", "b", "c"].map((id) => ({ id, versionId: `${id}-version`, input: `source ${id}` })),
   queries: [{ id: "q", input: "question", relevantIds: ["a"] }]
 }
+
 const systems = [{ model: "fixture", queries: [{ queryId: "q", ranked: [{ id: "c" }, { id: "a" }, { id: "b" }] }] }]
+
 function reviewFor(input: unknown = manifest, noAnswer = false, reviewerKind: "automated" | "human" = "automated") {
   const pool = buildRegulatoryJudgmentPool(input, systems, 25)
+
   return {
     ...pool,
     queries: pool.queries.map((query) => ({
@@ -56,6 +59,7 @@ describe("reviewed regulatory scoring", () => {
       ...manifest,
       queries: [{ id: "q", input: "question", relevantIds: [], answerability: "no_answer" }]
     }
+
     const review = reviewFor(input, true)
     expect(scoreReviewedRegulatoryJudgments(input, systems, review).results[0]).toMatchObject({
       queries: [{ queryId: "q", metrics: null }],
@@ -63,6 +67,7 @@ describe("reviewed regulatory scoring", () => {
       meanRecallAt25: null,
       meanNdcgAt10: null
     })
+
     const contradiction = {
       ...review,
       queries: review.queries.map((q) => ({
@@ -73,6 +78,7 @@ describe("reviewed regulatory scoring", () => {
         }))
       }))
     }
+
     expect(() => scoreReviewedRegulatoryJudgments(input, systems, contradiction)).toThrow("answerability_conflict")
   })
   it("reports complete human review and requires human adjudication for disagreement", () => {
@@ -84,6 +90,7 @@ describe("reviewed regulatory scoring", () => {
       modelSelected: false,
       bulkEmbeddingAuthorized: false
     })
+
     const disputed = {
       ...human,
       queries: human.queries.map((query) => ({
@@ -97,7 +104,9 @@ describe("reviewed regulatory scoring", () => {
         }))
       }))
     }
+
     expect(() => scoreReviewedRegulatoryJudgments(manifest, systems, disputed)).toThrow("human_disagreement_unresolved")
+
     const adjudicated = {
       ...disputed,
       queries: disputed.queries.map((query) => ({
@@ -113,6 +122,7 @@ describe("reviewed regulatory scoring", () => {
         }))
       }))
     }
+
     expect(scoreReviewedRegulatoryJudgments(manifest, systems, adjudicated).humanReviewComplete).toBe(true)
   })
   it("refuses unreviewed, incomplete, duplicated, or altered evidence", () => {
@@ -120,6 +130,7 @@ describe("reviewed regulatory scoring", () => {
       scoreReviewedRegulatoryJudgments(manifest, systems, buildRegulatoryJudgmentPool(manifest, systems, 25))
     ).toThrow("reviews")
     const review = reviewFor()
+
     for (const field of ["text", "versionId", "inputHash"]) {
       const altered = {
         ...review,
@@ -128,14 +139,18 @@ describe("reviewed regulatory scoring", () => {
           candidates: q.candidates.map((c) => ({ ...c, [field]: "changed" }))
         }))
       }
+
       expect(() => scoreReviewedRegulatoryJudgments(manifest, systems, altered)).toThrow("evidence_changed")
     }
+
     const missing = { ...review, queries: review.queries.map((q) => ({ ...q, candidates: q.candidates.slice(1) })) }
     expect(() => scoreReviewedRegulatoryJudgments(manifest, systems, missing)).toThrow("query_coverage")
+
     const duplicated = {
       ...review,
       queries: review.queries.map((q) => ({ ...q, candidates: q.candidates.map(() => q.candidates[0]) }))
     }
+
     expect(() => scoreReviewedRegulatoryJudgments(manifest, systems, duplicated)).toThrow("duplicate_candidate")
     expect(() => scoreReviewedRegulatoryJudgments(manifest, systems, { ...review, manifestHash: "changed" })).toThrow(
       "identity_mismatch"

@@ -7,18 +7,24 @@ export const evaluationInputContract = "deduplicated-reference-evidence"
 export function buildEvaluationInput(item: EvalCase, result: CaseResult) {
   let reference = item.reference
   const referenceEvidence: { turn: number; callId: string; dataHash: string }[] = []
+
   for (const event of result.events) {
     if (event.type !== "result") {
       continue
     }
+
     const parsed = z.object({ data: z.json() }).safeParse(event.value)
+
     if (!parsed.success) {
       continue
     }
+
     const serialized = JSON.stringify(parsed.data.data)
+
     if (serialized.length < 100 || !reference.includes(serialized)) {
       continue
     }
+
     const dataHash = digest(parsed.data.data)
     reference = reference.replaceAll(
       serialized,
@@ -26,6 +32,7 @@ export function buildEvaluationInput(item: EvalCase, result: CaseResult) {
     )
     referenceEvidence.push({ turn: event.turn, callId: event.callId, dataHash })
   }
+
   const input = {
     inputContract: evaluationInputContract,
     request: item.messages,
@@ -36,5 +43,6 @@ export function buildEvaluationInput(item: EvalCase, result: CaseResult) {
     turns: result.turns.map((turn) => ({ text: turn.text, termination: turn.termination })),
     events: result.events
   }
+
   return { input, inputHash: digest(input), inputCharacters: canonicalJson(input).length }
 }

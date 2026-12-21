@@ -67,6 +67,7 @@ describe("amendment collection queries", () => {
       recordTypes: ["document", "structured"],
       statuses: ["engrossed", "introduced"]
     } satisfies AmendmentReadInput
+
     const cursor = decodeAmendmentContinuationCursor(input.cursor, input)
 
     const structured = buildStructuredAmendmentListQuery(database, input, cursor, "submitted-desc", 25).toSQL().sql
@@ -100,6 +101,7 @@ describe("amendment collection queries", () => {
       submittedFrom: "2026-01-01",
       submittedTo: "2026-02-01"
     }
+
     const cursor = amendmentContinuationCursor(
       summary("amendment:document:document:1", "document", "2026-02-01"),
       input

@@ -95,6 +95,7 @@ export class OpenRouterEmbeddingClient {
 
   async #waitForRetry(attempt: number, inputCount: number) {
     this.#metrics.retries += 1
+
     try {
       await waitForRequestRetry(attempt, this.#signal)
     } catch (error) {
@@ -106,29 +107,34 @@ export class OpenRouterEmbeddingClient {
   async embed(values: string[], inputType: "document" | "query" = "document"): Promise<EmbeddingResult> {
     this.#signal?.throwIfAborted()
     const input = [...values]
+
     if (input.length < 1 || input.length > MAXIMUM_BATCH_SIZE || input.some((value) => value.trim().length === 0)) {
       throw new Error(`Embedding batch must contain 1 to ${MAXIMUM_BATCH_SIZE} nonempty inputs`)
     }
+
     if (input.some((value) => value.length > MAX_EMBEDDING_INPUT_CHARACTERS)) {
       throw new Error(
         `Embedding inputs exceed ${MAX_EMBEDDING_INPUT_CHARACTERS} characters; split them before submission`
       )
     }
+
     if (input.some((value) => !value.isWellFormed())) {
       throw new Error("Embedding inputs must contain well-formed Unicode")
     }
+
     await validateEmbeddingTokenBudget(this.#route.model, input)
     this.#signal?.throwIfAborted()
     this.#metrics.batches += 1
     this.#metrics.requested += input.length
+
     // Freeze once: every retry must embed exactly the text the caller hashed, even if its array changes.
     const requestBody = JSON.stringify({
-      ...(this.#route.dimensionsParameter ? { dimensions: this.#route.dimensions } : {}),
+      ...(this.#route.dimensionsParameter && { dimensions: this.#route.dimensions }),
       encoding_format: "float",
       input,
-      ...(this.#route.documentInputType
-        ? { input_type: inputType === "query" ? this.#route.queryInputType : this.#route.documentInputType }
-        : {}),
+      ...(this.#route.documentInputType && {
+        input_type: inputType === "query" ? this.#route.queryInputType : this.#route.documentInputType
+      }),
       model: this.#route.model,
       provider: { allow_fallbacks: false, data_collection: "deny" }
     })
@@ -139,6 +145,7 @@ export class OpenRouterEmbeddingClient {
       this.#signal?.throwIfAborted()
       const timeout = AbortSignal.timeout(this.#timeoutMs)
       const signal = this.#signal ? AbortSignal.any([this.#signal, timeout]) : timeout
+
       try {
         response = await this.#fetch(new URL("embeddings", this.#baseUrl), {
           body: requestBody,
@@ -146,6 +153,7 @@ export class OpenRouterEmbeddingClient {
           method: "POST",
           signal
         })
+
         // The request deadline also covers receiving the body, not just headers.
         if (response.ok) {
           body = await response.text()
@@ -153,6 +161,7 @@ export class OpenRouterEmbeddingClient {
           await response.body?.cancel().catch(() => undefined)
           body = ""
         }
+
         signal.throwIfAborted()
       } catch (error) {
         if (
@@ -164,6 +173,7 @@ export class OpenRouterEmbeddingClient {
           this.#signal?.throwIfAborted()
           throw error
         }
+
         await this.#waitForRetry(attempt, input.length)
         continue
       }
@@ -171,15 +181,20 @@ export class OpenRouterEmbeddingClient {
       if (response.ok) {
         const result = responseSchema.parse(JSON.parse(body))
         const providerModel = this.#route.model.split("/").at(-1)
+
         if (result.model !== this.#route.model && result.model !== providerModel) {
           throw new Error("Embedding response used unexpected model")
         }
+
         const ordered = result.data.toSorted((left, right) => left.index - right.index)
+
         if (ordered.some((item, index) => item.index !== index)) {
           this.#metrics.failed += input.length
           throw new Error("Embedding response indices must cover each input exactly once")
         }
+
         const embeddings = ordered.map((item) => item.embedding)
+
         if (
           embeddings.length !== input.length ||
           embeddings.some((embedding) => embedding.length !== this.#route.dimensions)
@@ -187,7 +202,9 @@ export class OpenRouterEmbeddingClient {
           this.#metrics.failed += input.length
           throw new Error(`Embedding response must contain one ${this.#route.dimensions}-dimensional vector per input`)
         }
+
         this.#metrics.created += embeddings.length
+
         return {
           embeddings,
           model: this.#route.model,
@@ -197,13 +214,16 @@ export class OpenRouterEmbeddingClient {
       }
 
       const retryable = isTransientHttpStatus(response.status)
+
       if (response.status === 429) {
         this.#metrics.rateLimited += 1
       }
+
       if (!retryable || attempt === this.#maximumAttempts) {
         this.#metrics.failed += input.length
         throw new Error(`OpenRouter embedding request failed with HTTP ${response.status}`)
       }
+
       await this.#waitForRetry(attempt, input.length)
     }
 

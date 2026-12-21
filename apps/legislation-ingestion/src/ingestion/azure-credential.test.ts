@@ -6,8 +6,10 @@ const mocks = vi.hoisted(() => ({
   construct: vi.fn(),
   getToken: vi.fn(async (..._arguments: unknown[]) => ({ token: "fixture-token", expiresOnTimestamp: 12345 }))
 }))
+
 vi.mock("@azure/identity", () => {
   mocks.load()
+
   return {
     DefaultAzureCredential: class {
       constructor() {

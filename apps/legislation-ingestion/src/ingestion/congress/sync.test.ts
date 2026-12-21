@@ -10,6 +10,7 @@ const billMocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@repo/legislation-core/database/bill-read", () => ({ getBillById: billMocks.getBillById }))
+
 vi.mock("../../persistence/bill-aggregates.js", () => ({ upsertBillAggregate: billMocks.upsertBillAggregate }))
 
 import {
@@ -25,11 +26,13 @@ const NULL_DATE_ERROR = new ProviderHttpError(
 )
 
 beforeEach(() => vi.clearAllMocks())
+
 afterEach(() => vi.useRealTimers())
 
 describe("Congress bill scan continuation", () => {
   const from = new Date("2026-09-01T00:00:00.000Z")
   const to = new Date("2026-09-02T00:00:00.000Z")
+
   const reference = (number: string, updateDate = "2026-09-01"): CongressBillReference => ({
     congress: 119,
     number,
@@ -37,6 +40,7 @@ describe("Congress bill scan continuation", () => {
     updateDate,
     url: `https://api.congress.gov/v3/bill/119/hr/${number}`
   })
+
   const bundle = (record: CongressBillReference) => ({ bill: { ...record, title: "Test bill" } })
 
   it("resumes tied dates in changed order without downloading already committed bills", async () => {
@@ -46,12 +50,15 @@ describe("Congress bill scan continuation", () => {
     const exhausted = new CongressRequestBudgetExhaustedError(new Date(), "allocation_exhausted")
     let isResumed = false
     const ranges: Array<[string, string]> = []
+
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => {
       if (!isResumed && record.number === "1") {
         throw exhausted
       }
+
       return bundle(record)
     })
+
     const client = {
       getBillBundle,
       async *listUpdated(start: Date, end: Date) {
@@ -59,6 +66,7 @@ describe("Congress bill scan continuation", () => {
         yield* isResumed ? [second, first] : [first, second]
       }
     }
+
     await expect(synchronizeCongress(harness.database, client, { from, to })).rejects.toBe(exhausted)
     expect(harness.cursors.at(-1)).toMatchObject({
       pendingScan: {
@@ -85,12 +93,15 @@ describe("Congress bill scan continuation", () => {
     vi.setSystemTime(to)
     const harness = createDatabaseHarness()
     let isResumed = false
+
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => {
       if (!isResumed && record.number === "2") {
         throw new Error("Transient bundle failure")
       }
+
       return bundle(record)
     })
+
     const client = {
       getBillBundle,
       async *listUpdated() {
@@ -98,6 +109,7 @@ describe("Congress bill scan continuation", () => {
         yield reference("2")
       }
     }
+
     const failed = await synchronizeCongress(harness.database, client, { from, to })
     expect(failed.counts.failed).toBe(1)
     expect(failed.checkpoint).not.toHaveProperty("pendingScan")
@@ -127,12 +139,14 @@ describe("Congress bill scan continuation", () => {
     let records = [failedReference]
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
+
     const client = {
       getBillBundle,
       async *listUpdated() {
         yield* records
       }
     }
+
     await synchronizeCongress(harness.database, client, { from, to })
     records = [failedReference, reference("3")]
     getBillBundle.mockClear()
@@ -158,12 +172,14 @@ describe("Congress bill scan continuation", () => {
     let records = [reference("2")]
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
+
     const client = {
       getBillBundle,
       async *listUpdated() {
         yield* records
       }
     }
+
     await synchronizeCongress(harness.database, client, { from, to })
     const saved = harness.cursors.at(-1)
     await synchronizeCongress(harness.database, client, { from, to, dryRun: true })
@@ -185,12 +201,14 @@ describe("Congress bill scan continuation", () => {
     const changed = reference("2", "2026-09-01T12:00:00Z")
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
+
     const client = {
       getBillBundle,
       async *listUpdated() {
         yield* [old, old, changed]
       }
     }
+
     const result = await synchronizeCongress(harness.database, client, { from, to })
     expect(getBillBundle.mock.calls).toEqual([[old], [changed]])
     expect(result.checkpoint).toHaveProperty("recordRetries", [])
@@ -203,11 +221,13 @@ describe("Congress bill synchronization gap isolation", () => {
     const poison = new Date("2026-08-19T13:30:15.000Z")
     const gaps: CongressSyncGap[] = []
     const references: CongressBillReference[] = []
+
     const client = {
       async *listUpdated(from: Date, to: Date): AsyncGenerator<CongressBillReference> {
         if (from <= poison && poison <= to) {
           throw NULL_DATE_ERROR
         }
+
         yield {
           congress: 119,
           number: String(from.getTime()),
@@ -236,6 +256,7 @@ describe("Congress bill synchronization gap isolation", () => {
 
   it("does not hide unrelated provider failures", async () => {
     const error = new ProviderHttpError("Provider request failed with HTTP 500", { retryable: true, status: 500 })
+
     const client = {
       async *listUpdated(): AsyncGenerator<CongressBillReference> {
         yield await Promise.reject<CongressBillReference>(error)
@@ -272,12 +293,14 @@ describe("Congress bill synchronization gap isolation", () => {
     const harness = createDatabaseHarness()
     const poison = new Date("2026-08-19T13:30:15.000Z")
     let poisoned = true
+
     const client = {
       getBillBundle: vi.fn<(reference: CongressBillReference) => Promise<unknown>>(),
       async *listUpdated(from: Date, to: Date): AsyncGenerator<CongressBillReference> {
         if (poisoned && from <= poison && poison <= to) {
           throw NULL_DATE_ERROR
         }
+
         yield* []
       }
     }
@@ -292,6 +315,7 @@ describe("Congress bill synchronization gap isolation", () => {
     expect(partial.checkpoint).toMatchObject({ gaps: [expect.objectContaining({ from: expect.any(String) })] })
 
     poisoned = false
+
     const recovered = await synchronizeCongress(harness.database, client, {
       from: new Date("2026-08-19T15:00:00.000Z"),
       to: new Date("2026-08-19T15:59:59.000Z")
@@ -309,6 +333,7 @@ function createDatabaseHarness(): {
 } {
   let checkpoint: { cursor: Record<string, unknown>; watermark: Date } | undefined
   const cursors: Array<Record<string, unknown>> = []
+
   const database = {
     insert: () => ({
       values: (value: { cursor: Record<string, unknown>; watermark: Date }) => ({
@@ -320,5 +345,6 @@ function createDatabaseHarness(): {
     }),
     query: { syncCheckpoints: { findFirst: async () => checkpoint } }
   } as unknown as LegislationDatabase
+
   return { cursors, database }
 }

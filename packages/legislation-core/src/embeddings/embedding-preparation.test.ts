@@ -6,6 +6,7 @@ import voyageReference from "./tokenizers/voyage-reference-counts.json" with { t
 describe("shared model-aware embedding preparation", () => {
   it("matches the pinned Rust reference tokenizer on Unicode, whitespace, literals and repetitive inputs", async () => {
     const tokenizer = await embeddingTokenizer("voyageai/voyage-4")
+
     for (const row of voyageReference.cases) {
       expect(tokenizer.count(row.text)).toBe(row.count)
     }
@@ -21,6 +22,7 @@ describe("shared model-aware embedding preparation", () => {
       expect(result.passages.length).toBeGreaterThan(10)
       expect(result.passages.map((row) => row.text).join("")).toBe(text)
       let start = 0
+
       for (const passage of result.passages) {
         expect(passage.start).toBe(start)
         expect(passage.text).toBe(text.slice(passage.start, passage.end))
@@ -30,6 +32,7 @@ describe("shared model-aware embedding preparation", () => {
         expect(passage.inputText.length).toBeLessThanOrEqual(500)
         start = passage.end
       }
+
       expect(start).toBe(text.length)
     },
     15000

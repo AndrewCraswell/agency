@@ -20,6 +20,7 @@ import { parseRegulatoryImportManifest, sameRegulatoryImportUnit } from "./regul
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/)
 const inputSchema = z.strictObject({ manifestId: hashSchema, unitKey: hashSchema, outputRoot: z.string().min(1) })
+
 const storedUnitSchema = z.object({
   source_id: z.enum(["ecfr", "govinfo-fr", "govinfo-cfr"]),
   scope_key: hashSchema,
@@ -45,13 +46,16 @@ export async function parseLegalDiscoveryArtifact(
 ) {
   const input = inputSchema.parse(value)
   invariant(isAbsolute(input.outputRoot), "legal_discovery_normalized_directory_not_absolute")
+
   const manifestRow = await pool.query("SELECT body FROM legislation.legal_import_manifests WHERE id=$1", [
     input.manifestId
   ])
+
   invariant(manifestRow.rowCount === 1, "legal_discovery_manifest_missing")
   const manifest = parseRegulatoryImportManifest(manifestRow.rows[0]?.body)
   const manifestUnit = manifest.units.find((candidate) => candidate.key === input.unitKey)
   invariant(manifestUnit, "legal_discovery_manifest_unit_missing")
+
   const before = await pool.query(
     `SELECT source_id,scope_key,manifest_id,payload_hash,unit,state,artifact_hash,artifact_bytes::text,storage_locator,acquisition_receipt,
      parser_hash,normalized_generation,normalized_locator,parse_summary
@@ -59,6 +63,7 @@ export async function parseLegalDiscoveryArtifact(
      WHERE manifest_id=$1 AND unit_key=$2`,
     [manifest.id, manifestUnit.key]
   )
+
   invariant(before.rowCount === 1, "legal_discovery_unit_missing")
   const acquired = storedUnitSchema.parse(before.rows[0])
   invariant(
@@ -72,9 +77,11 @@ export async function parseLegalDiscoveryArtifact(
   )
   const durableSource = acquired.storage_locator.startsWith("regulatory-artifact://")
   invariant(!durableSource || options.sourceStore !== undefined, "legal_discovery_source_store_required")
+
   const materializedSource = durableSource
     ? join(input.outputRoot, `${randomUUID()}.source.xml`)
     : acquired.storage_locator
+
   if (durableSource) {
     await materializeRegulatoryArtifact(options.sourceStore!, {
       locator: acquired.storage_locator,
@@ -89,7 +96,9 @@ export async function parseLegalDiscoveryArtifact(
       Number(acquired.artifact_bytes)
     )
   }
+
   let parsed
+
   try {
     parsed = await parseRegulatoryArtifact({
       unit: manifestUnit,
@@ -98,9 +107,13 @@ export async function parseLegalDiscoveryArtifact(
       outputRoot: input.outputRoot
     })
   } finally {
-    if (durableSource) await rm(materializedSource, { force: true })
+    if (durableSource) {
+      await rm(materializedSource, { force: true })
+    }
   }
+
   const summary = regulatoryParseSummarySchema.parse(parsed.summary)
+
   const normalizedLocator =
     options.normalizedStore === undefined
       ? parsed.directory
@@ -112,11 +125,14 @@ export async function parseLegalDiscoveryArtifact(
             summary
           })
         ).locator
+
   const client = await pool.connect()
+
   try {
     await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE")
     await client.query("SET LOCAL lock_timeout='5s'")
     await client.query("SET LOCAL statement_timeout='30s'")
+
     const locked = storedUnitSchema.parse(
       (
         await client.query(
@@ -128,12 +144,14 @@ export async function parseLegalDiscoveryArtifact(
         )
       ).rows[0]
     )
+
     invariant(
       locked.artifact_hash === acquired.artifact_hash &&
         locked.storage_locator === acquired.storage_locator &&
         sameRegulatoryImportUnit(locked.unit, acquired.unit),
       "legal_discovery_parser_input_changed"
     )
+
     if (locked.state === "parsed") {
       invariant(
         locked.parser_hash === summary.parserCodeHash &&
@@ -157,9 +175,12 @@ export async function parseLegalDiscoveryArtifact(
           JSON.stringify(summary)
         ]
       )
+
       invariant(updated.rowCount === 1, "legal_discovery_parser_lost")
     }
+
     await client.query("COMMIT")
+
     return {
       manifestId: manifest.id,
       unitKey: manifestUnit.key,

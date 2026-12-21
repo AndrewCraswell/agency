@@ -4,14 +4,17 @@ const maximumTokenLifetimeSeconds = 24 * 60 * 60
 
 function required(environment, name) {
   const value = environment[name]?.trim()
+
   if (!value) {
     throw new Error(`${name} is required`)
   }
+
   return value
 }
 
 function httpsUrl(value, name, rootOnly = false) {
   const url = URL.parse(value)
+
   if (
     !url ||
     url.protocol !== "https:" ||
@@ -23,6 +26,7 @@ function httpsUrl(value, name, rootOnly = false) {
   ) {
     throw new Error(`${name} must be a credential-free HTTPS ${rootOnly ? "origin" : "URL"}`)
   }
+
   return url
 }
 
@@ -32,9 +36,11 @@ export function apiSmokeConfig(environment) {
     environment.GITHUB_SHA?.trim() ||
     ""
   ).toLowerCase()
+
   if (!fullCommitSha.test(expectedCommitSha)) {
     throw new Error("LEGISLATION_DEPLOYMENT_COMMIT_SHA or GITHUB_SHA must be a full Git commit SHA")
   }
+
   return {
     base: httpsUrl(required(environment, "LEGISLATION_API_SMOKE_BASE_URL"), "LEGISLATION_API_SMOKE_BASE_URL", true),
     expectedCommitSha,
@@ -58,23 +64,31 @@ export async function requestApiMachineAccessToken(configuration, fetch_ = fetch
     redirect: "error",
     signal: AbortSignal.timeout(10_000)
   })
+
   if (!response.ok) {
     throw new Error("WorkOS API machine access token request failed")
   }
+
   const declaredLength = Number(response.headers.get("content-length"))
+
   if (Number.isFinite(declaredLength) && declaredLength > maximumTokenResponseBytes) {
     throw new Error("WorkOS API machine access token response is too large")
   }
+
   const text = await response.text()
+
   if (Buffer.byteLength(text) > maximumTokenResponseBytes) {
     throw new Error("WorkOS API machine access token response is too large")
   }
+
   let value
+
   try {
     value = JSON.parse(text)
   } catch {
     throw new Error("WorkOS API machine access token response is invalid")
   }
+
   if (
     typeof value !== "object" ||
     value === null ||
@@ -90,5 +104,6 @@ export async function requestApiMachineAccessToken(configuration, fetch_ = fetch
   ) {
     throw new Error("WorkOS API machine access token response is invalid")
   }
+
   return value.access_token
 }

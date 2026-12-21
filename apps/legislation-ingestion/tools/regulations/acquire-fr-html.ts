@@ -18,22 +18,29 @@ const { values } = parseArgs({
     limit: { type: "string", default: "100" }
   }
 })
+
 const path = (value: unknown) => resolve(z.string().min(1).parse(value))
 const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
 const date = z.iso.date().parse(values.date)
+
 invariant(date >= metadata.scope.start && date <= metadata.scope.end, "fr_html_date_outside_manifest")
+
 const limit = z.coerce.number().int().min(1).max(1000).parse(values.limit)
+
 const selected = metadata.records.filter(
   (record) => record.publication_date === date && isSupportedFrMetadataType(record.type)
 )
+
 const client = new RegulatorySourceClient()
 const results = []
+
 for (const record of selected.slice(0, limit)) {
   try {
     const result = await acquireFrHtml(
       { record, metadataManifestId: metadata.id, directory: path(values.directory) },
       client
     )
+
     results.push({ status: "parsed", ...result })
     process.stdout.write(
       `${JSON.stringify({ documentNumber: record.document_number, status: "parsed", reused: result.reused })}\n`
@@ -44,12 +51,15 @@ for (const record of selected.slice(0, limit)) {
       status: "failed",
       reason: error instanceof Error ? error.message : "HTML acquisition failed"
     }
+
     results.push(result)
     process.stdout.write(`${JSON.stringify(result)}\n`)
   }
 }
+
 const complete =
   selected.length > 0 && results.length === selected.length && results.every((row) => row.status === "parsed")
+
 await writeFile(
   path(values.output),
   JSON.stringify(
@@ -68,6 +78,7 @@ await writeFile(
   ),
   { flag: "wx" }
 )
+
 if (!complete) {
   process.exitCode = 1
 }

@@ -46,6 +46,7 @@ const recordRetrySchema = z.object({
   nextAttemptAt: z.iso.datetime(),
   message: z.string()
 })
+
 type CongressRecordRetry = z.infer<typeof recordRetrySchema>
 
 type CongressPendingScan = Readonly<{
@@ -72,27 +73,34 @@ export async function synchronizeCongress(
   }> = {}
 ): Promise<CongressSyncResult> {
   const stream = options.stream ?? "bills"
+
   const checkpoint = await database.query.syncCheckpoints.findFirst({
     where: and(eq(syncCheckpoints.source, "congress"), eq(syncCheckpoints.stream, stream))
   })
+
   const overlapMilliseconds = options.overlapMilliseconds ?? 3_600_000
+
   const checkpointFrom =
     checkpoint?.watermark === null || checkpoint?.watermark === undefined
       ? undefined
       : new Date(checkpoint.watermark.getTime() - overlapMilliseconds)
+
   const pendingScan =
     options.dryRun !== true && options.from === undefined && options.to === undefined
       ? parsePendingScan(checkpoint?.cursor)
       : undefined
+
   const from = options.from ?? (pendingScan === undefined ? checkpointFrom : new Date(pendingScan.from)) ?? new Date(0)
   const to = options.to ?? (pendingScan === undefined ? new Date() : new Date(pendingScan.to))
   const completedReferences = new Set(pendingScan?.completedReferences ?? [])
+
   const retries = new Map(
     z
       .array(recordRetrySchema)
       .parse(checkpoint?.cursor?.recordRetries ?? [])
       .map((item) => [federalBillId(item.reference.congress, item.reference.type, item.reference.number), item])
   )
+
   const attempted = new Set<string>()
   const counts = createJobCounts()
   const failures: CongressSyncResult["failures"] = []
@@ -111,6 +119,7 @@ export async function synchronizeCongress(
     if (options.dryRun === true) {
       return undefined
     }
+
     const cursor = withCongressSyncGaps(
       committedCursor.pendingScan === undefined
         ? committedCursor
@@ -124,9 +133,11 @@ export async function synchronizeCongress(
           },
       gaps.values()
     )
+
     const savedCursor = { ...cursor, recordRetries: [...retries.values()] }
     await saveCongressCheckpoint(database, stream, savedCursor)
     persistedCheckpoint = savedCursor
+
     return savedCursor
   }
 
@@ -144,6 +155,7 @@ export async function synchronizeCongress(
     const id = federalBillId(reference.congress, reference.type, reference.number)
     const referenceKey = JSON.stringify([id, reference.updateDate ?? null])
     const retry = retries.get(id)
+
     if (
       attempted.has(referenceKey) ||
       (retry !== undefined &&
@@ -152,12 +164,16 @@ export async function synchronizeCongress(
         options.from === undefined)
     ) {
       counts.skipped += 1
+
       return
     }
+
     if (isCurrentRange && completedReferences.has(referenceKey)) {
       counts.skipped += 1
+
       return
     }
+
     try {
       attempted.add(referenceKey)
       const bundle = await client.getBillBundle(reference)
@@ -166,8 +182,10 @@ export async function synchronizeCongress(
       })
       const aggregate = normalizeCongressBillBundle(bundle, { retrievedAt: new Date() })
       counts.read += 1
+
       if (options.dryRun !== true) {
         const existing = await getBillById(database, aggregate.bill.id)
+
         const unchanged =
           existing?.upstreamIds.congress !== undefined &&
           existing.sourceUpdatedAt !== null &&
@@ -175,10 +193,12 @@ export async function synchronizeCongress(
           aggregate.bill.sourceUpdatedAt !== null &&
           aggregate.bill.sourceUpdatedAt !== undefined &&
           existing.sourceUpdatedAt.getTime() >= aggregate.bill.sourceUpdatedAt.getTime()
+
         if (unchanged) {
           counts.unchanged += 1
         } else {
           await upsertBillAggregate(database, aggregate)
+
           if (existing === undefined) {
             counts.inserted += 1
           } else {
@@ -188,8 +208,10 @@ export async function synchronizeCongress(
       } else {
         counts.skipped += 1
       }
+
       const updateDate = reference.updateDate ?? aggregate.bill.sourceUpdatedAt?.toISOString() ?? to.toISOString()
       const canonicalId = federalBillId(reference.congress, reference.type, reference.number)
+
       if (
         proposed === undefined ||
         updateDate > proposed.updateDate ||
@@ -197,25 +219,31 @@ export async function synchronizeCongress(
       ) {
         proposed = { canonicalId, updateDate }
       }
+
       if (options.dryRun !== true) {
         retries.delete(id)
+
         if (isCurrentRange) {
           completedReferences.add(referenceKey)
         }
+
         committedCursor = {
           ...committedCursor,
           ...proposed
         }
+
         if (!isCurrentRange || completedReferences.size % CONGRESS_RECEIPT_CHECKPOINT_BATCH_SIZE === 0) {
           await persistCheckpoint()
         }
       }
+
       options.onProgress?.({ canonicalId, event: "record_committed", proposedCheckpoint: proposed })
     } catch (error) {
       if (isCongressRequestBudgetExhaustedError(error)) {
         await persistCheckpoint()
         throw error
       }
+
       counts.failed += 1
       const message = ingestionErrorSummary(error)
       const attempts = (retry?.attempts ?? 0) + 1
@@ -241,6 +269,7 @@ export async function synchronizeCongress(
 
   const processRange = async (range: CongressSyncGap, isCurrentRange: boolean) => {
     const captured = new Map<string, Readonly<{ error: ProviderHttpError; gap: CongressSyncGap }>>()
+
     for await (const reference of listUpdatedWithGapIsolation(
       client,
       new Date(range.from),
@@ -257,6 +286,7 @@ export async function synchronizeCongress(
         gaps.delete(key)
       }
     }
+
     for (const [key, capturedGap] of captured) {
       gaps.set(key, capturedGap.gap)
       counts.skipped += 1
@@ -267,6 +297,7 @@ export async function synchronizeCongress(
         to: capturedGap.gap.to
       })
     }
+
     committedCursor = {
       ...committedCursor,
       scannedThrough: laterCongressSyncTime(committedCursor.scannedThrough, range.to)
@@ -275,11 +306,13 @@ export async function synchronizeCongress(
   }
 
   const currentRange = congressSyncGap(from, to)
+
   for (const gap of Array.from(gaps.values())) {
     if (!congressSyncGapContains(currentRange, gap)) {
       await processRange(gap, false)
     }
   }
+
   await processRange(currentRange, true)
 
   // Listing completed. Unavailable records are durably owned by recordRetries,
@@ -309,8 +342,10 @@ export async function synchronizeCongress(
     committedCursor = { ...committedCursor, ...cursor, scannedThrough: to.toISOString() }
     const finalCursor = await persistCheckpoint()
     options.onProgress?.({ committedCheckpoint: finalCursor, event: "checkpoint_committed" })
+
     return { checkpoint: finalCursor, counts, failures }
   }
+
   return { checkpoint: persistedCheckpoint, counts, failures }
 }
 
@@ -333,13 +368,16 @@ export async function* listUpdatedWithGapIsolation(
   minimumGapMilliseconds = CONGRESS_GAP_ISOLATION_MINIMUM_MILLISECONDS
 ): AsyncGenerator<CongressBillReference> {
   const range = congressSyncGap(from, to)
+
   if (
     new Date(range.to).getTime() - new Date(range.from).getTime() >
     CONGRESS_GAP_ISOLATION_MAXIMUM_RANGE_MILLISECONDS
   ) {
     yield* client.listUpdated(new Date(range.from), new Date(range.to))
+
     return
   }
+
   yield* listUpdatedRange(client, range, onGap, minimumGapMilliseconds)
 }
 
@@ -350,6 +388,7 @@ async function* listUpdatedRange(
   minimumGapMilliseconds: number
 ): AsyncGenerator<CongressBillReference> {
   const references: CongressBillReference[] = []
+
   try {
     for await (const reference of client.listUpdated(new Date(range.from), new Date(range.to))) {
       references.push(reference)
@@ -358,15 +397,21 @@ async function* listUpdatedRange(
     if (!isCongressNullDateListError(error)) {
       throw error
     }
+
     const split = splitCongressSyncGap(range, minimumGapMilliseconds)
+
     if (split === undefined) {
       onGap(range, error)
+
       return
     }
+
     yield* listUpdatedRange(client, split[0], onGap, minimumGapMilliseconds)
     yield* listUpdatedRange(client, split[1], onGap, minimumGapMilliseconds)
+
     return
   }
+
   yield* references
 }
 
@@ -386,11 +431,14 @@ function splitCongressSyncGap(
   const from = new Date(gap.from).getTime()
   const to = new Date(gap.to).getTime()
   const seconds = Math.floor((to - from) / 1000) + 1
+
   if (seconds * 1000 <= minimumGapMilliseconds) {
     return undefined
   }
+
   const leftSeconds = Math.floor(seconds / 2)
   const leftTo = from + (leftSeconds - 1) * 1000
+
   return [congressSyncGap(new Date(from), new Date(leftTo)), congressSyncGap(new Date(leftTo + 1000), new Date(to))]
 }
 
@@ -410,6 +458,7 @@ function parseCongressSyncCursor(
 
 function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined): CongressPendingScan | undefined {
   const value = cursor?.pendingScan
+
   if (
     typeof value !== "object" ||
     value === null ||
@@ -419,8 +468,10 @@ function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined)
   ) {
     return undefined
   }
+
   const ranges = parseCongressSyncGaps({ gaps: [value] })
   const range = ranges[0]
+
   if (
     range === undefined ||
     !Array.isArray(value.completedReferences) ||
@@ -428,6 +479,7 @@ function parsePendingScan(cursor: Readonly<Record<string, unknown>> | undefined)
   ) {
     return undefined
   }
+
   return { ...range, completedReferences: value.completedReferences }
 }
 
@@ -435,12 +487,15 @@ export function parseCongressSyncGaps(cursor: Readonly<Record<string, unknown>> 
   if (!Array.isArray(cursor?.gaps)) {
     return []
   }
+
   return cursor.gaps.flatMap((value) => {
     if (typeof value !== "object" || value === null || !("from" in value) || !("to" in value)) {
       return []
     }
+
     const from = typeof value.from === "string" ? new Date(value.from) : undefined
     const to = typeof value.to === "string" ? new Date(value.to) : undefined
+
     return from !== undefined &&
       to !== undefined &&
       Number.isFinite(from.getTime()) &&
@@ -454,9 +509,11 @@ export function parseCongressSyncGaps(cursor: Readonly<Record<string, unknown>> 
 function congressSyncGap(from: Date, to: Date): CongressSyncGap {
   const normalizedFrom = new Date(Math.floor(from.getTime() / 1000) * 1000)
   const normalizedTo = new Date(Math.floor(to.getTime() / 1000) * 1000)
+
   if (normalizedTo < normalizedFrom) {
     throw new RangeError("Congress synchronization range must not end before it starts")
   }
+
   return { from: normalizedFrom.toISOString(), to: normalizedTo.toISOString() }
 }
 
@@ -476,14 +533,17 @@ function withCongressSyncGaps(cursor: CongressSyncCursor, gaps: Iterable<Congres
   const sorted = [...gaps].toSorted(
     (left, right) => left.from.localeCompare(right.from) || left.to.localeCompare(right.to)
   )
+
   return sorted.length === 0 ? cursor : { ...cursor, gaps: sorted }
 }
 
 export function compareCongressReferences(left: CongressBillReference, right: CongressBillReference): number {
   const dateComparison = (left.updateDate ?? "").localeCompare(right.updateDate ?? "")
+
   if (dateComparison !== 0) {
     return dateComparison
   }
+
   return federalBillId(left.congress, left.type, left.number).localeCompare(
     federalBillId(right.congress, right.type, right.number)
   )

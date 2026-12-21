@@ -3,6 +3,7 @@ import { normalizeOpenStatesBill } from "./normalize.js"
 
 const chamber = { id: "ocd-organization/lower", classification: "lower", name: "House" }
 const committee = { id: "ocd-organization/rules", classification: "committee", name: "Rules" }
+
 const source = {
   id: "ocd-bill/organizations",
   identifier: "HB 1234",
@@ -10,6 +11,7 @@ const source = {
   title: "Organization evidence",
   sources: [{ url: "https://leg.wa.gov/bills/1234" }]
 }
+
 const context = {
   jurisdictionCode: "wa",
   jurisdictionName: "Washington",
@@ -27,6 +29,7 @@ describe("bill-embedded OpenStates organization observations", () => {
       },
       context
     )
+
     expect(aggregate.organizationObservations).toHaveLength(2)
     expect(aggregate.organizationObservations).toEqual(
       expect.arrayContaining([
@@ -34,6 +37,7 @@ describe("bill-embedded OpenStates organization observations", () => {
         expect.objectContaining({ name: "Rules", classification: "committee", chamber: null })
       ])
     )
+
     for (const observation of aggregate.organizationObservations ?? []) {
       expect(observation).toMatchObject({
         sourceProvider: "openstates",
@@ -55,6 +59,7 @@ describe("bill-embedded OpenStates organization observations", () => {
     expect(
       normalizeOpenStatesBill({ ...source, from_organization: chamber.id }, context).aggregate.organizationObservations
     ).toEqual([])
+
     const observation = normalizeOpenStatesBill(
       { ...source, from_organization: chamber },
       {
@@ -62,6 +67,7 @@ describe("bill-embedded OpenStates organization observations", () => {
         jurisdictionName: "Washington"
       }
     ).aggregate.organizationObservations?.[0]
+
     expect(observation).toMatchObject({ provenanceComplete: false })
     expect(observation?.sourceRetrievedAt).toBeUndefined()
   })
@@ -71,6 +77,7 @@ describe("bill-embedded OpenStates organization observations", () => {
       { ...source, from_organization: { ...chamber, classification: "unmapped" } },
       context
     ).aggregate.organizationObservations?.[0]
+
     expect(observation).toMatchObject({ classification: null, chamber: null })
   })
 })

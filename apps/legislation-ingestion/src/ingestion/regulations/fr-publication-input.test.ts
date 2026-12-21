@@ -11,6 +11,7 @@ import { normalizeFrHtmlPublication } from "./fr-publication-input.js"
 const page = frMetadataPageSchema.parse(
   JSON.parse(await readFile(new URL("./fixtures/fr-2024-01-02-metadata.json", import.meta.url), "utf8"))
 )
+
 const record = {
   ...page.results[0],
   document_number: "99-33595",
@@ -21,6 +22,7 @@ const record = {
   end_page: 137,
   pdf_url: "https://www.govinfo.gov/content/pkg/FR-2000-01-03/pdf/99-33595.pdf"
 }
+
 const htmlBytes = Buffer.from(`<pre>[Federal Register Volume 65, Number 1 (Monday, January 3, 2000)]
 [Notices]
 [Page 137]
@@ -35,11 +37,13 @@ describe("format-aware FR publication normalization", () => {
     { timeout: 30_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), "fr-publication-input-"))
+
       try {
         const pdfBytes = frPdfFixture("FR Doc. 99-33595 Filed 12-30-99; 8:45 am")
         const pdfPath = join(directory, "source.pdf")
         await writeFile(pdfPath, pdfBytes)
         const metadataManifestId = digest("metadata")
+
         const pdfReceipt = {
           unit: {
             metadataManifestId,
@@ -56,6 +60,7 @@ describe("format-aware FR publication normalization", () => {
           status: "acquired",
           structuralValidation: "pending"
         }
+
         const input = {
           metadataRecord: record,
           metadataManifestId,
@@ -65,6 +70,7 @@ describe("format-aware FR publication normalization", () => {
           pdfReceipt,
           pdfInspection: await inspectFrPdf(pdfPath, "99-33595")
         }
+
         const result = normalizeFrHtmlPublication(input)
         expect(result).toMatchObject({
           nativeNumber: "99-33595",
@@ -85,10 +91,12 @@ describe("format-aware FR publication normalization", () => {
           )
         ).toBe(true)
         expect(normalizeFrHtmlPublication(input)).toEqual(result)
+
         const changedMetadata = normalizeFrHtmlPublication({
           ...input,
           metadataRecord: { ...record, abstract: "Corrected metadata abstract" }
         })
+
         expect(changedMetadata.textVersion.key).toBe(result.textVersion.key)
         expect(changedMetadata.observationKey).not.toBe(result.observationKey)
         expect(() => normalizeFrHtmlPublication({ ...input, pdfBytes: Buffer.from("changed") })).toThrow(

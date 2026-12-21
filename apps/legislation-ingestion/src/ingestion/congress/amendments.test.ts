@@ -12,6 +12,7 @@ describe("Congress amendment normalization", () => {
       },
       sourceUrl: "https://api.congress.gov/v3/amendment/113/hamdt/17"
     })
+
     expect(snapshot.amendment.sponsorName).toBe("Rules Committee")
     expect(snapshot.amendment.sponsorPersonId).toBeUndefined()
     expect(snapshot.amendment.sponsorSourceId).toBeUndefined()

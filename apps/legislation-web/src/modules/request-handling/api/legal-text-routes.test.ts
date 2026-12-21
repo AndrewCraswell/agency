@@ -19,6 +19,7 @@ const observationId = "00000000-0000-4000-8000-000000000002"
 const issuer = "https://auth.example"
 const audience = "rostra-api"
 const path = `https://api.example/api/legal/versions/${versionId}/text`
+
 const config = loadConfig({
   AUTH_MODE: "workos",
   WORKOS_API_AUDIENCE: audience,
@@ -29,15 +30,18 @@ const config = loadConfig({
   WORKOS_SESSION_JWKS_URL: `${issuer}/jwks`,
   WORKOS_MCP_AUDIENCE: "rostra-mcp"
 })
+
 const app = { config }
 let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"]
 let authenticate: ReturnType<typeof createWorkosAuthenticator>
+
 beforeAll(async () => {
   const pair = await generateKeyPair("RS256")
   privateKey = pair.privateKey
   const getKey = createLocalJWKSet({ keys: [{ ...(await exportJWK(pair.publicKey)), kid: "reader", alg: "RS256" }] })
   authenticate = createWorkosAuthenticator({ m2m: { issuer, audience, jwksUrl: `${issuer}/jwks` } }, { m2m: getKey })
 })
+
 async function token(org = "org-reader", aud = audience) {
   return new SignJWT({ org_id: org })
     .setProtectedHeader({ alg: "RS256", kid: "reader" })
@@ -48,15 +52,20 @@ async function token(org = "org-reader", aud = audience) {
     .setExpirationTime("5m")
     .sign(privateKey)
 }
+
 const pool = new pg.Pool()
 const connect = vi.spyOn(pool, "connect")
+
 afterAll(async () => {
   connect.mockRestore()
   await pool.end()
 })
+
 const identities: unknown[] = []
+
 const readText = vi.fn<ReturnType<typeof createLegalTextReader>>(async () => {
   identities.push(getRequestContext()?.identity)
+
   return {
     ...readLegalTextWindow(buildLegalTextProjection({ versionId, body: "Exact source text", blocks: [] }), {
       scope: {
@@ -79,6 +88,7 @@ const readText = vi.fn<ReturnType<typeof createLegalTextReader>>(async () => {
     }
   }
 })
+
 async function execute(request: Request, reader = readText) {
   return executeAuthenticatedApiRequest(request, createLegalTextApiHandler(reader), {
     getApplication: () => app,
@@ -88,28 +98,34 @@ async function execute(request: Request, reader = readText) {
 
 it("rejects missing and MCP-audience tokens before accessing text", async () => {
   const before = readText.mock.calls.length
+
   for (const bearer of [undefined, await token("org-reader", "rostra-mcp")]) {
     const response = await execute(
       new Request(`${path}?sourceObservationId=${observationId}`, {
         headers: bearer ? { authorization: `Bearer ${bearer}` } : {}
       })
     )
+
     expect(response.status).toBe(401)
     expect(response.headers.get("cache-control")).toBe("private, no-store")
   }
+
   expect(readText.mock.calls.length).toBe(before)
 })
 
 it("denies a valid wrong-account token and disabled-auth identity before connecting to PostgreSQL", async () => {
   const reader = createLegalTextReader(pool, ["org-reader"])
+
   const request = new Request(`${path}?sourceObservationId=${observationId}`, {
     headers: { authorization: `Bearer ${await token("org-other")}` }
   })
+
   // Production reader, real signed token verification; no database connection should be attempted.
   const response = await executeAuthenticatedApiRequest(request, createLegalTextApiHandler(reader), {
     getApplication: () => app,
     createAuthenticator: () => authenticate
   })
+
   expect(response.status).toBe(403)
   expect(connect).not.toHaveBeenCalled()
   await expect(reader(versionId, { sourceObservationId: observationId })).rejects.toMatchObject({
@@ -123,21 +139,25 @@ it("preserves exact selection and source text through authenticated HTTP and the
     bearerToken: await token(),
     fetch: async (url, init) => execute(new Request(url, init))
   })
+
   const result = await api.getLegalText(versionId, { sourceObservationId: observationId })
   expect(identities.at(-1)).toEqual({ organizationId: "org-reader", userId: "user-reader" })
   expect(result.data.blocks[0]?.text).toBe("Exact source text")
   expect(result.data.selectedContext.sourceObservationId).toBe(observationId)
+
   const response = await execute(
     new Request(`${path}?sourceObservationId=${observationId}`, {
       headers: { authorization: `Bearer ${await token()}` }
     })
   )
+
   expect(response.headers.get("cache-control")).toBe("private, no-store")
 })
 
 it("rejects missing, conflicting, repeated and unknown selectors before reading", async () => {
   const bearer = await token()
   const before = readText.mock.calls.length
+
   for (const query of [
     "",
     `sourceObservationId=${observationId}&editionId=${versionId}`,
@@ -149,6 +169,7 @@ it("rejects missing, conflicting, repeated and unknown selectors before reading"
     const response = await execute(new Request(`${path}?${query}`, { headers: { authorization: `Bearer ${bearer}` } }))
     expect(response.status).toBe(400)
   }
+
   expect(readText.mock.calls.length).toBe(before)
 })
 
@@ -158,6 +179,7 @@ it("rejects inconsistent windows and a response from a different source observat
       headers: { authorization: `Bearer ${await token()}` }
     })
   )
+
   const value = legalTextResponseSchema.parse(await response.json())
   expect(() => validateLegalTextResponse(value, versionId, { sourceObservationId: versionId })).toThrow(
     "selection_mismatch"
@@ -168,6 +190,7 @@ it("rejects inconsistent windows and a response from a different source observat
   expect(() => legalTextResponseSchema.parse({ ...value, data: { ...value.data, injected: true } })).toThrow(
     /unrecognized/i
   )
+
   const api = new LegislationApiClient({
     baseUrl: "https://api.example",
     fetch: async () =>
@@ -176,6 +199,7 @@ it("rejects inconsistent windows and a response from a different source observat
         data: { ...value.data, selectedContext: { ...value.data.selectedContext, sourceObservationId: versionId } }
       })
   })
+
   await expect(api.getLegalText(versionId, { sourceObservationId: observationId })).rejects.toMatchObject({
     name: "LegislationApiProtocolError"
   })

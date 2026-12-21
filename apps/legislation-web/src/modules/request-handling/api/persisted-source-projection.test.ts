@@ -27,6 +27,7 @@ describe("persisted source projection", () => {
 
   it("retains each source in order and the first record's update time", () => {
     const first = record()
+
     const second = {
       ...record(),
       sourceIsOfficial: true,
@@ -36,6 +37,7 @@ describe("persisted source projection", () => {
       sourceUrl: "https://example.test/profile",
       updatedAt: new Date("2026-08-26T12:00:00.000Z")
     }
+
     expect(persistedSourceProjectionContext([first, second], "https://api.example.test", "person detail")).toEqual({
       apiBaseUrl: "https://api.example.test",
       sources: [

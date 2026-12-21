@@ -17,6 +17,7 @@ import * as styles from "./RecordProfile.css"
 
 const date = (value: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`))
+
 const materialStates: Record<string, string> = {
   pending: "Text is waiting to be processed.",
   processing: "Text is being prepared.",
@@ -38,6 +39,7 @@ export function RecordProfile({
 }>) {
   const { chat, draft, loadProfileDetails, isRestoringConversation, references, setReferences } =
     useConversationSession()
+
   const router = useRouter()
   const load = useEffectEvent(loadProfileDetails)
   const [details, setDetails] = useState<ProfileDetails>()
@@ -49,30 +51,40 @@ export function RecordProfile({
   const notice = useRef<HTMLDivElement>(null)
   const moreRequest = useRef<AbortController | null>(null)
   const reference = resultId && details ? { resultId, recordId, record: details.record } : undefined
+
   const canAskAboutRecord =
     reference !== undefined && !parentRecordId && canAddComposerReference(reference, draft, references)
+
   const isReferenceSelected = references.some((item) => item.recordId === recordId && item.record.kind === kind)
+
   function askAboutRecord() {
     if (!reference || !canAskAboutRecord) {
       return
     }
+
     if (!isReferenceSelected) {
       setReferences([...references, reference])
     }
+
     router.push(`/conversations/${encodeURIComponent(chat.id)}`)
   }
+
   useEffect(() => {
     if (isRestoringConversation || !resultId) {
       return
     }
+
     const controller = new AbortController()
+
     async function read() {
       try {
         const next = await load(resultId!, recordId, controller.signal, undefined, parentRecordId)
+
         if (!controller.signal.aborted) {
           if (next.record.kind !== kind) {
             throw new Error("Record kind mismatch")
           }
+
           setDetails(next)
         }
       } catch (error) {
@@ -81,7 +93,9 @@ export function RecordProfile({
         }
       }
     }
+
     void read()
+
     return () => {
       controller.abort()
       moreRequest.current?.abort()
@@ -92,19 +106,24 @@ export function RecordProfile({
       notice.current?.focus()
     }
   }, [failure])
+
   async function loadMore() {
     if (!resultId || !details?.nextCursor || moreRequest.current) {
       return
     }
+
     const controller = new AbortController()
     moreRequest.current = controller
     setIsLoadingMore(true)
     setPageFailed(false)
+
     try {
       const next = await loadProfileDetails(resultId, recordId, controller.signal, details.nextCursor)
+
       if (next.nextCursor === details.nextCursor || details.sections.length + next.sections.length > 1000) {
         throw new Error("Material continuation did not advance within the display limit")
       }
+
       if (!controller.signal.aborted) {
         setDetails((current) =>
           current
@@ -120,9 +139,11 @@ export function RecordProfile({
       if (!controller.signal.aborted) {
         setIsLoadingMore(false)
       }
+
       moreRequest.current = null
     }
   }
+
   return (
     <AppShell>
       <main className={styles.content}>

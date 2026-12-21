@@ -9,6 +9,7 @@ import { releaseBillBatchOwnership, type BillBatchOwnership } from "../../persis
 import { getLocalDockerRuntimeId } from "./scraper-docker.js"
 
 const execute = promisify(execFile)
+
 const held = z.object({
   ownershipStream: z.string().regex(/^ownership:(?:nc-bills:2025|ak-bills:34)(?::|$)/),
   token: z.string(),
@@ -32,20 +33,24 @@ async function readHeld(
       )
     )
     .limit(2)
+
   if (rows.length !== 1) {
     throw new Error("Recovery requires one exact ownership record")
   }
+
   return { ...rows[0]!.cursor, ownershipStream: rows[0]!.stream }
 }
 
 async function hasExecutor(pid: number) {
   try {
     process.kill(pid, 0)
+
     return true
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ESRCH") {
       return false
     }
+
     throw new Error("Executor absence could not be confirmed")
   }
 }
@@ -61,6 +66,7 @@ async function hasContainer(token: string) {
         windowsHide: true
       }
     )
+
     return result.stdout.trim().length > 0
   } catch {
     throw new Error("Runtime absence could not be confirmed")
@@ -86,20 +92,26 @@ export async function recoverLocalScraperOwnership(
   const scope = { source: "openstates", stream: "ownership:", token }
   const record = held.parse(await dependencies.read(database, scope))
   const owner = { ...scope, stream: record.ownershipStream }
+
   if (record.token !== token || record.executor.host !== dependencies.host()) {
     throw new Error("Recovery requires the exact held attempt on its original host")
   }
+
   if (record.executor.runtimeId !== (await dependencies.runtimeId())) {
     throw new Error("Recovery requires the original Docker runtime")
   }
+
   if (await dependencies.hasExecutor(record.executor.pid)) {
     throw new Error("Original executor still exists; recovery is blocked")
   }
+
   if (await dependencies.hasContainer(token)) {
     throw new Error("Attempt container still exists; recovery is blocked")
   }
+
   if (!(await dependencies.release(database, owner))) {
     throw new Error("Ownership changed during recovery; nothing was released")
   }
+
   return { status: "released" as const, token, executorAbsent: true, containerAbsent: true }
 }

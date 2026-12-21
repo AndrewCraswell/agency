@@ -6,6 +6,7 @@ describe("GovInfoCommitteeDirectoryClient", () => {
   it.each([105, 114, 115])("requires advertised committee PDFs for historical Congress %i", async (congress) => {
     const packageId = "CDIR-2018-07-27"
     const base = `https://api.govinfo.gov/packages/${packageId}/granules`
+
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -24,10 +25,12 @@ describe("GovInfoCommitteeDirectoryClient", () => {
         )
       )
       .mockResolvedValueOnce(new Response(JSON.stringify({ download: { txtLink: `${base}/senate/text` } })))
+
     const client = new GovInfoCommitteeDirectoryClient({
       apiKey: "test-key",
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
+
     await expect(
       client.getRecords({
         congress,
@@ -50,16 +53,19 @@ describe("GovInfoCommitteeDirectoryClient", () => {
         })
       )
     )
+
     const client = new GovInfoCommitteeDirectoryClient({
       apiKey: "test-key",
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
+
     expect(await client.discover(105)).toHaveLength(1)
     expect(new URL(String(request.mock.calls[0]?.[0])).pathname).toBe("/collections/CDIR/1970-01-01T00:00:00Z")
   })
   it("discovers CDIR packages with header authentication and downloads bounded plain text", async () => {
     const request = vi.fn<typeof fetch>().mockImplementation((input) => {
       const url = new URL(String(input))
+
       if (url.hostname === "api.govinfo.gov") {
         return Promise.resolve(
           new Response(
@@ -73,8 +79,10 @@ describe("GovInfoCommitteeDirectoryClient", () => {
           )
         )
       }
+
       return Promise.resolve(new Response("STANDING COMMITTEES OF THE SENATE\nSTANDING COMMITTEES OF THE HOUSE"))
     })
+
     const client = new GovInfoCommitteeDirectoryClient({
       apiKey: "test-key",
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1_000 })
@@ -103,6 +111,7 @@ describe("GovInfoCommitteeDirectoryClient", () => {
           JSON.stringify({ nextPage: "https://example.test/collections/CDIR/window?offsetMark=next", packages: [] })
         )
       )
+
     const client = new GovInfoCommitteeDirectoryClient({
       apiKey: "test-key",
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1_000 })
@@ -119,10 +128,12 @@ describe("GovInfoCommitteeDirectoryClient", () => {
         })
       )
     )
+
     const client = new GovInfoCommitteeDirectoryClient({
       apiKey: "test-key",
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
+
     await expect(
       client.getRecords({
         congress: 118,
