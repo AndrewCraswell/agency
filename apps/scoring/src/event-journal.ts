@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 /**
  * M2-08 virtual event journal.
  *
@@ -5,8 +6,7 @@
  * record encoding. It models four independently durable write boundaries and
  * accepts a checkpoint only after its complete commit marker is present.
  */
-
-import { createHash } from "node:crypto"
+import { calculateCrc32c } from "./crc32c.js"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
 
 export const DEFAULT_EVENT_JOURNAL_MAX_RECORDS = 32
@@ -111,13 +111,16 @@ function assertOptions(value: unknown): asserts value is EventJournalOptions {
 
   const allowedKeys = ["maxRecords", "storage"]
   const actualKeys = Reflect.ownKeys(value)
+
   if (
     actualKeys.length === 0 ||
     actualKeys.some((key) => {
       if (typeof key !== "string" || !allowedKeys.includes(key)) {
         return true
       }
+
       const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
       return descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable
     }) ||
     !actualKeys.includes("storage")
@@ -130,7 +133,9 @@ function assertStorage(value: unknown): asserts value is EventJournalStorage {
   if (typeof value !== "object" || value === null) {
     throw new TypeError("Event journal storage must be an object")
   }
+
   const storage = value as Record<string, unknown>
+
   for (const method of [
     "readCommitted",
     "writeCommitMarker",
@@ -149,8 +154,10 @@ function deepFreeze<T>(value: T): T {
     for (const child of Object.values(value)) {
       deepFreeze(child)
     }
+
     Object.freeze(value)
   }
+
   return value
 }
 
@@ -169,57 +176,73 @@ type CanonicalContext = {
 
 function consumeCanonicalText(context: CanonicalContext, text: string): string {
   context.bytes += new TextEncoder().encode(text).byteLength
+
   if (context.bytes > MAX_CANONICAL_CONTENT_BYTES) {
     throw new RangeError(`Virtual journal transactions cannot exceed ${MAX_CANONICAL_CONTENT_BYTES} bytes`)
   }
+
   return text
 }
 
 function canonicalValue(value: unknown, context: CanonicalContext): string {
   context.entries += 1
+
   /* v8 ignore next -- container preflight bounds ordinary canonical input before this defensive nested-value guard. */
   if (context.entries > MAX_CANONICAL_ENTRIES) {
     throw new RangeError(`Virtual journal transactions cannot exceed ${MAX_CANONICAL_ENTRIES} values`)
   }
+
   if (value === null) {
     return consumeCanonicalText(context, "null")
   }
+
   if (typeof value === "boolean") {
     return consumeCanonicalText(context, value ? "true" : "false")
   }
+
   if (typeof value === "number") {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (!Number.isSafeInteger(value)) {
       throw new TypeError("Virtual journal records must contain safe integer numbers")
     }
+
     /* v8 ignore stop */
     return consumeCanonicalText(context, `n:${value}`)
   }
+
   if (typeof value === "string") {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (value.length > MAX_CANONICAL_STRING_LENGTH) {
       throw new RangeError(`Virtual journal strings cannot exceed ${MAX_CANONICAL_STRING_LENGTH} characters`)
     }
+
     /* v8 ignore stop */
     return consumeCanonicalText(context, `s:${JSON.stringify(value)}`)
   }
+
   if (Array.isArray(value)) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (value.length > MAX_CANONICAL_ENTRIES - context.entries) {
       throw new RangeError(`Virtual journal transactions cannot exceed ${MAX_CANONICAL_ENTRIES} values`)
     }
+
     /* v8 ignore stop */
     consumeCanonicalText(context, "[")
     const entries: string[] = []
+
     for (const entry of value) {
       if (entries.length > 0) {
         consumeCanonicalText(context, ",")
       }
+
       entries.push(canonicalValue(entry, context))
     }
+
     consumeCanonicalText(context, "]")
+
     return `[${entries.join(",")}]`
   }
+
   /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
   if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Virtual journal records must contain plain data")
@@ -227,36 +250,46 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
   /* v8 ignore stop */
 
   const keys = Reflect.ownKeys(value)
+
   /* v8 ignore next -- cloneRecord does not preserve symbol keys. */
   if (keys.some((key) => typeof key !== "string")) {
     throw new TypeError("Virtual journal records must use string keys")
   }
+
   /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
   if (keys.length > MAX_CANONICAL_ENTRIES - context.entries) {
     throw new RangeError(`Virtual journal transactions cannot exceed ${MAX_CANONICAL_ENTRIES} values`)
   }
+
   /* v8 ignore stop */
   consumeCanonicalText(context, "{")
   const entries: string[] = []
+
   for (const key of keys.sort()) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (typeof key !== "string" || key.length > MAX_CANONICAL_STRING_LENGTH) {
       throw new RangeError(`Virtual journal keys cannot exceed ${MAX_CANONICAL_STRING_LENGTH} characters`)
     }
+
     /* v8 ignore stop */
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     /* v8 ignore next -- cloneRecord eliminates accessors before canonicalization. */
     if (descriptor === undefined || !("value" in descriptor)) {
       throw new TypeError("Virtual journal records cannot contain accessors")
     }
+
     if (entries.length > 0) {
       consumeCanonicalText(context, ",")
     }
+
     const encodedKey = JSON.stringify(key)
     consumeCanonicalText(context, `${encodedKey}:`)
     entries.push(`${encodedKey}:${canonicalValue(descriptor.value, context)}`)
   }
+
   consumeCanonicalText(context, "}")
+
   return `{${entries.join(",")}}`
 }
 
@@ -264,22 +297,12 @@ function canonicalTransactionContent(header: EventJournalHeader, records: readon
   return canonicalValue({ generation: header.generation, records }, { bytes: 0, entries: 0 })
 }
 
-function calculateCrc32c(content: string): number {
-  let crc = 0xffff_ffff
-  for (const byte of new TextEncoder().encode(content)) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0x82f6_3b78 : 0)
-    }
-  }
-  return (crc ^ 0xffff_ffff) >>> 0
-}
-
 function integrityFor(header: EventJournalHeader, records: readonly DecisionRecord[]): EventJournalIntegrity {
   const content = canonicalTransactionContent(header, records)
+
   return Object.freeze({
     contentDigest: `sha256:${createHash("sha256").update(content).digest("hex")}`,
-    crc32c: calculateCrc32c(content)
+    crc32c: calculateCrc32c(new TextEncoder().encode(content))
   })
 }
 
@@ -304,6 +327,7 @@ export function createVirtualEventJournalStorage(): VirtualEventJournalStorage {
 
   function afterWrite(boundary: EventJournalWriteBoundary): void {
     writes.push(boundary)
+
     if (armedBoundary === boundary) {
       armedBoundary = null
       throw new VirtualJournalPowerLoss(boundary)
@@ -329,6 +353,7 @@ export function createVirtualEventJournalStorage(): VirtualEventJournalStorage {
     if (prepared.header === null || prepared.records === null || prepared.integrity === null) {
       throw new RangeError("Virtual journal cannot commit an incomplete prepared transaction")
     }
+
     committed = deepFreeze({
       header: { ...prepared.header },
       integrity: { ...prepared.integrity },
@@ -342,10 +367,11 @@ export function createVirtualEventJournalStorage(): VirtualEventJournalStorage {
     if (committed === null) {
       throw new RangeError("Virtual journal has no committed transaction to corrupt")
     }
+
     if (target === "crc") {
       committed = deepFreeze({
         header: { ...committed.header },
-        integrity: { ...committed.integrity, crc32c: (committed.integrity.crc32c + 1) >>> 0 },
+        integrity: { ...committed.integrity, crc32c: (committed.integrity.crc32c + 1) % 0x1_0000_0000 },
         records: committed.records.map(cloneRecord)
       })
     } else if (target === "digest") {
@@ -403,6 +429,7 @@ function recover(
   maxRecords: number
 ): Readonly<{ records: readonly DecisionRecord[]; recovery: EventJournalRecovery; generation: number }> {
   const transaction = storage.readCommitted()
+
   if (transaction === null) {
     return { generation: 0, records: [], recovery: Object.freeze({ reason: null, status: "empty" }) }
   }
@@ -415,17 +442,22 @@ function recover(
     ) {
       throw new TypeError("structure")
     }
+
     if (transaction.records.length > maxRecords) {
       throw new RangeError("capacity")
     }
+
     const records = transaction.records.map(cloneRecord)
     const expected = integrityFor(transaction.header, records)
+
     if (transaction.integrity.crc32c !== expected.crc32c) {
       throw new RangeError("crc")
     }
+
     if (transaction.integrity.contentDigest !== expected.contentDigest) {
       throw new RangeError("digest")
     }
+
     return {
       generation: transaction.header.generation,
       records,
@@ -440,6 +472,7 @@ function recover(
           : error instanceof RangeError && error.message === "digest"
             ? "digest"
             : "structure"
+
     return { generation: 0, records: [], recovery: Object.freeze({ reason, status: "corrupt" }) }
   }
 }
@@ -463,14 +496,18 @@ export function createEventJournal(options: EventJournalOptions): EventJournal {
     if (recovery.status === "corrupt") {
       throw new RangeError("Event journal cannot append while recovery is corrupt")
     }
+
     const record = cloneRecord(value)
     const existing = records.find((candidate) => candidate.recordId === record.recordId)
+
     if (existing !== undefined) {
       return Object.freeze({ outcome: recordsMatch(existing, record) ? "duplicate" : "conflict", record: existing })
     }
+
     if (records.length === maxRecords) {
       return Object.freeze({ outcome: "backpressure", record })
     }
+
     if (generation > MAX_SAFE_GENERATION) {
       throw new RangeError("Event journal generation is exhausted")
     }
@@ -478,14 +515,17 @@ export function createEventJournal(options: EventJournalOptions): EventJournal {
     const nextRecords = Object.freeze([...records, record])
     const header = Object.freeze({ generation: generation + 1, recordCount: nextRecords.length })
     let integrity: EventJournalIntegrity
+
     try {
       integrity = integrityFor(header, nextRecords)
     } catch (error) {
       if (error instanceof RangeError) {
         return Object.freeze({ outcome: "backpressure", record })
       }
+
       throw error
     }
+
     options.storage.writePreparedHeader(header)
     options.storage.writePreparedRecords(nextRecords)
     options.storage.writePreparedIntegrity(integrity)
@@ -493,6 +533,7 @@ export function createEventJournal(options: EventJournalOptions): EventJournal {
 
     generation = header.generation
     records = nextRecords
+
     return Object.freeze({ outcome: "accepted", record })
   }
 

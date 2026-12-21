@@ -35,16 +35,21 @@ export const risingDemand: Detector = {
       if (!cluster.isReachable || !clearsDemandFloor(cluster, calibration.demandFloor)) {
         return []
       }
+
       if (cluster.competitorTopTen.length > ESTABLISHED_COMPETITORS) {
         return []
       }
+
       const trend = demandTrend(cluster.headMonthlySearches)
+
       if (trend.yearly === null || trend.quarterly === null) {
         return []
       }
+
       if (trend.yearly < YEARLY_GROWTH || trend.quarterly < QUARTERLY_FLOOR) {
         return []
       }
+
       return [
         candidate("rising_demand", cluster, "new_article", [
           `Demand for "${cluster.headKeyword}" is up ${formatGrowth(trend.yearly)} on a year ago.`,

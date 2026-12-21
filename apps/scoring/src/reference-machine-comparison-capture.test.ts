@@ -148,19 +148,29 @@ describe("reference-machine comparison capture", () => {
 })
 
 function capturePaths(value: unknown, path: string[] = []): string[][] {
-  if (typeof value !== "object" || value === null) return [path]
+  if (typeof value !== "object" || value === null) {
+    return [path]
+  }
+
   return [path, ...Object.entries(value).flatMap(([key, child]) => capturePaths(child, [...path, key]))]
 }
 
 function changeCapture(path: readonly string[], value: unknown): Record<string, unknown> {
   const capture = example()
   let parent: object = capture
+
   for (const key of path.slice(0, -1)) {
     const next: unknown = Reflect.get(parent, key)
-    if (typeof next !== "object" || next === null) throw new Error(`Invalid fixture path ${path.join(".")}`)
+
+    if (typeof next !== "object" || next === null) {
+      throw new Error(`Invalid fixture path ${path.join(".")}`)
+    }
+
     parent = next
   }
+
   Reflect.set(parent, path.at(-1)!, value)
+
   return capture
 }
 
@@ -225,22 +235,29 @@ describe("comparison capture input boundaries", () => {
       }
     ]) {
       const value = example()
-      if (!Array.isArray(value.sources)) throw new Error("Missing sources")
+
+      if (!Array.isArray(value.sources)) {
+        throw new Error("Missing sources")
+      }
+
       mutate(value.sources)
       expect(() => parseReferenceMachineComparisonCapture(value)).toThrow(ReferenceMachineComparisonCaptureError)
     }
+
     expect(isReferenceMachineComparisonCapture({})).toBe(false)
   })
 })
 
 it("rejects contradictory comparison and calibration evidence", () => {
   const known = parseReferenceMachineComparisonCapture(example())
+
   const calibration = {
     status: "current",
     calibratedAt: "2026-01-01T00:00:00Z",
     validThrough: "2027-01-01T00:00:00Z",
     certificateDigest: `sha256:${"a".repeat(64)}`
   }
+
   for (const [path, value] of [
     ["sources", []],
     ["scenarioRef.inputIds", ["same", "same"]],
@@ -280,6 +297,7 @@ it("rejects contradictory comparison and calibration evidence", () => {
 it("accepts optional observations and saturates session duration safely", () => {
   const source = parseReferenceMachineComparisonCapture(example())
   const measurement = source.inputs[0]!.measurement
+
   const optional = {
     ...source,
     notes: undefined,
@@ -291,13 +309,17 @@ it("accepts optional observations and saturates session duration safely", () => 
       reportedDisposition: null
     }))
   }
+
   Reflect.deleteProperty(optional, "notes")
   expect(isReferenceMachineComparisonCapture(optional)).toBe(true)
+
   for (const session of [
     { ...source.session, startedAt: "0001-01-01T00:00:00Z", endedAt: "9999-01-01T00:00:00Z" },
     { ...source.session, wallClockUncertaintyUs: Number.MAX_SAFE_INTEGER }
-  ])
+  ]) {
     expect(parseReferenceMachineComparisonCapture({ ...source, session }).session).toEqual(session)
+  }
+
   expect(() =>
     parseReferenceMachineComparisonCapture({
       ...source,
@@ -305,16 +327,19 @@ it("accepts optional observations and saturates session duration safely", () => 
       inputs: [{ ...source.inputs[0], atUs: Number.MAX_SAFE_INTEGER, atUncertaintyUs: 1 }]
     })
   ).toThrow(/safe integer/)
+
   const inputs = [
     { ...source.inputs[0]!, sourceId: "fixture" },
     { ...source.inputs[1]!, sourceId: "scoring-prototype" }
   ]
+
   const comparison = {
     ...source.comparisons[0]!,
     dimension: "input-state",
     left: { machineId: "fixture", observationId: inputs[0]!.id },
     right: { machineId: "scoring-prototype", observationId: inputs[1]!.id }
   }
+
   expect(
     parseReferenceMachineComparisonCapture({ ...source, inputs, comparisons: [comparison] }).comparisons[0]!.dimension
   ).toBe("input-state")
@@ -329,25 +354,31 @@ it("handles non-Error property traps and rejects false array lengths", () => {
       }
     }
   )
+
   expect(() => parseReferenceMachineComparisonCapture(trap)).toThrow(ReferenceMachineComparisonCaptureError)
   expect(() => parseReferenceMachineComparisonCapture({ ...example(), session: trap })).toThrow(
     ReferenceMachineComparisonCaptureError
   )
   const source = parseReferenceMachineComparisonCapture(example())
   const mutable = [...source.sources]
+
   const lengths = new Proxy(mutable, {
     getOwnPropertyDescriptor(target, key) {
       const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
+
       return key === "length" ? { ...descriptor, value: 99 } : descriptor
     }
   })
+
   expect(() => parseReferenceMachineComparisonCapture({ ...source, sources: lengths })).toThrow(/data length/)
   const failure = new Error("array inspection failed")
+
   const broken = new Proxy([], {
     getPrototypeOf() {
       throw failure
     }
   })
+
   expect(() => isReferenceMachineComparisonCapture({ ...source, sources: broken })).toThrow(failure)
   expect(
     parseReferenceMachineComparisonCapture({ ...source, setup: { ...source.setup, fixtureId: null } }).setup.fixtureId

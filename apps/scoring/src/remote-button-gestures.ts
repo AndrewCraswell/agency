@@ -28,6 +28,7 @@ export const REMOTE_BUTTONS = [
   "digit8",
   "digit9"
 ] as const
+
 export type RemoteButton = (typeof REMOTE_BUTTONS)[number]
 
 export const DEFAULT_REMOTE_GESTURE_TIMINGS = {
@@ -35,6 +36,7 @@ export const DEFAULT_REMOTE_GESTURE_TIMINGS = {
   entryTimeoutMs: 5_000,
   holdMs: 750
 } as const
+
 export type RemoteGestureTimings = Readonly<{
   doubleWindowMs: number
   entryTimeoutMs: number
@@ -44,12 +46,14 @@ export type RemoteGestureTimings = Readonly<{
 export type RemoteButtonSignal = Readonly<
   { atMs: number; button: string; kind: "down" | "up" } | { atMs: number; kind: "advance-time" }
 >
+
 export type RemoteCommandIntent = Readonly<{
   kind: "command"
   command: RemoteCommandKey
   payload: Readonly<Record<string, never>>
   pressKind: RemotePressKind
 }>
+
 export type ClockEntryIntent = Readonly<{
   command: "clock.configure"
   complete: boolean
@@ -59,10 +63,12 @@ export type ClockEntryIntent = Readonly<{
   pressKind: "modified"
   seconds: number | null
 }>
+
 export type RemoteLocalIntent = Readonly<{
   action: "open-configuration"
   kind: "local"
 }>
+
 export type RemoteGestureRejection = Readonly<{
   kind: "ignored"
   reason:
@@ -76,6 +82,7 @@ export type RemoteGestureRejection = Readonly<{
     | "clock-entry-out-of-bounds"
     | "modifier-consumed"
 }>
+
 export type RemoteGestureIntent = RemoteCommandIntent | ClockEntryIntent | RemoteLocalIntent | RemoteGestureRejection
 
 type Press = Readonly<{
@@ -86,13 +93,16 @@ type Press = Readonly<{
   doubleCandidate: boolean
   holdEmitted: boolean
 }>
+
 type ClockEntry = Readonly<{ digits: string; expiresAtMs: number }>
+
 export type RemoteGestureState = Readonly<{
   clockEntry: ClockEntry | null
   lastAtMs: number
   pendingLoadTimeReleaseAtMs: number | null
   pressed: readonly Press[]
 }>
+
 export type RemoteGestureReduction = Readonly<{
   intents: readonly RemoteGestureIntent[]
   state: RemoteGestureState
@@ -141,7 +151,9 @@ function direct(button: Exclude<RemoteButton, "opt" | `digit${number}`>): Remote
     scoreIncrementRight: "score.increment.right",
     startStop: "clock.toggle"
   }
+
   const key = commands[button]
+
   return command(key, "direct")
 }
 
@@ -156,7 +168,8 @@ function modified(button: RemoteButton): RemoteCommandIntent | ClockEntryIntent 
     resetCards: "bout.new",
     rightCard: "passivityPenalty.award.right"
   }
-  if (button === "loadTime")
+
+  if (button === "loadTime") {
     return {
       command: "clock.configure",
       complete: false,
@@ -166,13 +179,22 @@ function modified(button: RemoteButton): RemoteCommandIntent | ClockEntryIntent 
       pressKind: "modified",
       seconds: null
     }
+  }
+
   const key = commands[button]
+
   return key === undefined ? null : command(key, "modified")
 }
 
 function held(button: RemoteButton): RemoteCommandIntent | null {
-  if (button === "pauseOneMinute") return command("overtime.toggle", "held")
-  if (button === "resetCards") return command("device.sleep.request", "held")
+  if (button === "pauseOneMinute") {
+    return command("overtime.toggle", "held")
+  }
+
+  if (button === "resetCards") {
+    return command("device.sleep.request", "held")
+  }
+
   return null
 }
 
@@ -192,10 +214,17 @@ function validTimings(timings: RemoteGestureTimings): boolean {
 }
 
 function decodeEntry(digits: string): Pick<ClockEntryIntent, "complete" | "minutes" | "seconds"> | null {
-  if (digits.length < 3) return { complete: false, minutes: null, seconds: null }
+  if (digits.length < 3) {
+    return { complete: false, minutes: null, seconds: null }
+  }
+
   const minutesDigits = digits.length === 3 ? digits.slice(0, 1) : digits.slice(0, 2)
   const seconds = Number(digits.slice(-2))
-  if (seconds > 59) return null
+
+  if (seconds > 59) {
+    return null
+  }
+
   return {
     complete: true,
     minutes: Number(minutesDigits),
@@ -205,7 +234,11 @@ function decodeEntry(digits: string): Pick<ClockEntryIntent, "complete" | "minut
 
 function entryIntent(entry: ClockEntry): ClockEntryIntent | null {
   const decoded = decodeEntry(entry.digits)
-  if (decoded === null) return null
+
+  if (decoded === null) {
+    return null
+  }
+
   return {
     command: "clock.configure",
     digits: entry.digits,
@@ -233,7 +266,11 @@ function expirePendingLoadTime(
   timings: RemoteGestureTimings
 ): RemoteGestureReduction {
   const releaseAt = state.pendingLoadTimeReleaseAtMs
-  if (releaseAt === null || atMs <= releaseAt + timings.doubleWindowMs) return { intents: [], state }
+
+  if (releaseAt === null || atMs <= releaseAt + timings.doubleWindowMs) {
+    return { intents: [], state }
+  }
+
   return {
     intents: [command("clock.loadConfigured", "direct")],
     state: { ...state, pendingLoadTimeReleaseAtMs: null }
@@ -253,9 +290,17 @@ export function reduceRemoteButtonSignal(
   signal: RemoteButtonSignal,
   inputTimings: RemoteGestureTimings = DEFAULT_REMOTE_GESTURE_TIMINGS
 ): RemoteGestureReduction {
-  if (!validTimings(inputTimings)) return { intents: [rejection("invalid-time")], state: inputState }
-  if (!isValidTime(signal.atMs)) return { intents: [rejection("invalid-time")], state: inputState }
-  if (signal.atMs < inputState.lastAtMs) return { intents: [rejection("non-monotonic-time")], state: inputState }
+  if (!validTimings(inputTimings)) {
+    return { intents: [rejection("invalid-time")], state: inputState }
+  }
+
+  if (!isValidTime(signal.atMs)) {
+    return { intents: [rejection("invalid-time")], state: inputState }
+  }
+
+  if (signal.atMs < inputState.lastAtMs) {
+    return { intents: [rejection("non-monotonic-time")], state: inputState }
+  }
 
   const pending = expirePendingLoadTime(inputState, signal.atMs, inputTimings)
   let state = expireEntry(withTimestamp(expireEntry(pending.state, signal.atMs), signal.atMs), signal.atMs)
@@ -263,29 +308,42 @@ export function reduceRemoteButtonSignal(
 
   if (signal.kind === "advance-time") {
     const presses = [...state.pressed]
+
     for (let index = 0; index < presses.length; index += 1) {
       const press = presses[index]
-      if (press.holdEmitted || signal.atMs - press.atMs < inputTimings.holdMs) continue
+
+      if (press.holdEmitted || signal.atMs - press.atMs < inputTimings.holdMs) {
+        continue
+      }
+
       const result =
         press.button === "opt" && !press.chorded
           ? ({ action: "open-configuration", kind: "local" } as const)
           : press.chorded
             ? null
             : held(press.button)
+
       if (result !== null) {
         intents.push(result)
         presses[index] = { ...press, holdEmitted: true }
       }
     }
+
     return { intents, state: updatePressed(state, presses) }
   }
 
-  if (!isRemoteButton(signal.button)) return { intents: [...intents, rejection("unknown-button")], state }
+  if (!isRemoteButton(signal.button)) {
+    return { intents: [...intents, rejection("unknown-button")], state }
+  }
+
   const button = signal.button
   const index = state.pressed.findIndex((press) => press.button === button)
 
   if (signal.kind === "down") {
-    if (index !== -1) return { intents: [...intents, rejection("repeat")], state }
+    if (index !== -1) {
+      return { intents: [...intents, rejection("repeat")], state }
+    }
+
     const pendingRelease = state.pendingLoadTimeReleaseAtMs
     const pendingDouble = button === "loadTime" && pendingRelease !== null
     const withinDoubleWindow = pendingDouble && signal.atMs <= pendingRelease + inputTimings.doubleWindowMs
@@ -293,6 +351,7 @@ export function reduceRemoteButtonSignal(
     const optPress = optIndex === -1 ? undefined : state.pressed[optIndex]
     const blockedByOptHold = button !== "opt" && optPress?.holdEmitted === true
     const chorded = button !== "opt" && optPress !== undefined && !blockedByOptHold
+
     const presses = [
       ...state.pressed,
       {
@@ -304,7 +363,11 @@ export function reduceRemoteButtonSignal(
         holdEmitted: false
       }
     ]
-    if (chorded) presses[optIndex] = { ...presses[optIndex], chorded: true }
+
+    if (chorded) {
+      presses[optIndex] = { ...presses[optIndex], chorded: true }
+    }
+
     return {
       intents,
       state: updatePressed(
@@ -317,46 +380,84 @@ export function reduceRemoteButtonSignal(
     }
   }
 
-  if (index === -1) return { intents: [...intents, rejection("unmatched-release")], state }
+  if (index === -1) {
+    return { intents: [...intents, rejection("unmatched-release")], state }
+  }
+
   const press = state.pressed[index]
   const presses = state.pressed.filter((_, pressIndex) => pressIndex !== index)
   state = updatePressed(state, presses)
+
   if (isDigit(button)) {
-    if (state.clockEntry === null) return { intents: [...intents, rejection("digit-outside-entry")], state }
-    if (state.clockEntry.digits.length >= 4) return { intents: [...intents, rejection("reserved-button")], state }
+    if (state.clockEntry === null) {
+      return { intents: [...intents, rejection("digit-outside-entry")], state }
+    }
+
+    if (state.clockEntry.digits.length >= 4) {
+      return { intents: [...intents, rejection("reserved-button")], state }
+    }
+
     const entry = { ...state.clockEntry, digits: `${state.clockEntry.digits}${digit(button)}` }
     const intent = entryIntent(entry)
+
     if (intent === null) {
       return {
         intents: [...intents, rejection("clock-entry-out-of-bounds")],
         state: { ...state, clockEntry: { ...state.clockEntry, digits: "" } }
       }
     }
+
     return { intents: [...intents, intent], state: { ...state, clockEntry: entry } }
   }
-  if (press.blockedByOptHold) return { intents: [...intents, rejection("modifier-consumed")], state }
-  const holdResult = press.chorded ? null : held(button)
-  if (holdResult !== null) {
-    if (press.holdEmitted) return { intents, state }
-    if (signal.atMs - press.atMs >= inputTimings.holdMs) return { intents: [...intents, holdResult], state }
+
+  if (press.blockedByOptHold) {
+    return { intents: [...intents, rejection("modifier-consumed")], state }
   }
+
+  const holdResult = press.chorded ? null : held(button)
+
+  if (holdResult !== null) {
+    if (press.holdEmitted) {
+      return { intents, state }
+    }
+
+    if (signal.atMs - press.atMs >= inputTimings.holdMs) {
+      return { intents: [...intents, holdResult], state }
+    }
+  }
+
   if (button === "opt") {
-    if (press.chorded || press.holdEmitted) return { intents, state }
+    if (press.chorded || press.holdEmitted) {
+      return { intents, state }
+    }
+
     return { intents: [...intents, command("weapon.showOrAdvance", "direct")], state }
   }
+
   if (press.chorded) {
     const result = modified(button)
-    if (result === null) return { intents: [...intents, rejection("reserved-button")], state }
+
+    if (result === null) {
+      return { intents: [...intents, rejection("reserved-button")], state }
+    }
+
     if (result.kind === "payload-entry") {
       const entry = { digits: "", expiresAtMs: signal.atMs + inputTimings.entryTimeoutMs }
+
       return { intents: [...intents, result], state: { ...state, clockEntry: entry } }
     }
+
     return { intents: [...intents, result], state }
   }
+
   if (button === "loadTime") {
-    if (press.doubleCandidate) return { intents: [...intents, command("clock.loadOneMinute", "double")], state }
+    if (press.doubleCandidate) {
+      return { intents: [...intents, command("clock.loadOneMinute", "double")], state }
+    }
+
     return { intents, state: { ...state, pendingLoadTimeReleaseAtMs: signal.atMs } }
   }
+
   return { intents: [...intents, direct(button)], state }
 }
 
@@ -366,10 +467,12 @@ export function reduceRemoteButtonSignals(
 ): RemoteGestureReduction {
   let state = INITIAL_REMOTE_GESTURE_STATE
   const intents: RemoteGestureIntent[] = []
+
   for (const signal of signals) {
     const reduction = reduceRemoteButtonSignal(state, signal, timings)
     state = reduction.state
     intents.push(...reduction.intents)
   }
+
   return { intents, state }
 }

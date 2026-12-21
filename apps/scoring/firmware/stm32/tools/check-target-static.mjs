@@ -10,11 +10,13 @@ if (!toolchainRoot || !elfPath || !mapPath || !evidencePath) {
 
 const sourcePath = new URL("../target/stm32g474_target_adapter.c", import.meta.url)
 const source = readFileSync(sourcePath, "utf8")
+
 const ownedTargetSources = [
   source,
   readFileSync(new URL("../target/stm32g474_target_main.c", import.meta.url), "utf8"),
   readFileSync(new URL("../core/stm32_target_startup.c", import.meta.url), "utf8")
 ].join("\n")
+
 const staticRequirements = [
   "SCORING_STM32_OUTPUT_STATE_SAFE_INACTIVE == 0",
   "uint32_t levels = group->high_pins | ((uint32_t)(group->pins & ~group->high_pins) << 16U);",

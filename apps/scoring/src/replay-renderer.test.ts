@@ -73,6 +73,7 @@ function annotation(): ApplicationTimelineEntry {
     uncertaintyUs: 40,
     wallClockAtUs: 1_000_000
   })
+
   return time.observe(record)
 }
 
@@ -177,6 +178,7 @@ describe("stored-record replay renderer", () => {
             : record.rawCaptureRefs,
         recordId: `record-disposition-${index}`
       }
+
       const original = structuredClone(source)
       const rendered = renderReplayRecord({ record: source })
       expect(rendered.record).toEqual(source)
@@ -196,6 +198,7 @@ describe("stored-record replay renderer", () => {
 
   it("is deterministic for equivalent input objects with different source key order", () => {
     const first = renderReplayRecord({ record, applicationTime: annotation() })
+
     const reordered = JSON.parse(
       JSON.stringify({
         record: {
@@ -210,6 +213,7 @@ describe("stored-record replay renderer", () => {
         applicationTime: annotation()
       })
     ) as ReplayRenderInput
+
     const second = renderReplayRecord(reordered)
 
     expect(JSON.stringify(first)).toBe(JSON.stringify(second))
@@ -226,6 +230,7 @@ describe("stored-record replay renderer", () => {
 
   it("preserves explicit unavailable application uncertainty", () => {
     const offline = annotation()
+
     const model = renderReplayRecord({
       record,
       applicationTime: { ...offline, wallClock: { reason: "offline", status: "unavailable" } }
@@ -286,6 +291,7 @@ describe("stored-record replay renderer", () => {
   it("rejects malformed bounded records before parsing or cloning them", () => {
     const withRawCaptureRefs = (rawCaptureRefs: unknown) =>
       renderReplayRecord({ record: { ...record, rawCaptureRefs } } as never)
+
     expect(() => withRawCaptureRefs(null)).toThrow("array")
     const wrongPrototype = [...record.rawCaptureRefs]
     Object.setPrototypeOf(wrongPrototype, null)
@@ -311,13 +317,16 @@ describe("stored-record replay renderer", () => {
     const sparseArray: unknown[] = []
     sparseArray.length = 1
     expect(() => withRawCaptureRefs(sparseArray)).toThrow("sparse")
+
     const descriptorProxy = new Proxy([...record.rawCaptureRefs], {
       getOwnPropertyDescriptor: () => undefined
     })
+
     expect(() => withRawCaptureRefs(descriptorProxy)).toThrow("enumerable data")
 
     const withSignal = (signal: unknown) =>
       renderReplayRecord({ record: { ...record, outcome: { ...record.outcome, signal } } } as never)
+
     expect(() => withSignal({ audible: "future", latched: true, visual: "none" })).toThrow("audible")
     expect(() => withSignal({ audible: "none", latched: "future", visual: "none" })).toThrow("latched")
     expect(() => withSignal({ audible: "none", latched: false, visual: "future" })).toThrow("visual")
@@ -479,6 +488,7 @@ describe("stored-record replay renderer", () => {
         }
       } as never)
     ).toThrow("source")
+
     for (const reason of ["anchor-after-decision", "stale-anchor"] as const) {
       expect(() =>
         renderReplayRecord({
@@ -487,6 +497,7 @@ describe("stored-record replay renderer", () => {
         })
       ).not.toThrow()
     }
+
     expect(() =>
       renderReplayRecord({
         record,
@@ -539,6 +550,7 @@ describe("stored-record replay renderer", () => {
       ...record,
       provenance: { ...record.provenance, hardwareRevision: `x${"a".repeat(MAX_REPLAY_RENDER_STRING_LENGTH)}` }
     }
+
     expect(() => renderReplayRecord({ record: oversized })).toThrow("bounded identifier")
     expect(MAX_REPLAY_RENDER_RECORD_BYTES).toBe(65_536)
   })
@@ -561,6 +573,7 @@ it("renders resistance, clock, timing and other numeric uncertainty records loss
             ? ("us" as const)
             : null
     }
+
     const model = renderReplayRecord({ record: parseDecisionRecord({ ...record, outcome }) })
     expect(model.record.outcome).toEqual(outcome)
   }

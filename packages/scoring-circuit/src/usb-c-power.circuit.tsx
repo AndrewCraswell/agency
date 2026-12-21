@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from "react"
 import { cadModels } from "./cad-models.js"
+import * as Circuit from "./circuitElements.js"
 
 const pdMountingHoles = [
   { x: -7.747, y: 9.2075 },
@@ -24,17 +25,17 @@ const regulatorMountingHoles = [
 ] as const
 
 const pdModuleFootprint = (
-  <footprint name="ADAFRUIT_5807_DIRECT_SOLDER_CARRIER" originalLayer="top">
-    <silkscreenrect pcbX={0} pcbY={0} width="20.32mm" height="23.495mm" strokeWidth="0.2mm" filled={false} />
-    <silkscreentext text="USB-C" pcbX={0} pcbY={9.8} fontSize="1.2mm" />
+  <Circuit.Footprint name="ADAFRUIT_5807_DIRECT_SOLDER_CARRIER" originalLayer="top">
+    <Circuit.SilkscreenRect pcbX={0} pcbY={0} width="20.32mm" height="23.495mm" strokeWidth="0.2mm" filled={false} />
+    <Circuit.SilkscreenText text="USB-C" pcbX={0} pcbY={9.8} fontSize="1.2mm" />
     {pdMountingHoles.map(({ x, y }, index) => (
       <Fragment key={index}>
-        <hole diameter="2.5mm" pcbX={x} pcbY={y} />
+        <Circuit.Hole diameter="2.5mm" pcbX={x} pcbY={y} />
       </Fragment>
     ))}
-    <platedhole
+    <Circuit.PlatedHole
       name="PD_VOUT"
-      shape="circular_hole_with_rect_pad"
+      {...Circuit.rectangularPad}
       pcbX={-2.54}
       pcbY={-9.2075}
       holeDiameter="1mm"
@@ -43,9 +44,9 @@ const pdModuleFootprint = (
       rectBorderRadius="0mm"
       portHints={["1", "pin1", "PD_VOUT"]}
     />
-    <platedhole
+    <Circuit.PlatedHole
       name="APP_GND"
-      shape="circular_hole_with_rect_pad"
+      {...Circuit.rectangularPad}
       pcbX={2.54}
       pcbY={-9.2075}
       holeDiameter="1mm"
@@ -54,19 +55,19 @@ const pdModuleFootprint = (
       rectBorderRadius="0.9mm"
       portHints={["2", "pin2", "APP_GND"]}
     />
-    <silkscreentext text="20V FIXED" pcbX={0} pcbY={-7} fontSize="0.9mm" />
-    <courtyardrect pcbX={0} pcbY={0} width="21mm" height="24.2mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.SilkscreenText text="20V FIXED" pcbX={0} pcbY={-7} fontSize="0.9mm" />
+    <Circuit.CourtyardRect pcbX={0} pcbY={0} width="21mm" height="24.2mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 const regulatorFootprint = (
-  <footprint name="POLOLU_D36V50F5_CARRIER" originalLayer="top">
-    <silkscreenrect pcbX={1.27} pcbY={0} width="25.4mm" height="25.4mm" strokeWidth="0.2mm" filled={false} />
+  <Circuit.Footprint name="POLOLU_D36V50F5_CARRIER" originalLayer="top">
+    <Circuit.SilkscreenRect pcbX={1.27} pcbY={0} width="25.4mm" height="25.4mm" strokeWidth="0.2mm" filled={false} />
     {regulatorPins.map(({ name, x, y }, index) => (
       <Fragment key={name}>
-        <platedhole
+        <Circuit.PlatedHole
           name={name}
-          shape="circular_hole_with_rect_pad"
+          {...Circuit.rectangularPad}
           pcbX={x}
           pcbY={y}
           holeDiameter="1mm"
@@ -79,12 +80,12 @@ const regulatorFootprint = (
     ))}
     {regulatorMountingHoles.map(({ x, y }, index) => (
       <Fragment key={index}>
-        <hole diameter="2.18mm" pcbX={x} pcbY={y} />
+        <Circuit.Hole diameter="2.18mm" pcbX={x} pcbY={y} />
       </Fragment>
     ))}
-    <silkscreentext text="5V REG" pcbX={4.77} pcbY={0} fontSize="1mm" />
-    <courtyardrect pcbX={1.27} pcbY={0} width="27mm" height="27mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.SilkscreenText text="5V REG" pcbX={4.77} pcbY={0} fontSize="1mm" />
+    <Circuit.CourtyardRect pcbX={1.27} pcbY={0} width="27mm" height="27mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 const pdPinLabels = { pin1: "PD_VOUT", pin2: "APP_GND" } as const
@@ -100,8 +101,8 @@ export const usbCPowerAssembly = {
 
 export function UsbCPower(): ReactElement {
   return (
-    <group name="USB_C_POWER">
-      <chip
+    <Circuit.Group name="USB_C_POWER">
+      <Circuit.Chip
         name="U_USB_C_PD"
         manufacturerPartNumber="5807"
         pinLabels={pdPinLabels}
@@ -111,7 +112,7 @@ export function UsbCPower(): ReactElement {
         pcbPositionMode="relative_to_board_anchor"
         cadModel={cadModels.usbCPdModule}
       />
-      <chip
+      <Circuit.Chip
         name="U_V5_REGULATOR"
         manufacturerPartNumber="D36V50F5"
         pinLabels={regulatorPinLabels}
@@ -122,14 +123,14 @@ export function UsbCPower(): ReactElement {
         cadModel={cadModels.v5RegulatorModule}
       />
 
-      <trace from="U_USB_C_PD.PD_VOUT" to="U_V5_REGULATOR.VIN_1" width="1mm" />
-      <trace from="U_USB_C_PD.PD_VOUT" to="U_V5_REGULATOR.VIN_2" width="1mm" />
-      <trace from="U_USB_C_PD.APP_GND" to="U_V5_REGULATOR.GND_IN_1" width="1mm" />
-      <trace from="U_USB_C_PD.APP_GND" to="U_V5_REGULATOR.GND_IN_2" width="1mm" />
-      <trace from="U_V5_REGULATOR.VOUT_1" to="net.V5" width="1mm" />
-      <trace from="U_V5_REGULATOR.VOUT_2" to="net.V5" width="1mm" />
-      <trace from="U_V5_REGULATOR.GND_OUT_1" to="net.APP_GND" width="1mm" />
-      <trace from="U_V5_REGULATOR.GND_OUT_2" to="net.APP_GND" width="1mm" />
-    </group>
+      <Circuit.Trace from="U_USB_C_PD.PD_VOUT" to="U_V5_REGULATOR.VIN_1" width="1mm" />
+      <Circuit.Trace from="U_USB_C_PD.PD_VOUT" to="U_V5_REGULATOR.VIN_2" width="1mm" />
+      <Circuit.Trace from="U_USB_C_PD.APP_GND" to="U_V5_REGULATOR.GND_IN_1" width="1mm" />
+      <Circuit.Trace from="U_USB_C_PD.APP_GND" to="U_V5_REGULATOR.GND_IN_2" width="1mm" />
+      <Circuit.Trace from="U_V5_REGULATOR.VOUT_1" to="net.V5" width="1mm" />
+      <Circuit.Trace from="U_V5_REGULATOR.VOUT_2" to="net.V5" width="1mm" />
+      <Circuit.Trace from="U_V5_REGULATOR.GND_OUT_1" to="net.APP_GND" width="1mm" />
+      <Circuit.Trace from="U_V5_REGULATOR.GND_OUT_2" to="net.APP_GND" width="1mm" />
+    </Circuit.Group>
   )
 }

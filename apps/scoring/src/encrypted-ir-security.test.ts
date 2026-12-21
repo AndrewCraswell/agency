@@ -54,6 +54,7 @@ function frame(overrides: object = {}) {
 
 function candidate(overrides: object = {}) {
   const value = frame(overrides)
+
   return {
     apparatusIdentity: value.apparatusIdentity,
     commandId: value.commandId,
@@ -68,7 +69,11 @@ function candidate(overrides: object = {}) {
 
 function freshReplayState() {
   const receipt = calculateIrReplayTransition(pairing, createIrReplayState(pairing), candidate())
-  if (receipt.disposition !== "candidate-fresh") throw new Error("expected a fresh replay candidate")
+
+  if (receipt.disposition !== "candidate-fresh") {
+    throw new Error("expected a fresh replay candidate")
+  }
+
   return receipt.replayState
 }
 
@@ -104,6 +109,7 @@ describe("RC-03 encrypted IR security contract", () => {
       { remoteIdentity: "ff" },
       { suite: "AES-128-GCM" }
     ]
+
     const initial = createIrReplayState(pairing)
 
     for (const overrides of invalidMetadata) {
@@ -123,8 +129,10 @@ describe("RC-03 encrypted IR security contract", () => {
 
   it("serializes and parses the exact canonical v1 header, AAD, and full-frame vector", () => {
     const aad = serializeIrCanonicalAad(frame())
+
     const expectedAad =
       "495246534952010100112233445566778899aabbccddeeffffeeddccbbaa99887766554433221100000000070000000000000001111111111111111111111111111111110101"
+
     expect(aad).toHaveLength(IR_WIRE_HEADER_BYTES)
     expect(Buffer.from(aad).toString("hex")).toBe(expectedAad)
     expect(expectedAad.startsWith(`${IR_WIRE_MAGIC_HEX}${IR_WIRE_PRODUCT_PROTOCOL_HEX}`)).toBe(true)
@@ -134,7 +142,7 @@ describe("RC-03 encrypted IR security contract", () => {
     expect(parseIrSecureFrame(wire)).toEqual(frame())
 
     const wrongMagic = wire.slice()
-    wrongMagic[0] ^= 1
+    Atomics.xor(wrongMagic, 0, 1)
     expect(() => parseIrSecureFrame(wrongMagic)).toThrow(TypeError)
     const wrongLength = wire.slice()
     wrongLength[69] = 2
@@ -165,7 +173,11 @@ describe("RC-03 encrypted IR security contract", () => {
       disposition: "candidate-fresh",
       replayState: { highWatermark: "0000000000000001" }
     })
-    if (first.disposition !== "candidate-fresh") throw new Error("expected fresh replay candidate")
+
+    if (first.disposition !== "candidate-fresh") {
+      throw new Error("expected fresh replay candidate")
+    }
+
     expect(first.replayState).not.toBe(initial)
     expect(Object.isFrozen(first.replayState)).toBe(true)
     expect(Object.isFrozen(first.replayState.remembered)).toBe(true)
@@ -241,10 +253,12 @@ describe("RC-03 encrypted IR security contract", () => {
       disposition: "rejected",
       reason: "state-unavailable"
     })
+
     const ordered = [
       { commandId: "22222222222222222222222222222222", counter: "0000000000000002" },
       { commandId: "11111111111111111111111111111111", counter: "0000000000000001" }
     ]
+
     expect(
       calculateIrReplayTransition(
         pairing,
@@ -252,10 +266,12 @@ describe("RC-03 encrypted IR security contract", () => {
         candidate()
       )
     ).toMatchObject({ disposition: "rejected", reason: "state-unavailable" })
+
     const duplicateCounter = [
       { commandId: "11111111111111111111111111111111", counter: "0000000000000001" },
       { commandId: "22222222222222222222222222222222", counter: "0000000000000001" }
     ]
+
     expect(calculateIrReplayTransition(pairing, { ...state, remembered: duplicateCounter }, candidate())).toMatchObject(
       { disposition: "rejected", reason: "state-unavailable" }
     )
@@ -266,11 +282,13 @@ describe("RC-03 encrypted IR security contract", () => {
       commandId: (index + 1).toString(16).padStart(32, "0"),
       counter: (index + 1).toString(16).padStart(16, "0")
     }))
+
     const capacityState = {
       ...createIrReplayState(pairing),
       highWatermark: IR_COMMAND_ID_CAPACITY.toString(16).padStart(16, "0"),
       remembered
     }
+
     expect(
       calculateIrReplayTransition(
         pairing,
@@ -285,44 +303,74 @@ describe("RC-03 encrypted IR security contract", () => {
 
   it("enforces bounded queue, pair rate, global rate, release, and monotonic ingress time", () => {
     let queueState = createIrIngressThrottleState(100)
+
     for (let index = 0; index < IR_INGRESS_QUEUE_CAPACITY; index += 1) {
       const admitted = admitIrIngress(queueState, pairing.remoteIdentity, 100)
-      if (admitted.disposition !== "admitted") throw new Error("expected queue admission")
+
+      if (admitted.disposition !== "admitted") {
+        throw new Error("expected queue admission")
+      }
+
       queueState = admitted.state
     }
+
     expect(admitIrIngress(queueState, pairing.remoteIdentity, 100)).toMatchObject({
       disposition: "rejected",
       reason: "queue-capacity-exhausted"
     })
     const released = releaseIrIngressSlot(queueState)
-    if (released.disposition !== "released") throw new Error("expected queue release")
+
+    if (released.disposition !== "released") {
+      throw new Error("expected queue release")
+    }
+
     expect(admitIrIngress(released.state, pairing.remoteIdentity, 99)).toMatchObject({
       disposition: "rejected",
       reason: "clock-regression"
     })
 
     let pairRateState = createIrIngressThrottleState(0)
+
     for (let index = 0; index < IR_PER_REMOTE_IDENTITY_RATE_LIMIT_PER_SECOND; index += 1) {
       const admitted = admitIrIngress(pairRateState, pairing.remoteIdentity, 0)
-      if (admitted.disposition !== "admitted") throw new Error("expected pair-rate admission")
+
+      if (admitted.disposition !== "admitted") {
+        throw new Error("expected pair-rate admission")
+      }
+
       const releasedPair = releaseIrIngressSlot(admitted.state)
-      if (releasedPair.disposition !== "released") throw new Error("expected pair-rate release")
+
+      if (releasedPair.disposition !== "released") {
+        throw new Error("expected pair-rate release")
+      }
+
       pairRateState = releasedPair.state
     }
+
     expect(admitIrIngress(pairRateState, pairing.remoteIdentity, 0)).toMatchObject({
       disposition: "rejected",
       reason: "rate-limited"
     })
 
     let globalRateState = createIrIngressThrottleState(0)
+
     for (let index = 0; index < IR_GLOBAL_RATE_LIMIT_PER_SECOND; index += 1) {
       const remoteIdentity = index.toString(16).padStart(32, "0")
       const admitted = admitIrIngress(globalRateState, remoteIdentity, 0)
-      if (admitted.disposition !== "admitted") throw new Error("expected global-rate admission")
+
+      if (admitted.disposition !== "admitted") {
+        throw new Error("expected global-rate admission")
+      }
+
       const releasedGlobal = releaseIrIngressSlot(admitted.state)
-      if (releasedGlobal.disposition !== "released") throw new Error("expected global-rate release")
+
+      if (releasedGlobal.disposition !== "released") {
+        throw new Error("expected global-rate release")
+      }
+
       globalRateState = releasedGlobal.state
     }
+
     expect(admitIrIngress(globalRateState, "ffffffffffffffffffffffffffffffff", 0)).toMatchObject({
       disposition: "rejected",
       reason: "rate-limited"
@@ -331,6 +379,7 @@ describe("RC-03 encrypted IR security contract", () => {
 
   it("keeps the public NIST AES-256-GCM known-answer vector as a crypto-library gate", () => {
     const vector = IR_AES_256_GCM_NIST_KAT
+
     function decrypt(aad: string, tag: string) {
       const decipher = createDecipheriv(
         "aes-256-gcm",
@@ -338,10 +387,13 @@ describe("RC-03 encrypted IR security contract", () => {
         Buffer.from(vector.nonce, "hex"),
         { authTagLength: 16 }
       )
+
       decipher.setAAD(Buffer.from(aad, "hex"))
       decipher.setAuthTag(Buffer.from(tag, "hex"))
+
       return Buffer.concat([decipher.update(Buffer.from(vector.ciphertext, "hex")), decipher.final()])
     }
+
     expect(decrypt(vector.aad, vector.tag)).toEqual(Buffer.from(vector.plaintext, "hex"))
     expect(() => decrypt(`${vector.aad.slice(0, -2)}00`, vector.tag)).toThrow()
     expect(() => {
@@ -351,10 +403,11 @@ describe("RC-03 encrypted IR security contract", () => {
         Buffer.from(vector.nonce, "hex"),
         { authTagLength: 16 }
       )
+
       decipher.setAAD(Buffer.from(vector.aad, "hex"))
       decipher.setAuthTag(Buffer.from(vector.tag, "hex"))
       const alteredCiphertext = Buffer.from(vector.ciphertext, "hex")
-      alteredCiphertext[0] ^= 1
+      Atomics.xor(alteredCiphertext, 0, 1)
       Buffer.concat([decipher.update(alteredCiphertext), decipher.final()])
     }).toThrow()
     expect(() => decrypt(vector.aad, `${vector.tag.slice(0, -2)}00`)).toThrow()
@@ -366,13 +419,17 @@ describe("IR wire and ingress boundary failures", () => {
     for (const pressKind of ["direct", "modified", "held", "double"]) {
       expect(parseIrSecureFrame(serializeIrSecureFrame(frame({ pressKind })))).toEqual(frame({ pressKind }))
     }
-    for (const value of [null, [], new Uint8Array(0), new Uint8Array(151)])
+
+    for (const value of [null, [], new Uint8Array(0), new Uint8Array(151)]) {
       expect(() => parseIrSecureFrame(value)).toThrow(TypeError)
+    }
+
     for (const offset of [2, 6, 7]) {
       const wire = serializeIrSecureFrame(frame())
       wire[offset] = 255
       expect(() => parseIrSecureFrame(wire)).toThrow(TypeError)
     }
+
     expect(() => createIrReplayState({})).toThrow(TypeError)
     expect(calculateIrReplayTransition({}, createIrReplayState(pairing), candidate())).toMatchObject({
       reason: "malformed-frame"
@@ -382,6 +439,7 @@ describe("IR wire and ingress boundary failures", () => {
   it("rejects invalid and contradictory throttle states", () => {
     expect(() => createIrIngressThrottleState(-1)).toThrow(TypeError)
     const initial = createIrIngressThrottleState(10)
+
     for (const state of [
       null,
       {},
@@ -396,6 +454,7 @@ describe("IR wire and ingress boundary failures", () => {
       })
       expect(releaseIrIngressSlot(state)).toMatchObject({ reason: "invalid-ingress", state: null })
     }
+
     expect(releaseIrIngressSlot(initial)).toMatchObject({ reason: "invalid-ingress" })
     expect(admitIrIngress(initial, "invalid", 10)).toMatchObject({ reason: "invalid-ingress" })
     expect(admitIrIngress(initial, pairing.remoteIdentity, -1)).toMatchObject({ reason: "invalid-ingress" })
@@ -405,6 +464,7 @@ describe("IR wire and ingress boundary failures", () => {
       disposition: "admitted",
       state: { windowStartedAtUs: 1_000_010, globalWindowCount: 1 }
     })
+
     const multi = {
       ...initial,
       globalWindowCount: 2,
@@ -413,6 +473,7 @@ describe("IR wire and ingress boundary failures", () => {
         { count: 1, remoteIdentity: pairing.apparatusIdentity }
       ]
     }
+
     expect(admitIrIngress(multi, pairing.remoteIdentity, 10)).toMatchObject({
       disposition: "admitted",
       state: {
@@ -427,6 +488,7 @@ describe("IR wire and ingress boundary failures", () => {
 
 it("rejects sparse replay arrays and non-enumerable replay entries", () => {
   const empty = createIrReplayState(pairing)
+
   for (const remembered of [
     Array(1),
     Object.defineProperty([{ commandId: frame().commandId, counter: frame().counter }], "0", { enumerable: false })
@@ -443,6 +505,7 @@ it("rejects descriptor-free replay state arrays", () => {
       return null
     }
   })
+
   expect(
     calculateIrReplayTransition(pairing, { ...createIrReplayState(pairing), remembered }, candidate())
   ).toMatchObject({ reason: "state-unavailable" })

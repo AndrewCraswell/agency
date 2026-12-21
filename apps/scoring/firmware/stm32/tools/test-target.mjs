@@ -22,6 +22,7 @@ function findNinja() {
   }
 
   const packageRoot = join(process.env.LOCALAPPDATA ?? "", "Microsoft", "WinGet", "Packages")
+
   const packageName = existsSync(packageRoot)
     ? readdirSync(packageRoot).find((name) => name.startsWith("Ninja-build.Ninja_"))
     : undefined
@@ -105,6 +106,7 @@ const configureArguments = [
 configureArguments.push("-G", "Ninja", `-DCMAKE_MAKE_PROGRAM=${findNinja()}`)
 
 run(cmake, configureArguments)
+
 run(cmake, ["--build", buildRoot, "--target", "scoring_stm32g474re_static_check"])
 
 const evidencePath = join(buildRoot, "scoring_stm32g474re.static-check.json")

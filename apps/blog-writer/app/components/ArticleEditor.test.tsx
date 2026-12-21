@@ -28,6 +28,7 @@ async function findReadyToolbar() {
   await waitFor(() => {
     expect(bold).toBeEnabled()
   })
+
   return bold
 }
 

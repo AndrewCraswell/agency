@@ -187,6 +187,7 @@ const simulations: readonly SimulationCase[] = [
 
 function executableCandidates(): readonly string[] {
   const configured = process.env.NGSPICE_BIN
+
   return [
     ...(configured ? [configured] : []),
     join(homedir(), ".local", "ngspice-47", "Spice64", "bin", "ngspice_con.exe"),
@@ -197,22 +198,36 @@ function executableCandidates(): readonly string[] {
 
 function findNgspice(): string {
   for (const candidate of executableCandidates()) {
-    if (candidate.includes("\\") && !existsSync(candidate)) continue
+    if (candidate.includes("\\") && !existsSync(candidate)) {
+      continue
+    }
+
     const result = spawnSync(candidate, ["-v"], { encoding: "utf8", windowsHide: true })
-    if (!result.error && result.status === 0) return candidate
+
+    if (!result.error && result.status === 0) {
+      return candidate
+    }
   }
+
   throw new Error("ngspice was not found. Install ngspice 47 or set NGSPICE_BIN to its console executable.")
 }
 
 function parseMeasurements(log: string): ReadonlyMap<string, number> {
   const measurements = new Map<string, number>()
   const expression = /^\s*([a-z][a-z0-9_]*)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/gim
-  for (const match of log.matchAll(expression)) measurements.set(match[1], Number(match[2]))
+
+  for (const match of log.matchAll(expression)) {
+    measurements.set(match[1], Number(match[2]))
+  }
+
   return measurements
 }
 
 function formatValue(value: number, unit: string): string {
-  if (Math.abs(value) < 0.001 && value !== 0) return `${(value * 1e6).toFixed(2)} u${unit}`
+  if (Math.abs(value) < 0.001 && value !== 0) {
+    return `${(value * 1e6).toFixed(2)} u${unit}`
+  }
+
   return `${value.toFixed(4)} ${unit}`
 }
 
@@ -223,39 +238,51 @@ function run(): void {
 
   try {
     console.log(`ngspice: ${executable}`)
+
     for (const simulation of simulations) {
       const netlist = join(simulationDirectory, simulation.file)
       const logFile = join(outputDirectory, `${basename(simulation.file, ".cir")}.log`)
+
       const result = spawnSync(executable, ["-b", "-o", logFile, netlist], {
         cwd: simulationDirectory,
         encoding: "utf8",
         windowsHide: true
       })
+
       const log = existsSync(logFile) ? readFileSync(logFile, "utf8") : `${result.stdout}\n${result.stderr}`
+
       if (result.error || result.status !== 0) {
         throw new Error(`${simulation.title} could not be simulated.\n${log.trim()}`)
       }
 
       const measurements = parseMeasurements(log)
       console.log(`\n${simulation.title}`)
+
       for (const limit of simulation.limits) {
         const measured = measurements.get(limit.name)
+
         if (measured === undefined || !Number.isFinite(measured)) {
           failedLimits += 1
           console.error(`  FAIL ${limit.name}: measurement missing`)
           continue
         }
+
         const compared = limit.absolute ? Math.abs(measured) : measured
         const passedMinimum = limit.minimum === undefined || compared >= limit.minimum
         const passedMaximum = limit.maximum === undefined || compared <= limit.maximum
         const status = passedMinimum && passedMaximum ? "PASS" : "FAIL"
-        if (status === "FAIL") failedLimits += 1
+
+        if (status === "FAIL") {
+          failedLimits += 1
+        }
+
         const range = [
           limit.minimum === undefined ? undefined : `>= ${formatValue(limit.minimum, limit.unit)}`,
           limit.maximum === undefined ? undefined : `<= ${formatValue(limit.maximum, limit.unit)}`
         ]
           .filter(Boolean)
           .join(" and ")
+
         console.log(`  ${status} ${limit.name}: ${formatValue(compared, limit.unit)} (${range})`)
       }
     }
@@ -263,8 +290,10 @@ function run(): void {
     rmSync(outputDirectory, { force: true, recursive: true })
   }
 
-  if (failedLimits > 0)
+  if (failedLimits > 0) {
     throw new Error(`${failedLimits} electrical simulation limit${failedLimits === 1 ? "" : "s"} failed.`)
+  }
+
   console.log(
     `\nElectrical simulation acceptance limits passed: ${simulations.length} models. Not a compliance approval.`
   )

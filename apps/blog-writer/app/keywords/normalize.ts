@@ -103,6 +103,7 @@ function collectFreshness(keywordData: z.infer<typeof KeywordDataSchema>) {
     authority: keywordData.avg_backlinks_info?.last_updated_time,
     intent: keywordData.search_intent_info?.last_updated_time
   }
+
   return Object.fromEntries(
     Object.entries(groups).filter((entry): entry is [string, string] => typeof entry[1] === "string")
   )
@@ -122,11 +123,13 @@ export function normalizeRankedKeywords(result: unknown, domain: string): Normal
 
   for (const item of parsed.items ?? []) {
     const serpItem = item.ranked_serp_element?.serp_item
+
     if (serpItem === undefined || serpItem === null) {
       continue
     }
 
     const keywordData = item.keyword_data
+
     const observation: KeywordObservation = {
       keyword: keywordData.keyword,
       domain,
@@ -152,9 +155,11 @@ export function normalizeRankedKeywords(result: unknown, domain: string): Normal
     }
 
     const existing = byKeyword.get(observation.keyword)
+
     if (existing === undefined || observation.rankAbsolute < existing.rankAbsolute) {
       byKeyword.set(observation.keyword, observation)
     }
+
     domainRank ??= serpItem.rank_info?.main_domain_rank ?? null
   }
 

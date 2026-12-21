@@ -34,13 +34,17 @@ export const seasonalLeadTime: Detector = {
       if (!clearsDemandFloor(cluster, calibration.demandFloor)) {
         return []
       }
+
       const peak = seasonalPeak(cluster.headMonthlySearches, now)
+
       if (peak === null || peak.ratio < PEAK_RATIO) {
         return []
       }
+
       if (peak.monthsAhead < MINIMUM_LEAD_MONTHS || peak.monthsAhead > MAXIMUM_LEAD_MONTHS) {
         return []
       }
+
       return [
         candidate("seasonal_lead_time", cluster, "schedule", [
           `Demand for "${cluster.headKeyword}" peaks in ${monthName(peak.month)} at ${demand(peak.searchVolume)} searches.`,

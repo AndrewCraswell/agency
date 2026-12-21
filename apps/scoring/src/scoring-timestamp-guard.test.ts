@@ -10,6 +10,7 @@ import { advanceFoilScoring, createFoilScoringState, type FoilSample } from "./f
 import { advanceSabreScoring, createSabreScoringState, type SabreSample } from "./sabre.js"
 
 const EPEE_OPEN = { isGrounded: false, isTipClosed: false }
+
 const EPEE_RESISTANCE_OPEN: EpeeResistanceContact = {
   circuitComplete: "open",
   contactResistance: { resistanceMilliOhms: null, resistanceUncertaintyMilliOhms: null },
@@ -17,12 +18,14 @@ const EPEE_RESISTANCE_OPEN: EpeeResistanceContact = {
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 }
+
 const FOIL_CLOSED = {
   circuitBreak: "closed",
   insulationDiagnostic: "unavailable",
   integrity: "intact",
   targetContext: "target"
 } as const
+
 const SABRE_READY = {
   bladeContact: "absent",
   circuitBCFault: "normal",

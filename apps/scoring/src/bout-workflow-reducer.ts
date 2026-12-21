@@ -143,15 +143,20 @@ function isIdentifier(value: unknown): value is string {
 
 /** Verifies descriptors before any untrusted scoring-core field is read. */
 function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) return false
+  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype) {
+    return false
+  }
+
   return Reflect.ownKeys(value).every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     return typeof key === "string" && descriptor !== undefined && descriptor.enumerable && "value" in descriptor
   })
 }
 
 function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
+
   return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key))
 }
 
@@ -191,8 +196,14 @@ function copySnapshot(snapshot: BoutWorkflowSnapshot): BoutWorkflowSnapshot {
 }
 
 function freeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value
-  for (const child of Object.values(value)) freeze(child)
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+    return value
+  }
+
+  for (const child of Object.values(value)) {
+    freeze(child)
+  }
+
   return Object.freeze(value)
 }
 
@@ -254,6 +265,7 @@ function rejection(
 
 function remember(state: BoutWorkflowReducerState, event: BoutStateEvent): BoutWorkflowReducerState {
   const completed = [...state.completedEvents, event]
+
   return freezeState(
     state.snapshot,
     state.pendingNewBout,
@@ -302,9 +314,13 @@ function apply(
   next: BoutWorkflowSnapshot,
   recordsReversibleSnapshot = true
 ): BoutWorkflowReduction {
-  if (state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER) return reject(state, command, "out-of-bounds")
+  if (state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER) {
+    return reject(state, command, "out-of-bounds")
+  }
+
   const snapshot = acceptedSnapshot(next, command, state.snapshot.eventRevision + 1, null)
   const event = eventFor(command, snapshot, cause, null)
+
   return {
     event,
     outcome: "applied",
@@ -325,14 +341,19 @@ function compensate(
   command: RemoteCommand,
   prior: BoutWorkflowSnapshot
 ): BoutWorkflowReduction {
-  if (state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER) return reject(state, command, "out-of-bounds")
+  if (state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER) {
+    return reject(state, command, "out-of-bounds")
+  }
+
   const snapshot = acceptedSnapshot(
     compensatedSnapshot(state.snapshot, prior),
     command,
     state.snapshot.eventRevision + 1,
     null
   )
+
   const event = eventFor(command, snapshot, "workflow.undo", null)
+
   return {
     event,
     outcome: "applied",
@@ -387,11 +408,13 @@ function reject(
   reason: RemoteCommandRejectionReason
 ): BoutWorkflowReduction {
   const event = rejection(command, reason, state.snapshot.eventRevision)
+
   return { event, outcome: "rejected", reason, state: remember(state, event) }
 }
 
 function isKnownFormatAuthority(value: unknown): value is CompetitionFormatAuthority {
   const known = COMPETITION_FORMAT_REGISTRY.authority
+
   return (
     isStrictPlainRecord(value) &&
     hasExactlyKeys(value, ["ownerId", "registryDigest", "registryId", "registryRevision"]) &&
@@ -411,7 +434,9 @@ function isKnownCompetition(value: unknown): value is Readonly<{ kind: "match" |
   ) {
     return false
   }
+
   const bounds = COMPETITION_FORMAT_REGISTRY.bounds[value.kind]
+
   return value.value >= bounds.minimum && value.value <= bounds.maximum
 }
 
@@ -450,10 +475,12 @@ export function parseScoringCoreBoutResetResult(value: unknown): ScoringCoreBout
   ) {
     throw new TypeError("Scoring-core bout-reset results have an invalid shape, authority, or correlation")
   }
+
   if (value.result === "accepted") {
     if (!isIdentifier(value.stm32RecordId)) {
       throw new TypeError("Scoring-core bout-reset results have an invalid shape, authority, or correlation")
     }
+
     return {
       authority: "stm32-scoring",
       requestId: value.requestId,
@@ -462,9 +489,11 @@ export function parseScoringCoreBoutResetResult(value: unknown): ScoringCoreBout
       type: "stm32-bout-reset-result"
     }
   }
+
   if (value.stm32RecordId !== null) {
     throw new TypeError("Scoring-core bout-reset results have an invalid shape, authority, or correlation")
   }
+
   return {
     authority: "stm32-scoring",
     requestId: value.requestId,
@@ -489,9 +518,12 @@ export function parseScoringCoreWorkflowResult(value: unknown): ScoringCoreWorkf
   ) {
     throw new TypeError("Scoring-core workflow results have an invalid shape, authority, or correlation")
   }
+
   if (value.result === "accepted") {
-    if (!isIdentifier(value.stm32RecordId))
+    if (!isIdentifier(value.stm32RecordId)) {
       throw new TypeError("Scoring-core workflow results have an invalid shape, authority, or correlation")
+    }
+
     return {
       authority: "stm32-scoring",
       operation: value.operation,
@@ -501,8 +533,11 @@ export function parseScoringCoreWorkflowResult(value: unknown): ScoringCoreWorkf
       type: "stm32-workflow-result"
     }
   }
-  if (value.stm32RecordId !== null)
+
+  if (value.stm32RecordId !== null) {
     throw new TypeError("Scoring-core workflow results have an invalid shape, authority, or correlation")
+  }
+
   return {
     authority: "stm32-scoring",
     operation: value.operation,
@@ -522,7 +557,11 @@ function parseCommandAction(value: unknown, current: BoutWorkflowSnapshot): Bout
   ) {
     return null
   }
-  if (!hasExactlyKeys(value, ["command", "nextBout", "type"])) return null
+
+  if (!hasExactlyKeys(value, ["command", "nextBout", "type"])) {
+    return null
+  }
+
   return { command: value.command, nextBout: value.nextBout, type: "command" }
 }
 
@@ -582,6 +621,7 @@ function requestScoringCoreWorkflowAction(
     nextWeapon: command.command === "weapon.showOrAdvance" ? nextWeapon(state.snapshot.weapon) : state.snapshot.weapon,
     operation
   })
+
   return {
     event: null,
     outcome: "pending",
@@ -603,6 +643,7 @@ function freshFromPending(
   stm32RecordId: string
 ): BoutWorkflowSnapshot {
   const next = pending.nextBout
+
   return acceptedSnapshot(
     {
       apparatusId: current.apparatusId,
@@ -691,18 +732,26 @@ export function createFreshBoutWorkflowSnapshot(input: FreshBoutWorkflowInput): 
     timingConfigurationRevision: input.timingConfigurationRevision,
     weapon: input.weapon
   }
+
   return freeze(parseBoutWorkflowSnapshot(snapshot))
 }
 
 /** Creates a reducer state only from a full, strictly parseable snapshot. */
 export function createBoutWorkflowReducerState(snapshot: unknown): BoutWorkflowReducerState {
   const parsed = parseBoutWorkflowSnapshot(snapshot)
-  if (!isKnownFormatAuthority(parsed.competitionFormatAuthority))
+
+  if (!isKnownFormatAuthority(parsed.competitionFormatAuthority)) {
     throw new TypeError("Bout snapshot does not reference the frozen competition-format registry")
-  if (!isKnownCompetition(parsed.competition))
+  }
+
+  if (!isKnownCompetition(parsed.competition)) {
     throw new TypeError("Bout snapshot competition is outside the frozen competition-format registry")
-  if (parsed.priorityEntropyReceipt !== null)
+  }
+
+  if (parsed.priorityEntropyReceipt !== null) {
     throw new TypeError("Live priority entropy requires the unavailable trusted issuer")
+  }
+
   return freezeState(parsed, null, null, [], [], [])
 }
 
@@ -714,6 +763,7 @@ export function createBoutWorkflowReducerState(snapshot: unknown): BoutWorkflowR
 export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: BoutWorkflowAction): BoutWorkflowReduction {
   const safeCommandAction = parseCommandAction(action, state.snapshot)
   let safeAction: BoutWorkflowAction
+
   if (safeCommandAction !== null) {
     safeAction = safeCommandAction
   } else {
@@ -732,6 +782,7 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
     const duplicate = state.completedEvents.find(
       (event) => event.sourceCommand.commandId === safeAction.command.commandId
     )
+
     return { event: duplicate ?? null, outcome: "duplicate", reason: null, state }
   }
 
@@ -751,35 +802,44 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
         : BOUT_WORKFLOW_COMMAND_ID_CAPACITY - 1)
   ) {
     const event = rejection(safeAction.command, "event-capacity-exhausted", state.snapshot.eventRevision)
+
     return { event, outcome: "rejected", reason: "event-capacity-exhausted", state }
   }
 
   if (safeAction.type === "stm32-bout-reset-result") {
     const pending = state.pendingNewBout
+
     if (pending === null || pending.command.commandId !== safeAction.requestId) {
       return { event: null, outcome: "ignored", reason: "unknown-scoring-core-request", state }
     }
+
     if (safeAction.result === "rejected") {
       const event = rejection(pending.command, "stm32-rejection", state.snapshot.eventRevision)
       const next = complete(state, state.snapshot, event)
+
       return { event, outcome: "rejected", reason: "stm32-rejection", state: next }
     }
+
     if (
       state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER ||
       state.snapshot.boutRevision === Number.MAX_SAFE_INTEGER
     ) {
       const event = rejection(pending.command, "stm32-rejection", state.snapshot.eventRevision)
       const next = complete(state, state.snapshot, event)
+
       return { event, outcome: "rejected", reason: "stm32-rejection", state: next }
     }
+
     const snapshot = freshFromPending(pending, state.snapshot, safeAction.stm32RecordId)
     const event = eventFor(pending.command, snapshot, "bout.reset.result", safeAction.stm32RecordId)
     const next = complete(state, snapshot, event, [])
+
     return { event, outcome: "applied", reason: null, state: next }
   }
 
   if (safeAction.type === "stm32-workflow-result") {
     const pending = state.pendingScoringCoreWorkflowAction
+
     if (
       pending === null ||
       pending.command.commandId !== safeAction.requestId ||
@@ -787,27 +847,35 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
     ) {
       return { event: null, outcome: "ignored", reason: "unknown-scoring-core-request", state }
     }
+
     if (safeAction.result === "rejected") {
       const event = rejection(pending.command, "stm32-rejection", state.snapshot.eventRevision)
+
       return { event, outcome: "rejected", reason: "stm32-rejection", state: complete(state, state.snapshot, event) }
     }
+
     if (state.snapshot.eventRevision === Number.MAX_SAFE_INTEGER) {
       const event = rejection(pending.command, "stm32-rejection", state.snapshot.eventRevision)
+
       return { event, outcome: "rejected", reason: "stm32-rejection", state: complete(state, state.snapshot, event) }
     }
+
     const next: BoutWorkflowSnapshot = {
       ...copySnapshot(state.snapshot),
       autoRearm: pending.operation === "scoring-rearm" ? pending.nextAutoRearm : state.snapshot.autoRearm,
       weapon: pending.operation === "weapon-request" ? pending.nextWeapon : state.snapshot.weapon
     }
+
     const cause =
       pending.operation === "scoring-rearm"
         ? "scoring.rearm.result"
         : pending.operation === "weapon-request"
           ? "weapon.request.result"
           : "device.sleep.result"
+
     const snapshot = acceptedSnapshot(next, pending.command, state.snapshot.eventRevision + 1, safeAction.stm32RecordId)
     const event = eventFor(pending.command, snapshot, cause, safeAction.stm32RecordId)
+
     // An accepted scoring-core result is an irreversible authority boundary. Retaining
     // application snapshots from before it would let a later undo restore an
     // obsolete auto-rearm or weapon selection.
@@ -815,11 +883,18 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   const { command } = safeAction
-  if (command.apparatusId !== state.snapshot.apparatusId) return reject(state, command, "wrong-apparatus")
-  if (!sameAuthority(command.authority, state.snapshot.authority))
+
+  if (command.apparatusId !== state.snapshot.apparatusId) {
+    return reject(state, command, "wrong-apparatus")
+  }
+
+  if (!sameAuthority(command.authority, state.snapshot.authority)) {
     return reject(state, command, "wrong-controller-authority")
-  if (state.pendingNewBout !== null || state.pendingScoringCoreWorkflowAction !== null)
+  }
+
+  if (state.pendingNewBout !== null || state.pendingScoringCoreWorkflowAction !== null) {
     return reject(state, command, "invalid-mode")
+  }
 
   if (
     state.snapshot.medical?.status === "running" &&
@@ -835,15 +910,29 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
     return reject(state, command, "invalid-mode")
   }
 
-  if (state.snapshot.clock.mode === "overtime" && command.command === "clock.toggle")
+  if (state.snapshot.clock.mode === "overtime" && command.command === "clock.toggle") {
     return reject(state, command, "invalid-mode")
+  }
 
   if (command.command === "bout.snapshot.load") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     const loaded = parseBoutWorkflowSnapshot(command.payload.snapshot)
-    if (!isKnownFormatAuthority(loaded.competitionFormatAuthority)) return reject(state, command, "owner-unavailable")
-    if (!isKnownCompetition(loaded.competition)) return reject(state, command, "out-of-bounds")
-    if (loaded.priorityEntropyReceipt !== null) return reject(state, command, "owner-unavailable")
+
+    if (!isKnownFormatAuthority(loaded.competitionFormatAuthority)) {
+      return reject(state, command, "owner-unavailable")
+    }
+
+    if (!isKnownCompetition(loaded.competition)) {
+      return reject(state, command, "out-of-bounds")
+    }
+
+    if (loaded.priorityEntropyReceipt !== null) {
+      return reject(state, command, "owner-unavailable")
+    }
+
     if (
       loaded.apparatusId !== state.snapshot.apparatusId ||
       loaded.eventRevision <= state.snapshot.eventRevision ||
@@ -854,18 +943,29 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
     ) {
       return reject(state, command, "incompatible-snapshot-revision")
     }
-    if (loaded.sourceCommandDisposition !== "accepted") return reject(state, command, "incomplete-snapshot")
+
+    if (loaded.sourceCommandDisposition !== "accepted") {
+      return reject(state, command, "incomplete-snapshot")
+    }
+
     const snapshot = acceptedSnapshot(loaded, command, loaded.eventRevision, loaded.stm32RecordId)
     const event = eventFor(command, snapshot, "bout.snapshot.load", loaded.stm32RecordId)
     const next = complete(state, snapshot, event, [])
+
     return { event, outcome: "applied", reason: null, state: next }
   }
 
   if (command.command === "controller.authority.transfer") {
     const target = command.payload.nextAuthority
-    if (sameController(target, state.snapshot.authority)) return reject(state, command, "invalid-mode")
-    if (state.snapshot.authority.authorityRevision === Number.MAX_SAFE_INTEGER)
+
+    if (sameController(target, state.snapshot.authority)) {
+      return reject(state, command, "invalid-mode")
+    }
+
+    if (state.snapshot.authority.authorityRevision === Number.MAX_SAFE_INTEGER) {
       return reject(state, command, "out-of-bounds")
+    }
+
     return apply(
       state,
       command,
@@ -883,18 +983,28 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
 
   if (command.command === "workflow.undo") {
     const prior = state.reversibleSnapshots.at(-1)
-    if (prior === undefined) return reject(state, command, "invalid-mode")
+
+    if (prior === undefined) {
+      return reject(state, command, "invalid-mode")
+    }
+
     return compensate(state, command, prior)
   }
 
   if (command.command === "bout.new") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
-    if (safeAction.nextBout === null || !isNewBoutConfiguration(safeAction.nextBout, state.snapshot))
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
+    if (safeAction.nextBout === null || !isNewBoutConfiguration(safeAction.nextBout, state.snapshot)) {
       return reject(state, command, "invalid-mode")
+    }
+
     const pending: PendingNewBout = freeze({
       command: structuredClone(command),
       nextBout: structuredClone(safeAction.nextBout)
     })
+
     return {
       event: null,
       outcome: "pending",
@@ -911,27 +1021,37 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "scoring.rearm" || command.command === "scoring.autoRearm.advance") {
-    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null)
+    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null) {
       return reject(state, command, "invalid-mode")
+    }
+
     return requestScoringCoreWorkflowAction(state, command, "scoring-rearm")
   }
 
   if (command.command === "weapon.showOrAdvance") {
-    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null)
+    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null) {
       return reject(state, command, "invalid-mode")
+    }
+
     return requestScoringCoreWorkflowAction(state, command, "weapon-request")
   }
 
   if (command.command === "device.sleep.request") {
-    if (!safeIdle(state.snapshot)) return reject(state, command, "invalid-mode")
+    if (!safeIdle(state.snapshot)) {
+      return reject(state, command, "invalid-mode")
+    }
+
     return requestScoringCoreWorkflowAction(state, command, "safe-idle-sleep")
   }
 
   if (command.command === "sides.swap") {
-    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null)
+    if (!isBoutClock(state.snapshot) || state.snapshot.clock.status === "running" || state.snapshot.medical !== null) {
       return reject(state, command, "invalid-mode")
+    }
+
     const opposite = (side: "left" | "right" | null): "left" | "right" | null =>
       side === null ? null : opposingSide(side)
+
     return apply(state, command, "sides.swap", {
       ...copySnapshot(state.snapshot),
       lastScoredSide: opposite(state.snapshot.lastScoredSide),
@@ -944,11 +1064,22 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   const score = scoreCommand(command)
+
   if (score !== null) {
-    if (state.snapshot.clock.mode === "break") return reject(state, command, "invalid-mode")
+    if (state.snapshot.clock.mode === "break") {
+      return reject(state, command, "invalid-mode")
+    }
+
     const side = state.snapshot.sides[score.side]
-    if (score.direction < 0 && side.score === 0) return reject(state, command, "out-of-bounds")
-    if (score.direction > 0 && side.score === Number.MAX_SAFE_INTEGER) return reject(state, command, "out-of-bounds")
+
+    if (score.direction < 0 && side.score === 0) {
+      return reject(state, command, "out-of-bounds")
+    }
+
+    if (score.direction > 0 && side.score === Number.MAX_SAFE_INTEGER) {
+      return reject(state, command, "out-of-bounds")
+    }
+
     return apply(state, command, score.direction > 0 ? "score.increment" : "score.decrement", {
       ...copySnapshot(state.snapshot),
       lastScoredSide: score.direction > 0 ? score.side : state.snapshot.lastScoredSide,
@@ -961,8 +1092,11 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
 
   if (command.command === "clock.toggle") {
     const status = state.snapshot.clock.status === "running" ? "stopped" : "running"
-    if (status === "running" && state.snapshot.clock.remainingDurationCentiseconds === 0)
+
+    if (status === "running" && state.snapshot.clock.remainingDurationCentiseconds === 0) {
       return reject(state, command, "out-of-bounds")
+    }
+
     return apply(state, command, status === "running" ? "clock.start" : "clock.stop", {
       ...copySnapshot(state.snapshot),
       clock: { ...structuredClone(state.snapshot.clock), status },
@@ -976,15 +1110,25 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "clock.adjust.positive" || command.command === "clock.adjust.negative") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
-    if (!isBoutClock(state.snapshot)) return reject(state, command, "invalid-mode")
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
+    if (!isBoutClock(state.snapshot)) {
+      return reject(state, command, "invalid-mode")
+    }
+
     const amount = adjustedClockDuration(state.snapshot)
+
     const remaining =
       command.command === "clock.adjust.positive"
         ? state.snapshot.clock.remainingDurationCentiseconds + amount
         : state.snapshot.clock.remainingDurationCentiseconds - amount
-    if (remaining < 0 || remaining > state.snapshot.clock.configuredDurationCentiseconds)
+
+    if (remaining < 0 || remaining > state.snapshot.clock.configuredDurationCentiseconds) {
       return reject(state, command, "out-of-bounds")
+    }
+
     return apply(state, command, "clock.adjust", {
       ...copySnapshot(state.snapshot),
       clock: { ...structuredClone(state.snapshot.clock), remainingDurationCentiseconds: remaining }
@@ -992,8 +1136,14 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "clock.loadConfigured") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
-    if (state.snapshot.clock.configuredDurationCentiseconds === 0) return reject(state, command, "invalid-mode")
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
+    if (state.snapshot.clock.configuredDurationCentiseconds === 0) {
+      return reject(state, command, "invalid-mode")
+    }
+
     return apply(state, command, "clock.set", {
       ...copySnapshot(state.snapshot),
       clock: {
@@ -1006,7 +1156,10 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "clock.loadOneMinute") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     return apply(state, command, "clock.set", {
       ...copySnapshot(state.snapshot),
       clock: {
@@ -1020,9 +1173,16 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "clock.configure") {
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     const duration = (command.payload.minutes * 60 + command.payload.seconds) * 100
-    if (duration === 0) return reject(state, command, "out-of-bounds")
+
+    if (duration === 0) {
+      return reject(state, command, "out-of-bounds")
+    }
+
     return apply(state, command, "clock.set", {
       ...copySnapshot(state.snapshot),
       clock: {
@@ -1036,41 +1196,73 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "overtime.toggle") {
-    if (!isBoutClock(state.snapshot) || state.snapshot.medical !== null) return reject(state, command, "invalid-mode")
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (!isBoutClock(state.snapshot) || state.snapshot.medical !== null) {
+      return reject(state, command, "invalid-mode")
+    }
+
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     return reject(state, command, "owner-unavailable")
   }
 
   if (command.command === "medical.start") {
-    if (!isBoutClock(state.snapshot)) return reject(state, command, "invalid-mode")
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (!isBoutClock(state.snapshot)) {
+      return reject(state, command, "invalid-mode")
+    }
+
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     if (state.snapshot.medical !== null) {
       const status = state.snapshot.medical.status === "running" ? "stopped" : "running"
+
       return apply(state, command, status === "running" ? "medical.start" : "medical.stop", {
         ...copySnapshot(state.snapshot),
         medical: { ...structuredClone(state.snapshot.medical), status }
       })
     }
+
     return apply(state, command, "medical.start", {
       ...copySnapshot(state.snapshot),
       medical: { configuredDurationCentiseconds: 30_000, remainingDurationCentiseconds: 30_000, status: "running" }
     })
   }
 
-  if (command.command === "priority.assign.supervisor") return reject(state, command, "owner-unavailable")
+  if (command.command === "priority.assign.supervisor") {
+    return reject(state, command, "owner-unavailable")
+  }
 
   if (command.command === "format.advance" || command.command === "format.retreat") {
-    if (!isKnownFormatAuthority(state.snapshot.competitionFormatAuthority))
+    if (!isKnownFormatAuthority(state.snapshot.competitionFormatAuthority)) {
       return reject(state, command, "owner-unavailable")
-    if (!isBoutClock(state.snapshot) || state.snapshot.medical !== null) return reject(state, command, "invalid-mode")
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    }
+
+    if (!isBoutClock(state.snapshot) || state.snapshot.medical !== null) {
+      return reject(state, command, "invalid-mode")
+    }
+
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     const format = COMPETITION_FORMAT_REGISTRY.bounds[state.snapshot.competition.kind]
     const current = state.snapshot.competition.value
-    if (current < format.minimum || current > format.maximum) return reject(state, command, "out-of-bounds")
-    if (command.command === "format.advance" && current === format.maximum)
+
+    if (current < format.minimum || current > format.maximum) {
       return reject(state, command, "out-of-bounds")
-    if (command.command === "format.retreat" && current === format.minimum)
+    }
+
+    if (command.command === "format.advance" && current === format.maximum) {
       return reject(state, command, "out-of-bounds")
+    }
+
+    if (command.command === "format.retreat" && current === format.minimum) {
+      return reject(state, command, "out-of-bounds")
+    }
+
     return apply(state, command, "format.change", {
       ...copySnapshot(state.snapshot),
       competition: {
@@ -1081,8 +1273,14 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "break.start.oneMinute") {
-    if (!isBoutClock(state.snapshot)) return reject(state, command, "invalid-mode")
-    if (state.snapshot.clock.status === "running") return reject(state, command, "clock-running")
+    if (!isBoutClock(state.snapshot)) {
+      return reject(state, command, "invalid-mode")
+    }
+
+    if (state.snapshot.clock.status === "running") {
+      return reject(state, command, "clock-running")
+    }
+
     return apply(state, command, "break.start", {
       ...copySnapshot(state.snapshot),
       clock: {
@@ -1095,14 +1293,19 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   const awarded = awardedSide(command)
+
   if (awarded !== null) {
     if (command.command.startsWith("passivityPenalty.award.")) {
       // RC-07 cannot select an outcome until its rules owner approves a source-backed P-card table.
       return reject(state, command, "owner-unavailable")
     }
-    if (state.snapshot.clock.mode === "break") return reject(state, command, "invalid-mode")
+
+    if (state.snapshot.clock.mode === "break") {
+      return reject(state, command, "invalid-mode")
+    }
 
     const awardedState = state.snapshot.sides[awarded]
+
     if (!awardedState.yellowCard) {
       return apply(state, command, "penalty.award", {
         ...copySnapshot(state.snapshot),
@@ -1115,9 +1318,11 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
 
     const opponent = opposingSide(awarded)
     const opponentState = state.snapshot.sides[opponent]
+
     if (awardedState.redCardCount === Number.MAX_SAFE_INTEGER || opponentState.score === Number.MAX_SAFE_INTEGER) {
       return reject(state, command, "out-of-bounds")
     }
+
     return apply(state, command, "penalty.award", {
       ...copySnapshot(state.snapshot),
       lastScoredSide: opponent,

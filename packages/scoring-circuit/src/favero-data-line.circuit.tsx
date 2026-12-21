@@ -1,8 +1,9 @@
 import { Fragment, type ReactElement } from "react"
 import { cadModels } from "./cad-models.js"
+import * as Circuit from "./circuitElements.js"
 
 const rj14Footprint = (
-  <footprint name="TE_5520250_2_RJ14_6P4C" originalLayer="top">
+  <Circuit.Footprint name="TE_5520250_2_RJ14_6P4C" originalLayer="top">
     {[
       { name: "OUTER_A", number: 2, x: -1.905, y: 1.27 },
       { name: "DATA_A", number: 3, x: -0.635, y: -1.27 },
@@ -10,9 +11,9 @@ const rj14Footprint = (
       { name: "OUTER_B", number: 5, x: 1.905, y: -1.27 }
     ].map(({ name, number, x, y }) => (
       <Fragment key={name}>
-        <platedhole
+        <Circuit.PlatedHole
           name={name}
-          shape="circle"
+          {...Circuit.circularPad}
           pcbX={x}
           pcbY={y}
           holeDiameter="0.9mm"
@@ -21,16 +22,16 @@ const rj14Footprint = (
         />
       </Fragment>
     ))}
-    <hole name="BOARD_LOCK_LEFT" diameter="3.25mm" pcbX={-5.08} pcbY={7.62} />
-    <hole name="BOARD_LOCK_RIGHT" diameter="3.25mm" pcbX={5.08} pcbY={7.62} />
-    <silkscreenrect pcbX={0} pcbY={7.747} width="15.88mm" height="20.96mm" strokeWidth="0.2mm" filled={false} />
-    <silkscreentext text="FA-05 DATA" pcbX={0} pcbY={-1.5} fontSize="0.9mm" />
-    <courtyardrect pcbX={0} pcbY={7.747} width="16.4mm" height="21.5mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.Hole name="BOARD_LOCK_LEFT" diameter="3.25mm" pcbX={-5.08} pcbY={7.62} />
+    <Circuit.Hole name="BOARD_LOCK_RIGHT" diameter="3.25mm" pcbX={5.08} pcbY={7.62} />
+    <Circuit.SilkscreenRect pcbX={0} pcbY={7.747} width="15.88mm" height="20.96mm" strokeWidth="0.2mm" filled={false} />
+    <Circuit.SilkscreenText text="FA-05 DATA" pcbX={0} pcbY={-1.5} fontSize="0.9mm" />
+    <Circuit.CourtyardRect pcbX={0} pcbY={7.747} width="16.4mm" height="21.5mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 const dip6Footprint = (
-  <footprint name="DIP_6_W7_62MM" originalLayer="top">
+  <Circuit.Footprint name="DIP_6_W7_62MM" originalLayer="top">
     {[
       { number: 1, x: -3.81, y: 2.54 },
       { number: 2, x: -3.81, y: 0 },
@@ -40,9 +41,9 @@ const dip6Footprint = (
       { number: 6, x: 3.81, y: 2.54 }
     ].map(({ number, x, y }) => (
       <Fragment key={number}>
-        <platedhole
+        <Circuit.PlatedHole
           name={`PIN_${number}`}
-          shape="circular_hole_with_rect_pad"
+          {...Circuit.rectangularPad}
           pcbX={x}
           pcbY={y}
           holeDiameter="0.9mm"
@@ -53,17 +54,17 @@ const dip6Footprint = (
         />
       </Fragment>
     ))}
-    <silkscreenrect pcbX={0} pcbY={0} width="10.2mm" height="7.4mm" strokeWidth="0.2mm" filled={false} />
-    <silkscreencircle pcbX={-3.2} pcbY={2.5} radius="0.5mm" strokeWidth="0.2mm" isOutline />
-    <courtyardrect pcbX={0} pcbY={0} width="10.7mm" height="7.9mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.SilkscreenRect pcbX={0} pcbY={0} width="10.2mm" height="7.4mm" strokeWidth="0.2mm" filled={false} />
+    <Circuit.SilkscreenCircle pcbX={-3.2} pcbY={2.5} radius="0.5mm" strokeWidth="0.2mm" isOutline />
+    <Circuit.CourtyardRect pcbX={0} pcbY={0} width="10.7mm" height="7.9mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 const do41Footprint = (
-  <footprint name="DO_41_P10_16MM" originalLayer="top">
-    <platedhole
+  <Circuit.Footprint name="DO_41_P10_16MM" originalLayer="top">
+    <Circuit.PlatedHole
       name="CATHODE"
-      shape="circular_hole_with_rect_pad"
+      {...Circuit.rectangularPad}
       pcbX={-5.08}
       pcbY={0}
       holeDiameter="1mm"
@@ -72,9 +73,9 @@ const do41Footprint = (
       rectBorderRadius="0mm"
       portHints={["1", "pin1", "CATHODE"]}
     />
-    <platedhole
+    <Circuit.PlatedHole
       name="ANODE"
-      shape="circular_hole_with_rect_pad"
+      {...Circuit.rectangularPad}
       pcbX={5.08}
       pcbY={0}
       holeDiameter="1mm"
@@ -83,10 +84,10 @@ const do41Footprint = (
       rectBorderRadius="1mm"
       portHints={["2", "pin2", "ANODE"]}
     />
-    <silkscreenrect pcbX={0} pcbY={0} width="6mm" height="2.6mm" strokeWidth="0.2mm" filled={false} />
-    <silkscreenline x1={-2} y1={-1.3} x2={-2} y2={1.3} strokeWidth="0.3mm" />
-    <courtyardrect pcbX={0} pcbY={0} width="11.16mm" height="3.2mm" strokeWidth="0.05mm" />
-  </footprint>
+    <Circuit.SilkscreenRect pcbX={0} pcbY={0} width="6mm" height="2.6mm" strokeWidth="0.2mm" filled={false} />
+    <Circuit.SilkscreenLine x1={-2} y1={-1.3} x2={-2} y2={1.3} strokeWidth="0.3mm" />
+    <Circuit.CourtyardRect pcbX={0} pcbY={0} width="11.16mm" height="3.2mm" strokeWidth="0.05mm" />
+  </Circuit.Footprint>
 )
 
 export const faveroDataLine = {
@@ -110,7 +111,7 @@ const channels = [
 
 export function FaveroDataLine(): ReactElement {
   return (
-    <group name="FAVERO_DATA_LINE" pcbX={0} pcbY={0} pcbPack={false}>
+    <Circuit.Group name="FAVERO_DATA_LINE" pcbX={0} pcbY={0} pcbPack={false}>
       {channels.map(({ connectorX, index, loopX, x }) => {
         const connector = `J_FAVERO_DATA_${index}`
         const optocoupler = `U_FAVERO_DATA_${index}`
@@ -121,7 +122,7 @@ export function FaveroDataLine(): ReactElement {
 
         return (
           <Fragment key={index}>
-            <chip
+            <Circuit.Chip
               name={connector}
               manufacturerPartNumber="5520250-2"
               pinLabels={{ pin2: "OUTER_A", pin3: "DATA_A", pin4: "DATA_B", pin5: "OUTER_B" }}
@@ -131,7 +132,7 @@ export function FaveroDataLine(): ReactElement {
               pcbRotation={180}
               cadModel={cadModels.repeaterConnectorRj14}
             />
-            <chip
+            <Circuit.Chip
               name={optocoupler}
               manufacturerPartNumber={faveroDataLine.optocoupler}
               pinLabels={{
@@ -147,7 +148,7 @@ export function FaveroDataLine(): ReactElement {
               pcbY={-12}
               cadModel={cadModels.dip6}
             />
-            <resistor
+            <Circuit.Resistor
               name={inputResistor}
               manufacturerPartNumber="RC0805FR-0782RL"
               resistance="82ohm"
@@ -157,7 +158,7 @@ export function FaveroDataLine(): ReactElement {
               pcbY={-6}
               cadModel={cadModels.resistor0805}
             />
-            <resistor
+            <Circuit.Resistor
               name={loopResistor}
               manufacturerPartNumber="RC0805FR-0782RL"
               resistance="82ohm"
@@ -167,7 +168,7 @@ export function FaveroDataLine(): ReactElement {
               pcbY={-15}
               cadModel={cadModels.resistor0805}
             />
-            <resistor
+            <Circuit.Resistor
               name={baseResistor}
               manufacturerPartNumber="RC0805FR-07680KL"
               resistance="680kohm"
@@ -177,7 +178,7 @@ export function FaveroDataLine(): ReactElement {
               pcbY={-8}
               cadModel={cadModels.resistor0805}
             />
-            <chip
+            <Circuit.Chip
               name={diode}
               manufacturerPartNumber="1N4004-E3/54"
               pinLabels={{ pin1: "CATHODE", pin2: "ANODE" }}
@@ -187,20 +188,20 @@ export function FaveroDataLine(): ReactElement {
               cadModel={cadModels.diodeDo41}
             />
 
-            <trace from="net.FAVERO_DATA_TX" to={`${inputResistor}.pin1`} />
-            <trace from={`${inputResistor}.pin2`} to={`${optocoupler}.LED_ANODE`} />
-            <trace from={`${optocoupler}.LED_CATHODE`} to="net.APP_GND" />
-            <trace from={`${optocoupler}.COLLECTOR`} to={`${loopResistor}.pin1`} />
-            <trace from={`${loopResistor}.pin2`} to={`${connector}.OUTER_A`} />
-            <trace from={`${optocoupler}.EMITTER`} to={`${connector}.DATA_A`} />
-            <trace from={`${optocoupler}.EMITTER`} to={`${connector}.DATA_B`} />
-            <trace from={`${optocoupler}.BASE`} to={`${baseResistor}.pin1`} />
-            <trace from={`${baseResistor}.pin2`} to={`${connector}.OUTER_B`} />
-            <trace from={`${diode}.CATHODE`} to={`${optocoupler}.COLLECTOR`} />
-            <trace from={`${diode}.ANODE`} to={`${optocoupler}.EMITTER`} />
+            <Circuit.Trace from="net.FAVERO_DATA_TX" to={`${inputResistor}.pin1`} />
+            <Circuit.Trace from={`${inputResistor}.pin2`} to={`${optocoupler}.LED_ANODE`} />
+            <Circuit.Trace from={`${optocoupler}.LED_CATHODE`} to="net.APP_GND" />
+            <Circuit.Trace from={`${optocoupler}.COLLECTOR`} to={`${loopResistor}.pin1`} />
+            <Circuit.Trace from={`${loopResistor}.pin2`} to={`${connector}.OUTER_A`} />
+            <Circuit.Trace from={`${optocoupler}.EMITTER`} to={`${connector}.DATA_A`} />
+            <Circuit.Trace from={`${optocoupler}.EMITTER`} to={`${connector}.DATA_B`} />
+            <Circuit.Trace from={`${optocoupler}.BASE`} to={`${baseResistor}.pin1`} />
+            <Circuit.Trace from={`${baseResistor}.pin2`} to={`${connector}.OUTER_B`} />
+            <Circuit.Trace from={`${diode}.CATHODE`} to={`${optocoupler}.COLLECTOR`} />
+            <Circuit.Trace from={`${diode}.ANODE`} to={`${optocoupler}.EMITTER`} />
           </Fragment>
         )
       })}
-    </group>
+    </Circuit.Group>
   )
 }

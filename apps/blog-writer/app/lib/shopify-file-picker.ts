@@ -18,15 +18,19 @@ export async function pickShopifyImage(): Promise<{ imageId: string } | { error:
   const activity = await shopify.intents.invoke("pick:shopify/File", {
     data: { mediaTypes: ["MediaImage"], multiSelect: false }
   })
+
   const response = await activity.complete
+
   if (response === undefined || response.code === "closed") {
     return null
   }
+
   if (response.code === "error") {
     return { error: response.message ?? failed }
   }
 
   const ids = "data" in response ? response.data?.ids : undefined
   const imageId = Array.isArray(ids) ? ids[0] : undefined
+
   return typeof imageId === "string" ? { imageId } : null
 }

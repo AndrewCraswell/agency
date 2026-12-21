@@ -11,4 +11,5 @@ export const databasePool = new pg.Pool({
 })
 
 export const database = drizzle(databasePool, { schema })
+
 export type BlogWriterDatabase = typeof database

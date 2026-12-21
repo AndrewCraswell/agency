@@ -63,6 +63,7 @@ describe("M1-01 epee state-machine audit", () => {
   it("pins each audited source and direct boundary suite to its declared committed blob and current content", () => {
     for (const contract of M101_EPEE_SOURCE_CONTRACTS) {
       const currentSource = readFileSync(resolve(repositoryRoot, contract.sourcePath), "utf8")
+
       const committedSource = execFileSync("git", ["show", `${contract.commit}:${contract.sourcePath}`], {
         cwd: repositoryRoot
       })

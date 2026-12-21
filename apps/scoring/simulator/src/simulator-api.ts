@@ -5,9 +5,11 @@ const sideSchema = z.enum(["left", "right"])
 const weaponSchema = z.enum(["epee", "foil", "sabre"])
 const lineSchema = z.object({ line: z.string(), state: z.string() }).loose()
 const inputSchema = z.object({ atUs: z.int().nonnegative(), id: z.string().min(1), lines: z.array(lineSchema) }).loose()
+
 const signalSchema = z
   .object({ audible: z.string().optional(), latched: z.boolean().optional(), visual: z.string().optional() })
   .loose()
+
 const expectedDecisionSchema = z
   .object({
     decisionAtUs: z.int().nonnegative(),
@@ -17,6 +19,7 @@ const expectedDecisionSchema = z
     signal: signalSchema.optional()
   })
   .loose()
+
 const expectedNonEventSchema = z
   .object({
     assertion: z.string(),
@@ -25,12 +28,15 @@ const expectedNonEventSchema = z
     window: z.object({ throughUs: z.int().nonnegative() }).loose()
   })
   .loose()
+
 const uncertaintySchema = z.object({ atUs: z.int().nonnegative(), id: z.string().optional() }).loose()
+
 const errorSchema = z
   .object({ atInputId: z.string().optional(), code: z.string().optional() })
   .loose()
   .nullable()
   .optional()
+
 const expectedSchema = z
   .object({
     decisions: z.array(expectedDecisionSchema),
@@ -40,6 +46,7 @@ const expectedSchema = z
     uncertainty: z.array(uncertaintySchema)
   })
   .loose()
+
 const resultSchema = z
   .object({
     actualStatus: z.string().optional(),
@@ -50,6 +57,7 @@ const resultSchema = z
     uncertainty: z.array(uncertaintySchema)
   })
   .loose()
+
 const executableCaseSchema = z
   .object({
     expected: expectedSchema,
@@ -75,6 +83,7 @@ const executableCaseSchema = z
       .loose()
   })
   .loose()
+
 const plannedCaseSchema = z
   .object({
     evidence: z.object({ reason: z.literal("evidence-incomplete"), status: z.literal("incomplete") }),
@@ -94,6 +103,7 @@ const plannedCaseSchema = z
     status: z.literal("planned-requirement")
   })
   .loose()
+
 const reportSchema = z
   .object({
     cases: z.array(z.union([executableCaseSchema, plannedCaseSchema])),
@@ -111,6 +121,7 @@ const reportSchema = z
     const failed = report.cases.filter((testCase) => testCase.status === "failed").length
     const passed = report.cases.filter((testCase) => testCase.status === "passed").length
     const plannedRequirements = report.cases.filter((testCase) => testCase.status === "planned-requirement").length
+
     if (
       report.summary.executable.failed !== failed ||
       report.summary.executable.passed !== passed ||
@@ -122,8 +133,11 @@ const reportSchema = z
   })
 
 export type ExecutableSimulatorCase = z.infer<typeof executableCaseSchema> & ScenarioDisplayCase
+
 export type PlannedSimulatorCase = z.infer<typeof plannedCaseSchema>
+
 export type SimulatorCase = ExecutableSimulatorCase | PlannedSimulatorCase
+
 export type SimulatorReport = Omit<z.infer<typeof reportSchema>, "cases"> & { cases: SimulatorCase[] }
 
 export function isExecutableCase(testCase: SimulatorCase): testCase is ExecutableSimulatorCase {
@@ -132,7 +146,12 @@ export function isExecutableCase(testCase: SimulatorCase): testCase is Executabl
 
 export async function fetchSimulatorReport(path: string, init?: RequestInit): Promise<SimulatorReport> {
   const response = await fetch(path, init)
-  if (!response.ok) throw new Error(`The scenario runner returned ${response.status}`)
+
+  if (!response.ok) {
+    throw new Error(`The scenario runner returned ${response.status}`)
+  }
+
   const parsed = reportSchema.parse(await response.json())
+
   return { ...parsed, cases: parsed.cases }
 }

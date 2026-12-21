@@ -46,44 +46,96 @@ function lineFor(input: SabreScenarioInput, side: SabreSide, suffix: string): Sa
 }
 
 function projectBlade(line: SabreScenarioLine | undefined): SabreContact["bladeContact"] {
-  if (line === undefined || line.state === "open") return "absent"
-  if (line.state === "closed") return "present"
-  if (line.state === "disconnected") return "unavailable"
+  if (line === undefined || line.state === "open") {
+    return "absent"
+  }
+
+  if (line.state === "closed") {
+    return "present"
+  }
+
+  if (line.state === "disconnected") {
+    return "unavailable"
+  }
+
   return "indeterminate"
 }
 
 function projectTarget(line: SabreScenarioLine | undefined): SabreContact["targetContact"] {
-  if (line?.state === "grounded") return "nonConductiveSurface"
-  if (line?.state === "closed") return "target"
-  if (line?.state === "disconnected") return "unavailable"
+  if (line?.state === "grounded") {
+    return "nonConductiveSurface"
+  }
+
+  if (line?.state === "closed") {
+    return "target"
+  }
+
+  if (line?.state === "disconnected") {
+    return "unavailable"
+  }
+
   return "indeterminate"
 }
 
 function projectExternal(line: SabreScenarioLine | undefined): SabreContact["externalPathEligibility"] {
-  if (line === undefined) return "eligible"
-  if (line.state === "disconnected") return "unavailable"
-  if (line.state === "indeterminate") return "indeterminate"
+  if (line === undefined) {
+    return "eligible"
+  }
+
+  if (line.state === "disconnected") {
+    return "unavailable"
+  }
+
+  if (line.state === "indeterminate") {
+    return "indeterminate"
+  }
+
   if (line.state === "open") {
     return line.resistanceMilliOhms === null && line.resistanceUncertaintyMilliOhms === null
       ? "eligible"
       : "indeterminate"
   }
-  if (line.state === "closed") return classifySabreExternalPath(line)
+
+  if (line.state === "closed") {
+    return classifySabreExternalPath(line)
+  }
+
   return "indeterminate"
 }
 
 function projectOwnEquipment(line: SabreScenarioLine | undefined): SabreContact["ownEquipmentFault"] {
-  if (line === undefined || line.state === "open") return "absent"
-  if (line.state === "closed") return "present"
-  if (line.state === "disconnected") return "unavailable"
+  if (line === undefined || line.state === "open") {
+    return "absent"
+  }
+
+  if (line.state === "closed") {
+    return "present"
+  }
+
+  if (line.state === "disconnected") {
+    return "unavailable"
+  }
+
   return "indeterminate"
 }
 
 function projectCircuitBC(line: SabreScenarioLine | undefined): SabreContact["circuitBCFault"] {
-  if (line === undefined || line.state === "open") return "normal"
-  if (line.state === "closed") return "controlBreak"
-  if (line.state === "shorted") return "abnormalChange"
-  if (line.state === "disconnected") return "unavailable"
+  if (line === undefined || line.state === "open") {
+    return "normal"
+  }
+
+  if (line.state === "closed") {
+    return "controlBreak"
+  }
+
+  if (line.state === "shorted") {
+    return "abnormalChange"
+  }
+
+  if (line.state === "disconnected") {
+    return "unavailable"
+  }
+
   return "indeterminate"
 }
 
@@ -113,7 +165,10 @@ function requiredSourceInputId(value: string | null): string {
   // The adapter records onset before advancing the scorer. A missing value is
   // therefore an internal invariant violation, not an input-dependent branch.
   /* v8 ignore next 2 */
-  if (value === null) throw new Error("Sabre diagnostic onset input is missing")
+  if (value === null) {
+    throw new Error("Sabre diagnostic onset input is missing")
+  }
+
   return value
 }
 
@@ -156,6 +211,7 @@ export function runSabreScenarioEvidence(
         if (sample[side].ownEquipmentFault === "present" && state[side].yellowDiagnostic !== "yellow-on") {
           yellowOnInputIds[side] = input.id
         }
+
         if (sample[side].circuitBCFault === "controlBreak") {
           controlBreakInputIds[side] ??= input.id
         } else {
@@ -175,7 +231,9 @@ export function runSabreScenarioEvidence(
       )
 
       for (const side of ["left", "right"] as const) {
-        if (sample[side].ownEquipmentFault !== "present") yellowOnInputIds[side] = null
+        if (sample[side].ownEquipmentFault !== "present") {
+          yellowOnInputIds[side] = null
+        }
       }
     } catch (error) {
       throw new SabreScenarioEvidenceError(input.id, error)

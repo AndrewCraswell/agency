@@ -72,6 +72,7 @@ export function ArticleEditor({
 }: ArticleEditorProps) {
   const isCompact = size === "compact"
   const [isHtmlVisible, setIsHtmlVisible] = useState(false)
+
   const editor = useEditor({
     immediatelyRender: false,
     content: defaultValue,
@@ -126,6 +127,7 @@ export function ArticleEditor({
   const bodyHtml = editorState?.html ?? defaultValue
   const text = editorState?.text ?? ""
   const frameClasses = ["article-editor"]
+
   if (isCompact) {
     frameClasses.push("article-editor--compact")
   }
@@ -140,10 +142,13 @@ export function ArticleEditor({
     if (editorState === undefined || editorState === null) {
       return
     }
+
     if (baselineHtml.current === null) {
       baselineHtml.current = editorState.html
+
       return
     }
+
     if (editorState.html !== baselineHtml.current) {
       onChange?.(editorState.html)
     }
@@ -241,6 +246,7 @@ export function ArticleEditor({
 
 function countWords(text: string) {
   const trimmed = text.trim()
+
   return trimmed === "" ? 0 : trimmed.split(/\s+/).length
 }
 

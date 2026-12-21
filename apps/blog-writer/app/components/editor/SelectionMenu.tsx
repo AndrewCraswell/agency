@@ -55,9 +55,11 @@ function CrosslinkPopover({ searchResources }: { searchResources: SearchResource
 
   useEffect(() => {
     const trimmed = debouncedTerm.trim()
+
     if (trimmed.length < minimumTermLength) {
       return
     }
+
     const controller = new AbortController()
     searchResources(trimmed, controller.signal)
       .then((found) => {
@@ -67,6 +69,7 @@ function CrosslinkPopover({ searchResources }: { searchResources: SearchResource
       .catch(() => {
         // An aborted request is replaced by the next keystroke, so there is nothing to report here.
       })
+
     return () => controller.abort()
   }, [debouncedTerm, searchResources])
 
@@ -102,6 +105,7 @@ function CrosslinkPopover({ searchResources }: { searchResources: SearchResource
             <ul aria-busy={isSearching} aria-label="Search results" className="article-editor__crosslinks">
               {matches.map((resource) => {
                 const Icon = resourceIcons[resource.resourceType]
+
                 return (
                   <li key={resource.resourceId}>
                     <Button onClick={() => linkTo(resource)} showTooltip={false} type="button" variant="ghost">
@@ -133,6 +137,7 @@ export function SelectionMenu({
   searchResources?: SearchResources
 }) {
   const { editor } = useTiptapEditor()
+
   if (editor === null || (rewriteSelection === undefined && searchResources === undefined)) {
     return null
   }

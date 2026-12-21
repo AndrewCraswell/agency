@@ -15,6 +15,7 @@ function response(connectionName: string, value: unknown) {
 describe("scanShopifyResources", () => {
   it("paginates and normalizes every supported Shopify resource", async () => {
     const calls = new Map<string, number>()
+
     const graphql = vi.fn<Parameters<typeof scanShopifyResources>[1]>(async (query: string) => {
       if (query.includes("shop {")) {
         return new Response(
@@ -31,11 +32,14 @@ describe("scanShopifyResources", () => {
           })
         )
       }
+
       const connectionName = connectionNames.find((name) => query.includes(`${name}(`))
       expect(connectionName).toBeDefined()
+
       if (connectionName === undefined) {
         throw new Error("Unexpected query")
       }
+
       const call = (calls.get(connectionName) ?? 0) + 1
       calls.set(connectionName, call)
 
@@ -63,6 +67,7 @@ describe("scanShopifyResources", () => {
             maxVariantPrice: { amount: "149.00", currencyCode: "USD" }
           }
         }
+
         return response("products", connection([product], call === 1, call === 1 ? "next" : null))
       }
 
@@ -108,6 +113,7 @@ describe("scanShopifyResources", () => {
           isPublished: true
         }
       }
+
       return response(connectionName, connection([values[connectionName]]))
     })
 
@@ -162,10 +168,13 @@ describe("scanShopifyResources", () => {
           })
         )
       }
+
       const connectionName = connectionNames.find((name) => query.includes(`${name}(`))
+
       if (connectionName === undefined) {
         throw new Error("Unexpected query")
       }
+
       return response(connectionName, connection([], connectionName === "products", null))
     })
 

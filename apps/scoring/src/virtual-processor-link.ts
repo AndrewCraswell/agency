@@ -162,24 +162,29 @@ function validateFault(fault: unknown): asserts fault is VirtualLinkFault {
     case "corruption":
       assertSafeNonnegativeInteger(fault.offset, "Virtual link corruption offset")
       const xor = fault.xor
+
       if (typeof xor !== "number" || !Number.isInteger(xor) || xor < 1 || xor > 0xff) {
         throw new RangeError("Virtual link corruption xor must be an integer from 1 through 255")
       }
+
       return
     case "delay":
     case "reordering":
       assertSafeNonnegativeInteger(fault.delayUs, "Virtual link delay")
+
       return
     case "disconnect":
     case "loss":
       return
     case "duplication":
       assertSafeNonnegativeInteger(fault.copies, "Virtual link duplicate copies")
+
       if (fault.copies < 2 || fault.copies > MAX_VIRTUAL_LINK_DUPLICATE_COPIES) {
         throw new RangeError(
           `Virtual link duplicate copies must be from 2 through ${MAX_VIRTUAL_LINK_DUPLICATE_COPIES}`
         )
       }
+
       return
     default:
       throw new TypeError("Invalid virtual processor link fault")
@@ -218,6 +223,7 @@ export function resolveVirtualProcessorLinkDelivery(value: unknown): VirtualLink
   }
 
   const authenticated = authenticatedDeliveries.get(value)
+
   return authenticated === undefined
     ? null
     : {
@@ -257,6 +263,7 @@ function copyFaultScript(faultScript: readonly VirtualLinkFault[] | undefined): 
 
   return faultScript.map((fault) => {
     validateFault(fault)
+
     return { ...fault }
   })
 }
@@ -273,6 +280,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
   }
 
   const clock = options.clock ?? createVirtualClock()
+
   if (
     typeof clock !== "object" ||
     clock === null ||
@@ -285,6 +293,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
 
   const queueCapacity = options.queueCapacity ?? DEFAULT_VIRTUAL_LINK_QUEUE_CAPACITY
   assertSafeNonnegativeInteger(queueCapacity, "Virtual processor link queue capacity")
+
   if (queueCapacity > MAX_VIRTUAL_LINK_QUEUE_CAPACITY) {
     throw new RangeError(`Virtual processor link queue capacity cannot exceed ${MAX_VIRTUAL_LINK_QUEUE_CAPACITY}`)
   }
@@ -308,6 +317,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
   function notify(attempt: MutableAttempt): void {
     const snapshot = cloneAttempt(attempt)
     options.onAttempt?.(snapshot)
+
     if (attempt.outcome === "delivered") {
       const delivery = cloneAttempt(attempt)
       authenticatedDeliveries.set(delivery, cloneAttempt(attempt))
@@ -346,6 +356,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     outcome: VirtualLinkAttemptOutcome
   ): MutableAttempt {
     const sequence = readSequence(frameBytes)
+
     return {
       attemptId: nextAttemptId++,
       completedAtUs: outcome === "queued" ? null : clock.nowUs(),
@@ -376,6 +387,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     const attempt = makeAttempt(sender, frameBytes, frameBytes, fault, 0, 1, outcome)
     mutableAttempts.push(attempt)
     notify(attempt)
+
     return attempt
   }
 
@@ -386,6 +398,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
 
     connected = false
     let dropped = 0
+
     for (const attempt of mutableAttempts) {
       if (attempt.outcome !== "queued") {
         continue
@@ -395,6 +408,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
       complete(attempt, "disconnected")
       dropped += 1
     }
+
     return dropped
   }
 
@@ -405,18 +419,21 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
 
     connected = true
     connectionEpoch += 1
+
     return true
   }
 
   function cancel(attemptId: number): boolean {
     assertSafeNonnegativeInteger(attemptId, "Virtual processor link attempt ID")
     const attempt = mutableAttempts.find((candidate) => candidate.attemptId === attemptId)
+
     if (attempt === undefined || attempt.outcome !== "queued") {
       return false
     }
 
     clock.cancel(attempt.timerHandle!)
     complete(attempt, "cancelled")
+
     return true
   }
 
@@ -427,6 +444,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     const submittedAtUs = clock.nowUs()
     const frameBytes = sourceFrameBytes.slice()
     const scriptedFault = faultScript[faultScriptPosition] ?? null
+
     if (faultScriptPosition < faultScript.length) {
       faultScriptPosition += 1
     }
@@ -440,6 +458,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
 
     if (!connected) {
       const attempt = recordImmediate(sender, frameBytes, scriptedFault, "disconnected")
+
       return {
         attemptIds: [attempt.attemptId],
         connectionEpoch,
@@ -452,6 +471,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     if (scriptedFault?.kind === "disconnect") {
       disconnect()
       const attempt = recordImmediate(sender, frameBytes, scriptedFault, "disconnected")
+
       return {
         attemptIds: [attempt.attemptId],
         connectionEpoch,
@@ -463,6 +483,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
 
     if (copiesRequested > queueCapacity - pending.size) {
       const attempt = recordImmediate(sender, frameBytes, scriptedFault, "backpressured")
+
       return {
         attemptIds: [attempt.attemptId],
         connectionEpoch,
@@ -477,11 +498,13 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
     }
 
     let wireBytes = frameBytes.slice()
+
     if (scriptedFault?.kind === "corruption") {
-      wireBytes[scriptedFault.offset] ^= scriptedFault.xor
+      Atomics.xor(wireBytes, scriptedFault.offset, scriptedFault.xor)
     }
 
     const attempts: MutableAttempt[] = []
+
     for (let copyIndex = 0; copyIndex < copiesRequested; copyIndex += 1) {
       const attempt = makeAttempt(sender, frameBytes, wireBytes, scriptedFault, copyIndex, copiesRequested, "queued")
       mutableAttempts.push(attempt)

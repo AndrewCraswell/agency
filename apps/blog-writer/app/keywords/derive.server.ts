@@ -15,6 +15,7 @@ import type { TrackedObservation } from "./types"
  */
 export async function deriveOpportunities(tenantId: string, importId: string, now: Date = new Date()) {
   const inputs = await readDerivationInputs(tenantId, importId)
+
   const observations: TrackedObservation[] = inputs.observations.map((row) => ({
     keyword: row.keyword,
     domain: row.domain,
@@ -37,12 +38,14 @@ export async function deriveOpportunities(tenantId: string, importId: string, no
 
   const clusters = buildClusters(observations)
   const calibration = calibrate(clusters, inputs.ourDomainRank)
+
   const context = {
     calibration,
     catalogueTerms: catalogueTerms(inputs.catalogueTitles),
     articleTargets: inputs.articleTargets,
     now
   }
+
   const { opportunities, suppressed } = rankOpportunities(runDetectors(clusters, context), clusters, context)
 
   await saveDerivedLayer({ tenantId, importId, calibration, clusters, opportunities, suppressed })

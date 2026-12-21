@@ -11,6 +11,7 @@ describe("sanitizeArticleHtml", () => {
     const html =
       "<h4>Gear</h4><p><em>Light</em> <u>and</u> <s>heavy</s> <code>kit</code></p>" +
       "<blockquote><p>Pack less.</p></blockquote><pre><code>tent</code></pre><hr /><ol><li>Tent</li></ol>"
+
     expect(sanitizeArticleHtml(html)).toBe(html)
   })
 

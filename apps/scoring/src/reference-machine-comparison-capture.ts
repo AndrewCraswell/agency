@@ -34,13 +34,16 @@ const CONTENT_FORMAT = /^[a-z0-9][a-z0-9.+-]{0,31}$/u
 const GOLDEN_SCENARIO_PATH = /^golden-scenarios\/[a-z0-9]+(?:[._-][a-z0-9]+)*\.json$/u
 
 export type ReferenceCaptureAuthority = "fie" | "implementation" | "fixture" | "prior-art"
+
 export type ReferenceCaptureSourceUse =
   | "normative-context"
   | "contract-context"
   | "machine-identity"
   | "fixture-context"
   | "comparison-context"
+
 export type ReferenceCaptureObservationQuality = "clear" | "partial" | "ambiguous" | "unavailable"
+
 export type ReferenceCaptureReportedDisposition =
   | "qualified-hit"
   | "off-target"
@@ -49,6 +52,7 @@ export type ReferenceCaptureReportedDisposition =
   | "reset"
   | "uncertainty"
   | "calibration"
+
 export type ReferenceCaptureComparisonRelationship =
   | "same"
   | "different"
@@ -59,6 +63,7 @@ export type ReferenceCaptureComparisonRelationship =
   | "not-comparable"
 
 export type ReferenceCaptureTimestamp = string
+
 export type ReferenceCaptureDigest = string
 
 export type ReferenceCaptureSession = Readonly<{
@@ -310,14 +315,17 @@ function shape(
   path: string
 ): StrictDataObject {
   let object: StrictDataObject
+
   try {
     object = strictDataObject(value, path)
   } catch (error) {
     const message = error instanceof Error ? error.message : "must be a plain object"
     invalid("fields", path, message)
   }
+
   const allowed = [...required, ...optional]
   const actual = Reflect.ownKeys(object)
+
   if (
     required.some((key) => !Object.hasOwn(object, key)) ||
     actual.length !== new Set(actual).size ||
@@ -325,6 +333,7 @@ function shape(
   ) {
     invalid("fields", path, "has missing or unrecognized fields")
   }
+
   return object
 }
 
@@ -338,25 +347,35 @@ function list<T>(
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) {
     invalid("value", path, "must be a plain array")
   }
+
   if (value.length < minimum || value.length > maximum) {
     invalid("bounds", path, `must contain between ${minimum} and ${maximum} items`)
   }
+
   const keys = Reflect.ownKeys(value)
+
   if (keys.length !== value.length + 1 || !keys.includes("length") || keys.some((key) => typeof key !== "string")) {
     invalid("fields", path, "must contain only indexed data items")
   }
+
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length")
+
   if (lengthDescriptor === undefined || !("value" in lengthDescriptor) || lengthDescriptor.value !== value.length) {
     invalid("fields", path, "must contain a data length property")
   }
+
   const parsed: T[] = []
+
   for (let index = 0; index < value.length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
     if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       invalid("fields", `${path}[${index}]`, "must be an enumerable data value")
     }
+
     parsed.push(parser(descriptor.value, `${path}[${index}]`))
   }
+
   return parsed
 }
 
@@ -364,6 +383,7 @@ function stringValue(value: unknown, path: string, maximum: number, minimum = 1)
   if (typeof value !== "string" || value.length < minimum || value.length > maximum) {
     invalid("value", path, `must be a string with length ${minimum}..${maximum}`)
   }
+
   return value
 }
 
@@ -373,25 +393,31 @@ function nullableString(value: unknown, path: string, maximum: number): string |
 
 function identifier(value: unknown, path: string): string {
   const result = stringValue(value, path, MAX_CAPTURE_ID_LENGTH)
+
   if (!IDENTIFIER.test(result)) {
     invalid("value", path, "must be a lowercase bounded identifier")
   }
+
   return result
 }
 
 function digest(value: unknown, path: string): ReferenceCaptureDigest {
   const result = stringValue(value, path, 71)
+
   if (!DIGEST.test(result)) {
     invalid("value", path, "must be a lowercase sha256 digest")
   }
+
   return result
 }
 
 function timestamp(value: unknown, path: string): ReferenceCaptureTimestamp {
   const result = stringValue(value, path, 32)
+
   if (!ISO_UTC_TIMESTAMP.test(result) || !Number.isFinite(Date.parse(result))) {
     invalid("timestamp", path, "must be a valid UTC ISO timestamp ending in Z")
   }
+
   return result
 }
 
@@ -399,6 +425,7 @@ function integer(value: unknown, path: string, minimum: number, maximum = MAX_SA
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
     invalid("integer", path, `must be a safe integer in ${minimum}..${maximum}`)
   }
+
   return value
 }
 
@@ -406,6 +433,7 @@ function oneOf<T extends string>(value: unknown, path: string, allowed: readonly
   if (typeof value !== "string" || !allowed.includes(value as T)) {
     invalid("value", path, `must be one of ${allowed.join(", ")}`)
   }
+
   return value as T
 }
 
@@ -427,9 +455,11 @@ function parseSession(value: unknown): ReferenceCaptureSession {
   const object = exact(value, ["startedAt", "endedAt", "timeUnit", "clockOrigin", "wallClockUncertaintyUs"], "session")
   const startedAt = timestamp(object.startedAt, "session.startedAt")
   const endedAt = timestamp(object.endedAt, "session.endedAt")
+
   if (Date.parse(startedAt) > Date.parse(endedAt)) {
     invalid("value", "session", "endedAt must not precede startedAt")
   }
+
   return Object.freeze({
     clockOrigin: oneOf(object.clockOrigin, "session.clockOrigin", [
       "capture-start",
@@ -449,12 +479,15 @@ function parseScenarioRef(value: unknown): ReferenceCaptureScenarioRef {
   const inputIds = list(object.inputIds, "scenarioRef.inputIds", MAX_SCENARIO_INPUTS, identifier, 1)
   unique(inputIds, "scenarioRef.inputIds")
   const path = stringValue(object.path, "scenarioRef.path", MAX_LABEL_LENGTH)
+
   if (!GOLDEN_SCENARIO_PATH.test(path)) {
     invalid("value", "scenarioRef.path", "must point to a golden-scenarios JSON file")
   }
+
   if (object.schemaVersion !== REFERENCE_MACHINE_COMPARISON_CAPTURE_SCHEMA_VERSION) {
     invalid("value", "scenarioRef.schemaVersion", "unsupported golden scenario schema version")
   }
+
   return Object.freeze({
     contentDigest: digest(object.contentDigest, "scenarioRef.contentDigest"),
     inputIds: Object.freeze(inputIds),
@@ -474,6 +507,7 @@ const AUTHORITY_USES: Readonly<Record<ReferenceCaptureAuthority, readonly Refere
 function parseSource(value: unknown, path: string): ReferenceCaptureSourceRef {
   const object = exact(value, ["id", "authority", "document", "contentDigest", "page", "locator", "use"], path)
   const authority = oneOf(object.authority, `${path}.authority`, ["fie", "implementation", "fixture", "prior-art"])
+
   const use = oneOf(object.use, `${path}.use`, [
     "normative-context",
     "contract-context",
@@ -481,16 +515,21 @@ function parseSource(value: unknown, path: string): ReferenceCaptureSourceRef {
     "fixture-context",
     "comparison-context"
   ])
+
   if (!AUTHORITY_USES[authority].includes(use)) {
     invalid("authority", `${path}.use`, `${authority} sources cannot be used as ${use}; observations are evidence only`)
   }
+
   const page = object.page === null ? null : integer(object.page, `${path}.page`, 1)
+
   if ((authority === "fie" || authority === "prior-art") && page === null) {
     invalid("authority", `${path}.page`, `${authority} sources require a page locator`)
   }
+
   if ((authority === "implementation" || authority === "fixture") && page !== null) {
     invalid("authority", `${path}.page`, `${authority} sources cannot claim a published page authority`)
   }
+
   return Object.freeze({
     authority,
     contentDigest: digest(object.contentDigest, `${path}.contentDigest`),
@@ -504,22 +543,28 @@ function parseSource(value: unknown, path: string): ReferenceCaptureSourceRef {
 
 function parseFirmware(value: unknown, path: string): ReferenceCaptureFirmware {
   const object = exact(value, ["identityStatus", "identity", "version", "buildDigest", "identityBasis"], path)
+
   const identityStatus = oneOf(object.identityStatus, `${path}.identityStatus`, [
     "identified",
     "unknown",
     "not-applicable"
   ])
+
   const identity = nullableString(object.identity, `${path}.identity`, 160)
   const version = nullableString(object.version, `${path}.version`, 96)
+
   if (identityStatus === "identified" && (identity === null || version === null)) {
     invalid("value", path, "identified firmware requires identity and version")
   }
+
   if (identityStatus === "unknown" && (identity !== null || version !== null || object.buildDigest !== null)) {
     invalid("value", path, "unknown firmware cannot carry an identity or build digest")
   }
+
   if (identityStatus === "not-applicable" && (identity !== null || version !== null || object.buildDigest !== null)) {
     invalid("value", path, "not-applicable firmware cannot carry an identity or build digest")
   }
+
   return Object.freeze({
     buildDigest: nullableDigest(object.buildDigest, `${path}.buildDigest`),
     identity,
@@ -535,8 +580,10 @@ function parseMachine(value: unknown, path: string): ReferenceCaptureMachine {
     ["id", "role", "manufacturer", "model", "serialNumber", "hardwareRevision", "firmware", "sourceIds"],
     path
   )
+
   const sourceIds = list(object.sourceIds, `${path}.sourceIds`, MAX_MACHINE_SOURCES, identifier)
   unique(sourceIds, `${path}.sourceIds`)
+
   return Object.freeze({
     firmware: parseFirmware(object.firmware, `${path}.firmware`),
     hardwareRevision: nullableString(object.hardwareRevision, `${path}.hardwareRevision`, 96),
@@ -555,18 +602,22 @@ function parseCalibration(value: unknown, path: string): ReferenceCaptureCalibra
   const calibratedAt = nullableTimestamp(object.calibratedAt, `${path}.calibratedAt`)
   const validThrough = nullableTimestamp(object.validThrough, `${path}.validThrough`)
   const certificateDigest = nullableDigest(object.certificateDigest, `${path}.certificateDigest`)
+
   if (status === "current" && (calibratedAt === null || validThrough === null || certificateDigest === null)) {
     invalid("authority", path, "current calibration requires dates and a certificate digest")
   }
+
   if (
     (status === "unknown" || status === "not-applicable") &&
     (calibratedAt !== null || validThrough !== null || certificateDigest !== null)
   ) {
     invalid("authority", path, `${status} calibration cannot claim calibration evidence`)
   }
+
   if (calibratedAt !== null && validThrough !== null && Date.parse(calibratedAt) > Date.parse(validThrough)) {
     invalid("value", path, "validThrough must not precede calibratedAt")
   }
+
   return Object.freeze({ calibratedAt, certificateDigest, status, validThrough })
 }
 
@@ -576,6 +627,7 @@ function parseInstrument(value: unknown, path: string): ReferenceCaptureInstrume
     ["id", "kind", "manufacturer", "model", "serialNumber", "firmwareVersion", "calibration"],
     path
   )
+
   return Object.freeze({
     calibration: parseCalibration(object.calibration, `${path}.calibration`),
     firmwareVersion: nullableString(object.firmwareVersion, `${path}.firmwareVersion`, 96),
@@ -599,17 +651,21 @@ function parseMeasurementUncertainty(value: unknown, path: string): ReferenceCap
   const object = exact(value, ["kind", "value"], path)
   const kind = oneOf(object.kind, `${path}.kind`, ["absolute", "expanded", "unknown"])
   const uncertaintyValue = object.value === null ? null : integer(object.value, `${path}.value`, 0)
+
   if (kind === "unknown" && uncertaintyValue !== null) {
     invalid("value", path, "unknown uncertainty must use a null value")
   }
+
   if (kind !== "unknown" && uncertaintyValue === null) {
     invalid("value", path, `${kind} uncertainty requires a non-negative value`)
   }
+
   return Object.freeze({ kind, value: uncertaintyValue })
 }
 
 function parseMeasurement(value: unknown, path: string, instruments: ReadonlySet<string>): ReferenceCaptureMeasurement {
   const object = exact(value, ["value", "unit", "uncertainty", "instrumentId", "method"], path)
+
   const unit = oneOf(object.unit, `${path}.unit`, [
     "milliOhm",
     "milliVolt",
@@ -618,15 +674,19 @@ function parseMeasurement(value: unknown, path: string, instruments: ReadonlySet
     "basisPoint",
     "count"
   ])
+
   const measurementValue = integer(
     object.value,
     `${path}.value`,
     unit === "milliOhm" || unit === "us" || unit === "count" ? 0 : -MAX_SAFE
   )
+
   const instrumentId = object.instrumentId === null ? null : identifier(object.instrumentId, `${path}.instrumentId`)
+
   if (instrumentId !== null && !instruments.has(instrumentId)) {
     invalid("reference", `${path}.instrumentId`, `unknown instrument ${instrumentId}`)
   }
+
   return Object.freeze({
     instrumentId,
     method: stringValue(object.method, `${path}.method`, 240),
@@ -642,12 +702,16 @@ function parseSetup(value: unknown, instruments: ReadonlySet<string>): Reference
     ["weapon", "mode", "fixtureId", "lineConnections", "environment", "operatorNotes"],
     "setup"
   )
+
   const lineConnections = list(object.lineConnections, "setup.lineConnections", 16, parseLineConnection)
+
   const environment = list(object.environment, "setup.environment", 16, (item, path) =>
     parseEnvironmentReading(item, path, instruments)
   )
+
   const connectionIds = lineConnections.map((connection) => connection.id)
   unique(connectionIds, "setup.lineConnections")
+
   return Object.freeze({
     environment: Object.freeze(environment),
     fixtureId: object.fixtureId === null ? null : identifier(object.fixtureId, "setup.fixtureId"),
@@ -660,6 +724,7 @@ function parseSetup(value: unknown, instruments: ReadonlySet<string>): Reference
 
 function parseLineConnection(value: unknown, path: string): ReferenceCaptureLineConnection {
   const object = exact(value, ["id", "logicalLine", "endpoint", "state", "verification"], path)
+
   return Object.freeze({
     endpoint: stringValue(object.endpoint, `${path}.endpoint`, MAX_LABEL_LENGTH),
     id: identifier(object.id, `${path}.id`),
@@ -675,6 +740,7 @@ function parseEnvironmentReading(
   instruments: ReadonlySet<string>
 ): ReferenceCaptureEnvironmentReading {
   const object = exact(value, ["name", "measurement"], path)
+
   return Object.freeze({
     measurement: parseMeasurement(object.measurement, `${path}.measurement`, instruments),
     name: oneOf<ReferenceCaptureEnvironmentReading["name"]>(object.name, `${path}.name`, [
@@ -695,6 +761,7 @@ function optionalMeasurement(
   if (!Object.hasOwn(object, key) || object[key] === undefined || object[key] === null) {
     return Object.hasOwn(object, key) ? null : undefined
   }
+
   return parseMeasurement(object[key], `${path}.${key}`, instruments)
 }
 
@@ -716,20 +783,31 @@ function parseInput(
     ["measurement", "notes"],
     path
   )
+
   const sourceInputIds = list(object.sourceInputIds, `${path}.sourceInputIds`, MAX_OBSERVATION_ARTIFACTS, identifier)
   unique(sourceInputIds, `${path}.sourceInputIds`)
+
   for (const sourceInputId of sourceInputIds) {
     if (!scenarioInputIds.has(sourceInputId)) {
       invalid("reference", `${path}.sourceInputIds`, `unknown golden scenario input ${sourceInputId}`)
     }
   }
+
   const artifactIds = list(object.artifactIds, `${path}.artifactIds`, MAX_OBSERVATION_ARTIFACTS, identifier)
   unique(artifactIds, `${path}.artifactIds`)
+
   for (const artifactId of artifactIds) {
-    if (!artifacts.has(artifactId)) invalid("reference", `${path}.artifactIds`, `unknown artifact ${artifactId}`)
+    if (!artifacts.has(artifactId)) {
+      invalid("reference", `${path}.artifactIds`, `unknown artifact ${artifactId}`)
+    }
   }
+
   const sourceId = identifier(object.sourceId, `${path}.sourceId`)
-  if (!machines.has(sourceId)) invalid("reference", `${path}.sourceId`, `unknown source machine ${sourceId}`)
+
+  if (!machines.has(sourceId)) {
+    invalid("reference", `${path}.sourceId`, `unknown source machine ${sourceId}`)
+  }
+
   const parsed: {
     id: string
     sourceId: string
@@ -759,15 +837,25 @@ function parseInput(
       "not-applicable"
     ])
   }
+
   const measurement = optionalMeasurement(object, "measurement", path, instruments)
-  if (measurement !== undefined) parsed.measurement = measurement
+
+  if (measurement !== undefined) {
+    parsed.measurement = measurement
+  }
+
   const notes = optionalNotes(object, "notes", path, 500)
-  if (notes !== undefined) parsed.notes = notes
+
+  if (notes !== undefined) {
+    parsed.notes = notes
+  }
+
   return Object.freeze(parsed)
 }
 
 function parseIndication(value: unknown, path: string): ReferenceCaptureIndication {
   const object = exact(value, ["visual", "audible", "latched"], path)
+
   return Object.freeze({
     audible: oneOf(object.audible, `${path}.audible`, ["heard", "not-heard", "none", "unknown"]),
     latched:
@@ -782,8 +870,11 @@ function parseIndication(value: unknown, path: string): ReferenceCaptureIndicati
 
 function parseDecisionRecordRef(value: unknown, path: string): ReferenceCaptureDecisionRecordRef {
   const object = exact(value, ["recordId", "schemaVersion", "contentDigest"], path)
-  if (object.schemaVersion !== 1)
+
+  if (object.schemaVersion !== 1) {
     invalid("value", `${path}.schemaVersion`, "unsupported decision-record schema version")
+  }
+
   return Object.freeze({
     contentDigest: digest(object.contentDigest, `${path}.contentDigest`),
     recordId: identifier(object.recordId, `${path}.recordId`),
@@ -815,12 +906,22 @@ function parseOutput(
     ["decisionRecordRef", "notes"],
     path
   )
+
   const machineId = identifier(object.machineId, `${path}.machineId`)
-  if (!machines.has(machineId)) invalid("reference", `${path}.machineId`, `unknown machine ${machineId}`)
+
+  if (!machines.has(machineId)) {
+    invalid("reference", `${path}.machineId`, `unknown machine ${machineId}`)
+  }
+
   const artifactIds = list(object.artifactIds, `${path}.artifactIds`, MAX_OBSERVATION_ARTIFACTS, identifier)
   unique(artifactIds, `${path}.artifactIds`)
-  for (const artifactId of artifactIds)
-    if (!artifacts.has(artifactId)) invalid("reference", `${path}.artifactIds`, `unknown artifact ${artifactId}`)
+
+  for (const artifactId of artifactIds) {
+    if (!artifacts.has(artifactId)) {
+      invalid("reference", `${path}.artifactIds`, `unknown artifact ${artifactId}`)
+    }
+  }
+
   const parsed: {
     id: string
     machineId: string
@@ -870,14 +971,20 @@ function parseOutput(
             "calibration"
           ])
   }
+
   if (Object.hasOwn(object, "decisionRecordRef")) {
     parsed.decisionRecordRef =
       object.decisionRecordRef === null
         ? null
         : parseDecisionRecordRef(object.decisionRecordRef, `${path}.decisionRecordRef`)
   }
+
   const notes = optionalNotes(object, "notes", path, 500)
-  if (notes !== undefined) parsed.notes = notes
+
+  if (notes !== undefined) {
+    parsed.notes = notes
+  }
+
   return Object.freeze(parsed)
 }
 
@@ -887,20 +994,31 @@ function parseArtifact(value: unknown, path: string, session: ReferenceCaptureSe
     ["id", "kind", "contentDigest", "contentFormat", "byteLength", "capturedAt", "fromUs", "throughUs", "description"],
     path
   )
+
   const fromUs = integer(object.fromUs, `${path}.fromUs`, 0)
   const throughUs = integer(object.throughUs, `${path}.throughUs`, 0)
-  if (throughUs < fromUs) invalid("value", path, "throughUs must not precede fromUs")
+
+  if (throughUs < fromUs) {
+    invalid("value", path, "throughUs must not precede fromUs")
+  }
+
   const capturedAt = timestamp(object.capturedAt, `${path}.capturedAt`)
+
   if (Date.parse(capturedAt) < Date.parse(session.startedAt) || Date.parse(capturedAt) > Date.parse(session.endedAt)) {
     invalid("value", `${path}.capturedAt`, "must be within the capture session")
   }
+
   return Object.freeze({
     byteLength: integer(object.byteLength, `${path}.byteLength`, 0),
     capturedAt,
     contentDigest: digest(object.contentDigest, `${path}.contentDigest`),
     contentFormat: (() => {
       const result = stringValue(object.contentFormat, `${path}.contentFormat`, 32)
-      if (!CONTENT_FORMAT.test(result)) invalid("value", `${path}.contentFormat`, "must be a lowercase content format")
+
+      if (!CONTENT_FORMAT.test(result)) {
+        invalid("value", `${path}.contentFormat`, "must be a lowercase content format")
+      }
+
       return result
     })(),
     description: stringValue(object.description, `${path}.description`, MAX_LABEL_LENGTH),
@@ -923,6 +1041,7 @@ function parseArtifact(value: unknown, path: string, session: ReferenceCaptureSe
 
 function parseObservationRef(value: unknown, path: string): ReferenceCaptureObservationRef {
   const object = exact(value, ["machineId", "observationId"], path)
+
   return Object.freeze({
     machineId: identifier(object.machineId, `${path}.machineId`),
     observationId: identifier(object.observationId, `${path}.observationId`)
@@ -932,6 +1051,7 @@ function parseObservationRef(value: unknown, path: string): ReferenceCaptureObse
 function sessionWindowUs(session: ReferenceCaptureSession): number {
   const durationMilliseconds = Date.parse(session.endedAt) - Date.parse(session.startedAt)
   const durationUs = durationMilliseconds > Math.floor(MAX_SAFE / 1_000) ? MAX_SAFE : durationMilliseconds * 1_000
+
   return durationUs > MAX_SAFE - session.wallClockUncertaintyUs ? MAX_SAFE : durationUs + session.wallClockUncertaintyUs
 }
 
@@ -945,6 +1065,7 @@ function observationThroughUs(atUs: number, uncertaintyUs: number, path: string)
   if (atUs > MAX_SAFE - uncertaintyUs) {
     invalid("integer", path, "timestamp plus uncertainty exceeds the safe integer range")
   }
+
   return atUs + uncertaintyUs
 }
 
@@ -959,6 +1080,7 @@ function parseComparison(
     ["id", "basis", "left", "right", "dimension", "relationship", "delta", "evidenceArtifactIds", "annotation"],
     path
   )
+
   const evidenceArtifactIds = list(
     object.evidenceArtifactIds,
     `${path}.evidenceArtifactIds`,
@@ -966,10 +1088,15 @@ function parseComparison(
     identifier,
     1
   )
+
   unique(evidenceArtifactIds, `${path}.evidenceArtifactIds`)
-  for (const artifactId of evidenceArtifactIds)
-    if (!artifacts.has(artifactId))
+
+  for (const artifactId of evidenceArtifactIds) {
+    if (!artifacts.has(artifactId)) {
       invalid("reference", `${path}.evidenceArtifactIds`, `unknown artifact ${artifactId}`)
+    }
+  }
+
   return Object.freeze({
     annotation: stringValue(object.annotation, `${path}.annotation`, 1_000),
     basis: oneOf(object.basis, `${path}.basis`, ["observed-pair"]),
@@ -1000,8 +1127,14 @@ function parseComparison(
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value
-  for (const child of Object.values(value)) deepFreeze(child)
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
+    return value
+  }
+
+  for (const child of Object.values(value)) {
+    deepFreeze(child)
+  }
+
   return Object.freeze(value)
 }
 
@@ -1029,12 +1162,19 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     ["notes"],
     "capture"
   )
-  if (object.$schema !== "https://json-schema.org/draft/2020-12/schema")
+
+  if (object.$schema !== "https://json-schema.org/draft/2020-12/schema") {
     invalid("value", "capture.$schema", "unsupported schema identifier")
-  if (object.format !== REFERENCE_MACHINE_COMPARISON_CAPTURE_FORMAT)
+  }
+
+  if (object.format !== REFERENCE_MACHINE_COMPARISON_CAPTURE_FORMAT) {
     invalid("value", "capture.format", "unsupported capture format")
-  if (object.schemaVersion !== REFERENCE_MACHINE_COMPARISON_CAPTURE_SCHEMA_VERSION)
+  }
+
+  if (object.schemaVersion !== REFERENCE_MACHINE_COMPARISON_CAPTURE_SCHEMA_VERSION) {
     invalid("value", "capture.schemaVersion", "unsupported capture schema version")
+  }
+
   const session = parseSession(object.session)
   const scenarioRef = parseScenarioRef(object.scenarioRef)
   const sources = list(object.sources, "capture.sources", MAX_REFERENCE_CAPTURE_SOURCES, parseSource, 1)
@@ -1044,30 +1184,43 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
   const machines = list(object.machines, "capture.machines", MAX_REFERENCE_CAPTURE_MACHINES, parseMachine, 1)
   const machineIds = machines.map((machine) => machine.id)
   unique(machineIds, "capture.machines")
+
   for (const machine of machines) {
-    for (const sourceId of machine.sourceIds)
-      if (!sourceSet.has(sourceId)) invalid("reference", "capture.machines", `unknown source ${sourceId}`)
+    for (const sourceId of machine.sourceIds) {
+      if (!sourceSet.has(sourceId)) {
+        invalid("reference", "capture.machines", `unknown source ${sourceId}`)
+      }
+    }
   }
+
   const machineSet = new Set(machineIds)
+
   const instruments = list(
     object.instruments,
     "capture.instruments",
     MAX_REFERENCE_CAPTURE_INSTRUMENTS,
     parseInstrument
   )
+
   const instrumentIds = instruments.map((instrument) => instrument.id)
   unique(instrumentIds, "capture.instruments")
   const instrumentSet = new Set(instrumentIds)
+
   const artifacts = list(object.artifacts, "capture.artifacts", MAX_REFERENCE_CAPTURE_ARTIFACTS, (item, path) =>
     parseArtifact(item, path, session)
   )
+
   const artifactIds = artifacts.map((artifact) => artifact.id)
   unique(artifactIds, "capture.artifacts")
   const artifactSet = new Set(artifactIds)
   const setup = parseSetup(object.setup, instrumentSet)
-  if (setup.fixtureId !== null && !machineSet.has(setup.fixtureId))
+
+  if (setup.fixtureId !== null && !machineSet.has(setup.fixtureId)) {
     invalid("reference", "capture.setup.fixtureId", `unknown fixture machine ${setup.fixtureId}`)
+  }
+
   const scenarioInputs = new Set(scenarioRef.inputIds)
+
   const inputs = list(
     object.inputs,
     "capture.inputs",
@@ -1075,8 +1228,10 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     (item, path) => parseInput(item, path, scenarioInputs, artifactSet, instrumentSet, machineSet),
     1
   )
+
   const inputIds = inputs.map((input) => input.id)
   unique(inputIds, "capture.inputs")
+
   const outputs = list(
     object.outputs,
     "capture.outputs",
@@ -1084,9 +1239,11 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     (item, path) => parseOutput(item, path, artifactSet, instrumentSet, machineSet),
     1
   )
+
   const outputIds = outputs.map((output) => output.id)
   unique(outputIds, "capture.outputs")
   const sessionUpperBoundUs = sessionWindowUs(session)
+
   for (const input of inputs) {
     assertWithinSessionWindow(input.atUs, `capture.inputs.${input.id}.atUs`, sessionUpperBoundUs)
     assertWithinSessionWindow(
@@ -1095,6 +1252,7 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
       sessionUpperBoundUs
     )
   }
+
   for (const output of outputs) {
     assertWithinSessionWindow(output.atUs, `capture.outputs.${output.id}.atUs`, sessionUpperBoundUs)
     assertWithinSessionWindow(
@@ -1103,20 +1261,26 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
       sessionUpperBoundUs
     )
   }
+
   for (const artifact of artifacts) {
     assertWithinSessionWindow(artifact.fromUs, `capture.artifacts.${artifact.id}.fromUs`, sessionUpperBoundUs)
     assertWithinSessionWindow(artifact.throughUs, `capture.artifacts.${artifact.id}.throughUs`, sessionUpperBoundUs)
   }
+
   const comparisons = list(object.comparisons, "capture.comparisons", MAX_REFERENCE_CAPTURE_COMPARISONS, (item, path) =>
     parseComparison(item, path, artifactSet, instrumentSet)
   )
+
   const comparisonIds = comparisons.map((comparison) => comparison.id)
   unique(comparisonIds, "capture.comparisons")
+
   if (inputIds.some((inputId) => outputIds.includes(inputId))) {
     invalid("value", "capture.observations", "input and output observation IDs must be globally unique")
   }
+
   const inputById = new Map(inputs.map((input) => [input.id, input]))
   const outputById = new Map(outputs.map((output) => [output.id, output]))
+
   for (const comparison of comparisons) {
     const leftInput = inputById.get(comparison.left.observationId)
     const rightInput = inputById.get(comparison.right.observationId)
@@ -1126,22 +1290,35 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     const rightIsInput = rightInput !== undefined
     const leftIsOutput = leftOutput !== undefined
     const rightIsOutput = rightOutput !== undefined
-    if (!leftIsInput && !leftIsOutput)
+
+    if (!leftIsInput && !leftIsOutput) {
       invalid("reference", "capture.comparisons", `unknown observation ${comparison.left.observationId}`)
-    if (!rightIsInput && !rightIsOutput)
+    }
+
+    if (!rightIsInput && !rightIsOutput) {
       invalid("reference", "capture.comparisons", `unknown observation ${comparison.right.observationId}`)
+    }
+
     const leftMachineId = leftInput?.sourceId ?? leftOutput?.machineId
     const rightMachineId = rightInput?.sourceId ?? rightOutput?.machineId
+
     if (leftMachineId !== comparison.left.machineId || rightMachineId !== comparison.right.machineId) {
       invalid("reference", "capture.comparisons", "observation references must preserve the observed machine identity")
     }
-    if (comparison.left.machineId === comparison.right.machineId)
+
+    if (comparison.left.machineId === comparison.right.machineId) {
       invalid("value", "capture.comparisons", "comparison sides must identify different machines")
-    if (comparison.dimension === "input-state" && (!leftIsInput || !rightIsInput))
+    }
+
+    if (comparison.dimension === "input-state" && (!leftIsInput || !rightIsInput)) {
       invalid("reference", "capture.comparisons", "input-state comparisons require input observations")
-    if (comparison.dimension !== "input-state" && (!leftIsOutput || !rightIsOutput))
+    }
+
+    if (comparison.dimension !== "input-state" && (!leftIsOutput || !rightIsOutput)) {
       invalid("reference", "capture.comparisons", "output comparisons require output observations")
+    }
   }
+
   const result: {
     $schema: "https://json-schema.org/draft/2020-12/schema"
     format: typeof REFERENCE_MACHINE_COMPARISON_CAPTURE_FORMAT
@@ -1178,8 +1355,13 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
     sources: Object.freeze(sources),
     title: stringValue(object.title, "capture.title", MAX_LABEL_LENGTH)
   }
+
   const notes = optionalNotes(object, "notes", "capture", MAX_NOTE_LENGTH)
-  if (notes !== undefined) result.notes = notes
+
+  if (notes !== undefined) {
+    result.notes = notes
+  }
+
   return deepFreeze(result)
 }
 
@@ -1199,9 +1381,13 @@ export function parseReferenceMachineComparisonCapture(value: unknown): Referenc
 export function isReferenceMachineComparisonCapture(value: unknown): value is ReferenceMachineComparisonCapture {
   try {
     parseReferenceMachineComparisonCapture(value)
+
     return true
   } catch (error) {
-    if (error instanceof ReferenceMachineComparisonCaptureError) return false
+    if (error instanceof ReferenceMachineComparisonCaptureError) {
+      return false
+    }
+
     throw error
   }
 }

@@ -183,6 +183,7 @@ describe("virtual scoring clock", () => {
   it("stops a same-time rescheduling loop at the explicit step budget", () => {
     const clock = createVirtualClock({ maxSteps: 3 })
     let executions = 0
+
     const loop = () => {
       executions += 1
       clock.scheduleAfter(0, loop)
@@ -198,11 +199,14 @@ describe("virtual scoring clock", () => {
   it("rejects asynchronous callback results", () => {
     const clock = createVirtualClock()
     const thenProperty = String.fromCharCode(116, 104, 101, 110)
+
     const withThen = (thenValue: unknown): object => {
       const value: Record<string, unknown> = {}
       Object.defineProperty(value, thenProperty, { value: thenValue })
+
       return value
     }
+
     const asyncCallback = (() => Promise.resolve()) as VirtualClockCallback
     const thenableCallback = (() => withThen(() => undefined)) as VirtualClockCallback
     const objectCallback = (() => ({})) as VirtualClockCallback

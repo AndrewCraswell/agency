@@ -13,6 +13,7 @@ import { projectScenarioDisplay } from "./scenario-display-projection.js"
 const fixturePath = resolve(import.meta.dirname, "../fixtures/scenario-display-states.json")
 const fixtureJson = readFileSync(fixturePath, "utf8")
 const fixtures = parseDisplayFixtureDocument(JSON.parse(fixtureJson))
+
 type MutableFixtureDocument = {
   cases: {
     case: {
@@ -46,6 +47,7 @@ type MutableFixtureDocument = {
 function mutableFixtures(): MutableFixtureDocument {
   return structuredClone(fixtures) as unknown as MutableFixtureDocument
 }
+
 const expectedFixtureIds = [
   "available-safe-inactive",
   "left-valid-hit-with-buzzer",
@@ -72,12 +74,15 @@ describe("display-state acceptance fixtures", () => {
     const first = projectScenarioDisplay(fixture.case, fixture.eventIndex)
     const second = projectScenarioDisplay(fixture.case, fixture.eventIndex)
     const finalProjection = projectScenarioDisplay(fixture.case, Number.MAX_SAFE_INTEGER)
+
     const firstSequence = Array.from({ length: finalProjection.eventCount + 1 }, (_, index) =>
       projectScenarioDisplay(fixture.case, index - 1)
     )
+
     const secondSequence = Array.from({ length: finalProjection.eventCount + 1 }, (_, index) =>
       projectScenarioDisplay(fixture.case, index - 1)
     )
+
     const actual = {
       accessibleLabel: first.accessibleLabel,
       audibleRequested: first.audibleRequested,
@@ -104,6 +109,7 @@ describe("display-state acceptance fixtures", () => {
     const malformedStatus = structuredClone(fixtures) as DisplayFixtureDocument & {
       cases: { case: { result: { actualStatus: string } } }[]
     }
+
     malformedStatus.cases[0]!.case.result.actualStatus = "future"
     malformedDocuments.push(malformedStatus)
 
@@ -118,17 +124,20 @@ describe("display-state acceptance fixtures", () => {
     const undeclaredSource = structuredClone(fixtures) as DisplayFixtureDocument & {
       cases: { case: { result: { diagnostics?: { sourceInputIds: string[] }[] } } }[]
     }
+
     undeclaredSource.cases[4]!.case.result.diagnostics![0]!.sourceInputIds = ["not-an-input"]
     malformedDocuments.push(undeclaredSource)
 
     const invalidPrimitive = structuredClone(fixtures) as DisplayFixtureDocument & {
       cases: { case: { result: { decisions: { signal: { latched: unknown } }[] } } }[]
     }
+
     invalidPrimitive.cases[1]!.case.result.decisions[0]!.signal.latched = "true"
     malformedDocuments.push(invalidPrimitive)
 
-    for (const document of malformedDocuments)
+    for (const document of malformedDocuments) {
       expect(() => parseDisplayFixtureDocument(document)).toThrowError("Invalid scenario display fixture document")
+    }
   })
 
   it("enforces fixture document array and string bounds", () => {
@@ -188,6 +197,7 @@ describe("display-state acceptance fixtures", () => {
       { ...mutableFixtures(), format: "future" },
       { ...mutableFixtures(), schemaVersion: "2" }
     ]
+
     const mutations: ((document: MutableFixtureDocument) => void)[] = [
       (document) => {
         document.cases = []
@@ -425,12 +435,15 @@ describe("display-state acceptance fixtures", () => {
         document.cases[0]!.expectedProjection.rightYellowDiagnostic = "future"
       }
     ]
+
     for (const mutate of mutations) {
       const document = mutableFixtures()
       mutate(document)
       invalid.push(document)
     }
-    for (const document of invalid)
+
+    for (const document of invalid) {
       expect(() => parseDisplayFixtureDocument(document)).toThrow(DisplayFixtureValidationError)
+    }
   })
 })

@@ -18,10 +18,13 @@ export const adequatelyCovered: Detector = {
       if (!holdsTopTen(cluster)) {
         return []
       }
+
       const target = articleTargets.find((entry) => cluster.keywords.includes(entry.keyword))
+
       if (target === undefined) {
         return []
       }
+
       return [
         candidate("adequately_covered", cluster, "no_action", [
           `We hold position ${String(cluster.ourBestPosition)} for "${cluster.ourBestKeyword ?? cluster.headKeyword}".`,

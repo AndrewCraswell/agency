@@ -11,7 +11,9 @@ export const MAX_RAW_CAPTURE_REFERENCES = 8
 export const MAX_DECISION_RECORD_ID_LENGTH = 128
 
 export type DecisionSide = "left" | "right"
+
 export type Weapon = "epee" | "foil" | "sabre"
+
 type UncertaintySubject =
   | "calibration"
   | "capture-completeness"
@@ -85,6 +87,7 @@ export type RejectionReason =
   | "whipover-while-blade-contact"
 
 type UncertaintyEffect = "decision-with-caveat" | "diagnostic-only" | "not-qualified" | "unavailable"
+
 type IdentityUncertaintyField =
   | "calibration-profile-revision"
   | "firmware-build-digest"
@@ -243,6 +246,7 @@ function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   const actual = Object.keys(value)
+
   return actual.length === keys.length && actual.every((key) => keys.includes(key))
 }
 
@@ -385,8 +389,10 @@ function isDecisionRecordOutcome(value: unknown): value is DecisionRecordOutcome
       if (
         !isOneOf(value.effect, ["decision-with-caveat", "diagnostic-only", "not-qualified", "unavailable"]) ||
         !isNonnegativeSafeInteger(value.observedAtUs)
-      )
+      ) {
         return false
+      }
+
       if (value.subject === "identity") {
         return (
           hasExactKeys(value, [
@@ -422,6 +428,7 @@ function isDecisionRecordOutcome(value: unknown): value is DecisionRecordOutcome
           value.upperBound === 0
         )
       }
+
       return (
         hasExactKeys(value, [
           "disposition",
@@ -472,13 +479,23 @@ function outcomeDecisionAtUs(outcome: DecisionRecordOutcome): number {
 }
 
 function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolean {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return true
-  if (typeof value === "number") return Number.isFinite(value)
-  if (typeof value !== "object" || seen.has(value)) return false
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value)
+  }
+
+  if (typeof value !== "object" || seen.has(value)) {
+    return false
+  }
+
   seen.add(value)
 
   if (Array.isArray(value)) {
     const keys = Reflect.ownKeys(value)
+
     if (
       Object.getPrototypeOf(value) !== Array.prototype ||
       keys.length !== value.length + 1 ||
@@ -487,19 +504,25 @@ function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolea
     ) {
       return false
     }
+
     return value.every((entry, index) => {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
+
       return (
         descriptor !== undefined && descriptor.enumerable && "value" in descriptor && isStrictPlainData(entry, seen)
       )
     })
   }
+
   const keys = Reflect.ownKeys(value)
+
   if (Object.getPrototypeOf(value) !== Object.prototype || keys.some((key) => typeof key !== "string")) {
     return false
   }
+
   return keys.every((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     return (
       descriptor !== undefined &&
       descriptor.enumerable &&
@@ -511,9 +534,13 @@ function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolea
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const nestedValue of Object.values(value)) deepFreeze(nestedValue)
+    for (const nestedValue of Object.values(value)) {
+      deepFreeze(nestedValue)
+    }
+
     Object.freeze(value)
   }
+
   return value
 }
 

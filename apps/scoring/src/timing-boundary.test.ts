@@ -26,6 +26,7 @@ const NO_MEASUREMENT: ResistanceMeasurement = {
   resistanceMilliOhms: null,
   resistanceUncertaintyMilliOhms: null
 }
+
 const NORMAL_10_OHM: ResistanceMeasurement = {
   resistanceMilliOhms: 10_000,
   resistanceUncertaintyMilliOhms: 0
@@ -38,6 +39,7 @@ const EPEE_OPEN: EpeeResistanceContact = {
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 }
+
 const EPEE_HIT: EpeeResistanceContact = {
   circuitComplete: "closed",
   contactResistance: NORMAL_10_OHM,
@@ -52,6 +54,7 @@ const FOIL_CLOSED: FoilContact = {
   integrity: "intact",
   targetContext: "target"
 }
+
 const FOIL_ON_TARGET: FoilContact = { ...FOIL_CLOSED, circuitBreak: "open" }
 
 const SABRE_READY: SabreContact = {
@@ -61,6 +64,7 @@ const SABRE_READY: SabreContact = {
   ownEquipmentFault: "absent",
   targetContact: "target"
 }
+
 const SABRE_NON_CONDUCTIVE: SabreContact = { ...SABRE_READY, targetContact: "nonConductiveSurface" }
 const SABRE_BLADE_TARGET: SabreContact = { ...SABRE_READY, bladeContact: "present" }
 const SABRE_BLADE_NON_CONDUCTIVE: SabreContact = { ...SABRE_NON_CONDUCTIVE, bladeContact: "present" }
@@ -115,6 +119,7 @@ function replaySabre(samples: readonly SabreSample[]) {
 
 function expectContactBoundary(vector: TimingBoundaryVector) {
   const qualifies = vector.position !== "below"
+
   const state =
     vector.weapon === "epee"
       ? replayEpee([epeeSample(0, vector.side, EPEE_HIT), epeeSample(vector.elapsedUs, vector.side, EPEE_HIT)])
@@ -135,6 +140,7 @@ function expectEpeeLockout(vector: TimingBoundaryVector) {
   const firstSide = oppositeSide(vector.side)
   const firstHitAtUs = table.epee.contactMinimumUs
   const opposingStartUs = firstHitAtUs + vector.elapsedUs - table.epee.contactMinimumUs
+
   const state = replayEpee([
     epeeSample(0, firstSide, EPEE_HIT),
     epeeSample(firstHitAtUs, firstSide, EPEE_HIT),
@@ -149,6 +155,7 @@ function expectFoilLockout(vector: TimingBoundaryVector) {
   const firstSide = oppositeSide(vector.side)
   const firstHitAtUs = table.foil.contactBreakMinimumUs
   const opposingStartUs = firstHitAtUs + vector.elapsedUs - table.foil.contactBreakMinimumUs
+
   const state = replayFoil([
     foilSample(0, firstSide, FOIL_ON_TARGET),
     foilSample(firstHitAtUs, firstSide, FOIL_ON_TARGET),
@@ -161,6 +168,7 @@ function expectFoilLockout(vector: TimingBoundaryVector) {
 
 function expectSabreBladeRegistration(vector: TimingBoundaryVector) {
   const candidateStartUs = vector.elapsedUs - table.sabre.minimumContactUs
+
   const state = replaySabre([
     sabreSample(0, vector.side, SABRE_BLADE_TARGET),
     sabreSample(99, vector.side, SABRE_BLADE_NON_CONDUCTIVE),
@@ -184,6 +192,7 @@ function expectSabreBladeRecovery(vector: TimingBoundaryVector) {
 
 function expectSabreControlBreak(vector: TimingBoundaryVector) {
   const controlBreak: SabreContact = { ...SABRE_NON_CONDUCTIVE, circuitBCFault: "controlBreak" }
+
   const state = replaySabre([
     sabreSample(0, vector.side, controlBreak),
     sabreSample(vector.elapsedUs, vector.side, controlBreak)
@@ -197,6 +206,7 @@ function expectSabreLockout(vector: TimingBoundaryVector) {
   const firstSide = oppositeSide(vector.side)
   const firstHitAtUs = table.sabre.minimumContactUs
   const opposingStartUs = firstHitAtUs + vector.elapsedUs - table.sabre.minimumContactUs
+
   const state = replaySabre([
     sabreSample(0, firstSide, SABRE_READY),
     sabreSample(firstHitAtUs, firstSide, SABRE_READY),
@@ -214,31 +224,37 @@ function assertRuntimeVector(vector: TimingBoundaryVector): void {
     vector.boundary === "minimum-contact"
   ) {
     expectContactBoundary(vector)
+
     return
   }
 
   if (vector.weapon === "epee") {
     expectEpeeLockout(vector)
+
     return
   }
 
   if (vector.weapon === "foil") {
     expectFoilLockout(vector)
+
     return
   }
 
   if (vector.boundary === "blade-registration-latest") {
     expectSabreBladeRegistration(vector)
+
     return
   }
 
   if (vector.boundary === "blade-recovery") {
     expectSabreBladeRecovery(vector)
+
     return
   }
 
   if (vector.boundary === "control-break") {
     expectSabreControlBreak(vector)
+
     return
   }
 

@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from "react"
 import { cadModels } from "./cad-models.js"
+import * as Circuit from "./circuitElements.js"
 
 export const scoringConductorChannels = [
   { conductor: "LEFT_A", gpio: "SCORING_LEFT_A", resistanceOhms: 33 },
@@ -19,10 +20,10 @@ export function ScoringConductorInterface({
   readonly pcbY: number
 }): ReactElement {
   return (
-    <group name="SCORING_CONDUCTOR_INTERFACE" pcbX={pcbX} pcbY={pcbY} pcbPack={false}>
+    <Circuit.Group name="SCORING_CONDUCTOR_INTERFACE" pcbX={pcbX} pcbY={pcbY} pcbPack={false}>
       {scoringConductorChannels.map((channel, index) => (
         <Fragment key={channel.conductor}>
-          <resistor
+          <Circuit.Resistor
             name={`R_${channel.conductor}_SERIES`}
             manufacturerPartNumber={channel.resistanceOhms === 33 ? "RC0805FR-0733RL" : "RC0805FR-07470RL"}
             resistance={`${channel.resistanceOhms}ohm`}
@@ -32,10 +33,10 @@ export function ScoringConductorInterface({
             pcbY={-18 + index * 6}
             cadModel={cadModels.resistor0805}
           />
-          <trace from={`net.${channel.gpio}`} to={`R_${channel.conductor}_SERIES.pin1`} />
-          <trace from={`R_${channel.conductor}_SERIES.pin2`} to={`net.${channel.conductor}`} />
+          <Circuit.Trace from={`net.${channel.gpio}`} to={`R_${channel.conductor}_SERIES.pin1`} />
+          <Circuit.Trace from={`R_${channel.conductor}_SERIES.pin2`} to={`net.${channel.conductor}`} />
         </Fragment>
       ))}
-    </group>
+    </Circuit.Group>
   )
 }

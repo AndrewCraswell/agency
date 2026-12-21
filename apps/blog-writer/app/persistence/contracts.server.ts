@@ -21,6 +21,7 @@ const Sha256DigestSchema = z.string().regex(/^[0-9a-f]{64}$/u)
 const ShopDomainSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/u)
 const HostnameSchema = z.string().regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u)
 const LocaleSchema = z.string().regex(/^[a-z]{2}(?:-[A-Z]{2})?$/u)
+
 const TenantJobTypeSchema = z.enum([
   "onboarding",
   "catalog_sync",
@@ -33,8 +34,10 @@ const TenantJobTypeSchema = z.enum([
   "further_reading",
   "keyword_import"
 ])
+
 const TenantResourceTypeSchema = z.enum(["product", "collection", "blog", "article", "page"])
 const RecommendationObjectiveSchema = z.enum(["commercial_crosslink", "further_reading"])
+
 const ArticleStatusSchema = z.enum([
   "draft",
   "needs_review",
@@ -43,6 +46,7 @@ const ArticleStatusSchema = z.enum([
   "needs_attention",
   "failed"
 ])
+
 const ArticleRevisionOriginSchema = z.enum(["generated", "edited", "regenerated", "imported"])
 const ArticlePublicationEventTypeSchema = z.enum(["shopify_draft_saved", "published", "unpublished"])
 
@@ -51,45 +55,56 @@ export const TenantStoreRecordSchema = createSelectSchema(tenantStores, {
   status: z.enum(["active", "uninstalled"]),
   syncStatus: z.enum(["pending", "syncing", "ready", "failed"])
 })
+
 export const TenantJobRecordSchema = createSelectSchema(tenantJobs, {
   jobType: TenantJobTypeSchema,
   status: z.enum(["queued", "running", "succeeded", "failed", "cancelled"])
 })
+
 export const TenantResourceRecordSchema = createSelectSchema(tenantResources, {
   resourceType: TenantResourceTypeSchema,
   canonicalUrl: z.url(),
   locale: LocaleSchema,
   contentHash: Sha256DigestSchema
 })
+
 export const BlogIdeaRecordSchema = createSelectSchema(blogIdeas, {
   status: z.enum(["proposed", "selected", "dismissed", "drafted"])
 })
+
 export const BlogDraftRecordSchema = createSelectSchema(blogDrafts, {
   contentHash: Sha256DigestSchema,
   status: z.enum(["generating", "review", "approved", "published", "failed"])
 })
+
 export const ArticleRecordSchema = createSelectSchema(articles, {
   status: ArticleStatusSchema
 })
+
 export const ArticleRevisionRecordSchema = createSelectSchema(articleRevisions, {
   origin: ArticleRevisionOriginSchema,
   contentHash: Sha256DigestSchema
 })
+
 export const ArticlePublicationEventRecordSchema = createSelectSchema(articlePublicationEvents, {
   eventType: ArticlePublicationEventTypeSchema
 })
+
 export const BlogRecommendationRecordSchema = createSelectSchema(blogRecommendations, {
   objective: RecommendationObjectiveSchema,
   sourceRevision: Sha256DigestSchema,
   status: z.enum(["proposed", "accepted", "rejected", "stale", "applied"])
 })
+
 export const BlogRecordSchema = createSelectSchema(blogs, {
   hostname: HostnameSchema,
   url: z.url()
 })
+
 export const TenantCompetitorDomainRecordSchema = createSelectSchema(tenantCompetitorDomains, {
   hostname: HostnameSchema
 })
+
 export const TenantBlogSubscriptionRecordSchema = createSelectSchema(tenantBlogSubscriptions, {
   blogHostname: HostnameSchema
 })
@@ -104,6 +119,7 @@ export function parsePublicHttpUrl(value: string) {
   const trimmedValue = value.trim()
   const address = /^[a-z][a-z\d+.-]*:/iu.test(trimmedValue) ? trimmedValue : `https://${trimmedValue}`
   const url = new URL(address)
+
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     url.username !== "" ||
@@ -114,9 +130,11 @@ export function parsePublicHttpUrl(value: string) {
   }
 
   const hostname = url.hostname.toLowerCase().replace(/^www\./u, "")
+
   if (hostname === "localhost" || isIP(hostname) !== 0) {
     throw new Error("Address must use a public domain")
   }
+
   HostnameSchema.parse(hostname)
   url.hostname = hostname
   url.hash = ""
@@ -130,6 +148,7 @@ export const CompetitorDomainInputSchema = z.string().transform((value, context)
     return parsePublicHttpUrl(value).hostname
   } catch {
     context.addIssue({ code: "custom", message: "Enter a valid competitor domain" })
+
     return z.NEVER
   }
 })
@@ -147,6 +166,7 @@ export function normalizeOwnedDomains(values: string[]) {
         .replace(/^www\./u, "")
     )
     .filter(Boolean)
+
   return [...new Set(normalized)].sort()
 }
 
@@ -160,6 +180,7 @@ export function isOwnedDomain(hostname: string, ownedDomains: string[]) {
     .trim()
     .toLowerCase()
     .replace(/^www\./u, "")
+
   return normalizeOwnedDomains(ownedDomains).some((owned) => candidate === owned || candidate.endsWith(`.${owned}`))
 }
 
@@ -168,6 +189,7 @@ export const BlogAddressInputSchema = z.string().transform((value, context) => {
     return parsePublicHttpUrl(value)
   } catch {
     context.addIssue({ code: "custom", message: "Enter a valid blog address" })
+
     return z.NEVER
   }
 })
@@ -175,9 +197,11 @@ export const BlogAddressInputSchema = z.string().transform((value, context) => {
 export const CreateTenantStoreSchema = createInsertSchema(tenantStores, {
   shopDomain: ShopDomainSchema
 }).pick({ shopDomain: true, shopName: true })
+
 export const EnqueueTenantJobSchema = createInsertSchema(tenantJobs, {
   jobType: TenantJobTypeSchema
 }).pick({ tenantId: true, jobType: true, idempotencyKey: true, cursor: true })
+
 export const UpsertTenantResourceSchema = createInsertSchema(tenantResources, {
   resourceType: TenantResourceTypeSchema,
   canonicalUrl: z.url(),
@@ -202,6 +226,7 @@ export const UpsertTenantResourceSchema = createInsertSchema(tenantResources, {
   sourceUpdatedAt: true,
   synchronizedAt: true
 })
+
 export const StoreTenantResourceChunkSchema = createInsertSchema(tenantResourceChunks, {
   sourceHash: Sha256DigestSchema
 })
@@ -221,6 +246,7 @@ export const StoreTenantResourceChunkSchema = createInsertSchema(tenantResourceC
       (embeddingModel === null && embeddingVersion === null) || (embeddingModel !== null && embeddingVersion !== null),
     { message: "Embedding model and version must be provided together" }
   )
+
 export const CreateBlogIdeaSchema = createInsertSchema(blogIdeas).pick({
   tenantId: true,
   focus: true,
@@ -229,6 +255,7 @@ export const CreateBlogIdeaSchema = createInsertSchema(blogIdeas).pick({
   targetKeyword: true,
   rationale: true
 })
+
 export const CreateBlogDraftSchema = createInsertSchema(blogDrafts, {
   contentHash: Sha256DigestSchema
 }).pick({
@@ -241,6 +268,7 @@ export const CreateBlogDraftSchema = createInsertSchema(blogDrafts, {
   contentHash: true,
   status: true
 })
+
 export const CreateArticleSchema = createInsertSchema(articles, {
   status: ArticleStatusSchema
 }).pick({
@@ -250,6 +278,7 @@ export const CreateArticleSchema = createInsertSchema(articles, {
   destinationBlogGid: true,
   status: true
 })
+
 export const CreateArticleRevisionSchema = createInsertSchema(articleRevisions, {
   origin: ArticleRevisionOriginSchema,
   contentHash: Sha256DigestSchema
@@ -264,6 +293,7 @@ export const CreateArticleRevisionSchema = createInsertSchema(articleRevisions, 
   tags: true,
   contentHash: true
 })
+
 export const CreateArticlePublicationEventSchema = createInsertSchema(articlePublicationEvents, {
   eventType: ArticlePublicationEventTypeSchema
 }).pick({
@@ -274,6 +304,7 @@ export const CreateArticlePublicationEventSchema = createInsertSchema(articlePub
   shopifyArticleGid: true,
   shopifyArticleUrl: true
 })
+
 export const CreateBlogRecommendationSchema = createInsertSchema(blogRecommendations, {
   objective: RecommendationObjectiveSchema,
   sourceRevision: Sha256DigestSchema
@@ -289,17 +320,25 @@ export const CreateBlogRecommendationSchema = createInsertSchema(blogRecommendat
   evidence: true,
   ranker: true
 })
+
 export const AddTenantCompetitorDomainSchema = createInsertSchema(tenantCompetitorDomains, {
   hostname: HostnameSchema
 }).pick({ tenantId: true, hostname: true })
+
 export const AddTenantBlogSubscriptionSchema = createInsertSchema(tenantBlogSubscriptions, {
   blogHostname: HostnameSchema
 }).pick({ tenantId: true, blogHostname: true })
 
 export type TenantStoreRecord = z.infer<typeof TenantStoreRecordSchema>
+
 export type TenantResourceRecord = z.infer<typeof TenantResourceRecordSchema>
+
 export type BlogIdeaRecord = z.infer<typeof BlogIdeaRecordSchema>
+
 export type BlogDraftRecord = z.infer<typeof BlogDraftRecordSchema>
+
 export type ArticleRecord = z.infer<typeof ArticleRecordSchema>
+
 export type BlogRecommendationRecord = z.infer<typeof BlogRecommendationRecordSchema>
+
 export type UpsertTenantResource = z.infer<typeof UpsertTenantResourceSchema>

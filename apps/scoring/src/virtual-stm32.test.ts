@@ -14,6 +14,7 @@ import {
 } from "./virtual-stm32.js"
 
 type TestState = Readonly<{ acceptedAtUs: readonly number[] }>
+
 type TestOutcome = Readonly<{ qualifiedAtUs: number }>
 
 function snapshot(
@@ -26,7 +27,9 @@ function snapshot(
     foil: { id: "foil-circuit-integrity", perspective: "acting-side" },
     sabre: { id: "sabre-target-contact", perspective: "acting-side" }
   } as const
+
   const phase = phaseByWeapon[weapon]
+
   const state = advanceVirtualFrontEnd(createVirtualFrontEndState(), {
     atUs,
     phase:
@@ -95,6 +98,7 @@ describe("virtual STM32", () => {
   it("selects a weapon and immutable timing table, and emits only weapon-scorer outcomes on virtual time", () => {
     const clock = createVirtualClock()
     const observed: unknown[] = []
+
     const shell = createVirtualStm32({
       clock,
       onAuthoritativeOutcome: (outcome) => observed.push(outcome),
@@ -132,10 +136,12 @@ describe("virtual STM32", () => {
   it("is deterministic and only admits trusted canonical front-end snapshots to its weapon scorer", () => {
     const replay = () => {
       const invokedAtUs: number[] = []
+
       const shell = createVirtualStm32({
         scorer: {
           advance: (state, input, context) => {
             invokedAtUs.push(input.atUs)
+
             return {
               outcome: { qualifiedAtUs: context.atUs },
               state: { acceptedAtUs: [...state.acceptedAtUs, context.atUs] }
@@ -147,10 +153,12 @@ describe("virtual STM32", () => {
         timingTableRevision: "timing-1",
         weapon: "sabre"
       })
+
       const receipts = [
         shell.ingestSnapshot(snapshot(3, "indeterminate", "sabre")),
         shell.ingestSnapshot(snapshot(4, "available", "sabre"))
       ]
+
       return { invokedAtUs, receipts }
     }
 
@@ -178,10 +186,12 @@ describe("virtual STM32", () => {
 
   it("fails closed when a canonical acquisition snapshot belongs to a different reviewed weapon profile", () => {
     const invokedAtUs: number[] = []
+
     const shell = createVirtualStm32({
       scorer: {
         advance: (state, input) => {
           invokedAtUs.push(input.atUs)
+
           return { outcome: { qualifiedAtUs: input.atUs }, state }
         },
         createState: (): TestState => ({ acceptedAtUs: [] }),
@@ -295,12 +305,14 @@ describe("virtual STM32", () => {
     )
 
     const advancedClock = createVirtualClock({ startAtUs: 10 })
+
     const clockShell = createVirtualStm32({
       clock: advancedClock,
       scorer: scorer(),
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => clockShell.ingestSnapshot(snapshot(9))).toThrow(
       new RangeError("Virtual STM32 snapshots cannot precede the virtual clock")
     )
@@ -314,6 +326,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => malformedScorer.ingestSnapshot(snapshot(0))).toThrow(
       new TypeError("Virtual STM32 scorer outcomes must be an outcome or null")
     )
@@ -323,6 +336,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => nonRecordAdvance.ingestSnapshot(snapshot(0))).toThrow(
       new TypeError("Virtual STM32 scorers must return a state and an outcome")
     )
@@ -335,6 +349,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     boundedShell.ingestSnapshot(snapshot(0))
     expect(() => boundedShell.ingestSnapshot(snapshot(1))).toThrow(
       new RangeError("Virtual STM32 snapshot limit of 1 reached")
@@ -349,6 +364,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => asynchronousScorer.ingestSnapshot(snapshot(0))).toThrow(
       new TypeError("Virtual STM32 scorers must complete synchronously")
     )
@@ -388,6 +404,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => asynchronousObserver.ingestSnapshot(snapshot(0))).toThrow(
       new TypeError("Virtual STM32 authoritative outcome observers must complete synchronously")
     )
@@ -395,12 +412,14 @@ describe("virtual STM32", () => {
 
     const functionThenable = () => undefined
     Object.defineProperty(functionThenable, ["the", "n"].join(""), { value: () => undefined })
+
     const functionThenableObserver = createVirtualStm32({
       onAuthoritativeOutcome: () => functionThenable,
       scorer: scorer(),
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => functionThenableObserver.ingestSnapshot(snapshot(0))).toThrow(
       new TypeError("Virtual STM32 authoritative outcome observers must complete synchronously")
     )
@@ -410,6 +429,7 @@ describe("virtual STM32", () => {
   it("deeply snapshots a bounded plain-data outcome before an observer can receive it", () => {
     const source = { detail: { qualifiedAtUs: 0 }, reasons: ["contact"] }
     let observed: unknown
+
     const shell = createVirtualStm32({
       onAuthoritativeOutcome: (outcome) => {
         observed = outcome
@@ -431,9 +451,11 @@ describe("virtual STM32", () => {
     expect(observed).toBe(receipt.outcome)
     expect(Object.isFrozen(receipt)).toBe(true)
     expect(Object.isFrozen(receipt.outcome?.outcome)).toBe(true)
+
     if (receipt.outcome === null) {
       throw new Error("Expected an authoritative outcome")
     }
+
     const immutableOutcome = receipt.outcome.outcome
     expect(Object.isFrozen(immutableOutcome.detail)).toBe(true)
     expect(() => {
@@ -446,9 +468,11 @@ describe("virtual STM32", () => {
     const cyclic: { self?: unknown } = {}
     cyclic.self = cyclic
     let tooDeep: unknown = {}
+
     for (let index = 0; index < 8; index += 1) {
       tooDeep = { child: tooDeep }
     }
+
     const symbolKeyed = { outcome: "value" }
     Object.defineProperty(symbolKeyed, Symbol("hidden"), { value: "hidden" })
     const accessor = {}
@@ -488,6 +512,7 @@ describe("virtual STM32", () => {
         timingTableRevision: "timing-1",
         weapon: "foil"
       })
+
       expect(() => shell.ingestSnapshot(snapshot(0))).toThrow()
     }
 
@@ -501,10 +526,12 @@ describe("virtual STM32", () => {
         timingTableRevision: "timing-1",
         weapon: "foil"
       })
+
       expect(shell.ingestSnapshot(snapshot(0)).outcome?.outcome).toBe(outcome)
     }
 
     const frozenArray = Object.freeze(["contact"])
+
     const frozenArrayShell = createVirtualStm32({
       scorer: {
         advance: () => ({ outcome: frozenArray, state: {} }),
@@ -514,6 +541,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     const frozenArrayOutcome = frozenArrayShell.ingestSnapshot(snapshot(0)).outcome!.outcome
     expect(frozenArrayOutcome).toEqual(["contact"])
     expect(frozenArrayOutcome).not.toBe(frozenArray)
@@ -526,6 +554,7 @@ describe("virtual STM32", () => {
       value: { altered: true },
       writable: true
     })
+
     const prototypeShell = createVirtualStm32({
       scorer: {
         advance: () => ({ outcome: prototypePayload, state: {} }),
@@ -535,6 +564,7 @@ describe("virtual STM32", () => {
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     const cloned = prototypeShell.ingestSnapshot(snapshot(0)).outcome!.outcome
     expect(Object.getPrototypeOf(cloned)).toBe(Object.prototype)
     expect(Object.getOwnPropertyDescriptor(cloned, "__proto__")?.value).toEqual({ altered: true })

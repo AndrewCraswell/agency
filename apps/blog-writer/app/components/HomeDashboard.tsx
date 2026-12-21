@@ -52,6 +52,7 @@ function countLabel(count: number, singular: string, plural: string) {
 
 function formatDay(dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number)
+
   return new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(
     new Date(year!, month! - 1, day!)
   )
@@ -66,11 +67,14 @@ const RELATIVE_UNITS = [
 /** "Synced 3 hours ago" answers "is this current?" faster than a timestamp does. */
 function formatRelative(value: string) {
   const elapsed = Date.now() - new Date(value).getTime()
+
   if (elapsed < RELATIVE_UNITS[0].milliseconds) {
     return "just now"
   }
+
   const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
   const match = RELATIVE_UNITS.findLast(({ milliseconds }) => elapsed >= milliseconds) ?? RELATIVE_UNITS[0]
+
   return format.format(-Math.floor(elapsed / match.milliseconds), match.unit)
 }
 
@@ -79,12 +83,15 @@ function getStoreStatus(syncStatus: HomeDashboardProps["syncStatus"], lastSynchr
   if (syncStatus === "syncing") {
     return { tone: "info", label: "Syncing", detail: "New content will show up here when it finishes." } as const
   }
+
   if (syncStatus === "failed") {
     return { tone: "critical", label: "Sync failed", detail: "Start the sync again from Settings." } as const
   }
+
   if (syncStatus === "ready" && lastSynchronizedAt !== null) {
     return { tone: "success", label: "Synced", detail: `Last synced ${formatRelative(lastSynchronizedAt)}` } as const
   }
+
   return { tone: "neutral", label: "Not synced", detail: "Store content hasn't been synced yet." } as const
 }
 
@@ -104,6 +111,7 @@ function buildArticleAttention(articles: HomeArticle[]) {
     if (listed.has(article.articleId)) {
       return
     }
+
     listed.add(article.articleId)
     items.push({ ...item, title: article.title, href: `/app/articles/${article.articleId}` })
   }
@@ -230,6 +238,7 @@ function AttentionCard({ item }: { item: AttentionItem }) {
 
 function PipelineStages({ overview }: { overview: HomeOverview }) {
   const navigate = useNavigate()
+
   const stages = [
     { label: "Ideas to review", count: overview.ideasToReview, href: "/app/plan" },
     { label: "Scheduled", count: overview.scheduledIdeaCount, href: "/app/plan" },
@@ -398,9 +407,11 @@ export function HomeDashboard(props: HomeDashboardProps) {
   const attentionItems = buildAttentionItems(props)
   const visibleAttentionItems = attentionItems.slice(0, ATTENTION_LIMIT)
   const hiddenAttentionCount = attentionItems.length - visibleAttentionItems.length
+
   const decisionArticles = overview.articles
     .filter((article) => getProposedLinkCount(article) > 0)
     .slice(0, DECISION_LIMIT)
+
   const hasEditorialWork =
     overview.articles.length > 0 ||
     overview.ideasToReview > 0 ||

@@ -31,6 +31,7 @@ export type RulesOneReleaseDigestReader = (sourceRevision: string, path: string)
 
 const REQUIRED_MILESTONES = ["M1-01", "M1-02", "M1-03", "M1-04", "M1-05", "M1-06", "M1-07", "M1-08", "M1-09", "M1-10"]
 const KNOWN_EVIDENCE_OWNERS = ["M0-02", ...REQUIRED_MILESTONES]
+
 const REQUIRED_TRACEABILITY_IDS = [
   "GEN-03",
   "GEN-04",
@@ -52,10 +53,12 @@ const REQUIRED_TRACEABILITY_IDS = [
   "SABRE-06",
   "SABRE-07"
 ]
+
 const REQUIRED_VERIFICATION_IDS = ["focused-rule-tests", "types", "lint", "format"]
 
 const focusedRuleTests =
   "pnpm --filter scoring exec vitest run src/epee-state-machine-audit.test.ts src/epee.test.ts src/epee-contact-kernel.test.ts src/epee-resistance.test.ts src/foil.test.ts src/foil-insulation.test.ts src/sabre.test.ts src/bout-state.test.ts src/timing-table.test.ts src/timing-boundary.test.ts src/scoring-property-harness.test.ts src/reference-machine-comparison-capture.test.ts src/scoring-glossary-and-units.test.ts src/scoring-timestamp-guard.test.ts"
+
 const focusedRuleSources =
   "src/epee-state-machine-audit.ts src/epee.ts src/epee-contact-kernel.ts src/epee-resistance.ts src/foil.ts src/foil-insulation.ts src/sabre.ts src/bout-state.ts src/timing-table.ts src/timing-boundary.ts src/scoring-property-harness.ts src/reference-machine-comparison-capture.ts src/scoring-glossary-and-units.ts"
 
@@ -321,6 +324,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()
+
   return actual.length === expected.length && actual.every((key, index) => key === expected[index])
 }
 
@@ -407,14 +411,17 @@ export function validateRulesOneRelease(value: unknown): RulesOneRelease {
 
   const artifactIds = value.artifacts.map((artifact) => artifact.id)
   const artifactPaths = value.artifacts.map((artifact) => artifact.path)
+
   if (new Set(artifactIds).size !== artifactIds.length || new Set(artifactPaths).size !== artifactPaths.length) {
     throw new RangeError("Invalid rules-1 artifact identities")
   }
+
   for (const milestone of REQUIRED_MILESTONES) {
     if (!value.artifacts.some((artifact) => artifact.milestone === milestone)) {
       throw new RangeError("Incomplete rules-1 milestone evidence")
     }
   }
+
   if (
     (value.review.approvalStatus === "pending-root-final-review" && value.review.reviewer !== null) ||
     (value.review.approvalStatus === "approved-root" && value.review.reviewer !== "root-independent-reviewer")
@@ -435,10 +442,12 @@ export function verifyRulesOneReleaseSourceSnapshot(
   readDigest: RulesOneReleaseDigestReader
 ): RulesOneRelease {
   const release = validateRulesOneRelease(value)
+
   for (const artifact of release.artifacts) {
     if (readDigest(release.sourceRevision, artifact.path) !== artifact.sourceDigest) {
       throw new RangeError(`Stale rules-1 source digest: ${artifact.path}`)
     }
   }
+
   return release
 }

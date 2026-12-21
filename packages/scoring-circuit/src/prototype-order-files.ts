@@ -62,14 +62,26 @@ export function createPrototypeOrderFiles(circuitJson: CircuitJson) {
       element.type === "pcb_component" ? [[element.source_component_id, element] as const] : []
     )
   )
+
   const components = circuitJson.flatMap((element) => {
-    if (element.type !== "source_component" || !element.manufacturer_part_number) return []
+    if (element.type !== "source_component" || !element.manufacturer_part_number) {
+      return []
+    }
+
     const placement = placements.get(element.source_component_id)
-    if (placement === undefined) throw new TypeError(`Missing PCB placement for ${element.name}`)
-    if (placement.do_not_place) return []
+
+    if (placement === undefined) {
+      throw new TypeError(`Missing PCB placement for ${element.name}`)
+    }
+
+    if (placement.do_not_place) {
+      return []
+    }
+
     if (placement.layer !== "top" && placement.layer !== "bottom") {
       throw new TypeError(`Populated component ${element.name} must be on the top or bottom layer`)
     }
+
     return [
       {
         displayValue: element.display_value ?? "",
@@ -84,11 +96,13 @@ export function createPrototypeOrderFiles(circuitJson: CircuitJson) {
     components,
     (component) => `${component.manufacturerPartNumber}\u0000${component.displayValue}`
   )
+
   const bom: PrototypeBomRow[] = [...grouped.values()]
     .map((group) => {
       const manufacturerPartNumber = group[0]?.manufacturerPartNumber ?? ""
       const price = estimatedUnitPriceUsdByMpn[manufacturerPartNumber as keyof typeof estimatedUnitPriceUsdByMpn]
       const [estimatedUnitPriceUsd, priceSourceUrl] = price ?? [0, ""]
+
       return {
         displayValue: group[0]?.displayValue ?? "",
         estimatedExtendedPriceUsd: Number((estimatedUnitPriceUsd * group.length).toFixed(2)),
@@ -105,11 +119,15 @@ export function createPrototypeOrderFiles(circuitJson: CircuitJson) {
         `${right.manufacturerPartNumber}\u0000${right.displayValue}`
       )
     )
+
   const placement: PrototypePlacementRow[] = components
     .map((component) => {
       const layer = component.placement.layer
-      if (layer !== "top" && layer !== "bottom")
+
+      if (layer !== "top" && layer !== "bottom") {
         throw new TypeError(`Invalid placement layer for ${component.reference}`)
+      }
+
       return {
         centerXmm: component.placement.center.x,
         centerYmm: component.placement.center.y,

@@ -119,6 +119,7 @@ describe("golden-vector exporter", () => {
 
   it("rejects an altered timing identity in a checked artifact", () => {
     const current = createGoldenVectorExport()
+
     const altered = {
       ...current,
       timingTableRevision: "timing-2"
@@ -129,6 +130,7 @@ describe("golden-vector exporter", () => {
 
   it("rejects non-JSON values before a malformed artifact can be serialized", () => {
     const current = createGoldenVectorExport()
+
     const malformed = {
       ...current,
       vectors: undefined
@@ -141,11 +143,14 @@ describe("golden-vector exporter", () => {
 
   it("reports a stale artifact after its digest is internally repaired", () => {
     const current = createGoldenVectorExport()
+
     const alteredWithoutDigest = {
       ...current,
       vectors: current.vectors.slice(0, -1)
     }
+
     const { digest: _digest, ...unsigned } = alteredWithoutDigest
+
     const repaired = {
       ...alteredWithoutDigest,
       digest: `sha256:${createHash("sha256")

@@ -26,20 +26,27 @@ export function RewriteButton({ rewriteSelection }: { rewriteSelection: RewriteS
     if (editor === null) {
       return
     }
+
     const { from, to } = editor.state.selection
     const selected = editor.state.doc.textBetween(from, to, " ").trim()
+
     if (selected === "") {
       setError("Select the text you want rewritten")
+
       return
     }
+
     setIsRewriting(true)
     setError(null)
     const result = await rewriteSelection(selected, instruction.trim())
     setIsRewriting(false)
+
     if ("error" in result) {
       setError(result.error)
+
       return
     }
+
     /*
      * The reply lands as a text node rather than parsed markup. Tiptap reads a string as HTML, so inserting one
      * would let a model's output introduce nodes the merchant never asked for.

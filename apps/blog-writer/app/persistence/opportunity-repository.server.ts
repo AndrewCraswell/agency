@@ -150,6 +150,7 @@ export async function saveDerivedLayer(input: {
       ...input.opportunities.map((opportunity, rank) => toRow(opportunity, tenantId, importId, rank + 1, false)),
       ...input.suppressed.map((opportunity) => toRow(opportunity, tenantId, importId, null, true))
     ]
+
     for (let index = 0; index < rows.length; index += BATCH_SIZE) {
       await transaction.insert(keywordOpportunities).values(rows.slice(index, index + BATCH_SIZE))
     }
@@ -193,6 +194,7 @@ function toRow(
  */
 export async function readOpportunityList(shopDomain: string): Promise<OpportunityList> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return { importId: null, measuredAt: null, calibration: null, opportunities: [], suppressed: [] }
   }
@@ -247,6 +249,7 @@ export async function readOpportunityList(shopDomain: string): Promise<Opportuni
   ])
 
   const dismissed = new Set(dismissals.map((row) => row.clusterId))
+
   const listed = rows.map((row) => ({
     // A dismissal is the merchant's own suppression, and it reads the same way from the list: the row leaves the
     // writing queue and stays answerable for why.
@@ -268,6 +271,7 @@ function readCalibration(stored: Record<string, unknown> | null) {
   if (stored === null) {
     return null
   }
+
   return stored as unknown as Calibration
 }
 
@@ -292,21 +296,27 @@ async function readClaims(tenantId: string): Promise<Map<string, Claim>> {
     .orderBy(asc(blogIdeas.createdAt))
 
   const claims = new Map<string, Claim>()
+
   for (const row of rows) {
     if (row.clusterId === null) {
       continue
     }
+
     const found = claims.get(row.clusterId)
+
     if (found !== undefined) {
       claims.set(row.clusterId, { ...found, count: found.count + 1 })
       continue
     }
+
     if (row.articleId === null) {
       claims.set(row.clusterId, { kind: "idea", id: row.ideaId, title: row.title, count: 1 })
       continue
     }
+
     claims.set(row.clusterId, { kind: "article", id: row.articleId, title: row.title, count: 1 })
   }
+
   return claims
 }
 
@@ -339,6 +349,7 @@ function toOpportunityRow(
 ): OpportunityRow {
   const opportunity = row.keyword_opportunities
   const cluster = row.keyword_clusters
+
   return {
     clusterId: opportunity.clusterId,
     detector: opportunity.detector,
@@ -369,6 +380,7 @@ export async function claimCluster(tenantId: string, clusterId: string, ideaIds:
   if (ideaIds.length === 0) {
     return
   }
+
   await database
     .update(blogIdeas)
     .set({ clusterId })
@@ -382,9 +394,11 @@ export async function dismissCluster(
   reason: string
 ) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return
   }
+
   await database
     .insert(keywordClusterDismissals)
     .values({ tenantId, clusterId: cluster.clusterId, headKeyword: cluster.headKeyword, reason })
@@ -397,9 +411,11 @@ export async function dismissCluster(
 /** Undoes a dismissal, which is a decision a merchant is allowed to change. */
 export async function restoreCluster(shopDomain: string, clusterId: string) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return
   }
+
   await database
     .delete(keywordClusterDismissals)
     .where(and(eq(keywordClusterDismissals.tenantId, tenantId), eq(keywordClusterDismissals.clusterId, clusterId)))

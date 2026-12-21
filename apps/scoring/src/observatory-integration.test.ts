@@ -44,8 +44,13 @@ async function availablePort(): Promise<number> {
     server.listen(0, "127.0.0.1", resolveReady)
   })
   const address = server.address()
-  if (address === null || typeof address === "string") throw new Error("Unable to allocate observatory test port")
+
+  if (address === null || typeof address === "string") {
+    throw new Error("Unable to allocate observatory test port")
+  }
+
   await new Promise<void>((resolveClosed, reject) => server.close((error) => (error ? reject(error) : resolveClosed())))
+
   return address.port
 }
 
@@ -53,12 +58,17 @@ async function waitForServer(url: string, acceptUnavailable = false): Promise<Re
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
       const response = await fetch(url)
-      if (response.ok || (acceptUnavailable && response.status === 503)) return response
+
+      if (response.ok || (acceptUnavailable && response.status === 503)) {
+        return response
+      }
     } catch {
       // The child is still starting.
     }
+
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 50))
   }
+
   throw new Error("Observatory server did not become ready")
 }
 
@@ -76,6 +86,7 @@ async function writeSimulatorBuild(directory: string, assetName: string, asset: 
 
 async function startObservatory(simulatorDirectory?: string): Promise<{ origin: string; process: ChildProcess }> {
   const port = await availablePort()
+
   const serverProcess = spawn(
     process.execPath,
     [
@@ -85,13 +96,16 @@ async function startObservatory(simulatorDirectory?: string): Promise<{ origin: 
     ],
     { cwd: applicationDirectory, stdio: "ignore" }
   )
+
   const origin = `http://127.0.0.1:${port}`
+
   try {
     await waitForServer(origin, simulatorDirectory !== undefined)
   } catch (error) {
     serverProcess.kill()
     throw error
   }
+
   return { origin, process: serverProcess }
 }
 
@@ -110,7 +124,11 @@ describe("scenario observatory module integration", () => {
     const pageResponse = await fetch(origin)
     const page = await pageResponse.text()
     const scriptPath = page.match(/<script[^>]+src="([^"]+\.js)"/)?.[1]
-    if (scriptPath === undefined) throw new Error("Simulator page did not include a JavaScript asset")
+
+    if (scriptPath === undefined) {
+      throw new Error("Simulator page did not include a JavaScript asset")
+    }
+
     const scriptResponse = await fetch(`${origin}${scriptPath}`)
 
     expect(pageResponse.status).toBe(200)
@@ -129,6 +147,7 @@ describe("scenario observatory module integration", () => {
     async () => {
       const directory = await mkdtemp(join(tmpdir(), "scoring-simulator-"))
       const server = await startObservatory(directory)
+
       try {
         const missing = await fetch(server.origin)
         expect(missing.status).toBe(503)
@@ -166,6 +185,7 @@ describe("scenario observatory module integration", () => {
     const response = await fetch(`${origin}/api/run`)
     const body = await response.text()
     const repeatedBody = await (await fetch(`${origin}/api/run`)).text()
+
     const report = JSON.parse(body) as {
       cases: {
         evidence?: { reason?: unknown; status?: unknown }
@@ -235,6 +255,7 @@ describe("scenario observatory module integration", () => {
             scenario.scenarioIds.every((scenarioId) => typeof scenarioId === "string")
         )
     ).toBe(true)
+
     const plannedMappings = Object.fromEntries(
       report.cases
         .filter(({ status }) => status === "planned-requirement")
@@ -242,10 +263,13 @@ describe("scenario observatory module integration", () => {
           if (typeof scenario.traceabilityId !== "string" || !Array.isArray(scenario.scenarioIds)) {
             throw new TypeError("Planned requirement mapping is malformed")
           }
+
           expect(new Set(scenario.scenarioIds).size).toBe(scenario.scenarioIds.length)
+
           return [scenario.traceabilityId, scenario.scenarioIds]
         })
     )
+
     expect(plannedMappings).toEqual(expectedPlannedMappings)
   })
 })

@@ -115,9 +115,11 @@ const standaloneMedia = /<(?:img|iframe|table)\b/i
 /** Reports whether sanitized body HTML carries any text or media, so empty editor markup is not saved as content. */
 export function isArticleHtmlEmpty(html: string) {
   const sanitized = sanitizeArticleHtml(html)
+
   if (standaloneMedia.test(sanitized)) {
     return false
   }
+
   return (
     sanitizeHtml(sanitized, { allowedTags: [], allowedAttributes: {} })
       .replace(/&nbsp;/g, " ")
@@ -127,6 +129,7 @@ export function isArticleHtmlEmpty(html: string) {
 
 const blockBoundaries = /<\/(?:p|h[1-6]|li|blockquote|pre|caption|th|td|tr)>|<br\s*\/?>|<hr\s*\/?>/gi
 const escapedEntities = /&(?:amp|lt|gt|quot|#39|nbsp);/g
+
 const entityText: Record<string, string> = {
   "&amp;": "&",
   "&lt;": "<",
@@ -142,6 +145,7 @@ const entityText: Record<string, string> = {
  */
 export function articleHtmlToText(html: string) {
   const separated = sanitizeArticleHtml(html).replace(blockBoundaries, "\n")
+
   return sanitizeHtml(separated, { allowedTags: [], allowedAttributes: {} })
     .replace(escapedEntities, (entity) => entityText[entity] ?? entity)
     .split("\n")

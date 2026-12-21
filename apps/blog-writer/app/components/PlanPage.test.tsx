@@ -14,20 +14,26 @@ describe("PlanPage", () => {
   afterEach(() => {
     vi.useRealTimers()
   })
+
   const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
     new Date(today.getFullYear(), today.getMonth(), 1)
   )
+
   const dayCount = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+
   const cellCount =
     ((new Date(today.getFullYear(), today.getMonth(), 1).getDay() + 6) % 7) +
     dayCount +
     (6 - ((new Date(today.getFullYear(), today.getMonth() + 1, 0).getDay() + 6) % 7))
+
   const scheduledDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-08`
+
   const scheduledDayLabel = new Intl.DateTimeFormat(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric"
   }).format(new Date(today.getFullYear(), today.getMonth(), 8))
+
   const scheduledBrief = "A selected angle."
   const scheduledModalId = "idea-22222222-2222-4222-8222-222222222222"
 
@@ -41,12 +47,14 @@ describe("PlanPage", () => {
     scheduledFor: scheduledDate,
     articleId: null
   }
+
   const backlogIdea = { ...scheduledIdea, scheduledFor: null }
 
   function renderPlan(props: Partial<React.ComponentProps<typeof PlanPage>> = {}) {
     const router = createMemoryRouter([
       { path: "/", element: <PlanPage ideas={[]} actionResult={null} {...props} />, action: () => null }
     ])
+
     return render(<RouterProvider router={router} />)
   }
 
@@ -134,10 +142,12 @@ describe("PlanPage", () => {
     const modal = container.querySelector<HTMLElement>(`s-modal[id="${scheduledModalId}"]`)!
 
     fireEvent.click(container.querySelector('s-button[accessibilitylabel="Edit Selected guide"]')!)
+
     // The Polaris date field is a custom element, so set its value property directly.
     const dateField = Object.assign(modal.querySelector('s-date-field[label="Scheduled date"]')!, {
       value: scheduledDate
     })
+
     fireEvent.change(dateField)
     fireEvent.click(container.querySelector('s-button[accessibilitylabel="Save Selected guide"]')!)
 
@@ -154,6 +164,7 @@ describe("PlanPage", () => {
       title: "Second guide",
       scheduledFor: null
     }
+
     const { container } = renderPlan({ ideas: [scheduledIdea, secondIdea] })
     const modal = container.querySelector<HTMLElement>('s-modal[id="idea-33333333-3333-4333-8333-333333333333"]')!
 
@@ -171,11 +182,13 @@ describe("PlanPage", () => {
 
   it("closes today and the days behind it to planning", () => {
     const closedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`
+
     const closedDayLabel = new Intl.DateTimeFormat(undefined, {
       weekday: "long",
       month: "long",
       day: "numeric"
     }).format(new Date(today.getFullYear(), today.getMonth(), 1))
+
     const { container } = renderPlan({ ideas: [backlogIdea] })
     const modal = container.querySelector<HTMLElement>(`s-modal[id="${scheduledModalId}"]`)!
 
@@ -224,6 +237,7 @@ describe("PlanPage", () => {
 
   it("navigates between months", () => {
     const { container } = renderPlan({ ideas: [scheduledIdea] })
+
     const nextMonthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
       new Date(today.getFullYear(), today.getMonth() + 1, 1)
     )

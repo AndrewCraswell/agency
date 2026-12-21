@@ -12,14 +12,17 @@ const NO_MEASUREMENT: ResistanceMeasurement = {
   resistanceMilliOhms: null,
   resistanceUncertaintyMilliOhms: null
 }
+
 const NORMAL_10_OHM: ResistanceMeasurement = {
   resistanceMilliOhms: 10_000,
   resistanceUncertaintyMilliOhms: 0
 }
+
 const EXCEPTIONAL_100_OHM: ResistanceMeasurement = {
   resistanceMilliOhms: 100_000,
   resistanceUncertaintyMilliOhms: 0
 }
+
 const UNCERTAIN_NORMAL_10_OHM: ResistanceMeasurement = {
   resistanceMilliOhms: 10_000,
   resistanceUncertaintyMilliOhms: 1
@@ -160,6 +163,7 @@ describe("epée resistance scoring", () => {
     "retains an exceptional opposing contact that starts at the current provisional lockout boundary when %s hits first",
     (firstSide) => {
       const opposingSide = oppositeSide(firstSide)
+
       const state = replay([
         atSide(firstSide, 0, closed(NORMAL_10_OHM)),
         atSide(firstSide, 2_000, closed(NORMAL_10_OHM)),
@@ -240,9 +244,11 @@ describe("epée resistance scoring", () => {
 
     expect(decision?.disposition).toBe(disposition)
     expect(decision).toMatchObject({ atUs: 0, side: "left" })
+
     if (decision?.disposition !== "line-fault") {
       expect(decision).toMatchObject({ subject })
     }
+
     expect(state.left.candidateSinceUs).toBeNull()
   })
 
@@ -271,6 +277,7 @@ describe("epée resistance scoring", () => {
       sample(2_000, closed(NORMAL_10_OHM)),
       sample(EPEE_RULES.lockoutTimeUs + 1)
     ])
+
     const afterLock = advanceEpeeResistanceScoring(locked, sample(100_000, grounded(EXCEPTIONAL_100_OHM)))
 
     expect(afterLock.isLocked).toBe(true)
@@ -297,6 +304,7 @@ describe("epée resistance scoring", () => {
 
   it("does not append a restored candidate that began outside the retained provisional lockout window", () => {
     const firstHit = { qualifiedAtUs: 2_000, side: "left", startedAtUs: 0 } as const
+
     const restoredState = {
       ...createEpeeResistanceScoringState(),
       firstHitAtUs: firstHit.startedAtUs,
@@ -305,6 +313,7 @@ describe("epée resistance scoring", () => {
       left: { candidateSinceUs: null, isRegistered: true },
       right: { candidateSinceUs: EPEE_RULES.lockoutTimeUs + 1, isRegistered: false }
     }
+
     const state = advanceEpeeResistanceScoring(
       restoredState,
       sample(EPEE_RULES.lockoutTimeUs + EPEE_RULES.contactTimeUs + 1, OPEN, closed(EXCEPTIONAL_100_OHM))

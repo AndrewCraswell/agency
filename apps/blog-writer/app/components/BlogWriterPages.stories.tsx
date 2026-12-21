@@ -32,6 +32,7 @@ const draft = {
 
 function StoryRouter({ children }: { children: React.ReactNode }) {
   const router = createMemoryRouter([{ path: "/", element: children }])
+
   return <RouterProvider router={router} />
 }
 

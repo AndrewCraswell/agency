@@ -316,6 +316,7 @@ const EXPECTED_COMMAND_IDENTITY_DIGEST = "sha256:a50a8bec2817a085b4ea281e287a1e0
 
 function hasCanonicalCommandKeySequence(keys: readonly string[]): boolean {
   const canonicalKeys = [...GOLDEN_REMOTE_COMMAND_KEYS]
+
   return (
     keys.length === canonicalKeys.length &&
     new Set(keys).size === canonicalKeys.length &&
@@ -327,6 +328,7 @@ function canonicalCommandIdentity(value: typeof GOLDEN_REMOTE_COMMANDS): string 
   return JSON.stringify(
     GOLDEN_REMOTE_COMMAND_KEYS.map((key) => {
       const command = value[key]
+
       return {
         key,
         apparatusId: command.apparatusId,
@@ -343,22 +345,33 @@ function canonicalCommandIdentity(value: typeof GOLDEN_REMOTE_COMMANDS): string 
 function withoutKey(value: object, key: string): Record<string, unknown> {
   const copy = { ...value }
   Reflect.deleteProperty(copy, key)
+
   return copy
 }
 
 function assertDeepFrozen(value: unknown): void {
-  if (typeof value !== "object" || value === null) return
+  if (typeof value !== "object" || value === null) {
+    return
+  }
 
   expect(Object.isFrozen(value)).toBe(true)
+
   for (const key of Reflect.ownKeys(value)) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
     expect(descriptor).toBeDefined()
-    if (descriptor === undefined) continue
+
+    if (descriptor === undefined) {
+      continue
+    }
+
     expect("value" in descriptor).toBe(true)
     expect(descriptor.configurable).toBe(false)
     expect(descriptor.writable).toBe(false)
   }
-  for (const nested of Object.values(value)) assertDeepFrozen(nested)
+
+  for (const nested of Object.values(value)) {
+    assertDeepFrozen(nested)
+  }
 }
 
 describe("RC-02 immutable remote-control golden fixtures", () => {
@@ -390,10 +403,12 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     for (const key of GOLDEN_REMOTE_COMMAND_KEYS) {
       const command = GOLDEN_REMOTE_COMMANDS[key]
       const expected = EXPECTED_COMMAND_DESCRIPTORS[key]
+
       const expectedAuthority =
         expected.authority === "handheld"
           ? EXPECTED_HANDHELD_REFEREE_AUTHORITY
           : EXPECTED_APPLICATION_SUPERVISOR_AUTHORITY
+
       expect(command.command).toBe(key)
       expect(command).toEqual({
         apparatusId: "apparatus-rc02-01",
@@ -419,6 +434,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     const reordered = [canonicalKeys[1], canonicalKeys[0], ...canonicalKeys.slice(2)]
 
     expect(hasCanonicalCommandKeySequence(canonicalKeys)).toBe(true)
+
     for (const invalid of [missing, extra, duplicate, reordered]) {
       expect(hasCanonicalCommandKeySequence(invalid)).toBe(false)
     }
@@ -446,7 +462,10 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       expect(command.authority.controllerId).toMatch(/^[a-z0-9-]{1,64}$/u)
       expect(Number.isSafeInteger(command.counter)).toBe(true)
       expect(command.counter).toBeGreaterThanOrEqual(0)
-      if (command.remoteId !== null) expect(command.remoteId).toMatch(/^[a-z0-9-]{1,64}$/u)
+
+      if (command.remoteId !== null) {
+        expect(command.remoteId).toMatch(/^[a-z0-9-]{1,64}$/u)
+      }
     }
   })
 
@@ -463,6 +482,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       expect(isBoutWorkflowSnapshot(snapshot)).toBe(true)
       expect(parseBoutWorkflowSnapshot(jsonRoundTrip(snapshot))).toEqual(snapshot)
     }
+
     expect(GOLDEN_LOADED_SNAPSHOT.sides.left.score).toBe(7)
     expect(GOLDEN_LOADED_SNAPSHOT.sides.right.score).toBe(9)
     expect(GOLDEN_LOADED_SNAPSHOT.clock.status).toBe("stopped")
@@ -476,6 +496,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       "bout.reset.result",
       "controller.authority.transfer"
     ])
+
     for (const event of GOLDEN_APPLIED_EVENTS) {
       expect(isBoutStateEvent(event)).toBe(true)
       expect(parseBoutStateEvent(jsonRoundTrip(event))).toEqual(event)
@@ -484,6 +505,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     }
 
     expect(GOLDEN_REJECTED_EVENTS).toHaveLength(1)
+
     for (const event of GOLDEN_REJECTED_EVENTS) {
       expect(isBoutStateEvent(event)).toBe(true)
       expect(parseBoutStateEvent(jsonRoundTrip(event))).toEqual(event)
@@ -497,6 +519,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       expect(isBoutWorkflowSnapshot(value)).toBe(false)
       expect(() => parseBoutWorkflowSnapshot(value)).toThrow(TypeError)
     }
+
     for (const value of GOLDEN_INVALID_STATE_VALUES) {
       expect(isBoutWorkflowSnapshot(value)).toBe(false)
       expect(() => parseBoutWorkflowSnapshot(value)).toThrow(TypeError)
@@ -521,6 +544,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       enumerable: true,
       get() {
         commandGetterReads += 1
+
         return command.command
       }
     })
@@ -536,18 +560,22 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       mismatchedPayload,
       inherited,
       accessor
-    ])
+    ]) {
       expect(() => parseRemoteCommand(value)).toThrow(TypeError)
+    }
+
     expect(commandGetterReads).toBe(0)
   })
 
   it("rejects nested snapshot drift without invoking accessor values", () => {
     const loadCommand = GOLDEN_REMOTE_COMMANDS["bout.snapshot.load"]
     const missingSnapshotField = withoutKey(GOLDEN_SNAPSHOT, "competitionFormatAuthority")
+
     const snapshotAlias = {
       ...withoutKey(GOLDEN_SNAPSHOT, "timingConfigurationRevision"),
       timing_configuration_revision: GOLDEN_SNAPSHOT.timingConfigurationRevision
     }
+
     const missingPayloadSnapshot = { ...loadCommand, payload: {} }
     const extraPayloadField = { ...loadCommand, payload: { snapshot: GOLDEN_LOADED_SNAPSHOT, extra: true } }
     let snapshotGetterReads = 0
@@ -556,6 +584,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       enumerable: true,
       get() {
         snapshotGetterReads += 1
+
         return GOLDEN_SNAPSHOT.eventRevision
       }
     })
@@ -571,6 +600,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     ]) {
       expect(() => parseBoutWorkflowSnapshot(value)).toThrow(TypeError)
     }
+
     expect(() => parseRemoteCommand({ ...loadCommand, payload: { snapshot: missingSnapshotField } })).toThrow(TypeError)
     expect(() => parseRemoteCommand({ ...loadCommand, payload: { snapshot: snapshotAlias } })).toThrow(TypeError)
     expect(() => parseRemoteCommand({ ...loadCommand, payload: { snapshot: accessorSnapshot } })).toThrow(TypeError)
@@ -585,6 +615,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     const eventMissingCause = withoutKey(accepted, "cause")
     const eventAlias = { ...withoutKey(accepted, "eventRevision"), event_revision: accepted.eventRevision }
     const wrongCause = { ...accepted, cause: "score.decrement" }
+
     const wrongSourceIdentity = {
       ...accepted,
       resultingBoutState: {
@@ -595,13 +626,22 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
         }
       }
     }
+
     const rejectedWithState = {
       ...GOLDEN_REJECTED_EVENTS[0],
       resultingBoutState: GOLDEN_SNAPSHOT
     }
 
-    for (const value of [eventExtra, eventMissingCause, eventAlias, wrongCause, wrongSourceIdentity, rejectedWithState])
+    for (const value of [
+      eventExtra,
+      eventMissingCause,
+      eventAlias,
+      wrongCause,
+      wrongSourceIdentity,
+      rejectedWithState
+    ]) {
       expect(() => parseBoutStateEvent(value)).toThrow(TypeError)
+    }
   })
 
   it("keeps authority transfer ownership and snapshot-load permissions explicit", () => {
@@ -618,16 +658,19 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
   it("does not accept handheld authority for application-only commands", () => {
     const snapshotLoad = GOLDEN_REMOTE_COMMANDS["bout.snapshot.load"]
     const transfer = GOLDEN_REMOTE_COMMANDS["controller.authority.transfer"]
+
     const handheldSnapshotLoad = {
       ...snapshotLoad,
       authority: GOLDEN_HANDHELD_REFEREE_AUTHORITY,
       remoteId: "ir-remote-01"
     }
+
     const handheldTransfer = {
       ...transfer,
       authority: GOLDEN_HANDHELD_REFEREE_AUTHORITY,
       remoteId: "ir-remote-01"
     }
+
     expect(() => parseRemoteCommand(handheldSnapshotLoad)).toThrow(TypeError)
     expect(() => parseRemoteCommand(handheldTransfer)).toThrow(TypeError)
   })

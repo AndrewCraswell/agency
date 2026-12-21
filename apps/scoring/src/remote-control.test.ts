@@ -18,13 +18,16 @@ const referee = {
   kind: "paired-handheld",
   permission: "referee"
 } as const
+
 const supervisor = { ...referee, permission: "supervisor" } as const
+
 const appSupervisor = {
   authorityRevision: 2,
   controllerId: "app-operator",
   kind: "local-application",
   permission: "supervisor"
 } as const
+
 const score = {
   apparatusId: "apparatus-1",
   authority: referee,
@@ -36,6 +39,7 @@ const score = {
   remoteId: "remote-1",
   schemaVersion: REMOTE_CONTROL_SCHEMA_VERSION
 } satisfies RemoteCommand
+
 const snapshot = {
   apparatusId: "apparatus-1",
   authority: referee,
@@ -106,13 +110,17 @@ const _invalidHandheldSnapshot = {
   command: "bout.snapshot.load",
   payload: { snapshot }
 } as const
+
 const _invalidRefereePriority = {
   ...score,
   command: "priority.assign.supervisor",
   payload: { side: "left" }
 } as const
+
 const _invalidHandheldScoreClear = { ...score, authority: supervisor, command: "score.clear.supervisor" } as const
+
 type IsNotRemoteCommand<Value> = Value extends RemoteCommand ? false : true
+
 const _handheldSnapshotIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidHandheldSnapshot> = true
 const _refereePriorityIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidRefereePriority> = true
 const _handheldScoreClearIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidHandheldScoreClear> = true
@@ -127,6 +135,7 @@ function commandFor(command: RemoteCommandKey): RemoteCommand {
           command === "score.clear.supervisor"
         ? appSupervisor
         : referee
+
   const base = {
     apparatusId: "apparatus-1",
     authority,
@@ -138,12 +147,23 @@ function commandFor(command: RemoteCommandKey): RemoteCommand {
     remoteId: authority.kind === "paired-handheld" ? "remote-1" : null,
     schemaVersion: REMOTE_CONTROL_SCHEMA_VERSION
   }
-  if (command === "clock.configure")
+
+  if (command === "clock.configure") {
     return parseRemoteCommand({ ...base, payload: { minutes: 3, seconds: 0 }, pressKind: "modified" })
-  if (command === "bout.snapshot.load") return parseRemoteCommand({ ...base, payload: { snapshot } })
-  if (command === "controller.authority.transfer")
+  }
+
+  if (command === "bout.snapshot.load") {
+    return parseRemoteCommand({ ...base, payload: { snapshot } })
+  }
+
+  if (command === "controller.authority.transfer") {
     return parseRemoteCommand({ ...base, payload: { nextAuthority: supervisor } })
-  if (command === "priority.assign.supervisor") return parseRemoteCommand({ ...base, payload: { side: "left" } })
+  }
+
+  if (command === "priority.assign.supervisor") {
+    return parseRemoteCommand({ ...base, payload: { side: "left" } })
+  }
+
   if (
     [
       "passivityPenalty.award.left",
@@ -155,11 +175,18 @@ function commandFor(command: RemoteCommandKey): RemoteCommand {
       "scoring.autoRearm.advance",
       "bout.new"
     ].includes(command)
-  )
+  ) {
     return parseRemoteCommand({ ...base, pressKind: "modified" })
-  if (command === "overtime.toggle" || command === "device.sleep.request")
+  }
+
+  if (command === "overtime.toggle" || command === "device.sleep.request") {
     return parseRemoteCommand({ ...base, pressKind: "held" })
-  if (command === "clock.loadOneMinute") return parseRemoteCommand({ ...base, pressKind: "double" })
+  }
+
+  if (command === "clock.loadOneMinute") {
+    return parseRemoteCommand({ ...base, pressKind: "double" })
+  }
+
   return parseRemoteCommand(base)
 }
 
@@ -170,8 +197,10 @@ describe("RC-02 remote command schema", () => {
     expect(_handheldSnapshotIsNotRemoteCommand).toBe(true)
     expect(_refereePriorityIsNotRemoteCommand).toBe(true)
     expect(_handheldScoreClearIsNotRemoteCommand).toBe(true)
-    for (const command of REMOTE_COMMAND_KEYS)
+
+    for (const command of REMOTE_COMMAND_KEYS) {
       expect(parseRemoteCommand(JSON.parse(JSON.stringify(commandFor(command))))).toEqual(commandFor(command))
+    }
   })
   it("fails closed for mismatched discriminants and exact keys", () => {
     let getterReads = 0
@@ -180,15 +209,18 @@ describe("RC-02 remote command schema", () => {
       enumerable: true,
       get() {
         getterReads += 1
+
         return "score.increment.left"
       }
     })
     const nonEnumerable = { ...score }
     Object.defineProperty(nonEnumerable, "extra", { enumerable: false, value: true })
     const inherited = Object.create(score)
+
     class SubclassedCommand {
       apparatusId = score.apparatusId
     }
+
     for (const value of [
       { ...score, command: "clock.configure" },
       { ...score, command: "clock.configure", payload: { minutes: 3, seconds: 0 } },
@@ -199,15 +231,19 @@ describe("RC-02 remote command schema", () => {
       nonEnumerable,
       inherited,
       new SubclassedCommand()
-    ])
+    ]) {
       expect(() => parseRemoteCommand(value)).toThrow(TypeError)
+    }
+
     expect(getterReads).toBe(0)
   })
   it("blocks handheld snapshot loads/transfers and referee destructive or priority commands", () => {
-    for (const command of ["bout.snapshot.load", "controller.authority.transfer", "score.clear.supervisor"] as const)
+    for (const command of ["bout.snapshot.load", "controller.authority.transfer", "score.clear.supervisor"] as const) {
       expect(() => parseRemoteCommand({ ...commandFor(command), authority: supervisor, remoteId: "remote-1" })).toThrow(
         TypeError
       )
+    }
+
     for (const command of [
       "bout.new",
       "bout.snapshot.load",
@@ -235,8 +271,10 @@ describe("RC-02 bout state event schema", () => {
     sourceCommand: score,
     stm32RecordId: null
   } as const
+
   it("requires exact command-to-cause mapping and complete snapshot provenance", () => {
     expect(parseBoutStateEvent(accepted)).toEqual(accepted)
+
     for (const value of [
       { ...accepted, cause: "score.decrement" },
       { ...accepted, resultingBoutState: { ...snapshot, sourceCommandDisposition: "rejected" } },
@@ -247,11 +285,13 @@ describe("RC-02 bout state event schema", () => {
           sourceCommandIdentity: { ...snapshot.sourceCommandIdentity, commandId: "other" }
         }
       }
-    ])
+    ]) {
       expect(() => parseBoutStateEvent(value)).toThrow(TypeError)
+    }
   })
   it("requires matching non-null scoring-core correlation for apparatus-owned results", () => {
     const rearm = commandFor("scoring.rearm")
+
     const rearmSnapshot = {
       ...snapshot,
       sourceCommandIdentity: {
@@ -262,6 +302,7 @@ describe("RC-02 bout state event schema", () => {
         remoteId: rearm.remoteId
       }
     }
+
     for (const value of [
       { ...accepted, cause: "scoring.rearm.result", sourceCommand: rearm, resultingBoutState: rearmSnapshot },
       {
@@ -271,11 +312,13 @@ describe("RC-02 bout state event schema", () => {
         resultingBoutState: { ...rearmSnapshot, stm32RecordId: "record-1" },
         stm32RecordId: "record-2"
       }
-    ])
+    ]) {
       expect(() => parseBoutStateEvent(value)).toThrow(TypeError)
+    }
   })
   it("requires new-bout completion to be the correlated scoring-core reset result", () => {
     const newBout = commandFor("bout.new")
+
     const resultingBoutState = {
       ...snapshot,
       sourceCommandIdentity: {
@@ -287,6 +330,7 @@ describe("RC-02 bout state event schema", () => {
       },
       stm32RecordId: "stm32-reset-1"
     }
+
     expect(
       parseBoutStateEvent({
         ...accepted,
@@ -304,10 +348,11 @@ describe("RC-02 bout state event schema", () => {
     for (const invalidSnapshot of [
       { ...snapshot, sourceCommandIdentity: { ...snapshot.sourceCommandIdentity, apparatusId: "other-apparatus" } },
       { ...snapshot, sourceCommandDisposition: "rejected", stm32RecordId: "stm32-record-1" }
-    ])
+    ]) {
       expect(() =>
         parseRemoteCommand({ ...commandFor("bout.snapshot.load"), payload: { snapshot: invalidSnapshot } })
       ).toThrow(TypeError)
+    }
 
     const pairs = [
       ["score.increment.left", "score.increment"],
@@ -337,15 +382,19 @@ describe("RC-02 bout state event schema", () => {
       ["bout.new", "bout.reset.result"],
       ["priority.assign.supervisor", "priority.assign"]
     ] as const
+
     expect(new Set(pairs.map(([, cause]) => cause))).toEqual(
       new Set(BOUT_STATE_EVENT_CAUSES.filter((cause) => cause !== "command.rejected"))
     )
+
     for (const [command, cause] of pairs) {
       const sourceCommand = commandFor(command)
+
       const stm32RecordId =
         cause === "weapon.request.result" || cause === "scoring.rearm.result" || cause === "bout.reset.result"
           ? `stm32-${cause}`
           : null
+
       const resultingBoutState = {
         ...snapshot,
         eventRevision: 10,
@@ -358,6 +407,7 @@ describe("RC-02 bout state event schema", () => {
         },
         stm32RecordId
       }
+
       expect(
         parseBoutStateEvent({
           ...accepted,
@@ -370,7 +420,8 @@ describe("RC-02 bout state event schema", () => {
         })
       ).toMatchObject({ cause })
     }
-    for (const rejectionReason of REMOTE_COMMAND_REJECTION_REASONS)
+
+    for (const rejectionReason of REMOTE_COMMAND_REJECTION_REASONS) {
       expect(
         parseBoutStateEvent({
           cause: "command.rejected",
@@ -384,6 +435,7 @@ describe("RC-02 bout state event schema", () => {
           stm32RecordId: null
         })
       ).toMatchObject({ rejectionReason })
+    }
   })
 })
 
@@ -398,7 +450,9 @@ describe("RC-02 complete clock snapshot schema", () => {
         status: "running"
       }
     } as const
+
     expect(parseBoutWorkflowSnapshot(activeBreak)).toEqual(activeBreak)
+
     const activeOvertime = {
       ...activeBreak,
       clock: { ...activeBreak.clock, mode: "overtime" },
@@ -410,6 +464,7 @@ describe("RC-02 complete clock snapshot schema", () => {
         sampleId: "priority-sample-active"
       }
     } as const
+
     expect(parseBoutWorkflowSnapshot(activeOvertime)).toEqual(activeOvertime)
     expect(() =>
       parseBoutWorkflowSnapshot({
@@ -460,6 +515,7 @@ describe("RC-02 complete clock snapshot schema", () => {
         sampleId: "priority-sample-01"
       }
     } as const
+
     expect(parseBoutWorkflowSnapshot(correlated)).toEqual(correlated)
     expect(
       parseBoutWorkflowSnapshot({
@@ -485,6 +541,7 @@ describe("RC-02 complete clock snapshot schema", () => {
 it("rejects non-record payloads, unknown press kinds and running passivity in incompatible modes", () => {
   expect(() => parseRemoteCommand({ ...score, payload: null })).toThrow(TypeError)
   expect(() => parseRemoteCommand({ ...score, pressKind: "unknown" })).toThrow(TypeError)
+
   for (const clock of [{ ...snapshot.clock, mode: "break" }, snapshot.clock]) {
     expect(() =>
       parseBoutWorkflowSnapshot({

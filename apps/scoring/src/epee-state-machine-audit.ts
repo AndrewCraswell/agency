@@ -33,7 +33,10 @@ export type M101EpeeStateMachineAudit = {
 
 function deepFreeze<const Value>(value: Value): Value {
   if (value !== null && typeof value === "object") {
-    for (const nestedValue of Object.values(value)) deepFreeze(nestedValue)
+    for (const nestedValue of Object.values(value)) {
+      deepFreeze(nestedValue)
+    }
+
     Object.freeze(value)
   }
 
@@ -174,6 +177,7 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
   }
 
   const branchIds = value.branches.map((branch) => (isRecord(branch) ? branch.id : undefined))
+
   if (new Set(branchIds).size !== branchIds.length || branchIds.some((id) => typeof id !== "string")) {
     throw new RangeError("M1-01 epee audit has missing or duplicate branch identifiers")
   }
@@ -181,9 +185,11 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
   if (JSON.stringify(value.branches) !== JSON.stringify(M101_EPEE_AUDIT_BRANCHES)) {
     throw new RangeError("M1-01 epee audit branch evidence drifted")
   }
+
   if (JSON.stringify(value.sourceContracts) !== JSON.stringify(M101_EPEE_SOURCE_CONTRACTS)) {
     throw new RangeError("M1-01 epee audit source-contract evidence drifted")
   }
+
   if (value.version !== M101_EPEE_STATE_MACHINE_AUDIT.version) {
     throw new RangeError("M1-01 epee audit has an unknown version")
   }
@@ -194,5 +200,6 @@ export function validateM101EpeeStateMachineAudit(value: unknown): true {
 /** Loads only the immutable M1-01 evidence inventory, never a scorer. */
 export function loadM101EpeeStateMachineAudit(): typeof M101_EPEE_STATE_MACHINE_AUDIT {
   validateM101EpeeStateMachineAudit(M101_EPEE_STATE_MACHINE_AUDIT)
+
   return M101_EPEE_STATE_MACHINE_AUDIT
 }

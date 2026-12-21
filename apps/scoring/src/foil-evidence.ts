@@ -62,20 +62,25 @@ export function classifyFoilExteriorResistance(
   measurement: FoilInsulationResistanceMeasurement
 ): FoilExteriorResistanceDecision {
   const rangeMilliOhms = validatedRange(measurement)
-  if (rangeMilliOhms === null)
-    return { disposition: "unavailable", permittedIndications: NO_INDICATIONS, rangeMilliOhms }
 
-  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorValidMaximum)
+  if (rangeMilliOhms === null) {
+    return { disposition: "unavailable", permittedIndications: NO_INDICATIONS, rangeMilliOhms }
+  }
+
+  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorValidMaximum) {
     return { disposition: "required-indication", permittedIndications: VALID_ONLY, rangeMilliOhms }
+  }
 
   if (
     rangeMilliOhms.min > FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorValidMaximum &&
     rangeMilliOhms.max < FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorClassificationMaximumExclusive
-  )
+  ) {
     return { disposition: "permitted-indications", permittedIndications: ALL_INDICATIONS, rangeMilliOhms }
+  }
 
-  if (rangeMilliOhms.min >= FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorClassificationMaximumExclusive)
+  if (rangeMilliOhms.min >= FOIL_STANDARD_RESISTANCE_MILLIOHMS.exteriorClassificationMaximumExclusive) {
     return { disposition: "outside-published-range", permittedIndications: NO_INDICATIONS, rangeMilliOhms }
+  }
 
   return { disposition: "indeterminate", permittedIndications: NO_INDICATIONS, rangeMilliOhms }
 }
@@ -85,11 +90,19 @@ export function classifyFoilClosedCircuitResistance(
   measurement: FoilInsulationResistanceMeasurement
 ): FoilClosedCircuitDecision {
   const rangeMilliOhms = validatedRange(measurement)
-  if (rangeMilliOhms === null) return { disposition: "unavailable", rangeMilliOhms }
-  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.closedCircuitMaximum)
+
+  if (rangeMilliOhms === null) {
+    return { disposition: "unavailable", rangeMilliOhms }
+  }
+
+  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.closedCircuitMaximum) {
     return { disposition: "must-not-produce-non-valid", rangeMilliOhms }
-  if (rangeMilliOhms.min > FOIL_STANDARD_RESISTANCE_MILLIOHMS.closedCircuitMaximum)
+  }
+
+  if (rangeMilliOhms.min > FOIL_STANDARD_RESISTANCE_MILLIOHMS.closedCircuitMaximum) {
     return { disposition: "outside-published-range", rangeMilliOhms }
+  }
+
   return { disposition: "indeterminate", rangeMilliOhms }
 }
 
@@ -98,11 +111,19 @@ export function classifyFoilEarthContactResistance(
   measurement: FoilInsulationResistanceMeasurement
 ): FoilEarthContactDecision {
   const rangeMilliOhms = validatedRange(measurement)
-  if (rangeMilliOhms === null) return { disposition: "unavailable", rangeMilliOhms }
-  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.earthPathMaximum)
+
+  if (rangeMilliOhms === null) {
+    return { disposition: "unavailable", rangeMilliOhms }
+  }
+
+  if (rangeMilliOhms.max <= FOIL_STANDARD_RESISTANCE_MILLIOHMS.earthPathMaximum) {
     return { disposition: "must-not-signal", rangeMilliOhms }
-  if (rangeMilliOhms.min > FOIL_STANDARD_RESISTANCE_MILLIOHMS.earthPathMaximum)
+  }
+
+  if (rangeMilliOhms.min > FOIL_STANDARD_RESISTANCE_MILLIOHMS.earthPathMaximum) {
     return { disposition: "outside-published-range", rangeMilliOhms }
+  }
+
   return { disposition: "indeterminate", rangeMilliOhms }
 }
 
@@ -114,9 +135,13 @@ export function classifyFoilLogicalContext(
   mode: FoilApparatusMode,
   context: FoilLogicalContactContext
 ): FoilLogicalContextDecision {
-  if (context === "guard-or-piste" || context === "conductive-jacket-without-tip-break")
+  if (context === "guard-or-piste" || context === "conductive-jacket-without-tip-break") {
     return { disposition: "must-not-signal" }
-  if (context === "own-weapon-to-jacket-insulation-short")
+  }
+
+  if (context === "own-weapon-to-jacket-insulation-short") {
     return { disposition: mode === "anti-blocking" ? "does-not-block-contact-scorer" : "not-specified" }
+  }
+
   return { disposition: mode === "standard" ? "normal-contact-rules-apply" : "not-specified" }
 }

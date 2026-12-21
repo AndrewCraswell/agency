@@ -60,6 +60,7 @@ describe("Developer display", () => {
       rightYellowDiagnostic: "off",
       weapon: "sabre"
     }
+
     const { container } = render(<DeveloperDisplay projection={inactive} />)
 
     expect(screen.getByRole("img", { name: /authoritative result unavailable/i })).toBeTruthy()

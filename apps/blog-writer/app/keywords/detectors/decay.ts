@@ -24,12 +24,15 @@ export const decay: Detector = {
   detect: (clusters, { calibration }) =>
     clusters.flatMap((cluster) => {
       const decline = cluster.largestOurDecline
+
       if (decline === null || decline.to - decline.from < MEANINGFUL_FALL) {
         return []
       }
+
       if (decline.demand < calibration.demandFloor) {
         return []
       }
+
       return [
         candidate(
           "decay",

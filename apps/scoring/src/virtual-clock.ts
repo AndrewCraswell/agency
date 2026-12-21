@@ -76,6 +76,7 @@ function findNextDueCallback(queue: readonly ScheduledCallback[], throughUs?: nu
 
   for (let index = 0; index < queue.length; index += 1) {
     const event = queue[index]
+
     if (throughUs !== undefined && event.atUs > throughUs) {
       continue
     }
@@ -118,6 +119,7 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
     }
 
     const handle = nextHandle
+
     /* v8 ignore start -- requires Number.MAX_SAFE_INTEGER successful schedules; exhaustion is kept fail-closed. */
     if (handle === MAX_SAFE_MICROSECONDS) {
       scheduleSequenceExhausted = true
@@ -125,7 +127,9 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
       /* v8 ignore stop */
       nextHandle += 1
     }
+
     queue.push({ atUs, callback, handle, order: handle })
+
     return handle
   }
 
@@ -143,11 +147,13 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
     assertNonNegativeSafeInteger(handle, "Virtual timer handles")
 
     const index = queue.findIndex((event) => event.handle === handle)
+
     if (index < 0) {
       return false
     }
 
     queue.splice(index, 1)
+
     return true
   }
 
@@ -169,6 +175,7 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
 
   function drain(operation: () => number): number {
     drainDepth += 1
+
     try {
       return operation()
     } finally {
@@ -186,10 +193,13 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
 
     return drain(() => {
       let steps = 0
+
       while (true) {
         const next = findNextDueCallback(queue, atUs)
+
         if (next === null) {
           currentAtUs = atUs
+
           return steps
         }
 
@@ -204,8 +214,10 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
 
     return drain(() => {
       let steps = 0
+
       while (true) {
         const next = findNextDueCallback(queue)
+
         if (next === null) {
           return steps
         }

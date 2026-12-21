@@ -13,6 +13,7 @@ const OPEN: EpeeContact = { isGrounded: false, isTipClosed: false }
 const HIT: EpeeContact = { isGrounded: false, isTipClosed: true }
 const GROUNDED: EpeeContact = { isGrounded: true, isTipClosed: true }
 const LOCKOUT_SIDES: readonly Side[] = ["left", "right"]
+
 const LOCKOUT_BOUNDARY_CASES: readonly LockoutBoundaryCase[] = [
   { opposingStartedAtUs: 39_999, registersDoubleHit: true },
   { opposingStartedAtUs: 40_000, registersDoubleHit: true },
@@ -20,6 +21,7 @@ const LOCKOUT_BOUNDARY_CASES: readonly LockoutBoundaryCase[] = [
   { opposingStartedAtUs: 50_000, registersDoubleHit: false },
   { opposingStartedAtUs: 50_001, registersDoubleHit: false }
 ]
+
 const LOCKOUT_SIDE_CASES: readonly LockoutSideCase[] = LOCKOUT_SIDES.flatMap((firstSide) =>
   LOCKOUT_BOUNDARY_CASES.map((boundary) => ({
     ...boundary,
@@ -148,6 +150,7 @@ describe("epée scoring", () => {
 
   it("rejects an out-of-window candidate from a restored state snapshot", () => {
     const firstHit = { qualifiedAtUs: 2_000, side: "left", startedAtUs: 0 } as const
+
     const restoredState: EpeeScoringState = {
       ...createEpeeScoringState(),
       firstHitAtUs: firstHit.startedAtUs,
@@ -156,6 +159,7 @@ describe("epée scoring", () => {
       left: { candidateSinceUs: null, isRegistered: true },
       right: { candidateSinceUs: EPEE_RULES.lockoutTimeUs + 1, isRegistered: false }
     }
+
     const state = advanceEpeeScoring(
       restoredState,
       sample(EPEE_RULES.lockoutTimeUs + EPEE_RULES.contactTimeUs + 1, OPEN, HIT)
@@ -167,6 +171,7 @@ describe("epée scoring", () => {
 
   it("waits for an in-window candidate to qualify after the lockout deadline", () => {
     const candidateAtUs = EPEE_RULES.lockoutTimeUs - 1
+
     const beforeQualification = replay([
       sample(0, HIT),
       sample(2_000, HIT),

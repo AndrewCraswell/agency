@@ -41,30 +41,39 @@ function getActionMessage(actionResult: ActionResult) {
   if (actionResult === null) {
     return null
   }
+
   if (actionResult.error === "invalidCompetitorDomain") {
     return "Enter a valid competitor domain, such as example.com."
   }
+
   if (actionResult.error === "invalidBlogAddress") {
     return "Enter a valid blog address, such as example.com/blog."
   }
+
   if (actionResult.error === "blogUnreachable") {
     return "We couldn't open that address. Check the link and try again."
   }
+
   if (actionResult.error === "blogHasNoArticles") {
     return "We couldn't find any articles there. Paste the link to the page that lists the blog's posts, not a single post."
   }
+
   if (actionResult.error === "ownBlogAddress") {
     return "That blog belongs to your store. Follow blogs you don't own."
   }
+
   if (actionResult.error === "invalidBrandBrief") {
     return "Shorten the brand brief to 2,000 characters or fewer."
   }
+
   if (actionResult.error === "keywordMarketUnresolved") {
     return "Sync store content first so we can tell which country and language to measure search in."
   }
+
   if (actionResult.error === "unsupportedKeywordMarket") {
     return "Choose a market from the list. Those are the ones search can be measured in."
   }
+
   if (!actionResult.ok) {
     return actionResult.intent === "sync"
       ? "That sync didn't finish. Try again."
@@ -75,6 +84,7 @@ function getActionMessage(actionResult: ActionResult) {
     if (actionResult.keywordImportOutcome !== "current") {
       return "Keyword data collected."
     }
+
     // A forced request inside the floor is answered with the collection already on file, which is the data the
     // merchant asked for. Naming the throttle would describe a mechanism they cannot act on.
     return actionResult.keywordImportForced === true
@@ -91,6 +101,7 @@ function getActionMessage(actionResult: ActionResult) {
     unsubscribeFromBlog: "Blog unsubscribed.",
     setKeywordMarket: "Search market saved."
   }
+
   return messages[actionResult.intent] ?? "Action completed."
 }
 
@@ -104,6 +115,7 @@ function getActionTone(actionResult: NonNullable<ActionResult>) {
   if (!actionResult.ok) {
     return "critical" as const
   }
+
   if (
     actionResult.intent === "importKeywords" &&
     actionResult.keywordImportOutcome === "current" &&
@@ -111,6 +123,7 @@ function getActionTone(actionResult: NonNullable<ActionResult>) {
   ) {
     return "info" as const
   }
+
   return "success" as const
 }
 
@@ -126,18 +139,23 @@ function getSyncBadge(syncStatus: SettingsPageProps["syncStatus"], contentDrift:
   if (isBusy || syncStatus === "syncing") {
     return { tone: "info" as const, label: "Syncing" }
   }
+
   if (syncStatus === "failed") {
     return { tone: "critical" as const, label: "Sync failed" }
   }
+
   if (syncStatus !== "ready") {
     return { tone: "neutral" as const, label: "Not synced" }
   }
+
   if (contentDrift === "changed") {
     return { tone: "warning" as const, label: "Needs updating" }
   }
+
   if (contentDrift === "unknown") {
     return { tone: "neutral" as const, label: "Synced" }
   }
+
   return { tone: "success" as const, label: "Up to date" }
 }
 
@@ -149,6 +167,7 @@ function formatLastSync(value: string | null) {
   if (value === null) {
     return "Never synced"
   }
+
   return `Last synced ${formatTimestamp(value)}`
 }
 
@@ -163,12 +182,15 @@ function formatReadiness(activeResourceCount: number, embeddedResourceCount: num
   if (activeResourceCount === 0) {
     return null
   }
+
   if (embeddedResourceCount === 0) {
     return "Preparing your content for search. Store-specific ideas and links wait until this finishes."
   }
+
   if (embeddedResourceCount < activeResourceCount) {
     return `${countFormat.format(embeddedResourceCount)} of ${countFormat.format(activeResourceCount)} items are ready to use. We're still preparing the rest.`
   }
+
   return "All of your content is ready to use."
 }
 
@@ -176,6 +198,7 @@ function formatMarket(market: KeywordImportOverview["market"]) {
   if (market === null) {
     return "Not resolved yet"
   }
+
   return `${market.locationName}, ${languageNames.of(market.languageCode) ?? market.languageCode}`
 }
 
@@ -185,12 +208,15 @@ function describeDomainResult(domain: KeywordImportDomainResult) {
   if (domain.status === "failed") {
     return domain.errorCode === null ? "Not collected" : `Not collected (${domain.errorCode})`
   }
+
   if (domain.rowCount === 0) {
     return "No keywords found"
   }
+
   if (domain.availableRowCount !== null && domain.availableRowCount > domain.rowCount) {
     return `${countFormat.format(domain.rowCount)} of ${countFormat.format(domain.availableRowCount)} keywords`
   }
+
   return `${countFormat.format(domain.rowCount)} keywords`
 }
 
@@ -262,9 +288,11 @@ function ActionBanner({
   if (actionResult === null || message === null || !intents.includes(actionResult.intent)) {
     return null
   }
+
   if (runningIntent !== null && intents.includes(runningIntent)) {
     return null
   }
+
   return <s-banner tone={getActionTone(actionResult)}>{message}</s-banner>
 }
 
@@ -294,6 +322,7 @@ function MarketPicker({
 
   const countries = [...new Map(markets.map((entry) => [entry.countryCode, entry.locationName])).entries()]
   const languages = markets.filter((entry) => entry.countryCode === countryCode)
+
   // A country is not always read in the language that was on file, so a change of country falls back to the first
   // language measured there instead of holding a pair the provider would reject.
   const selectedLanguage =
@@ -402,6 +431,7 @@ export function SettingsPage({
     actionResult.keywordImportForced !== true
 
   const keywordRows: Row[] = []
+
   if (lastImport !== null) {
     for (const domain of lastImport.domains) {
       keywordRows.push({
@@ -620,6 +650,7 @@ export function SettingsPage({
             <RowList
               rows={subscribedBlogs.map((blog) => {
                 const blogName = blog.title ?? blog.hostname
+
                 return {
                   key: blog.hostname,
                   content: (

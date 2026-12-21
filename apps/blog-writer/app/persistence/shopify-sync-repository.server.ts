@@ -80,6 +80,7 @@ function hasLiveEmbedding() {
 
 export async function getShopifySyncStatus(shopDomain: string): Promise<ShopifySyncStatus> {
   const tenantInput = CreateTenantStoreSchema.parse({ shopDomain, shopName: "" })
+
   const [tenant] = await database
     .select({
       tenantId: tenantStores.tenantId,
@@ -105,10 +106,13 @@ export async function getShopifySyncStatus(shopDomain: string): Promise<ShopifyS
     .from(tenantResources)
     .where(and(eq(tenantResources.tenantId, tenant.tenantId), eq(tenantResources.isActive, true)))
     .groupBy(tenantResources.resourceType)
+
   const activeResourceCounts = createEmptyResourceCounts()
   let activeResourceCount = 0
+
   for (const { resourceType, count } of groupedResourceCounts) {
     activeResourceCount += count
+
     if (resourceType === "product") {
       activeResourceCounts.product = count
     } else if (resourceType === "collection") {
@@ -123,6 +127,7 @@ export async function getShopifySyncStatus(shopDomain: string): Promise<ShopifyS
       throw new Error("Tenant resource has an invalid resource type")
     }
   }
+
   if (
     tenant.syncStatus !== "pending" &&
     tenant.syncStatus !== "syncing" &&
@@ -154,6 +159,7 @@ export async function getShopifySyncStatus(shopDomain: string): Promise<ShopifyS
  */
 export async function readStoredFingerprint(shopDomain: string): Promise<StoreFingerprint | null> {
   const tenantInput = CreateTenantStoreSchema.parse({ shopDomain, shopName: "" })
+
   const [tenant] = await database
     .select({ tenantId: tenantStores.tenantId, lastSynchronizedAt: tenantStores.lastSynchronizedAt })
     .from(tenantStores)
@@ -179,11 +185,14 @@ export async function readStoredFingerprint(shopDomain: string): Promise<StoreFi
   const fingerprint = Object.fromEntries(
     FINGERPRINTED_RESOURCE_TYPES.map((resourceType) => [resourceType, { count: 0, latestUpdate: null }])
   ) as StoreFingerprint
+
   for (const row of grouped) {
     const resourceType = FINGERPRINTED_RESOURCE_TYPES.find((candidate) => candidate === row.resourceType)
+
     if (resourceType === undefined) {
       throw new Error("Tenant resource has an invalid resource type")
     }
+
     // Shopify counts every article the same way it counts the rest, but exposes no field to ask with, so the stored
     // article count is deliberately withheld rather than compared against nothing.
     const count = resourceType === "article" ? null : row.count
@@ -192,12 +201,14 @@ export async function readStoredFingerprint(shopDomain: string): Promise<StoreFi
       latestUpdate: row.latestUpdate === null ? null : new Date(row.latestUpdate)
     }
   }
+
   return fingerprint
 }
 
 async function begin(shopDomain: string): Promise<ShopifySyncIdentity> {
   const tenantInput = CreateTenantStoreSchema.parse({ shopDomain, shopName: "" })
   const now = new Date()
+
   const [tenant] = await database
     .insert(tenantStores)
     .values({ ...tenantInput, syncStatus: "syncing", updatedAt: now })
@@ -232,12 +243,14 @@ async function begin(shopDomain: string): Promise<ShopifySyncIdentity> {
   if (job === undefined) {
     throw new Error("Shopify sync job insert did not return a job")
   }
+
   return { tenantId: tenant.tenantId, jobId: job.jobId }
 }
 
 async function applySnapshot(snapshot: ShopifySyncSnapshot) {
   const { tenantId, jobId, shopName, ownedDomains, keywordMarket, resources, synchronizedAt } = snapshot
   const shopifyGids = resources.map(({ shopifyGid }) => shopifyGid)
+
   // A market Shopify reports is a starting point, not a verdict. Once a merchant has corrected it, later syncs leave
   // it alone, because the billing country is a weaker signal about where a store sells than the merchant is.
   const marketColumns =
@@ -290,9 +303,11 @@ async function applySnapshot(snapshot: ShopifySyncSnapshot) {
     }
 
     let missingResources = and(eq(tenantResources.tenantId, tenantId), eq(tenantResources.isActive, true))
+
     if (shopifyGids.length > 0) {
       missingResources = and(missingResources, notInArray(tenantResources.shopifyGid, shopifyGids))
     }
+
     await transaction
       .update(tenantResources)
       .set({

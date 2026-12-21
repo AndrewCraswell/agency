@@ -102,6 +102,7 @@ function createEmptyLinkCounts(): LinkCounts {
 
 async function getLinkCountsByArticle(tenantId: string, articleIds: string[]) {
   const countsByArticle = new Map<string, LinkCounts>()
+
   if (articleIds.length === 0) {
     return countsByArticle
   }
@@ -127,7 +128,9 @@ async function getLinkCountsByArticle(tenantId: string, articleIds: string[]) {
     if (link.articleId === null) {
       continue
     }
+
     const counts = countsByArticle.get(link.articleId) ?? createEmptyLinkCounts()
+
     if (link.status === "stale") {
       counts.staleLinkCount += link.count
     } else if (link.objective === "commercial_crosslink") {
@@ -135,6 +138,7 @@ async function getLinkCountsByArticle(tenantId: string, articleIds: string[]) {
     } else {
       counts.proposedFurtherReadingCount += link.count
     }
+
     countsByArticle.set(link.articleId, counts)
   }
 
@@ -160,6 +164,7 @@ async function getPublishedAtByArticle(tenantId: string) {
  */
 export async function getHomeOverview(shopDomain: string): Promise<HomeOverview> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return createEmptyOverview()
   }
@@ -222,12 +227,14 @@ export async function getHomeOverview(shopDomain: string): Promise<HomeOverview>
   )
 
   const articleCounts = createEmptyArticleCounts()
+
   for (const { status, count } of statusCounts) {
     articleCounts[ArticleStatusSchema.parse(status)] = count
   }
 
   const today = toDateKey(new Date())
   const horizon = toDateKey(new Date(Date.now() + SCHEDULE_WINDOW_DAYS * 24 * 60 * 60 * 1000))
+
   const plannedIdeas = ideaRecords.filter(
     (idea) => idea.articleId === null && idea.status !== "dismissed" && idea.scheduledFor !== null
   )

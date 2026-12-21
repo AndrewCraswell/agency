@@ -5,6 +5,7 @@ import { database } from "./database.server"
 import { articlePublicationEvents, articleRevisions, articles, blogDrafts } from "./schema.server"
 
 const IdentifierSchema = z.uuid()
+
 const ArticleStatusSchema = z.enum([
   "draft",
   "needs_review",
@@ -13,14 +14,17 @@ const ArticleStatusSchema = z.enum([
   "needs_attention",
   "failed"
 ])
+
 const ArticleRevisionOriginSchema = z.enum(["generated", "edited", "regenerated", "imported"])
 const ArticlePublicationEventTypeSchema = z.enum(["shopify_draft_saved", "published", "unpublished"])
+
 /** Matches the `article_revisions_handle_check` constraint, where an empty handle means Shopify derives one. */
 const HandleSchema = z
   .string()
   .trim()
   .max(255)
   .regex(/^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+
 const ArticleRevisionContentSchema = z.object({
   title: z.string().trim().min(1).max(300),
   excerpt: z.string().trim().max(5000).default(""),
@@ -35,8 +39,11 @@ const ArticleRevisionContentSchema = z.object({
 })
 
 export type ArticleStatus = z.infer<typeof ArticleStatusSchema>
+
 export type ArticleRevisionOrigin = z.infer<typeof ArticleRevisionOriginSchema>
+
 export type ArticlePublicationEventType = z.infer<typeof ArticlePublicationEventTypeSchema>
+
 export type ArticleRevisionContent = z.input<typeof ArticleRevisionContentSchema>
 
 export type ArticleRevisionSummary = {
@@ -187,6 +194,7 @@ export async function createArticleFromDraft(tenantId: string, draftId: string) 
       .from(blogDrafts)
       .where(and(eq(blogDrafts.tenantId, parsedTenantId), eq(blogDrafts.draftId, parsedDraftId)))
       .limit(1)
+
     if (draft === undefined) {
       throw new Error("Draft could not be found")
     }
@@ -196,6 +204,7 @@ export async function createArticleFromDraft(tenantId: string, draftId: string) 
       .from(articles)
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.draftId, parsedDraftId)))
       .limit(1)
+
     if (existingArticle !== undefined) {
       return existingArticle.articleId
     }
@@ -211,6 +220,7 @@ export async function createArticleFromDraft(tenantId: string, draftId: string) 
         status: draft.status === "generating" ? "draft" : "needs_review"
       })
       .returning({ articleId: articles.articleId })
+
     if (article === undefined) {
       throw new Error("Article could not be created")
     }
@@ -221,6 +231,7 @@ export async function createArticleFromDraft(tenantId: string, draftId: string) 
       body: draft.content,
       tags: []
     })
+
     const [revision] = await transaction
       .insert(articleRevisions)
       .values({
@@ -232,6 +243,7 @@ export async function createArticleFromDraft(tenantId: string, draftId: string) 
         contentHash: hashRevisionContent(content)
       })
       .returning({ revisionId: articleRevisions.revisionId })
+
     if (revision === undefined) {
       throw new Error("Article revision could not be created")
     }
@@ -260,6 +272,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
       .from(blogDrafts)
       .where(and(eq(blogDrafts.tenantId, parsedTenantId), eq(blogDrafts.draftId, parsedDraftId)))
       .limit(1)
+
     if (draft === undefined) {
       throw new Error("Draft could not be found")
     }
@@ -270,6 +283,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
       .limit(1)
       .for("update")
+
     if (article === undefined) {
       throw new Error("Article could not be found")
     }
@@ -278,6 +292,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
       .select({ revisionNumber: max(articleRevisions.revisionNumber) })
       .from(articleRevisions)
       .where(and(eq(articleRevisions.tenantId, parsedTenantId), eq(articleRevisions.articleId, parsedArticleId)))
+
     const revisionNumber = (highestRevision?.revisionNumber ?? 0) + 1
 
     const content = ArticleRevisionContentSchema.parse({
@@ -286,6 +301,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
       body: draft.content,
       tags: []
     })
+
     const [revision] = await transaction
       .insert(articleRevisions)
       .values({
@@ -297,6 +313,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
         contentHash: hashRevisionContent(content)
       })
       .returning({ revisionId: articleRevisions.revisionId })
+
     if (revision === undefined) {
       throw new Error("Article revision could not be created")
     }
@@ -313,6 +330,7 @@ export async function regenerateArticleFromDraft(tenantId: string, articleId: st
 
 export async function listArticleRecords(tenantId: string): Promise<ArticleWithRevision[]> {
   const parsedTenantId = IdentifierSchema.parse(tenantId)
+
   const records = await database
     .select({
       ...articleColumns,
@@ -346,6 +364,7 @@ export async function listArticleRecords(tenantId: string): Promise<ArticleWithR
       contentHash,
       ...article
     } = rest
+
     const revision =
       revisionId === null || revisionNumber === null || origin === null || revisionCreatedAt === null
         ? null
@@ -366,6 +385,7 @@ export async function listArticleRecords(tenantId: string): Promise<ArticleWithR
             contentHash: contentHash ?? "",
             createdAt: revisionCreatedAt.toISOString()
           }
+
     return { ...toArticleRecord(article), revision }
   })
 }
@@ -373,6 +393,7 @@ export async function listArticleRecords(tenantId: string): Promise<ArticleWithR
 export async function getArticleRecord(tenantId: string, articleId: string): Promise<ArticleWithRevision | null> {
   const parsedArticleId = IdentifierSchema.parse(articleId)
   const records = await listArticleRecords(tenantId)
+
   return records.find((article) => article.articleId === parsedArticleId) ?? null
 }
 
@@ -387,11 +408,13 @@ export async function listArticleRevisions(
 ): Promise<{ revisions: ArticleRevisionDetail[]; totalCount: number }> {
   const parsedTenantId = IdentifierSchema.parse(tenantId)
   const parsedArticleId = IdentifierSchema.parse(articleId)
+
   const [article] = await database
     .select({ currentRevisionId: articles.currentRevisionId, publishedRevisionId: articles.publishedRevisionId })
     .from(articles)
     .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
     .limit(1)
+
   if (article === undefined) {
     throw new Error("Article could not be found")
   }
@@ -400,7 +423,9 @@ export async function listArticleRevisions(
     eq(articleRevisions.tenantId, parsedTenantId),
     eq(articleRevisions.articleId, parsedArticleId)
   )
+
   const [counted] = await database.select({ total: count() }).from(articleRevisions).where(belongsToArticle)
+
   const publishedRevisions = await database
     .selectDistinct({ revisionId: articlePublicationEvents.revisionId })
     .from(articlePublicationEvents)
@@ -410,7 +435,9 @@ export async function listArticleRevisions(
         eq(articlePublicationEvents.articleId, parsedArticleId)
       )
     )
+
   const withHistory = new Set(publishedRevisions.map(({ revisionId }) => revisionId))
+
   const newestFirst = database
     .select({
       ...revisionContentColumns,
@@ -423,6 +450,7 @@ export async function listArticleRevisions(
     .from(articleRevisions)
     .where(belongsToArticle)
     .orderBy(desc(articleRevisions.revisionNumber))
+
   const revisions = options.limit === undefined ? await newestFirst : await newestFirst.limit(options.limit)
 
   return {
@@ -464,9 +492,11 @@ export async function createArticleRevision(
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
       .limit(1)
       .for("update")
+
     if (article === undefined) {
       throw new Error("Article could not be found")
     }
+
     if (article.currentRevisionId !== expectedRevisionId) {
       throw new ArticleRevisionConflictError(article.currentRevisionId)
     }
@@ -475,6 +505,7 @@ export async function createArticleRevision(
       .select({ revisionNumber: max(articleRevisions.revisionNumber) })
       .from(articleRevisions)
       .where(and(eq(articleRevisions.tenantId, parsedTenantId), eq(articleRevisions.articleId, parsedArticleId)))
+
     const revisionNumber = (highestRevision?.revisionNumber ?? 0) + 1
 
     const [revision] = await transaction
@@ -488,6 +519,7 @@ export async function createArticleRevision(
         contentHash: hashRevisionContent(content)
       })
       .returning({ revisionId: articleRevisions.revisionId })
+
     if (revision === undefined) {
       throw new Error("Article revision could not be created")
     }
@@ -519,9 +551,11 @@ export async function setCurrentArticleRevision(
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
       .limit(1)
       .for("update")
+
     if (article === undefined) {
       throw new Error("Article could not be found")
     }
+
     if (article.currentRevisionId !== expectedRevisionId) {
       throw new ArticleRevisionConflictError(article.currentRevisionId)
     }
@@ -537,6 +571,7 @@ export async function setCurrentArticleRevision(
         )
       )
       .limit(1)
+
     if (revision === undefined) {
       throw new Error("Revision does not belong to the article")
     }
@@ -565,9 +600,11 @@ export async function deleteArticleRevision(tenantId: string, articleId: string,
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))
       .limit(1)
       .for("update")
+
     if (article === undefined) {
       throw new Error("Article could not be found")
     }
+
     if (article.currentRevisionId === parsedRevisionId) {
       throw new ArticleRevisionInUseError("working_copy")
     }
@@ -581,6 +618,7 @@ export async function deleteArticleRevision(tenantId: string, articleId: string,
           eq(articlePublicationEvents.revisionId, parsedRevisionId)
         )
       )
+
     if (article.publishedRevisionId === parsedRevisionId || (publication?.total ?? 0) > 0) {
       throw new ArticleRevisionInUseError("publication_history")
     }
@@ -595,6 +633,7 @@ export async function deleteArticleRevision(tenantId: string, articleId: string,
         )
       )
       .returning({ revisionId: articleRevisions.revisionId })
+
     if (deleted.length === 0) {
       throw new Error("Revision does not belong to the article")
     }
@@ -612,12 +651,14 @@ export async function deleteArticle(tenantId: string, articleId: string) {
 
   await database.transaction(async (transaction) => {
     const articleScope = and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId))
+
     const [article] = await transaction
       .select({ articleId: articles.articleId })
       .from(articles)
       .where(articleScope)
       .limit(1)
       .for("update")
+
     if (article === undefined) {
       throw new Error("Article could not be found")
     }
@@ -684,6 +725,7 @@ export async function recordArticlePublication(
         )
       )
       .limit(1)
+
     if (revision === undefined) {
       throw new Error("Revision does not belong to the article")
     }
@@ -699,14 +741,17 @@ export async function recordArticlePublication(
         shopifyArticleUrl
       })
       .returning({ eventId: articlePublicationEvents.eventId })
+
     if (event === undefined) {
       throw new Error("Publication event could not be recorded")
     }
 
     const publishedUpdate =
       eventType === "published" ? { publishedRevisionId: parsedRevisionId, status: "published" as const } : {}
+
     const unpublishedUpdate =
       eventType === "unpublished" ? { publishedRevisionId: null, status: "ready_to_publish" as const } : {}
+
     const draftSavedUpdate = eventType === "shopify_draft_saved" ? { status: "ready_to_publish" as const } : {}
     await transaction
       .update(articles)

@@ -15,7 +15,9 @@ import "./ArticleDetailPage.css"
 import "./VersionDiff.css"
 
 type Recommendation = ArticleDetail["recommendations"][number]
+
 type DestinationType = Recommendation["destinationType"]
+
 type StatusTone = "neutral" | "info" | "caution" | "success" | "warning" | "critical"
 
 const ARTICLE_FORM_ID = "article-editor"
@@ -33,6 +35,7 @@ const NARROW_VIEWPORT = "(width < 64rem)"
 /** Search engines truncate a listing near these lengths, so the counters warn before the text is cut off. */
 const SEO_TITLE_LIMIT = 70
 const SEO_DESCRIPTION_LIMIT = 160
+
 /** Matches the tag ceiling the article action enforces. */
 const MAXIMUM_TAGS = 20
 
@@ -123,9 +126,11 @@ function getPublishingSummary(isPublished: boolean, hasUnpublishedChanges: boole
   if (hasUnpublishedChanges) {
     return "Readers still see the version you published last."
   }
+
   if (isPublished) {
     return "Readers see your latest saved version."
   }
+
   return "This article isn't on your online store yet."
 }
 
@@ -157,9 +162,11 @@ function getSuggestionEmptyMessage(
   if (destinationCount === 0) {
     return messages.noDestinations
   }
+
   if (hasJustRefreshed) {
     return messages.noMatch
   }
+
   return messages.notAsked
 }
 
@@ -177,12 +184,15 @@ function ActionBanner({
   if (actionResult === null) {
     return null
   }
+
   if (!actionResult.ok) {
     return <s-banner tone="critical">{actionResult.error ?? "That action didn't finish. Try it again."}</s-banner>
   }
+
   if (suggestionCounts[actionResult.intent] === 0) {
     return <s-banner tone="info">{NO_SUGGESTION_MESSAGES[actionResult.intent]}</s-banner>
   }
+
   return <s-banner tone="success">{SUCCESS_MESSAGES[actionResult.intent] ?? "Done."}</s-banner>
 }
 
@@ -350,14 +360,18 @@ function TagField({
 
   function addTag() {
     const entry = entryRef.current
+
     if (entry === null) {
       return
     }
+
     const tag = entry.value.trim()
     entry.value = ""
+
     if (tag === "" || tags.includes(tag) || tags.length >= MAXIMUM_TAGS) {
       return
     }
+
     commit([...tags, tag])
   }
 
@@ -418,34 +432,43 @@ function AuthorField({
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   // Arriving in the field is a chance to browse every name; typing is a chance to narrow them down.
   const term = isFiltering ? author.trim().toLowerCase() : ""
+
   const matches = suggestions
     .filter((name) => name.toLowerCase() !== author.trim().toLowerCase() && name.toLowerCase().includes(term))
     .slice(0, AUTHOR_SUGGESTION_LIMIT)
+
   const isShowingMatches = isOpen && matches.length > 0
 
   function choose(name: string) {
     const field = fieldRef.current
+
     if (field !== null) {
       field.value = name
       // A value set from code raises no event, so the form has to be told the byline moved away from the saved one.
       field.dispatchEvent(new Event("input", { bubbles: true }))
       field.focus()
     }
+
     setAuthor(name)
     setIsOpen(false)
   }
 
   function moveFocus(offset: number) {
     const options = Array.from(listRef.current?.querySelectorAll("button") ?? [])
+
     if (options.length === 0) {
       return
     }
+
     const active = document.activeElement
     const current = active instanceof HTMLButtonElement ? options.indexOf(active) : -1
+
     if (current === -1) {
       options[offset > 0 ? 0 : options.length - 1]?.focus()
+
       return
     }
+
     options[(current + offset + options.length) % options.length]?.focus()
   }
 
@@ -466,10 +489,12 @@ function AuthorField({
           event.preventDefault()
           moveFocus(1)
         }
+
         if (event.key === "ArrowUp") {
           event.preventDefault()
           moveFocus(-1)
         }
+
         if (event.key === "Escape" && isShowingMatches) {
           // Focus returns to the field before the list goes, so leaving the list never drops focus on the page body.
           event.preventDefault()
@@ -534,6 +559,7 @@ function ImageSection({
     imageUrl?: string
     imageAltText?: string
   }>()
+
   const [isRemoved, setIsRemoved] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const altTextRef = useRef<HTMLElementTagNameMap["s-text-field"] | null>(null)
@@ -548,9 +574,11 @@ function ImageSection({
 
   function upload(files: FileList | null) {
     const file = files?.[0]
+
     if (file === undefined) {
       return
     }
+
     setIsRemoved(false)
     onChange()
     const payload = new FormData()
@@ -562,13 +590,17 @@ function ImageSection({
   /** Opens the admin's own file picker, so this field browses the same store files every other image field does. */
   async function choose() {
     const picked = await pickShopifyImage()
+
     if (picked === null) {
       return
     }
+
     if ("error" in picked) {
       shopify.toast.show(picked.error, { isError: true })
+
       return
     }
+
     setIsRemoved(false)
     onChange()
     const payload = new FormData()
@@ -591,6 +623,7 @@ function ImageSection({
     if (fetcher.data?.ok !== true || fetcher.data.intent !== "generateImage") {
       return
     }
+
     onAiWrite()
     document.querySelector<HTMLElementTagNameMap["s-modal"]>(`#${IMAGE_MODAL_ID}`)?.hideOverlay()
   }, [fetcher.data, onAiWrite])
@@ -721,11 +754,13 @@ function TitleField({
     if (rewrittenTitle === null) {
       return
     }
+
     if (titleRef.current !== null) {
       titleRef.current.value = rewrittenTitle
       // A value set from code raises no event, so the form has to be told that the title moved away from the saved one.
       titleRef.current.dispatchEvent(new Event("input", { bubbles: true }))
     }
+
     onChange(rewrittenTitle)
     onAiWrite()
     document.querySelector<HTMLElementTagNameMap["s-modal"]>(`#${TITLE_MODAL_ID}`)?.hideOverlay()
@@ -916,19 +951,23 @@ function ContextualSaveBar({
   useEffect(() => {
     const bar = barRef.current
     let isActive = true
+
     function sync() {
       if (!isActive) {
         return
       }
+
       if (isDirty) {
         void bar?.show?.()
       } else {
         void bar?.hide?.()
       }
     }
+
     // The element only answers once the admin has defined it, so the state is applied again when that happens.
     sync()
     void customElements.whenDefined("ui-save-bar").then(sync)
+
     return () => {
       isActive = false
     }
@@ -940,14 +979,18 @@ function ContextualSaveBar({
   useEffect(() => {
     const saveButton = saveButtonRef.current
     const discardButton = discardButtonRef.current
+
     function handleSave() {
       onSave()
     }
+
     function handleDiscard() {
       onDiscard()
     }
+
     saveButton?.addEventListener("click", handleSave)
     discardButton?.addEventListener("click", handleDiscard)
+
     return () => {
       saveButton?.removeEventListener("click", handleSave)
       discardButton?.removeEventListener("click", handleDiscard)
@@ -971,9 +1014,11 @@ function DiffText({ part }: { part: DiffPart }) {
   if (part.change === "added") {
     return <ins>{part.value}</ins>
   }
+
   if (part.change === "removed") {
     return <del>{part.value}</del>
   }
+
   return <span>{part.value}</span>
 }
 
@@ -1139,6 +1184,7 @@ export function ArticleDetailPage({
   const [fieldEditRevision, setFieldEditRevision] = useState<string | null>(null)
   const [generation, setGeneration] = useState(0)
   const [title, setTitle] = useState(article.title)
+
   // Which fields hold text a workflow wrote. Like the edits above, they are held against the revision they were
   // written on, so a save leaves them behind and a reload in between does not.
   const [aiWrites, setAiWrites] = useState<{ revision: string; fields: ReadonlySet<string> }>({
@@ -1162,8 +1208,10 @@ export function ArticleDetailPage({
   const hasUnpublishedChanges = isPublished && article.publishedRevisionId !== article.currentRevisionId
   const canWriteToShopify = article.destinationBlogGid !== null || destinationBlogs.length > 0
   const selectedBlogGid = article.destinationBlogGid ?? destinationBlogs[0]?.blogGid ?? ""
+
   const selectedBlogHandle =
     destinationBlogs.find((blog) => blog.blogGid === selectedBlogGid)?.handle ?? DEFAULT_BLOG_HANDLE
+
   const publishLabel = hasUnpublishedChanges ? "Publish latest changes" : "Publish to blog"
 
   // Tags, the image, and the editors carry their value in hidden fields that raise no event, so they report edits
@@ -1178,9 +1226,11 @@ export function ArticleDetailPage({
   function markAiWritten(field: string) {
     setAiWrites((current) => {
       const fields = current.revision === revisionKey ? current.fields : NO_AI_FIELDS
+
       if (fields.has(field)) {
         return current
       }
+
       return { revision: revisionKey, fields: new Set(fields).add(field) }
     })
   }
@@ -1189,11 +1239,14 @@ export function ArticleDetailPage({
   // not an edit. Reading the form back and comparing it with the saved article tells the two apart.
   useEffect(() => {
     const form = formRef.current
+
     if (form === null) {
       return
     }
+
     // A freshly saved article re-mounts the editors, and the markup they settle on is not an edit.
     hasInteracted.current = false
+
     const savedValues = {
       title: article.title,
       tags: article.tags.join(","),
@@ -1205,21 +1258,28 @@ export function ArticleDetailPage({
       imageAltText: article.imageAltText,
       destinationBlogGid: selectedBlogGid
     }
+
     const startInteraction = () => {
       hasInteracted.current = true
     }
+
     const compareWithSaved = () => {
       const values = new FormData(form)
+
       const hasEdit = Object.entries(savedValues).some(([name, saved]) => {
         const current = values.get(name)
+
         return typeof current === "string" && current !== saved
       })
+
       setFieldEditRevision(hasEdit ? revisionKey : null)
     }
+
     form.addEventListener("pointerdown", startInteraction, true)
     form.addEventListener("keydown", startInteraction, true)
     form.addEventListener("input", compareWithSaved)
     form.addEventListener("change", compareWithSaved)
+
     return () => {
       form.removeEventListener("pointerdown", startInteraction, true)
       form.removeEventListener("keydown", startInteraction, true)

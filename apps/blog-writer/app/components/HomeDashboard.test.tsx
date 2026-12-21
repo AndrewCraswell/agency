@@ -51,11 +51,13 @@ describe("HomeDashboard", () => {
       overview: emptyOverview,
       ...overrides
     }
+
     const router = createMemoryRouter([
       { path: "/", element: <HomeDashboard {...props} /> },
       { path: "/app/articles/:articleId", element: <p>Article detail</p> },
       { path: "/app/plan", element: <p>Plan</p> }
     ])
+
     return { ...render(<RouterProvider router={router} />), router }
   }
 
@@ -101,6 +103,7 @@ describe("HomeDashboard", () => {
   it("opens the article that needs attention", async () => {
     // Router navigation settles on real timers, and this case asserts a destination rather than a relative time.
     vi.useRealTimers()
+
     const { container, router } = renderHome({
       overview: { ...emptyOverview, articles: [createArticle({ status: "needs_attention", staleLinkCount: 2 })] }
     })

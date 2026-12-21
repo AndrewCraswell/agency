@@ -22,7 +22,9 @@ function polarisIcon(type: PolarisIconType, displayName: string, size?: React.Co
       <s-icon size={size} type={type} />
     </span>
   ))
+
   Icon.displayName = displayName
+
   return Icon
 }
 
@@ -68,6 +70,7 @@ export const BoldIcon = polarisIcon("text-bold", "BoldIcon")
 export const ItalicIcon = polarisIcon("text-italic", "ItalicIcon")
 export const UnderlineIcon = polarisIcon("text-underline", "UnderlineIcon")
 export const Code2Icon = polarisIcon("code", "Code2Icon")
+
 /** @vendored */
 export const BlockquoteIcon = polarisIcon("text-quote", "BlockquoteIcon")
 export const HighlighterIcon = polarisIcon("text-color", "HighlighterIcon")
@@ -81,12 +84,16 @@ export const ListTodoIcon = polarisIcon("checkbox", "ListTodoIcon")
 export const AlignLeftIcon = polarisIcon("text-align-left", "AlignLeftIcon")
 export const AlignCenterIcon = polarisIcon("text-align-center", "AlignCenterIcon")
 export const AlignRightIcon = polarisIcon("text-align-right", "AlignRightIcon")
+
 /** @vendored */
 export const HeadingIcon = polarisIcon("text-title", "HeadingIcon")
+
 /** @vendored */
 export const Undo2Icon = polarisIcon("undo", "Undo2Icon")
+
 /** @vendored */
 export const Redo2Icon = polarisIcon("redo", "Redo2Icon")
+
 /** Polaris draws its icons at a fixed size, so the chevron has to ask for the small one to fit a dropdown arrow. */
 export const ChevronDownIcon = polarisIcon("chevron-down", "ChevronDownIcon", "small")
 export const CheckIcon = polarisIcon("check", "CheckIcon", "small")
@@ -99,4 +106,5 @@ export const HtmlIcon = memo((props: SvgProps) => (
     <path d="m14.5 4-5 16" />
   </OutlineIcon>
 ))
+
 HtmlIcon.displayName = "HtmlIcon"

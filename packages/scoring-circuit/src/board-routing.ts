@@ -13,11 +13,13 @@ export function isRoutingError(element: CircuitElement): boolean {
 
 function stringProperty(element: CircuitElement, property: string): string | undefined {
   const value = Reflect.get(element, property)
+
   return typeof value === "string" ? value : undefined
 }
 
 function stringArrayProperty(element: CircuitElement, property: string): readonly string[] {
   const value = Reflect.get(element, property)
+
   return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value : []
 }
 
@@ -54,11 +56,13 @@ function countDisconnectedPcbNets(elements: readonly CircuitElement[]): number {
       .flatMap((element) => {
         const sourcePortId = stringProperty(element, "source_port_id")
         const connectivityKey = stringProperty(element, "subcircuit_connectivity_map_key")
+
         return sourcePortId !== undefined && connectivityKey !== undefined
           ? [[sourcePortId, connectivityKey] as const]
           : []
       })
   )
+
   const pcbPortsByNet = Object.groupBy(
     elements
       .filter((element) => element.type === "pcb_port")
@@ -66,22 +70,37 @@ function countDisconnectedPcbNets(elements: readonly CircuitElement[]): number {
         const pcbPortId = stringProperty(element, "pcb_port_id")
         const sourcePortId = stringProperty(element, "source_port_id")
         const connectivityKey = sourcePortId === undefined ? undefined : sourcePortKeys.get(sourcePortId)
+
         return pcbPortId !== undefined && connectivityKey !== undefined ? [{ connectivityKey, pcbPortId }] : []
       }),
     (port) => port.connectivityKey
   )
+
   const connectedPorts = new Map<string, Set<string>>()
+
   const connect = (left: string, right: string) => {
     const merged = new Set([left, right, ...(connectedPorts.get(left) ?? []), ...(connectedPorts.get(right) ?? [])])
-    for (const portId of merged) connectedPorts.set(portId, merged)
+
+    for (const portId of merged) {
+      connectedPorts.set(portId, merged)
+    }
   }
+
   for (const trace of elements.filter((element) => element.type === "pcb_trace")) {
     const ports = stringArrayProperty(trace, "connectsTo")
-    for (const port of ports.slice(1)) connect(ports[0]!, port)
+
+    for (const port of ports.slice(1)) {
+      connect(ports[0]!, port)
+    }
   }
+
   return Object.values(pcbPortsByNet).filter((ports) => {
-    if (ports === undefined || ports.length < 2) return false
+    if (ports === undefined || ports.length < 2) {
+      return false
+    }
+
     const firstConnectedSet = connectedPorts.get(ports[0]!.pcbPortId)
+
     return firstConnectedSet === undefined || ports.some((port) => !firstConnectedSet.has(port.pcbPortId))
   }).length
 }
@@ -90,8 +109,12 @@ export function isSameFootprintClearanceError(
   element: CircuitElement,
   pcbPadComponentById: ReadonlyMap<string, string>
 ): boolean {
-  if (element.type !== "pcb_pad_pad_clearance_error") return false
+  if (element.type !== "pcb_pad_pad_clearance_error") {
+    return false
+  }
+
   const componentIds = stringArrayProperty(element, "pcb_pad_ids").map((padId) => pcbPadComponentById.get(padId))
+
   return (
     componentIds.length > 0 &&
     componentIds.every((componentId) => componentId !== undefined && componentId === componentIds[0])
@@ -103,6 +126,7 @@ export function summarizeBoardRouting(circuitJson: readonly CircuitElement[]): B
   const pcbTraces = circuitJson.filter((element) => element.type === "pcb_trace")
   const missingConnections = circuitJson.filter((element) => element.type === "pcb_trace_missing_error")
   const routingErrors = circuitJson.filter(isRoutingError)
+
   const unroutedConnectionCount =
     pcbTraces.length === 0
       ? sourceConnections.length
@@ -120,12 +144,18 @@ export function summarizeBoardRouting(circuitJson: readonly CircuitElement[]): B
 }
 
 export function assertBoardRoutingIsComplete(report: BoardRoutingReport): void {
-  if (report.sourceConnectionCount === 0) throw new Error("PCB routing validation found no declared source connections")
-  if (report.unroutedConnectionCount === 0 && report.routingErrorCount === 0) return
+  if (report.sourceConnectionCount === 0) {
+    throw new Error("PCB routing validation found no declared source connections")
+  }
+
+  if (report.unroutedConnectionCount === 0 && report.routingErrorCount === 0) {
+    return
+  }
 
   const errorCounts = Object.entries(report.routingErrorCounts)
     .map(([type, count]) => `${type}: ${count}`)
     .join(", ")
+
   throw new Error(
     `PCB routing is incomplete: ${report.routedConnectionCount}/${report.sourceConnectionCount} connections routed; ` +
       `${report.unroutedConnectionCount} unresolved; ${report.routingErrorCount} routing/DRC errors` +

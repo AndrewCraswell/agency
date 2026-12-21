@@ -159,6 +159,7 @@ describe("seasonalLeadTime", () => {
   it("schedules work for a peak that is far enough away to still make", () => {
     const monthly = flatMonths(1000)
     monthly[5] = { year: 2025, month: 6, searchVolume: 4000 }
+
     const candidates = seasonalLeadTime.detect(
       [cluster({ clusterId: "camping", headMonthlySearches: monthly })],
       detectorContext({ now: new Date("2026-03-01T00:00:00Z") })

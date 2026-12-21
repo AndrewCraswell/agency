@@ -9,6 +9,7 @@ import { authenticate } from "../shopify.server"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request)
+
   const [status, overview, sources] = await Promise.all([
     getShopifySyncStatus(session.shop),
     getHomeOverview(session.shop),

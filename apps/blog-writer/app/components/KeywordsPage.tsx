@@ -16,6 +16,7 @@ type View = "worthWriting" | "setAside"
 const DISMISS_MODAL_ID = "keyword-dismiss-modal"
 const GENERATE_MODAL_ID = "keyword-generate-modal"
 const PAGE_SIZE = 20
+
 /**
  * How old a collection has to be before the section says so.
  *
@@ -96,6 +97,7 @@ const VERDICT_TONES: Record<string, Tone> = {
 /** Turns a rule name we have no label for into something readable rather than showing the identifier. */
 function humanize(name: string) {
   const spaced = name.replaceAll("_", " ")
+
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
@@ -115,6 +117,7 @@ function formatDifficulty(difficulty: number | null) {
   if (difficulty === null) {
     return "Not measured"
   }
+
   return numberFormat.format(Math.round(difficulty * 10) / 10)
 }
 
@@ -123,6 +126,7 @@ function termCount(count: number) {
   if (count === 1) {
     return "1 term"
   }
+
   return `${numberFormat.format(count)} terms`
 }
 
@@ -136,6 +140,7 @@ function measuredOn(props: KeywordsPageProps) {
   if (props.list.measuredAt === null) {
     return null
   }
+
   return `Collected ${dateFormat.format(new Date(props.list.measuredAt))}`
 }
 
@@ -154,6 +159,7 @@ function currentBanner(props: KeywordsPageProps) {
       link: { href: "/app/settings", label: "Open settings" }
     }
   }
+
   if (props.lastImport?.status === "running") {
     return {
       tone: "info" as const,
@@ -162,6 +168,7 @@ function currentBanner(props: KeywordsPageProps) {
       link: null
     }
   }
+
   if (props.lastImport?.status === "failed") {
     return {
       tone: "critical" as const,
@@ -170,6 +177,7 @@ function currentBanner(props: KeywordsPageProps) {
       link: { href: "/app/settings", label: "Open settings" }
     }
   }
+
   if (props.list.measuredAt !== null && Date.now() - new Date(props.list.measuredAt).getTime() > STALE_AFTER_MS) {
     return {
       tone: "warning" as const,
@@ -178,6 +186,7 @@ function currentBanner(props: KeywordsPageProps) {
       link: { href: "/app/settings", label: "Open settings" }
     }
   }
+
   return null
 }
 
@@ -190,6 +199,7 @@ function currentBanner(props: KeywordsPageProps) {
  */
 function Recommendation({ row }: { row: OpportunityRow }) {
   const popoverId = `keyword-score-${row.clusterId}`
+
   return (
     <s-stack direction="block" gap="small-400">
       <s-stack direction="inline">
@@ -247,8 +257,10 @@ function ClaimNote({ claim }: { claim: Claim }) {
   if (claim.kind === "article") {
     return <s-link href={`/app/articles/${claim.id}`}>Written up already</s-link>
   }
+
   const count = numberFormat.format(claim.count)
   const noun = claim.count === 1 ? "idea" : "ideas"
+
   return <s-link href="/app/plan">{`${count} ${noun} in your plan`}</s-link>
 }
 
@@ -288,6 +300,7 @@ function RowActions({
   }
 
   const menuId = `keyword-actions-${row.clusterId}`
+
   return (
     // The table cell is free to shrink, and s-stack lays out with display:contents, so the buttons need a real box of
     // their own to stay on one line instead of stacking under each other.
@@ -335,9 +348,11 @@ function emptyListMessage(view: View, needle: string) {
   if (needle !== "") {
     return "Nothing matches that. Clear the search to see the whole list."
   }
+
   if (view === "setAside") {
     return "You haven't set any subjects aside."
   }
+
   return "There are no subjects worth writing about yet."
 }
 
@@ -376,8 +391,10 @@ export function KeywordsPage(props: KeywordsPageProps) {
   const collected = measuredOn(props)
   const source = view === "worthWriting" ? props.list.opportunities : props.list.suppressed
   const needle = query.trim().toLowerCase()
+
   const matching =
     needle === "" ? source : source.filter((row) => row.cluster.headKeyword.toLowerCase().includes(needle))
+
   // A filter that leaves the reader on page four of a one-page result is a filter that looks broken.
   const currentPage = Math.min(page, Math.max(0, Math.ceil(matching.length / PAGE_SIZE) - 1))
   const visible = matching.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE)
@@ -394,9 +411,11 @@ export function KeywordsPage(props: KeywordsPageProps) {
 
   function addTerm() {
     const term = termInput.trim()
+
     if (term.length > 0 && !terms.includes(term)) {
       setTerms((current) => [...current, term])
     }
+
     setTermInput("")
   }
 

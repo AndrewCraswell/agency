@@ -76,11 +76,14 @@ describe("M0-06/M2-05 canonical transport frame", () => {
       payload: new Uint8Array([1]),
       sequence: 2
     })
+
     const withByte = (offset: number, value: number): Uint8Array => {
       const altered = valid.slice()
       altered[offset] = value
+
       return altered
     }
+
     const declaredOversize = valid.slice()
     declaredOversize.set([0, 0, 0x10, 1], 10)
     const declaredUndersize = valid.slice()
@@ -128,6 +131,7 @@ describe("M0-06/M2-05 canonical transport frame", () => {
       payload: new Uint8Array([1]),
       sequence: 3
     })
+
     const decision = encodeTransportFrame({
       flags: 0,
       messageType: "decision-record",
@@ -146,6 +150,7 @@ describe("M0-06/M2-05 canonical transport frame", () => {
       payload: new Uint8Array([1]),
       sequence: 10
     })
+
     const second = encodeTransportFrame({
       flags: 0,
       messageType: "decision-record",
@@ -189,6 +194,7 @@ describe("M0-06/M2-05 canonical transport frame", () => {
     const maximumPayload = new Uint8Array(MAX_TRANSPORT_PAYLOAD_BYTES)
     maximumPayload[0] = 0x00
     maximumPayload[maximumPayload.length - 1] = 0xff
+
     const maximumFrame = encodeTransportFrame({
       flags: 0,
       messageType: "decision-record",

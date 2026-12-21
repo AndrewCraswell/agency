@@ -43,6 +43,7 @@ type Document = { url: string; body: string }
  */
 async function readBoundedText(response: Response) {
   const body = response.body
+
   if (body === null) {
     return ""
   }
@@ -51,18 +52,22 @@ async function readBoundedText(response: Response) {
   const reader = body.getReader()
   let text = ""
   let byteCount = 0
+
   try {
     while (byteCount < MAX_BYTES) {
       const { done, value } = await reader.read()
+
       if (done) {
         break
       }
+
       byteCount += value.byteLength
       text += decoder.decode(value, { stream: true })
     }
   } finally {
     await reader.cancel().catch(() => undefined)
   }
+
   return text
 }
 
@@ -74,8 +79,10 @@ async function readBoundedText(response: Response) {
  */
 async function fetchDocument(address: string): Promise<Document | null> {
   let current = address
+
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response: Response
+
     try {
       response = await fetch(current, {
         redirect: "manual",
@@ -87,20 +94,24 @@ async function fetchDocument(address: string): Promise<Document | null> {
     }
 
     const location = response.headers.get("location")
+
     if (response.status >= 300 && response.status < 400 && location !== null) {
       try {
         current = parsePublicHttpUrl(new URL(location, current).toString()).url
       } catch {
         return null
       }
+
       continue
     }
 
     if (!response.ok) {
       return null
     }
+
     return { url: current, body: await readBoundedText(response) }
   }
+
   return null
 }
 
@@ -117,10 +128,13 @@ function stripMarkup(value: string) {
 
 function readTitle(body: string) {
   const match = /<title\b[^>]*>([\s\S]{0,300}?)<\/title>/iu.exec(body)
+
   if (match?.[1] === undefined) {
     return null
   }
+
   const title = stripMarkup(match[1])
+
   return title === "" ? null : title
 }
 
@@ -131,6 +145,7 @@ function isFeed(body: string) {
 function countFeedEntries(body: string) {
   const items = body.match(/<item[\s>]/giu)?.length ?? 0
   const entries = body.match(/<entry[\s>]/giu)?.length ?? 0
+
   return items + entries
 }
 
@@ -142,21 +157,27 @@ function countPageArticles(body: string) {
 /** The feeds a page declares for itself. A blog that has one names it in the head, so this is tried before guessing. */
 function findDeclaredFeeds(body: string, baseUrl: string) {
   const found: string[] = []
+
   for (const tag of body.match(/<link\b[^>]{0,600}>/giu) ?? []) {
     const type = /\btype\s*=\s*["']?([^"'\s>]+)/iu.exec(tag)?.[1]?.toLowerCase()
+
     if (type !== "application/rss+xml" && type !== "application/atom+xml" && type !== "application/feed+json") {
       continue
     }
+
     const href = /\bhref\s*=\s*["']([^"']+)/iu.exec(tag)?.[1]
+
     if (href === undefined) {
       continue
     }
+
     try {
       found.push(parsePublicHttpUrl(new URL(href, baseUrl).toString()).url)
     } catch {
       continue
     }
   }
+
   return [...new Set(found)]
 }
 
@@ -168,6 +189,7 @@ function guessFeedAddresses(address: string) {
   const url = new URL(address)
   const path = url.pathname.replace(/\/$/u, "")
   const candidates = [`${url.origin}${path}.atom`, `${url.origin}${path}/feed`, `${url.origin}/feed`]
+
   return [...new Set(candidates.filter((candidate) => candidate !== address))]
 }
 
@@ -182,32 +204,40 @@ export async function discoverBlog(value: string): Promise<DiscoveredBlog> {
   const { hostname, url } = parsePublicHttpUrl(value)
 
   const document = await fetchDocument(url)
+
   if (document === null) {
     throw new BlogDiscoveryError("unreachable", `Could not reach ${url}`)
   }
 
   if (isFeed(document.body)) {
     const articleCount = countFeedEntries(document.body)
+
     if (articleCount >= MINIMUM_ARTICLE_COUNT) {
       return { url, hostname, title: readTitle(document.body), feedUrl: document.url, articleCount }
     }
+
     throw new BlogDiscoveryError("noArticles", `No articles were listed at ${url}`)
   }
 
   const pageTitle = readTitle(document.body)
   const feedAddresses = [...findDeclaredFeeds(document.body, document.url), ...guessFeedAddresses(document.url)]
+
   for (const feedAddress of feedAddresses) {
     const feed = await fetchDocument(feedAddress)
+
     if (feed === null || !isFeed(feed.body)) {
       continue
     }
+
     const articleCount = countFeedEntries(feed.body)
+
     if (articleCount >= MINIMUM_ARTICLE_COUNT) {
       return { url, hostname, title: readTitle(feed.body) ?? pageTitle, feedUrl: feed.url, articleCount }
     }
   }
 
   const pageArticleCount = countPageArticles(document.body)
+
   if (pageArticleCount >= MINIMUM_ARTICLE_COUNT) {
     return { url, hostname, title: pageTitle, feedUrl: null, articleCount: pageArticleCount }
   }

@@ -93,9 +93,11 @@ const DomainStatusSchema = z.enum(["running", "succeeded", "failed"])
  */
 async function requireTenantId(shopDomain: string) {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     throw new Error("Store content must be synchronized before keyword evidence can be collected")
   }
+
   return tenantId
 }
 
@@ -107,6 +109,7 @@ async function readMarket(tenantId: string) {
     })
     .from(tenantStores)
     .where(eq(tenantStores.tenantId, tenantId))
+
   return describeKeywordMarket(store?.countryCode ?? null, store?.languageCode ?? null)
 }
 
@@ -135,9 +138,11 @@ async function readOwnDomains(tenantId: string) {
     .select({ shopDomain: tenantStores.shopDomain, ownedDomains: tenantStores.ownedDomains })
     .from(tenantStores)
     .where(eq(tenantStores.tenantId, tenantId))
+
   if (store === undefined) {
     return []
   }
+
   // The myshopify address is a redirect for most live stores, so the custom domain is what actually ranks. Both are
   // kept and the shortest is asked about first, because that is the apex the provider reports a domain rank for.
   return [...new Set([...store.ownedDomains, store.shopDomain])].sort((left, right) => left.length - right.length)
@@ -148,6 +153,7 @@ async function readImportSummary(tenantId: string, importId: string): Promise<Ke
     .select()
     .from(keywordImports)
     .where(and(eq(keywordImports.tenantId, tenantId), eq(keywordImports.importId, importId)))
+
   if (record === undefined) {
     return null
   }
@@ -187,12 +193,14 @@ async function readLastImportId(tenantId: string) {
     .where(eq(keywordImports.tenantId, tenantId))
     .orderBy(desc(keywordImports.requestedAt))
     .limit(1)
+
   return record?.importId ?? null
 }
 
 /** Everything the Settings view needs to describe the store's keyword evidence, and nothing that costs money. */
 export async function getKeywordImportOverview(shopDomain: string): Promise<KeywordImportOverview> {
   const tenantId = await getTenantIdForShop(shopDomain)
+
   if (tenantId === null) {
     return { market: null, competitorDomains: [], lastImport: null }
   }
@@ -239,6 +247,7 @@ export async function beginKeywordImport(
   const window = options.force === true ? "forced" : trigger
   const tenantId = await requireTenantId(shopDomain)
   const market = await readMarket(tenantId)
+
   if (market === null) {
     throw new KeywordMarketUnresolvedError()
   }
@@ -261,12 +270,14 @@ export async function beginKeywordImport(
 
   if (recent !== undefined) {
     const lastImport = await readImportSummary(tenantId, recent.importId)
+
     if (lastImport !== null) {
       return { outcome: "current", lastImport }
     }
   }
 
   const ownDomains = await readOwnDomains(tenantId)
+
   const competitors = await database
     .select({ hostname: tenantCompetitorDomains.hostname })
     .from(tenantCompetitorDomains)
@@ -352,6 +363,7 @@ export async function completeKeywordImport(plan: KeywordImportPlan, now: Date =
   const succeededCount = totals?.succeededCount ?? 0
   const statuses = { allFailed: succeededCount === 0, someFailed: failedCount > 0 }
   let status: z.infer<typeof ImportStatusSchema> = "succeeded"
+
   if (statuses.allFailed) {
     status = "failed"
   } else if (statuses.someFailed) {

@@ -23,6 +23,7 @@ describe("versioned immutable timing-table loader", () => {
     const clock = vi.spyOn(Date, "now").mockImplementation(() => {
       throw new Error("Timing-table loading must not read the wall clock")
     })
+
     const first = loadTimingTable("timing-1")
     const second = loadTimingTable("timing-1")
 

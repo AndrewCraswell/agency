@@ -87,10 +87,12 @@ describe("application time metadata", () => {
     source.append(record("record-2", 200))
 
     const recovered = createEventJournal({ storage })
+
     const time = createApplicationTimeMetadata({
       applicationBootId: "esp32-boot-recovered",
       maximumDriftPpm: 0
     })
+
     const entries = recovered.records.map((entry) => time.observe(entry))
 
     expect(entries).toMatchObject([
@@ -150,6 +152,7 @@ describe("application time metadata", () => {
       wallClockAtUs: 10_000
     })
     const beforeBackwardCorrection = time.observe(record("record-1", 150))
+
     const backward = time.synchronize({
       anchorId: "network-b",
       sampledAtUs: 200,
@@ -158,7 +161,9 @@ describe("application time metadata", () => {
       uncertaintyUs: 12,
       wallClockAtUs: 9_900
     })
+
     const afterBackwardCorrection = time.observe(record("record-2", 250))
+
     const forward = time.synchronize({
       anchorId: "network-c",
       sampledAtUs: 300,
@@ -167,6 +172,7 @@ describe("application time metadata", () => {
       uncertaintyUs: 15,
       wallClockAtUs: 10_500
     })
+
     const afterForwardCorrection = time.observe(record("record-3", 350))
 
     expect(beforeBackwardCorrection.wallClock).toMatchObject({ anchorId: "network-a", estimatedAtUs: 10_050 })
@@ -329,6 +335,7 @@ describe("application time metadata", () => {
       maxEntries: 1,
       maximumDriftPpm: 0
     })
+
     time.synchronize({
       anchorId: "anchor-a",
       sampledAtUs: 0,
@@ -482,6 +489,7 @@ describe("application time metadata", () => {
       maxAnchorAgeUs: Number.MAX_SAFE_INTEGER,
       maximumDriftPpm: 1_000_000
     })
+
     driftOverflow.synchronize({
       anchorId: "drift-overflow",
       sampledAtUs: 0,

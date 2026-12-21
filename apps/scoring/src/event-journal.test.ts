@@ -101,9 +101,11 @@ describe("event journal", () => {
       const storage = createVirtualEventJournalStorage()
       const journal = createEventJournal({ storage })
       journal.append(record("record-1", 100))
+
       if (target === "record") {
         journal.append(record("record-2", 200))
       }
+
       storage.corruptCommitted(target)
 
       const rebooted = createEventJournal({ storage })
@@ -171,6 +173,7 @@ describe("event journal", () => {
     const journal = createEventJournal({ storage })
     const base = record("record-false", 99)
     const falseLatched = { ...base, outcome: { ...base.outcome, signal: { ...base.outcome.signal, latched: false } } }
+
     const nullSide = {
       ...record("record-null", 100),
       outcome: {
@@ -202,6 +205,7 @@ describe("event journal", () => {
     for (const invalidRecord of [longIdentifierRecord, longKeyRecord, unexpectedField, nonPlainValue, unsafeNumber]) {
       expect(() => journal.append(invalidRecord as DecisionRecord)).toThrow("Unsupported or invalid decision record")
     }
+
     expect(storage.writes).toEqual([])
     expect(createEventJournal({ storage }).records).toEqual([])
   })
@@ -214,6 +218,7 @@ describe("event journal", () => {
   it("gives a storage adapter an immutable checkpoint input", () => {
     const medium = createVirtualEventJournalStorage()
     let suppliedRecords: readonly DecisionRecord[] | null = null
+
     const storage = {
       readCommitted: medium.readCommitted,
       writeCommitMarker: medium.writeCommitMarker,
@@ -224,6 +229,7 @@ describe("event journal", () => {
         medium.writePreparedRecords(records)
       }
     }
+
     const journal = createEventJournal({ storage })
 
     expect(journal.append(record("record-1", 100)).outcome).toBe("accepted")
@@ -239,8 +245,10 @@ it("applies byte-budget backpressure before record capacity without committing p
   const journal = createEventJournal({ storage })
   let accepted = 0
   let refused = false
+
   for (let index = 0; index < 32; index += 1) {
     const value = record(`record-${index}`, 100)
+
     const large = {
       ...value,
       rawCaptureRefs: Array.from({ length: 8 }, (_, reference) => ({
@@ -249,16 +257,20 @@ it("applies byte-budget backpressure before record capacity without committing p
         contentFormatRevision: "x".repeat(128)
       }))
     }
+
     const receipt = journal.append(large)
+
     if (receipt.outcome === "backpressure") {
       refused = true
       expect(journal.records).toHaveLength(accepted)
       expect(createEventJournal({ storage }).records).toHaveLength(accepted)
       break
     }
+
     expect(receipt.outcome).toBe("accepted")
     accepted += 1
   }
+
   expect(refused).toBe(true)
   expect(accepted).toBeGreaterThan(0)
 })
@@ -266,9 +278,11 @@ it("applies byte-budget backpressure before record capacity without committing p
 it("propagates unexpected integrity failures without committing", () => {
   const storage = createVirtualEventJournalStorage()
   const journal = createEventJournal({ storage })
+
   const spy = vi.spyOn(crypto, "createHash").mockImplementationOnce(() => {
     throw new Error("hash unavailable")
   })
+
   try {
     expect(() => journal.append(record("failed", 10))).toThrow("hash unavailable")
     expect(journal.records).toEqual([])

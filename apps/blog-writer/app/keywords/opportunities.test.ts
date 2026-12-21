@@ -31,6 +31,7 @@ describe("score", () => {
 
   it("discounts a result page whose clicks an AI overview is taking", () => {
     const plain = score(candidate("wax", "competitor_gap"), cluster({ clusterId: "wax" }), 2000, new Set())
+
     const overview = score(
       candidate("wax", "competitor_gap"),
       cluster({ clusterId: "wax", hasAiOverview: true }),
@@ -49,6 +50,7 @@ describe("score", () => {
       2000,
       new Set()
     )
+
     const assumed = score(candidate("wax", "competitor_gap"), cluster({ clusterId: "wax" }), 2000, new Set())
 
     expect(proven.score).toBeGreaterThan(assumed.score)

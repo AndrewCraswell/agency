@@ -67,18 +67,21 @@ export async function importKeywordEvidence(
   const limit = options.rowLimitPerDomain ?? DEFAULT_ROW_LIMIT_PER_DOMAIN
 
   const begun = await beginKeywordImport(shopDomain, trigger, { force: options.force })
+
   if (begun.outcome === "current") {
     return { outcome: "current", lastImport: begun.lastImport }
   }
 
   const { plan } = begun
   let providerLocationName: string | null
+
   try {
     providerLocationName = await findProviderLocationName(plan.market)
   } catch (error) {
     await failKeywordImport(plan, "unreachable")
     throw error
   }
+
   // Nothing here is recoverable by retrying, and every domain would fail identically, so the run ends before it spends
   // anything rather than billing six requests to learn the same thing six times.
   if (providerLocationName === null) {
@@ -94,6 +97,7 @@ export async function importKeywordEvidence(
       // Tracked outside the attempt so that a domain which fails after the provider answered still reports what the
       // answer cost. The money left the account whether or not the rows survived.
       let cost = 0
+
       try {
         const response = await fetchRankedKeywords({
           target: target.domain,
@@ -105,7 +109,9 @@ export async function importKeywordEvidence(
           // would discard the evidence about ourselves that we most need.
           ...(target.isOwnDomain ? {} : { filters: COMPETITOR_FILTERS })
         })
+
         cost = response.cost
+
         if (response.result === null) {
           await recordKeywordImportDomain(plan, target, {
             status: "failed",
@@ -114,6 +120,7 @@ export async function importKeywordEvidence(
           })
           continue
         }
+
         await recordKeywordImportDomain(plan, target, {
           status: "succeeded",
           cost,

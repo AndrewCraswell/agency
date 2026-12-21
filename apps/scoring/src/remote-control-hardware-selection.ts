@@ -13,8 +13,14 @@ function isPlainRecord(value: unknown): value is DataRecord {
 
 // Only the private, acyclic definition literal enters this initializer.
 function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== "object") return value
-  for (const child of Object.values(value)) deepFreeze(child)
+  if (value === null || typeof value !== "object") {
+    return value
+  }
+
+  for (const child of Object.values(value)) {
+    deepFreeze(child)
+  }
+
   return Object.freeze(value)
 }
 
@@ -27,18 +33,29 @@ function sameDataGraph(
   if (actual === null || expected === null || typeof actual !== "object" || typeof expected !== "object") {
     return Object.is(actual, expected)
   }
-  if (actualSeen.has(actual) || expectedSeen.has(expected)) return false
+
+  if (actualSeen.has(actual) || expectedSeen.has(expected)) {
+    return false
+  }
+
   actualSeen.add(actual)
   expectedSeen.add(expected)
-  if (Array.isArray(actual) !== Array.isArray(expected)) return false
+
+  if (Array.isArray(actual) !== Array.isArray(expected)) {
+    return false
+  }
+
   if (Array.isArray(actual)) {
-    if (Object.getPrototypeOf(actual) !== Array.prototype || Object.getPrototypeOf(expected) !== Array.prototype)
+    if (Object.getPrototypeOf(actual) !== Array.prototype || Object.getPrototypeOf(expected) !== Array.prototype) {
       return false
+    }
   } else if (!(isPlainRecord(actual) && isPlainRecord(expected))) {
     return false
   }
+
   const actualKeys = Reflect.ownKeys(actual)
   const expectedKeys = Reflect.ownKeys(expected)
+
   if (
     actualKeys.length !== expectedKeys.length ||
     actualKeys.some((key) => typeof key === "symbol") ||
@@ -46,10 +63,15 @@ function sameDataGraph(
   ) {
     return false
   }
+
   return expectedKeys.every((key) => {
-    if (!actualKeys.includes(key)) return false
+    if (!actualKeys.includes(key)) {
+      return false
+    }
+
     const actualDescriptor = Object.getOwnPropertyDescriptor(actual, key)
     const expectedDescriptor = Object.getOwnPropertyDescriptor(expected, key)
+
     return (
       actualDescriptor !== undefined &&
       expectedDescriptor !== undefined &&
@@ -441,6 +463,7 @@ export function validateRemoteControlHardwareSelection(value: unknown): true {
   if (!sameDataGraph(value, remoteControlHardwareSelection)) {
     throw new RangeError("RC-04 must exactly match the reviewed handheld hardware-selection contract")
   }
+
   // Exact graph equality above already includes every candidate, budget and release gate.
   return true
 }

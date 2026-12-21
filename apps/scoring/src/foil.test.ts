@@ -15,6 +15,7 @@ const CLOSED: FoilContact = {
   integrity: "intact",
   targetContext: "target"
 }
+
 const ON_TARGET: FoilContact = { ...CLOSED, circuitBreak: "open" }
 const OFF_TARGET: FoilContact = { ...ON_TARGET, targetContext: "nonTarget" }
 
@@ -89,6 +90,7 @@ describe("foil scoring state machine", () => {
   ] as const)("suppresses a %s %s without disturbing the other side", (side, integrity, observationStatus) => {
     const fault: FoilContact = { ...ON_TARGET, integrity }
     const otherSide = side === "left" ? "right" : "left"
+
     const state = replay(
       side === "left"
         ? [sample(0, fault, ON_TARGET), sample(13_000, fault, ON_TARGET)]

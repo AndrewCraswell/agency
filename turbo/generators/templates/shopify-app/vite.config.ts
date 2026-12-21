@@ -9,6 +9,7 @@ if (process.env.HOST && (!process.env.SHOPIFY_APP_URL || process.env.SHOPIFY_APP
 }
 
 const host = new URL(process.env.SHOPIFY_APP_URL || "http://localhost").hostname
+
 const hmr =
   host === "localhost"
     ? { protocol: "ws", host: "localhost", port: 64999, clientPort: 64999 }

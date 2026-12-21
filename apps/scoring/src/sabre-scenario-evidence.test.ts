@@ -12,6 +12,7 @@ import {
 } from "./sabre-scenario-evidence.js"
 
 type ExpectedDiagnostic = SabreScenarioDiagnosticEvidence & { id: string }
+
 type ScenarioDocument = {
   expect: {
     decisions: readonly unknown[]
@@ -27,6 +28,7 @@ const docsDirectory = resolve(import.meta.dirname, "../docs")
 const fixtureDirectory = resolve(docsDirectory, "golden-scenarios")
 const schema = JSON.parse(readFileSync(resolve(docsDirectory, "golden-scenario.schema.json"), "utf8"))
 const validateScenario = new Ajv2020({ allErrors: true, strict: false }).compile<ScenarioDocument>(schema)
+
 const diagnosticFixtures = [
   "sabre-control-break-diagnostic-boundaries.json",
   "sabre-white-abnormal-change-latch.json",
@@ -35,7 +37,11 @@ const diagnosticFixtures = [
 
 function readScenario(file: string): ScenarioDocument {
   const value: unknown = JSON.parse(readFileSync(resolve(fixtureDirectory, file), "utf8"))
-  if (!validateScenario(value)) throw new Error(`${file} is invalid: ${JSON.stringify(validateScenario.errors)}`)
+
+  if (!validateScenario(value)) {
+    throw new Error(`${file} is invalid: ${JSON.stringify(validateScenario.errors)}`)
+  }
+
   return value
 }
 
@@ -211,7 +217,11 @@ describe("sabre golden-scenario evidence", () => {
     const scenario = readScenario("sabre-yellow-onset-clear.json")
     const invalidTuple = structuredClone(scenario)
     const first = invalidTuple.expect.diagnostics?.[0]
-    if (first === undefined) throw new Error("Expected a diagnostic fixture")
+
+    if (first === undefined) {
+      throw new Error("Expected a diagnostic fixture")
+    }
+
     first.audible = "requested"
 
     expect(validateScenario(invalidTuple)).toBe(false)
@@ -221,7 +231,11 @@ describe("sabre golden-scenario evidence", () => {
     const scenario = readScenario("sabre-yellow-onset-clear.json")
     const tooManyDiagnostics = structuredClone(scenario)
     const template = tooManyDiagnostics.expect.diagnostics?.[0]
-    if (template === undefined) throw new Error("Expected a diagnostic fixture")
+
+    if (template === undefined) {
+      throw new Error("Expected a diagnostic fixture")
+    }
+
     tooManyDiagnostics.expect.diagnostics = Array.from({ length: 4_097 }, (_, index) => ({
       ...template,
       id: `diagnostic-${index}`
@@ -230,13 +244,21 @@ describe("sabre golden-scenario evidence", () => {
 
     const tooManySources = structuredClone(scenario)
     const first = tooManySources.expect.diagnostics?.[0]
-    if (first === undefined) throw new Error("Expected a diagnostic fixture")
+
+    if (first === undefined) {
+      throw new Error("Expected a diagnostic fixture")
+    }
+
     first.sourceInputIds = ["one", "two", "three"]
     expect(validateScenario(tooManySources)).toBe(false)
 
     const duplicateSources = structuredClone(scenario)
     const duplicateFirst = duplicateSources.expect.diagnostics?.[0]
-    if (duplicateFirst === undefined) throw new Error("Expected a diagnostic fixture")
+
+    if (duplicateFirst === undefined) {
+      throw new Error("Expected a diagnostic fixture")
+    }
+
     duplicateFirst.sourceInputIds = ["same", "same"]
     expect(validateScenario(duplicateSources)).toBe(false)
   })

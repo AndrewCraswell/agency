@@ -74,28 +74,36 @@ export type Opportunity = Candidate & {
 export function rankOpportunities(candidates: Candidate[], clusters: Cluster[], context: DetectorContext) {
   const byId = new Map(clusters.map((cluster) => [cluster.clusterId, cluster]))
   const peakDemand = Math.max(1, ...clusters.map((cluster) => cluster.demand))
+
   const scored = candidates.flatMap((candidate) => {
     const cluster = byId.get(candidate.clusterId)
+
     if (cluster === undefined) {
       return []
     }
+
     return [score(candidate, cluster, peakDemand, context.catalogueTerms)]
   })
+
   const collapsed = [...groupByCluster(scored).values()].map((findings) => collapse(findings))
   const actionable = collapsed.filter((opportunity) => opportunity.verdict !== "no_action")
+
   const suppressed = collapsed
     .filter((opportunity) => opportunity.verdict === "no_action")
     .sort((left, right) => right.score - left.score)
+
   return { opportunities: interleave(actionable), suppressed }
 }
 
 function groupByCluster(scored: Opportunity[]) {
   const grouped = new Map<string, Opportunity[]>()
+
   for (const opportunity of scored) {
     const found = grouped.get(opportunity.clusterId) ?? []
     found.push(opportunity)
     grouped.set(opportunity.clusterId, found)
   }
+
   return grouped
 }
 
@@ -110,6 +118,7 @@ function collapse(findings: Opportunity[]): Opportunity {
   const byScore = [...findings].sort((left, right) => right.score - left.score)
   const leader = byScore.find((finding) => finding.verdict === "no_action") ?? byScore[0]
   invariant(leader !== undefined, "A cluster group always holds at least one finding.")
+
   return {
     ...leader,
     supporting: byScore
@@ -152,15 +161,19 @@ export function score(
       reason: describeDistance(cluster)
     }
   ]
+
   const total = components.reduce((sum, component) => sum + component.value, 0)
+
   if (cluster.hasAiOverview) {
     components.push({
       name: "ai_overview",
       value: total * (AI_OVERVIEW_DISCOUNT - 1),
       reason: "An AI overview sits above these results, so a given position earns fewer clicks than usual."
     })
+
     return { ...candidate, score: total * AI_OVERVIEW_DISCOUNT, components, supporting: [] }
   }
+
   return { ...candidate, score: total, components, supporting: [] }
 }
 
@@ -169,9 +182,11 @@ function reachability(cluster: Cluster) {
   if (cluster.hasEditorialProof) {
     return 1
   }
+
   if (cluster.isReachable) {
     return 0.6
   }
+
   return 0.1
 }
 
@@ -179,9 +194,11 @@ function describeReachability(cluster: Cluster) {
   if (cluster.hasEditorialProof) {
     return "A tracked domain holds the first page here with an article, so an article can win it."
   }
+
   if (cluster.isReachable) {
     return `The search reads as ${cluster.mainIntent ?? "informational"}, which an article can answer.`
   }
+
   return "The first page is commercial, so an article is unlikely to displace it."
 }
 
@@ -190,14 +207,17 @@ function relevance(cluster: Cluster, catalogueTerms: Set<string>) {
   if (cluster.keywords.length === 0 || catalogueTerms.size === 0) {
     return 0
   }
+
   return matchingTerms(cluster, catalogueTerms).length / cluster.keywords.length
 }
 
 function describeRelevance(cluster: Cluster, catalogueTerms: Set<string>) {
   const matches = matchingTerms(cluster, catalogueTerms)
+
   if (matches.length === 0) {
     return "Nothing in your catalogue matches these terms."
   }
+
   return `${String(matches.length)} of these terms name something you sell, including "${matches[0] ?? ""}".`
 }
 
@@ -217,15 +237,19 @@ function matchingTerms(cluster: Cluster, catalogueTerms: Set<string>) {
 /** Nearly ranking is the cheapest work there is, so it is worth more than ranking nowhere and more than being done. */
 function distance(cluster: Cluster) {
   const position = cluster.ourBestPosition
+
   if (position === null) {
     return 0.4
   }
+
   if (position >= PAGE_TWO_START && position <= PAGE_THREE_END) {
     return 1
   }
+
   if (position <= TOP_TEN) {
     return 0.2
   }
+
   return 0.6
 }
 
@@ -233,6 +257,7 @@ function describeDistance(cluster: Cluster) {
   if (cluster.ourBestPosition === null) {
     return "We don't rank for any of these terms yet."
   }
+
   return `Our best position across these terms is ${String(cluster.ourBestPosition)}.`
 }
 
@@ -245,24 +270,31 @@ function describeDistance(cluster: Cluster) {
  */
 function interleave(opportunities: Opportunity[]) {
   const queues = new Map<string, Opportunity[]>()
+
   for (const opportunity of [...opportunities].sort((left, right) => right.score - left.score)) {
     const queue = queues.get(opportunity.detector) ?? []
+
     if (queue.length < DETECTOR_CAP) {
       queue.push(opportunity)
     }
+
     queues.set(opportunity.detector, queue)
   }
+
   // Rules are served in the order of their strongest row, so the best finding overall still leads the list.
   const ordered = [...queues.values()].sort((left, right) => (right[0]?.score ?? 0) - (left[0]?.score ?? 0))
   const rows: Opportunity[] = []
   const depth = Math.max(0, ...ordered.map((queue) => queue.length))
+
   for (let index = 0; index < depth; index += 1) {
     for (const queue of ordered) {
       const opportunity = queue[index]
+
       if (opportunity !== undefined) {
         rows.push(opportunity)
       }
     }
   }
+
   return rows
 }

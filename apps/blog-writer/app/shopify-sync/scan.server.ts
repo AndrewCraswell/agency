@@ -108,6 +108,7 @@ const connections = {
 }
 
 type ConnectionName = keyof typeof connections
+
 type Graphql = (query: string, options: { variables: { after: string | null } }) => Promise<Response>
 
 export type ScannedShopifyResource = {
@@ -204,6 +205,7 @@ function normalizeProduct(
     vendor: product.vendor,
     priceRange: product.priceRangeV2
   }
+
   const isPublished = product.publishedAt !== null
 
   return {
@@ -242,6 +244,7 @@ function normalizeCollection(
   isPublished: boolean
 ): ScannedShopifyResource {
   const metadata = { productCount: collection.productsCount.count }
+
   return {
     shopifyGid: collection.id,
     resourceType: "collection",
@@ -268,6 +271,7 @@ function normalizeCollection(
 
 function normalizeBlog(shopDomain: string, locale: string, blog: z.infer<typeof BlogSchema>): ScannedShopifyResource {
   const metadata = { commentPolicy: blog.commentPolicy, tags: blog.tags }
+
   return {
     shopifyGid: blog.id,
     resourceType: "blog",
@@ -299,6 +303,7 @@ function normalizeArticle(
     authorName: article.author?.name ?? "",
     tags: article.tags
   }
+
   return {
     shopifyGid: article.id,
     resourceType: "article",
@@ -324,6 +329,7 @@ function normalizeArticle(
 
 function normalizePage(shopDomain: string, locale: string, page: z.infer<typeof PageSchema>): ScannedShopifyResource {
   const metadata = {}
+
   return {
     shopifyGid: page.id,
     resourceType: "page",
@@ -359,12 +365,14 @@ async function readConnection<NodeSchema extends z.ZodType>(
 
   do {
     const response = await graphql(queries[connectionName], { variables: { after } })
+
     const payload = z
       .object({
         data: z.record(z.string(), z.unknown()),
         errors: z.array(z.object({ message: z.string() })).optional()
       })
       .parse(await response.json())
+
     if (payload.errors?.length) {
       throw new Error(payload.errors.map(({ message }) => message).join("; "))
     }
@@ -372,8 +380,10 @@ async function readConnection<NodeSchema extends z.ZodType>(
     const connection = z
       .object({ nodes: z.array(nodeSchema), pageInfo: PageInfoSchema })
       .parse(payload.data[responseField])
+
     nodes.push(...connection.nodes)
     after = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null
+
     if (connection.pageInfo.hasNextPage && after === null) {
       throw new Error(`${connectionName} returned hasNextPage without an endCursor`)
     }
@@ -384,6 +394,7 @@ async function readConnection<NodeSchema extends z.ZodType>(
 
 export async function scanShopifyResources(shopDomain: string, graphql: Graphql) {
   const shopResponse = await graphql(shopQuery, { variables: { after: null } })
+
   const shopPayload = z
     .object({
       data: z.object({
@@ -392,11 +403,15 @@ export async function scanShopifyResources(shopDomain: string, graphql: Graphql)
       })
     })
     .parse(await shopResponse.json())
+
   const primaryLocale = shopPayload.data.shopLocales.find(({ primary }) => primary)
+
   if (primaryLocale === undefined) {
     throw new Error("Shopify did not return a primary shop locale")
   }
+
   const shop = ShopSchema.parse({ ...shopPayload.data.shop, primaryLocale: primaryLocale.locale })
+
   const [products, collections, publishedCollections, blogs, articles, pages] = await Promise.all([
     readConnection(graphql, "products", ProductSchema),
     readConnection(graphql, "collections", CollectionSchema),
@@ -405,6 +420,7 @@ export async function scanShopifyResources(shopDomain: string, graphql: Graphql)
     readConnection(graphql, "articles", ArticleSchema),
     readConnection(graphql, "pages", PageSchema)
   ])
+
   const liveCollectionGids = new Set(publishedCollections.map(({ id }) => id))
 
   return {

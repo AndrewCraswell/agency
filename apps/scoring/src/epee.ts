@@ -141,6 +141,7 @@ export function advanceEpeeScoring(
     sample.atUs,
     resolvedTimingTable.epee.contactMinimumUs
   )
+
   const rightAdvance = advanceContact(
     "right",
     state.right,
@@ -148,6 +149,7 @@ export function advanceEpeeScoring(
     sample.atUs,
     resolvedTimingTable.epee.contactMinimumUs
   )
+
   const newHits = [leftAdvance.hit, rightAdvance.hit].filter((hit): hit is EpeeHit => hit !== null).sort(compareHits)
 
   let firstHitAtUs = state.firstHitAtUs
@@ -169,6 +171,7 @@ export function advanceEpeeScoring(
     firstHitAtUs !== null &&
     (isPendingInsideLockout(leftAdvance.contact, firstHitAtUs, resolvedTimingTable.epee.doubleHitWindowUs) ||
       isPendingInsideLockout(rightAdvance.contact, firstHitAtUs, resolvedTimingTable.epee.doubleHitWindowUs))
+
   const isLocked =
     firstHitAtUs !== null && sample.atUs - firstHitAtUs > resolvedTimingTable.epee.doubleHitWindowUs && !hasPendingHit
 

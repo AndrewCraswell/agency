@@ -116,6 +116,7 @@ function assertSafeInteger(value: unknown, description: string): asserts value i
 
 function assertBoundedCount(value: unknown, description: string, maximum: number): asserts value is number {
   assertNonnegativeSafeInteger(value, description)
+
   if (value === 0 || value > maximum) {
     throw new RangeError(`${description} must be from 1 through ${maximum}`)
   }
@@ -135,16 +136,21 @@ function assertPublicDataObject(
   ) {
     throw new TypeError(`${description} must be a plain object`)
   }
+
   const keys = Reflect.ownKeys(value)
+
   for (const key of keys) {
     if (typeof key !== "string" || !allowedKeys.includes(key)) {
       throw new TypeError(`${description} contains an unknown property`)
     }
+
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
+
     if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${description} properties must be enumerable data values`)
     }
   }
+
   for (const key of requiredKeys) {
     if (!Object.hasOwn(value, key)) {
       throw new TypeError(`${description} requires ${key}`)
@@ -163,9 +169,11 @@ function assertAnchor(value: unknown): asserts value is WallClockAnchor {
   assertIdentifier(anchor.anchorId, "Wall-clock anchor ID")
   assertNonnegativeSafeInteger(anchor.sampledAtUs, "Wall-clock anchor sampled timestamp")
   assertIdentifier(anchor.scoringBootId, "Wall-clock anchor scoring boot ID")
+
   if (anchor.source !== "network-time" && anchor.source !== "rtc") {
     throw new TypeError("Wall-clock anchor source must be network-time or rtc")
   }
+
   assertSafeInteger(anchor.wallClockAtUs, "Wall-clock anchor timestamp")
   assertNonnegativeSafeInteger(anchor.uncertaintyUs, "Wall-clock anchor uncertainty")
 }
@@ -191,36 +199,45 @@ function compareOrderingKeys(left: OrderingKey, right: OrderingKey): number {
   if (left.decisionAtUs !== right.decisionAtUs) {
     return left.decisionAtUs < right.decisionAtUs ? -1 : 1
   }
+
   if (left.firstSequence !== right.firstSequence) {
     return left.firstSequence < right.firstSequence ? -1 : 1
   }
+
   if (left.lastSequence !== right.lastSequence) {
     return left.lastSequence < right.lastSequence ? -1 : 1
   }
+
   return 0
 }
 
 function checkedAdd(left: number, right: number, description: string): number {
   const result = left + right
+
   if (!Number.isSafeInteger(result)) {
     throw new RangeError(`${description} exceeds the safe integer range`)
   }
+
   return result
 }
 
 function checkedSubtract(left: number, right: number, description: string): number {
   const result = left - right
+
   if (!Number.isSafeInteger(result)) {
     throw new RangeError(`${description} exceeds the safe integer range`)
   }
+
   return result
 }
 
 function driftUncertaintyUs(elapsedUs: number, maximumDriftPpm: number): number {
   const numerator = elapsedUs * maximumDriftPpm
+
   if (!Number.isSafeInteger(numerator)) {
     throw new RangeError("Wall-clock drift calculation exceeds the safe integer range")
   }
+
   return Math.ceil(numerator / 1_000_000)
 }
 
@@ -233,16 +250,21 @@ function estimateFromAnchor(
   if (decisionAtUs < anchor.sampledAtUs) {
     return freezeWallClock({ reason: "anchor-after-decision", status: "unavailable" })
   }
+
   const elapsedUs = decisionAtUs - anchor.sampledAtUs
+
   if (elapsedUs > maxAnchorAgeUs) {
     return freezeWallClock({ reason: "stale-anchor", status: "unavailable" })
   }
+
   const estimatedAtUs = checkedAdd(anchor.wallClockAtUs, elapsedUs, "Wall-clock estimate")
+
   const uncertaintyUs = checkedAdd(
     anchor.uncertaintyUs,
     driftUncertaintyUs(elapsedUs, maximumDriftPpm),
     "Wall-clock uncertainty"
   )
+
   return freezeWallClock({
     anchorId: anchor.anchorId,
     correctionFromPreviousUs: anchor.correctionFromPreviousUs,
@@ -262,6 +284,7 @@ function findAnchor(
 ): AppliedWallClockAnchor | null {
   let latestApplicable: AppliedWallClockAnchor | null = null
   let earliestLater: AppliedWallClockAnchor | null = null
+
   for (const anchor of anchors) {
     if (anchor.scoringBootId === scoringBootId) {
       if (anchor.sampledAtUs <= decisionAtUs) {
@@ -271,6 +294,7 @@ function findAnchor(
       }
     }
   }
+
   return latestApplicable ?? earliestLater
 }
 
@@ -288,9 +312,11 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
   )
   assertIdentifier(options.applicationBootId, "Application boot ID")
   assertNonnegativeSafeInteger(options.maximumDriftPpm, "Maximum drift PPM")
+
   if (options.maximumDriftPpm > MAX_APPLICATION_TIME_DRIFT_PPM) {
     throw new RangeError(`Maximum drift PPM cannot exceed ${MAX_APPLICATION_TIME_DRIFT_PPM}`)
   }
+
   const maxAnchorAgeUs = options.maxAnchorAgeUs ?? DEFAULT_MAX_ANCHOR_AGE_US
   const maxAnchors = options.maxAnchors ?? DEFAULT_APPLICATION_TIME_MAX_ANCHORS
   const maxEntries = options.maxEntries ?? DEFAULT_APPLICATION_TIME_MAX_ENTRIES
@@ -307,17 +333,21 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
 
   function synchronize(value: WallClockAnchor): AppliedWallClockAnchor {
     assertAnchor(value)
+
     if (anchors.length === maxAnchors) {
       throw new RangeError("Application time anchor capacity is exhausted")
     }
+
     if (anchorIds.has(value.anchorId)) {
       throw new RangeError("Wall-clock anchor ID is already present")
     }
 
     const previous = lastAnchorByScoringBoot.get(value.scoringBootId)
+
     if (previous !== undefined && value.sampledAtUs <= previous.sampledAtUs) {
       throw new RangeError("Wall-clock anchors must advance within a scoring boot")
     }
+
     const correctionFromPreviousUs =
       previous === undefined
         ? null
@@ -326,6 +356,7 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
             checkedAdd(previous.wallClockAtUs, value.sampledAtUs - previous.sampledAtUs, "Prior wall-clock estimate"),
             "Wall-clock correction"
           )
+
     const applied = freeze({
       anchorId: value.anchorId,
       correctionFromPreviousUs,
@@ -335,43 +366,54 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
       uncertaintyUs: value.uncertaintyUs,
       wallClockAtUs: value.wallClockAtUs
     })
+
     anchors.push(applied)
     anchorIds.add(applied.anchorId)
     lastAnchorByScoringBoot.set(applied.scoringBootId, applied)
+
     return applied
   }
 
   function observe(value: DecisionRecord): ApplicationTimelineEntry {
     const record = parseDecisionRecord(value)
+
     if (timeline.length === maxEntries) {
       throw new RangeError("Application time entry capacity is exhausted")
     }
+
     if (recordIds.has(record.recordId)) {
       throw new RangeError("Application time metadata cannot order a duplicate record ID")
     }
+
     const scoringBootId = record.provenance.firmware.scoringBootId
     const key = orderingKey(record)
     const previousScoringBootEntry = lastEntryByScoringBoot.get(scoringBootId)
+
     const comparison =
       previousScoringBootEntry === undefined ? 1 : compareOrderingKeys(key, previousScoringBootEntry.key)
+
     if (comparison < 0) {
       throw new RangeError("Application time metadata received an ambiguous scoring-boot order")
     }
 
     const previousApplication = timeline.at(-1)
     const anchor = findAnchor(anchors, scoringBootId, record.decisionAtUs)
+
     const wallClock =
       anchor === null
         ? freezeWallClock({ reason: "offline", status: "unavailable" })
         : estimateFromAnchor(anchor, record.decisionAtUs, maxAnchorAgeUs, options.maximumDriftPpm)
+
     const relationToPreviousApplicationRecord: ApplicationTimelineEntry["ordering"]["relationToPreviousApplicationRecord"] =
       previousApplication === undefined
         ? "first"
         : previousApplication.monotonic.scoringBootId === scoringBootId
           ? "ordered"
           : "indeterminate-across-scoring-boots"
+
     const relationWithinScoringBoot: ApplicationTimelineEntry["ordering"]["relationWithinScoringBoot"] =
       previousScoringBootEntry === undefined ? "first" : comparison === 0 ? "same-authority-instant" : "ordered"
+
     const entry = freeze({
       applicationBootId: options.applicationBootId,
       applicationSequence: timeline.length,
@@ -385,9 +427,11 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
       }),
       wallClock
     })
+
     timeline.push(entry)
     recordIds.add(record.recordId)
     lastEntryByScoringBoot.set(scoringBootId, freeze({ key, recordId: record.recordId }))
+
     return entry
   }
 

@@ -13,21 +13,25 @@ const handheldReferee: ControllerIdentity = {
   kind: "paired-handheld",
   permission: "referee"
 }
+
 const handheldSupervisor: ControllerIdentity = {
   controllerId: "remote-supervisor-01",
   kind: "paired-handheld",
   permission: "supervisor"
 }
+
 const applicationReferee: ControllerIdentity = {
   controllerId: "console-01",
   kind: "local-application",
   permission: "referee"
 }
+
 const applicationSupervisor: ControllerIdentity = {
   controllerId: "console-supervisor-01",
   kind: "local-application",
   permission: "supervisor"
 }
+
 const tournamentSupervisor: ControllerIdentity = {
   controllerId: "tournament-01",
   kind: "tournament-controller",
@@ -75,6 +79,7 @@ describe("RC-01 remote-control authority contract", () => {
       expect(gate(controller).state.activeController).toEqual(controller)
       expect(() => parseAuthorityRequest(workflowRequest(identifier, controller))).not.toThrow()
     }
+
     for (const identifier of invalidIdentifiers) {
       const controller = { ...handheldReferee, controllerId: identifier }
       expect(() => gate(controller)).toThrow(TypeError)
@@ -103,6 +108,7 @@ describe("RC-01 remote-control authority contract", () => {
     ).toMatchObject({ disposition: "rejected", reason: "controller-permission-not-permitted" })
 
     const authority = gate(applicationSupervisor)
+
     const transferred = authority.receive({
       controller: applicationSupervisor,
       expectedAuthorityRevision: 7,
@@ -196,6 +202,7 @@ describe("RC-01 remote-control authority contract", () => {
     ).toMatchObject({ disposition: "rejected", reason: "controller-permission-not-permitted" })
 
     const authority = gate(handheldSupervisor)
+
     for (const type of ["scoring-reset-request", "bout-reset-request"] as const) {
       expect(
         authority.receive({
@@ -227,6 +234,7 @@ describe("RC-01 remote-control authority contract", () => {
       remoteId: "remote-01",
       schemaVersion: 1
     })
+
     const request = mapApprovedWeaponCommand(command)
     const authority = gate(handheldReferee)
 
@@ -315,6 +323,7 @@ describe("RC-01 remote-control authority contract", () => {
       authorityRevision: 7,
       maxPendingScoringCoreRequests: 1
     })
+
     expect(authority.receive({ ...workflowRequest("first-rearm"), type: "scoring-rearm-request" })).toMatchObject({
       disposition: "scoring-core-pending"
     })
@@ -347,6 +356,7 @@ describe("RC-01 remote-control authority contract", () => {
     for (const value of [inherited, accessor, nonEnumerable, null, { type: "unknown" }]) {
       expect(() => parseAuthorityRequest(value)).toThrow(TypeError)
     }
+
     expect(() =>
       parseScoringCoreAuthorityResponse({
         authority: "stm32-scoring",
@@ -361,6 +371,7 @@ describe("RC-01 remote-control authority contract", () => {
 describe("authority validation boundaries", () => {
   it("rejects malformed requests, controllers and revisions", () => {
     const request = workflowRequest("request")
+
     for (const bad of [
       null,
       { ...request, type: 1 },
@@ -372,6 +383,7 @@ describe("authority validation boundaries", () => {
     ]) {
       expect(() => parseAuthorityRequest(bad)).toThrow(TypeError)
     }
+
     for (const type of [
       "bout-workflow-command",
       "snapshot-load-request",
@@ -381,6 +393,7 @@ describe("authority validation boundaries", () => {
     ]) {
       expect(() => parseAuthorityRequest({ ...request, type, extra: true })).toThrow(TypeError)
     }
+
     expect(() =>
       createRemoteControlAuthority({ activeController: null, authorityRevision: 0, maxRememberedRequestIds: 0 })
     ).toThrow()
@@ -390,11 +403,13 @@ describe("authority validation boundaries", () => {
     expect(
       createRemoteControlAuthority({ activeController: null, authorityRevision: 0 }).receive(request)
     ).toMatchObject({ reason: "no-active-controller" })
+
     const bounded = createRemoteControlAuthority({
       activeController: handheldReferee,
       authorityRevision: 7,
       maxRememberedRequestIds: 1
     })
+
     expect(bounded.receive(request).disposition).toBe("application-applied")
     expect(bounded.receive(workflowRequest("second"))).toMatchObject({ reason: "request-history-full" })
     expect(gate(applicationSupervisor).receiveScoringCoreResponse({})).toMatchObject({ reason: "malformed" })
@@ -410,10 +425,12 @@ describe("authority validation boundaries", () => {
         type: "snapshot-load-request"
       })
     ).toMatchObject({ reason: "controller-permission-not-permitted" })
+
     const exhausted = createRemoteControlAuthority({
       activeController: applicationSupervisor,
       authorityRevision: Number.MAX_SAFE_INTEGER
     })
+
     expect(
       exhausted.receive({
         ...workflowRequest("transfer", applicationSupervisor, Number.MAX_SAFE_INTEGER),

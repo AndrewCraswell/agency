@@ -11,12 +11,15 @@ describe("strict data object boundaries", () => {
 
   it("rejects accessors without invoking them and rejects hidden properties", () => {
     let reads = 0
+
     const accessor = {
       get field() {
         reads += 1
+
         return 1
       }
     }
+
     expect(() => strictDataObject(accessor, "record")).toThrow("enumerable data values")
     expect(reads).toBe(0)
     expect(() => strictDataObject(Object.defineProperty({}, "field", { value: 1 }), "record")).toThrow(
@@ -42,17 +45,20 @@ describe("strict data object boundaries", () => {
 
   it("rejects keys changed by a proxy between structural and exact checks", () => {
     let calls = 0
+
     const value = new Proxy(
       { field: 1 },
       {
         ownKeys: () => (++calls === 1 ? ["field"] : [Symbol("field")])
       }
     )
+
     expect(() => strictExactDataObject(value, ["field"], "record")).toThrow("missing or unrecognized fields")
   })
 
   it("checks required ownership after enumerating keys", () => {
     let calls = 0
+
     const value = new Proxy(
       { field: 1 },
       {
@@ -60,6 +66,7 @@ describe("strict data object boundaries", () => {
           ++calls === 1 ? Object.getOwnPropertyDescriptor(target, key) : undefined
       }
     )
+
     expect(() => strictExactDataObject(value, ["field"], "record")).toThrow("missing or unrecognized fields")
   })
 })

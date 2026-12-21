@@ -25,14 +25,17 @@ const defaultDependencies: Dependencies = {
   repository: {
     async begin(shopDomain) {
       const { shopifySyncRepository } = await import("../persistence/shopify-sync-repository.server")
+
       return shopifySyncRepository.begin(shopDomain)
     },
     async applySnapshot(snapshot) {
       const { shopifySyncRepository } = await import("../persistence/shopify-sync-repository.server")
+
       return shopifySyncRepository.applySnapshot(snapshot)
     },
     async recordFailure(identity, error) {
       const { shopifySyncRepository } = await import("../persistence/shopify-sync-repository.server")
+
       return shopifySyncRepository.recordFailure(identity, error)
     }
   },
@@ -53,6 +56,7 @@ export async function synchronizeShopifyStore(
   dependencies: Dependencies = defaultDependencies
 ): Promise<ShopifySnapshot> {
   const identity = await dependencies.repository.begin(shopDomain)
+
   try {
     const snapshot = await dependencies.scan(shopDomain, graphql)
     await dependencies.repository.applySnapshot({
@@ -68,6 +72,7 @@ export async function synchronizeShopifyStore(
       resources: snapshot.resources,
       synchronizedAt: dependencies.now()
     })
+
     return { ...snapshot, tenantId: identity.tenantId }
   } catch (error) {
     await dependencies.repository.recordFailure(identity, error)

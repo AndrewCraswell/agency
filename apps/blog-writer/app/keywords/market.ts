@@ -15,6 +15,7 @@ export type KeywordMarket = {
 }
 
 const CountryCodeSchema = z.string().regex(/^[A-Z]{2}$/u)
+
 // A few markets are only measured in a regional variant of their language, Chinese in China among them, so a bare
 // two-letter code cannot describe every market the provider covers.
 const LanguageCodeSchema = z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/u)
@@ -44,6 +45,7 @@ export function resolveKeywordMarket(countryCode: string | null, primaryLocale: 
 export function describeKeywordMarket(countryCode: string | null, languageCode: string | null): KeywordMarket | null {
   const country = CountryCodeSchema.safeParse(countryCode?.toUpperCase())
   const language = LanguageCodeSchema.safeParse(languageCode)
+
   if (!country.success || !language.success) {
     return null
   }
@@ -52,6 +54,7 @@ export function describeKeywordMarket(countryCode: string | null, languageCode: 
   // unchanged is how an unrecognized country announces itself. The reserved codes are named instead of echoed, and
   // they are left to the provider to refuse, because a store's billing country never carries one.
   const locationName = countryNames.of(country.data)
+
   if (locationName === undefined || locationName === country.data) {
     return null
   }

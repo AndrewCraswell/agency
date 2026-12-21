@@ -37,5 +37,6 @@ export type ButtonProps = React.ComponentProps<"button"> &
 
 export function Button({ asChild = false, className, size, variant, ...props }: ButtonProps) {
   const Component = asChild ? Slot : "button"
+
   return <Component className={cn(buttonVariants({ className, size, variant }))} data-slot="button" {...props} />
 }

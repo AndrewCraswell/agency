@@ -1,3 +1,5 @@
+import { calculateCrc32c } from "./crc32c.js"
+
 /**
  * M0-06 binary envelope validation and encoding.
  *
@@ -11,6 +13,7 @@ export const TRANSPORT_FRAME_VERSION = 1
 export const TRANSPORT_FRAME_HEADER_BYTES = 14
 export const TRANSPORT_FRAME_CRC_BYTES = 4
 export const MAX_TRANSPORT_PAYLOAD_BYTES = 4_096
+
 export const MAX_TRANSPORT_FRAME_BYTES =
   TRANSPORT_FRAME_HEADER_BYTES + MAX_TRANSPORT_PAYLOAD_BYTES + TRANSPORT_FRAME_CRC_BYTES
 
@@ -18,6 +21,7 @@ const MAX_UINT16 = 0xffff
 const MAX_UINT32 = 0xffff_ffff
 
 export type TransportMessageType = "decision-record" | "request" | "response" | "status"
+
 export type TransportReceiver = "esp32" | "stm32"
 
 export type TransportFrame = Readonly<{
@@ -109,38 +113,22 @@ function assertMessageDirection(receiver: TransportReceiver, messageType: Transp
 }
 
 function writeUint16(bytes: Uint8Array, offset: number, value: number): void {
-  bytes[offset] = value >>> 8
-  bytes[offset + 1] = value
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).setUint16(offset, value)
 }
 
 function writeUint32(bytes: Uint8Array, offset: number, value: number): void {
-  bytes[offset] = value >>> 24
-  bytes[offset + 1] = value >>> 16
-  bytes[offset + 2] = value >>> 8
-  bytes[offset + 3] = value
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).setUint32(offset, value)
 }
 
 function readUint16(bytes: Uint8Array, offset: number): number {
-  return bytes[offset]! * 0x100 + bytes[offset + 1]!
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(offset)
 }
 
 function readUint32(bytes: Uint8Array, offset: number): number {
-  return bytes[offset]! * 0x1_000000 + bytes[offset + 1]! * 0x1_0000 + bytes[offset + 2]! * 0x100 + bytes[offset + 3]!
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset)
 }
 
-/** Calculates the reflected Castagnoli CRC, without the frame's CRC field. */
-export function calculateCrc32c(bytes: Uint8Array): number {
-  let crc = 0xffff_ffff
-
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0x82f6_3b78 : 0)
-    }
-  }
-
-  return (crc ^ 0xffff_ffff) >>> 0
-}
+export { calculateCrc32c }
 
 /** Encodes one complete, unfragmented frame in canonical big-endian byte order. */
 export function encodeTransportFrame(frame: TransportFrame): Uint8Array {
@@ -203,18 +191,21 @@ export function decodeTransportFrame(receiver: TransportReceiver, bytes: Uint8Ar
   const messageType = messageTypeFromCode(bytes[3]!)
   assertMessageDirection(receiver, messageType)
   const flags = readUint16(bytes, 4)
+
   if (flags !== 0) {
     throw new TransportFrameError("flags")
   }
 
   const sequence = readUint32(bytes, 6)
   const payloadLength = readUint32(bytes, 10)
+
   if (payloadLength > MAX_TRANSPORT_PAYLOAD_BYTES) {
     throw new TransportFrameError("payload-length")
   }
 
   const payloadEnd = TRANSPORT_FRAME_HEADER_BYTES + payloadLength
   const expectedLength = payloadEnd + TRANSPORT_FRAME_CRC_BYTES
+
   if (bytes.length < expectedLength) {
     throw new TransportFrameError("truncated")
   }

@@ -36,6 +36,7 @@ import {
 } from "./scoring-property-harness.js"
 
 const PROPERTY_SEED = DEFAULT_PROPERTY_SEED
+
 const EPEE_NORMAL: EpeeResistanceContact = {
   circuitComplete: "closed",
   contactResistance: { resistanceMilliOhms: 10_000, resistanceUncertaintyMilliOhms: 0 },
@@ -43,6 +44,7 @@ const EPEE_NORMAL: EpeeResistanceContact = {
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 }
+
 const EPEE_OPEN: EpeeResistanceContact = {
   circuitComplete: "open",
   contactResistance: { resistanceMilliOhms: null, resistanceUncertaintyMilliOhms: null },
@@ -50,13 +52,16 @@ const EPEE_OPEN: EpeeResistanceContact = {
   groundedMaterial: "not-grounded",
   lineIntegrity: "intact"
 }
+
 const FOIL_ON_TARGET: FoilContact = {
   circuitBreak: "open",
   insulationDiagnostic: "unavailable",
   integrity: "intact",
   targetContext: "target"
 }
+
 const FOIL_CLOSED: FoilContact = { ...FOIL_ON_TARGET, circuitBreak: "closed" }
+
 const SABRE_READY: SabreContact = {
   bladeContact: "absent",
   circuitBCFault: "normal",
@@ -64,6 +69,7 @@ const SABRE_READY: SabreContact = {
   ownEquipmentFault: "absent",
   targetContact: "target"
 }
+
 const SABRE_NON_CONDUCTIVE: SabreContact = { ...SABRE_READY, targetContact: "nonConductiveSurface" }
 
 function replayEpee(samples: readonly EpeeResistanceSample[]): EpeeResistanceScoringState {
@@ -210,34 +216,42 @@ function firstSample(input: ScoringPropertyCase): EpeeResistanceSample | FoilSam
 function expectMonotonicFailure(input: ScoringPropertyCase): void {
   if (input.weapon === "epee") {
     const sample = input.samples.at(-1)
+
     if (sample === undefined) {
       throw new Error(`Property case ${input.id} has no samples`)
     }
+
     const state = replayEpee(input.samples)
     const backdated = { ...sample, atUs: sample.atUs - 1 }
     expect(() => advanceEpeeResistanceScoring(state, backdated)).toThrow(
       new RangeError("Epee resistance samples must use monotonic timestamps")
     )
+
     return
   }
 
   if (input.weapon === "foil") {
     const sample = input.samples.at(-1)
+
     if (sample === undefined) {
       throw new Error(`Property case ${input.id} has no samples`)
     }
+
     const state = replayFoil(input.samples)
     const backdated = { ...sample, atUs: sample.atUs - 1 }
     expect(() => advanceFoilScoring(state, backdated)).toThrow(
       new RangeError("Foil samples must use monotonic timestamps")
     )
+
     return
   }
 
   const sample = input.samples.at(-1)
+
   if (sample === undefined) {
     throw new Error(`Property case ${input.id} has no samples`)
   }
+
   const state = replaySabre(input.samples)
   const backdated = { ...sample, atUs: sample.atUs - 1 }
   expect(() => advanceSabreScoring(state, backdated)).toThrow(
@@ -257,9 +271,11 @@ function makeGeneratedVolatileBout(input: ScoringPropertyCase, index: number): B
       right: EPEE_OPEN
     })
     const fresh = createFreshBoutState({ boutId: `generated-${index}`, weapon: "epee" })
+
     if (fresh.weapon !== "epee") {
       throw new Error("Expected epee fresh bout")
     }
+
     return { ...fresh, scoring }
   }
 
@@ -272,9 +288,11 @@ function makeGeneratedVolatileBout(input: ScoringPropertyCase, index: number): B
       right: FOIL_CLOSED
     })
     const fresh = createFreshBoutState({ boutId: `generated-${index}`, weapon: "foil" })
+
     if (fresh.weapon !== "foil") {
       throw new Error("Expected foil fresh bout")
     }
+
     return { ...fresh, scoring }
   }
 
@@ -286,9 +304,11 @@ function makeGeneratedVolatileBout(input: ScoringPropertyCase, index: number): B
     right: SABRE_NON_CONDUCTIVE
   })
   const fresh = createFreshBoutState({ boutId: `generated-${index}`, weapon: "sabre" })
+
   if (fresh.weapon !== "sabre") {
     throw new Error("Expected sabre fresh bout")
   }
+
   return { ...fresh, scoring }
 }
 
@@ -402,21 +422,25 @@ describe("bounded seeded scoring properties", () => {
       expect(active.scoring.hits.length, `${weapon} generated hit`).toBe(1)
 
       const resetId = `${active.boutId}-reset`
+
       const reset = transitionBoutState(active, {
         authorization: "supervisor-authorized",
         cause: "bout-reset",
         nextBoutId: resetId
       })
+
       expect(reset).toEqual(expectedFreshBout(resetId, weapon))
 
       for (const changedWeapon of ["epee", "foil", "sabre"] as const) {
         const changedId = `${active.boutId}-${changedWeapon}`
+
         const changed = transitionBoutState(active, {
           authorization: "supervisor-authorized",
           cause: "weapon-change",
           nextBoutId: changedId,
           weapon: changedWeapon
         })
+
         expect(changed).toEqual(expectedFreshBout(changedId, changedWeapon))
       }
     }

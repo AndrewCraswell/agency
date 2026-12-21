@@ -22,12 +22,14 @@ function bytes(values) {
 
 function cString(value) {
   assert(typeof value === "string" && /^[a-z0-9-]+$/.test(value), "Fixture name must be lowercase ASCII")
+
   return JSON.stringify(value)
 }
 
 function hexBytes(value) {
   assert(typeof value === "string" && /^[0-9a-f]*$/i.test(value), "Encoded frame must be hex")
   assert(value.length % 2 === 0, "Encoded frame hex must contain complete bytes")
+
   return new Uint8Array(Buffer.from(value, "hex"))
 }
 
@@ -35,9 +37,11 @@ function receiverValue(receiver) {
   if (receiver === "stm32") {
     return "SCORING_STM32_TRANSPORT_RECEIVER_STM32"
   }
+
   if (receiver === "esp32") {
     return "SCORING_STM32_TRANSPORT_RECEIVER_ESP32"
   }
+
   throw new Error("Fixture receiver is invalid")
 }
 
@@ -48,8 +52,10 @@ function messageTypeValue(messageType) {
     response: "SCORING_STM32_TRANSPORT_RESPONSE",
     status: "SCORING_STM32_TRANSPORT_STATUS"
   }
+
   const value = values[messageType]
   assert(value, "Fixture message type is invalid")
+
   return value
 }
 
@@ -57,10 +63,13 @@ const artifact = JSON.parse(readFileSync(fixtureUrl, "utf8"))
 const { encodeTransportFrame } = await import(codecUrl.href)
 
 assert(artifact && typeof artifact === "object" && !Array.isArray(artifact), "Fixture root must be an object")
+
 assert(Object.keys(artifact).length === 1 && Object.hasOwn(artifact, "fixtures"), "Fixture root has unknown fields")
+
 assert(Array.isArray(artifact.fixtures) && artifact.fixtures.length > 0, "Fixture list is required")
 
 const fixtureNames = new Set()
+
 const rows = artifact.fixtures.map((fixture, index) => {
   assert(fixture && typeof fixture === "object" && !Array.isArray(fixture), "Fixture must be an object")
   assert(
@@ -80,12 +89,14 @@ const rows = artifact.fixtures.map((fixture, index) => {
     "Sequence is invalid"
   )
   const payload = new Uint8Array(Buffer.from(fixture.payloadHex, "hex"))
+
   const frame = encodeTransportFrame({
     flags: 0,
     messageType: fixture.messageType,
     payload,
     sequence: fixture.sequence
   })
+
   const encodedFrame = hexBytes(fixture.encodedHex)
   assert(Buffer.compare(frame, encodedFrame) === 0, "Immutable encoded frame does not match the TypeScript codec")
   const symbol = `SCORING_STM32_TRANSPORT_GOLDEN_${index}`
@@ -108,6 +119,7 @@ const rows = artifact.fixtures.map((fixture, index) => {
 
 const arrays = rows.map((row) => row.rendered.split("\n").slice(0, 2).join("\n")).join("\n\n")
 const fixtures = rows.map((row) => row.rendered.split("\n")[2]).join(",\n")
+
 const output = `/* Generated from fixtures/transport-frame-golden.json through dist/transport-frame.js. Do not edit. */
 #ifndef STM32_TRANSPORT_GOLDEN_FRAMES_H
 #define STM32_TRANSPORT_GOLDEN_FRAMES_H
@@ -169,6 +181,7 @@ if (mode === "--check") {
   if (readFileSync(outputUrl, "utf8") !== output) {
     throw new Error("Stale STM32 transport golden fixture translation")
   }
+
   if (readFileSync(esp32OutputUrl, "utf8") !== esp32Output) {
     throw new Error("Stale ESP32 transport golden fixture translation")
   }

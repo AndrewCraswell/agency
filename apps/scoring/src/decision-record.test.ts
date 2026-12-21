@@ -100,6 +100,7 @@ const resistanceUncertaintyWithIdentity: DecisionRecordOutcome = {
 }
 
 void identityUncertaintyWithoutComparison
+
 void resistanceUncertaintyWithIdentity
 
 const outcomes: readonly DecisionRecordOutcome[] = [
@@ -291,6 +292,7 @@ it("rejects malformed uncertainty records and exotic capture arrays", () => {
   expect(() =>
     parseDecisionRecord({ ...record(uncertaintyOutcome), outcome: { ...uncertaintyOutcome, effect: "other" } })
   ).toThrow()
+
   for (const change of [
     (items: readonly unknown[]) => {
       Object.setPrototypeOf(items, {})
@@ -303,10 +305,14 @@ it("rejects malformed uncertainty records and exotic capture arrays", () => {
     change(value.rawCaptureRefs)
     expect(() => parseDecisionRecord(value)).toThrow()
   }
+
   for (const field of ["observed", "status"]) {
     const value = structuredClone(record(identityUncertaintyOutcome))
-    if (value.outcome.disposition !== "uncertainty" || value.outcome.subject !== "identity")
+
+    if (value.outcome.disposition !== "uncertainty" || value.outcome.subject !== "identity") {
       throw new Error("Missing identity outcome")
+    }
+
     Reflect.deleteProperty(value.outcome.identity, field)
     expect(() => parseDecisionRecord(value)).toThrow()
   }

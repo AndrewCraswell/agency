@@ -106,6 +106,7 @@ export function positionOf(observation: TrackedObservation) {
 /** A stable identifier for a set of terms, so a merchant's dismissal survives an import that rebuilds every row. */
 export function fingerprintKeywords(keywords: string[]) {
   const joined = [...keywords].sort().join("\u0000")
+
   return `${fnv1a(joined, 0x811c9dc5)}${fnv1a(joined, 0x01000193)}`
 }
 
@@ -117,10 +118,12 @@ export function fingerprintKeywords(keywords: string[]) {
 /* eslint-disable no-bitwise */
 function fnv1a(value: string, seed: number) {
   let hash = seed
+
   for (let index = 0; index < value.length; index += 1) {
     hash ^= value.charCodeAt(index)
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
+
   return hash.toString(16).padStart(8, "0")
 }
 /* eslint-enable no-bitwise */
@@ -130,10 +133,13 @@ export function isEditorialUrl(url: string | null) {
   if (url === null) {
     return false
   }
+
   const path = readPath(url)
+
   if (SHOP_PATH_FRAGMENTS.some((fragment) => path.includes(fragment))) {
     return false
   }
+
   return EDITORIAL_PATH_FRAGMENTS.some((fragment) => path.includes(fragment))
 }
 
@@ -150,7 +156,9 @@ export function isQuestion(keyword: string) {
   if (keyword.includes("?")) {
     return true
   }
+
   const [first] = keyword.toLowerCase().split(/\s+/u)
+
   return first !== undefined && QUESTION_PREFIXES.has(first)
 }
 
@@ -166,8 +174,10 @@ export function isQuestion(keyword: string) {
  */
 export function buildClusters(observations: TrackedObservation[]): Cluster[] {
   const byKeyword = new Map<string, TrackedObservation[]>()
+
   for (const observation of observations) {
     const existing = byKeyword.get(observation.keyword)
+
     if (existing === undefined) {
       byKeyword.set(observation.keyword, [observation])
     } else {
@@ -193,18 +203,22 @@ export function buildClusters(observations: TrackedObservation[]): Cluster[] {
 /** Every set of two or more terms one page was measured holding. */
 function groupByRankingUrl(observations: TrackedObservation[]) {
   const byUrl = new Map<string, Set<string>>()
+
   for (const observation of observations) {
     if (observation.rankingUrl === null) {
       continue
     }
+
     const key = `${observation.domain}\u0000${observation.rankingUrl}`
     const existing = byUrl.get(key)
+
     if (existing === undefined) {
       byUrl.set(key, new Set([observation.keyword]))
     } else {
       existing.add(observation.keyword)
     }
   }
+
   return [...byUrl.values()].filter((keywords) => keywords.size >= MINIMUM_GROUP_SIZE).map((keywords) => [...keywords])
 }
 
@@ -217,26 +231,34 @@ function groupByRankingUrl(observations: TrackedObservation[]) {
  */
 function mergeOverlappingGroups(groups: string[][]) {
   const owner = new Map<string, string>()
+
   const find = (keyword: string): string => {
     const parent = owner.get(keyword)
+
     if (parent === undefined || parent === keyword) {
       return keyword
     }
+
     const root = find(parent)
     owner.set(keyword, root)
+
     return root
   }
 
   for (const group of groups) {
     const [first] = group
+
     if (first === undefined) {
       continue
     }
+
     owner.set(first, owner.get(first) ?? first)
+
     for (const keyword of group) {
       owner.set(keyword, owner.get(keyword) ?? keyword)
       const left = find(first)
       const right = find(keyword)
+
       if (left !== right) {
         owner.set(right, left)
       }
@@ -244,27 +266,32 @@ function mergeOverlappingGroups(groups: string[][]) {
   }
 
   const components = new Map<string, string[]>()
+
   for (const keyword of owner.keys()) {
     const root = find(keyword)
     const existing = components.get(root)
+
     if (existing === undefined) {
       components.set(root, [keyword])
     } else {
       existing.push(keyword)
     }
   }
+
   return [...components.values()]
 }
 
 function describeCluster(keywords: string[], byKeyword: Map<string, TrackedObservation[]>): Cluster {
   const sorted = [...keywords].sort()
   const rows = sorted.flatMap((keyword) => byKeyword.get(keyword) ?? [])
+
   const demandByKeyword = new Map(
     sorted.map((keyword) => [
       keyword,
       Math.max(0, ...(byKeyword.get(keyword) ?? []).map((row) => row.searchVolume ?? 0))
     ])
   )
+
   const headKeyword = pickHeadKeyword(sorted, demandByKeyword)
   const headRows = byKeyword.get(headKeyword) ?? []
   const ourRows = rows.filter((row) => row.isOwnDomain)
@@ -272,6 +299,7 @@ function describeCluster(keywords: string[], byKeyword: Map<string, TrackedObser
   const ourBest = pickBestPosition(ourRows)
   const serpItemTypes = majorityItemTypes(sorted, byKeyword)
   const mainIntent = headRows.find((row) => row.mainIntent !== null)?.mainIntent ?? null
+
   const competitorTopTen = competitorRows
     .filter((row) => positionOf(row) <= TOP_TEN)
     .map((row) => ({ domain: row.domain, keyword: row.keyword, position: positionOf(row), url: row.rankingUrl }))
@@ -315,32 +343,39 @@ function describeCluster(keywords: string[], byKeyword: Map<string, TrackedObser
 function pickHeadKeyword(keywords: string[], demandByKeyword: Map<string, number>) {
   return keywords.reduce((head, keyword) => {
     const difference = (demandByKeyword.get(keyword) ?? 0) - (demandByKeyword.get(head) ?? 0)
+
     if (difference > 0 || (difference === 0 && keyword.localeCompare(head) < 0)) {
       return keyword
     }
+
     return head
   })
 }
 
 function pickBestPosition(rows: TrackedObservation[]) {
   let best: { position: number; keyword: string } | null = null
+
   for (const row of rows) {
     const position = positionOf(row)
+
     if (best === null || position < best.position) {
       best = { position, keyword: row.keyword }
     }
   }
+
   return best
 }
 
 /** Competitor pages holding two or more of the cluster's terms, which is the proof one page can carry the set. */
 function findProofUrls(competitorRows: TrackedObservation[]) {
   const counts = new Map<string, number>()
+
   for (const row of competitorRows) {
     if (row.rankingUrl !== null) {
       counts.set(row.rankingUrl, (counts.get(row.rankingUrl) ?? 0) + 1)
     }
   }
+
   return [...counts.entries()].filter(([, count]) => count >= MINIMUM_GROUP_SIZE).map(([url]) => url)
 }
 
@@ -356,19 +391,25 @@ function hasEditorialWinner(competitorTopTen: CompetitorPlacement[]) {
  */
 function findLargestDecline(ourRows: TrackedObservation[], demandByKeyword: Map<string, number>) {
   let worst: Cluster["largestOurDecline"] = null
+
   for (const row of ourRows) {
     const previous = row.previousRankAbsolute
+
     if (previous === null) {
       continue
     }
+
     const current = positionOf(row)
+
     if (current <= previous) {
       continue
     }
+
     if (worst === null || current - previous > worst.to - worst.from) {
       worst = { keyword: row.keyword, from: previous, to: current, demand: demandByKeyword.get(row.keyword) ?? 0 }
     }
   }
+
   return worst
 }
 
@@ -381,12 +422,15 @@ function findLargestDecline(ourRows: TrackedObservation[], demandByKeyword: Map<
  */
 function majorityItemTypes(keywords: string[], byKeyword: Map<string, TrackedObservation[]>) {
   const counts = new Map<string, number>()
+
   for (const keyword of keywords) {
     const types = new Set((byKeyword.get(keyword) ?? []).flatMap((row) => row.serpItemTypes))
+
     for (const type of types) {
       counts.set(type, (counts.get(type) ?? 0) + 1)
     }
   }
+
   return [...counts.entries()]
     .filter(([, count]) => count * 2 >= keywords.length)
     .map(([type]) => type)
@@ -397,12 +441,15 @@ function median(values: number[]) {
   if (values.length === 0) {
     return null
   }
+
   const sorted = [...values].sort((left, right) => left - right)
   const middle = Math.floor(sorted.length / 2)
   const upper = sorted[middle] ?? 0
+
   if (sorted.length % 2 === 1) {
     return upper
   }
+
   return ((sorted[middle - 1] ?? upper) + upper) / 2
 }
 
@@ -410,5 +457,6 @@ function mean(values: number[]) {
   if (values.length === 0) {
     return null
   }
+
   return values.reduce((total, value) => total + value, 0) / values.length
 }

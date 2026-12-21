@@ -8,6 +8,7 @@ afterEach(cleanup)
 describe("SettingsPage", () => {
   const resourceCounts = { product: 24, collection: 8, blog: 2, article: 6, page: 2 }
   const keywordImport = { market: null, competitorDomains: [], lastImport: null }
+
   const supportedMarkets = [
     { countryCode: "US", languageCode: "en", locationName: "United States" },
     { countryCode: "CA", languageCode: "fr", locationName: "Canada" }
@@ -31,7 +32,9 @@ describe("SettingsPage", () => {
         {...props}
       />
     )
+
     const router = createMemoryRouter([{ path: "/", element }])
+
     return { ...render(<RouterProvider router={router} />), router }
   }
 
@@ -228,9 +231,11 @@ describe("SettingsPage", () => {
 
   function renderWithPendingAction() {
     let finishAction: (() => void) | undefined
+
     const actionPending = new Promise<void>((resolve) => {
       finishAction = resolve
     })
+
     const element = (
       <SettingsPage
         syncStatus="ready"
@@ -247,22 +252,26 @@ describe("SettingsPage", () => {
         actionResult={null}
       />
     )
+
     const router = createMemoryRouter([
       {
         path: "/",
         action: async () => {
           await actionPending
+
           return null
         },
         element
       }
     ])
+
     return { ...render(<RouterProvider router={router} />), router, finish: () => finishAction?.() }
   }
 
   function submit(router: ReturnType<typeof createMemoryRouter>, intent: string) {
     const formData = new FormData()
     formData.set("intent", intent)
+
     return router.navigate("/", { formMethod: "post", formData })
   }
 

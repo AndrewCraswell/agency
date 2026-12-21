@@ -3,6 +3,7 @@ import { ShopifyArticleWriteError, writeShopifyArticle } from "./shopify-article
 
 const blog = { id: "gid://shopify/Blog/1", title: "Field notes", handle: "field-notes" }
 const shop = { name: "Contoso Camp" }
+
 const article = {
   id: "gid://shopify/Article/9",
   handle: "trail-food",
@@ -155,6 +156,7 @@ describe("writeShopifyArticle", () => {
             articleCreate: { article: null, userErrors: [{ field: ["title"], message: "Title is too long" }] }
           })
     )
+
     await expect(writeShopifyArticle(graphql, writeInput)).rejects.toThrow("Title is too long")
   })
 })

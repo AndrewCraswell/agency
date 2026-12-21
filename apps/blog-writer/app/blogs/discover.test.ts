@@ -31,6 +31,7 @@ afterEach(() => {
 function stubSite(routes: Record<string, () => Promise<Response>>) {
   const fetchMock = vi.fn<(input: string) => Promise<Response>>((input) => (routes[input] ?? notFound)())
   vi.stubGlobal("fetch", fetchMock)
+
   return fetchMock
 }
 

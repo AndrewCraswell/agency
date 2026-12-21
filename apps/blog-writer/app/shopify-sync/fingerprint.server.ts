@@ -58,6 +58,7 @@ function exactCount(reported: z.infer<typeof CountSchema>) {
   if (reported.precision !== "EXACT") {
     return null
   }
+
   return reported.count
 }
 
@@ -66,20 +67,24 @@ function newestUpdate(connection: z.infer<typeof NewestNodeSchema>) {
     .map(({ updatedAt }) => updatedAt)
     .filter((updatedAt) => updatedAt !== null)
     .map((updatedAt) => new Date(updatedAt).getTime())
+
   if (timestamps.length === 0) {
     return null
   }
+
   return new Date(Math.max(...timestamps))
 }
 
 export async function readLiveFingerprint(graphql: Graphql): Promise<StoreFingerprint> {
   const response = await graphql(fingerprintQuery, { variables: { after: null } })
   const payload = FingerprintResponseSchema.parse(await response.json())
+
   if (payload.errors?.length) {
     throw new Error(payload.errors.map(({ message }) => message).join("; "))
   }
 
   const { data } = payload
+
   return {
     product: { count: exactCount(data.productsCount), latestUpdate: newestUpdate(data.products) },
     collection: { count: exactCount(data.collectionsCount), latestUpdate: newestUpdate(data.collections) },
@@ -102,12 +107,15 @@ export async function readLiveFingerprint(graphql: Graphql): Promise<StoreFinger
 export async function detectContentDrift(shopDomain: string, graphql: Graphql): Promise<ContentDrift> {
   try {
     const [live, stored] = await Promise.all([readLiveFingerprint(graphql), readStoredFingerprint(shopDomain)])
+
     if (stored === null) {
       return "unknown"
     }
+
     return compareFingerprints(live, stored)
   } catch (error) {
     console.error("Could not compare the store's content against the last sync.", error)
+
     return "unknown"
   }
 }

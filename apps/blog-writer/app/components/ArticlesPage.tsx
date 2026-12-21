@@ -52,6 +52,7 @@ function formatUpdatedAt(updatedAt: string) {
 
 function formatLinkCount(linkType: LinkType, count: number) {
   const { singular, plural } = LINK_TYPE_LABELS[linkType]
+
   return `${count} ${count === 1 ? singular : plural}`
 }
 

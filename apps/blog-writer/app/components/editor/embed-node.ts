@@ -32,9 +32,11 @@ function readUrl(input: string) {
   const trimmed = input.trim()
   const candidate = (iframeSource.exec(trimmed)?.[1] ?? trimmed).replace(/^\/\//, "")
   const absolute = /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`
+
   try {
     const url = new URL(absolute)
     url.protocol = "https:"
+
     return url.hostname === "" ? null : url
   } catch {
     return null
@@ -45,24 +47,31 @@ function readYoutubeId(url: URL) {
   if (bareHost(url) === "youtu.be") {
     return url.pathname.slice(1)
   }
+
   const fromPath = youtubePath.exec(url.pathname)?.[1]
+
   if (fromPath !== undefined) {
     return fromPath
   }
+
   return url.searchParams.get("v")
 }
 
 function youtubeEmbed(url: URL) {
   const id = readYoutubeId(url)
+
   if (id === null || id === undefined || !videoId.test(id)) {
     return null
   }
+
   // The nocookie host keeps the storefront out of YouTube's ad-tracking cookie jar until the visitor presses play.
   const embed = new URL(`https://www.youtube-nocookie.com/embed/${id}`)
   const start = url.searchParams.get("start") ?? url.searchParams.get("t")
+
   if (start !== null) {
     embed.searchParams.set("start", start.replace(/\D/g, ""))
   }
+
   return embed.toString()
 }
 
@@ -72,17 +81,23 @@ function youtubeEmbed(url: URL) {
  */
 export function toEmbedSource(input: string) {
   const url = readUrl(input)
+
   if (url === null) {
     return null
   }
+
   const host = bareHost(url)
+
   if (youtubeHosts.has(host)) {
     return youtubeEmbed(url) ?? url.toString()
   }
+
   if (vimeoHosts.has(host)) {
     const id = vimeoPath.exec(url.pathname)?.[1]
+
     return id === undefined ? url.toString() : `https://player.vimeo.com/video/${id}`
   }
+
   return url.toString()
 }
 
@@ -123,12 +138,15 @@ export const Embed = Node.create({
       const frame = document.createElement("iframe")
       frame.setAttribute("allowfullscreen", "true")
       frame.setAttribute("frameborder", "0")
+
       for (const [attribute, value] of Object.entries(HTMLAttributes)) {
         if (value !== null && value !== undefined) {
           frame.setAttribute(attribute, String(value))
         }
       }
+
       dom.append(frame)
+
       return { dom }
     }
   },
@@ -139,10 +157,13 @@ export const Embed = Node.create({
         (source: string, title?: string) =>
         ({ commands }) => {
           const src = toEmbedSource(source)
+
           if (src === null) {
             return false
           }
+
           const trimmedTitle = title?.trim() ?? ""
+
           return commands.insertContent({
             type: this.name,
             attrs: { src, title: trimmedTitle === "" ? defaultEmbedTitle : trimmedTitle }
