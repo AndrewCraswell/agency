@@ -77,7 +77,7 @@ describe("RC-01 remote-control authority contract", () => {
     for (const identifier of validIdentifiers) {
       const controller = { ...handheldReferee, controllerId: identifier }
       expect(gate(controller).state.activeController).toEqual(controller)
-      expect(() => parseAuthorityRequest(workflowRequest(identifier, controller))).not.toThrow()
+      expect(() => parseAuthorityRequest(workflowRequest(identifier, controller))).not.toThrow(Error)
     }
 
     for (const identifier of invalidIdentifiers) {
@@ -396,10 +396,10 @@ describe("authority validation boundaries", () => {
 
     expect(() =>
       createRemoteControlAuthority({ activeController: null, authorityRevision: 0, maxRememberedRequestIds: 0 })
-    ).toThrow()
+    ).toThrow(Error)
     expect(() =>
       createRemoteControlAuthority({ activeController: null, authorityRevision: 0, maxPendingScoringCoreRequests: 0 })
-    ).toThrow()
+    ).toThrow(Error)
     expect(
       createRemoteControlAuthority({ activeController: null, authorityRevision: 0 }).receive(request)
     ).toMatchObject({ reason: "no-active-controller" })

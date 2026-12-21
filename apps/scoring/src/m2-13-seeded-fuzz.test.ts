@@ -477,7 +477,7 @@ function runJournalSeed(
 
     const invalidStorage = createVirtualEventJournalStorage()
     const invalidJournal = createEventJournal({ maxRecords: SEED_FIXTURE.maxJournalRecords, storage: invalidStorage })
-    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration) as DecisionRecord)).toThrow()
+    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration) as DecisionRecord)).toThrow(Error)
     expect(invalidStorage.writes).toEqual([])
     expect(invalidJournal.records).toEqual([])
   }

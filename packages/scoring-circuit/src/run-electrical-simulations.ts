@@ -237,7 +237,7 @@ function run(): void {
   let failedLimits = 0
 
   try {
-    console.log(`ngspice: ${executable}`)
+    process.stdout.write(`ngspice: ${executable}` + "\n")
 
     for (const simulation of simulations) {
       const netlist = join(simulationDirectory, simulation.file)
@@ -256,7 +256,7 @@ function run(): void {
       }
 
       const measurements = parseMeasurements(log)
-      console.log(`\n${simulation.title}`)
+      process.stdout.write(`\n${simulation.title}` + "\n")
 
       for (const limit of simulation.limits) {
         const measured = measurements.get(limit.name)
@@ -283,7 +283,7 @@ function run(): void {
           .filter(Boolean)
           .join(" and ")
 
-        console.log(`  ${status} ${limit.name}: ${formatValue(compared, limit.unit)} (${range})`)
+        process.stdout.write(`  ${status} ${limit.name}: ${formatValue(compared, limit.unit)} (${range})` + "\n")
       }
     }
   } finally {
@@ -294,8 +294,8 @@ function run(): void {
     throw new Error(`${failedLimits} electrical simulation limit${failedLimits === 1 ? "" : "s"} failed.`)
   }
 
-  console.log(
-    `\nElectrical simulation acceptance limits passed: ${simulations.length} models. Not a compliance approval.`
+  process.stdout.write(
+    `\nElectrical simulation acceptance limits passed: ${simulations.length} models. Not a compliance approval.` + "\n"
   )
 }
 

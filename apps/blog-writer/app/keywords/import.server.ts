@@ -107,7 +107,7 @@ export async function importKeywordEvidence(
           // The store's own domain is bought whole. Where it ranks badly, or on terms nobody would call
           // informational, is exactly what the weak-hold and decay signals are looking for, so narrowing the purchase
           // would discard the evidence about ourselves that we most need.
-          ...(target.isOwnDomain ? {} : { filters: COMPETITOR_FILTERS })
+          ...(!target.isOwnDomain && { filters: COMPETITOR_FILTERS })
         })
 
         cost = response.cost

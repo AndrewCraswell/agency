@@ -143,7 +143,7 @@ export async function fetchRankedKeywords(request: RankedKeywordsRequest) {
       // about. Ordering by position instead would spend the whole budget on terms the domain already wins, which is
       // the one slice that can never contain an opportunity.
       order_by: ["keyword_data.keyword_info.search_volume,desc"],
-      ...(request.filters === undefined ? {} : { filters: request.filters }),
+      ...(request.filters !== undefined && { filters: request.filters }),
       ignore_synonyms: true,
       load_rank_absolute: true
     }

@@ -167,11 +167,11 @@ function assertCanonicalDataArray(value: unknown, description: string): asserts 
   }
 }
 
-function assertExactSignalShape(value: unknown): void {
+function assertSignalFields(value: unknown): void {
   assertExactDataObject(value, ["audible", "latched", "visual"], "Decision record signal")
 }
 
-function assertExactRawCaptureReferenceShape(value: unknown): void {
+function assertRawCaptureReferenceFields(value: unknown): void {
   assertExactDataObject(
     value,
     [
@@ -189,7 +189,7 @@ function assertExactRawCaptureReferenceShape(value: unknown): void {
   )
 }
 
-function assertExactOutcomeShape(value: unknown): void {
+function assertOutcomeFields(value: unknown): void {
   assertPlainDataObject(value, "Decision record outcome")
   const disposition = value.disposition
 
@@ -267,11 +267,11 @@ function assertExactOutcomeShape(value: unknown): void {
       throw new TypeError("Decision record outcome has an unrecognized disposition")
   }
 
-  assertExactSignalShape(value.signal)
+  assertSignalFields(value.signal)
 }
 
 /** Rejects non-v1 fields before a decoder result can cross into ESP32 storage. */
-function assertExactDecisionRecordShape(value: unknown): void {
+function assertDecisionRecordFields(value: unknown): void {
   assertExactDataObject(
     value,
     ["captureWindow", "decisionAtUs", "outcome", "provenance", "rawCaptureRefs", "recordId", "schemaVersion"],
@@ -302,10 +302,10 @@ function assertExactDecisionRecordShape(value: unknown): void {
   assertCanonicalDataArray(value.rawCaptureRefs, "Decision record raw capture references")
 
   for (const rawCaptureReference of value.rawCaptureRefs) {
-    assertExactRawCaptureReferenceShape(rawCaptureReference)
+    assertRawCaptureReferenceFields(rawCaptureReference)
   }
 
-  assertExactOutcomeShape(value.outcome)
+  assertOutcomeFields(value.outcome)
 }
 
 type CloneContext = {
@@ -568,7 +568,7 @@ export function createVirtualEsp32(options: VirtualEsp32Options): VirtualEsp32 {
       try {
         const decoded = options.decodeDecisionRecordPayload(frame.payload.slice())
         assertSynchronous(decoded, "Virtual ESP32 authoritative payload decoders")
-        assertExactDecisionRecordShape(decoded)
+        assertDecisionRecordFields(decoded)
         record = cloneDecisionRecord(decoded)
       } catch {
         advanceExpectedSequence(frame.sequence)

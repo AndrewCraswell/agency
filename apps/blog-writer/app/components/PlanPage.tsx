@@ -670,7 +670,7 @@ function EditorialCalendar({ backlogIdeas, isBusy }: EditorialCalendarProps) {
 
   function scheduleIdea(ideaId: string, date: string | null) {
     setPendingSchedule((current) => ({ ...current, [ideaId]: date }))
-    submit({ intent: "scheduleIdea", ideaId, scheduledFor: date ?? "" }, { method: "post" })
+    void submit({ intent: "scheduleIdea", ideaId, scheduledFor: date ?? "" }, { method: "post" })
   }
 
   function shiftMonth(monthOffset: number) {

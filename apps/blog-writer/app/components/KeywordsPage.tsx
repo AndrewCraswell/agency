@@ -62,7 +62,7 @@ const COMPONENT_LABELS: Record<string, string> = {
 }
 
 /** What each rule found, said as the reason a row is on the list rather than as the rule's own name. */
-const SHAPE_LABELS: Record<string, string> = {
+const FIELD_LABELS: Record<string, string> = {
   adequately_covered: "Already covered",
   answerable_question: "Question to answer",
   cannibalization: "Two pages competing",
@@ -101,8 +101,8 @@ function humanize(name: string) {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
-function shapeLabel(detector: string) {
-  return SHAPE_LABELS[detector] ?? humanize(detector)
+function fieldLabel(detector: string) {
+  return FIELD_LABELS[detector] ?? humanize(detector)
 }
 
 function componentLabel(name: string) {
@@ -492,7 +492,7 @@ export function KeywordsPage(props: KeywordsPageProps) {
               <s-table-body>
                 {visible.map((row) => (
                   <s-table-row key={row.clusterId}>
-                    <s-table-cell>{shapeLabel(row.detector)}</s-table-cell>
+                    <s-table-cell>{fieldLabel(row.detector)}</s-table-cell>
                     <s-table-cell>
                       <s-stack direction="block" gap="small-500">
                         <s-text>{row.cluster.headKeyword}</s-text>
@@ -557,7 +557,7 @@ export function KeywordsPage(props: KeywordsPageProps) {
           disabled={isBusy || reason.trim() === ""}
           onClick={() => {
             if (pendingDismissal !== null) {
-              submit(
+              void submit(
                 {
                   intent: "dismissCluster",
                   clusterId: pendingDismissal.clusterId,
@@ -639,7 +639,7 @@ export function KeywordsPage(props: KeywordsPageProps) {
           disabled={isBusy || focus.trim().length < 3}
           onClick={() => {
             if (pendingIdea !== null) {
-              submit(
+              void submit(
                 {
                   intent: "generateIdea",
                   clusterId: pendingIdea.clusterId,

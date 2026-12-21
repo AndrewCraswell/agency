@@ -22,9 +22,9 @@ describe("score", () => {
   })
 
   it("ranks a cluster the catalogue matches above an identical one it doesn't", () => {
-    const shape = { clusterId: "wax", keywords: ["ski wax", "wax iron"] }
-    const relevant = score(candidate("wax", "competitor_gap"), cluster(shape), 2000, new Set(["wax"]))
-    const unrelated = score(candidate("wax", "competitor_gap"), cluster(shape), 2000, new Set(["kayak"]))
+    const keywordGroup = { clusterId: "wax", keywords: ["ski wax", "wax iron"] }
+    const relevant = score(candidate("wax", "competitor_gap"), cluster(keywordGroup), 2000, new Set(["wax"]))
+    const unrelated = score(candidate("wax", "competitor_gap"), cluster(keywordGroup), 2000, new Set(["kayak"]))
 
     expect(relevant.score).toBeGreaterThan(unrelated.score)
   })

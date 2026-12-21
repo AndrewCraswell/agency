@@ -297,7 +297,7 @@ describe("virtual processor link", () => {
     const link = createVirtualProcessorLink()
 
     for (const invalid of invalidValues) {
-      expect(() => link.send("stm32", invalid as Uint8Array)).toThrow()
+      expect(() => link.send("stm32", invalid as Uint8Array)).toThrow(Error)
     }
 
     expect(() => link.send("other" as "stm32", valid)).toThrow(
@@ -309,16 +309,16 @@ describe("virtual processor link", () => {
     expect(() => createVirtualProcessorLink({ clock: {} as never })).toThrow(
       new TypeError("Virtual processor link clock must be a virtual clock")
     )
-    expect(() => createVirtualProcessorLink({ queueCapacity: -1 })).toThrow()
-    expect(() => createVirtualProcessorLink({ queueCapacity: MAX_VIRTUAL_LINK_QUEUE_CAPACITY + 1 })).toThrow()
-    expect(() => createVirtualProcessorLink({ faultScript: "bad" as never })).toThrow()
+    expect(() => createVirtualProcessorLink({ queueCapacity: -1 })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ queueCapacity: MAX_VIRTUAL_LINK_QUEUE_CAPACITY + 1 })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ faultScript: "bad" as never })).toThrow(Error)
     expect(() =>
       createVirtualProcessorLink({
         faultScript: Array.from({ length: MAX_VIRTUAL_LINK_FAULT_SCRIPT_ENTRIES + 1 }, () => ({ kind: "loss" }))
       })
-    ).toThrow()
-    expect(() => createVirtualProcessorLink({ onAttempt: "bad" as never })).toThrow()
-    expect(() => createVirtualProcessorLink({ onDelivery: "bad" as never })).toThrow()
+    ).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ onAttempt: "bad" as never })).toThrow(Error)
+    expect(() => createVirtualProcessorLink({ onDelivery: "bad" as never })).toThrow(Error)
 
     const invalidFaults: unknown[] = [
       null,
@@ -332,7 +332,7 @@ describe("virtual processor link", () => {
     ]
 
     for (const fault of invalidFaults) {
-      expect(() => createVirtualProcessorLink({ faultScript: [fault as VirtualLinkFault] })).toThrow()
+      expect(() => createVirtualProcessorLink({ faultScript: [fault as VirtualLinkFault] })).toThrow(Error)
     }
 
     const invalidOffset = createVirtualProcessorLink({

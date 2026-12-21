@@ -220,7 +220,7 @@ describe("comparison capture input boundaries", () => {
   it("rejects sparse and accessor-backed evidence arrays", () => {
     for (const mutate of [
       (items: unknown[]) => {
-        delete items[0]
+        Reflect.deleteProperty(items, "0")
       },
       (items: unknown[]) => {
         Object.defineProperty(items, "0", { enumerable: false })

@@ -94,7 +94,7 @@ describe("rules-1 release record", () => {
       }
     }
 
-    expect(() => validateRulesOneRelease(stale)).not.toThrow()
+    expect(() => validateRulesOneRelease(stale)).not.toThrow(Error)
     expect(() => verifyRulesOneReleaseSourceSnapshot(stale, digestAtReleaseRevision)).toThrow(
       new RangeError("Stale rules-1 source digest: apps/scoring/docs/fie-traceability-matrix.md")
     )
@@ -122,9 +122,9 @@ describe("rules-1 release record", () => {
 })
 
 it("rejects malformed release arrays and unavailable source readers", () => {
-  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: null })).toThrow()
-  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: [] })).toThrow()
-  expect(() => Reflect.apply(verifyRulesOneReleaseSourceSnapshot, undefined, [RULES_ONE_RELEASE, null])).toThrow()
+  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: null })).toThrow(Error)
+  expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: [] })).toThrow(Error)
+  expect(() => Reflect.apply(verifyRulesOneReleaseSourceSnapshot, undefined, [RULES_ONE_RELEASE, null])).toThrow(Error)
 })
 
 it("requires every milestone and consistent review status", () => {

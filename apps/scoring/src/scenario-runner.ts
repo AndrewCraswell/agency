@@ -647,7 +647,7 @@ function inputIdsAt(inputs: readonly ScenarioInput[], atUs: number, side: Side):
   return matching.map((input) => input.id)
 }
 
-function expectedDecisionShape(decision: ScenarioDecision): Record<string, unknown> {
+function expectedDecisionFields(decision: ScenarioDecision): Record<string, unknown> {
   const ignored = new Set(["id"])
 
   return Object.fromEntries(
@@ -657,11 +657,11 @@ function expectedDecisionShape(decision: ScenarioDecision): Record<string, unkno
   )
 }
 
-function actualDecisionShape(decision: ActualDecision): Record<string, unknown> {
+function actualDecisionFields(decision: ActualDecision): Record<string, unknown> {
   return Object.fromEntries(Object.entries(decision).sort(([left], [right]) => compareText(left, right)))
 }
 
-function diagnosticShape(diagnostic: SabreScenarioDiagnosticEvidence): Record<string, unknown> {
+function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): Record<string, unknown> {
   return {
     atUs: diagnostic.atUs,
     audible: diagnostic.audible,
@@ -673,7 +673,7 @@ function diagnosticShape(diagnostic: SabreScenarioDiagnosticEvidence): Record<st
   }
 }
 
-function compareDiagnosticShape(left: Record<string, unknown>, right: Record<string, unknown>): number {
+function compareDiagnosticFields(left: Record<string, unknown>, right: Record<string, unknown>): number {
   return (left.atUs as number) - (right.atUs as number) || compareText(left.side as string, right.side as string)
 }
 
@@ -773,11 +773,11 @@ function compareScenario(
   }
 
   const expectedDecisions = expected.decisions
-    .map(expectedDecisionShape)
+    .map(expectedDecisionFields)
     .sort((left, right) => compareText(JSON.stringify(left), JSON.stringify(right)))
 
   const actualDecisions = execution.decisions
-    .map(actualDecisionShape)
+    .map(actualDecisionFields)
     .sort((left, right) => compareText(JSON.stringify(left), JSON.stringify(right)))
 
   if (!sameJson(expectedDecisions, actualDecisions)) {
@@ -815,7 +815,7 @@ function compareScenario(
       atUs,
       scope,
       outcome,
-      ...(rangeMilliOhms === null ? {} : { rangeMilliOhms })
+      ...(rangeMilliOhms !== null && { rangeMilliOhms })
     }))
     .sort((left, right) => compareText(JSON.stringify(left), JSON.stringify(right)))
 
@@ -831,10 +831,10 @@ function compareScenario(
 
   if (scenario.schemaVersion === "1.1.0") {
     const expectedDiagnostics = expected
-      .diagnostics!.map(({ id: _id, ...diagnostic }) => diagnosticShape(diagnostic))
-      .sort(compareDiagnosticShape)
+      .diagnostics!.map(({ id: _id, ...diagnostic }) => diagnosticFields(diagnostic))
+      .sort(compareDiagnosticFields)
 
-    const actualDiagnostics = execution.diagnostics.map(diagnosticShape).sort(compareDiagnosticShape)
+    const actualDiagnostics = execution.diagnostics.map(diagnosticFields).sort(compareDiagnosticFields)
 
     if (!sameJson(expectedDiagnostics, actualDiagnostics)) {
       mismatches.push({ kind: "diagnostic", message: "diagnostic output differs" })
@@ -865,8 +865,8 @@ function compareScenario(
 
   return {
     actualStatus: execution.actualStatus,
-    ...(scenario.schemaVersion === "1.2.0" ? { classifications: execution.classifications } : {}),
-    ...(scenario.schemaVersion === "1.1.0" ? { diagnostics: execution.diagnostics } : {}),
+    ...(scenario.schemaVersion === "1.2.0" && { classifications: execution.classifications }),
+    ...(scenario.schemaVersion === "1.1.0" && { diagnostics: execution.diagnostics }),
     decisions: execution.decisions,
     error: execution.error,
     expectedStatus: expected.status,
@@ -1023,7 +1023,7 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
   const actualDecisions: ActualDecision[] = hits.map((hit) => ({
     decisionAtUs: hit.qualifiedAtUs,
     disposition: hit.classification === "off-target" ? "off-target" : "qualified-hit",
-    ...(hit.classification === "off-target" ? {} : { hitStartedAtUs: hit.startedAtUs }),
+    ...(hit.classification !== "off-target" && { hitStartedAtUs: hit.startedAtUs }),
     qualifiedAtUs: hit.qualifiedAtUs,
     side: hit.side,
     sourceInputIds: [

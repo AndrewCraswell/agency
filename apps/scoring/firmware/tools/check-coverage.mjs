@@ -355,9 +355,7 @@ function run() {
     const measurement = measurements.get(normalize(resolve(source)))
 
     if (measurement) {
-      console.log(
-        `${relative(scoringRoot, source)} lines=${measurement.lines.toFixed(2)} functions=${measurement.functions.toFixed(2)} branches=${measurement.branches.toFixed(2)}`
-      )
+      process.stdout.write((`${relative(scoringRoot, source)} lines=${measurement.lines.toFixed(2)} functions=${measurement.functions.toFixed(2)} branches=${measurement.branches.toFixed(2)}`) + "\n")
     }
   }
 
@@ -365,7 +363,7 @@ function run() {
     throw new Error(`C/C++ coverage gate failed:\n${failures.join("\n")}`)
   }
 
-  console.log("C/C++ coverage gate passed")
+  process.stdout.write(("C/C++ coverage gate passed") + "\n")
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

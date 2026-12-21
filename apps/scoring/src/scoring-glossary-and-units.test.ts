@@ -160,7 +160,7 @@ describe("M0-02 scoring glossary and units", () => {
     expect(isIntegerMicroseconds(2.5)).toBe(false)
     expect(() => assertIntegerMicroseconds(2.5, "qualifiedAtUs")).toThrow(/microsecond/iu)
     expect(validateScoringQuantity("qualifiedAtUs", 13_000)).toBe(13_000)
-    expect(() => validateScoringQuantity("qualifiedAtUs", 13)).not.toThrow()
+    expect(() => validateScoringQuantity("qualifiedAtUs", 13)).not.toThrow(Error)
     expect(() => validateScoringQuantity("qualifiedAtUs", 13.1)).toThrow(/microsecond/iu)
     expect(validateScoringQuantity("wallAtUs", -1)).toBe(-1)
     expect(() => validateScoringQuantity("wallAtUs", 1.1)).toThrow(/Unix-epoch/iu)
@@ -174,7 +174,7 @@ describe("M0-02 scoring glossary and units", () => {
     expectImmutable(validated)
     expect(() => {
       candidate.terms[0].canonical = "changed"
-    }).not.toThrow()
+    }).not.toThrow(Error)
     expect(validated.terms[0].canonical).not.toBe("changed")
   })
 })
@@ -191,7 +191,7 @@ describe("glossary input boundaries", () => {
       { ...mutableGlossary(), terms: [] },
       { ...mutableGlossary(), units: [] }
     ]) {
-      expect(() => validateScoringGlossary(value)).toThrow()
+      expect(() => validateScoringGlossary(value)).toThrow(Error)
     }
 
     const accessor = mutableGlossary()
@@ -218,7 +218,7 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.units[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow()
+      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
     }
 
     for (const [field, value] of Object.entries({
@@ -230,7 +230,7 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.terms[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow()
+      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
     }
 
     const missingUnit = mutableGlossary()
@@ -248,7 +248,7 @@ describe("glossary input boundaries", () => {
 
   it("resolves aliases and enforces measurement domains", () => {
     for (const label of [null, "", 1]) {
-      expect(() => resolveScoringGlossaryTerm(label)).toThrow()
+      expect(() => resolveScoringGlossaryTerm(label)).toThrow(Error)
     }
 
     const custom = validateScoringGlossary({

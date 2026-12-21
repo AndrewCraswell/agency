@@ -759,8 +759,8 @@ export async function recordArticlePublication(
         ...publishedUpdate,
         ...unpublishedUpdate,
         ...draftSavedUpdate,
-        ...(shopifyArticleGid === null ? {} : { shopifyArticleGid }),
-        ...(shopifyArticleUrl === null ? {} : { shopifyArticleUrl }),
+        ...(shopifyArticleGid !== null && { shopifyArticleGid }),
+        ...(shopifyArticleUrl !== null && { shopifyArticleUrl }),
         updatedAt: new Date()
       })
       .where(and(eq(articles.tenantId, parsedTenantId), eq(articles.articleId, parsedArticleId)))

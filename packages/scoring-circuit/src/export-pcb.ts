@@ -80,7 +80,9 @@ circuit.setPlatform(prototypeBoardRouting)
 
 circuit.add(createElement(ScoringCircuit))
 
-console.info(routingRequested ? "Routing the complete prototype board" : "Exporting the unrouted prototype placement")
+process.stdout.write(
+  (routingRequested ? "Routing the complete prototype board" : "Exporting the unrouted prototype placement") + "\n"
+)
 
 await circuit.renderUntilSettled()
 
@@ -93,7 +95,7 @@ if (routingRequested && (routing.unroutedConnectionCount > 0 || routing.routingE
     .slice(0, 30)
     .map((element) => ("message" in element && typeof element.message === "string" ? element.message : element.type))
 
-  console.info(`Routing failure examples:\n${examples.join("\n")}`)
+  process.stdout.write(`Routing failure examples:\n${examples.join("\n")}` + "\n")
 }
 
 if (routingRequested) {
@@ -156,8 +158,8 @@ await Promise.all([
   )
 ])
 
-console.info(`Exported editable KiCad project to ${outputDirectory}`)
+process.stdout.write(`Exported editable KiCad project to ${outputDirectory}` + "\n")
 
 if (routingRequested) {
-  console.info(`Exported Gerber and drill files to ${manufacturingDirectory}`)
+  process.stdout.write(`Exported Gerber and drill files to ${manufacturingDirectory}` + "\n")
 }

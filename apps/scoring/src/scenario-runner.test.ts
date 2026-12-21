@@ -1737,9 +1737,8 @@ describe("golden scenario runner", () => {
         lines: names.map((line, lineIndex) => ({
           line,
           state: states[(index + lineIndex) % states.length],
-          ...(states[(index + lineIndex) % states.length] === "shorted" && line.startsWith("right.")
-            ? { faultCode: "out-of-range" }
-            : {}),
+          ...(states[(index + lineIndex) % states.length] === "shorted" &&
+            line.startsWith("right.") && { faultCode: "out-of-range" }),
           resistanceMilliOhms: null,
           resistanceUncertaintyMilliOhms: null
         }))

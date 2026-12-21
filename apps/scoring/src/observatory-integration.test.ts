@@ -45,7 +45,7 @@ async function availablePort(): Promise<number> {
   })
   const address = server.address()
 
-  if (address === null || typeof address === "string") {
+  if (!(address instanceof Object)) {
     throw new Error("Unable to allocate observatory test port")
   }
 

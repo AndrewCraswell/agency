@@ -545,7 +545,7 @@ describe("normalized data boundary failures", () => {
 
 it("rejects malformed array descriptors and inconsistent empty scoring history", () => {
   const sparse = sample("epee")
-  delete sparse.diagnostics[0]
+  Reflect.deleteProperty(sparse.diagnostics, "0")
   const hidden = sample("epee")
   Object.defineProperty(hidden.diagnostics, "0", { enumerable: false })
   const wrongLength = sample("epee")

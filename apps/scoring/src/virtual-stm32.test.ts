@@ -244,7 +244,7 @@ describe("virtual STM32", () => {
     ).toThrow(new TypeError("Virtual STM32 authoritative outcome observers must be functions"))
     expect(() =>
       createVirtualStm32({ maxSnapshots: 0, scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil" })
-    ).toThrow()
+    ).toThrow(Error)
     expect(() =>
       createVirtualStm32({
         maxSnapshots: MAX_VIRTUAL_STM32_MAX_SNAPSHOTS + 1,
@@ -252,7 +252,7 @@ describe("virtual STM32", () => {
         timingTableRevision: "timing-1",
         weapon: "foil"
       })
-    ).toThrow()
+    ).toThrow(Error)
     expect(DEFAULT_VIRTUAL_STM32_MAX_SNAPSHOTS).toBe(100_000)
 
     const shell = createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil" })
@@ -271,7 +271,7 @@ describe("virtual STM32", () => {
         ...canonical,
         phase: { ...canonical.phase, excitation: { owner: "not-a-conductor", state: "active" } }
       } as never)
-    ).toThrow()
+    ).toThrow(Error)
     expect(() =>
       shell.ingestSnapshot({
         ...canonical,
@@ -460,7 +460,7 @@ describe("virtual STM32", () => {
     expect(Object.isFrozen(immutableOutcome.detail)).toBe(true)
     expect(() => {
       immutableOutcome.detail.qualifiedAtUs = 1
-    }).toThrow()
+    }).toThrow(Error)
     expect(receipt.outcome?.outcome).toEqual({ detail: { qualifiedAtUs: 0 }, reasons: ["contact"] })
   })
 
@@ -513,7 +513,7 @@ describe("virtual STM32", () => {
         weapon: "foil"
       })
 
-      expect(() => shell.ingestSnapshot(snapshot(0))).toThrow()
+      expect(() => shell.ingestSnapshot(snapshot(0))).toThrow(Error)
     }
 
     for (const outcome of [false]) {

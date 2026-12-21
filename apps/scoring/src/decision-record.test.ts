@@ -263,7 +263,7 @@ describe("decision record schema", () => {
         provenance: { ...provenance, firmware: { ...provenance.firmware, identity: "esp32-scoring" } }
       })
     ).toThrow(new TypeError("Unsupported or invalid decision record"))
-    expect(() => parseDecisionRecord(record(outcomes.at(-1)!))).not.toThrow()
+    expect(() => parseDecisionRecord(record(outcomes.at(-1)!))).not.toThrow(Error)
   })
 
   it("requires calibration evidence and rejects non-plain, aliased, accessor, and hidden input data", () => {
@@ -288,10 +288,10 @@ describe("decision record schema", () => {
 })
 
 it("rejects malformed uncertainty records and exotic capture arrays", () => {
-  expect(() => parseDecisionRecord(record({ ...uncertaintyOutcome, observedAtUs: -1 }))).toThrow()
+  expect(() => parseDecisionRecord(record({ ...uncertaintyOutcome, observedAtUs: -1 }))).toThrow(Error)
   expect(() =>
     parseDecisionRecord({ ...record(uncertaintyOutcome), outcome: { ...uncertaintyOutcome, effect: "other" } })
-  ).toThrow()
+  ).toThrow(Error)
 
   for (const change of [
     (items: readonly unknown[]) => {
@@ -303,7 +303,7 @@ it("rejects malformed uncertainty records and exotic capture arrays", () => {
   ]) {
     const value = structuredClone(record(uncertaintyOutcome))
     change(value.rawCaptureRefs)
-    expect(() => parseDecisionRecord(value)).toThrow()
+    expect(() => parseDecisionRecord(value)).toThrow(Error)
   }
 
   for (const field of ["observed", "status"]) {
@@ -314,7 +314,7 @@ it("rejects malformed uncertainty records and exotic capture arrays", () => {
     }
 
     Reflect.deleteProperty(value.outcome.identity, field)
-    expect(() => parseDecisionRecord(value)).toThrow()
+    expect(() => parseDecisionRecord(value)).toThrow(Error)
   }
 })
 
@@ -325,6 +325,6 @@ it("rejects unknown identity fields and malformed observed identities", () => {
         ...record(identityUncertaintyOutcome),
         outcome: { ...identityUncertaintyOutcome, identity: { ...identityUncertaintyOutcome.identity, ...change } }
       })
-    ).toThrow()
+    ).toThrow(Error)
   }
 })

@@ -204,7 +204,7 @@ function SuggestionChip({ recommendation, isBusy }: { recommendation: Recommenda
   const detail = `${DESTINATION_LABELS[recommendation.destinationType]} linked from ${recommendation.sectionLocator}. ${recommendation.rationale}`
 
   function review(intent: "addSuggestion" | "removeSuggestion") {
-    submit({ intent, recommendationId: recommendation.recommendationId }, { method: "post" })
+    void submit({ intent, recommendationId: recommendation.recommendationId }, { method: "post" })
   }
 
   return (
@@ -584,7 +584,7 @@ function ImageSection({
     const payload = new FormData()
     payload.set("intent", "uploadImage")
     payload.set("image", file)
-    fetcher.submit(payload, { encType: "multipart/form-data", method: "post" })
+    void fetcher.submit(payload, { encType: "multipart/form-data", method: "post" })
   }
 
   /** Opens the admin's own file picker, so this field browses the same store files every other image field does. */
@@ -606,13 +606,13 @@ function ImageSection({
     const payload = new FormData()
     payload.set("intent", "resolveImage")
     payload.set("imageId", picked.imageId)
-    fetcher.submit(payload, { method: "post" })
+    void fetcher.submit(payload, { method: "post" })
   }
 
   function requestImage() {
     setIsRemoved(false)
     onChange()
-    fetcher.submit(
+    void fetcher.submit(
       { instruction: instructionRef.current?.value ?? "", intent: "generateImage", title },
       { method: "post" }
     )
@@ -767,7 +767,7 @@ function TitleField({
   }, [onAiWrite, onChange, rewrittenTitle])
 
   function requestRewrite() {
-    fetcher.submit(
+    void fetcher.submit(
       {
         instruction: instructionRef.current?.value ?? "",
         intent: "rewriteTitle",
@@ -1070,7 +1070,7 @@ function VersionDiffModal({
         commandFor={VERSION_MODAL_ID}
         onClick={() => {
           if (version !== null) {
-            submit(
+            void submit(
               {
                 intent: "restoreRevision",
                 revisionId: version.revisionId,
@@ -1095,7 +1095,7 @@ function VersionDiffModal({
         commandFor={VERSION_MODAL_ID}
         onClick={() => {
           if (version !== null) {
-            submit({ intent: "deleteRevision", revisionId: version.revisionId }, { method: "post" })
+            void submit({ intent: "deleteRevision", revisionId: version.revisionId }, { method: "post" })
           }
         }}
       >

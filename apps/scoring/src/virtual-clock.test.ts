@@ -210,7 +210,10 @@ describe("virtual scoring clock", () => {
     const asyncCallback = (() => Promise.resolve()) as VirtualClockCallback
     const thenableCallback = (() => withThen(() => undefined)) as VirtualClockCallback
     const objectCallback = (() => ({})) as VirtualClockCallback
-    const functionCallback = (() => function returnedFunction() {}) as VirtualClockCallback
+    const functionCallback = (() =>
+      function returnedFunction() {
+        return
+      }) as VirtualClockCallback
     const nonFunctionThenCallback = (() => withThen(1)) as VirtualClockCallback
 
     clock.scheduleAt(1, asyncCallback)

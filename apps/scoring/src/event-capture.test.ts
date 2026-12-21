@@ -275,7 +275,7 @@ describe("authoritative event capture", () => {
           recordIdPrefix: "x",
           [field]: value
         })
-      ).toThrow()
+      ).toThrow(Error)
     }
 
     const capture = createEventCapture({

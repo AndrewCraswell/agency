@@ -94,9 +94,10 @@ if (placementErrors.length > 0) {
 
 const routing = summarizeBoardRouting(circuitJson)
 
-console.info(
+process.stdout.write(
   `PCB routing: ${routing.routedConnectionCount}/${routing.sourceConnectionCount} connections routed; ` +
-    `${routing.unroutedConnectionCount} unresolved; ${routing.routingErrorCount} routing/DRC errors`
+    `${routing.unroutedConnectionCount} unresolved; ${routing.routingErrorCount} routing/DRC errors` +
+    "\n"
 )
 
 if (routing.routingErrorCount > 0) {
@@ -114,8 +115,8 @@ if (routing.routingErrorCount > 0) {
     })
     .join("\n")
 
-  console.info(`PCB routing error examples:\n${examples}`)
-  console.info("Incomplete routing snapshot: dist/routing-diagnostic.json")
+  process.stdout.write(`PCB routing error examples:\n${examples}` + "\n")
+  process.stdout.write("Incomplete routing snapshot: dist/routing-diagnostic.json" + "\n")
 }
 
 const sourceComponents = circuitJson

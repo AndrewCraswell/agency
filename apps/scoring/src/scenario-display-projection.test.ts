@@ -49,7 +49,7 @@ function displayCase(
       uncertainty: options.evaluationMarkers ? [{ atUs: 1_500, id: "expected-clock" }, { atUs: 1_500 }] : []
     },
     result: {
-      ...(options.omitActualStatus ? {} : { actualStatus: options.actualStatus ?? "accepted" }),
+      ...(!options.omitActualStatus && { actualStatus: options.actualStatus ?? "accepted" }),
       decisions: [
         ...(options.invalidDecisions ?? []),
         ...(options.sideLessDecision

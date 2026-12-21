@@ -156,8 +156,8 @@ export async function writeShopifyArticle(
     tags: input.tags,
     isPublished: input.isPublished,
     author: { name: input.author === "" ? blogPayload.shop.name : input.author },
-    ...(input.handle === "" ? {} : { handle: input.handle }),
-    ...(input.imageUrl === null ? {} : { image: { url: input.imageUrl, altText: input.imageAltText } }),
+    ...(input.handle !== "" && { handle: input.handle }),
+    ...(input.imageUrl !== null && { image: { url: input.imageUrl, altText: input.imageAltText } }),
     ...seoMetafields(input.seoTitle, input.seoDescription)
   }
 

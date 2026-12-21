@@ -395,7 +395,7 @@ describe("RC-03 encrypted IR security contract", () => {
     }
 
     expect(decrypt(vector.aad, vector.tag)).toEqual(Buffer.from(vector.plaintext, "hex"))
-    expect(() => decrypt(`${vector.aad.slice(0, -2)}00`, vector.tag)).toThrow()
+    expect(() => decrypt(`${vector.aad.slice(0, -2)}00`, vector.tag)).toThrow(Error)
     expect(() => {
       const decipher = createDecipheriv(
         "aes-256-gcm",
@@ -409,8 +409,8 @@ describe("RC-03 encrypted IR security contract", () => {
       const alteredCiphertext = Buffer.from(vector.ciphertext, "hex")
       Atomics.xor(alteredCiphertext, 0, 1)
       Buffer.concat([decipher.update(alteredCiphertext), decipher.final()])
-    }).toThrow()
-    expect(() => decrypt(vector.aad, `${vector.tag.slice(0, -2)}00`)).toThrow()
+    }).toThrow(Error)
+    expect(() => decrypt(vector.aad, `${vector.tag.slice(0, -2)}00`)).toThrow(Error)
   })
 })
 

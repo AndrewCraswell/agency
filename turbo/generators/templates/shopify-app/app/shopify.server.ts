@@ -15,7 +15,7 @@ const shopify = shopifyApp({
   future: {
     expiringOfflineAccessTokens: true
   },
-  ...(env.SHOP_CUSTOM_DOMAIN ? { customShopDomains: [env.SHOP_CUSTOM_DOMAIN] } : {})
+  ...(env.SHOP_CUSTOM_DOMAIN && { customShopDomains: [env.SHOP_CUSTOM_DOMAIN] })
 })
 
 export default shopify

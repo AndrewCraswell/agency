@@ -235,7 +235,7 @@ describe("event journal", () => {
     expect(journal.append(record("record-1", 100)).outcome).toBe("accepted")
     expect(suppliedRecords).not.toBeNull()
     expect(Object.isFrozen(suppliedRecords)).toBe(true)
-    expect(() => (suppliedRecords as DecisionRecord[]).push(record("record-2", 200))).toThrow()
+    expect(() => (suppliedRecords as DecisionRecord[]).push(record("record-2", 200))).toThrow(Error)
     expect(createEventJournal({ storage }).records.map((entry) => entry.recordId)).toEqual(["record-1"])
   })
 })

@@ -261,6 +261,6 @@ describe("Scoring simulator", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json(malformedReport)))
     )
-    await expect(fetchSimulatorReport("/api/run")).rejects.toThrow()
+    await expect(fetchSimulatorReport("/api/run")).rejects.toThrow(Error)
   })
 })

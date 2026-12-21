@@ -1758,7 +1758,7 @@ describe("bout workflow boundary guards", () => {
         stm32RecordId: "not-null",
         type: "stm32-workflow-result"
       })
-    ).toThrow()
+    ).toThrow(Error)
   })
 })
 
@@ -1795,7 +1795,7 @@ it("bounds competition progression and rejects stale registry state", () => {
 
   expect(send(registry, "format.advance", "registry").reason).toBe("owner-unavailable")
   expect(() => createBoutWorkflowReducerState(registry.snapshot)).toThrow(/registry/)
-  expect(() => createBoutWorkflowReducerState(maximum.snapshot)).not.toThrow()
+  expect(() => createBoutWorkflowReducerState(maximum.snapshot)).not.toThrow(Error)
   expect(() =>
     createBoutWorkflowReducerState({
       ...maximum.snapshot,
@@ -1845,7 +1845,7 @@ it("rejects malformed fresh-bout and new-bout identities", () => {
     { initialCompetition: null },
     { sourceCommandIdentity: { ...snapshot.sourceCommandIdentity, remoteId: "" } }
   ]) {
-    expect(() => Reflect.apply(createFreshBoutWorkflowSnapshot, undefined, [{ ...fresh, ...change }])).toThrow()
+    expect(() => Reflect.apply(createFreshBoutWorkflowSnapshot, undefined, [{ ...fresh, ...change }])).toThrow(Error)
   }
 
   const next = {

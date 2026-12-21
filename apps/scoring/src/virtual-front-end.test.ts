@@ -333,7 +333,7 @@ describe("virtual front-end", () => {
       { ...removed, transitions: [{ ...removed.transitions[0]!, next: removed.transitions[0]!.previous }] },
       { ...removed, transitions: [...removed.transitions].reverse() }
     ]) {
-      expect(() => validateVirtualFrontEndSnapshot(invalidSnapshot)).toThrow()
+      expect(() => validateVirtualFrontEndSnapshot(invalidSnapshot)).toThrow(Error)
     }
   })
 
@@ -841,7 +841,9 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
     { source: "left.A" },
     { relations: [] }
   ]) {
-    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...command, ...change })).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...command, ...change })).toThrow(
+      Error
+    )
   }
 
   const observation = { ...command, stage: "observe", source: "left.A", relations: [relation({ id: "relation" })] }
@@ -852,18 +854,18 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
     [{ ...relation({ id: "relation" }), endpoints: [] }],
     [{ ...relation({ id: "relation" }), provenance: null }]
   ]) {
-    expect(() =>
-      advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })
-    ).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })).toThrow(
+      Error
+    )
   }
 
   for (const key of ["relations", "endpoints"] as const) {
     const relations = [relation({ id: "relation" })]
     const values = key === "relations" ? relations : relations[0]!.endpoints
     Object.defineProperty(values, "0", { enumerable: false })
-    expect(() =>
-      advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })
-    ).toThrow()
+    expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })).toThrow(
+      Error
+    )
   }
 
   const shared = relation({ id: "shared" })
@@ -1002,7 +1004,7 @@ it("rejects exotic relation lengths and incomplete observed phase relations", ()
       source: "left.A",
       relations
     })
-  ).toThrow()
+  ).toThrow(Error)
   let state = createVirtualFrontEndCycleState()
 
   for (const [index, stage] of ["safe-inactive", "select-source", "settle"].entries()) {

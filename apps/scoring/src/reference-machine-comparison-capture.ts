@@ -308,7 +308,7 @@ function exact(value: unknown, keys: readonly string[], path: string): StrictDat
   }
 }
 
-function shape(
+function validateFields(
   value: unknown,
   required: readonly string[],
   optional: readonly string[],
@@ -777,7 +777,7 @@ function parseInput(
   instruments: ReadonlySet<string>,
   machines: ReadonlySet<string>
 ): ReferenceCaptureInputObservation {
-  const object = shape(
+  const object = validateFields(
     value,
     ["id", "sourceId", "atUs", "atUncertaintyUs", "sourceInputIds", "channel", "state", "artifactIds"],
     ["measurement", "notes"],
@@ -889,7 +889,7 @@ function parseOutput(
   instruments: ReadonlySet<string>,
   machines: ReadonlySet<string>
 ): ReferenceCaptureOutputObservation {
-  const object = shape(
+  const object = validateFields(
     value,
     [
       "id",
@@ -1139,7 +1139,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
-  const object = shape(
+  const object = validateFields(
     value,
     [
       "$schema",

@@ -366,7 +366,7 @@ function validateVerification(value: unknown): value is RulesOneReleaseVerificat
   )
 }
 
-function isRulesOneReleaseShape(value: unknown): value is RulesOneRelease {
+function isRulesOneRelease(value: unknown): value is RulesOneRelease {
   return (
     isRecord(value) &&
     hasExactKeys(value, [
@@ -398,7 +398,7 @@ function isRulesOneReleaseShape(value: unknown): value is RulesOneRelease {
 
 /** Validates the immutable host-only `rules-1` release handoff without loading any scorer or timing value. */
 export function validateRulesOneRelease(value: unknown): RulesOneRelease {
-  if (!isRulesOneReleaseShape(value)) {
+  if (!isRulesOneRelease(value)) {
     throw new TypeError("Invalid rules-1 release record")
   }
 

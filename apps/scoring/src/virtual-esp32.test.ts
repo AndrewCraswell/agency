@@ -402,17 +402,21 @@ describe("virtual ESP32 authority guard", () => {
     })
 
     expect(() => createVirtualEsp32(null as never)).toThrow(new TypeError("Virtual ESP32 options must be an object"))
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" as never })).toThrow()
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" as never })).toThrow(Error)
     expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), extra: true } as never)).toThrow(
       new TypeError("Virtual ESP32 options have unrecognized fields")
     )
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: -1 })).toThrow()
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: -1 })).toThrow(
+      Error
+    )
     expect(() =>
       createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: 0x1_0000_0000 })
-    ).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0 })).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0.5 })).toThrow()
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 1_025 })).toThrow()
+    ).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0 })).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 0.5 })).toThrow(Error)
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), maxRecords: 1_025 })).toThrow(
+      Error
+    )
   })
 
   it("fails closed for hostile authoritative decoder values without retaining them", () => {
