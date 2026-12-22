@@ -1,20 +1,43 @@
 import { randomUUID } from "node:crypto"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { TaskStub, TriggerTask } from "./task-stub.js"
 
 const mocks = vi.hoisted(() => ({
-  publish: vi.fn(),
-  source: vi.fn(),
-  complete: vi.fn(),
-  completeAnnual: vi.fn(),
-  materializeAnnual: vi.fn(),
-  inspectAnnual: vi.fn(),
-  trigger: vi.fn(),
-  continue: vi.fn(),
-  end: vi.fn()
+  publish:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/regulations/discovery-publication.js").publishLegalDiscoveryUnit,
+        "generationId" | "editionId" | "state"
+      >
+    >(),
+  source:
+    vi.fn<typeof import("../../ingestion/regulations/discovery-publication.js").legalDiscoveryPublicationSource>(),
+  complete: vi.fn<typeof import("../../ingestion/regulations/discovery-dispatch.js").completeLegalDiscoveryDispatch>(),
+  completeAnnual:
+    vi.fn<
+      typeof import("../../ingestion/regulations/discovery-dispatch.js").completeAnnualCfrMaterializationDispatch
+    >(),
+  materializeAnnual:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/regulations/annual-discovery-publication.js").materializeAnnualCfrDiscoveryUnit,
+        "generationId" | "editionId" | "state" | "year" | "title" | "volume"
+      >
+    >(),
+  inspectAnnual:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/regulations/annual-discovery-publication.js").inspectAnnualCfrDiscoveryPublication,
+        "ready" | "payload"
+      >
+    >(),
+  trigger: vi.fn<TriggerTask>(),
+  continue: vi.fn<typeof import("./regulatory-discovery-continuation.js").continueRegulatoryDiscoveryStage>(),
+  end: vi.fn<() => Promise<void>>()
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(definition: Task) => definition,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: async (value: string) => value }
 }))

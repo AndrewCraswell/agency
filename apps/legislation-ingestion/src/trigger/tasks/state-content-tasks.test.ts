@@ -1,12 +1,23 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { TriggerTask } from "./task-stub.js"
+
+type NextWork = { kind: "continue" | "drained" } | { kind: "deferred"; retryAt: string }
+type TaskResult = {
+  ok: boolean
+  output: { status: string; checkpoint: { scanRoundComplete: boolean; ingestionComplete: boolean; nextWork: NextWork } }
+}
 
 const sdk = vi.hoisted(() => ({
   handlers: new Map<
     string,
-    (payload: unknown, context: { ctx: { run: { id: string }; deployment?: { version: string } } }) => Promise<unknown>
+    (
+      payload: JsonFields,
+      context: { ctx: { run: { id: string }; deployment?: { version: string } } }
+    ) => Promise<JsonFields>
   >(),
-  child: vi.fn(),
-  successor: vi.fn()
+  child: vi.fn<(payload: JsonFields, options?: JsonFields) => Promise<TaskResult>>(),
+  successor: vi.fn<TriggerTask>()
 }))
 
 vi.mock("@trigger.dev/sdk", async (importOriginal) => ({
@@ -16,7 +27,7 @@ vi.mock("@trigger.dev/sdk", async (importOriginal) => ({
 
     return { triggerAndWait: sdk.child }
   },
-  schedules: { task: vi.fn() },
+  schedules: { task: vi.fn<(definition: { id: string }) => void>() },
   tasks: { trigger: sdk.successor },
   idempotencyKeys: { create: async (key: string) => key }
 }))
@@ -31,7 +42,7 @@ describe("state content deployed continuation", () => {
     sdk.successor.mockResolvedValue({ id: "run_successor" })
   })
 
-  async function run(nextWork: unknown, scanRoundComplete = false) {
+  async function run(nextWork: NextWork, scanRoundComplete = false) {
     sdk.child.mockResolvedValue({
       ok: true,
       output: { status: "succeeded", checkpoint: { scanRoundComplete, ingestionComplete: false, nextWork } }

@@ -7,7 +7,18 @@ const unitKey = "c".repeat(64)
 
 describe("Federal Register publication recovery", () => {
   it("returns a stable bounded keyset containing rendition and finalization work", async () => {
-    const query = vi.fn(async () => ({
+    const query = vi.fn<
+      () => Promise<{
+        rows: {
+          kind: string
+          manifest_id: string
+          scope_key: string
+          unit_key: string
+          document_number: string
+          updated_at: Date
+        }[]
+      }>
+    >(async () => ({
       rows: [
         {
           kind: "finalization",
@@ -45,7 +56,7 @@ describe("Federal Register publication recovery", () => {
   })
 
   it("records a bounded diagnostic only while an issue remains ready", async () => {
-    const query = vi.fn(async () => ({ rowCount: 1, rows: [] }))
+    const query = vi.fn<() => Promise<{ rowCount: number; rows: never[] }>>(async () => ({ rowCount: 1, rows: [] }))
     await recordFrFinalizationFailure(
       { query } as never,
       { manifestId, unitKey },

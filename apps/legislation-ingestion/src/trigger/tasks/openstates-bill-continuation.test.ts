@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { TaskStub } from "./task-stub.js"
 
 const mocks = vi.hoisted(() => ({
   register: vi.fn<
@@ -7,9 +8,21 @@ const mocks = vi.hoisted(() => ({
       run: (raw: unknown, context: { ctx: { deployment: { version: string } } }) => Promise<unknown>
     }) => unknown
   >((definition) => definition),
-  trigger: vi.fn(async () => ({ id: "child" })),
-  inspect: vi.fn(),
-  acquire: vi.fn(),
+  trigger: vi.fn<() => Promise<{ id: string }>>(async () => ({ id: "child" })),
+  inspect:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/openstates/scraper-cycle.js").inspectScraperBillCycle,
+        "available" | "pending" | "inventoryId" | "promotionComplete"
+      >
+    >(),
+  acquire:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/openstates/scraper-bill-plan-acquisition.js").acquireStateBillPlan,
+        "planPath" | "inventoryId"
+      >
+    >(),
   end: vi.fn<() => Promise<void>>(async () => undefined)
 }))
 
@@ -31,8 +44,9 @@ vi.mock("@repo/legislation-core/database/database", () => ({
 vi.mock("../../ingestion/documents/artifact-store.js", () => ({ AzureBlobArtifactStore: class {} }))
 
 vi.mock("../../ingestion/openstates/scraper-activation.js", () => ({
-  requireScraperActivation: vi.fn(),
-  scraperBuildFor: vi.fn()
+  requireScraperActivation:
+    vi.fn<typeof import("../../ingestion/openstates/scraper-activation.js").requireScraperActivation>(),
+  scraperBuildFor: vi.fn<typeof import("../../ingestion/openstates/scraper-activation.js").scraperBuildFor>()
 }))
 
 vi.mock("../../ingestion/openstates/scraper-bill-plan-acquisition.js", () => ({ acquireStateBillPlan: mocks.acquire }))
@@ -60,7 +74,10 @@ describe("pinned bill pipeline continuation", () => {
     )
   })
   it("dispatches only one Washington batch and pins its worker version", async () => {
-    const batches = [{ id: "a".repeat(64) }, { id: "b".repeat(64) }]
+    const batches = [
+      { id: "a".repeat(64), billIds: ["HB 1"] },
+      { id: "b".repeat(64), billIds: ["HB 2"] }
+    ]
     mocks.inspect.mockResolvedValue({
       available: batches,
       pending: batches,

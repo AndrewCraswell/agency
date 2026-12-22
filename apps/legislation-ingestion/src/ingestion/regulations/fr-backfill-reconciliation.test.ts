@@ -28,7 +28,7 @@ function success(unit: FrReconciliationUnit): FrReconciliationSuccess {
 
 describe("Federal Register backfill reconciliation orchestration", () => {
   it("replays each monthly manifest once and retains input ordering under bounded concurrency", async () => {
-    const loadMetadata = vi.fn(async (month: string) => month)
+    const loadMetadata = vi.fn<(month: string) => Promise<string>>(async (month: string) => month)
 
     const result = await runFrReconciliationBatch({
       units,

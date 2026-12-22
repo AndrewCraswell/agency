@@ -35,12 +35,24 @@ function fixture() {
   }
 
   const dependencies = {
-    readPlan: vi.fn(async () => plan),
+    readPlan: vi.fn<() => Promise<typeof plan>>(async () => plan),
     readReceipt: vi.fn<() => Promise<JsonFields | undefined>>(async () => undefined),
-    claim: vi.fn(async () => true),
-    release: vi.fn(async () => true),
-    dispatch: vi.fn(async () => ({ manifestPath: "manifest.json", settlementPath: "settlement.json" })),
-    prepare: vi.fn(async () => ({
+    claim: vi.fn<() => Promise<boolean>>(async () => true),
+    release: vi.fn<() => Promise<boolean>>(async () => true),
+    dispatch: vi.fn<() => Promise<{ manifestPath: string; settlementPath: string }>>(async () => ({
+      manifestPath: "manifest.json",
+      settlementPath: "settlement.json"
+    })),
+    prepare: vi.fn<
+      () => Promise<{
+        snapshots: never[]
+        window: typeof window.window
+        completeWindow: true
+        completeSnapshot: false
+        planId: string
+        windowId: string
+      }>
+    >(async () => ({
       snapshots: [],
       window: window.window,
       completeWindow: true as const,
@@ -68,7 +80,9 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
-    const reconcile = vi.fn(async () => ({ events: 0, billLinks: 0, organizationLinks: 0 }))
+    const reconcile = vi.fn<() => Promise<{ events: number; billLinks: number; organizationLinks: number }>>(
+      async () => ({ events: 0, billLinks: 0, organizationLinks: 0 })
+    )
     const replay = { ...dependencies, reconcile }
     expect(await reconcileWashingtonEventWindow(database, input, replay)).toMatchObject({
       status: "reconciled",
@@ -91,7 +105,9 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
-    const reconcile = vi.fn(async () => ({ events: 0, billLinks: 0, organizationLinks: 0 }))
+    const reconcile = vi.fn<() => Promise<{ events: number; billLinks: number; organizationLinks: number }>>(
+      async () => ({ events: 0, billLinks: 0, organizationLinks: 0 })
+    )
     const replay = { ...dependencies, reconcile }
     await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow(/receipt/)
     await expect(reconcileWashingtonEventWindow(database, { ...input, windowId: "unknown" }, replay)).rejects.toThrow(
@@ -127,8 +143,14 @@ describe("meeting window coordination", () => {
     const { database, input, plan } = fixture()
     const before = { plan, pending: plan.windows, completed: [] }
     const after = { plan, pending: [], completed: plan.windows }
-    const inspect = vi.fn().mockResolvedValueOnce(before).mockResolvedValue(after)
-    const execute = vi.fn(async () => ({ status: "promoted" as const, events: 0 }))
+    const inspect = vi
+      .fn<() => Promise<typeof before | typeof after>>()
+      .mockResolvedValueOnce(before)
+      .mockResolvedValue(after)
+    const execute = vi.fn<() => Promise<{ status: "promoted"; events: number }>>(async () => ({
+      status: "promoted" as const,
+      events: 0
+    }))
     expect((await advanceWashingtonEventCycle(database, input, { inspect, execute })).status).toBe("cycle_promoted")
     expect(execute).toHaveBeenCalledOnce()
     await advanceWashingtonEventCycle(database, input, { inspect, execute })
@@ -136,8 +158,13 @@ describe("meeting window coordination", () => {
   })
   it("does not advance merely because an executor returned success without a receipt", async () => {
     const { database, input, plan } = fixture()
-    const inspect = vi.fn(async () => ({ plan, pending: plan.windows, completed: [] }))
-    const execute = vi.fn(async () => ({ status: "promoted" as const, events: 0 }))
+    const inspect = vi.fn<
+      () => Promise<{ plan: typeof plan; pending: typeof plan.windows; completed: typeof plan.windows }>
+    >(async () => ({ plan, pending: plan.windows, completed: [] }))
+    const execute = vi.fn<() => Promise<{ status: "promoted"; events: number }>>(async () => ({
+      status: "promoted" as const,
+      events: 0
+    }))
     await expect(advanceWashingtonEventCycle(database, input, { inspect, execute })).rejects.toThrow(/committed/)
   })
   it("receipts a verified empty window without calling the canonical row writer", async () => {

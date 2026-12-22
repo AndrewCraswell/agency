@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { TriggerTask } from "./task-stub.js"
 
-const mocks = vi.hoisted(() => ({ discover: vi.fn(), end: vi.fn(), key: vi.fn(), trigger: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  discover:
+    vi.fn<
+      (
+        ...args: Parameters<typeof import("../../ingestion/regulations/fr-discovery.js").discoverFrChanges>
+      ) => Promise<Omit<typeof result, "cursor"> & { cursor: { active: { offsetMark: string } | null } }>
+    >(),
+  end: vi.fn<() => Promise<void>>(),
+  key: vi.fn<(key: string) => Promise<string>>(),
+  trigger: vi.fn<TriggerTask>()
+}))
 
 vi.mock("pg", () => ({
   default: {
@@ -11,7 +22,7 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(definition: Task) => definition,
   idempotencyKeys: { create: mocks.key },
   tasks: { trigger: mocks.trigger }
 }))

@@ -1,6 +1,28 @@
 import { beforeEach, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ register: vi.fn(), end: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  register: vi.fn<
+    (
+      ...args: Parameters<
+        typeof import("../../ingestion/regulations/discovery-registration.js").registerLegalDiscoveryManifest
+      >
+    ) => Promise<{
+      id: string
+      units: Array<
+        Partial<
+          NonNullable<
+            Awaited<
+              ReturnType<
+                typeof import("../../ingestion/regulations/discovery-registration.js").registerLegalDiscoveryManifest
+              >
+            >
+          >["units"][number]
+        >
+      >
+    } | null>
+  >(),
+  end: vi.fn<() => Promise<void>>()
+}))
 
 vi.mock("pg", () => ({
   default: {

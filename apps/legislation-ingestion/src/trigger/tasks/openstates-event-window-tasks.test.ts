@@ -1,12 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { TaskStub } from "./task-stub.js"
 
 const mocks = vi.hoisted(() => ({
-  advance: vi.fn(),
-  reconcile: vi.fn(),
-  trigger: vi.fn(async () => ({ id: "continuation" })),
-  key: vi.fn(async () => "stable-key"),
+  advance:
+    vi.fn<
+      (
+        ...args: Parameters<
+          typeof import("../../ingestion/openstates/scraper-event-window-cycle.js").advanceWashingtonEventCycle
+        >
+      ) => Promise<
+        | { status: "pending"; planId: string; nextWindowId: string; completed: number; pending: number }
+        | { status: "cycle_promoted"; nextWindowId?: undefined }
+      >
+    >(),
+  reconcile:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/openstates/scraper-event-window-cycle.js").reconcileWashingtonEventWindow,
+        "status"
+      >
+    >(),
+  trigger: vi.fn<() => Promise<{ id: string }>>(async () => ({ id: "continuation" })),
+  key: vi.fn<() => Promise<string>>(async () => "stable-key"),
   end: vi.fn<() => Promise<void>>(async () => undefined),
-  config: vi.fn(),
+  config: vi.fn<
+    () => {
+      azure: { storageAccount: string; stateSourceContainer: string }
+      database: Partial<ReturnType<typeof import("../../config/config.js").loadConfig>["database"]>
+    }
+  >(),
   register: vi.fn<
     (definition: {
       run: (

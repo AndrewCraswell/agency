@@ -4,7 +4,7 @@ import { readQueryStatistics, type QueryStatisticsClient } from "./query-statist
 function clientWithRows(extensionSchema: string | null): QueryStatisticsClient {
   return {
     query: vi
-      .fn()
+      .fn<QueryStatisticsClient["query"]>()
       .mockResolvedValueOnce({
         rows: [
           {

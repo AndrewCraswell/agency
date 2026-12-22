@@ -53,7 +53,7 @@ const manifest = {
 const profileId = `official-federal-text:${digest(JSON.stringify(officialFederalRights))}`
 
 function mockPool(publicationOutboxCount: number) {
-  const query = vi.fn(async (text: string) => {
+  const executeQuery = async (text: string) => {
     if (text.startsWith("BEGIN") || text.startsWith("SET LOCAL") || text === "COMMIT" || text === "ROLLBACK") {
       return { rowCount: null, rows: [] }
     }
@@ -116,11 +116,12 @@ function mockPool(publicationOutboxCount: number) {
     }
 
     throw new Error(`Unexpected query: ${text}`)
-  })
+  }
+  const query = vi.fn<typeof executeQuery>(executeQuery)
 
-  const client = { query, release: vi.fn() }
+  const client = { query, release: vi.fn<() => void>() }
 
-  return { connect: vi.fn(async () => client), query } as never
+  return { connect: vi.fn<() => Promise<typeof client>>(async () => client), query } as never
 }
 
 describe("Federal Register discovery manifest completion", () => {

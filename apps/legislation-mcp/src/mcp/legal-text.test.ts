@@ -100,7 +100,7 @@ async function setup(
 
   let isRevoked = false
 
-  const read = vi.fn(async (id: string, input: z.input<typeof legalTextRequestSchema>) => {
+  const readText = async (id: string, input: z.input<typeof legalTextRequestSchema>) => {
     if (isRevoked) {
       throw new LegislationError("forbidden", "Access denied")
     }
@@ -133,33 +133,33 @@ async function setup(
         legalStatus: "unknown" as const
       }
     }
-  })
+  }
+  const read = vi.fn<typeof readText>(readText)
 
-  const search = vi.fn(
-    async (): Promise<{
-      items: z.infer<typeof legalSearchPageSchema>["data"]
-      truncated: boolean
-      warnings: string[]
-      legal: z.infer<typeof legalSearchPageSchema>["meta"]["legal"]
-    }> => {
-      if (isRevoked) {
-        throw new LegislationError("forbidden", "Access denied")
-      }
+  const searchPage = async (): Promise<{
+    items: z.infer<typeof legalSearchPageSchema>["data"]
+    truncated: boolean
+    warnings: string[]
+    legal: z.infer<typeof legalSearchPageSchema>["meta"]["legal"]
+  }> => {
+    if (isRevoked) {
+      throw new LegislationError("forbidden", "Access denied")
+    }
 
-      return {
-        items: [],
-        truncated: false,
-        warnings: [],
-        legal: {
-          lexicalGeneration: "a".repeat(64),
-          embeddingGeneration: null,
-          effectiveMode: "lexical" as const,
-          degraded: false,
-          candidateSetTruncated: false
-        }
+    return {
+      items: [],
+      truncated: false,
+      warnings: [],
+      legal: {
+        lexicalGeneration: "a".repeat(64),
+        embeddingGeneration: null,
+        effectiveMode: "lexical" as const,
+        degraded: false,
+        candidateSetTruncated: false
       }
     }
-  )
+  }
+  const search = vi.fn<typeof searchPage>(searchPage)
 
   const edition = legalEditionSchema.parse({
     id: observationId,
