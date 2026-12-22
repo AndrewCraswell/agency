@@ -165,8 +165,8 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 
 ## Baseline identity
 
-A baseline is found by five values: **project, story ID, mode, browser, and capture environment**. Refracto never compares
-or overwrites images across two different keys.
+A baseline is found by five values: **project, story ID, mode, browser, and capture environment**. One key's image
+never overwrites another's, and a story passes only against a baseline with exactly the same key.
 
 The capture environment is measured, not declared. At the start of a run, Refracto renders a small built-in test page
 (text in each generic font family, a gradient, a shadow, and a rotated edge) and hashes the pixels. The environment ID
@@ -176,9 +176,26 @@ Two machines share baselines only when they render the test page identically. A 
 browser flag gives a different ID.
 
 **The cost of this choice:** a browser upgrade, or an OS update that changes text rendering, starts a new environment
-whose images all need approval. Refracto says so and names the previous environment, so nobody has to review hundreds of
-"new" stories one by one. A developer's PC and a CI machine will usually be two environments. The team gates on one,
+whose images all need approval. A developer's PC and a CI machine will usually be two environments. The team gates on one,
 usually CI.
+
+### After a browser upgrade
+
+Asking a person to approve thousands of images invites a bulk approval that hides a real regression. So when a run lands
+in a new environment, Refracto also compares it with the project's previous environment, **as a review aid only**. It
+uses the last environment with the same OS and browser, and never one from a different OS.
+
+1. The run fails with exit code 1 and says why, for example: "Chromium changed from 151 to 152. 940 of 1,000 stories look
+   the same as before. 60 look different."
+2. `refracto review` shows the stories that look different first, one at a time, largest difference first. Each needs its
+   own decision.
+3. One confirmation then accepts the stories that look the same.
+4. Accepting writes a manifest for the new environment. The next run passes or fails against that manifest alone.
+
+`refracto accept --all` covers only the stories that look the same, so nobody can approve the rest without naming them.
+Upgrading the browser in its own pull request keeps upgrade differences apart from design changes.
+
+This relaxes the rule that images from different environments are never compared. It needs the user's agreement.
 
 ## Where data lives
 
@@ -224,8 +241,9 @@ What remains is the delay on each Playwright command between the engine and the 
 doing the per-story work in one script inside the page. By default, Workspaces picks the Azure region closest to the client.
 
 **Measure before settling.** When the Workspaces runner is built, compare the tunnel with serving the build from R2 through
-a Cloudflare custom domain, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Keep the
-tunnel unless R2 lowers the cost per 1,000 snapshots by at least 20%. Serving from R2 would also need access control,
+a Cloudflare custom domain, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Switch to R2 if it
+captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots, without making the other
+one worse. Otherwise keep the tunnel. Serving from R2 would also need access control,
 because R2's signed URLs don't work on custom domains. The R2 side of the test is a second site host. The test needs an
 Azure workspace and an R2 bucket, so it waits for approval to create them.
 
@@ -297,7 +315,7 @@ project. The site host serves axe, 559 KB, so each hosted browser downloads it o
 |---|---|
 | `refracto run` | Build, capture, compare, and report |
 | `refracto review` | Step through changes and accept or reject each one |
-| `refracto accept` and `refracto reject` | Decide without prompts, for all changes or named stories |
+| `refracto accept` and `refracto reject` | Decide without prompts, for named stories or `--all`. After a browser upgrade, `accept --all` skips stories that look different |
 
 | Exit code | Meaning |
 |---|---|
@@ -323,7 +341,7 @@ every image again.
 
 | Choice | Why it is hard to undo | Alternative considered |
 |---|---|---|
-| Environment ID formula | Any change starts a new environment for everyone | Let teams name environments. Simpler, but nothing stops two different machines from sharing a name |
+| Environment ID formula | Any change starts a new environment for everyone, and a review like the one after a browser upgrade | Let teams name environments. Simpler, but nothing stops two different machines from sharing a name |
 | Baseline manifest in the user's git repo | Its path and format become part of every repo | Keep approvals on a server. Needs a server from day one |
 | Hashing the PNG file, not its pixels | Every stored image is named this way | Hash decoded pixels. Survives PNG encoder changes, but every image must be decoded |
 | Runners return a Playwright `Browser` | Every runner is tied to Playwright and its versions | Runners take a batch of stories and return images. More freedom, but each runner would reimplement capture |
