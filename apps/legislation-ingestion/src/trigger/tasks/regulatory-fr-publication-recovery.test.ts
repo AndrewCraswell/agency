@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { TriggerTask } from "./task-stub.js"
 
 const mocks = vi.hoisted(() => ({
-  createKey: vi.fn(),
-  end: vi.fn(),
-  plan: vi.fn(),
-  trigger: vi.fn()
+  createKey: vi.fn<(key: string) => Promise<string>>(),
+  end: vi.fn<() => Promise<void>>(),
+  plan: vi.fn<typeof import("../../ingestion/regulations/fr-publication-recovery.js").planFrPublicationRecoveryPage>(),
+  trigger: vi.fn<TriggerTask>()
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({

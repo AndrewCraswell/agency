@@ -5,14 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ArtifactNotFoundError, AzureBlobArtifactStore, LocalArtifactStore } from "./artifact-store.js"
 
 const mocks = vi.hoisted(() => ({
-  load: vi.fn(),
-  construct: vi.fn(),
-  container: vi.fn(),
-  blob: vi.fn(),
-  exists: vi.fn(async () => true),
+  load: vi.fn<() => void>(),
+  construct:
+    vi.fn<
+      (url: string, credential: ReturnType<typeof import("../azure-credential.js").createLazyAzureCredential>) => void
+    >(),
+  container: vi.fn<(name: string) => void>(),
+  blob: vi.fn<(path: string) => void>(),
+  exists: vi.fn<() => Promise<boolean>>(async () => true),
   uploadData: vi.fn<(...arguments_: unknown[]) => Promise<void>>(),
   uploadFile: vi.fn<(...arguments_: unknown[]) => Promise<void>>(),
-  downloadToBuffer: vi.fn(async () => Buffer.from("source")),
+  downloadToBuffer: vi.fn<() => Promise<Buffer<ArrayBuffer>>>(async () => Buffer.from("source")),
   downloadToFile: vi.fn<(path: string, ...arguments_: unknown[]) => Promise<void>>()
 }))
 
@@ -21,7 +24,10 @@ vi.mock("@azure/storage-blob", () => {
 
   return {
     BlobServiceClient: class {
-      constructor(url: string, credential: unknown) {
+      constructor(
+        url: string,
+        credential: ReturnType<typeof import("../azure-credential.js").createLazyAzureCredential>
+      ) {
         mocks.construct(url, credential)
       }
       getContainerClient(name: string) {

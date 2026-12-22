@@ -137,9 +137,9 @@ describe("North Carolina hosted event cycle", () => {
   it("promotes through one owned transaction receipt and confirms release", async () => {
     const database = drizzle({ connection: "postgresql://unused", schema })
     const snapshots = normalizeNcScraperEvents([event], retrievedAt)
-    const claim = vi.fn(async () => true)
-    const release = vi.fn(async () => true)
-    const promote = vi.fn(async () => undefined)
+    const claim = vi.fn<() => Promise<boolean>>(async () => true)
+    const release = vi.fn<() => Promise<boolean>>(async () => true)
+    const promote = vi.fn<() => Promise<undefined>>(async () => undefined)
 
     const result = await executeNorthCarolinaEventCloudCycle(
       database,
@@ -196,8 +196,8 @@ describe("North Carolina hosted event cycle", () => {
 
   it("releases ownership and skips canonical writes for an approved empty calendar", async () => {
     const database = drizzle({ connection: "postgresql://unused", schema })
-    const release = vi.fn(async () => true)
-    const promote = vi.fn(async () => undefined)
+    const release = vi.fn<() => Promise<boolean>>(async () => true)
+    const promote = vi.fn<() => Promise<undefined>>(async () => undefined)
 
     const result = await executeNorthCarolinaEventCloudCycle(
       database,

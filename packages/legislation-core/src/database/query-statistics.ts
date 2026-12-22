@@ -55,7 +55,7 @@ export type QueryStatisticsReport = Readonly<{
 }>
 
 export interface QueryStatisticsClient {
-  query<Row extends QueryResultRow>(text: string, values?: unknown[]): Promise<Readonly<{ rows: Row[] }>>
+  query(text: string, values?: number[]): Promise<Readonly<{ rows: QueryResultRow[] }>>
 }
 
 const sortColumns = {
@@ -78,12 +78,7 @@ export async function readQueryStatistics(
 
   const extension = extensionRowSchema.parse(
     (
-      await client.query<{
-        database_name: string
-        extension_schema: string | null
-        stats_reset: Date | null
-        track_io_timing: "on" | "off"
-      }>(`
+      await client.query(`
         select
           current_database() as database_name,
           (select n.nspname
@@ -104,7 +99,7 @@ export async function readQueryStatistics(
 
   const information = z
     .object({ stats_reset: z.coerce.date().nullable() })
-    .parse((await client.query<{ stats_reset: Date | null }>(`select stats_reset from ${informationRelation}`)).rows[0])
+    .parse((await client.query(`select stats_reset from ${informationRelation}`)).rows[0])
 
   const rows = await client.query(
     `

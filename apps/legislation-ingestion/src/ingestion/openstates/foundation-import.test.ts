@@ -27,8 +27,10 @@ describe("archived state foundation import", () => {
       files: [{ path: "data/ak/retired/former.yml", content: "former" }]
     }
 
-    const importPeople = vi.fn(async () => ({ status: "imported" as const }))
-    const importCommittees = vi.fn(async () => ({ status: "observations_imported" as const }))
+    const importPeople = vi.fn<() => Promise<{ status: "imported" }>>(async () => ({ status: "imported" as const }))
+    const importCommittees = vi.fn<() => Promise<{ status: "observations_imported" }>>(async () => ({
+      status: "observations_imported" as const
+    }))
 
     const result = await importArchivedStateFoundation(
       database,
@@ -39,7 +41,9 @@ describe("archived state foundation import", () => {
         historyManifestPath: "history"
       },
       {
-        read: vi.fn(async (_store, path) => (path === "current" ? current : history)),
+        read: vi.fn<NonNullable<Parameters<typeof importArchivedStateFoundation>[2]>["read"]>(async (_store, path) =>
+          path === "current" ? current : history
+        ),
         importPeople,
         importCommittees
       }
@@ -71,7 +75,7 @@ describe("archived state foundation import", () => {
       files: []
     })
 
-    const importPeople = vi.fn()
+    const importPeople = vi.fn<NonNullable<Parameters<typeof importArchivedStateFoundation>[2]>["importPeople"]>()
     await expect(
       importArchivedStateFoundation(
         database,
@@ -82,9 +86,12 @@ describe("archived state foundation import", () => {
           historyManifestPath: "history"
         },
         {
-          read: vi.fn(async (_store, path) => archive(path === "current" ? "entities" : "history")),
+          read: vi.fn<NonNullable<Parameters<typeof importArchivedStateFoundation>[2]>["read"]>(async (_store, path) =>
+            archive(path === "current" ? "entities" : "history")
+          ),
           importPeople,
-          importCommittees: vi.fn()
+          importCommittees:
+            vi.fn<NonNullable<Parameters<typeof importArchivedStateFoundation>[2]>["importCommittees"]>()
         }
       )
     ).rejects.toThrow("does not match requested state")

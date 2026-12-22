@@ -30,7 +30,7 @@ describe("cross-worker provider request admission", () => {
   it("waits outside the store and rechecks durable state before admission", async () => {
     const store = new MemoryStore()
     store.decisions.push({ admitted: false, waitMs: 375 }, { admitted: true, waitMs: 0 })
-    const wait = vi.fn(async () => undefined)
+    const wait = vi.fn<() => Promise<undefined>>(async () => undefined)
 
     const admission = new ProviderRequestAdmission(
       store,

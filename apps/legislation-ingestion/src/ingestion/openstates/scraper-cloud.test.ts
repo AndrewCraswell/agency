@@ -39,7 +39,7 @@ class Store implements ArtifactStore {
 }
 
 const request = () => alaskaEventCloudRequest(["H:L&C:2025-01-22T13:30:00-09:00"])
-const credential = { getToken: vi.fn(async () => ({ token: "token" })) }
+const credential = { getToken: vi.fn<() => Promise<{ token: string }>>(async () => ({ token: "token" })) }
 
 describe("cloud scraper dispatch", () => {
   it("retains ownership on uncertain submission and result observation failures", async () => {
@@ -157,7 +157,7 @@ describe("cloud scraper dispatch", () => {
   })
 
   it("rejects malformed scopes before sending a queue message", async () => {
-    const requestFetch = vi.fn()
+    const requestFetch = vi.fn<typeof fetch>()
     await expect(
       dispatchCloudScraperAttempt(
         {

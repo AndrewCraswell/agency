@@ -26,7 +26,7 @@ it("retains one complete inventory response and reuses it without another reques
   const directory = await mkdtemp(join(tmpdir(), "tabra-inventory-cache-"))
   directories.push(directory)
   const url = "https://www.govinfo.gov/bulkdata/json/CFR/2025/"
-  const fetchEvidence = vi.fn(async () => evidence(url))
+  const fetchEvidence = vi.fn<() => Promise<ReturnType<typeof evidence>>>(async () => evidence(url))
   const first = await cacheRegulatoryInventoryEvidence(directory, "govinfo-cfr", url, fetchEvidence)
   const replay = await cacheRegulatoryInventoryEvidence(directory, "govinfo-cfr", url, fetchEvidence)
   expect(first).toMatchObject({ reused: false, evidence: evidence(url) })
@@ -68,7 +68,9 @@ it("resumes a bounded annual inventory plan from the last retained official list
     ]
   ])
 
-  const fetchEvidence = vi.fn(async (_source: "ecfr" | "govinfo-fr" | "govinfo-cfr", url: string) => {
+  const fetchEvidence = vi.fn<
+    (_source: "ecfr" | "govinfo-fr" | "govinfo-cfr", url: string) => Promise<ReturnType<typeof evidence>>
+  >(async (_source: "ecfr" | "govinfo-fr" | "govinfo-cfr", url: string) => {
     const body = bodies.get(url)
 
     if (body === undefined) {

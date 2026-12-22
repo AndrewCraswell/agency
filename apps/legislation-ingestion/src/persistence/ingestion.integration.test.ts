@@ -2675,7 +2675,15 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   })
 
   it("does not advance a GovInfo checkpoint past a retained package that fails normalization", async () => {
-    const put = vi.fn(async () => ({
+    const put = vi.fn<
+      () => Promise<{
+        bytes: number
+        contentHash: string
+        contentPath: string
+        metadataPath: string
+        unchanged: boolean
+      }>
+    >(async () => ({
       bytes: 1,
       contentHash: "a".repeat(64),
       contentPath: "source",

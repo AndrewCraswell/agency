@@ -34,55 +34,61 @@ function fixtures(validation = passingValidation) {
   const catalog = Object.values(refreshPolicy).flat()
 
   const source: RefreshStore = {
-    catalog: vi.fn(async () => catalog),
-    excludedFingerprints: vi.fn(async () => new Map()),
-    beginSourceSnapshot: vi.fn(async () => "00000001-00000002-1"),
-    endSourceSnapshot: vi.fn(async () => undefined),
-    readSequences: vi.fn(async () => [{ name: "legislation.bills_id_seq", value: "42", called: true }]),
-    writeSequences: vi.fn(async () => undefined),
-    clear: vi.fn(async () => undefined),
-    assertCopyReady: vi.fn(async () => undefined),
-    rebuild: vi.fn(async () => undefined),
-    seedFixtures: vi.fn(async () => undefined),
-    auditEmpty: vi.fn(async () => undefined),
-    validate: vi.fn(async () => validation),
-    terminateStaleTargetConnections: vi.fn(async () => undefined)
+    catalog: vi.fn<RefreshStore["catalog"]>(async () => catalog),
+    excludedFingerprints: vi.fn<RefreshStore["excludedFingerprints"]>(async () => new Map()),
+    beginSourceSnapshot: vi.fn<RefreshStore["beginSourceSnapshot"]>(async () => "00000001-00000002-1"),
+    endSourceSnapshot: vi.fn<RefreshStore["endSourceSnapshot"]>(async () => undefined),
+    readSequences: vi.fn<RefreshStore["readSequences"]>(async () => [
+      { name: "legislation.bills_id_seq", value: "42", called: true }
+    ]),
+    writeSequences: vi.fn<RefreshStore["writeSequences"]>(async () => undefined),
+    clear: vi.fn<RefreshStore["clear"]>(async () => undefined),
+    assertCopyReady: vi.fn<RefreshStore["assertCopyReady"]>(async () => undefined),
+    rebuild: vi.fn<RefreshStore["rebuild"]>(async () => undefined),
+    seedFixtures: vi.fn<RefreshStore["seedFixtures"]>(async () => undefined),
+    auditEmpty: vi.fn<RefreshStore["auditEmpty"]>(async () => undefined),
+    validate: vi.fn<RefreshStore["validate"]>(async () => validation),
+    terminateStaleTargetConnections: vi.fn<RefreshStore["terminateStaleTargetConnections"]>(async () => undefined)
   }
 
   const fingerprints = new Map(refreshPolicy.exclude.map((table) => [table, `${table}-fixture`]))
 
   const target: RefreshStore = {
     ...source,
-    catalog: vi.fn(async () => catalog),
-    excludedFingerprints: vi.fn(async () => fingerprints),
-    beginSourceSnapshot: vi.fn(async () => {
+    catalog: vi.fn<RefreshStore["catalog"]>(async () => catalog),
+    excludedFingerprints: vi.fn<RefreshStore["excludedFingerprints"]>(async () => fingerprints),
+    beginSourceSnapshot: vi.fn<RefreshStore["beginSourceSnapshot"]>(async () => {
       throw new Error("target cannot export source snapshot")
     }),
-    endSourceSnapshot: vi.fn(async () => undefined),
-    readSequences: vi.fn(async () => []),
-    writeSequences: vi.fn(async () => undefined),
-    clear: vi.fn(async () => undefined),
-    assertCopyReady: vi.fn(async () => undefined),
-    rebuild: vi.fn(async () => undefined),
-    seedFixtures: vi.fn(async () => undefined),
-    auditEmpty: vi.fn(async () => undefined),
-    validate: vi.fn(async () => validation),
-    terminateStaleTargetConnections: vi.fn(async () => undefined)
+    endSourceSnapshot: vi.fn<RefreshStore["endSourceSnapshot"]>(async () => undefined),
+    readSequences: vi.fn<RefreshStore["readSequences"]>(async () => []),
+    writeSequences: vi.fn<RefreshStore["writeSequences"]>(async () => undefined),
+    clear: vi.fn<RefreshStore["clear"]>(async () => undefined),
+    assertCopyReady: vi.fn<RefreshStore["assertCopyReady"]>(async () => undefined),
+    rebuild: vi.fn<RefreshStore["rebuild"]>(async () => undefined),
+    seedFixtures: vi.fn<RefreshStore["seedFixtures"]>(async () => undefined),
+    auditEmpty: vi.fn<RefreshStore["auditEmpty"]>(async () => undefined),
+    validate: vi.fn<RefreshStore["validate"]>(async () => validation),
+    terminateStaleTargetConnections: vi.fn<RefreshStore["terminateStaleTargetConnections"]>(async () => undefined)
   }
 
   const copyEngine: CopyEngine = {
-    copy: vi.fn(async (request) => ({ engine: "bulk" as const, tables: request.tables, counts: {} }))
+    copy: vi.fn<CopyEngine["copy"]>(async (request) => ({
+      engine: "bulk" as const,
+      tables: request.tables,
+      counts: {}
+    }))
   }
 
   const maintenance: boolean[] = []
 
   const hooks: RefreshHooks = {
-    acquireLock: vi.fn(async () => vi.fn(async () => undefined)),
-    assertMigrationLeaseAvailable: vi.fn(async () => undefined),
-    setMaintenance: vi.fn(async (unavailable) => {
+    acquireLock: vi.fn<RefreshHooks["acquireLock"]>(async () => vi.fn<() => Promise<void>>(async () => undefined)),
+    assertMigrationLeaseAvailable: vi.fn<RefreshHooks["assertMigrationLeaseAvailable"]>(async () => undefined),
+    setMaintenance: vi.fn<RefreshHooks["setMaintenance"]>(async (unavailable) => {
       maintenance.push(unavailable)
     }),
-    alert: vi.fn(async () => undefined)
+    alert: vi.fn<RefreshHooks["alert"]>(async () => undefined)
   }
 
   return { source, target, copyEngine, hooks, maintenance }
@@ -157,8 +163,8 @@ describe("staging refresh", () => {
 
   it("reports snapshot cleanup failure and still releases the lock", async () => {
     const fixture = fixtures()
-    const release = vi.fn(async () => undefined)
-    const logger = vi.fn()
+    const release = vi.fn<() => Promise<void>>(async () => undefined)
+    const logger = vi.fn<import("./refresh.js").RefreshLogger>()
     vi.mocked(fixture.hooks.acquireLock).mockResolvedValue(release)
     vi.mocked(fixture.copyEngine.copy).mockRejectedValue(new Error("copy interrupted"))
     vi.mocked(fixture.source.endSourceSnapshot).mockRejectedValue(new Error("snapshot cleanup failed"))

@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { TriggerTask } from "./task-stub.js"
 
-const mocks = vi.hoisted(() => ({ discover: vi.fn(), end: vi.fn(), key: vi.fn(), pool: vi.fn(), trigger: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  discover:
+    vi.fn<
+      (
+        ...args: Parameters<typeof import("../../ingestion/regulations/ecfr-discovery.js").discoverEcfrChanges>
+      ) => Promise<typeof result>
+    >(),
+  end: vi.fn<() => Promise<void>>(),
+  key: vi.fn<(key: string) => Promise<string>>(),
+  pool: vi.fn<(options: import("pg").PoolConfig) => void>(),
+  trigger: vi.fn<TriggerTask>()
+}))
 
 vi.mock("pg", () => ({
   default: {
     Pool: class MockPool {
-      constructor(options: unknown) {
+      constructor(options: import("pg").PoolConfig) {
         mocks.pool(options)
       }
       end = mocks.end
@@ -14,7 +26,7 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(definition: Task) => definition,
   idempotencyKeys: { create: mocks.key },
   tasks: { trigger: mocks.trigger }
 }))

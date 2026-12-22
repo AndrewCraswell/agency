@@ -69,26 +69,28 @@ describe("Federal Register PDF backfill validation", () => {
 
     let failSecond = true
 
-    const inspect = vi.fn(async (_path: string, documentNumber: string) => {
-      if (documentNumber === "2023-27784" && failSecond) {
-        failSecond = false
-        throw new Error("simulated interruption")
-      }
+    const inspect = vi.fn<NonNullable<Parameters<typeof validateFrPdfDate>[0]["inspect"]>>(
+      async (_path: string, documentNumber: string) => {
+        if (documentNumber === "2023-27784" && failSecond) {
+          failSecond = false
+          throw new Error("simulated interruption")
+        }
 
-      return {
-        contract: "fr-pdf-parse-2026-09-14" as const,
-        artifactHash: pdfSha256,
-        bytes: pdfBytes,
-        parserVersion: "fixture",
-        pages: record.end_page - record.start_page + 1,
-        textHash: digest("text"),
-        textCharacters: 4,
-        emptyTextPages: [],
-        documentNumberFound: true,
-        parserChecks: "all_pages_text_and_operators" as const,
-        renderingChecked: false as const
+        return {
+          contract: "fr-pdf-parse-2026-09-14" as const,
+          artifactHash: pdfSha256,
+          bytes: pdfBytes,
+          parserVersion: "fixture",
+          pages: record.end_page - record.start_page + 1,
+          textHash: digest("text"),
+          textCharacters: 4,
+          emptyTextPages: [],
+          documentNumberFound: true,
+          parserChecks: "all_pages_text_and_operators" as const,
+          renderingChecked: false as const
+        }
       }
-    })
+    )
 
     const input = {
       records,

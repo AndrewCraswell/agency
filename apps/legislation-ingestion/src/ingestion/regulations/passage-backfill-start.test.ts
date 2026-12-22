@@ -4,7 +4,9 @@ import { inspectLegalPassageBackfillStart, requireLegalPassageBackfillApply } fr
 const editionId = "00000000-0000-4000-8000-000000000001"
 const waveId = "00000000-0000-4000-8000-000000000002"
 const catalogHash = "a".repeat(64)
-const mocks = vi.hoisted(() => ({ audit: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  audit: vi.fn<typeof import("./passage-manifest-admission.js").auditLegalPassageManifestAdmission>()
+}))
 
 const admission = {
   catalogHash,

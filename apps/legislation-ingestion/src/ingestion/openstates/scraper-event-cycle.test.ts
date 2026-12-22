@@ -79,9 +79,9 @@ describe("Alaska event cloud cycle", () => {
 
   it("promotes only after a settled matching archive and releases ownership", async () => {
     const store = new Store()
-    const claim = vi.fn(async () => true)
-    const release = vi.fn(async () => true)
-    const promote = vi.fn(async () => undefined)
+    const claim = vi.fn<() => Promise<boolean>>(async () => true)
+    const release = vi.fn<() => Promise<boolean>>(async () => true)
+    const promote = vi.fn<() => Promise<undefined>>(async () => undefined)
 
     const result = await executeAlaskaEventCloudBatch(
       {} as LegislationDatabase,
@@ -111,7 +111,7 @@ describe("Alaska event cloud cycle", () => {
   })
 
   it("preserves ownership when cloud shutdown is not confirmed", async () => {
-    const release = vi.fn(async () => true)
+    const release = vi.fn<() => Promise<boolean>>(async () => true)
     await expect(
       executeAlaskaEventCloudBatch(
         {} as LegislationDatabase,
@@ -141,7 +141,9 @@ describe("Alaska event cloud cycle", () => {
   })
 
   it("replays the exact promoted archive when organization foundations change", async () => {
-    const reconcile = vi.fn(async () => ({ events: 1, billLinks: 0, organizationLinks: 1 }))
+    const reconcile = vi.fn<() => Promise<{ events: number; billLinks: number; organizationLinks: number }>>(
+      async () => ({ events: 1, billLinks: 0, organizationLinks: 1 })
+    )
 
     const result = await reconcileAlaskaEventCycleBatch(
       {} as LegislationDatabase,

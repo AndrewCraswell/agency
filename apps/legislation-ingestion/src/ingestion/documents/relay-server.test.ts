@@ -6,7 +6,9 @@ import { createDocumentRelayServer } from "./relay-server.js"
 describe("approved source document relay", () => {
   const sourceUrl = "https://www.palegis.us/legislation/bills/text/HTM/2025/0/HB0001/PN0001"
 
-  const download = vi.fn(async (url: string) => ({
+  const download = vi.fn<
+    (url: string) => Promise<{ bytes: Buffer<ArrayBuffer>; contentType: string; sourceUrl: string }>
+  >(async (url: string) => ({
     bytes: Buffer.from("official document"),
     contentType: "text/plain",
     sourceUrl: url

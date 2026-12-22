@@ -19,7 +19,7 @@ function service(): LegislationQueryApi {
     compareBillVersions: empty,
     findRelatedBills: empty,
     getAmendment: empty,
-    getBill: vi.fn(async () => ({})),
+    getBill: vi.fn<NonNullable<LegislationQueryApi["getBill"]>>(async () => ({})),
     getBillVotes: empty,
     getBillText: empty,
     getBillTimeline: empty,
@@ -29,14 +29,14 @@ function service(): LegislationQueryApi {
     getSupportingMaterial: empty,
     getVote: empty,
     searchAmendments: empty,
-    searchBills: vi.fn(empty),
+    searchBills: vi.fn<NonNullable<LegislationQueryApi["searchBills"]>>(empty),
     searchBillText: empty,
-    searchChanges: vi.fn(empty),
-    searchEvents: vi.fn(empty),
+    searchChanges: vi.fn<NonNullable<LegislationQueryApi["searchChanges"]>>(empty),
+    searchEvents: vi.fn<NonNullable<LegislationQueryApi["searchEvents"]>>(empty),
     searchOrganizations: empty,
     searchPeople: empty,
     searchSupportingMaterials: empty,
-    searchVotes: vi.fn(empty)
+    searchVotes: vi.fn<NonNullable<LegislationQueryApi["searchVotes"]>>(empty)
   }
 }
 
@@ -134,7 +134,9 @@ describe("shared research definitions", () => {
     })
   })
   it("registers analytical discovery and executes validated analytical plans", async () => {
-    const analyzeLegislation = vi.fn(async () => ({ rows: [{ total: 3 }] }))
+    const analyzeLegislation = vi.fn<NonNullable<LegislationQueryApi["analyzeLegislation"]>>(async () => ({
+      rows: [{ total: 3 }]
+    }))
 
     const api = {
       ...service(),
@@ -229,7 +231,7 @@ describe("shared research definitions", () => {
   })
 
   it.each(["get_person", "get_organization"])("rejects unsupported child limits for %s", async (name) => {
-    const read = vi.fn(async () => ({ items: [] }))
+    const read = vi.fn<LegislationQueryApi["getPerson"]>(async () => ({ items: [] }))
     const api = { ...service(), getPerson: read, getOrganization: read }
     const id = name === "get_person" ? "person:us:one" : "organization:us:one"
     await definition(api, name).execute({ id })
@@ -248,8 +250,11 @@ describe("shared research definitions", () => {
 
     const api = {
       ...service(),
-      getVote: vi.fn(async () => detail),
-      getBillVotes: vi.fn(async () => ({ items: [detail], truncated: false }))
+      getVote: vi.fn<NonNullable<LegislationQueryApi["getVote"]>>(async () => detail),
+      getBillVotes: vi.fn<NonNullable<LegislationQueryApi["getBillVotes"]>>(async () => ({
+        items: [detail],
+        truncated: false
+      }))
     }
 
     const tool = definition(api, name)
@@ -440,7 +445,7 @@ describe("shared research definitions", () => {
       positions: Array.from({ length: 30 }, (_, index) => ({ sourceIdentity: String(index), text: "x".repeat(1000) }))
     }
 
-    const api = { ...service(), getVote: vi.fn(async () => detail) }
+    const api = { ...service(), getVote: vi.fn<NonNullable<LegislationQueryApi["getVote"]>>(async () => detail) }
     const tool = definition(api, "get_vote")
     const measure = (data: unknown) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
     const first = await tool.execute({ id: "vote:us:roll-1" }, measure)
@@ -474,7 +479,13 @@ describe("shared research definitions", () => {
     { name: "get_supporting_material", collection: "sections", selection: { id: "material:us:one" } }
   ])("applies consumer sizing to $name without losing records", async ({ name, collection, selection }) => {
     const records = Array.from({ length: 5 }, (_, index) => ({ id: String(index), text: "x".repeat(10000) }))
-    const read = vi.fn(async () => ({ [collection]: records, nextCursor: null, truncated: false }))
+    const read = vi.fn<
+      () => Promise<{
+        [x: string]: boolean | { id: string; text: string }[] | null
+        nextCursor: null
+        truncated: boolean
+      }>
+    >(async () => ({ [collection]: records, nextCursor: null, truncated: false }))
 
     const tool = definition(
       { ...service(), searchBills: read, getBillText: read, getBillTimeline: read, getSupportingMaterial: read },
@@ -515,11 +526,12 @@ describe("shared research definitions", () => {
 
     const metadata = { billId: "bill:us:119:hr:1", warnings: ["Source coverage"] }
 
-    const read = vi.fn(async (input: { cursor?: string }) => ({
+    const readPage = async (input: { cursor?: string }) => ({
       ...metadata,
       [collection]: input.cursor === "upstream" ? records.slice(2) : records.slice(0, 2),
       ...(input.cursor === "upstream" ? { truncated: false } : { nextCursor: "upstream", truncated: true })
-    }))
+    })
+    const read = vi.fn<typeof readPage>(readPage)
 
     const api = { ...service(), getBillTimeline: read, getSupportingMaterial: read }
     const tool = definition(api, name)
@@ -557,7 +569,9 @@ describe("shared research definitions", () => {
     expect(collected).toEqual(records)
     expect(read).toHaveBeenCalledTimes(3)
     expect(read).toHaveBeenLastCalledWith({ id, limit: 2, cursor: "upstream" })
-    const oversized = vi.fn(async () => ({ [collection]: [{ text: "x".repeat(researchResultByteLimit) }] }))
+    const oversized = vi.fn<() => Promise<{ [x: string]: { text: string }[] }>>(async () => ({
+      [collection]: [{ text: "x".repeat(researchResultByteLimit) }]
+    }))
 
     const partial = await definition(
       { ...service(), getBillTimeline: oversized, getSupportingMaterial: oversized },
@@ -588,7 +602,7 @@ describe("shared research definitions", () => {
     const identity = { id, name: "Source record", sourceUrl: "https://example.gov/record" }
     const records = [0, 1].map((index) => ({ id: String(index), text: "x".repeat(100000) }))
     const data = { [root]: identity, [key]: records, warnings: ["Partial upstream coverage"], truncated: false }
-    const read = vi.fn(async () => data)
+    const read = vi.fn<() => Promise<typeof data>>(async () => data)
 
     const readRecordCollection = vi.fn<NonNullable<LegislationQueryApi["readRecordCollection"]>>(async () => ({
       items: []
@@ -636,7 +650,7 @@ describe("shared research definitions", () => {
     const sections = [0, 1].map((index) => ({ id: `section:${index}`, text: "x".repeat(100000) }))
     const links = [{ billId: "bill:us:119:hr:1", title: "x".repeat(100000) }]
     const data = { material, sections, links, truncated: false }
-    const getSupportingMaterial = vi.fn(async () => data)
+    const getSupportingMaterial = vi.fn<NonNullable<LegislationQueryApi["getSupportingMaterial"]>>(async () => data)
     const tool = definition({ ...service(), getSupportingMaterial }, "get_supporting_material")
     const collected: unknown[] = []
     let cursor: unknown
@@ -714,7 +728,10 @@ describe("shared research definitions", () => {
     expect(data.billActivity.nextCursor).toBe("bills")
   })
   it("returns a non-retryable failure when a single position cannot fit the consumer budget", async () => {
-    const getVote = vi.fn(async () => ({ vote: { id: "vote:us:one" }, positions: [{ sourceIdentity: "one" }] }))
+    const getVote = vi.fn<NonNullable<LegislationQueryApi["getVote"]>>(async () => ({
+      vote: { id: "vote:us:one" },
+      positions: [{ sourceIdentity: "one" }]
+    }))
 
     const result = await definition({ ...service(), getVote }, "get_vote").execute(
       { id: "vote:us:one" },
@@ -741,13 +758,15 @@ describe("shared research definitions", () => {
 
     const api = {
       ...service(),
-      getBillVotes: vi.fn(async (input: { billId: string; cursor?: string; limit?: number }) => {
-        if (input.cursor === "upstream-page") {
-          return { items: [lastVote], truncated: false }
-        }
+      getBillVotes: vi.fn<NonNullable<LegislationQueryApi["getBillVotes"]>>(
+        async (input: { billId: string; cursor?: string; limit?: number }) => {
+          if (input.cursor === "upstream-page") {
+            return { items: [lastVote], truncated: false }
+          }
 
-        return { items: [firstVote, emptyVote], nextCursor: "upstream-page", truncated: true }
-      })
+          return { items: [firstVote, emptyVote], nextCursor: "upstream-page", truncated: true }
+        }
+      )
     }
 
     const tool = definition(api, "get_bill_votes")

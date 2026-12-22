@@ -123,7 +123,7 @@ describe("state content hosted boundaries", () => {
     { kind: "blocked", records: 2 },
     { kind: "deferred", retryAt: "2026-09-19T02:00:00.000Z" }
   ])("stops repeating a scan when backlog says $kind", async (nextWork) => {
-    const run = vi.fn().mockResolvedValue({
+    const run = vi.fn<Parameters<typeof runStateContentContinuations>[1]>().mockResolvedValue({
       ok: true,
       output: {
         status: "succeeded",
@@ -140,9 +140,9 @@ describe("state content hosted boundaries", () => {
     expect(run).toHaveBeenCalledOnce()
   })
   it("yields at a time budget instead of starting another potentially long child", async () => {
-    const clock = vi.fn().mockReturnValueOnce(0).mockReturnValue(600_000)
+    const clock = vi.fn<() => number>().mockReturnValueOnce(0).mockReturnValue(600_000)
 
-    const run = vi.fn().mockResolvedValue({
+    const run = vi.fn<Parameters<typeof runStateContentContinuations>[1]>().mockResolvedValue({
       ok: true,
       output: {
         status: "succeeded",

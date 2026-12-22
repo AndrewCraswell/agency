@@ -11,7 +11,7 @@ function processFixture(code = 0, output = "") {
     stdin: new PassThrough(),
     stdout,
     stderr: new PassThrough(),
-    kill: vi.fn()
+    kill: vi.fn<(signal?: NodeJS.Signals) => boolean>()
   })
   queueMicrotask(() => {
     stdout.end(output)
@@ -31,7 +31,7 @@ const request = {
 describe("refresh bulk copy", () => {
   it("loads each table with transactional index and trigger restoration and reports row counts", async () => {
     const calls: { arguments_: readonly string[]; environment: NodeJS.ProcessEnv }[] = []
-    const logger = vi.fn()
+    const logger = vi.fn<(event: string, details: object) => void>()
 
     const engine = createBulkCopyEngine((_command, arguments_, environment) => {
       calls.push({ arguments_, environment })

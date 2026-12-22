@@ -38,7 +38,7 @@ function harness(
   const stoppedIds: string[] = []
   const restoredIds: string[] = []
 
-  const run = vi.fn(async (args: readonly string[]) => {
+  const run = vi.fn<(args: readonly string[]) => Promise<string>>(async (args: readonly string[]) => {
     const document = args[1] ?? ""
 
     const variables = z
@@ -140,7 +140,7 @@ function harness(
     })
   })
 
-  const request = vi.fn(
+  const request = vi.fn<(_url: URL, _init: RequestInit) => Promise<Response>>(
     async (_url: URL, _init: RequestInit) =>
       new Response(options.responseBody ?? null, { status: options.status ?? 503 })
   )

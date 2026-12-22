@@ -178,7 +178,7 @@ describe("executeSynchronization", () => {
   })
 
   it("retains an Open States bill response before attempting canonical writes", async () => {
-    const put = vi.fn(async () => {
+    const put = vi.fn<() => Promise<never>>(async () => {
       throw new Error("archive unavailable")
     })
 

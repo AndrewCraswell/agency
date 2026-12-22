@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createLazyAzureCredential } from "./azure-credential.js"
 
 const mocks = vi.hoisted(() => ({
-  load: vi.fn(),
-  construct: vi.fn(),
-  getToken: vi.fn(async (..._arguments: unknown[]) => ({ token: "fixture-token", expiresOnTimestamp: 12345 }))
+  load: vi.fn<() => void>(),
+  construct: vi.fn<() => void>(),
+  getToken: vi.fn<(scope: string | string[]) => Promise<{ token: string; expiresOnTimestamp: number }>>(async () => ({
+    token: "fixture-token",
+    expiresOnTimestamp: 12345
+  }))
 }))
 
 vi.mock("@azure/identity", () => {

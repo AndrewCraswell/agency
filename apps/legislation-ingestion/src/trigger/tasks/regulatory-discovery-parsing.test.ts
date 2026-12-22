@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { TaskStub } from "./task-stub.js"
 
-const mocks = vi.hoisted(() => ({ parse: vi.fn(), complete: vi.fn(), continue: vi.fn(), end: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  parse:
+    vi.fn<
+      TaskStub<
+        typeof import("../../ingestion/regulations/discovery-parsing.js").parseLegalDiscoveryArtifact,
+        "generation" | "records" | "reused"
+      >
+    >(),
+  complete: vi.fn<typeof import("../../ingestion/regulations/discovery-dispatch.js").completeLegalDiscoveryDispatch>(),
+  continue: vi.fn<typeof import("./regulatory-discovery-continuation.js").continueRegulatoryDiscoveryStage>(),
+  end: vi.fn<() => Promise<void>>()
+}))
 
 vi.mock("pg", () => ({
   default: {

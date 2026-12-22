@@ -104,7 +104,7 @@ describe("Scoring simulator", () => {
   it("loads, filters, replays, and reruns the executable corpus", async () => {
     const runRequest = Promise.withResolvers<Response>()
 
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchMock = vi.fn<typeof fetch>((input: RequestInfo | URL, init?: RequestInit) => {
       void input
 
       if (init?.method === "POST") {
@@ -177,7 +177,7 @@ describe("Scoring simulator", () => {
   })
 
   it("shows planned requirements and a rejected scenario", async () => {
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchMock = vi.fn<typeof fetch>((input: RequestInfo | URL, init?: RequestInit) => {
       void input
       void init
 
