@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { digest, officialUrl, unitIdentity } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -39,8 +40,7 @@ function manifestIdentity(value: Omit<LegalDiscoveryManifest, "id">) {
   )
 }
 
-export function validateLegalDiscoveryManifest(value: unknown) {
-  const manifest = legalDiscoveryManifestSchema.parse(value)
+export const validateLegalDiscoveryManifest = withParsedInput(legalDiscoveryManifestSchema, (manifest) => {
   invariant(manifest.id === manifestIdentity(manifest), "legal_discovery_manifest_identity_mismatch")
   invariant(
     new Set(manifest.units.map((unit) => unit.key)).size === manifest.units.length,
@@ -54,10 +54,10 @@ export function validateLegalDiscoveryManifest(value: unknown) {
   }
 
   return manifest
-}
+})
 
 /** Atomically moves one bounded pending page into an immutable current-acquisition manifest. */
-export async function registerLegalDiscoveryManifest(pool: pg.Pool, value: unknown) {
+export async function registerLegalDiscoveryManifest(pool: pg.Pool, value: z.input<typeof registrationSchema>) {
   const input = registrationSchema.parse(value)
   const client = await pool.connect()
 

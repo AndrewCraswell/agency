@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -18,31 +19,33 @@ export const regulatoryDiscoveryRegistration = task({
   run: async (payload: unknown) => runRegulatoryDiscoveryRegistration(payload)
 })
 
-export async function runRegulatoryDiscoveryRegistration(value: unknown) {
-  const payload = regulatoryDiscoveryRegistrationPayloadSchema.parse(value)
-  const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+export const runRegulatoryDiscoveryRegistration = runWithParsedInput(
+  regulatoryDiscoveryRegistrationPayloadSchema,
+  async (payload) => {
+    const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
-  if (
-    !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
-    databaseUrl.pathname === "/" ||
-    databaseUrl.pathname === "/legislation_passage_search"
-  ) {
-    throw new Error("Regulatory registration requires a canonical PostgreSQL database")
+    if (
+      !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
+      databaseUrl.pathname === "/" ||
+      databaseUrl.pathname === "/legislation_passage_search"
+    ) {
+      throw new Error("Regulatory registration requires a canonical PostgreSQL database")
+    }
+
+    const pool = new pg.Pool({
+      connectionString: databaseUrl.href,
+      max: 2,
+      connectionTimeoutMillis: 10_000
+    })
+
+    try {
+      const manifest = await registerLegalDiscoveryManifest(pool, payload)
+
+      return manifest === null
+        ? { registered: 0, manifestId: null }
+        : { registered: manifest.units.length, manifestId: manifest.id }
+    } finally {
+      await pool.end()
+    }
   }
-
-  const pool = new pg.Pool({
-    connectionString: databaseUrl.href,
-    max: 2,
-    connectionTimeoutMillis: 10_000
-  })
-
-  try {
-    const manifest = await registerLegalDiscoveryManifest(pool, payload)
-
-    return manifest === null
-      ? { registered: 0, manifestId: null }
-      : { registered: manifest.units.length, manifestId: manifest.id }
-  } finally {
-    await pool.end()
-  }
-}
+)

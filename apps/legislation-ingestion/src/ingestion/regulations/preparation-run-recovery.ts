@@ -128,7 +128,12 @@ async function reconcileDisposition(
 }
 
 /** Reconciles one bounded wave page and replaces only terminal or retention-expired preparation runs. */
-export async function recoverLegalPreparationRunPage(pool: pg.Pool, value: unknown, inspect: Inspect, submit: Submit) {
+export async function recoverLegalPreparationRunPage(
+  pool: pg.Pool,
+  value: z.input<typeof preparationRunRecoverySchema>,
+  inspect: Inspect,
+  submit: Submit
+) {
   const input = preparationRunRecoverySchema.parse(value)
 
   const selected = await pool.query(

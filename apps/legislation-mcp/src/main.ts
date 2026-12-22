@@ -25,8 +25,8 @@ try {
     shutdown ??= close(server, application)
     void shutdown.then(
       () => clearTimeout(deadline),
-      (error: unknown) => {
-        createMcpTelemetry().reportFailure?.("mcp.shutdown", { stage: "shutdown" }, error)
+      (cause: unknown) => {
+        createMcpTelemetry().reportFailure?.("mcp.shutdown", { stage: "shutdown" }, cause)
         process.stderr.write("MCP shutdown failed\n")
         process.exitCode = 1
       }

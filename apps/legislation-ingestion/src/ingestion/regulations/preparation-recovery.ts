@@ -29,7 +29,7 @@ const recordSchema = z.object({
 /** One operator-driven keyset page. A finished page is not a finished wave or source preparation. */
 export async function recoverLegalPreparationPage(
   pool: pg.Pool,
-  unparsed: unknown,
+  unparsed: z.input<typeof preparationRecoverySchema>,
   submit: Parameters<typeof submitLegalPreparation>[2]
 ) {
   const input = preparationRecoverySchema.parse(unparsed)

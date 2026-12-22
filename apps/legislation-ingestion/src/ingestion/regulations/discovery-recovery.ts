@@ -159,7 +159,7 @@ async function reconcileDisposition(
 /** Reconciles a bounded page of remote run dispositions and replaces only terminal or retention-expired work. */
 export async function recoverLegalDiscoveryDispatchPage(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof legalDiscoveryRecoverySchema>,
   inspect: Inspect,
   submit: Submit
 ) {

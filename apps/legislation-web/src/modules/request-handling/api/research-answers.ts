@@ -595,7 +595,7 @@ function billMatchesScope(value: unknown, scope: ResearchScope): boolean {
   )
 }
 
-function matchesTimeRange(value: unknown, from: string | undefined, to: string | undefined): boolean {
+function matchesTimeRange(value: z.input<typeof Date>, from: string | undefined, to: string | undefined): boolean {
   if (from === undefined && to === undefined) {
     return true
   }

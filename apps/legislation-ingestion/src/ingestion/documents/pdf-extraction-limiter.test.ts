@@ -51,7 +51,7 @@ describe("createPdfExtractionLimiter", () => {
       throw new Error("decoder failed")
     })
 
-    const observed = failed.catch((error: unknown) => error)
+    const observed = failed.catch((cause: unknown) => cause)
     const next = limiter.run("application/pdf", async () => "next batch")
     gate.resolve()
     expect(await observed).toEqual(new Error("decoder failed"))

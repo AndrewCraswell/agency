@@ -313,7 +313,7 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ runId: report.runId, summary, pairs, releaseApproved: false }, null, 2)}\n`)
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Comparison failed")
+main().catch((cause: unknown) => {
+  console.error(cause instanceof Error ? cause.message : "Comparison failed")
   process.exitCode = 1
 })

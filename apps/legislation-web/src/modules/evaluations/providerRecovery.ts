@@ -15,11 +15,11 @@ const responseSchema = z.object({
 
 const connectionSchema = z.object({ code: z.string() })
 
-export function providerFailure(error: unknown) {
+export function providerFailure(cause: unknown) {
   let reason: string | null = null
   let limitSource: string | null = null
-  const apiError = APICallError.isInstance(error) ? error : undefined
-  const streamError = StreamProviderError.isInstance(error) ? error : undefined
+  const apiError = APICallError.isInstance(cause) ? cause : undefined
+  const streamError = StreamProviderError.isInstance(cause) ? cause : undefined
 
   try {
     const parsed = responseSchema.safeParse(JSON.parse(apiError?.responseBody ?? "null"))

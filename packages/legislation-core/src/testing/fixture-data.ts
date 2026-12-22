@@ -8,6 +8,6 @@ const fixtureRecord = z.custom<JsonFields>((value) => row.safeParse(value).succe
 const list = z.custom<JsonValue[]>((value) => z.array(json).safeParse(value).success)
 const rows = z.custom<JsonFields[]>((value) => z.array(row).safeParse(value).success)
 
-export const fixtureObject = fixtureRecord.parse
-export const fixtureList = list.parse
-export const fixtureRows = rows.parse
+export const fixtureObject = fixtureRecord.parse.bind(fixtureRecord)
+export const fixtureList = list.parse.bind(list)
+export const fixtureRows = rows.parse.bind(rows)

@@ -16,10 +16,10 @@ export function sanitizeIngestionMessage(message: string): string {
     .slice(0, MAX_ERROR_LENGTH)
 }
 
-export function ingestionErrorSummary(error: unknown): string {
+export function ingestionErrorSummary(cause: unknown): string {
   const parts: string[] = []
   const seen = new Set<unknown>()
-  let current = error
+  let current = cause
 
   while (current !== undefined && current !== null && !seen.has(current) && parts.length < 5) {
     seen.add(current)

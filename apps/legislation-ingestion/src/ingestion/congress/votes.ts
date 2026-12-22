@@ -7,6 +7,7 @@ import {
   organizationId,
   personId
 } from "@repo/legislation-core/domain/identifiers"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 
@@ -101,8 +102,7 @@ function structuredLegislationTarget(reference: z.infer<typeof referenceSchema>)
   return { billId: federalBillId(reference.congress, type, reference.legislationNumber) }
 }
 
-export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSnapshot {
-  const source = bundleSchema.parse(input)
+export const normalizeCongressHouseVote = withParsedInput(bundleSchema, (source): CongressHouseVoteSnapshot => {
   const reference = source.reference
 
   const canonicalVoteId = legislativeVoteId(
@@ -189,7 +189,7 @@ export function normalizeCongressHouseVote(input: unknown): CongressHouseVoteSna
       yesCount
     }
   }
-}
+})
 
 function canonicalResult(value: string | undefined): "failed" | "other" | "passed" {
   const normalized = value?.trim().toLowerCase() ?? ""

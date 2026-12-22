@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -49,8 +50,7 @@ export async function continueRegulatoryEcfrDiscovery(value: unknown) {
   return { ...result, controllerRunId: run.id }
 }
 
-export async function runRegulatoryEcfrDiscovery(value: unknown) {
-  const payload = regulatoryEcfrDiscoveryPayloadSchema.parse(value)
+export const runRegulatoryEcfrDiscovery = runWithParsedInput(regulatoryEcfrDiscoveryPayloadSchema, async (payload) => {
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
   if (
@@ -72,4 +72,4 @@ export async function runRegulatoryEcfrDiscovery(value: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

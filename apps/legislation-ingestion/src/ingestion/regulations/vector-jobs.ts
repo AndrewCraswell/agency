@@ -45,7 +45,7 @@ async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => 
 }
 
 /** Creates the fixed 16-shard durable inventory for one pending vector generation. */
-export async function initializeLegalEmbeddingShards(pool: pg.Pool, generationIdInput: unknown) {
+export async function initializeLegalEmbeddingShards(pool: pg.Pool, generationIdInput: z.input<typeof hash>) {
   const generationId = hash.parse(generationIdInput)
 
   return transaction(pool, async (client) => {
@@ -74,7 +74,7 @@ export async function initializeLegalEmbeddingShards(pool: pg.Pool, generationId
   })
 }
 
-export async function claimLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
+export async function claimLegalEmbeddingShard(pool: pg.Pool, input: z.input<typeof shardRequestSchema>) {
   const request = shardRequestSchema.parse(input)
   const leaseToken = randomUUID()
 
@@ -124,7 +124,7 @@ export async function claimLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
 
 async function finishLegalEmbeddingShard(
   pool: pg.Pool,
-  claimInput: unknown,
+  claimInput: z.input<typeof claimSchema>,
   result: {
     nextAfterPassageId: string | null
     exhausted: boolean
@@ -176,7 +176,7 @@ async function finishLegalEmbeddingShard(
   })
 }
 
-async function failLegalEmbeddingShard(pool: pg.Pool, claimInput: unknown, failureCode: string) {
+async function failLegalEmbeddingShard(pool: pg.Pool, claimInput: z.input<typeof claimSchema>, failureCode: string) {
   const claim = claimSchema.parse(claimInput)
 
   const code = z
@@ -200,7 +200,7 @@ async function failLegalEmbeddingShard(pool: pg.Pool, claimInput: unknown, failu
 /** Claims, runs and checkpoints one durable shard page. A failed attempt remains visible for conservative cost accounting. */
 export async function runLegalEmbeddingShardJob(
   pool: pg.Pool,
-  input: unknown,
+  input: z.input<typeof shardRequestSchema>,
   client: Pick<OpenRouterEmbeddingClient, "embed">
 ) {
   const request = shardRequestSchema.parse(input)

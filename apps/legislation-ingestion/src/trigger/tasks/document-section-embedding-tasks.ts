@@ -106,7 +106,7 @@ export const documentSectionEmbeddingRefresh = task({
   id: "document-section-embedding-refresh",
   maxDuration: 3_600,
   queue: { concurrencyLimit: 4, name: "legislation-document-section-embedding" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof documentSectionEmbeddingPayloadSchema>) => {
     const payload = documentSectionEmbeddingPayloadSchema.parse(unparsedPayload)
     const config = loadConfig()
 

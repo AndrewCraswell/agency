@@ -14,7 +14,10 @@ export const evaluationPublicationSelectionSchema = z.strictObject({
 })
 
 /** Canonical observation verification preserves source-reviewed metadata without upgrading its authority. */
-export function verifyEvaluationPublicationSnapshot(value: unknown, selectionValue: unknown) {
+export function verifyEvaluationPublicationSnapshot(
+  value: unknown,
+  selectionValue: z.input<typeof evaluationPublicationSelectionSchema>
+) {
   const selection = evaluationPublicationSelectionSchema.parse(selectionValue)
 
   const row = z

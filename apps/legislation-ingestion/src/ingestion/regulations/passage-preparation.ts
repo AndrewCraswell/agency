@@ -46,7 +46,10 @@ async function transaction<T>(pool: pg.Pool, action: (client: pg.PoolClient) => 
   }
 }
 
-export async function legalPassagePreparationIdentity(scopeValue: unknown, model: Model) {
+export async function legalPassagePreparationIdentity(
+  scopeValue: z.input<typeof legalPreparationScopeSchema>,
+  model: Model
+) {
   const scope = legalPreparationScopeSchema.parse(scopeValue)
   const tokenizer = await embeddingTokenizer(model)
 

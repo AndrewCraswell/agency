@@ -29,23 +29,23 @@ export interface DocumentFailureClassification {
 
 const KNOWN_INACCESSIBLE_DOCUMENT_HOSTS = new Set(["alisondb.legislature.state.al.us", "www.lrc.ky.gov"])
 
-export function classifyDocumentFailure(error: unknown, sourceUrl?: string): DocumentFailureClassification {
+export function classifyDocumentFailure(cause: unknown, sourceUrl?: string): DocumentFailureClassification {
   let failureMessage = "Unknown document processing failure"
 
-  if (error instanceof Error) {
-    failureMessage = error.message
-  } else if (isString(error)) {
-    failureMessage = error
+  if (cause instanceof Error) {
+    failureMessage = cause.message
+  } else if (isString(cause)) {
+    failureMessage = cause
   }
 
   const message = boundedProcessingError(failureMessage)
   const normalized = message.toLowerCase()
 
-  if (error instanceof DocumentExtractionError) {
-    return { category: error.category, message, retryable: false }
+  if (cause instanceof DocumentExtractionError) {
+    return { category: cause.category, message, retryable: false }
   }
 
-  const errorName = error instanceof Error ? error.name.toLowerCase() : ""
+  const errorName = cause instanceof Error ? cause.name.toLowerCase() : ""
   const status = /document download failed with http (\d{3})/i.exec(message)?.[1]
   const statusCode = status === undefined ? undefined : Number(status)
   let sourceHost: string | undefined

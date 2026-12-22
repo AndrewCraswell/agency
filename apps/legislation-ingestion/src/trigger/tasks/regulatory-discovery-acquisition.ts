@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -28,35 +29,37 @@ export async function continueRegulatoryDiscoveryAcquisition(value: unknown) {
   return { ...result, continuationRunId: next.id }
 }
 
-export async function runRegulatoryDiscoveryAcquisition(value: unknown) {
-  const payload = regulatoryDiscoveryAcquisitionPayloadSchema.parse(value)
-  const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+export const runRegulatoryDiscoveryAcquisition = runWithParsedInput(
+  regulatoryDiscoveryAcquisitionPayloadSchema,
+  async (payload) => {
+    const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
-  if (
-    !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
-    databaseUrl.pathname === "/" ||
-    databaseUrl.pathname === "/legislation_passage_search"
-  ) {
-    throw new Error("Regulatory acquisition requires a canonical PostgreSQL database")
+    if (
+      !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
+      databaseUrl.pathname === "/" ||
+      databaseUrl.pathname === "/legislation_passage_search"
+    ) {
+      throw new Error("Regulatory acquisition requires a canonical PostgreSQL database")
+    }
+
+    const artifactDirectory = z.string().trim().min(1).parse(process.env.REGULATORY_ARTIFACT_DIRECTORY)
+    const config = loadConfig()
+    const storageAccount = z.string().trim().min(1).parse(config.azure.storageAccount)
+    const sourceStore = new AzureBlobArtifactStore(storageAccount, config.azure.federalSourceContainer)
+
+    const pool = new pg.Pool({
+      connectionString: databaseUrl.href,
+      max: 2,
+      connectionTimeoutMillis: 10_000
+    })
+
+    try {
+      const result = await acquireLegalDiscoveryArtifact(pool, { ...payload, artifactDirectory }, { sourceStore })
+      const controllerScope = await completeLegalDiscoveryDispatch(pool, "acquisition", payload)
+
+      return { ...result, payload, controllerScope }
+    } finally {
+      await pool.end()
+    }
   }
-
-  const artifactDirectory = z.string().trim().min(1).parse(process.env.REGULATORY_ARTIFACT_DIRECTORY)
-  const config = loadConfig()
-  const storageAccount = z.string().trim().min(1).parse(config.azure.storageAccount)
-  const sourceStore = new AzureBlobArtifactStore(storageAccount, config.azure.federalSourceContainer)
-
-  const pool = new pg.Pool({
-    connectionString: databaseUrl.href,
-    max: 2,
-    connectionTimeoutMillis: 10_000
-  })
-
-  try {
-    const result = await acquireLegalDiscoveryArtifact(pool, { ...payload, artifactDirectory }, { sourceStore })
-    const controllerScope = await completeLegalDiscoveryDispatch(pool, "acquisition", payload)
-
-    return { ...result, payload, controllerScope }
-  } finally {
-    await pool.end()
-  }
-}
+)

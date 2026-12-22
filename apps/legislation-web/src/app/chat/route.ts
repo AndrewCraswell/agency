@@ -450,8 +450,8 @@ async function handleChatRequest(request: Request) {
       }
     })
 
-    const captured = capture.completed.catch((error: unknown) => {
-      captureException(error, { tags: { operation: "chat_capture", runId } })
+    const captured = capture.completed.catch((cause: unknown) => {
+      captureException(cause, { tags: { operation: "chat_capture", runId } })
     })
 
     after(async () => {

@@ -5,6 +5,7 @@ import {
   type RegulatoryEmbeddingModel
 } from "@repo/legislation-core/embeddings/embedding-routing"
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
+import { withParsedInput } from "@repo/legislation-core/input"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
@@ -35,8 +36,7 @@ export const legalEmbeddingPlanSchema = z.strictObject({
 
 export type LegalEmbeddingPlan = z.infer<typeof legalEmbeddingPlanSchema>
 
-export function validateLegalEmbeddingPlan(input: unknown): LegalEmbeddingPlan {
-  const plan = legalEmbeddingPlanSchema.parse(input)
+export const validateLegalEmbeddingPlan = withParsedInput(legalEmbeddingPlanSchema, (plan): LegalEmbeddingPlan => {
   const { planHash, ...identity } = plan
   invariant(planHash === digest(JSON.stringify(identity)), "legal_embedding_plan_hash_mismatch")
   const route = regulatoryEmbeddingRouteForModel(plan.model)
@@ -46,7 +46,7 @@ export function validateLegalEmbeddingPlan(input: unknown): LegalEmbeddingPlan {
   )
 
   return plan
-}
+})
 
 async function transaction<T>(pool: pg.Pool, readOnly: boolean, action: (client: pg.PoolClient) => Promise<T>) {
   const client = await pool.connect()
@@ -170,7 +170,7 @@ async function buildLegalEmbeddingPlan(
 /** Freezes one exact copied passage generation without registering or dispatching vector work. */
 export async function planLegalEmbeddingGeneration(
   pool: pg.Pool,
-  passageGenerationIdInput: unknown,
+  passageGenerationIdInput: z.input<typeof hash>,
   modelInput: RegulatoryEmbeddingModel
 ): Promise<LegalEmbeddingPlan> {
   const passageGenerationId = hash.parse(passageGenerationIdInput)

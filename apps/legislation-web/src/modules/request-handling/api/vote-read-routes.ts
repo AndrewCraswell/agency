@@ -281,9 +281,9 @@ async function batchItem(service: VoteReadApi, id: string, apiBaseUrl: string) {
   }
 }
 
-function batchError(error: unknown) {
-  if (error instanceof LegislationError && (error.category === "forbidden" || error.category === "not_found")) {
-    return { category: error.category, message: error.message, retryable: false }
+function batchError(cause: unknown) {
+  if (cause instanceof LegislationError && (cause.category === "forbidden" || cause.category === "not_found")) {
+    return { category: cause.category, message: cause.message, retryable: false }
   }
 
   return {

@@ -21,10 +21,10 @@ const ownerSchema = z.discriminatedUnion("kind", [
 
 const profileSchema = z.object({ rights_profile_id: z.string().min(1) })
 
-function isRightsFailure(error: unknown) {
+function isRightsFailure(cause: unknown) {
   return (
-    error instanceof Error &&
-    (error.message.startsWith("rights_denied:") || error.message === "Invariant failed: rights_profile_unavailable")
+    cause instanceof Error &&
+    (cause.message.startsWith("rights_denied:") || cause.message === "Invariant failed: rights_profile_unavailable")
   )
 }
 
@@ -58,7 +58,7 @@ export function createLegalVersionReader(pool: pg.Pool, allowedOrganizationIds: 
     throw new LegislationError("forbidden", "Access denied")
   }
 
-  return async (value: string, selection: unknown) => {
+  return async (value: string, selection: z.input<typeof legalVersionRequestSchema>) => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {

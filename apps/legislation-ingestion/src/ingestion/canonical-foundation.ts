@@ -48,7 +48,7 @@ export const canonicalFoundationCheckpointSource = "canonical-foundation"
 export const canonicalFoundationCheckpointStream = "jurisdictions-sessions"
 const contentHashSchema = z.string().regex(/^[0-9a-f]{64}$/, "contentHash must be a lowercase SHA-256 hex digest")
 
-export function parseCanonicalFoundationContentHash(value: unknown): string {
+export function parseCanonicalFoundationContentHash(value: z.input<typeof contentHashSchema>): string {
   return contentHashSchema.parse(value)
 }
 

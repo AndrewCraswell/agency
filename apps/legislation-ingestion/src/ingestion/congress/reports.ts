@@ -5,6 +5,7 @@ import {
   organizationId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 
@@ -117,54 +118,56 @@ function contentType(format: string): string | undefined {
   return normalized.includes("text") ? "text/plain" : undefined
 }
 
-export function normalizeCongressCommitteeReportBundle(input: unknown): CongressCommitteeReportSnapshot {
-  const source = bundleSchema.parse(input)
-  const sourceIdentity = source.reference.cmte_rpt_id
-  const title = source.report.title ?? source.reference.citation
+export const normalizeCongressCommitteeReportBundle = withParsedInput(
+  bundleSchema,
+  (source): CongressCommitteeReportSnapshot => {
+    const sourceIdentity = source.reference.cmte_rpt_id
+    const title = source.report.title ?? source.reference.citation
 
-  const billIds = [
-    ...new Set(source.report.associatedBill.map((bill) => federalBillId(bill.congress, bill.type, bill.number)))
-  ]
+    const billIds = [
+      ...new Set(source.report.associatedBill.map((bill) => federalBillId(bill.congress, bill.type, bill.number)))
+    ]
 
-  const organizationIds = [
-    ...new Set(source.report.committees.map((committee) => organizationId("congress", committee.systemCode)))
-  ]
+    const organizationIds = [
+      ...new Set(source.report.committees.map((committee) => organizationId("congress", committee.systemCode)))
+    ]
 
-  const formats = [
-    ...new Map(source.text.flatMap((entry) => entry.formats).map((format) => [format.url, format])).values()
-  ]
+    const formats = [
+      ...new Map(source.text.flatMap((entry) => entry.formats).map((format) => [format.url, format])).values()
+    ]
 
-  const representations =
-    formats.length === 0 ? [{ isErrata: undefined, type: "API record", url: source.reference.url }] : formats
+    const representations =
+      formats.length === 0 ? [{ isErrata: undefined, type: "API record", url: source.reference.url }] : formats
 
-  return {
-    materials: representations.map((format) => {
-      const materialId = supportingMaterialId("congress", `${sourceIdentity}:${format.url}`)
+    return {
+      materials: representations.map((format) => {
+        const materialId = supportingMaterialId("congress", `${sourceIdentity}:${format.url}`)
 
-      return {
-        links: [
-          ...billIds.map((billId) => ({ billId, classification: "reported-bill", materialId })),
-          ...organizationIds.map((organizationId) => ({
-            classification: "reporting-committee",
-            materialId,
-            organizationId
-          }))
-        ],
-        material: {
-          classification: "committee-report",
-          contentType: contentType(format.type),
-          documentDate: dateOnly(source.report.issueDate),
-          id: materialId,
-          jurisdictionId: jurisdictionId("us"),
-          sourceId: `${sourceIdentity}:${format.url}`,
-          sourceUpdatedAt:
-            source.report.updateDate === undefined && source.reference.updateDate === undefined
-              ? undefined
-              : new Date(source.report.updateDate ?? source.reference.updateDate ?? ""),
-          sourceUrl: format.url,
-          title: `${source.reference.citation}: ${title}${format.isErrata === "Y" ? " (errata)" : ""}`
+        return {
+          links: [
+            ...billIds.map((billId) => ({ billId, classification: "reported-bill", materialId })),
+            ...organizationIds.map((organizationId) => ({
+              classification: "reporting-committee",
+              materialId,
+              organizationId
+            }))
+          ],
+          material: {
+            classification: "committee-report",
+            contentType: contentType(format.type),
+            documentDate: dateOnly(source.report.issueDate),
+            id: materialId,
+            jurisdictionId: jurisdictionId("us"),
+            sourceId: `${sourceIdentity}:${format.url}`,
+            sourceUpdatedAt:
+              source.report.updateDate === undefined && source.reference.updateDate === undefined
+                ? undefined
+                : new Date(source.report.updateDate ?? source.reference.updateDate ?? ""),
+            sourceUrl: format.url,
+            title: `${source.reference.citation}: ${title}${format.isErrata === "Y" ? " (errata)" : ""}`
+          }
         }
-      }
-    })
+      })
+    }
   }
-}
+)

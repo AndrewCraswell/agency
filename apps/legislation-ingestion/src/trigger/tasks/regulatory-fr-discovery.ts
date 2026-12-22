@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -59,8 +60,7 @@ export async function continueRegulatoryFrDiscovery(value: unknown) {
   return { ...result, controllerRunId, continuationRunId }
 }
 
-export async function runRegulatoryFrDiscovery(value: unknown) {
-  const parsed = regulatoryFrDiscoveryPayloadSchema.parse(value)
+export const runRegulatoryFrDiscovery = runWithParsedInput(regulatoryFrDiscoveryPayloadSchema, async (parsed) => {
   const through = parsed.through ?? new Date().toISOString()
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
@@ -91,4 +91,4 @@ export async function runRegulatoryFrDiscovery(value: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

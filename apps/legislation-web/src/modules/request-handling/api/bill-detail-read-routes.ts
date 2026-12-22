@@ -153,14 +153,14 @@ async function resolveBatchItem(repository: BillDetailReadRepository, id: string
   }
 }
 
-function batchError(error: unknown): ItemError {
-  if (error instanceof LegislationError) {
-    if (error.category === "not_found" || error.category === "forbidden") {
-      return { category: error.category, message: error.message, retryable: false }
+function batchError(cause: unknown): ItemError {
+  if (cause instanceof LegislationError) {
+    if (cause.category === "not_found" || cause.category === "forbidden") {
+      return { category: cause.category, message: cause.message, retryable: false }
     }
 
-    if (error.category === "dependency_unavailable") {
-      return { category: error.category, message: error.message, retryable: true }
+    if (cause.category === "dependency_unavailable") {
+      return { category: cause.category, message: cause.message, retryable: true }
     }
   }
 

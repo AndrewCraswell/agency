@@ -1,4 +1,5 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -19,8 +20,7 @@ export const regulatoryDiscoveryController = task({
   run: async (payload: unknown) => runRegulatoryDiscoveryController(payload)
 })
 
-export async function runRegulatoryDiscoveryController(value: unknown) {
-  const input = legalDiscoveryDispatchPlanSchema.parse(value)
+export const runRegulatoryDiscoveryController = runWithParsedInput(legalDiscoveryDispatchPlanSchema, async (input) => {
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
   if (
@@ -88,4 +88,4 @@ export async function runRegulatoryDiscoveryController(value: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

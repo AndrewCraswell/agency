@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
@@ -24,14 +25,12 @@ interface OcrPageRangeRepairTaskDependencies {
   ): Promise<Readonly<{ alreadyComplete: number; pages: number; repaired: number; targeted: number }>>
 }
 
-export async function runOcrPageRangeRepairTask(
-  unparsedPayload: unknown,
-  dependencies: OcrPageRangeRepairTaskDependencies
-) {
-  const payload = ocrPageRangeRepairPayloadSchema.parse(unparsedPayload)
-
-  return await dependencies.repair(payload.documentIds)
-}
+export const runOcrPageRangeRepairTask = runWithParsedInput(
+  ocrPageRangeRepairPayloadSchema,
+  async (payload, dependencies: OcrPageRangeRepairTaskDependencies) => {
+    return await dependencies.repair(payload.documentIds)
+  }
+)
 
 export const ocrPageRangeRepair = task({
   id: "ocr-document-page-range-repair",

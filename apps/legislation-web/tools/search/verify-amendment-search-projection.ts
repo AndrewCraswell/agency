@@ -253,7 +253,7 @@ try {
       .query("insert into legislation.document_sections(id,document_id,text) values ('concurrent','a','tax')")
       .then(
         () => ({ error: null }),
-        (error: unknown) => ({ error })
+        (cause: unknown) => ({ error: cause })
       )
 
     let isBlocked = false

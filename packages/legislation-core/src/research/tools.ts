@@ -292,15 +292,15 @@ function toJsonValue(value: unknown): JSONValue {
   return null
 }
 
-function failure(error: unknown, logger: Logger) {
-  let normalized = normalizeLegislationError(error)
+function failure(cause: unknown, logger: Logger) {
+  let normalized = normalizeLegislationError(cause)
 
-  if (error instanceof z.ZodError) {
+  if (cause instanceof z.ZodError) {
     normalized = new LegislationError("invalid_request", "Invalid tool inputs. Check the identifiers and filters.")
   }
 
-  if (!(error instanceof LegislationError) && !(error instanceof z.ZodError)) {
-    logger.error("MCP tool failed", errorContext(error))
+  if (!(cause instanceof LegislationError) && !(cause instanceof z.ZodError)) {
+    logger.error("MCP tool failed", errorContext(cause))
   }
 
   const retryable = normalized.details?.retryable
@@ -357,7 +357,7 @@ async function executeTool<T>(
 async function batchLookup<T>(
   ids: readonly string[],
   operation: (id: string) => Promise<T>,
-  report?: (id: string, error: unknown) => void
+  report?: (id: string, cause: unknown) => void
 ) {
   const uniqueIds = [...new Set(ids)]
 

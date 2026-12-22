@@ -95,7 +95,7 @@ async function reusableCandidates(
 }
 
 /** Copies only exact, completed, rights-active model/input identities; ambiguous source vectors fail closed. */
-export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
+export async function reuseLegalEmbeddingShard(pool: pg.Pool, input: z.input<typeof requestSchema>) {
   const request = requestSchema.parse(input)
   const client = await pool.connect()
 

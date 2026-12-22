@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import type { DerivedBackfillExecutionInput } from "../backfill/derived.js"
@@ -18,9 +19,7 @@ const inventory = z.object({
   checked_at: z.coerce.date()
 })
 
-export function nextStateContentWork(value: unknown): z.infer<typeof stateContentNextWork> {
-  const row = inventory.parse(value)
-
+export const nextStateContentWork = withParsedInput(inventory, (row): z.infer<typeof stateContentNextWork> => {
   if (row.due > 0) {
     return { kind: "continue" }
   }
@@ -36,7 +35,7 @@ export function nextStateContentWork(value: unknown): z.infer<typeof stateConten
   }
 
   return { kind: "drained" }
-}
+})
 
 /** Only called after every bill in a scan has had its embedding freshness checked. */
 export async function inspectStateContentBacklog(input: DerivedBackfillExecutionInput, state: string, session: string) {

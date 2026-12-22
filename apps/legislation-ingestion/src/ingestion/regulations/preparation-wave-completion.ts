@@ -37,7 +37,10 @@ const aggregateSchema = z.object({
 })
 
 /** Aggregate one immutable planned wave. It never advances checkpoints or treats an empty runnable queue as success. */
-export async function inspectLegalPreparationWaveCompletion(pool: pg.Pool, value: unknown) {
+export async function inspectLegalPreparationWaveCompletion(
+  pool: pg.Pool,
+  value: z.input<typeof legalPreparationWaveCompletionSchema>
+) {
   const input = legalPreparationWaveCompletionSchema.parse(value)
   const client = await pool.connect()
 

@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import { isString } from "es-toolkit"
 import pg from "pg"
@@ -23,36 +24,38 @@ export const regulatoryAnnualPublication = task({
   run: async (payload: unknown) => runRegulatoryAnnualPublication(payload)
 })
 
-export async function runRegulatoryAnnualPublication(value: unknown) {
-  const payload = regulatoryAnnualPublicationPayloadSchema.parse(value)
-  const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
+export const runRegulatoryAnnualPublication = runWithParsedInput(
+  regulatoryAnnualPublicationPayloadSchema,
+  async (payload) => {
+    const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
-  if (
-    !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
-    databaseUrl.pathname === "/" ||
-    databaseUrl.pathname === "/legislation_passage_search"
-  ) {
-    throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
-  }
-
-  const pool = new pg.Pool({
-    connectionString: databaseUrl.href,
-    max: 3,
-    connectionTimeoutMillis: 10_000
-  })
-
-  try {
-    const database = await pool.query("SELECT current_database() AS name")
-
-    if (!isString(database.rows[0]?.name) || database.rows[0].name === "legislation_passage_search") {
+    if (
+      !["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
+      databaseUrl.pathname === "/" ||
+      databaseUrl.pathname === "/legislation_passage_search"
+    ) {
       throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
     }
 
-    const published = await publishAnnualCfrEdition(pool, payload)
-    const discovery = await finalizeAnnualCfrDiscoveryPublication(pool, payload)
+    const pool = new pg.Pool({
+      connectionString: databaseUrl.href,
+      max: 3,
+      connectionTimeoutMillis: 10_000
+    })
 
-    return { ...published, discovery }
-  } finally {
-    await pool.end()
+    try {
+      const database = await pool.query("SELECT current_database() AS name")
+
+      if (!isString(database.rows[0]?.name) || database.rows[0].name === "legislation_passage_search") {
+        throw new Error("Annual CFR publication requires a canonical PostgreSQL database")
+      }
+
+      const published = await publishAnnualCfrEdition(pool, payload)
+      const discovery = await finalizeAnnualCfrDiscoveryPublication(pool, payload)
+
+      return { ...published, discovery }
+    } finally {
+      await pool.end()
+    }
   }
-}
+)

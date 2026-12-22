@@ -14,7 +14,11 @@ export const legalPassageCopyRequestSchema = z.strictObject({
 })
 
 /** Bounded copy traversal only. Exhaustion never substitutes for whole-scope inspection and acknowledgement. */
-export async function runLegalPassageCopyBatch(sourcePool: pg.Pool, targetPool: pg.Pool, unparsed: unknown) {
+export async function runLegalPassageCopyBatch(
+  sourcePool: pg.Pool,
+  targetPool: pg.Pool,
+  unparsed: z.input<typeof legalPassageCopyRequestSchema>
+) {
   const input = legalPassageCopyRequestSchema.parse(unparsed)
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const source = await sourcePool.connect()

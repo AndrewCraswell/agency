@@ -342,7 +342,7 @@ export const openStatesHistoryBackfill = task({
   retry: {
     outOfMemory: { machine: "large-1x" }
   },
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof openStatesHistoryPayloadSchema>, { ctx }) => {
     const payload = openStatesHistoryPayloadSchema.parse(unparsedPayload)
 
     return withDatabase(async (database) =>
@@ -368,7 +368,7 @@ export const govInfoHistoryBackfill = task({
   id: "backfill-govinfo-history",
   maxDuration: 3_600,
   queue: federalHistoryQueue,
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof govInfoHistoryPayloadSchema>, { ctx }) => {
     const payload = govInfoHistoryPayloadSchema.parse(unparsedPayload)
 
     return withDatabase(async (database, pool) =>
@@ -395,7 +395,7 @@ export const currentCatchupBackfill = task({
   id: "backfill-current-catchup",
   maxDuration: 3_600,
   queue: historyQueue,
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof currentCatchupPayloadSchema>, { ctx }) => {
     const payload = currentCatchupPayloadSchema.parse(unparsedPayload)
 
     return withDatabase(async (database) =>
@@ -426,7 +426,7 @@ export const derivedCorpusBackfill = task({
   retry: {
     outOfMemory: { machine: "large-1x" }
   },
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof derivedPayloadSchema>, { ctx }) => {
     const payload = derivedPayloadSchema.parse(unparsedPayload)
 
     return withDerivedBackfillDatabase(payload.kind, async (database) => {
@@ -516,7 +516,7 @@ export const derivedShardBackfillController = task({
   // slower shards wait on their own child runs or publisher deferrals.
   maxDuration: 14_400,
   queue: derivedShardControllerQueue,
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof derivedShardControllerPayloadSchema>) => {
     const payload = derivedShardControllerPayloadSchema.parse(unparsedPayload)
     await runDerivedShardLoop({
       maxContinuations: payload.maxContinuations,
@@ -560,7 +560,7 @@ export const embeddingSyncShardWorker = task({
   id: "embedding-sync-shard-worker",
   maxDuration: DERIVED_DOCUMENT_WORKER_MAX_DURATION_SECONDS,
   queue: derivedQueue,
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof embeddingShardPayloadSchema>, { ctx }) => {
     const payload = embeddingShardPayloadSchema.parse(unparsedPayload)
 
     return withDerivedBackfillDatabase("embeddings", async (database) => {
@@ -600,7 +600,7 @@ export const embeddingSyncShardController = task({
   id: "embedding-sync-shard-controller",
   maxDuration: 14_400,
   queue: derivedShardControllerQueue,
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof embeddingShardPayloadSchema>) => {
     const payload = embeddingShardPayloadSchema.parse(unparsedPayload)
     await runDerivedShardLoop({
       maxContinuations: payload.maxContinuations,
@@ -748,7 +748,7 @@ export const documentEmbeddingClassificationBackfill = task({
   id: "document-embedding-classification-backfill",
   maxDuration: 86_400,
   queue: { concurrencyLimit: 1, name: "legislation-embedding-index-maintenance" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof documentEmbeddingClassificationBackfillPayloadSchema>) => {
     const payload = documentEmbeddingClassificationBackfillPayloadSchema.parse(unparsedPayload)
     const statements = documentEmbeddingClassificationBackfillStatements()
     let classifiedCount = 0
@@ -874,7 +874,7 @@ export const embeddingSync = task({
   id: "embedding-sync",
   maxDuration: 14_400,
   queue: { concurrencyLimit: 4, name: "legislation-embedding-sync-controller" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof embeddingSyncPayloadSchema>) => {
     const payload = embeddingSyncPayloadSchema.parse(unparsedPayload)
     const items = []
 
@@ -909,7 +909,7 @@ export const embeddingFullSync = task({
   id: "embedding-full-sync",
   maxDuration: 14_400,
   queue: { concurrencyLimit: 1, name: "legislation-embedding-full-sync-controller" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof embeddingFullSyncPayloadSchema>) => {
     const payload = embeddingFullSyncPayloadSchema.parse(unparsedPayload)
     const completedProducts = []
 
@@ -942,7 +942,7 @@ export const validateBackfill = task({
   id: "backfill-validate",
   maxDuration: 3_600,
   queue: derivedQueue,
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof validationPayloadSchema>) => {
     const payload = validationPayloadSchema.parse(unparsedPayload)
 
     return withDatabase(async (database) => {
@@ -968,7 +968,7 @@ export const legislationBackfill = task({
   // merely because the corpus takes longer than one worker window.
   maxDuration: 14_400,
   queue: { concurrencyLimit: 1 },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof backfillControllerPayloadSchema>) => {
     const payload = backfillControllerPayloadSchema.parse(unparsedPayload)
     const units = createBackfillUnits(payload)
 

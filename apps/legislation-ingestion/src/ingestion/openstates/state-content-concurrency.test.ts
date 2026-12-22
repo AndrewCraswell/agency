@@ -14,10 +14,10 @@ it("waits for active siblings and stops admission after a failure", async () => 
     }
 
     await sibling.promise
-  }).catch((error: unknown) => {
+  }).catch((cause: unknown) => {
     finished = true
 
-    return error
+    return cause
   })
 
   await Promise.resolve()

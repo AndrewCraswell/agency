@@ -15,7 +15,7 @@ const regulatoryCommonPassageInputSchema = z.strictObject({
 })
 
 /** Offline comparison inputs. A combined counter sets boundaries; real counters supply model-specific usage. */
-export async function prepareCommonRegulatoryPassages(inputValue: unknown) {
+export async function prepareCommonRegulatoryPassages(inputValue: z.input<typeof regulatoryCommonPassageInputSchema>) {
   const input = regulatoryCommonPassageInputSchema.parse(inputValue)
 
   const models = await Promise.all(

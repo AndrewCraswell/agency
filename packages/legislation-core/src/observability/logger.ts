@@ -57,16 +57,16 @@ type LoggerOptions = Readonly<{
   write?: (line: string) => void
 }>
 
-export function errorContext(error: unknown) {
-  if (error instanceof Error) {
+export function errorContext(cause: unknown) {
+  if (cause instanceof Error) {
     return {
-      ...errorCauseContext(error.cause),
-      errorMessage: sanitizeValue(error.message, "errorMessage"),
-      errorName: error.name
+      ...errorCauseContext(cause.cause),
+      errorMessage: sanitizeValue(cause.message, "errorMessage"),
+      errorName: cause.name
     }
   }
 
-  return { errorType: errorKind(error) }
+  return { errorType: errorKind(cause) }
 }
 
 function errorCauseContext(cause: unknown) {

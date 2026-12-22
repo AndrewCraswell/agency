@@ -34,8 +34,8 @@ type RegulatoryArtifactReceipt = z.infer<typeof receiptSchema> | z.infer<typeof 
 
 type ReceiptSchema = typeof receiptSchema | typeof currentReceiptSchema
 
-function isMissing(error: unknown) {
-  return error instanceof Error && "code" in error && error.code === "ENOENT"
+function isMissing(cause: unknown) {
+  return cause instanceof Error && "code" in cause && cause.code === "ENOENT"
 }
 
 function assertXmlPrefix(value: Uint8Array, sourceId: RegulatoryArtifactUnit["sourceId"]) {
@@ -232,7 +232,7 @@ async function acquireUnit(
 /** Acquires either a frozen historical unit or a current-discovery unit through one immutable-byte path. */
 export async function acquireRegulatoryArtifact(
   directory: string,
-  value: unknown,
+  value: z.input<typeof regulatoryArtifactUnitSchema>,
   options: { maximumBytes?: number; client?: RegulatorySourceClient } = {}
 ) {
   const unit = regulatoryArtifactUnitSchema.parse(value)

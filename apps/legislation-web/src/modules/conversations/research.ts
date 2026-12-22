@@ -6,6 +6,7 @@ import {
   waitForRequestRetry
 } from "@repo/legislation-core/api-client/request-retry"
 import { normalizeLegislationError } from "@repo/legislation-core/domain/errors"
+import { withParsedInput } from "@repo/legislation-core/input"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
@@ -136,9 +137,9 @@ async function checkPublicWebDestination(value: string, signal: AbortSignal) {
   signal.addEventListener("abort", abort, { once: true })
 
   const addresses = await Promise.race([lookup(hostname, { all: true, verbatim: true }), cancelled.promise])
-    .catch((error: unknown) => {
+    .catch((cause: unknown) => {
       checkCancellation()
-      throw error
+      throw cause
     })
     .finally(() => signal.removeEventListener("abort", abort))
 
@@ -456,8 +457,7 @@ function createWebResearchTools(environment: NodeJS.ProcessEnv, signal: AbortSig
   ]
 }
 
-function serializeResearchModelOutput(output: unknown) {
-  const result = modelResultSchema.parse(output)
+const serializeResearchModelOutput = withParsedInput(modelResultSchema, (result) => {
   const page = entityPageSchema.safeParse(result.resultSet)
 
   const recordLinks = page.success
@@ -477,7 +477,7 @@ function serializeResearchModelOutput(output: unknown) {
       evidence: result.evidence.map(projectModelEvidence)
     })
   }
-}
+})
 
 export function researchModelOutput({ output }: { output: unknown }) {
   const result = serializeResearchModelOutput(output)

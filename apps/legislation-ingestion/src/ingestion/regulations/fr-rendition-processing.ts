@@ -31,14 +31,14 @@ const claimedSchema = z.object({
   lease_token: z.uuid()
 })
 
-function errorCode(error: unknown) {
-  return (error instanceof Error ? error.message : "fr_rendition_processing_failed").slice(0, 256)
+function errorCode(cause: unknown) {
+  return (cause instanceof Error ? cause.message : "fr_rendition_processing_failed").slice(0, 256)
 }
 
 /** Acquires and validates one official PDF under a database lease, then advances its parent issue gate. */
 export async function processFrRendition(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof frRenditionProcessingInputSchema>,
   options: {
     acquire?: typeof acquireFrPdfs
     inspect?: typeof validateFrPdfInWorker

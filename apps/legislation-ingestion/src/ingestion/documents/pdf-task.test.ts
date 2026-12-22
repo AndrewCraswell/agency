@@ -44,10 +44,10 @@ it("aborts stalled decoding but waits for disposal before returning the timeout"
 
   let settled = false
 
-  const observed = result.catch((error: unknown) => {
+  const observed = result.catch((cause: unknown) => {
     settled = true
 
-    return error
+    return cause
   })
 
   await vi.advanceTimersByTimeAsync(100)

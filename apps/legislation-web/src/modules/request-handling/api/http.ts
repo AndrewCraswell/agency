@@ -126,8 +126,8 @@ export function apiSearchPage<T>(
   return { ...response, meta: { ...meta, ...search } }
 }
 
-export function apiError(request: IncomingMessage, error: unknown) {
-  const publicError = toPublicApiError(error)
+export function apiError(request: IncomingMessage, cause: unknown) {
+  const publicError = toPublicApiError(cause)
   const category = publicError instanceof LegislationError ? publicError.category : "internal"
   const status = statusForError(category)
   const message = publicError instanceof LegislationError ? publicError.message : "The request could not be completed"
@@ -145,15 +145,15 @@ export function apiError(request: IncomingMessage, error: unknown) {
   }
 }
 
-export function sendApiError(request: IncomingMessage, response: ServerResponse, error: unknown): void {
-  const publicError = toPublicApiError(error)
+export function sendApiError(request: IncomingMessage, response: ServerResponse, cause: unknown): void {
+  const publicError = toPublicApiError(cause)
 
-  if (!(error instanceof LegislationError)) {
+  if (!(cause instanceof LegislationError)) {
     apiLogger.error("API request failed", {
       correlationId: correlationId(request),
       method: request.method ?? "UNKNOWN",
       path: (request.url ?? "/").split("?", 1)[0] ?? "/",
-      ...errorContext(error)
+      ...errorContext(cause)
     })
   }
 
@@ -161,7 +161,7 @@ export function sendApiError(request: IncomingMessage, response: ServerResponse,
   const status = body.status
 
   if (isNumber(status) && status >= 500 && !request.aborted) {
-    captureException(error, {
+    captureException(cause, {
       tags: {
         operation: "http_api",
         category: publicError instanceof LegislationError ? publicError.category : "internal"

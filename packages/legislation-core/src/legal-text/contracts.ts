@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 export const regulatoryContract = "regulatory-acquisition-2026-09-14"
@@ -50,8 +51,7 @@ export function digest(value: string | Uint8Array) {
   return createHash("sha256").update(value).digest("hex")
 }
 
-export function canonicalScope(input: unknown): BackfillScope {
-  const scope = backfillScopeSchema.parse(input)
+export const canonicalScope = withParsedInput(backfillScopeSchema, (scope): BackfillScope => {
   const numbers = (values: number[]) => [...new Set(values)].sort((a, b) => a - b)
 
   return {
@@ -65,7 +65,7 @@ export function canonicalScope(input: unknown): BackfillScope {
             titles: numbers(scope.annualCfr.titles)
           }
   }
-}
+})
 
 // Exact official hosts only. Redirects are checked again before the next request.
 export function officialUrl(value: string, sourceId: z.infer<typeof source>) {
@@ -175,8 +175,7 @@ export function manifestIdentity(manifest: Pick<BackfillManifest, "scope" | "inv
   )
 }
 
-export function validateManifest(value: unknown) {
-  const manifest = backfillManifestSchema.parse(value)
+export const validateManifest = withParsedInput(backfillManifestSchema, (manifest) => {
   const inventoryHashes = new Set(manifest.inventory.map((item) => `${item.sourceId}:${item.sha256}`))
 
   if (
@@ -214,4 +213,4 @@ export function validateManifest(value: unknown) {
   }
 
   return manifest
-}
+})

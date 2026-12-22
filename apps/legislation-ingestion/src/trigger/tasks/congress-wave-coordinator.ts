@@ -71,7 +71,7 @@ export const congressWaveChild = task({
   id: "congress-wave-child",
   maxDuration: 21_600,
   queue: congressWaveChildQueue,
-  run: async (payload: unknown, { ctx }): Promise<CongressWaveChildResult> => {
+  run: async (payload: z.input<typeof childPayloadSchema>, { ctx }): Promise<CongressWaveChildResult> => {
     const input = childPayloadSchema.parse(payload)
 
     return await executeCongressWaveChild(input.scope, input.assignment, input.correlationId, ctx.run.id)
@@ -86,7 +86,7 @@ export const congressWaveCoordinator = task({
   id: "congress-wave-coordinator",
   maxDuration: 21_600,
   queue: congressWaveCoordinatorQueue,
-  run: async (payload: unknown, { ctx }) => {
+  run: async (payload: z.input<typeof wavePayloadSchema>, { ctx }) => {
     const input = wavePayloadSchema.parse(payload)
     const activeWave = await findOtherActiveCongressWave(ctx.run.id)
 
@@ -112,7 +112,7 @@ export const congressWaveCoordinator = task({
   }
 })
 
-export function congressWavePayloadScopes(payload: unknown): string[] {
+export function congressWavePayloadScopes(payload: z.input<typeof wavePayloadSchema>): string[] {
   const input = wavePayloadSchema.parse(payload)
 
   if (input.kind === "recurring") {

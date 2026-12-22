@@ -8,6 +8,7 @@ import {
   organizationId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import { withParsedInput } from "@repo/legislation-core/input"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
@@ -415,52 +416,54 @@ export function normalizeCongressCommitteeMeeting(
   }
 }
 
-export function normalizeCongressHearing(input: unknown): CongressHearingSnapshot | undefined {
-  const source = hearingBundleSchema.parse(input)
-  const hearing = source.hearing
-  const title = hearing.title
+export const normalizeCongressHearing = withParsedInput(
+  hearingBundleSchema,
+  (source): CongressHearingSnapshot | undefined => {
+    const hearing = source.hearing
+    const title = hearing.title
 
-  if (title === undefined) {
-    return undefined
+    if (title === undefined) {
+      return undefined
+    }
+
+    const hearingDates = [...new Set(hearing.dates.map((item) => item.date))].sort()
+    const committees = uniqueCommittees(hearing.committees)
+
+    const formats = uniqueDocuments(
+      hearing.formats.map((format) => ({
+        documentType: "Hearing transcript",
+        format: format.type,
+        name: title,
+        url: format.url
+      }))
+    )
+
+    const representations = formats.length ? formats : [{ url: source.sourceUrl, format: "API record" }]
+
+    return {
+      materials: representations.map((format) => {
+        const materialId = supportingMaterialId("congress", format.url)
+
+        return {
+          material: {
+            id: materialId,
+            jurisdictionId: jurisdictionId("us"),
+            sessionId: legislativeSessionId("us", String(hearing.congress)),
+            sourceId: format.url,
+            sourceUrl: format.url,
+            classification: "hearing-transcript",
+            title,
+            hearingDates,
+            contentType: contentType(format.format),
+            sourceUpdatedAt: hearing.updateDate === undefined ? undefined : new Date(hearing.updateDate)
+          },
+          links: committees.map((committee) => ({
+            materialId,
+            organizationId: organizationId("congress", committee.systemCode),
+            classification: "published-hearing"
+          }))
+        }
+      })
+    }
   }
-
-  const hearingDates = [...new Set(hearing.dates.map((item) => item.date))].sort()
-  const committees = uniqueCommittees(hearing.committees)
-
-  const formats = uniqueDocuments(
-    hearing.formats.map((format) => ({
-      documentType: "Hearing transcript",
-      format: format.type,
-      name: title,
-      url: format.url
-    }))
-  )
-
-  const representations = formats.length ? formats : [{ url: source.sourceUrl, format: "API record" }]
-
-  return {
-    materials: representations.map((format) => {
-      const materialId = supportingMaterialId("congress", format.url)
-
-      return {
-        material: {
-          id: materialId,
-          jurisdictionId: jurisdictionId("us"),
-          sessionId: legislativeSessionId("us", String(hearing.congress)),
-          sourceId: format.url,
-          sourceUrl: format.url,
-          classification: "hearing-transcript",
-          title,
-          hearingDates,
-          contentType: contentType(format.format),
-          sourceUpdatedAt: hearing.updateDate === undefined ? undefined : new Date(hearing.updateDate)
-        },
-        links: committees.map((committee) => ({
-          materialId,
-          organizationId: organizationId("congress", committee.systemCode),
-          classification: "published-hearing"
-        }))
-      }
-    })
-  }
-}
+)

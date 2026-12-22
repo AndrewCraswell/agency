@@ -8,7 +8,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const modelSchema = z.enum(["openai/text-embedding-3-small", "voyageai/voyage-4"])
 
 /** Read-only operator evidence. It does not initialize, dispatch, complete or promote a vector generation. */
-export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: unknown) {
+export async function inspectLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: z.input<typeof hash>) {
   const generationId = hash.parse(generationIdInput)
   const client = await pool.connect()
 

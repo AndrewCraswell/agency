@@ -41,7 +41,7 @@ const publicationResultSchema = z.object({
   reused: z.boolean()
 })
 
-export async function legalDiscoveryPublicationSource(pool: pg.Pool, value: unknown) {
+export async function legalDiscoveryPublicationSource(pool: pg.Pool, value: z.input<typeof publicationInputSchema>) {
   const input = publicationInputSchema.parse(value)
 
   const manifestResult = await pool.query<{ body: unknown }>(
@@ -60,7 +60,7 @@ export async function legalDiscoveryPublicationSource(pool: pg.Pool, value: unkn
 /** Publishes one fully parsed current eCFR unit and records the canonical identities on its durable discovery row. */
 export async function publishLegalDiscoveryUnit(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof publicationInputSchema>,
   options: { sourceStore?: FileArtifactStore; normalizedStore?: FileArtifactStore; scratchRoot?: string } = {}
 ) {
   const input = publicationInputSchema.parse(value)

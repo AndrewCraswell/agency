@@ -13,8 +13,8 @@ const transientConnectionCodes = new Set([
   "UND_ERR_SOCKET"
 ])
 
-export function isTransientRequestFailure(error: unknown): boolean {
-  let current = error
+export function isTransientRequestFailure(cause: unknown): boolean {
+  let current = cause
 
   for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
     if (current.name === "AbortError") {

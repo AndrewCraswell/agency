@@ -277,16 +277,16 @@ export function projectBillTimelineRead(value: unknown): BillTimelineItem {
   return structuredClone(value)
 }
 
-export function toProjectionLegislationError(error: unknown): Error {
-  if (error instanceof CanonicalProjectionError) {
+export function toProjectionLegislationError(cause: unknown): Error {
+  if (cause instanceof CanonicalProjectionError) {
     return new LegislationError(
       "unprocessable",
       "The record cannot be returned because its canonical provenance is incomplete",
-      { cause: error }
+      { cause: cause }
     )
   }
 
-  return error instanceof Error ? error : new Error("The record cannot be returned")
+  return cause instanceof Error ? cause : new Error("The record cannot be returned")
 }
 
 /**

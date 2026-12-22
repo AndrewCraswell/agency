@@ -33,13 +33,13 @@ export function frIssueMonth(issueDate: string) {
   return z.iso.date().parse(issueDate).slice(0, 7)
 }
 
-function failure(unit: FrReconciliationUnit, stage: FrReconciliationFailure["stage"], error: unknown) {
+function failure(unit: FrReconciliationUnit, stage: FrReconciliationFailure["stage"], cause: unknown) {
   return {
     unitKey: unit.key,
     issueDate: unit.issueDate,
     status: "failed" as const,
     stage,
-    error: error instanceof Error ? error.message.slice(0, 300) : "Unknown reconciliation failure"
+    error: cause instanceof Error ? cause.message.slice(0, 300) : "Unknown reconciliation failure"
   }
 }
 

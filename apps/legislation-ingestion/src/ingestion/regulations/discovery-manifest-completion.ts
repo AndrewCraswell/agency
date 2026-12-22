@@ -39,7 +39,10 @@ const dispatchSchema = z.object({
 const stages = legalDiscoveryStageSchema.options
 
 /** Reconciles one immutable bounded source manifest without advancing or dispatching any stage. */
-export async function inspectLegalDiscoveryManifestCompletion(pool: pg.Pool, value: unknown) {
+export async function inspectLegalDiscoveryManifestCompletion(
+  pool: pg.Pool,
+  value: z.input<typeof legalDiscoveryManifestCompletionSchema>
+) {
   const input = legalDiscoveryManifestCompletionSchema.parse(value)
   const client = await pool.connect()
 

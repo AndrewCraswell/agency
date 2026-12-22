@@ -25,7 +25,7 @@ export type ShopifySyncSnapshot = {
 export type ShopifySyncRepository = {
   begin(shopDomain: string): Promise<ShopifySyncIdentity>
   applySnapshot(snapshot: ShopifySyncSnapshot): Promise<void>
-  recordFailure(identity: ShopifySyncIdentity, error: unknown): Promise<void>
+  recordFailure(identity: ShopifySyncIdentity, cause: unknown): Promise<void>
 }
 
 export type ShopifyResourceCounts = {
@@ -340,9 +340,9 @@ async function applySnapshot(snapshot: ShopifySyncSnapshot) {
   })
 }
 
-async function recordFailure(identity: ShopifySyncIdentity, error: unknown) {
+async function recordFailure(identity: ShopifySyncIdentity, cause: unknown) {
   const now = new Date()
-  const errorCode = error instanceof Error ? error.name : "UnknownError"
+  const errorCode = cause instanceof Error ? cause.name : "UnknownError"
   await database.transaction(async (transaction) => {
     await transaction
       .update(tenantStores)

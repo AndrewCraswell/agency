@@ -37,7 +37,7 @@ const candidateSchema = z.object({
 })
 
 /** Selects one deterministic, token-verified provider batch without changing search or vector state. */
-export async function selectLegalEmbeddingShard(pool: pg.Pool, input: unknown) {
+export async function selectLegalEmbeddingShard(pool: pg.Pool, input: z.input<typeof requestSchema>) {
   const request = requestSchema.parse(input)
   const client = await pool.connect()
 

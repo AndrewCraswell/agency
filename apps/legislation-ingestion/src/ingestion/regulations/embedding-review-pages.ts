@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -62,46 +63,45 @@ function immutableCandidate(candidate: z.infer<typeof candidateSchema>) {
 }
 
 /** Extracts a bounded rank-blind review page without changing the source packet. */
-export function extractRegulatoryJudgmentReviewPage(
-  packetInput: unknown,
-  input: { afterQueryId?: string | null; limit?: number } = {}
-) {
-  const packet = regulatoryJudgmentPacketSchema.parse(packetInput)
-  invariant(
-    new Set(packet.queries.map(({ id }) => id)).size === packet.queries.length,
-    "regulatory_review_page_duplicate_query"
-  )
+export const extractRegulatoryJudgmentReviewPage = withParsedInput(
+  regulatoryJudgmentPacketSchema,
+  (packet, input: { afterQueryId?: string | null; limit?: number } = {}) => {
+    invariant(
+      new Set(packet.queries.map(({ id }) => id)).size === packet.queries.length,
+      "regulatory_review_page_duplicate_query"
+    )
 
-  const afterQueryId = z
-    .string()
-    .min(1)
-    .nullable()
-    .parse(input.afterQueryId ?? null)
+    const afterQueryId = z
+      .string()
+      .min(1)
+      .nullable()
+      .parse(input.afterQueryId ?? null)
 
-  const limit = z
-    .int()
-    .min(1)
-    .max(5)
-    .parse(input.limit ?? 1)
+    const limit = z
+      .int()
+      .min(1)
+      .max(5)
+      .parse(input.limit ?? 1)
 
-  const afterIndex = afterQueryId === null ? -1 : packet.queries.findIndex(({ id }) => id === afterQueryId)
-  invariant(afterQueryId === null || afterIndex >= 0, "regulatory_review_page_cursor")
-  const queries = packet.queries.slice(afterIndex + 1, afterIndex + 1 + limit)
-  invariant(queries.length > 0, "regulatory_review_page_exhausted")
-  const lastIndex = afterIndex + queries.length
-  const exhausted = lastIndex === packet.queries.length - 1
+    const afterIndex = afterQueryId === null ? -1 : packet.queries.findIndex(({ id }) => id === afterQueryId)
+    invariant(afterQueryId === null || afterIndex >= 0, "regulatory_review_page_cursor")
+    const queries = packet.queries.slice(afterIndex + 1, afterIndex + 1 + limit)
+    invariant(queries.length > 0, "regulatory_review_page_exhausted")
+    const lastIndex = afterIndex + queries.length
+    const exhausted = lastIndex === packet.queries.length - 1
 
-  return pageSchema.parse({
-    contract: "regulatory-judgment-review-page",
-    packetHash: digest(JSON.stringify(packet)),
-    manifestHash: packet.manifestHash,
-    systemsHash: packet.systemsHash,
-    afterQueryId,
-    nextAfterQueryId: exhausted ? null : queries.at(-1)!.id,
-    exhausted,
-    queries
-  })
-}
+    return pageSchema.parse({
+      contract: "regulatory-judgment-review-page",
+      packetHash: digest(JSON.stringify(packet)),
+      manifestHash: packet.manifestHash,
+      systemsHash: packet.systemsHash,
+      afterQueryId,
+      nextAfterQueryId: exhausted ? null : queries.at(-1)!.id,
+      exhausted,
+      queries
+    })
+  }
+)
 
 /** Applies only reviewed fields from one page after exact packet/evidence replay checks. */
 export function applyRegulatoryJudgmentReviewPage(packetInput: unknown, pageInput: unknown) {

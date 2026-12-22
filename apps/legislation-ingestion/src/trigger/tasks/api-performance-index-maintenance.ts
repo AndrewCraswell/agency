@@ -47,7 +47,7 @@ export const apiPerformanceIndexMaintenance = task({
   id: "api-performance-index-maintenance",
   maxDuration: 86_400,
   queue: { concurrencyLimit: 1, name: "legislation-api-performance-index-maintenance" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: z.input<typeof apiPerformanceIndexMaintenancePayloadSchema>) => {
     const payload = apiPerformanceIndexMaintenancePayloadSchema.parse(unparsedPayload)
     const config = loadConfig()
     const { pool } = createDatabase({ ...config.database, maxConnections: 1 })

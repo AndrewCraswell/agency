@@ -38,7 +38,7 @@ const registeredUnitSchema = z.object({
 /** Acquires one registered current or historical unit and commits its immutable artifact reference. */
 export async function acquireLegalDiscoveryArtifact(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof inputSchema>,
   options: { maximumBytes?: number; client?: RegulatorySourceClient; sourceStore?: FileArtifactStore } = {}
 ) {
   const input = inputSchema.parse(value)

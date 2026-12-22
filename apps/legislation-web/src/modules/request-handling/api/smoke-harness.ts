@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "./canonical-projection"
@@ -781,7 +781,7 @@ function skippedCheck(definition: CheckDefinition, detail: string, status: Smoke
   return { detail, id: definition.id, method: definition.method ?? "GET", path: definition.path, status }
 }
 
-function responseDetail(body: unknown, secret: string | undefined): string | undefined {
+function responseDetail(body: JsonValue | undefined, secret: string | undefined): string | undefined {
   if (!isDataObject(body)) {
     return undefined
   }
@@ -805,7 +805,7 @@ function expectedSelfPath(path: string): string {
   return `${url.pathname}${url.search}`
 }
 
-async function parseJson(response: Response) {
+async function parseJson(response: Response): Promise<JsonValue | undefined> {
   try {
     return await response.json()
   } catch {
@@ -839,7 +839,7 @@ function isStringArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((item) => isString(item))
 }
 
-function hasSourceReference(value: unknown): boolean {
+function hasSourceReference(value: JsonValue | undefined): boolean {
   if (
     !isRecord(value) ||
     !isString(value.provider) ||
@@ -854,7 +854,7 @@ function hasSourceReference(value: unknown): boolean {
   return value.sourceUpdatedAt === null || isRfc3339(value.sourceUpdatedAt)
 }
 
-function hasCanonicalRecord(value: unknown): boolean {
+function hasCanonicalRecord(value: JsonValue | undefined): boolean {
   if (!isRecord(value)) {
     return false
   }
@@ -896,7 +896,7 @@ function hasPageEnvelope(body: JsonFields, itemsMustBeCanonical: boolean, expect
   return !itemsMustBeCanonical || body.data.every((item) => hasCanonicalRecord(item))
 }
 
-function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasBillSummary(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (!hasCanonicalRecord(value) || !isRecord(value)) {
     return false
   }
@@ -1019,7 +1019,7 @@ function hasSearchMatch(
   return finite(lexical) || finite(semantic)
 }
 
-function hasSupportingMaterialSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasSupportingMaterialSummary(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1061,7 +1061,7 @@ function hasSupportingMaterialPageEnvelope(body: JsonFields, canonicalApiBaseUrl
   )
 }
 
-function hasVoteCounts(value: unknown): boolean {
+function hasVoteCounts(value: JsonValue | undefined): boolean {
   if (!isRecord(value)) {
     return false
   }
@@ -1071,7 +1071,7 @@ function hasVoteCounts(value: unknown): boolean {
   return Object.keys(value).length === names.length && names.every((name) => isNonnegativeInteger(value[name]))
 }
 
-function hasVoteSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasVoteSummary(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1093,7 +1093,7 @@ function hasVoteSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/votes", canonicalApiBaseUrl)
 }
 
-function hasVotePositionPerson(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasVotePositionPerson(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1116,7 +1116,7 @@ function hasVotePositionPerson(value: unknown, canonicalApiBaseUrl: URL | undefi
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/people", canonicalApiBaseUrl)
 }
 
-function hasVotePosition(value: unknown, voteId: string, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasVotePosition(value: JsonValue | undefined, voteId: string, canonicalApiBaseUrl: URL | undefined): boolean {
   const options = new Set(["yes", "no", "absent", "abstain", "not-voting", "present", "proxy", "paired", "other"])
 
   return (
@@ -1133,7 +1133,7 @@ function hasVotePosition(value: unknown, voteId: string, canonicalApiBaseUrl: UR
   )
 }
 
-function hasVoteDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasVoteDetail(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (!hasVoteSummary(value, canonicalApiBaseUrl) || !isRecord(value) || !Array.isArray(value.positions)) {
     return false
   }
@@ -1159,7 +1159,7 @@ function hasVotePageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefi
   )
 }
 
-function hasChangeEvent(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasChangeEvent(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   const classifications = new Set(["create", "update", "delete", "cancel", "reschedule", "relationship-change"])
 
   if (
@@ -1197,7 +1197,7 @@ function hasChangePageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | unde
   )
 }
 
-function hasSupportingMaterialDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasSupportingMaterialDetail(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !hasSupportingMaterialSummary(value, canonicalApiBaseUrl) ||
     !isRecord(value) ||
@@ -1214,7 +1214,7 @@ function hasSupportingMaterialDetail(value: unknown, canonicalApiBaseUrl: URL | 
 }
 
 function hasCanonicalPath(
-  value: unknown,
+  value: JsonValue | undefined,
   id: string,
   pathPrefix: string,
   canonicalApiBaseUrl: URL | undefined
@@ -1230,7 +1230,7 @@ function hasCanonicalPath(
   return value === new URL(`${pathPrefix}/${encoded(id)}`, canonicalApiBaseUrl).toString()
 }
 
-function hasDocumentSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasDocumentSummary(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1258,7 +1258,7 @@ function hasDocumentSummary(value: unknown, canonicalApiBaseUrl: URL | undefined
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/documents", canonicalApiBaseUrl)
 }
 
-function hasDocumentDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasDocumentDetail(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !hasDocumentSummary(value, canonicalApiBaseUrl) ||
     !isRecord(value) ||
@@ -1274,7 +1274,7 @@ function hasDocumentDetail(value: unknown, canonicalApiBaseUrl: URL | undefined)
   return true
 }
 
-function hasDocumentSection(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasDocumentSection(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !hasCanonicalRecord(value) ||
@@ -1310,7 +1310,7 @@ function hasDocumentSection(value: unknown, canonicalApiBaseUrl: URL | undefined
   )
 }
 
-function isDocumentProcessingStatus(value: unknown): boolean {
+function isDocumentProcessingStatus(value: JsonValue | undefined): boolean {
   return (
     value === "pending" ||
     value === "processing" ||
@@ -1320,7 +1320,7 @@ function isDocumentProcessingStatus(value: unknown): boolean {
   )
 }
 
-function isDocumentOcrStatus(value: unknown): boolean {
+function isDocumentOcrStatus(value: JsonValue | undefined): boolean {
   return (
     value === "not-required" ||
     value === "pending" ||
@@ -1331,7 +1331,7 @@ function isDocumentOcrStatus(value: unknown): boolean {
   )
 }
 
-function isNullableNonnegativeInteger(value: unknown): boolean {
+function isNullableNonnegativeInteger(value: JsonValue | undefined): boolean {
   return value === null || isNonnegativeInteger(value)
 }
 
@@ -1350,7 +1350,7 @@ const SMOKE_EVENT_TYPES = new Set([
   "vote-added"
 ])
 
-function hasSubscriptionOwner(value: unknown): boolean {
+function hasSubscriptionOwner(value: JsonValue | undefined): boolean {
   return (
     isRecord(value) &&
     isString(value.userId) &&
@@ -1359,7 +1359,7 @@ function hasSubscriptionOwner(value: unknown): boolean {
   )
 }
 
-function hasSubscriptionTarget(value: unknown): boolean {
+function hasSubscriptionTarget(value: JsonValue | undefined): boolean {
   if (!isRecord(value) || (value.type !== "record" && value.type !== "query")) {
     return false
   }
@@ -1383,7 +1383,7 @@ function hasSubscriptionTarget(value: unknown): boolean {
   )
 }
 
-function hasSubscription(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasSubscription(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !isString(value.id) ||
@@ -1413,7 +1413,7 @@ function hasSubscription(value: unknown, canonicalApiBaseUrl: URL | undefined): 
   return hasCanonicalPath(value.canonicalUrl, value.id, "/api/subscriptions", canonicalApiBaseUrl)
 }
 
-function hasDeliveryPreference(value: unknown): boolean {
+function hasDeliveryPreference(value: JsonValue | undefined): boolean {
   if (!isRecord(value) || !isBoolean(value.isEnabled)) {
     return false
   }
@@ -1429,7 +1429,7 @@ function hasDeliveryPreference(value: unknown): boolean {
   return value.channel === "webhook" && isString(value.destinationId) && value.destinationId.trim() !== ""
 }
 
-function hasSubscriptionEvent(value: unknown): boolean {
+function hasSubscriptionEvent(value: JsonValue | undefined): boolean {
   return (
     isRecord(value) &&
     isString(value.id) &&
@@ -1452,7 +1452,7 @@ function hasSubscriptionEvent(value: unknown): boolean {
   )
 }
 
-function hasDelivery(value: unknown): boolean {
+function hasDelivery(value: JsonValue | undefined): boolean {
   return (
     isRecord(value) &&
     isString(value.id) &&
@@ -1477,7 +1477,7 @@ function hasDelivery(value: unknown): boolean {
   )
 }
 
-function hasWebhook(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasWebhook(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (
     !isRecord(value) ||
     !isString(value.id) ||
@@ -1515,7 +1515,7 @@ function hasWebhook(value: unknown, canonicalApiBaseUrl: URL | undefined): boole
 }
 
 function hasSupportingMaterialSection(
-  value: unknown,
+  value: JsonValue | undefined,
   materialId: string,
   canonicalApiBaseUrl: URL | undefined
 ): boolean {
@@ -1546,7 +1546,7 @@ function hasSupportingMaterialSection(
   )
 }
 
-function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasCanonicalSearchHit(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
   if (!isRecord(value) || !isString(value.recordId) || value.recordId.trim() === "") {
     return false
   }
@@ -1735,7 +1735,7 @@ const SMOKE_ERROR_CATEGORIES = new Set([
   "unprocessable"
 ])
 
-function hasErrorEnvelope(body: unknown, header: string | null, category: string | undefined): boolean {
+function hasErrorEnvelope(body: JsonValue | undefined, header: string | null, category: string | undefined): boolean {
   if (header === null || header.trim() === "" || !isRecord(body) || !("error" in body) || !isRecord(body.error)) {
     return false
   }
@@ -1751,7 +1751,7 @@ function hasErrorEnvelope(body: unknown, header: string | null, category: string
   )
 }
 
-function hasRevisionEtag(body: unknown, etag: string | null): boolean {
+function hasRevisionEtag(body: JsonValue | undefined, etag: string | null): boolean {
   if (!isRecord(body) || !isRecord(body.data) || !isString(body.data.revision)) {
     return false
   }
@@ -1760,7 +1760,7 @@ function hasRevisionEtag(body: unknown, etag: string | null): boolean {
 }
 
 function hasExpectedResponseIdentity(
-  body: unknown,
+  body: JsonValue | undefined,
   expectedId: string | undefined,
   expectedParent: CheckDefinition["expectedParent"]
 ): boolean {
@@ -1787,7 +1787,7 @@ function hasExpectedResponseIdentity(
 }
 
 function hasExpectedEnvelope(
-  body: unknown,
+  body: JsonValue | undefined,
   expected: CheckDefinition["expected"],
   healthStatus: CheckDefinition["healthStatus"],
   canonicalApiBaseUrl: URL | undefined,
@@ -1927,15 +1927,15 @@ function hasExpectedEnvelope(
   return hasPageEnvelope(body, true)
 }
 
-function hasPageLinks(value: unknown, expectedSelf: string): boolean {
+function hasPageLinks(value: JsonValue | undefined, expectedSelf: string): boolean {
   return isRecord(value) && value.self === expectedSelf
 }
 
-function hasResourceLinks(value: unknown, expectedSelf: string): boolean {
+function hasResourceLinks(value: JsonValue | undefined, expectedSelf: string): boolean {
   return hasPageLinks(value, expectedSelf)
 }
 
-function hasApiCorrelation(body: unknown, header: string | null): boolean {
+function hasApiCorrelation(body: JsonValue | undefined, header: string | null): boolean {
   if (header === null || header.trim() === "" || !isRecord(body)) {
     return false
   }
@@ -1972,7 +1972,7 @@ async function execute(
   )
 
   let response: Response
-  let body: unknown
+  let body: JsonValue | undefined
 
   try {
     response = await fetchImpl(new URL(definition.path, baseUrl), {
@@ -2140,11 +2140,11 @@ type LifecycleRequest = Readonly<{
   method: "DELETE" | "GET" | "PATCH" | "POST"
   path: string
   reportPath?: string
-  validate: (body: unknown, response: Response) => boolean
+  validate: (body: JsonValue | undefined, response: Response) => boolean
 }>
 
 type LifecycleRequestResult = Readonly<{
-  body: unknown | undefined
+  body: JsonValue | undefined
   check: SmokeCheck
   response: Response | undefined
 }>
@@ -2178,7 +2178,7 @@ async function executeLifecycleRequest(
   )
 
   let response: Response
-  let body: unknown
+  let body: JsonValue | undefined
 
   try {
     response = await fetchImpl(new URL(request.path, baseUrl), {
@@ -2241,11 +2241,11 @@ async function executeLifecycleRequest(
 }
 
 function lifecycleResource(
-  body: unknown,
+  body: JsonValue | undefined,
   response: Response,
   correlationId: string,
   expectedPath: string,
-  predicate: (value: unknown) => boolean
+  predicate: (value: JsonValue | undefined) => boolean
 ): boolean {
   return (
     hasApiCorrelation(body, response.headers.get("x-correlation-id")) &&
@@ -2257,11 +2257,11 @@ function lifecycleResource(
 }
 
 function lifecyclePage(
-  body: unknown,
+  body: JsonValue | undefined,
   response: Response,
   correlationId: string,
   expectedPath: string,
-  predicate: (value: unknown) => boolean
+  predicate: (value: JsonValue | undefined) => boolean
 ): boolean {
   return (
     hasApiCorrelation(body, response.headers.get("x-correlation-id")) &&
@@ -2273,7 +2273,7 @@ function lifecyclePage(
   )
 }
 
-function subscriptionData(body: unknown): JsonFields | undefined {
+function subscriptionData(body: JsonValue | undefined): JsonFields | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
@@ -2281,7 +2281,7 @@ function subscriptionData(body: unknown): JsonFields | undefined {
   return body.data
 }
 
-function webhookData(body: unknown): JsonFields | undefined {
+function webhookData(body: JsonValue | undefined): JsonFields | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
@@ -2290,7 +2290,7 @@ function webhookData(body: unknown): JsonFields | undefined {
 }
 
 function webhookWithSecretData(
-  body: unknown,
+  body: JsonValue | undefined,
   canonicalApiBaseUrl: URL | undefined
 ): Readonly<{ keyId: string; secret: string; webhook: JsonFields }> | undefined {
   const data = webhookData(body)
@@ -2310,7 +2310,7 @@ function webhookWithSecretData(
   return { keyId: data.keyId, secret: data.secret, webhook: data.webhook }
 }
 
-function webhookFixtureIdentity(body: unknown): Readonly<{ id: string; revision: string }> | undefined {
+function webhookFixtureIdentity(body: JsonValue | undefined): Readonly<{ id: string; revision: string }> | undefined {
   const data = webhookData(body)
 
   if (!isRecord(data?.webhook) || !isString(data.webhook.id) || !isString(data.webhook.revision)) {
@@ -2324,7 +2324,7 @@ function webhookFixtureIdentity(body: unknown): Readonly<{ id: string; revision:
   return { id: data.webhook.id, revision: data.webhook.revision }
 }
 
-function isCancellationReceipt(value: unknown, id: string, revision: string): boolean {
+function isCancellationReceipt(value: JsonValue | undefined, id: string, revision: string): boolean {
   return isRecord(value) && value.id === id && isRfc3339(value.cancelledAt) && value.finalRevision === revision
 }
 
@@ -2768,7 +2768,7 @@ const WEBHOOK_LIFECYCLE_DETAIL_PATH = "/api/webhooks/{webhookId}"
 const WEBHOOK_LIFECYCLE_ROTATE_PATH = "/api/webhooks/{webhookId}/rotate-secret"
 
 function hasWebhookWithSecretResource(
-  body: unknown,
+  body: JsonValue | undefined,
   response: Response,
   correlation: string,
   expectedPath: string,

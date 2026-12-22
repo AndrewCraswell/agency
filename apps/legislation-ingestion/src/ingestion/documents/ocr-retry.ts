@@ -13,15 +13,15 @@ export interface OcrFailureClassification {
   retryable: boolean
 }
 
-export function classifyOcrFailure(error: unknown, attempt: number, from = Date.now()): OcrFailureClassification {
-  if (error instanceof OcrNoUsableTextError) {
+export function classifyOcrFailure(cause: unknown, attempt: number, from = Date.now()): OcrFailureClassification {
+  if (cause instanceof OcrNoUsableTextError) {
     // Use the existing terminal unsupported-content contract. Keep the precise
     // reason: no recognized text does not prove that a source is blank.
-    return { category: "unsupported-format", message: error.message, retryable: false }
+    return { category: "unsupported-format", message: cause.message, retryable: false }
   }
 
-  const documentFailure = classifyDocumentFailure(error)
-  const providerRetryable = !(error instanceof AzureDocumentIntelligenceError) || error.retryable
+  const documentFailure = classifyDocumentFailure(cause)
+  const providerRetryable = !(cause instanceof AzureDocumentIntelligenceError) || cause.retryable
   const retryable = documentFailure.retryable && providerRetryable && attempt < OCR_MAXIMUM_ATTEMPTS
 
   if (!retryable) {
@@ -32,7 +32,7 @@ export function classifyOcrFailure(error: unknown, attempt: number, from = Date.
     }
   }
 
-  const providerDelay = error instanceof AzureDocumentIntelligenceError ? error.retryAfterMs : undefined
+  const providerDelay = cause instanceof AzureDocumentIntelligenceError ? cause.retryAfterMs : undefined
   const fallbackDelay = OCR_RETRY_BASE_DELAY_MS * 2 ** Math.max(attempt - 1, 0)
   const delay = Math.min(providerDelay ?? fallbackDelay, OCR_RETRY_MAXIMUM_DELAY_MS)
 

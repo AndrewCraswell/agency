@@ -30,9 +30,7 @@ const planSchema = z.strictObject({
 
 export type AlaskaEventPlan = z.infer<typeof planSchema>
 
-export function parseAlaskaEventPlan(value: unknown) {
-  return planSchema.parse(value)
-}
+export const parseAlaskaEventPlan = planSchema.parse.bind(planSchema)
 
 export async function readAlaskaEventPlan(store: Pick<ArtifactStore, "read">, planPath: string) {
   const raw: unknown = JSON.parse(Buffer.from(await store.read(planPath)).toString("utf8"))

@@ -25,7 +25,7 @@ export const openStatesEventWindows = task({
   maxDuration: 3600,
   queue: { name: "openstates-event-windows", concurrencyLimit: 1 },
   retry: { maxAttempts: 1 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof payloadSchema>, { ctx }) => {
     const payload = payloadSchema.parse(raw)
     requireScraperActivation("wa", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()

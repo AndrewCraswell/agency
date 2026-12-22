@@ -2605,10 +2605,10 @@ function printJobResult(result: JobResult) {
   process.exitCode = JOB_EXIT_CODE[result.status]
 }
 
-program.parseAsync().catch((error: unknown) => {
-  if (error instanceof JobAlreadyRunningError) {
+program.parseAsync().catch((cause: unknown) => {
+  if (cause instanceof JobAlreadyRunningError) {
     process.stdout.write(
-      `${JSON.stringify({ operation: error.operation, scopeKey: error.scopeKey, source: error.source, status: "overlap_skipped" })}\n`
+      `${JSON.stringify({ operation: cause.operation, scopeKey: cause.scopeKey, source: cause.source, status: "overlap_skipped" })}\n`
     )
     process.exitCode = JOB_EXIT_CODE.succeeded
 
@@ -2616,6 +2616,6 @@ program.parseAsync().catch((error: unknown) => {
   }
 
   const logger = createLogger({ level: "error", service: "legislation" })
-  logger.error("command failed", errorContext(error))
-  process.exitCode = error instanceof InvalidJobInput ? JOB_EXIT_CODE.invalid : JOB_EXIT_CODE.failed
+  logger.error("command failed", errorContext(cause))
+  process.exitCode = cause instanceof InvalidJobInput ? JOB_EXIT_CODE.invalid : JOB_EXIT_CODE.failed
 })

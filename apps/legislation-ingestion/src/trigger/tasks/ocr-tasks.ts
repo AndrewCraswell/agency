@@ -102,7 +102,7 @@ export const ocrDocumentWorker = task({
   retry: {
     outOfMemory: { machine: "large-2x" }
   },
-  run: async (unparsedPayload: unknown, { ctx }) => {
+  run: async (unparsedPayload: z.input<typeof ocrWorkerPayloadSchema>, { ctx }) => {
     const payload = ocrWorkerPayloadSchema.parse(unparsedPayload)
     const config = loadConfig()
 

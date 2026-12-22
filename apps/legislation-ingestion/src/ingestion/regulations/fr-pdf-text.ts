@@ -4,6 +4,7 @@ import { readFile, stat, mkdir, writeFile, link, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -100,8 +101,7 @@ export async function stageFrPdfText(input: {
 
   const target = join(input.output, `${generation}.json`)
 
-  function validate(value: unknown) {
-    const artifact = artifactSchema.parse(value)
+  const validate = withParsedInput(artifactSchema, (artifact) => {
     invariant(
       artifact.generation === generation &&
         artifact.extractorHash === extractorHash &&
@@ -133,7 +133,7 @@ export async function stageFrPdfText(input: {
     }
 
     return artifact
-  }
+  })
 
   try {
     invariant((await stat(target)).size <= 64 * 1024 * 1024, "fr_pdf_text_artifact_size_limit")

@@ -64,8 +64,8 @@ export function createTelemetryEmitter(options: TelemetryEmitterOptions) {
     }
   }
 
-  function reject(signal: TelemetrySignal, error: unknown): Emission {
-    const reason = error instanceof TelemetryContractError ? error.reason : "context_failure"
+  function reject(signal: TelemetrySignal, cause: unknown): Emission {
+    const reason = cause instanceof TelemetryContractError ? cause.reason : "context_failure"
     report(signal, reason)
 
     if (options.mode === "strict") {

@@ -40,7 +40,11 @@ export const legalCopyValidationPageSchema = z.strictObject({
 })
 
 /** Persist a bounded verification page. Neither exhaustion nor saved checkpoints authorizes serving. */
-export async function verifyLegalPassageCopyPage(source: pg.Pool, target: pg.Pool, value: unknown) {
+export async function verifyLegalPassageCopyPage(
+  source: pg.Pool,
+  target: pg.Pool,
+  value: z.input<typeof legalCopyValidationPageSchema>
+) {
   const input = legalCopyValidationPageSchema.parse(value)
 
   return checkLegalPassageCopy(source, target, input.preparationId, false, input)

@@ -325,8 +325,8 @@ export async function runIngestionJob(
           heartbeatError = new Error("Ingestion job lost its renewable lease")
         }
       })
-      .catch((error: unknown) => {
-        heartbeatError = error
+      .catch((cause: unknown) => {
+        heartbeatError = cause
       })
       .finally(() => {
         heartbeatInFlight = undefined
@@ -467,9 +467,9 @@ export async function runIngestionJob(
         and scope_key = ${input.scopeKey}
         and owner_id = ${ownerId}::uuid
       `)
-      .catch((error: unknown) => {
+      .catch((cause: unknown) => {
         if (!operationFailed) {
-          throw error
+          throw cause
         }
       })
   }

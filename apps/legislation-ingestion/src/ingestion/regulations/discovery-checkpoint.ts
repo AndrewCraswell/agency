@@ -144,7 +144,7 @@ async function transaction<T>(pool: pg.Pool, operation: (client: pg.PoolClient) 
 }
 
 /** Starts or resumes a durable source/query scope without advancing its committed cursor. */
-export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: unknown) {
+export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: z.input<typeof attemptSchema>) {
   const input = attemptSchema.parse(value)
   const scope = legalDiscoveryScope(input.sourceId, input.query)
 

@@ -146,7 +146,7 @@ export const frPageEvidenceSchema = z.strictObject({
 
 export type FrPageEvidence = z.infer<typeof frPageEvidenceSchema>
 
-export function validateFrPageEvidence(value: unknown) {
+export function validateFrPageEvidence(value: z.input<typeof frPageEvidenceSchema>) {
   const evidence = frPageEvidenceSchema.parse(value)
 
   if (

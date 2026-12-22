@@ -50,10 +50,10 @@ describe("bounded sequential cycle processing", () => {
     let isSettled = false
     const result = processScraperBillCycle(database, { ...input, concurrency: 2 }, dependencies)
 
-    const observed = result.catch((error: unknown) => {
+    const observed = result.catch((cause: unknown) => {
       isSettled = true
 
-      return error
+      return cause
     })
 
     await vi.waitFor(() => expect(dependencies.resume).toHaveBeenCalledTimes(2))
