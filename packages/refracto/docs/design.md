@@ -3,49 +3,180 @@
 Status: proposal, waiting for agreement. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
-accept or reject the differences, and tells CI whether the change can merge. It runs on the user's own machines, so cost
-follows compute time and not the number of snapshots.
+accept or reject the differences, and tells CI whether the change can merge. It runs on the user's own machines or cloud
+accounts, so cost follows compute time and not the number of snapshots.
 
-## How a run works
+This milestone builds the foundation: a small engine, a few well-shaped contracts, and the smallest useful set of
+adapters. A public plugin system comes later.
+
+## One pipeline
 
 1. **Build** the Storybook once, or take a build that already exists.
-2. **Plan** the captures: every story in `index.json`, multiplied by the configured modes and browsers.
+2. **Plan** the captures: every story in `index.json`, multiplied by the configured modes.
 3. **Capture** each planned screenshot in parallel workers.
-4. **Compare** each image with its baseline. Matching hashes finish here, without decoding either image.
+4. **Compare** each image with its baseline. Matching hashes finish here, without decoding or downloading an image.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
 6. **Review** the changes in the terminal. Accepting a change updates the baseline.
 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
 
-The plan is a sorted list with no machine-specific data. That is what later lets many machines each capture a slice of
-the same build and merge their results.
+Local and cloud runs use this same pipeline. They differ only in the adapters named in the config:
+
+```ts
+// refracto.config.ts: local
+export default defineConfig({
+  builder: vite(),
+  packageManager: pnpm(),
+  runner: localRunner(),
+  blobs: localFolder()
+})
+
+// The same project, captured on Azure browsers with images in Cloudflare R2
+export default defineConfig({
+  builder: vite(),
+  packageManager: pnpm(),
+  runner: playwrightWorkspaces({ os: "windows" }),
+  blobs: r2({ accountId, bucket })
+})
+```
+
+## Structure
+
+| Location | Contents | May import |
+|---|---|---|
+| `contracts/` | Adapter interfaces and the data types they exchange | Nothing else in Refracto |
+| `engine/` | Plan, capture, compare, and review logic | `contracts/` |
+| `adapters/` | Vite, pnpm, local runner, local folder, reporters, GitHub Actions | `contracts/` |
+| `cli/` | Commands, config loading, default adapters | Everything |
+| `@repo/refracto-azure` | Playwright Workspaces runner | `@repo/refracto/contracts` |
+| `@repo/refracto-cloudflare` | R2 blob store | `@repo/refracto/contracts` |
+
+The first four are folders in `@repo/refracto`. Lint rules enforce the import column, so an adapter can't reach into the
+engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
+dependency. Every package stays `private` until the public name is chosen.
+
+## Contracts
+
+An adapter is a plain object returned by a factory function. The engine never looks an adapter up by name.
+
+```ts
+/** Produces a static Storybook. */
+interface StorybookBuilder {
+  name: string
+  builderPackages: readonly string[] // checked against the builder recorded in the finished build
+  build(request: { projectDir: string; outputDir: string; run: RunBinary }): Promise<void>
+}
+
+/** Turns "run this project binary" into the right command. */
+interface PackageManager {
+  name: string
+  commandFor(binary: string, args: readonly string[]): { command: string; args: string[] }
+}
+
+/** Decides where browsers run. */
+interface CaptureRunner {
+  name: string
+  defaultWorkers: number
+  open(request: { browser: BrowserName; launchArgs: readonly string[]; siteUrl: string }): Promise<CaptureSession>
+}
+interface CaptureSession {
+  os: "windows" | "linux" | "macos"
+  siteUrl: string // where these browsers can reach the Storybook
+  connect(): Promise<Browser> // one Playwright browser per worker
+  close(): Promise<void>
+}
+
+/** Stores immutable bytes under their SHA-256 hash. */
+interface BlobStore {
+  name: string
+  read(hash: string): Promise<Uint8Array | null>
+  write(hash: string, bytes: Uint8Array): Promise<void> // writing the same hash twice is safe
+}
+
+/** Keeps run records and approved baselines. */
+interface RecordStore {
+  name: string
+  saveRun(run: RunRecord): Promise<void>
+  loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
+  loadBaselines(environment: string): Promise<BaselineManifest | null>
+  saveBaselines(manifest: BaselineManifest): Promise<void>
+}
+
+/** Reads branch and commit details from a CI service. */
+interface CiProvider {
+  name: string
+  detect(env: Env): boolean
+  read(env: Env): Promise<{ commit: string; branch: string; runUrl?: string }>
+}
+
+/** Writes a finished run in some format. */
+interface Reporter {
+  name: string
+  write(run: RunRecord, outputDir: string): Promise<string> // returns the file it wrote
+}
+```
+
+Three boundaries matter most:
+
+- **A runner only supplies browsers.** The engine owns everything that happens on the page, so a story is captured the
+  same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
+- **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
+  Unchanged images cause no storage traffic, because the baseline manifest already holds their hashes.
+- **A builder only builds.** Reading `index.json` belongs to the engine, because Storybook writes it the same way for
+  every builder.
+
+Each contract has a shared Vitest suite that every adapter in this repo must pass.
+
+### Checks on the foundation
+
+- Adding an adapter to an existing area needs no engine change. Playwright Workspaces and R2 are the test, because they
+  arrive after the local path works. If either one forces a change, this doc will record what and why.
+- Built-in adapters use only the public contracts, enforced by lint.
+- Nothing is built for a hypothetical adapter. Known strains are written down below instead.
+
+The launch flags are the likeliest place for the runner contract to break. Playwright sets them when it starts a browser,
+and a hosted browser may already be running. The Microsoft pages checked so far don't say whether Workspaces accepts them.
+
+### Where later adapters would strain a contract
+
+| Later adapter or feature | Strain | Expected answer |
+|---|---|---|
+| Affected stories, for any builder | Needs the module graph. Vite's stats file lists each module and what imports it; webpack's and Rspack's formats are unchecked | Add an optional `readModuleGraph` to the builder. No graph means capture everything |
+| Yarn, npm, Bun, Deno | None for running commands. Affected stories also needs lockfile differences | Add an optional method |
+| Firefox and WebKit | The launch flags are Chromium-only | Keep one rendering profile per browser, inside the engine |
+| Azure Blob, S3, MinIO | None known | |
+| Deleting old images | A blob store can't list or delete | Add optional methods |
+| Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
+| Hosted record store | Baselines need a branch, which local files get from git | Pass branch and commit to the baseline methods. This would be a breaking change |
+| Azure DevOps | None known | |
 
 ## Baseline identity
 
-A baseline is found by five values: **story ID, mode, browser, capture environment, and project**. Refracto never
-compares or overwrites images across two different keys.
+A baseline is found by five values: **project, story ID, mode, browser, and capture environment**. Refracto never compares
+or overwrites images across two different keys.
 
 The capture environment is measured, not declared. At the start of a run, Refracto renders a small built-in test page
 (text in each generic font family, a gradient, a shadow, and a rotated edge) and hashes the pixels. The environment ID
-combines the OS, CPU architecture, browser version, and that hash, for example `windows-x64-chromium-151.0.7922.34-8ce6794d`.
+combines the OS, browser version, and that hash, for example `windows-chromium-151.0.7922.34-8ce6794d`.
 
 Two machines share baselines only when they render the test page identically. A different font set, OS text renderer, or
 browser flag gives a different ID.
 
 **The cost of this choice:** a browser upgrade, or an OS update that changes text rendering, starts a new environment
 whose images all need approval. Refracto says so and names the previous environment, so nobody has to review hundreds of
-"new" stories one by one. A developer's PC and a CI runner will usually be two environments. The team gates on one, usually CI.
+"new" stories one by one. A developer's PC and a CI machine will usually be two environments. The team gates on one,
+usually CI.
 
-## Where baselines live
+## Where data lives
 
 | Data | Location | In git? |
 |---|---|---|
-| Images, named by SHA-256 of the PNG file | An image store: a local folder, S3-compatible storage, or Azure Blob | Optional |
+| Images, named by the SHA-256 of the PNG file | Blob store: a local folder or R2 | No, unless a team commits its local folder |
 | Baseline manifest: one sorted line per story and mode, pointing at an image hash | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/` | No |
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
-branches conflict only when they change neighboring lines or the same story. The images stay out of git.
+branches conflict only when they change the same story or neighboring lines.
 
 ## Repeatable rendering
 
@@ -62,82 +193,47 @@ environment.
 When a capture differs from its baseline, Refracto captures it a second time. If the two captures disagree with each
 other, the story is reported as unstable, not just changed.
 
-## Packages
+## Keeping hosted browsers fast
 
-| Package | Contents |
-|---|---|
-| `@repo/refracto` | CLI, engine, contracts, contract test suites, and adapters that need no extra SDK |
-| `@repo/refracto-s3` | S3-compatible image store, using the AWS SDK |
+With images in Cloudflare and browsers in Azure, the slow path would be every browser loading the Storybook from R2. The
+design avoids it: **browsers never load anything from the blob store.** The engine serves the build from the machine it
+runs on, and Playwright's `exposeNetwork` option tunnels those requests from the hosted browser. This also keeps a private
+Storybook off the public internet.
 
-Playwright is a peer dependency, so projects keep their own version. An adapter gets its own package only when it brings
-an SDK. Both packages stay `private` until the public name is chosen.
+| Traffic | Path | Size, measured on blog-writer |
+|---|---|---|
+| First story in each worker | Engine machine to browser | 2.6 MB in 9 requests, or 0.6 MB with Brotli |
+| Each later story in that worker | Engine machine to browser | 18 KB in 1 request, because the browser cache is kept |
+| Screenshots | Browser to engine machine | 24 KB to 147 KB each |
+| Changed or new images only | Engine machine to and from R2 | One image each |
 
-## Adapter contracts
+What remains is the delay on each Playwright command between the engine and the browser. The engine keeps that low by
+doing the per-story work in one script inside the page. By default, Workspaces picks the Azure region closest to the client.
 
-Adapters are plain objects returned by a factory and passed in `refracto.config.ts`. A contract enters the code together
-with its first implementation, so none is designed on guesswork.
-
-```ts
-interface ImageStore {
-  name: string
-  has(hash: string): Promise<boolean>
-  read(hash: string): Promise<Uint8Array | null>
-  write(hash: string, image: Uint8Array): Promise<void> // writing the same hash twice is safe
-}
-
-interface PackageManager {
-  name: string
-  lockfiles: readonly string[] // used to detect which manager a project uses
-  execCommand(binary: string, args: readonly string[]): { command: string; args: string[] }
-}
-
-interface StorybookBuilder {
-  name: string
-  supports(builderPackage: string): boolean
-  buildArgs(outputDir: string): string[]
-}
-
-interface CaptureRunner {
-  name: string
-  open(browser: BrowserName): Promise<{ browser: Browser; os: string; arch: string; close(): Promise<void> }>
-}
-
-interface RecordStore {
-  saveRun(run: RunRecord): Promise<void>
-  loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
-  loadBaselines(environment: string): Promise<BaselineManifest>
-  saveBaselines(manifest: BaselineManifest): Promise<void>
-}
-
-interface Reporter {
-  name: string
-  write(run: RunRecord, outputDir: string): Promise<string> // returns the file it wrote
-}
-```
-
-A capture runner only supplies a Playwright `Browser`. The engine owns everything that happens in the page, so local,
-self-hosted, and Azure browsers all capture the same way.
-
-`@repo/refracto/contract-tests` exports a Vitest suite for each contract. Third-party adapters run the same suites as the built-in ones.
+**Measure before settling.** When the Workspaces runner is built, compare the tunnel with serving the build from R2 through
+a Cloudflare custom domain, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Keep the
+tunnel unless R2 lowers the cost per 1,000 snapshots by at least 20%. Serving from R2 would also need access control,
+because R2's signed URLs don't work on custom domains. This test needs an Azure workspace and an R2 bucket, so it waits
+for approval to create them.
 
 ## What ships when
 
-| Area | This milestone | Later |
-|---|---|---|
-| Storybook builders | Vite | webpack, Rspack/Rsbuild |
-| Package managers | pnpm, npm | Yarn classic and Berry, Bun, Deno |
-| Browsers | Chromium | Firefox, WebKit |
-| Capture runners | Local Playwright | Remote Playwright endpoint, Azure Playwright Workspaces |
-| Image storage | Local folder, S3-compatible | Azure Blob |
-| Run and review records | Local files | Hosted store |
-| CI | Exit codes and report files | GitHub Actions, Azure DevOps, generic fallback |
-| Reports | JSON, JUnit | SARIF |
-| Checks | Screenshots, play-function failures | Accessibility with axe-core |
-| Story selection | Every story | Only affected stories, using `preview-stats.json` |
-| Scale-out | One machine, many workers | Many machines sharing one build |
+| Area | First: the local path | Next: same milestone | Later |
+|---|---|---|---|
+| Storybook builders | Vite | | webpack, Rspack/Rsbuild |
+| Package managers | pnpm | | npm, Yarn classic and Berry, Bun, Deno |
+| Browsers | Chromium | | Firefox, WebKit |
+| Capture runners | Local Playwright | Playwright Workspaces | Remote Playwright endpoint |
+| Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
+| Records | Local files | | Hosted store |
+| CI | Exit codes | GitHub Actions | Azure DevOps, generic fallback |
+| Reports | JSON, JUnit | | SARIF |
+| Checks | Screenshots, play-function failures | | Accessibility with axe-core |
+| Story selection | Every story | | Only affected stories |
+| Scale-out | One machine, many workers | | Many machines sharing one build |
 
-Affected-story selection will capture everything whenever the answer is uncertain: no stats file, no usable ancestor, a
-change to Storybook config or a lockfile it can't read, or a changed file missing from the module graph.
+Until creating cloud resources is approved, the Workspaces runner is tested against a local Playwright server and R2
+against Cloudflare's local emulator. Neither test proves speed, sign-in, or how Workspaces treats launch flags.
 
 ## Commands and exit codes
 
@@ -155,17 +251,40 @@ change to Storybook config or a lockfile it can't read, or a changed file missin
 
 New stories count as needing review, so a story can't merge without an approved baseline.
 
+## The later plugin system
+
+Passing adapter objects in the config already lets someone use their own adapter. A public plugin system would add:
+
+- a published contracts package with a compatibility promise, and a version number that adapters declare;
+- loading by package name, for config written in JSON;
+- option validation with clear errors, published contract tests, and author docs;
+- a trust rule for hosted use. A plugin runs arbitrary code, so it must stay inside that customer's own machine.
+
+### Choices that are expensive to reverse
+
+These deserve the closest look. Once outside users depend on them, changing one breaks their setup or makes them approve
+every image again.
+
+| Choice | Why it is hard to undo | Alternative considered |
+|---|---|---|
+| Environment ID formula | Any change starts a new environment for everyone | Let teams name environments. Simpler, but nothing stops two different machines from sharing a name |
+| Baseline manifest in the user's git repo | Its path and format become part of every repo | Keep approvals on a server. Needs a server from day one |
+| Hashing the PNG file, not its pixels | Every stored image is named this way | Hash decoded pixels. Survives PNG encoder changes, but every image must be decoded |
+| Runners return a Playwright `Browser` | Every runner is tied to Playwright and its versions | Runners take a batch of stories and return images. More freedom, but each runner would reimplement capture |
+| Story ID and mode name in the key | Renaming a story or mode loses its baseline | Track renames. Can be added later as a move command |
+
+The diff library, worker count, web server, and terminal review can all change without affecting users.
+
 ## Libraries
 
 Already approved or in the stack guide: `commander`, `lilconfig`, `zod`, `@clack/prompts`, `picocolors`, and Playwright.
 
 These need approval:
 
-| Library | License | Used for |
-|---|---|---|
-| `pixelmatch` | ISC | Counting and drawing pixel differences |
-| `pngjs`, with `@types/pngjs` | MIT | Decoding and encoding PNG files |
-| `@aws-sdk/client-s3` | Apache-2.0 | The S3 package only; supports AWS sign-in, R2, and MinIO |
-
-`odiff` reports faster comparisons but ships a native binary. Pixel comparison only runs on images whose hashes differ,
-so its speed matters less here. The benchmark will show whether that holds.
+| Library | License | Package | Used for |
+|---|---|---|---|
+| `pixelmatch` | ISC | Core | Counting and drawing pixel differences |
+| `pngjs`, with `@types/pngjs` | MIT | Core | Decoding and encoding PNG files |
+| `aws4fetch` | MIT | Cloudflare only | Signing R2 requests. Small, and used in Cloudflare's own R2 docs |
+| `@azure/playwright` and `@azure/identity` | MIT | Azure only | Microsoft's connection helper and sign-in |
+| `cf`, for development only | MIT or Apache-2.0 | Cloudflare only | Cloudflare's local R2 emulator, for the contract tests. Its S3 endpoint is experimental |
