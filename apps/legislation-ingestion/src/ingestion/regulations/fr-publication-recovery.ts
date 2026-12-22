@@ -30,7 +30,10 @@ const candidateSchema = z.discriminatedUnion("kind", [
 ])
 
 /** Lists a bounded, stable keyset of resumable FR child work without changing canonical state. */
-export async function planFrPublicationRecoveryPage(pool: pg.Pool, value: unknown) {
+export async function planFrPublicationRecoveryPage(
+  pool: pg.Pool,
+  value: z.input<typeof frPublicationRecoveryInputSchema>
+) {
   const input = frPublicationRecoveryInputSchema.parse(value)
 
   const selected = await pool.query(
@@ -74,9 +77,9 @@ export async function planFrPublicationRecoveryPage(pool: pg.Pool, value: unknow
   }
 }
 
-export async function recordFrFinalizationFailure(pool: pg.Pool, value: unknown, error: unknown) {
+export async function recordFrFinalizationFailure(pool: pg.Pool, value: unknown, cause: unknown) {
   const input = z.strictObject({ manifestId: hashSchema, unitKey: hashSchema }).parse(value)
-  const message = (error instanceof Error ? error.message : "fr_publication_finalization_failed").slice(0, 256)
+  const message = (cause instanceof Error ? cause.message : "fr_publication_finalization_failed").slice(0, 256)
   await pool.query(
     `UPDATE legislation.legal_fr_issue_preparations
      SET last_error=$3,updated_at=clock_timestamp()

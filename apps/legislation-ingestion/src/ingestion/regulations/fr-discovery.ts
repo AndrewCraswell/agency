@@ -208,7 +208,7 @@ export function initializeFrDiscoveryCursor(input: {
   return { contract: cursorContract, active: { ...window, offsetMark: "*" }, pending: [], latestWindowEnd: through }
 }
 
-export function planFrDiscoveryPage(cursorValue: unknown, pageValue: GovInfoFrPage) {
+export function planFrDiscoveryPage(cursorValue: z.input<typeof frDiscoveryCursorSchema>, pageValue: GovInfoFrPage) {
   const cursor = frDiscoveryCursorSchema.parse(cursorValue)
   const active = cursor.active
   invariant(active, "govinfo_fr_discovery_cursor_complete")

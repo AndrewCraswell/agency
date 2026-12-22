@@ -32,7 +32,11 @@ export const regulatoryArtifactLocatorSchema = z
     return { kind, hash, extension: extensionSchema.parse(match[2]), path: `${kind}/${prefix}/${filename}` }
   })
 
-export function regulatoryArtifactLocator(kindValue: unknown, hashValue: unknown, extensionValue: unknown) {
+export function regulatoryArtifactLocator(
+  kindValue: z.input<typeof kindSchema>,
+  hashValue: z.input<typeof hashSchema>,
+  extensionValue: z.input<typeof extensionSchema>
+) {
   const kind = kindSchema.parse(kindValue)
   const hash = hashSchema.parse(hashValue)
   const extension = extensionSchema.parse(extensionValue)

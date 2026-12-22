@@ -165,7 +165,7 @@ export async function runScenario(
     await session.checkpoint(reason)
   } finally {
     activePage.off("response", onResponse)
-    await acknowledgements.catch((error: unknown) => session.checkpoint(String(error)))
+    await acknowledgements.catch((cause: unknown) => session.checkpoint(String(cause)))
 
     if (ownedBrowser && state === "finished-unassessed") {
       await ownedBrowser.close()
@@ -293,8 +293,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  void main().catch((error: unknown) => {
-    process.stderr.write(String(redactCredentials(String(error))) + "\n")
+  void main().catch((cause: unknown) => {
+    process.stderr.write(String(redactCredentials(String(cause))) + "\n")
     process.exitCode = 1
   })
 }

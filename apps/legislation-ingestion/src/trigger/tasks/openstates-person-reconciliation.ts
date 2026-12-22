@@ -46,7 +46,7 @@ export function assertCompletedPersonReconciliationCycle(
 export const openStatesPersonReconciliation = task({
   id: "openstates-scraper-person-reconcile",
   maxDuration: 600,
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof openStatesPersonReconciliationPayload>, { ctx }) => {
     const payload = openStatesPersonReconciliationPayload.parse(raw)
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()

@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -66,8 +67,7 @@ function federalArtifactStore() {
   return new AzureBlobArtifactStore(storageAccount, config.azure.federalSourceContainer)
 }
 
-export async function continueRegulatoryFrRendition(value: unknown) {
-  const payload = regulatoryFrRenditionPayloadSchema.parse(value)
+export const continueRegulatoryFrRendition = runWithParsedInput(regulatoryFrRenditionPayloadSchema, async (payload) => {
   const result = await runRegulatoryFrRendition(payload)
 
   if (!result.publicationReady) {
@@ -82,9 +82,9 @@ export async function continueRegulatoryFrRendition(value: unknown) {
   })
 
   return { ...result, finalizationRunId: z.object({ id: z.string().min(1).max(256) }).parse(run).id }
-}
+})
 
-export async function runRegulatoryFrRendition(value: unknown) {
+export async function runRegulatoryFrRendition(value: z.input<typeof regulatoryFrRenditionPayloadSchema>) {
   const payload = regulatoryFrRenditionPayloadSchema.parse(value)
   const pdfRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_PDF_DIRECTORY)
   const database = pool()
@@ -103,30 +103,32 @@ export async function continueRegulatoryFrPublicationFinalization(value: unknown
   return { ...result, continuationRunId: next.id }
 }
 
-export async function runRegulatoryFrPublicationFinalization(value: unknown) {
-  const payload = regulatoryFrFinalizationPayloadSchema.parse(value)
-  const scratchRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_PDF_DIRECTORY)
-  const artifactStore = federalArtifactStore()
-  const database = pool()
-
-  try {
-    let result
+export const runRegulatoryFrPublicationFinalization = runWithParsedInput(
+  regulatoryFrFinalizationPayloadSchema,
+  async (payload) => {
+    const scratchRoot = z.string().trim().min(1).parse(process.env.REGULATORY_FR_PDF_DIRECTORY)
+    const artifactStore = federalArtifactStore()
+    const database = pool()
 
     try {
-      result = await finalizeFrIssuePublication(database, payload, {
-        metadataStore: artifactStore,
-        pdfStore: artifactStore,
-        scratchRoot
-      })
-    } catch (error) {
-      await recordFrFinalizationFailure(database, payload, error)
-      throw error
+      let result
+
+      try {
+        result = await finalizeFrIssuePublication(database, payload, {
+          metadataStore: artifactStore,
+          pdfStore: artifactStore,
+          scratchRoot
+        })
+      } catch (error) {
+        await recordFrFinalizationFailure(database, payload, error)
+        throw error
+      }
+
+      const controllerScope = await completeLegalDiscoveryDispatch(database, "publication", payload)
+
+      return { ...result, payload, controllerScope }
+    } finally {
+      await database.end()
     }
-
-    const controllerScope = await completeLegalDiscoveryDispatch(database, "publication", payload)
-
-    return { ...result, payload, controllerScope }
-  } finally {
-    await database.end()
   }
-}
+)

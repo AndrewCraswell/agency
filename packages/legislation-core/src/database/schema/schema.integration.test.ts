@@ -345,7 +345,7 @@ describePostgres.sequential("legislation PostgreSQL schema", () => {
 
     const rejection: unknown = await operation.then(
       () => new Error("Expected the bill identifier constraint to reject the insert"),
-      (error: unknown) => error
+      (cause: unknown) => cause
     )
 
     expect(rejection).toMatchObject({ cause: { code: "23514", constraint: "bills_id_check" } })

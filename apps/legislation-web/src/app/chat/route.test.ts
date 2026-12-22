@@ -29,7 +29,7 @@ const { stored, getBillText, capturedInputs } = vi.hoisted(() => ({
 }))
 
 vi.mock("@sentry/nextjs", () => ({
-  captureException: vi.fn<(error: unknown) => void>(),
+  captureException: vi.fn<(cause: unknown) => void>(),
   setTag: vi.fn<(name: string, value: string) => void>(),
   withIsolationScope: (run: () => unknown) => run()
 }))

@@ -124,8 +124,8 @@ export function jsonResponse(
   return new Response(JSON.stringify(body), { headers, status })
 }
 
-export function apiErrorResponse(request: Request, error: unknown, options: JsonResponseOptions = {}): Response {
-  const publicError = toPublicApiError(error)
+export function apiErrorResponse(request: Request, cause: unknown, options: JsonResponseOptions = {}): Response {
+  const publicError = toPublicApiError(cause)
   const category = publicError instanceof LegislationError ? publicError.category : "internal"
   const headers = copyHeaders(options.headers)
 
@@ -147,7 +147,7 @@ export function apiErrorResponse(request: Request, error: unknown, options: Json
   }
 
   if (statusForError(category) >= 500 && !request.signal.aborted) {
-    captureException(error, { tags: { operation: "http_api", category } })
+    captureException(cause, { tags: { operation: "http_api", category } })
   }
 
   return jsonResponse(request, statusForError(category), body, { correlationId: correlation, headers })
@@ -227,9 +227,9 @@ function readBodyChunk(
         signal.removeEventListener("abort", onAbort)
         resolve({ done: result.done, value: result.value })
       },
-      (error: unknown) => {
+      (cause: unknown) => {
         signal.removeEventListener("abort", onAbort)
-        reject(error)
+        reject(cause)
       }
     )
   })

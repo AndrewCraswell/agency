@@ -473,19 +473,19 @@ function decodeSubscriptionId(value: string): string {
   return id
 }
 
-function addDuplicateSubscriptionCanonicalUrl(error: unknown, options: SubscriptionReadRouteOptions) {
-  if (error instanceof SubscriptionApiError && error.category === "conflict") {
-    const existingSubscriptionId = error.details?.existingSubscriptionId
+function addDuplicateSubscriptionCanonicalUrl(cause: unknown, options: SubscriptionReadRouteOptions) {
+  if (cause instanceof SubscriptionApiError && cause.category === "conflict") {
+    const existingSubscriptionId = cause.details?.existingSubscriptionId
 
-    if (isString(existingSubscriptionId) && error.details?.canonicalUrl === undefined) {
-      return new SubscriptionApiError(error.category, error.message, {
-        ...error.details,
+    if (isString(existingSubscriptionId) && cause.details?.canonicalUrl === undefined) {
+      return new SubscriptionApiError(cause.category, cause.message, {
+        ...cause.details,
         canonicalUrl: canonicalUrl(options, `/api/subscriptions/${encodeURIComponent(existingSubscriptionId)}`)
       })
     }
   }
 
-  return error
+  return cause
 }
 
 function sendIdempotentResponse(
@@ -1029,16 +1029,16 @@ function numberValue(value: unknown, field: string): number {
   return value
 }
 
-function sendError(request: IncomingMessage, response: ServerResponse, error: unknown): void {
+function sendError(request: IncomingMessage, response: ServerResponse, cause: unknown): void {
   let apiError: LegislationError
 
-  if (error instanceof LegislationError) {
-    apiError = error
-  } else if (error instanceof SubscriptionApiError) {
-    apiError = new LegislationError(error.category, error.message, { details: error.details })
-  } else if (error instanceof SubscriptionRepositoryError) {
-    apiError = repositoryError(error)
-  } else if (error instanceof UnsafeWebhookUrlError) {
+  if (cause instanceof LegislationError) {
+    apiError = cause
+  } else if (cause instanceof SubscriptionApiError) {
+    apiError = new LegislationError(cause.category, cause.message, { details: cause.details })
+  } else if (cause instanceof SubscriptionRepositoryError) {
+    apiError = repositoryError(cause)
+  } else if (cause instanceof UnsafeWebhookUrlError) {
     apiError = new LegislationError("unprocessable", "Webhook URL does not resolve to a public delivery destination.")
   } else {
     apiError = new LegislationError("internal", "The request could not be completed")

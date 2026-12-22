@@ -170,7 +170,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
   }
 
   return {
-    getProvision: async (value: string, selection: unknown) =>
+    getProvision: async (value: string, selection: z.input<typeof legalProvisionRequestSchema>) =>
       transaction(async (client) => {
         const provisionId = z.uuid().parse(value)
         const input = legalProvisionRequestSchema.parse(selection)
@@ -346,7 +346,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
 
         return legalEditionDetailSchema.parse(rows.rows[0])
       }),
-    listEditions: async (code: string, value: unknown) =>
+    listEditions: async (code: string, value: z.input<typeof legalEditionsRequestSchema>) =>
       transaction(async (client, caller) => {
         const codeId = z.uuid().parse(code)
         const input = legalEditionsRequestSchema.parse(value)
@@ -439,7 +439,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
           ]
         }
       }),
-    listProvisionVersions: async (value: string, query: unknown) =>
+    listProvisionVersions: async (value: string, query: z.input<typeof legalProvisionVersionsRequestSchema>) =>
       transaction(async (client, caller) => {
         const provisionId = z.uuid().parse(value)
         const input = legalProvisionVersionsRequestSchema.parse(query)
@@ -500,7 +500,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
           ]
         }
       }),
-    listProvisionEditions: async (value: string, query: unknown) =>
+    listProvisionEditions: async (value: string, query: z.input<typeof legalProvisionEditionsRequestSchema>) =>
       transaction(async (client, caller) => {
         const provisionId = z.uuid().parse(value)
         const input = legalProvisionEditionsRequestSchema.parse(query)
@@ -570,7 +570,7 @@ export function createLegalBrowser(pool: pg.Pool, allowedOrganizationIds: readon
           warnings: ["Published source memberships only. Annual volumes may be partial components."]
         }
       }),
-    listProvisions: async (code: string, value: unknown) =>
+    listProvisions: async (code: string, value: z.input<typeof legalProvisionsRequestSchema>) =>
       transaction(async (client, caller) => {
         const codeId = z.uuid().parse(code)
         const input = legalProvisionsRequestSchema.parse(value)

@@ -175,8 +175,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  void main().catch((error: unknown) => {
-    process.stderr.write(String(redactCredentials(String(error))) + "\n")
+  void main().catch((cause: unknown) => {
+    process.stderr.write(String(redactCredentials(String(cause))) + "\n")
     process.exitCode = 1
   })
 }

@@ -307,7 +307,7 @@ describe("OpenRouter embedding client", () => {
       fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response("denied", { status: 401 }))
     })
 
-    const rejection = await client.embed(["text"]).catch((error: unknown) => error)
+    const rejection = await client.embed(["text"]).catch((cause: unknown) => cause)
     expect(String(rejection)).not.toContain("super-secret")
     expect(String(rejection)).toContain("HTTP 401")
     expect(String(rejection)).not.toContain("denied")

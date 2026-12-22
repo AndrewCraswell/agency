@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, task, tasks } from "@trigger.dev/sdk"
 import { isNumber } from "es-toolkit"
@@ -10,12 +11,12 @@ import {
   recoverLegalDiscoveryDispatchPage
 } from "../../ingestion/regulations/discovery-recovery.js"
 
-function httpStatus(error: unknown) {
-  if (!isDataObject(error) || !("status" in error)) {
+function httpStatus(cause: unknown) {
+  if (!isDataObject(cause) || !("status" in cause)) {
     return undefined
   }
 
-  return isNumber(error.status) ? error.status : undefined
+  return isNumber(cause.status) ? cause.status : undefined
 }
 
 /** Manual bounded reconciliation. It observes remote runs but never activates a source schedule. */
@@ -27,8 +28,7 @@ export const regulatoryDiscoveryRecovery = task({
   run: async (payload: unknown) => runRegulatoryDiscoveryRecovery(payload)
 })
 
-export async function runRegulatoryDiscoveryRecovery(value: unknown) {
-  const input = legalDiscoveryRecoverySchema.parse(value)
+export const runRegulatoryDiscoveryRecovery = runWithParsedInput(legalDiscoveryRecoverySchema, async (input) => {
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
   if (
@@ -71,4 +71,4 @@ export async function runRegulatoryDiscoveryRecovery(value: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

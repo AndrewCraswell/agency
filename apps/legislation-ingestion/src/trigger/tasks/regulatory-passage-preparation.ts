@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import { isString } from "es-toolkit"
 import pg from "pg"
@@ -44,51 +45,52 @@ export const regulatoryPassagePreparation = task({
   run: async (payload: unknown, { ctx }) => continueRegulatoryPassagePreparation(payload, ctx.run.id)
 })
 
-export async function continueRegulatoryPassagePreparation(unparsed: unknown, workflowRunId: string) {
-  const payload = payloadSchema.parse(unparsed)
-  const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
-  const result = resultSchema.parse(await runRegulatoryPassagePreparation(payload))
+export const continueRegulatoryPassagePreparation = runWithParsedInput(
+  payloadSchema,
+  async (payload, workflowRunId: string) => {
+    const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
+    const result = resultSchema.parse(await runRegulatoryPassagePreparation(payload))
 
-  if (result.processed > payload.limit) {
-    throw new Error("regulatory_preparation_batch_limit_exceeded")
-  }
+    if (result.processed > payload.limit) {
+      throw new Error("regulatory_preparation_batch_limit_exceeded")
+    }
 
-  if (result.state === "blocked") {
-    return { ...result, continuationRunId: null }
-  }
+    if (result.state === "blocked") {
+      return { ...result, continuationRunId: null }
+    }
 
-  if (result.state === "prepared") {
+    if (result.state === "prepared") {
+      const next = await tasks.trigger(
+        "regulatory-passage-copy",
+        { preparationId: result.preparationId, afterOrdinal: -1, limit: payload.limit },
+        {
+          idempotencyKey: await idempotencyKeys.create(`regulatory-passage-preparation:copy:${result.preparationId}`, {
+            scope: "global"
+          })
+        }
+      )
+
+      return { ...result, continuationRunId: next.id }
+    }
+
+    if (result.processed === 0) {
+      throw new Error("regulatory_preparation_no_progress")
+    }
+
+    // The canonical checkpoint selects the remaining items. Never place offsets or source text in task payloads.
     const next = await tasks.trigger(
-      "regulatory-passage-copy",
-      { preparationId: result.preparationId, afterOrdinal: -1, limit: payload.limit },
+      "regulatory-passage-preparation",
+      { ...payload, retryBlocked: false },
       {
-        idempotencyKey: await idempotencyKeys.create(`regulatory-passage-preparation:copy:${result.preparationId}`, {
-          scope: "global"
-        })
+        idempotencyKey: `regulatory-passage-preparation:continue:${runId}`
       }
     )
 
     return { ...result, continuationRunId: next.id }
   }
+)
 
-  if (result.processed === 0) {
-    throw new Error("regulatory_preparation_no_progress")
-  }
-
-  // The canonical checkpoint selects the remaining items. Never place offsets or source text in task payloads.
-  const next = await tasks.trigger(
-    "regulatory-passage-preparation",
-    { ...payload, retryBlocked: false },
-    {
-      idempotencyKey: `regulatory-passage-preparation:continue:${runId}`
-    }
-  )
-
-  return { ...result, continuationRunId: next.id }
-}
-
-export async function runRegulatoryPassagePreparation(unparsed: unknown) {
-  const payload = payloadSchema.parse(unparsed)
+export const runRegulatoryPassagePreparation = runWithParsedInput(payloadSchema, async (payload) => {
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
   if (
@@ -113,4 +115,4 @@ export async function runRegulatoryPassagePreparation(unparsed: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

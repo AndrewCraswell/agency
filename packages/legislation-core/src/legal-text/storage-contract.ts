@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser-contract"
 import { z } from "zod"
@@ -34,19 +35,20 @@ export const officialFederalRights = rightsPolicySchema.parse({
   externalStandardsIncluded: false
 })
 
-export function assertRights(value: unknown, operation: "retainRaw" | "displayText" | "localSearch" | "apiMcp") {
-  const policy = rightsPolicySchema.parse(value)
+export const assertRights = withParsedInput(
+  rightsPolicySchema,
+  (policy, operation: "retainRaw" | "displayText" | "localSearch" | "apiMcp") => {
+    if (!policy[operation]) {
+      throw new Error(`rights_denied:${operation}`)
+    }
 
-  if (!policy[operation]) {
-    throw new Error(`rights_denied:${operation}`)
+    if (operation === "apiMcp" && !policy.territories.includes("worldwide")) {
+      throw new Error("rights_denied:territory")
+    }
+
+    return policy
   }
-
-  if (operation === "apiMcp" && !policy.territories.includes("worldwide")) {
-    throw new Error("rights_denied:territory")
-  }
-
-  return policy
-}
+)
 
 export type RegulatoryRecord = z.infer<typeof regulatoryRecordSchema>
 

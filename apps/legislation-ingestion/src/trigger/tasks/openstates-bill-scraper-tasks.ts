@@ -72,7 +72,7 @@ export function assertBillPlanState(state: ScraperBillState, planPath: string) {
 export const openStatesBillScraperPlan = task({
   id: "openstates-bill-scraper-plan",
   maxDuration: 120,
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof openStatesBillPlanPayload>, { ctx }) => {
     const { state, refreshDate } = openStatesBillPlanPayload.parse(raw)
     requireScraperActivation(state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
@@ -131,7 +131,7 @@ export const openStatesBillScraperSchedule = schedules.task({
 export const openStatesBillScraperDispatch = task({
   id: "openstates-bill-scraper-dispatch",
   maxDuration: 60,
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof openStatesBillDispatchPayload>, { ctx }) => {
     const payload = openStatesBillDispatchPayload.parse(raw)
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     assertBillPlanState(payload.state, payload.planPath)
@@ -189,7 +189,7 @@ export const openStatesBillScraperCloud = task({
   id: "openstates-bill-scraper-cloud",
   maxDuration: 3_600,
   queue: { name: "openstates-scraper-orchestration", concurrencyLimit: 3 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof openStatesBillCloudPayload>, { ctx }) => {
     const payload = openStatesBillCloudPayload.parse(raw)
     requireScraperActivation(payload.state, process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     assertBillPlanState(payload.state, payload.planPath)

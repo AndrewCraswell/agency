@@ -13,6 +13,7 @@ import {
   personId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 
@@ -126,8 +127,7 @@ function contentType(format: string): string | undefined {
   return normalized === "text" ? "text/plain" : undefined
 }
 
-export function normalizeCongressAmendmentBundle(input: unknown): CongressAmendmentSnapshot {
-  const source = bundleSchema.parse(input)
+export const normalizeCongressAmendmentBundle = withParsedInput(bundleSchema, (source): CongressAmendmentSnapshot => {
   const amendment = source.amendment
   const canonicalAmendmentId = federalAmendmentId(amendment.congress, amendment.type, amendment.number)
 
@@ -199,4 +199,4 @@ export function normalizeCongressAmendmentBundle(input: unknown): CongressAmendm
       })
     )
   }
-}
+})

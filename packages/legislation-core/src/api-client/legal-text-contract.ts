@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { legalEditionContextSchema, legalTextWindowSchema } from "../legal-text/reader-contract"
 import { resourceSchema } from "./envelopes"
@@ -64,23 +65,25 @@ export const legalTextResponseSchema = resourceSchema
     }
   })
 
-export function validateLegalTextResponse(value: unknown, versionId: string, request: LegalTextRequest) {
-  const result = legalTextResponseSchema.parse(value)
-  const input = legalTextRequestSchema.parse(request)
-  const data = result.data
-  const context = data.selectedContext
+export const validateLegalTextResponse = withParsedInput(
+  legalTextResponseSchema,
+  (result, versionId: string, request: LegalTextRequest) => {
+    const input = legalTextRequestSchema.parse(request)
+    const data = result.data
+    const context = data.selectedContext
 
-  if (
-    data.versionId !== versionId ||
-    data.blocks.length > input.limit ||
-    (context.kind === "provision"
-      ? context.editionId !== input.editionId
-      : context.sourceObservationId !== input.sourceObservationId) ||
-    (input.anchor !== undefined && data.blocks[0]?.id !== input.anchor) ||
-    (input.anchor === undefined && input.cursor === undefined && !data.isStart)
-  ) {
-    throw new Error("legal_text_response_selection_mismatch")
+    if (
+      data.versionId !== versionId ||
+      data.blocks.length > input.limit ||
+      (context.kind === "provision"
+        ? context.editionId !== input.editionId
+        : context.sourceObservationId !== input.sourceObservationId) ||
+      (input.anchor !== undefined && data.blocks[0]?.id !== input.anchor) ||
+      (input.anchor === undefined && input.cursor === undefined && !data.isStart)
+    ) {
+      throw new Error("legal_text_response_selection_mismatch")
+    }
+
+    return result
   }
-
-  return result
-}
+)

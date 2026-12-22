@@ -74,8 +74,8 @@ export function createMcpServer(application: ReturnType<typeof createMcpApplicat
 
     response.setHeader("cache-control", "private, no-store")
     response.shouldKeepAlive = false
-    void handler(request, response, null).catch((error: unknown) => {
-      telemetry.reportFailure?.("mcp.http", { stage: "transport", method: request.method }, error)
+    void handler(request, response, null).catch((cause: unknown) => {
+      telemetry.reportFailure?.("mcp.http", { stage: "transport", method: request.method }, cause)
       response.destroy()
     })
   })

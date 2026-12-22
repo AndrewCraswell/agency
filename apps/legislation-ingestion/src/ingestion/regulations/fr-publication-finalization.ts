@@ -27,7 +27,7 @@ const preparationSchema = z.object({
 /** Publishes one fully prepared FR issue, then records its source-specific canonical generation on discovery state. */
 export async function finalizeFrIssuePublication(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof frPublicationFinalizationInputSchema>,
   options: { metadataStore?: FileArtifactStore; pdfStore?: FileArtifactStore; scratchRoot?: string } = {}
 ) {
   const input = frPublicationFinalizationInputSchema.parse(value)

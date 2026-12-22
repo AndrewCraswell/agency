@@ -147,7 +147,7 @@ export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unkno
 /** Completes annual volume work at durable materialization without claiming that the title is published. */
 export async function completeAnnualCfrMaterializationDispatch(
   pool: pg.Pool,
-  payloadValue: unknown,
+  payloadValue: z.input<typeof legalDiscoveryDispatchPayloadSchema>,
   generationIdValue: unknown
 ) {
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
@@ -183,7 +183,11 @@ export async function completeAnnualCfrMaterializationDispatch(
 }
 
 /** Records canonical stage advancement before a worker admits its bounded controller continuation. */
-export async function completeLegalDiscoveryDispatch(pool: pg.Pool, stageValue: unknown, payloadValue: unknown) {
+export async function completeLegalDiscoveryDispatch(
+  pool: pg.Pool,
+  stageValue: z.input<typeof legalDiscoveryStageSchema>,
+  payloadValue: z.input<typeof legalDiscoveryDispatchPayloadSchema>
+) {
   const stage = legalDiscoveryStageSchema.parse(stageValue)
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
   const id = dispatchIdentity(stage, payload)

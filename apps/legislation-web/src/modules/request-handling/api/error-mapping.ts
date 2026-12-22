@@ -30,29 +30,29 @@ const transientDatabaseErrorCodes = new Set([
 const transientDatabaseErrorMessages = new Set(["Connection terminated unexpectedly"])
 
 /** Maps known boundary failures without hiding deterministic application errors. */
-export function toPublicApiError(error: unknown) {
-  if (error instanceof LegislationError) {
-    return error
+export function toPublicApiError(cause: unknown) {
+  if (cause instanceof LegislationError) {
+    return cause
   }
 
-  if (error instanceof CanonicalProjectionError) {
+  if (cause instanceof CanonicalProjectionError) {
     return new LegislationError(
       "unprocessable",
       "The record cannot be returned because its canonical provenance is incomplete",
-      { cause: error }
+      { cause: cause }
     )
   }
 
-  if (isTransientDatabaseError(error)) {
-    return new LegislationError("dependency_unavailable", "Database is temporarily unavailable", { cause: error })
+  if (isTransientDatabaseError(cause)) {
+    return new LegislationError("dependency_unavailable", "Database is temporarily unavailable", { cause: cause })
   }
 
-  return error
+  return cause
 }
 
-function isTransientDatabaseError(error: unknown): boolean {
+function isTransientDatabaseError(cause: unknown): boolean {
   const seen = new Set<object>()
-  let current: unknown = error
+  let current: unknown = cause
 
   for (let depth = 0; depth < 4; depth += 1) {
     if (!isDataObject(current)) {

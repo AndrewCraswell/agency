@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url"
 import { z } from "zod"
 import { assertSafeArtifact, digest } from "./contracts"
 
-function isMissing(error: unknown) {
-  return error instanceof Error && "code" in error && error.code === "ENOENT"
+function isMissing(cause: unknown) {
+  return cause instanceof Error && "code" in cause && cause.code === "ENOENT"
 }
 
 export class CheckpointMismatch extends Error {}

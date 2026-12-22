@@ -54,8 +54,8 @@ export const frPdfDateValidationReportSchema = z.strictObject({
   canonicalWrites: z.literal(false)
 })
 
-function hasCode(error: unknown, code: string) {
-  return error instanceof Error && "code" in error && error.code === code
+function hasCode(cause: unknown, code: string) {
+  return cause instanceof Error && "code" in cause && cause.code === code
 }
 
 export async function validateFrPdfDate(input: {

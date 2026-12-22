@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, task, tasks } from "@trigger.dev/sdk"
 import { isNumber } from "es-toolkit"
@@ -9,12 +10,12 @@ import {
   recoverLegalPreparationRunPage
 } from "../../ingestion/regulations/preparation-run-recovery.js"
 
-function httpStatus(error: unknown) {
-  if (!isDataObject(error) || !("status" in error)) {
+function httpStatus(cause: unknown) {
+  if (!isDataObject(cause) || !("status" in cause)) {
     return undefined
   }
 
-  return isNumber(error.status) ? error.status : undefined
+  return isNumber(cause.status) ? cause.status : undefined
 }
 
 export const regulatoryPreparationRecovery = task({
@@ -25,8 +26,7 @@ export const regulatoryPreparationRecovery = task({
   run: async (payload: unknown) => runRegulatoryPreparationRecovery(payload)
 })
 
-export async function runRegulatoryPreparationRecovery(value: unknown) {
-  const input = preparationRunRecoverySchema.parse(value)
+export const runRegulatoryPreparationRecovery = runWithParsedInput(preparationRunRecoverySchema, async (input) => {
   const databaseUrl = new URL(z.url().parse(process.env.DATABASE_URL))
 
   if (
@@ -69,4 +69,4 @@ export async function runRegulatoryPreparationRecovery(value: unknown) {
   } finally {
     await pool.end()
   }
-}
+})

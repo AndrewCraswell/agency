@@ -1136,12 +1136,12 @@ function documentNetworkError(error: unknown): Error {
   )
 }
 
-function networkErrorField(error: unknown, field: string): string | undefined {
-  if (!isDataObject(error) || !(field in error)) {
+function networkErrorField(cause: unknown, field: string): string | undefined {
+  if (!isDataObject(cause) || !(field in cause)) {
     return undefined
   }
 
-  const value = Reflect.get(error, field)
+  const value = Reflect.get(cause, field)
 
   return isString(value) && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined
 }

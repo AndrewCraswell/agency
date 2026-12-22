@@ -158,12 +158,12 @@ function coverageWarnings(itemCount: number, domain: string): string[] {
     : []
 }
 
-function isTransientSupportingMaterialSearchFailure(error: unknown): boolean {
-  if (error instanceof LegislationError) {
-    return error.category === "dependency_unavailable" && error.details?.retryable === true
+function isTransientSupportingMaterialSearchFailure(cause: unknown): boolean {
+  if (cause instanceof LegislationError) {
+    return cause.category === "dependency_unavailable" && cause.details?.retryable === true
   }
 
-  const code = postgresErrorCode(error)
+  const code = postgresErrorCode(cause)
 
   return (
     code === "57014" ||
@@ -1493,8 +1493,8 @@ function materialLinkIds(
   return [...new Set(links.flatMap((link) => (link[key] === null ? [] : [link[key]])))].sort()
 }
 
-function isPostgresStatementTimeout(error: unknown): boolean {
-  return postgresErrorCode(error) === "57014"
+function isPostgresStatementTimeout(cause: unknown): boolean {
+  return postgresErrorCode(cause) === "57014"
 }
 
 export interface ChangeSearchInput {

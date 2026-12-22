@@ -41,7 +41,7 @@ const storedUnitSchema = z.object({
 /** Parses one acquired current or historical unit and commits only a revalidated normalized generation. */
 export async function parseLegalDiscoveryArtifact(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof inputSchema>,
   options: { sourceStore?: FileArtifactStore; normalizedStore?: FileArtifactStore } = {}
 ) {
   const input = inputSchema.parse(value)

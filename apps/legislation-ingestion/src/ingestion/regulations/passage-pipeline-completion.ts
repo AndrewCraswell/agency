@@ -31,14 +31,18 @@ const targetSchema = z.object({
   receipt_passages: z.int().nonnegative().nullable()
 })
 
-function isRevisionMismatch(error: unknown) {
+function isRevisionMismatch(cause: unknown) {
   return (
-    error instanceof Error && error.message.replace(/^Invariant failed: /, "") === "legal_search_scope_revision_changed"
+    cause instanceof Error && cause.message.replace(/^Invariant failed: /, "") === "legal_search_scope_revision_changed"
   )
 }
 
 /** Reconciles canonical preparation and outbox state with the isolated lexical receipt and revision fences. */
-export async function inspectLegalPassagePipelineCompletion(sourcePool: pg.Pool, targetPool: pg.Pool, value: unknown) {
+export async function inspectLegalPassagePipelineCompletion(
+  sourcePool: pg.Pool,
+  targetPool: pg.Pool,
+  value: z.input<typeof legalPassagePipelineCompletionSchema>
+) {
   const input = legalPassagePipelineCompletionSchema.parse(value)
   invariant(sourcePool !== targetPool, "legal_search_requires_separate_database")
   const source = await sourcePool.connect()

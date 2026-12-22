@@ -10,6 +10,7 @@ import {
   legislativeSessionId,
   organizationId
 } from "@repo/legislation-core/domain/identifiers"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import type { EventAgendaItemSnapshot } from "../../persistence/events.js"
@@ -221,121 +222,119 @@ function sourceDeclaredLocation(location: z.infer<typeof eventSchema>["location"
   return Object.keys(values).length === 0 ? undefined : values
 }
 
-export function normalizeOpenStatesEvent(
-  input: unknown,
-  context: { jurisdictionCode: string; retrievedAt?: Date }
-): OpenStatesEventSnapshot {
-  const source = eventSchema.parse(input)
+export const normalizeOpenStatesEvent = withParsedInput(
+  eventSchema,
+  (source, context: { jurisdictionCode: string; retrievedAt?: Date }): OpenStatesEventSnapshot => {
+    const noticeIdentity =
+      context.jurisdictionCode === "nc" ? northCarolinaNoticeIdentity(source.upstream_id, source.sources) : undefined
 
-  const noticeIdentity =
-    context.jurisdictionCode === "nc" ? northCarolinaNoticeIdentity(source.upstream_id, source.sources) : undefined
+    const canonicalSourceId = noticeIdentity === undefined ? source.id : `nc-notice-${noticeIdentity.noticeId}`
+    const canonicalEventId = legislativeEventId("openstates", canonicalSourceId)
+    const sourceUrl = noticeIdentity?.sourceUrl ?? source.sources[0]?.url
+    const publisherLocalDate = exactDate(source.start_date)
+    const startAt = sourceDate(source.start_date, "start_date")
+    const provenanceComplete = httpsSourceUrl(sourceUrl) && context.retrievedAt !== undefined
 
-  const canonicalSourceId = noticeIdentity === undefined ? source.id : `nc-notice-${noticeIdentity.noticeId}`
-  const canonicalEventId = legislativeEventId("openstates", canonicalSourceId)
-  const sourceUrl = noticeIdentity?.sourceUrl ?? source.sources[0]?.url
-  const publisherLocalDate = exactDate(source.start_date)
-  const startAt = sourceDate(source.start_date, "start_date")
-  const provenanceComplete = httpsSourceUrl(sourceUrl) && context.retrievedAt !== undefined
+    const organizationReferences =
+      context.jurisdictionCode === "nc"
+        ? Object.keys(northCarolinaCommitteeIdentifiers(source.sources)).map((reference) => [reference])
+        : []
 
-  const organizationReferences =
-    context.jurisdictionCode === "nc"
-      ? Object.keys(northCarolinaCommitteeIdentifiers(source.sources)).map((reference) => [reference])
-      : []
+    const agendaSessionIds = [
+      ...new Set(source.agenda.flatMap((item) => item.related_entities.flatMap((entity) => entity.bill?.session ?? [])))
+    ].map((session) => legislativeSessionId(context.jurisdictionCode, session))
 
-  const agendaSessionIds = [
-    ...new Set(source.agenda.flatMap((item) => item.related_entities.flatMap((entity) => entity.bill?.session ?? [])))
-  ].map((session) => legislativeSessionId(context.jurisdictionCode, session))
-
-  return {
-    agendaItems: uniqueBy(
-      source.agenda.map((item) => ({
-        agendaItem: {
-          amendmentRelationsComplete: false,
-          billRelationsComplete: false,
-          canonicalFactsComplete: item.title !== undefined || item.description !== undefined,
-          classification: item.classification[0],
-          description: item.description,
-          eventId: canonicalEventId,
-          id: eventChildId("agenda", canonicalEventId, `${item.order}:${item.title ?? item.description ?? ""}`),
-          materialRelationsComplete: false,
-          ordinal: item.order,
-          status: item.status,
-          title: item.title ?? item.description
-        },
-        amendmentIds: [],
-        billIds: [],
-        materialIds: []
-      })),
-      (item) => String(item.agendaItem.ordinal)
-    ),
-    documents: uniqueBy(
-      source.documents.flatMap((document, documentIndex) =>
-        document.links.map((link) => ({
-          classification: document.classification,
-          contentType: link.media_type,
-          documentDate: exactDate(document.date),
-          eventId: canonicalEventId,
-          id: eventChildId("document", canonicalEventId, link.url),
-          sourceUrl: link.url,
-          title: document.note ?? link.text ?? `Event document ${documentIndex + 1}`
-        }))
+    return {
+      agendaItems: uniqueBy(
+        source.agenda.map((item) => ({
+          agendaItem: {
+            amendmentRelationsComplete: false,
+            billRelationsComplete: false,
+            canonicalFactsComplete: item.title !== undefined || item.description !== undefined,
+            classification: item.classification[0],
+            description: item.description,
+            eventId: canonicalEventId,
+            id: eventChildId("agenda", canonicalEventId, `${item.order}:${item.title ?? item.description ?? ""}`),
+            materialRelationsComplete: false,
+            ordinal: item.order,
+            status: item.status,
+            title: item.title ?? item.description
+          },
+          amendmentIds: [],
+          billIds: [],
+          materialIds: []
+        })),
+        (item) => String(item.agendaItem.ordinal)
       ),
-      (document) => document.sourceUrl
-    ),
-    event: {
-      allDay: source.all_day,
-      canonicalFactsComplete: false,
-      classification: canonicalEventClassification(source.classification),
-      description: source.description,
-      endAt: optionalSourceDate(source.end_date, "end_date"),
-      id: canonicalEventId,
-      isRemote: source.is_remote,
-      isDeleted: source.deleted,
-      jurisdictionId: jurisdictionId(context.jurisdictionCode),
-      location: sourceDeclaredLocation(source.location),
-      name: source.name,
-      organizationRelationsComplete: organizationReferences.length > 0,
-      provenanceComplete,
-      publisherLocalDate,
-      sourceIsOfficial: provenanceComplete ? false : undefined,
-      sourceProvider: provenanceComplete ? "openstates" : undefined,
-      sourceRetrievedAt: context.retrievedAt,
-      sourceId: canonicalSourceId,
-      sourceUpdatedAt: optionalSourceDate(source.updated_at, "updated_at"),
-      sourceUrl,
-      startAt,
-      status: canonicalEventStatus(source.status),
-      sessionRelationsComplete: false,
-      timezone: source.timezone,
-      upstreamIds: {
-        openstates: source.id,
-        ...(noticeIdentity === undefined
-          ? source.upstream_id === undefined
-            ? {}
-            : { provider: source.upstream_id }
-          : { ncNoticeDocument: noticeIdentity.noticeId })
-      },
-      virtualAccess: source.location?.url === undefined ? undefined : { url: source.location.url }
-    },
-    organizationIds: [],
-    ...(organizationReferences.length !== 0 && { organizationReferences }),
-    participants: uniqueBy(
-      source.participants.map((participant) => ({
-        eventId: canonicalEventId,
-        id: eventChildId(
-          "participant",
-          canonicalEventId,
-          `${participant.entity_type ?? "unknown"}:${participant.name}`
+      documents: uniqueBy(
+        source.documents.flatMap((document, documentIndex) =>
+          document.links.map((link) => ({
+            classification: document.classification,
+            contentType: link.media_type,
+            documentDate: exactDate(document.date),
+            eventId: canonicalEventId,
+            id: eventChildId("document", canonicalEventId, link.url),
+            sourceUrl: link.url,
+            title: document.note ?? link.text ?? `Event document ${documentIndex + 1}`
+          }))
         ),
-        name: participant.name,
-        organizationId:
-          participant.organization === undefined || participant.organization === null
-            ? undefined
-            : organizationId("openstates", participant.organization.id),
-        role: participant.note ?? participant.entity_type
-      })),
-      (participant) => participant.id
-    ),
-    sessionIds: agendaSessionIds
+        (document) => document.sourceUrl
+      ),
+      event: {
+        allDay: source.all_day,
+        canonicalFactsComplete: false,
+        classification: canonicalEventClassification(source.classification),
+        description: source.description,
+        endAt: optionalSourceDate(source.end_date, "end_date"),
+        id: canonicalEventId,
+        isRemote: source.is_remote,
+        isDeleted: source.deleted,
+        jurisdictionId: jurisdictionId(context.jurisdictionCode),
+        location: sourceDeclaredLocation(source.location),
+        name: source.name,
+        organizationRelationsComplete: organizationReferences.length > 0,
+        provenanceComplete,
+        publisherLocalDate,
+        sourceIsOfficial: provenanceComplete ? false : undefined,
+        sourceProvider: provenanceComplete ? "openstates" : undefined,
+        sourceRetrievedAt: context.retrievedAt,
+        sourceId: canonicalSourceId,
+        sourceUpdatedAt: optionalSourceDate(source.updated_at, "updated_at"),
+        sourceUrl,
+        startAt,
+        status: canonicalEventStatus(source.status),
+        sessionRelationsComplete: false,
+        timezone: source.timezone,
+        upstreamIds: {
+          openstates: source.id,
+          ...(noticeIdentity === undefined
+            ? source.upstream_id === undefined
+              ? {}
+              : { provider: source.upstream_id }
+            : { ncNoticeDocument: noticeIdentity.noticeId })
+        },
+        virtualAccess: source.location?.url === undefined ? undefined : { url: source.location.url }
+      },
+      organizationIds: [],
+      ...(organizationReferences.length !== 0 && { organizationReferences }),
+      participants: uniqueBy(
+        source.participants.map((participant) => ({
+          eventId: canonicalEventId,
+          id: eventChildId(
+            "participant",
+            canonicalEventId,
+            `${participant.entity_type ?? "unknown"}:${participant.name}`
+          ),
+          name: participant.name,
+          organizationId:
+            participant.organization === undefined || participant.organization === null
+              ? undefined
+              : organizationId("openstates", participant.organization.id),
+          role: participant.note ?? participant.entity_type
+        })),
+        (participant) => participant.id
+      ),
+      sessionIds: agendaSessionIds
+    }
   }
-}
+)

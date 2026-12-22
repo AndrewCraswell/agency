@@ -15,7 +15,7 @@ const digest = "a".repeat(64)
 async function expectForeignKeyViolation(operation: Promise<unknown>, constraint: string) {
   const rejection: unknown = await operation.then(
     () => new Error(`Expected ${constraint} to reject the operation`),
-    (error: unknown) => error
+    (cause: unknown) => cause
   )
 
   expect(rejection).toBeInstanceOf(Error)

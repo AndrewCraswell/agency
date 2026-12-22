@@ -173,7 +173,7 @@ async function retainMetadata(store: FileArtifactStore | undefined, manifestPath
 /** Stages one parsed FR issue, freezes its exact-day metadata, and atomically registers resumable PDF work. */
 export async function prepareFrIssuePublication(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof inputSchema>,
   options: {
     collectMetadata?: typeof collectFrMetadataToDirectory
     sourceStore?: FileArtifactStore

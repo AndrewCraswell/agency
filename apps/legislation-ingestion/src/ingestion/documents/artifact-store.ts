@@ -230,14 +230,14 @@ export class AzureBlobArtifactStore implements FileArtifactStore {
   }
 }
 
-export function isExistingBlobError(error: unknown): boolean {
-  return isDataObject(error) && "statusCode" in error && (error.statusCode === 409 || error.statusCode === 412)
+export function isExistingBlobError(cause: unknown): boolean {
+  return isDataObject(cause) && "statusCode" in cause && (cause.statusCode === 409 || cause.statusCode === 412)
 }
 
-export function isMissingArtifactError(error: unknown): boolean {
+export function isMissingArtifactError(cause: unknown): boolean {
   return (
-    isDataObject(error) &&
-    (("statusCode" in error && error.statusCode === 404) || ("code" in error && error.code === "ENOENT"))
+    isDataObject(cause) &&
+    (("statusCode" in cause && cause.statusCode === 404) || ("code" in cause && cause.code === "ENOENT"))
   )
 }
 

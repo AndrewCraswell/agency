@@ -26,7 +26,7 @@ const bodySchema = z.object({ body: z.string(), blocks: z.unknown(), input_contr
 export function createLegalTextReader(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
 
-  return async (version: string, unparsed: unknown) => {
+  return async (version: string, unparsed: z.input<typeof legalTextRequestSchema>) => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {

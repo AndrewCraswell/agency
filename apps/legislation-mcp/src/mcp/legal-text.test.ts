@@ -100,7 +100,7 @@ async function setup(
 
   let isRevoked = false
 
-  const read = vi.fn(async (id: string, input: unknown) => {
+  const read = vi.fn(async (id: string, input: z.input<typeof legalTextRequestSchema>) => {
     if (isRevoked) {
       throw new LegislationError("forbidden", "Access denied")
     }

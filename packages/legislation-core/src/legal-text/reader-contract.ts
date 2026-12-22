@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 const id = z.string().min(1).max(256)
@@ -80,22 +81,20 @@ export const legalEditionContextSchema = z.strictObject({
 })
 
 /** Pure membership validation. Authorization and publisher-date selection happen in the read service. */
-export function validateLegalEditionContext(
-  value: unknown,
-  expected: { provisionId: string; versionId: string; editionId: string }
-) {
-  const context = legalEditionContextSchema.parse(value)
+export const validateLegalEditionContext = withParsedInput(
+  legalEditionContextSchema,
+  (context, expected: { provisionId: string; versionId: string; editionId: string }) => {
+    if (
+      context.provisionId !== expected.provisionId ||
+      context.versionId !== expected.versionId ||
+      context.editionId !== expected.editionId
+    ) {
+      throw new Error("legal_edition_membership_mismatch")
+    }
 
-  if (
-    context.provisionId !== expected.provisionId ||
-    context.versionId !== expected.versionId ||
-    context.editionId !== expected.editionId
-  ) {
-    throw new Error("legal_edition_membership_mismatch")
+    return context
   }
-
-  return context
-}
+)
 
 export const legalReaderScopeSchema = z.strictObject({
   callerKey: id,

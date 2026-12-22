@@ -225,7 +225,7 @@ export function createLegalPublicationsReader(pool: pg.Pool, allowedOrganization
   }
 
   return {
-    listPublications: async (value: unknown) => {
+    listPublications: async (value: z.input<typeof legalPublicationsRequestSchema>) => {
       const page = await read(legalPublicationsRequestSchema.parse(value))
 
       return {
@@ -260,7 +260,7 @@ export function createLegalPublicationsReader(pool: pg.Pool, allowedOrganization
 
       return item
     },
-    listVersions: (documentId: string, value: unknown) => {
+    listVersions: (documentId: string, value: z.input<typeof legalPublicationVersionsRequestSchema>) => {
       const id = z.uuid().parse(documentId)
       const input = legalPublicationVersionsRequestSchema.parse(value)
 

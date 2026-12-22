@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { normalizeOpenStatesEvent } from "./events.js"
@@ -15,8 +16,7 @@ const eventSchema = z
   })
   .passthrough()
 
-export function normalizeAlaskaScraperEvent(input: unknown, retrievedAt: Date) {
-  const record = eventSchema.parse(input)
+export const normalizeAlaskaScraperEvent = withParsedInput(eventSchema, (record, retrievedAt: Date) => {
   const [chamber, sponsor, ...timestampParts] = record.upstream_id.split(":")
   const timestamp = timestampParts.join(":")
 
@@ -85,7 +85,7 @@ export function normalizeAlaskaScraperEvent(input: unknown, retrievedAt: Date) {
   }
 
   return result
-}
+})
 
 /** Admits only the selected, verified batch. Never infers deletion from this partial snapshot. */
 export async function prepareAlaskaEventBatch(

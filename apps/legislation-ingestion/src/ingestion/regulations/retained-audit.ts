@@ -23,8 +23,8 @@ const retainedLocationsSchema = z
   .min(1)
   .max(100)
 
-function missing(error: unknown) {
-  return error instanceof Error && "code" in error && error.code === "ENOENT"
+function missing(cause: unknown) {
+  return cause instanceof Error && "code" in cause && cause.code === "ENOENT"
 }
 
 async function inspectRaw(rawDirectory: string, unit: AcquisitionUnit) {

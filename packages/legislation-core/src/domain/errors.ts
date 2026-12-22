@@ -37,9 +37,9 @@ export class LegislationError extends Error {
   }
 }
 
-export function postgresErrorCode(error: unknown): string | undefined {
+export function postgresErrorCode(cause: unknown): string | undefined {
   const visited = new Set<unknown>()
-  let current = error
+  let current = cause
 
   while (isDataObject(current) && !visited.has(current)) {
     visited.add(current)
@@ -54,35 +54,35 @@ export function postgresErrorCode(error: unknown): string | undefined {
   return undefined
 }
 
-export function normalizeLegislationError(error: unknown): LegislationError {
-  if (error instanceof LegislationError) {
-    return error
+export function normalizeLegislationError(cause: unknown): LegislationError {
+  if (cause instanceof LegislationError) {
+    return cause
   }
 
-  const domainError = legislationErrorSchema.safeParse(error)
+  const domainError = legislationErrorSchema.safeParse(cause)
 
-  if (domainError.success && error instanceof Error) {
+  if (domainError.success && cause instanceof Error) {
     return new LegislationError(domainError.data.category, domainError.data.message, {
-      cause: error,
+      cause: cause,
       details: domainError.data.details
     })
   }
 
-  const code = postgresErrorCode(error)
+  const code = postgresErrorCode(cause)
 
   if (code === "57014") {
     return new LegislationError("dependency_unavailable", "The database query timed out. Try again.", {
-      cause: error,
+      cause: cause,
       details: { reason: "timeout", retryable: true }
     })
   }
 
   if (code?.startsWith("08") || code === "53300" || code === "57P01") {
     return new LegislationError("dependency_unavailable", "The database is temporarily unavailable.", {
-      cause: error,
+      cause: cause,
       details: { retryable: true }
     })
   }
 
-  return new LegislationError("internal", "The request could not be completed", { cause: error })
+  return new LegislationError("internal", "The request could not be completed", { cause: cause })
 }

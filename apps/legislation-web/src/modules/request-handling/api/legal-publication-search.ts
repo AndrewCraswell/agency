@@ -99,7 +99,7 @@ export function createLegalPublicationSearch(
 ) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
 
-  return async (value: unknown) => {
+  return async (value: z.input<typeof requestSchema>) => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {

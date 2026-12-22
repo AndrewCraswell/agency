@@ -208,7 +208,7 @@ async function main() {
   )
 }
 
-;(values.execute ? withEvaluationLock(main) : main()).catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Regrade failed")
+;(values.execute ? withEvaluationLock(main) : main()).catch((cause: unknown) => {
+  console.error(cause instanceof Error ? cause.message : "Regrade failed")
   process.exitCode = 1
 })

@@ -56,7 +56,7 @@ function annualUnitIdentity(unit: z.infer<typeof regulatoryArtifactUnitSchema>) 
 /** Materializes one annual volume while leaving its discovery row unpublished until the complete-title barrier passes. */
 export async function materializeAnnualCfrDiscoveryUnit(
   pool: pg.Pool,
-  value: unknown,
+  value: z.input<typeof inputSchema>,
   options: { sourceStore?: FileArtifactStore; normalizedStore?: FileArtifactStore; scratchRoot?: string } = {}
 ) {
   const input = inputSchema.parse(value)
@@ -157,7 +157,7 @@ export async function materializeAnnualCfrDiscoveryUnit(
 }
 
 /** Returns an exact publication payload only after every manifest volume for the title is materialized. */
-export async function inspectAnnualCfrDiscoveryPublication(pool: pg.Pool, value: unknown) {
+export async function inspectAnnualCfrDiscoveryPublication(pool: pg.Pool, value: z.input<typeof annualScopeSchema>) {
   const input = annualScopeSchema.parse(value)
 
   const stored = await pool.query<{ body: unknown }>(

@@ -182,12 +182,12 @@ function timestamp(value: Date | null): string | null {
   return value === null ? null : value.toISOString()
 }
 
-function safeError(error: unknown): LegislationError {
-  if (error instanceof LegislationError) {
-    return error
+function safeError(cause: unknown): LegislationError {
+  if (cause instanceof LegislationError) {
+    return cause
   }
 
-  if (error instanceof SubscriptionRepositoryError && error.category === "invalid_cursor") {
+  if (cause instanceof SubscriptionRepositoryError && cause.category === "invalid_cursor") {
     return new LegislationError("invalid_request", "Cursor is invalid for this request")
   }
 

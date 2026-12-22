@@ -177,7 +177,7 @@ export async function registerLegalEmbeddingGeneration(pool: pg.Pool, input: unk
 }
 
 /** Stores exact passage/vector pairs. A changed retry fails instead of replacing an earlier provider result. */
-export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
+export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: z.input<typeof batchRequestSchema>) {
   const request = batchRequestSchema.parse(input)
   invariant(
     new Set(request.items.map((item) => item.passageId)).size === request.items.length,
@@ -281,7 +281,7 @@ export async function storeLegalEmbeddingBatch(pool: pg.Pool, input: unknown) {
 }
 
 /** Marks a generation complete only after every expected passage has one verified vector. */
-export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: unknown) {
+export async function completeLegalEmbeddingGeneration(pool: pg.Pool, generationIdInput: z.input<typeof hash>) {
   const generationId = hash.parse(generationIdInput)
 
   return transaction(pool, async (client) => {

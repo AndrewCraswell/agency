@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import { isString } from "es-toolkit"
@@ -57,9 +58,7 @@ export const regulatoryPreparationDispatch = task({
   run: async (payload: unknown) => runRegulatoryPreparationDispatch(payload)
 })
 
-export async function runRegulatoryPreparationDispatch(value: unknown): Promise<unknown> {
-  const input = schema.parse(value)
-
+export const runRegulatoryPreparationDispatch = runWithParsedInput(schema, async (input): Promise<unknown> => {
   if ("controller" in input) {
     const planned = plannedPageSchema.parse(await runRegulatoryPreparationDispatch({ plan: input.controller }))
 
@@ -153,4 +152,4 @@ export async function runRegulatoryPreparationDispatch(value: unknown): Promise<
   } finally {
     await pool.end()
   }
-}
+})

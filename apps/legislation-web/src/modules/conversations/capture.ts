@@ -233,9 +233,9 @@ export function observeChatResponse(options: {
   return {
     stream: stream.promise,
     getCorrelation: () => correlation,
-    completed: completed.catch((error: unknown) => {
-      stream.reject(error)
-      throw error
+    completed: completed.catch((cause: unknown) => {
+      stream.reject(cause)
+      throw cause
     })
   }
 }

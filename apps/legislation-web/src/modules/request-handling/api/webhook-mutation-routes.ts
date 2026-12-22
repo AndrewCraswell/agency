@@ -612,26 +612,26 @@ function sendStored(request: IncomingMessage, response: ServerResponse, result: 
   sendApiJson(response, result.statusCode, withCurrentCorrelation(result.body, currentCorrelationId))
 }
 
-function safeError(error: unknown): LegislationError {
-  if (error instanceof LegislationError) {
-    return error
+function safeError(cause: unknown): LegislationError {
+  if (cause instanceof LegislationError) {
+    return cause
   }
 
-  if (error instanceof SubscriptionApiError) {
-    return new LegislationError(error.category, error.message, { details: error.details })
+  if (cause instanceof SubscriptionApiError) {
+    return new LegislationError(cause.category, cause.message, { details: cause.details })
   }
 
-  if (error instanceof UnsafeWebhookUrlError) {
+  if (cause instanceof UnsafeWebhookUrlError) {
     return new LegislationError("unprocessable", "Webhook URL does not resolve to a public delivery destination.")
   }
 
-  if (error instanceof SubscriptionRepositoryError) {
+  if (cause instanceof SubscriptionRepositoryError) {
     return new LegislationError(
-      error.category === "idempotency_conflict" || error.category === "conflict" ? "conflict" : "internal",
-      error.category === "conflict"
+      cause.category === "idempotency_conflict" || cause.category === "conflict" ? "conflict" : "internal",
+      cause.category === "conflict"
         ? "The request conflicts with existing state"
         : "The request could not be completed",
-      { details: error.details }
+      { details: cause.details }
     )
   }
 

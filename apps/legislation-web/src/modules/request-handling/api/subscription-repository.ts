@@ -1460,6 +1460,6 @@ function requireRow<T>(row: T | undefined, message: string): T {
   return row
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return isRecord(error) && error.code === "23505"
+function isUniqueViolation(cause: unknown): boolean {
+  return isRecord(cause) && cause.code === "23505"
 }

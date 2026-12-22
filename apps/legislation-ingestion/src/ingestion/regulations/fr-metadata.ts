@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { link, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -165,7 +166,7 @@ export function createFrMetadataReader(
 }
 
 export async function collectFrMetadata(
-  input: unknown,
+  input: z.input<typeof frMetadataScopeSchema>,
   read: MetadataReader,
   options: {
     pageSize?: number
@@ -317,8 +318,7 @@ export async function collectFrMetadata(
   }
 }
 
-export async function replayFrMetadata(value: unknown) {
-  const saved = frMetadataManifestSchema.parse(value)
+export const replayFrMetadata = runWithParsedInput(frMetadataManifestSchema, async (saved) => {
   const byUrl = new Map(saved.pages.map((page) => [page.url, page]))
   invariant(byUrl.size === saved.pages.length, "duplicate_metadata_evidence")
 
@@ -336,7 +336,7 @@ export async function replayFrMetadata(value: unknown) {
   invariant(JSON.stringify(replay) === JSON.stringify(saved), "metadata_manifest_replay_mismatch")
 
   return replay
-}
+})
 
 export async function collectFrMetadataToDirectory(
   directory: string,

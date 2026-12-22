@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { validateManifest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -22,8 +23,7 @@ function encoded(value: unknown) {
 }
 
 /** Pure preview that binds an operator action to one exact manifest page. */
-export function planHistoricalManifestPage(value: unknown) {
-  const input = inputSchema.parse(value)
+export const planHistoricalManifestPage = withParsedInput(inputSchema, (input) => {
   const manifest = validateManifest(input.manifest)
 
   const sourceUnits = manifest.units
@@ -65,7 +65,7 @@ export function planHistoricalManifestPage(value: unknown) {
   })
 
   return { input, manifest, units, scope, expectedCursor, nextCursor, pageId, nextUnitKey, exhausted }
-}
+})
 
 /**
  * Registers one replay-safe page from a complete frozen historical inventory.

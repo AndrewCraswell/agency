@@ -65,7 +65,7 @@ export const openStatesAlaskaEventsReconcile = task({
   id: "openstates-alaska-events-reconcile",
   maxDuration: 600,
   queue: { name: "openstates-scraper-orchestration", concurrencyLimit: 3 },
-  run: async (raw: unknown) => {
+  run: async (raw: z.input<typeof reconciliationPayloadSchema>) => {
     const payload = reconciliationPayloadSchema.parse(raw)
     requireApprovedAlaskaEventReceiptBuild(payload.approvedBuildInputsSha256)
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
@@ -213,7 +213,7 @@ export const openStatesAlaskaEventsCloud = task({
   id: "openstates-alaska-events-cloud",
   maxDuration: 3_600,
   queue: { name: "openstates-scraper-orchestration", concurrencyLimit: 3 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof payloadSchema>, { ctx }) => {
     const payload = payloadSchema.parse(raw)
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()

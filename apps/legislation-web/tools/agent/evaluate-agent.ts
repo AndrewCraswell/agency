@@ -599,7 +599,7 @@ async function main() {
   print({ directory, completed, modelCalls: budget.used, releaseApproved: false })
 }
 
-;(values.execute || values.resume ? withEvaluationLock(main) : main()).catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Evaluation failed.")
+;(values.execute || values.resume ? withEvaluationLock(main) : main()).catch((cause: unknown) => {
+  console.error(cause instanceof Error ? cause.message : "Evaluation failed.")
   process.exitCode = 1
 })

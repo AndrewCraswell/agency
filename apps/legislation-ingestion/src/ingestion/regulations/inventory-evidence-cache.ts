@@ -17,7 +17,11 @@ function evidenceIdentity(sourceId: AcquisitionUnit["sourceId"], url: string) {
   return digest(JSON.stringify(["regulatory-inventory-evidence-2026-09-17", sourceId, url]))
 }
 
-function validateEvidence(value: unknown, sourceId: AcquisitionUnit["sourceId"], url: string) {
+function validateEvidence(
+  value: z.input<typeof inventoryEvidenceSchema>,
+  sourceId: AcquisitionUnit["sourceId"],
+  url: string
+) {
   const evidence = inventoryEvidenceSchema.parse(value)
   invariant(evidence.sourceId === sourceId && evidence.url === url, "inventory_evidence_identity_mismatch")
   officialUrl(evidence.url, evidence.sourceId)
@@ -44,7 +48,7 @@ async function readCached(path: string, sourceId: AcquisitionUnit["sourceId"], u
 /** Reads or atomically retains one complete official inventory response under its source/request identity. */
 export async function cacheRegulatoryInventoryEvidence(
   directory: string,
-  sourceValue: unknown,
+  sourceValue: z.input<typeof sourceSchema>,
   urlValue: unknown,
   fetchEvidence: () => Promise<InventoryEvidence>
 ) {

@@ -17,7 +17,7 @@ export const openStatesScheduleCutover = task({
   maxDuration: 300,
   retry: { maxAttempts: 1 },
   queue: { name: "openstates-schedule-administration", concurrencyLimit: 1 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: z.input<typeof payloadSchema>, { ctx }) => {
     payloadSchema.parse(raw)
 
     if (ctx.environment.type !== "PRODUCTION") {

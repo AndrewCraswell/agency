@@ -8,15 +8,15 @@ import { legalTableLayout, legalTableRows } from "./table-passages.js"
 
 export const legalPassageLayoutContract = "legal-passage-shapes-2026-09-15"
 
-function sourceFailure(error: unknown) {
-  if (error instanceof z.ZodError) {
+function sourceFailure(cause: unknown) {
+  if (cause instanceof z.ZodError) {
     return "invalid_source_blocks"
   }
 
   const code =
-    error instanceof Error
+    cause instanceof Error
       ? /(?:Invariant failed: )?((?:legal_reader_|legal_passage_|passage_table_|passage_shape_)[a-z_]+)$/.exec(
-          error.message
+          cause.message
         )?.[1]
       : undefined
 

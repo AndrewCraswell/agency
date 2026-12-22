@@ -18,7 +18,10 @@ export const evaluationCodeSelectionSchema = z.strictObject({
 })
 
 /** Verifies a database snapshot, not publisher authenticity or final evaluation review. */
-export function verifyEvaluationCodeSnapshot(value: unknown, selectionValue: unknown) {
+export function verifyEvaluationCodeSnapshot(
+  value: unknown,
+  selectionValue: z.input<typeof evaluationCodeSelectionSchema>
+) {
   const selection = evaluationCodeSelectionSchema.parse(selectionValue)
 
   const row = z

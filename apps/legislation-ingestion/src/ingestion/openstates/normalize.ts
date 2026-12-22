@@ -13,6 +13,7 @@ import {
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { openStatesBillStatus } from "@repo/legislation-core/domain/openstates-bill-status"
+import { withParsedInput } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import { outgoingRelationProvenance } from "../relation-provenance.js"
@@ -423,403 +424,406 @@ function documentRecords(
   )
 }
 
-export function normalizeOpenStatesBill(input: unknown, context: OpenStatesContext): OpenStatesNormalizationResult {
-  const source = openStatesBillSchema.parse(input)
-  const diagnostics: NormalizationDiagnostic[] = []
-  const jurisdiction = jurisdictionId(context.jurisdictionCode)
-  const legislativeSession = source.session ?? source.legislative_session
+export const normalizeOpenStatesBill = withParsedInput(
+  openStatesBillSchema,
+  (source, context: OpenStatesContext): OpenStatesNormalizationResult => {
+    const diagnostics: NormalizationDiagnostic[] = []
+    const jurisdiction = jurisdictionId(context.jurisdictionCode)
+    const legislativeSession = source.session ?? source.legislative_session
 
-  if (legislativeSession === undefined) {
-    throw new Error("Open States bill must include a session")
-  }
-
-  const session = legislativeSessionId(context.jurisdictionCode, legislativeSession)
-  const printed = parsePrintedIdentifier(source.identifier)
-
-  const canonicalBillId = createBillId(
-    context.jurisdictionCode,
-    legislativeSession,
-    printed.billType,
-    printed.billNumber
-  )
-
-  const upstreamId = source.id ?? source._id
-  const billSourceUrl = sourceUrl(source.sources, source.openstates_url ?? providerBillUrl(upstreamId))
-
-  const peopleById = new Map<string, NonNullable<CanonicalBillAggregate["people"]>[number]>()
-
-  const sponsors = uniqueBy(
-    source.sponsorships.map((sponsor, index) => {
-      const providerPersonId = nonBlank(sponsor.person?.id ?? sponsor.person_id)
-      const canonicalPersonId = providerPersonId === undefined ? undefined : personId("openstates", providerPersonId)
-
-      if (providerPersonId !== undefined && canonicalPersonId !== undefined) {
-        peopleById.set(canonicalPersonId, {
-          id: canonicalPersonId,
-          jurisdictionId: jurisdiction,
-          name: sponsor.name,
-          sourceId: providerPersonId,
-          upstreamIds: { openstates: providerPersonId }
-        })
-      }
-
-      const identity =
-        sponsor.source_observation_id ??
-        providerPersonId ??
-        `${sponsor.name}:${sponsor.classification ?? "sponsor"}:${index}`
-
-      return {
-        billId: canonicalBillId,
-        classification: sponsor.classification ?? (sponsor.primary ? "primary" : "sponsor"),
-        id: childId("sponsor", canonicalBillId, identity),
-        isPrimary: sponsor.primary,
-        name: sponsor.name,
-        personId: canonicalPersonId
-      }
-    }),
-    (sponsor) => `${sponsor.personId ?? sponsor.id}:${sponsor.classification}`
-  )
-
-  const votes = source.votes.map((vote, voteOrdinal) => {
-    const providerVoteId = nonBlank(vote.id)
-    const providerOrganizationId = organizationReferenceId(vote.organization ?? vote.organization_id)
-    const rollCallNumber = nonBlank(vote.identifier)
-
-    // Bulk archives omit vote IDs and can reorder their arrays between releases.
-    // Scope publisher observations by their event facts, never their array position
-    // or mutable outcome/counts. Roll-call numbers can repeat across chambers/days.
-    const voteChamber = chamberFromOrganization(
-      vote.organization ?? vote.organization_id ?? vote.organization__classification
-    )
-
-    const voteIdentity =
-      providerVoteId ??
-      JSON.stringify({
-        date: vote.start_date ?? null,
-        organization: providerOrganizationId ?? voteChamber ?? null,
-        identifier: rollCallNumber ?? null,
-        motion: nonBlank(vote.motion_text) ?? nonBlank(vote.motion) ?? null,
-        sources: [...new Set(vote.sources.map((item) => item.url))].sort()
-      })
-
-    const canonicalVoteId = legislativeVoteId("openstates", childId("vote", canonicalBillId, voteIdentity))
-    const counts = new Map<string, number>()
-
-    for (const count of vote.counts) {
-      const normalizedOption = normalizeVoteOption(count.option)
-      counts.set(normalizedOption, (counts.get(normalizedOption) ?? 0) + count.value)
+    if (legislativeSession === undefined) {
+      throw new Error("Open States bill must include a session")
     }
 
-    const positions = uniqueBy(
-      vote.votes.flatMap((position, sourceSequence) => {
-        const providerPersonId = nonBlank(position.voter?.id ?? position.voter_id)
-        const sourcePersonId = providerPersonId ?? `vote-name:${context.jurisdictionCode}:${position.voter_name}`
+    const session = legislativeSessionId(context.jurisdictionCode, legislativeSession)
+    const printed = parsePrintedIdentifier(source.identifier)
+
+    const canonicalBillId = createBillId(
+      context.jurisdictionCode,
+      legislativeSession,
+      printed.billType,
+      printed.billNumber
+    )
+
+    const upstreamId = source.id ?? source._id
+    const billSourceUrl = sourceUrl(source.sources, source.openstates_url ?? providerBillUrl(upstreamId))
+
+    const peopleById = new Map<string, NonNullable<CanonicalBillAggregate["people"]>[number]>()
+
+    const sponsors = uniqueBy(
+      source.sponsorships.map((sponsor, index) => {
+        const providerPersonId = nonBlank(sponsor.person?.id ?? sponsor.person_id)
         const canonicalPersonId = providerPersonId === undefined ? undefined : personId("openstates", providerPersonId)
 
-        if (canonicalPersonId !== undefined && providerPersonId !== undefined) {
+        if (providerPersonId !== undefined && canonicalPersonId !== undefined) {
           peopleById.set(canonicalPersonId, {
             id: canonicalPersonId,
             jurisdictionId: jurisdiction,
-            name: position.voter_name,
-            sourceId: sourcePersonId,
+            name: sponsor.name,
+            sourceId: providerPersonId,
             upstreamIds: { openstates: providerPersonId }
           })
         }
 
-        return [
-          {
-            option: normalizeVoteOption(position.option),
-            personId: canonicalPersonId,
-            sourceIdentity: sourcePersonId,
-            sourceName: position.voter_name,
-            sourcePersonId: providerPersonId,
-            sourceSequence,
-            voteId: canonicalVoteId
-          }
-        ]
-      }),
-      (position) => position.sourceIdentity
-    )
-
-    const positionCounts = new Map<string, number>()
-
-    for (const position of positions) {
-      positionCounts.set(position.option, (positionCounts.get(position.option) ?? 0) + 1)
-    }
-
-    const sourceSpecificCountOptions = [...counts.keys()].filter(
-      (option) => option !== "yes" && option !== "no" && option !== "other"
-    )
-
-    const countsReconciled =
-      vote.counts.length > 0 &&
-      positions.length > 0 &&
-      positions.length === vote.votes.length &&
-      ["yes", "no", ...sourceSpecificCountOptions].every(
-        (option) => (counts.get(option) ?? 0) === (positionCounts.get(option) ?? 0)
-      )
-
-    const countFor = (option: string) => (countsReconciled ? (positionCounts.get(option) ?? 0) : counts.get(option))
-    const occurrence = parseVoteDate(vote.start_date)
-    let result = vote.result
-
-    if (result === "pass") {
-      result = "passed"
-    } else if (result === "fail") {
-      result = "failed"
-    } else if (countsReconciled) {
-      // The scraper libraries use `other` as a lossy aggregate placeholder,
-      // while their complete named-position list preserves the actual
-      // absent/not-voting categories. A fully reconciled roll call therefore
-      // has a known recorded outcome even when the provider did not classify
-      // it as binary passage or failure.
-      result = "other"
-    }
-
-    const voteSourceUrl = vote.sources[0]?.url
-
-    return {
-      positions,
-      vote: {
-        billId: canonicalBillId,
-        chamber: voteChamber,
-        classification:
-          nonBlank(vote.motion_classification[0] ?? vote.classification[0])
-            ?.toLowerCase()
-            .replaceAll("_", "-") ?? "recorded",
-        ...occurrence,
-        id: canonicalVoteId,
-        motion: nonBlank(vote.motion_text) ?? nonBlank(vote.motion) ?? rollCallNumber ?? "Recorded vote",
-        noCount: countFor("no"),
-        absentCount: countFor("absent"),
-        abstainCount: countFor("abstain"),
-        notVotingCount: countFor("not-voting"),
-        presentCount: countFor("present"),
-        proxyCount: countFor("proxy"),
-        pairedCount: countFor("paired"),
-        otherCount: countFor("other"),
-        organizationId:
-          providerOrganizationId === undefined ? undefined : organizationId("openstates", providerOrganizationId),
-        result,
-        rollCallNumber,
-        sourceId: providerVoteId,
-        sourceUrl: voteSourceUrl,
-        sourceProvider: "openstates",
-        sourceRetrievedAt: context.retrievedAt,
-        sourceIsOfficial: false,
-        sourceSequence: voteOrdinal,
-        timelineComplete:
-          countsReconciled &&
-          (occurrence.heldAt !== undefined || occurrence.heldDate !== undefined) &&
-          context.retrievedAt !== undefined &&
-          Number.isFinite(context.retrievedAt.valueOf()) &&
-          voteSourceUrl?.startsWith("https://") === true &&
-          (result === "passed" || result === "failed" || result === "other"),
-        voteType:
-          (vote.motion_classification.length > 0 ? vote.motion_classification : vote.classification).join(", ") ||
-          undefined,
-        yesCount: countFor("yes")
-      }
-    }
-  })
-
-  const votesById = new Map<string, (typeof votes)[number]>()
-
-  const voteObservation = (entry: (typeof votes)[number]) =>
-    JSON.stringify({
-      vote: { ...entry.vote, sourceSequence: undefined },
-      positions: entry.positions
-        .map((position) => ({ ...position, sourceSequence: undefined }))
-        .sort((a, b) => a.sourceIdentity.localeCompare(b.sourceIdentity))
-    })
-
-  for (const entry of votes) {
-    const previous = votesById.get(entry.vote.id)
-
-    if (previous && voteObservation(previous) !== voteObservation(entry)) {
-      throw new Error("Conflicting Open States vote observations share one identity")
-    }
-
-    if (!previous) {
-      votesById.set(entry.vote.id, entry)
-    }
-  }
-
-  const uniqueVotes = [...votesById.values()]
-
-  const actions = uniqueBy(
-    source.actions.map((action, index) => {
-      const sourceOrganizationId = organizationReferenceId(action.organization ?? action.organization_id)
-
-      return {
-        actionDate: exactDate(action.date, "actions.date", diagnostics),
-        billId: canonicalBillId,
-        chamber: chamberFromOrganization(action.organization ?? action.organization_id),
-        classification: action.classification.map((value) => value.toLowerCase().replaceAll("_", "-")),
-        description: action.description,
-        id: childId(
-          "action",
-          canonicalBillId,
-          `${action.order ?? index}:${action.date ?? "undated"}:${action.description}`
-        ),
-        organizationId: optionalOrganizationId(sourceOrganizationId),
-        ordinal: action.order ?? index,
-        sourceOrganizationId,
-        sourceUrl: billSourceUrl
-      }
-    }),
-    (action) => String(action.ordinal)
-  )
-
-  const documents = uniqueBy(
-    [
-      ...documentRecords(canonicalBillId, "version", source.versions, diagnostics),
-      ...documentRecords(canonicalBillId, "document", source.documents, diagnostics)
-    ],
-    (document) => document.document.sourceUrl
-  )
-
-  const relations = uniqueBy(
-    source.related_bills
-      .map((relation) => {
-        const relatedPrinted = parsePrintedIdentifier(relation.identifier)
-        const relatedSession = relation.legislative_session ?? legislativeSession
+        const identity =
+          sponsor.source_observation_id ??
+          providerPersonId ??
+          `${sponsor.name}:${sponsor.classification ?? "sponsor"}:${index}`
 
         return {
           billId: canonicalBillId,
-          classification: normalizeRelation(relation.relation_type),
-          relatedBillId: createBillId(
-            context.jurisdictionCode,
-            relatedSession,
-            relatedPrinted.billType,
-            relatedPrinted.billNumber
-          ),
-          ...outgoingRelationProvenance({
-            sourceIsOfficial: false,
-            sourceProvider: "openstates",
-            sourceRetrievedAt: context.retrievedAt,
-            sourceUpdatedAt: source.updated_at === undefined ? undefined : new Date(source.updated_at),
-            sourceUrl: billSourceUrl
-          })
+          classification: sponsor.classification ?? (sponsor.primary ? "primary" : "sponsor"),
+          id: childId("sponsor", canonicalBillId, identity),
+          isPrimary: sponsor.primary,
+          name: sponsor.name,
+          personId: canonicalPersonId
         }
-      })
-      .filter((relation) => relation.relatedBillId !== canonicalBillId),
-    (relation) => `${relation.relatedBillId}:${relation.classification}`
-  )
+      }),
+      (sponsor) => `${sponsor.personId ?? sponsor.id}:${sponsor.classification}`
+    )
 
-  const organizationLinks: Array<{ classification: string; sourceOrganizationId: string }> = []
-  const sourceOrganizationId = organizationReferenceId(source.from_organization)
+    const votes = source.votes.map((vote, voteOrdinal) => {
+      const providerVoteId = nonBlank(vote.id)
+      const providerOrganizationId = organizationReferenceId(vote.organization ?? vote.organization_id)
+      const rollCallNumber = nonBlank(vote.identifier)
 
-  if (sourceOrganizationId !== undefined) {
-    organizationLinks.push({ classification: "origin", sourceOrganizationId })
-  }
+      // Bulk archives omit vote IDs and can reorder their arrays between releases.
+      // Scope publisher observations by their event facts, never their array position
+      // or mutable outcome/counts. Roll-call numbers can repeat across chambers/days.
+      const voteChamber = chamberFromOrganization(
+        vote.organization ?? vote.organization_id ?? vote.organization__classification
+      )
 
-  for (const action of source.actions) {
-    const actionOrganizationId = organizationReferenceId(action.organization ?? action.organization_id)
+      const voteIdentity =
+        providerVoteId ??
+        JSON.stringify({
+          date: vote.start_date ?? null,
+          organization: providerOrganizationId ?? voteChamber ?? null,
+          identifier: rollCallNumber ?? null,
+          motion: nonBlank(vote.motion_text) ?? nonBlank(vote.motion) ?? null,
+          sources: [...new Set(vote.sources.map((item) => item.url))].sort()
+        })
 
-    if (actionOrganizationId !== undefined) {
-      organizationLinks.push({ classification: "action", sourceOrganizationId: actionOrganizationId })
-    }
-  }
+      const canonicalVoteId = legislativeVoteId("openstates", childId("vote", canonicalBillId, voteIdentity))
+      const counts = new Map<string, number>()
 
-  for (const vote of source.votes) {
-    const voteOrganizationId = organizationReferenceId(vote.organization ?? vote.organization_id)
-
-    if (voteOrganizationId !== undefined) {
-      organizationLinks.push({ classification: "vote", sourceOrganizationId: voteOrganizationId })
-    }
-  }
-
-  const organizationObservations = uniqueBy(
-    [
-      source.from_organization,
-      ...source.actions.map((action) => action.organization ?? action.organization_id),
-      ...source.votes.map((vote) => vote.organization ?? vote.organization_id)
-    ].flatMap((reference) => {
-      // A bare identifier is a dependency, not enough evidence to create an organization.
-      if (reference === undefined || isString(reference)) {
-        return []
+      for (const count of vote.counts) {
+        const normalizedOption = normalizeVoteOption(count.option)
+        counts.set(normalizedOption, (counts.get(normalizedOption) ?? 0) + count.value)
       }
 
-      const chamber = canonicalChamberSchema.safeParse(reference.classification)
-      const classification = canonicalOrganizationClassificationSchema.safeParse(reference.classification)
-      let canonicalClassification = classification.success ? classification.data : null
+      const positions = uniqueBy(
+        vote.votes.flatMap((position, sourceSequence) => {
+          const providerPersonId = nonBlank(position.voter?.id ?? position.voter_id)
+          const sourcePersonId = providerPersonId ?? `vote-name:${context.jurisdictionCode}:${position.voter_name}`
+          const canonicalPersonId =
+            providerPersonId === undefined ? undefined : personId("openstates", providerPersonId)
 
-      if (chamber.success && chamber.data !== "legislature") {
-        canonicalClassification = "chamber"
+          if (canonicalPersonId !== undefined && providerPersonId !== undefined) {
+            peopleById.set(canonicalPersonId, {
+              id: canonicalPersonId,
+              jurisdictionId: jurisdiction,
+              name: position.voter_name,
+              sourceId: sourcePersonId,
+              upstreamIds: { openstates: providerPersonId }
+            })
+          }
+
+          return [
+            {
+              option: normalizeVoteOption(position.option),
+              personId: canonicalPersonId,
+              sourceIdentity: sourcePersonId,
+              sourceName: position.voter_name,
+              sourcePersonId: providerPersonId,
+              sourceSequence,
+              voteId: canonicalVoteId
+            }
+          ]
+        }),
+        (position) => position.sourceIdentity
+      )
+
+      const positionCounts = new Map<string, number>()
+
+      for (const position of positions) {
+        positionCounts.set(position.option, (positionCounts.get(position.option) ?? 0) + 1)
       }
 
-      return [
-        {
-          id: organizationId("openstates", reference.id),
-          jurisdictionId: jurisdiction,
-          sourceId: reference.id,
-          name: reference.name,
-          classification: canonicalClassification,
-          chamber: chamber.success ? chamber.data : null,
-          sourceUrl: billSourceUrl,
-          sourceProvider: "openstates",
-          sourceIsOfficial: false,
-          sourceRetrievedAt: context.retrievedAt,
-          provenanceComplete:
-            context.retrievedAt !== undefined && z.url({ protocol: /^https$/ }).safeParse(billSourceUrl).success,
-          detailFactsComplete: false,
-          childRelationsComplete: false,
-          membershipRelationsComplete: false,
-          upstreamIds: { openstates: reference.id }
-        }
-      ]
-    }),
-    (organization) => organization.id
-  )
+      const sourceSpecificCountOptions = [...counts.keys()].filter(
+        (option) => option !== "yes" && option !== "no" && option !== "other"
+      )
 
-  return {
-    aggregate: {
-      actions,
-      bill: {
-        chamber: chamberFromOrganization(source.from_organization),
-        introducedAt: introducedVersionDate(source.versions),
-        classification: source.classification.map((value) => value.toLowerCase().replaceAll(" ", "-")),
-        id: canonicalBillId,
-        identifier: source.identifier,
-        jurisdictionId: jurisdiction,
-        sessionId: session,
-        status: openStatesBillStatus(actions),
-        sourceUpdatedAt: source.updated_at === undefined ? undefined : new Date(source.updated_at),
-        sourceUrl: billSourceUrl,
-        subjects: source.subject,
-        summary: latestAbstract(source.abstracts),
-        title: source.title,
-        upstreamIds: upstreamId === undefined ? {} : { openstates: upstreamId }
-      },
-      documents,
-      jurisdiction: {
-        classification: jurisdictionClassification(context.jurisdictionCode),
-        countryCode: "US",
-        id: jurisdiction,
-        name: context.jurisdictionName,
-        subdivisionCode: context.jurisdictionCode.toUpperCase()
-      },
-      people: [...peopleById.values()],
-      organizations: uniqueBy(
-        organizationLinks.map(({ classification, sourceOrganizationId }) => ({
+      const countsReconciled =
+        vote.counts.length > 0 &&
+        positions.length > 0 &&
+        positions.length === vote.votes.length &&
+        ["yes", "no", ...sourceSpecificCountOptions].every(
+          (option) => (counts.get(option) ?? 0) === (positionCounts.get(option) ?? 0)
+        )
+
+      const countFor = (option: string) => (countsReconciled ? (positionCounts.get(option) ?? 0) : counts.get(option))
+      const occurrence = parseVoteDate(vote.start_date)
+      let result = vote.result
+
+      if (result === "pass") {
+        result = "passed"
+      } else if (result === "fail") {
+        result = "failed"
+      } else if (countsReconciled) {
+        // The scraper libraries use `other` as a lossy aggregate placeholder,
+        // while their complete named-position list preserves the actual
+        // absent/not-voting categories. A fully reconciled roll call therefore
+        // has a known recorded outcome even when the provider did not classify
+        // it as binary passage or failure.
+        result = "other"
+      }
+
+      const voteSourceUrl = vote.sources[0]?.url
+
+      return {
+        positions,
+        vote: {
           billId: canonicalBillId,
-          classification,
-          organizationId: organizationId("openstates", sourceOrganizationId)
-        })),
-        (organization) => organization.organizationId
-      ),
-      organizationObservations,
-      relations,
-      session: {
-        id: session,
-        identifier: legislativeSession,
-        jurisdictionId: jurisdiction,
-        name: context.sessionName ?? legislativeSession
+          chamber: voteChamber,
+          classification:
+            nonBlank(vote.motion_classification[0] ?? vote.classification[0])
+              ?.toLowerCase()
+              .replaceAll("_", "-") ?? "recorded",
+          ...occurrence,
+          id: canonicalVoteId,
+          motion: nonBlank(vote.motion_text) ?? nonBlank(vote.motion) ?? rollCallNumber ?? "Recorded vote",
+          noCount: countFor("no"),
+          absentCount: countFor("absent"),
+          abstainCount: countFor("abstain"),
+          notVotingCount: countFor("not-voting"),
+          presentCount: countFor("present"),
+          proxyCount: countFor("proxy"),
+          pairedCount: countFor("paired"),
+          otherCount: countFor("other"),
+          organizationId:
+            providerOrganizationId === undefined ? undefined : organizationId("openstates", providerOrganizationId),
+          result,
+          rollCallNumber,
+          sourceId: providerVoteId,
+          sourceUrl: voteSourceUrl,
+          sourceProvider: "openstates",
+          sourceRetrievedAt: context.retrievedAt,
+          sourceIsOfficial: false,
+          sourceSequence: voteOrdinal,
+          timelineComplete:
+            countsReconciled &&
+            (occurrence.heldAt !== undefined || occurrence.heldDate !== undefined) &&
+            context.retrievedAt !== undefined &&
+            Number.isFinite(context.retrievedAt.valueOf()) &&
+            voteSourceUrl?.startsWith("https://") === true &&
+            (result === "passed" || result === "failed" || result === "other"),
+          voteType:
+            (vote.motion_classification.length > 0 ? vote.motion_classification : vote.classification).join(", ") ||
+            undefined,
+          yesCount: countFor("yes")
+        }
+      }
+    })
+
+    const votesById = new Map<string, (typeof votes)[number]>()
+
+    const voteObservation = (entry: (typeof votes)[number]) =>
+      JSON.stringify({
+        vote: { ...entry.vote, sourceSequence: undefined },
+        positions: entry.positions
+          .map((position) => ({ ...position, sourceSequence: undefined }))
+          .sort((a, b) => a.sourceIdentity.localeCompare(b.sourceIdentity))
+      })
+
+    for (const entry of votes) {
+      const previous = votesById.get(entry.vote.id)
+
+      if (previous && voteObservation(previous) !== voteObservation(entry)) {
+        throw new Error("Conflicting Open States vote observations share one identity")
+      }
+
+      if (!previous) {
+        votesById.set(entry.vote.id, entry)
+      }
+    }
+
+    const uniqueVotes = [...votesById.values()]
+
+    const actions = uniqueBy(
+      source.actions.map((action, index) => {
+        const sourceOrganizationId = organizationReferenceId(action.organization ?? action.organization_id)
+
+        return {
+          actionDate: exactDate(action.date, "actions.date", diagnostics),
+          billId: canonicalBillId,
+          chamber: chamberFromOrganization(action.organization ?? action.organization_id),
+          classification: action.classification.map((value) => value.toLowerCase().replaceAll("_", "-")),
+          description: action.description,
+          id: childId(
+            "action",
+            canonicalBillId,
+            `${action.order ?? index}:${action.date ?? "undated"}:${action.description}`
+          ),
+          organizationId: optionalOrganizationId(sourceOrganizationId),
+          ordinal: action.order ?? index,
+          sourceOrganizationId,
+          sourceUrl: billSourceUrl
+        }
+      }),
+      (action) => String(action.ordinal)
+    )
+
+    const documents = uniqueBy(
+      [
+        ...documentRecords(canonicalBillId, "version", source.versions, diagnostics),
+        ...documentRecords(canonicalBillId, "document", source.documents, diagnostics)
+      ],
+      (document) => document.document.sourceUrl
+    )
+
+    const relations = uniqueBy(
+      source.related_bills
+        .map((relation) => {
+          const relatedPrinted = parsePrintedIdentifier(relation.identifier)
+          const relatedSession = relation.legislative_session ?? legislativeSession
+
+          return {
+            billId: canonicalBillId,
+            classification: normalizeRelation(relation.relation_type),
+            relatedBillId: createBillId(
+              context.jurisdictionCode,
+              relatedSession,
+              relatedPrinted.billType,
+              relatedPrinted.billNumber
+            ),
+            ...outgoingRelationProvenance({
+              sourceIsOfficial: false,
+              sourceProvider: "openstates",
+              sourceRetrievedAt: context.retrievedAt,
+              sourceUpdatedAt: source.updated_at === undefined ? undefined : new Date(source.updated_at),
+              sourceUrl: billSourceUrl
+            })
+          }
+        })
+        .filter((relation) => relation.relatedBillId !== canonicalBillId),
+      (relation) => `${relation.relatedBillId}:${relation.classification}`
+    )
+
+    const organizationLinks: Array<{ classification: string; sourceOrganizationId: string }> = []
+    const sourceOrganizationId = organizationReferenceId(source.from_organization)
+
+    if (sourceOrganizationId !== undefined) {
+      organizationLinks.push({ classification: "origin", sourceOrganizationId })
+    }
+
+    for (const action of source.actions) {
+      const actionOrganizationId = organizationReferenceId(action.organization ?? action.organization_id)
+
+      if (actionOrganizationId !== undefined) {
+        organizationLinks.push({ classification: "action", sourceOrganizationId: actionOrganizationId })
+      }
+    }
+
+    for (const vote of source.votes) {
+      const voteOrganizationId = organizationReferenceId(vote.organization ?? vote.organization_id)
+
+      if (voteOrganizationId !== undefined) {
+        organizationLinks.push({ classification: "vote", sourceOrganizationId: voteOrganizationId })
+      }
+    }
+
+    const organizationObservations = uniqueBy(
+      [
+        source.from_organization,
+        ...source.actions.map((action) => action.organization ?? action.organization_id),
+        ...source.votes.map((vote) => vote.organization ?? vote.organization_id)
+      ].flatMap((reference) => {
+        // A bare identifier is a dependency, not enough evidence to create an organization.
+        if (reference === undefined || isString(reference)) {
+          return []
+        }
+
+        const chamber = canonicalChamberSchema.safeParse(reference.classification)
+        const classification = canonicalOrganizationClassificationSchema.safeParse(reference.classification)
+        let canonicalClassification = classification.success ? classification.data : null
+
+        if (chamber.success && chamber.data !== "legislature") {
+          canonicalClassification = "chamber"
+        }
+
+        return [
+          {
+            id: organizationId("openstates", reference.id),
+            jurisdictionId: jurisdiction,
+            sourceId: reference.id,
+            name: reference.name,
+            classification: canonicalClassification,
+            chamber: chamber.success ? chamber.data : null,
+            sourceUrl: billSourceUrl,
+            sourceProvider: "openstates",
+            sourceIsOfficial: false,
+            sourceRetrievedAt: context.retrievedAt,
+            provenanceComplete:
+              context.retrievedAt !== undefined && z.url({ protocol: /^https$/ }).safeParse(billSourceUrl).success,
+            detailFactsComplete: false,
+            childRelationsComplete: false,
+            membershipRelationsComplete: false,
+            upstreamIds: { openstates: reference.id }
+          }
+        ]
+      }),
+      (organization) => organization.id
+    )
+
+    return {
+      aggregate: {
+        actions,
+        bill: {
+          chamber: chamberFromOrganization(source.from_organization),
+          introducedAt: introducedVersionDate(source.versions),
+          classification: source.classification.map((value) => value.toLowerCase().replaceAll(" ", "-")),
+          id: canonicalBillId,
+          identifier: source.identifier,
+          jurisdictionId: jurisdiction,
+          sessionId: session,
+          status: openStatesBillStatus(actions),
+          sourceUpdatedAt: source.updated_at === undefined ? undefined : new Date(source.updated_at),
+          sourceUrl: billSourceUrl,
+          subjects: source.subject,
+          summary: latestAbstract(source.abstracts),
+          title: source.title,
+          upstreamIds: upstreamId === undefined ? {} : { openstates: upstreamId }
+        },
+        documents,
+        jurisdiction: {
+          classification: jurisdictionClassification(context.jurisdictionCode),
+          countryCode: "US",
+          id: jurisdiction,
+          name: context.jurisdictionName,
+          subdivisionCode: context.jurisdictionCode.toUpperCase()
+        },
+        people: [...peopleById.values()],
+        organizations: uniqueBy(
+          organizationLinks.map(({ classification, sourceOrganizationId }) => ({
+            billId: canonicalBillId,
+            classification,
+            organizationId: organizationId("openstates", sourceOrganizationId)
+          })),
+          (organization) => organization.organizationId
+        ),
+        organizationObservations,
+        relations,
+        session: {
+          id: session,
+          identifier: legislativeSession,
+          jurisdictionId: jurisdiction,
+          name: context.sessionName ?? legislativeSession
+        },
+        sponsors,
+        votes: uniqueVotes
       },
-      sponsors,
-      votes: uniqueVotes
-    },
-    diagnostics
+      diagnostics
+    }
   }
-}
+)

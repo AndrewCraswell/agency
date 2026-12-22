@@ -46,7 +46,7 @@ export function createEventWindowPlan(input: z.input<typeof scopeSchema>) {
   return { scope, id, windows }
 }
 
-export function parseEventWindowPlan(input: unknown) {
+export function parseEventWindowPlan(input: z.input<typeof planSchema>) {
   const plan = planSchema.parse(input)
   const expected = createEventWindowPlan(plan.scope)
 

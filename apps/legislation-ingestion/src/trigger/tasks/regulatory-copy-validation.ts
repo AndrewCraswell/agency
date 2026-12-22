@@ -1,3 +1,4 @@
+import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -28,33 +29,35 @@ const pageResultSchema = z.object({
 })
 
 /** Continues bounded verification and finalizes only after the complete checkpoint inventory passes. */
-export async function continueRegulatoryCopyValidation(value: unknown, workflowRunId: string) {
-  const input = inputSchema.parse(value)
-  const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
-  const result = await runRegulatoryCopyValidation(input)
+export const continueRegulatoryCopyValidation = runWithParsedInput(
+  inputSchema,
+  async (input, workflowRunId: string) => {
+    const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
+    const result = await runRegulatoryCopyValidation(input)
 
-  if ("operation" in input) {
-    return { ...result, continuationRunId: null }
+    if ("operation" in input) {
+      return { ...result, continuationRunId: null }
+    }
+
+    const page = pageResultSchema.parse(result)
+
+    if (page.checkpointsWritten === 0 || page.afterOrdinal <= input.afterOrdinal) {
+      throw new Error("regulatory_copy_validation_no_progress")
+    }
+
+    const nextPayload = page.exhausted
+      ? { operation: "finalize" as const, preparationId: input.preparationId }
+      : { ...input, afterOrdinal: page.afterOrdinal }
+
+    const next = await tasks.trigger("regulatory-copy-validation", nextPayload, {
+      idempotencyKey: `regulatory-copy-validation:continue:${runId}`
+    })
+
+    return { ...result, continuationRunId: next.id }
   }
+)
 
-  const page = pageResultSchema.parse(result)
-
-  if (page.checkpointsWritten === 0 || page.afterOrdinal <= input.afterOrdinal) {
-    throw new Error("regulatory_copy_validation_no_progress")
-  }
-
-  const nextPayload = page.exhausted
-    ? { operation: "finalize" as const, preparationId: input.preparationId }
-    : { ...input, afterOrdinal: page.afterOrdinal }
-
-  const next = await tasks.trigger("regulatory-copy-validation", nextPayload, {
-    idempotencyKey: `regulatory-copy-validation:continue:${runId}`
-  })
-
-  return { ...result, continuationRunId: next.id }
-}
-
-export async function runRegulatoryCopyValidation(value: unknown) {
+export async function runRegulatoryCopyValidation(value: z.input<typeof inputSchema>) {
   const input = inputSchema.parse(value)
   const env = z.object({ DATABASE_URL: z.url(), PASSAGE_SEARCH_DATABASE_URL: z.url() }).parse(process.env)
   const sourceUrl = new URL(env.DATABASE_URL)

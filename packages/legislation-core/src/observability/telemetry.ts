@@ -7,6 +7,6 @@ export type TelemetryMetadata = Readonly<{
 }>
 export type Telemetry = {
   observe<T>(name: string, metadata: TelemetryMetadata, operation: () => Promise<T>): Promise<T>
-  reportFailure?(name: string, metadata: TelemetryMetadata, error: unknown): void
+  reportFailure?(name: string, metadata: TelemetryMetadata, cause: unknown): void
   shutdown(): Promise<void>
 }

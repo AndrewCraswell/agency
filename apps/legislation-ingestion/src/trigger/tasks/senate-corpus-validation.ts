@@ -54,7 +54,7 @@ export const senateCorpusValidation = task({
   maxDuration: 300,
   retry: { maxAttempts: 1 },
   queue: { name: "senate-validation", concurrencyLimit: 1 },
-  run: async (raw: unknown) => {
+  run: async (raw: z.input<typeof payloadSchema>) => {
     const payload = payloadSchema.parse(raw)
 
     if (payload.endCongress < payload.startCongress) {

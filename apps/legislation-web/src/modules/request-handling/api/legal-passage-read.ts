@@ -403,7 +403,7 @@ export function createLegalPassageReader(
         }
       })
     },
-    getPassage: async (value: string, unparsed: unknown) => {
+    getPassage: async (value: string, unparsed: z.input<typeof legalPassageRequestSchema>) => {
       authorize()
       const passageId = hash.parse(value)
       const input = legalPassageRequestSchema.parse(unparsed)
