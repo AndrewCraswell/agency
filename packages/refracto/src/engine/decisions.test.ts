@@ -25,7 +25,6 @@ function captured(
     status: "checked",
     reused: false,
     strict,
-    accepted,
     violations: markNewViolations([contrast], accepted)
   }
 
@@ -71,11 +70,20 @@ describe("accepting results", () => {
   })
 
   it("keeps violations accepted in the previous environment when a story moves to a new one", () => {
-    const result = createResult({ baseline: null, outcome: captured(added, { "color-contrast": 2 }) })
+    const acceptedViolations = { "color-contrast": 2 }
+    const result = createResult({ baseline: null, acceptedViolations, outcome: captured(added, acceptedViolations) })
     const { run, changes } = applyDecisions(createRun([result]), [accept("image")])
 
     expect(changes).toEqual([{ key, from: null, to: { image: "new", violations: { "color-contrast": 2 } } }])
     expect(summarizeRun(run).passed).toBe(true)
+  })
+
+  it("keeps those violations when the image is accepted in a run without accessibility checks", () => {
+    const outcome: StoryOutcome = { status: "captured", visual: added, accessibility: { status: "off" } }
+    const result = createResult({ baseline: null, acceptedViolations: { "color-contrast": 2 }, outcome })
+    const { changes } = applyDecisions(createRun([result]), [accept("image")])
+
+    expect(changes[0]?.to).toEqual({ image: "new", violations: { "color-contrast": 2 } })
   })
 
   it("ignores decisions that nobody can make", () => {

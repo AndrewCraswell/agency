@@ -15,8 +15,9 @@ before six of them. These figures are lower than an idle machine would reach, an
 
 ## Stories per second
 
-Each figure is the median of all its rounds, with the range in parentheses. Timing includes starting the browsers but not building
-the Storybook.
+Each figure is the median of all its rounds, with the range in parentheses. Timing starts once the first browser is open and ends
+when every browser has closed. It doesn't include building the Storybook. On a busy machine, [closing the
+browsers](design.md#closing-the-browsers) can take several seconds of that.
 
 | Workers | No accessibility checks | Every story checked | Every check reused |
 |---|---|---|---|

@@ -9,6 +9,9 @@ import { createRunBinary, readGitDetails } from "./processes.ts"
 
 const DATA_DIR = ".refracto"
 
+/** How long the browsers can take to close before the terminal says why nothing is happening. */
+const CLOSING_NOTICE_MS = 1000
+
 export interface RunFlags {
   accessibility: boolean
   buildDir?: string
@@ -38,7 +41,9 @@ export async function run(flags: RunFlags): Promise<number> {
   await checkBuilder(buildDir, config.builder.builderPackages)
 
   const progress = createProgress()
-  const record = await runStorybook({
+  let passed = false
+  let closingNotice: NodeJS.Timeout | undefined
+  await runStorybook({
     project: config.project,
     ...git,
     buildDir,
@@ -54,17 +59,26 @@ export async function run(flags: RunFlags): Promise<number> {
       print(`Taking ${plural(total, "screenshot")} with ${plural(workers, "worker")}.`)
       progress.start(total)
     },
-    onResult: progress.advance
+    onResult: progress.advance,
+    async onFinish(record) {
+      progress.stop()
+      print(`Captured in ${formatSeconds(record.captureMs)} on ${record.environment.id}.`)
+
+      const summary = summarizeRun(record)
+      const outputDir = path.join(DATA_DIR, "runs", record.id)
+      const reportFiles = await Promise.all(
+        config.reporters.map((reporter) => reporter.write(record, summary, outputDir))
+      )
+      printRun(record, summary, reportFiles)
+      passed = summary.passed
+      closingNotice = setTimeout(() => print("\nWaiting for Chromium to close."), CLOSING_NOTICE_MS).unref()
+    }
   })
-  progress.stop()
-  print(`Finished in ${formatSeconds(record.durationMs)} on ${record.environment.id}.`)
+  clearTimeout(closingNotice)
+  // Node counts from the start of the process, so this covers everything the person waited for.
+  print(`\nTotal time: ${formatSeconds(performance.now())}.`)
 
-  const summary = summarizeRun(record)
-  const outputDir = path.join(DATA_DIR, "runs", record.id)
-  const reportFiles = await Promise.all(config.reporters.map((reporter) => reporter.write(record, summary, outputDir)))
-  printRun(record, summary, reportFiles)
-
-  return summary.passed ? 0 : 1
+  return passed ? 0 : 1
 }
 
 /** Keeps everything except the approved baselines out of git. */

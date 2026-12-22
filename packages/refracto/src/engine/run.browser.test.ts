@@ -1,5 +1,4 @@
-import { readdir, readFile, rm, writeFile } from "node:fs/promises"
-import path from "node:path"
+import { readdir } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
@@ -67,35 +66,6 @@ describe("comparing with baselines", () => {
     expect(outcomeOf(run, "noise/default")).toMatchObject({ visual: { status: "changed", unstable: true } })
   })
 
-  it("compares with the previous environment after a browser upgrade, without passing on it", async () => {
-    const project = await createProject()
-    const first = await project.run({
-      same: `root.innerHTML = "<h1>Same</h1>"`,
-      edited: `root.innerHTML = "<h1>Before</h1>"`
-    })
-    await project.acceptEverything(first)
-
-    // The same images, filed under an older environment, are what a browser upgrade leaves behind.
-    const { id } = first.environment
-    const baselines = path.join(project.baselinesDir, `${id}.json`)
-    const manifest = await readFile(baselines, "utf8")
-    await writeFile(path.join(project.baselinesDir, "older.json"), manifest.replace(id, "older"))
-    await rm(baselines)
-    const run = await project.run({
-      same: `root.innerHTML = "<h1>Same</h1>"`,
-      edited: `root.innerHTML = "<h1>After</h1>"`
-    })
-
-    expect(run.previousEnvironment?.id).toBe("older")
-    expect(outcomeOf(run, "same/default")).toMatchObject({
-      visual: { status: "new", previous: { comparison: { status: "same" } } }
-    })
-    expect(outcomeOf(run, "edited/default")).toMatchObject({
-      visual: { status: "new", previous: { comparison: { status: "different" } } }
-    })
-    expect(summarizeRun(run)).toMatchObject({ passed: false, new: 2 })
-  })
-
   it("saves no image for an unchanged story", async () => {
     const project = await createProject()
     const stories = { same: `root.innerHTML = "<h1>Same</h1>"` }
@@ -105,6 +75,20 @@ describe("comparing with baselines", () => {
 
     expect(await readdir(project.imagesDir, { recursive: true })).toEqual(before)
   })
+})
+
+it("hands over the finished run before it waits for the browsers to close", async () => {
+  const project = await createProject()
+  const events: string[] = []
+  await project.run(
+    { story: `root.innerHTML = "<h1>Story</h1>"` },
+    {
+      onFinish: async (run) => void events.push(`finished ${run.results.length} story`),
+      onClose: () => events.push("closing")
+    }
+  )
+
+  expect(events).toEqual(["finished 1 story", "closing"])
 })
 
 describe("stories that fail", () => {

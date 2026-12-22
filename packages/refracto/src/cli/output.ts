@@ -45,30 +45,41 @@ export function describeViolation({ rule, impact, help, helpUrl, elements }: Vio
   return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
 }
 
-/** Explains why every story needs review after the browser or system changed. */
-export function describeEnvironmentChange(run: RunRecord): string | null {
-  const { environment, previousEnvironment, results } = run
+/** Explains why stories that were approved before need review again after the browser or system changed. */
+export function describeEnvironmentChange({ environment, results }: RunRecord): string | null {
+  const compared = results.flatMap(({ outcome }) =>
+    outcome.status === "captured" && outcome.visual.status === "new" && outcome.visual.previous
+      ? [outcome.visual.previous]
+      : []
+  )
 
-  if (!previousEnvironment) {
+  if (compared.length === 0) {
     return null
   }
 
-  const comparisons = results.flatMap(({ outcome }) =>
-    outcome.status === "captured" && outcome.visual.status === "new" && outcome.visual.previous
-      ? [outcome.visual.previous.comparison.status]
-      : []
-  )
-  const same = comparisons.filter((status) => status === "same").length
-  const reason =
-    environment.browserVersion === previousEnvironment.browserVersion
+  const count = (status: ImageComparison["status"]) =>
+    compared.filter(({ comparison }) => comparison.status === status).length
+  const versions = new Set(compared.map((previous) => previous.environment.browserVersion))
+  versions.delete(environment.browserVersion)
+  const sentences = [
+    versions.size === 0
       ? "The approved images come from an environment that draws pages differently, for example with other fonts."
-      : `Chromium changed from ${previousEnvironment.browserVersion} to ${environment.browserVersion}.`
+      : `Chromium changed from ${[...versions].join(" and ")} to ${environment.browserVersion}.`,
+    `${plural(count("same"), "story looks", "stories look")} the same as before.`,
+    `${plural(count("different"), "story looks", "stories look")} different.`
+  ]
 
-  return `${reason} ${plural(same, "story looks", "stories look")} the same as before. ${plural(
-    comparisons.length - same,
-    "story looks",
-    "stories look"
-  )} different.`
+  if (count("unavailable") > 0) {
+    sentences.push(describeUnavailable(count("unavailable")))
+  }
+
+  return sentences.join(" ")
+}
+
+export function describeUnavailable(count: number): string {
+  return `${plural(count, "story", "stories")} couldn't be compared, because the approved ${
+    count === 1 ? "image isn't" : "images aren't"
+  } on this machine.`
 }
 
 export function printRun(run: RunRecord, summary: RunSummary, reportFiles: readonly string[]): void {

@@ -4,7 +4,7 @@ import path from "node:path"
 import { cancel, confirm, intro, isCancel, log, outro, select } from "@clack/prompts"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { readBlob } from "../engine/blobs.ts"
-import { looksLikePrevious } from "../engine/decisions.ts"
+import { findPreviousComparison } from "../engine/decisions.ts"
 import { needsReview, summarizeRun, type ReviewPart } from "../engine/gate.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun, saveDecisions } from "./decide.ts"
@@ -21,7 +21,9 @@ export async function review(): Promise<number> {
   const config = await loadConfig(process.cwd())
   let run = await loadLatestRun(config)
   const steps = listSteps(run)
-  const matching = steps.filter(({ result, part }) => part === "image" && looksLikePrevious(result))
+  const matching = steps.filter(
+    ({ result, part }) => part === "image" && findPreviousComparison(result)?.status === "same"
+  )
   const individual = steps.filter((step) => !matching.includes(step))
 
   intro(steps.length === 0 ? "Nothing to review" : `${plural(steps.length, "decision")} to make`)
@@ -74,7 +76,7 @@ interface ReviewStep {
 
 /** Lists what is left to decide. After a browser upgrade, the stories that changed most come first. */
 function listSteps(run: RunRecord): ReviewStep[] {
-  const results = run.previousEnvironment
+  const results = run.results.some((result) => findPreviousComparison(result))
     ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
     : run.results
 
@@ -95,18 +97,14 @@ function differentShare(result: StoryResult): number {
   return comparison.status === "same" ? 0 : comparison.differentPixels / comparison.totalPixels
 }
 
-function findComparison({ outcome }: StoryResult): ImageComparison | null {
+function findComparison(result: StoryResult): ImageComparison | null {
+  const { outcome } = result
+
   if (outcome.status !== "captured") {
     return null
   }
 
-  const { visual } = outcome
-
-  if (visual.status === "changed") {
-    return visual.comparison
-  }
-
-  return visual.status === "new" ? (visual.previous?.comparison ?? null) : null
+  return outcome.visual.status === "changed" ? outcome.visual.comparison : findPreviousComparison(result)
 }
 
 async function askAbout(

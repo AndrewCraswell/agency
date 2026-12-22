@@ -11,10 +11,9 @@ const run: RunRecord = {
   branch: "main",
   commit: "abc",
   startedAt: "2026-01-01T00:00:00.000Z",
-  durationMs: 1200,
+  captureMs: 1200,
   workers: 2,
   environment: { id: "env", os: "windows", browser: "chromium", browserVersion: "151" },
-  previousEnvironment: null,
   externalHosts: [],
   results: [
     {
@@ -25,6 +24,7 @@ const run: RunRecord = {
       mode: "default",
       durationMs: 300,
       baseline: null,
+      acceptedViolations: {},
       outcome: { status: "failed", reason: "play", message: 'Expected "Save" & got <nothing>' },
       decisions: { image: null, violations: null }
     }

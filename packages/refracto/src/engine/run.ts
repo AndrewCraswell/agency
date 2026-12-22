@@ -14,6 +14,7 @@ import { createComparisonPool } from "./comparisonPool.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 import { serveSite } from "./siteServer.ts"
+import { findStoryBaseline } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 
 const BROWSER: BrowserName = "chromium"
@@ -36,6 +37,11 @@ export interface RunOptions {
   records: RecordStore
   onStart?(plan: { total: number; workers: number }): void
   onResult?(result: StoryResult): void
+  /**
+   * Receives the saved run before the browsers close. Chromium closes with low-priority threads, so when other programs
+   * use the whole processor, that can take longer than the captures.
+   */
+  onFinish?(run: RunRecord): Promise<void>
 }
 
 /** Captures every story, compares it with its baseline, and saves the run. */
@@ -60,7 +66,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const { project, branch, commit } = options
     const scope: BaselineScope = { project, branch, commit, environment }
     const manifest = await records.loadBaselines(scope)
-    const previous = manifest ? null : await records.findPreviousBaselines(scope)
+    const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
+    const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
     const externalHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
@@ -84,8 +91,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             : null,
           blobs: options.blobs,
           comparisons,
-          manifest,
-          previous,
+          findBaseline: (key) => findStoryBaseline(key, manifest, earlier),
           onExternalHost: (host) => externalHosts.add(host),
           onResult: options.onResult
         })
@@ -98,15 +104,15 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       branch,
       commit,
       startedAt: startedAt.toISOString(),
-      durationMs: Date.now() - startedAt.getTime(),
+      captureMs: Date.now() - startedAt.getTime(),
       workers,
       environment,
-      previousEnvironment: previous?.environment ?? null,
       externalHosts: [...externalHosts].toSorted(compareText),
       results: [...captured, ...findRemovedStories(manifest, plan)].toSorted((a, b) => compareText(a.key, b.key))
     }
 
     await records.saveRun(run)
+    await options.onFinish?.(run)
 
     return run
   } finally {
@@ -130,6 +136,7 @@ function findRemovedStories(manifest: BaselineManifest | null, plan: readonly St
         mode,
         durationMs: 0,
         baseline,
+        acceptedViolations: baseline.violations,
         outcome: { status: "removed" },
         decisions: { image: null, violations: null }
       }

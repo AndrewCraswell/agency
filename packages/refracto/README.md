@@ -44,6 +44,9 @@ node packages/refracto/src/cli/main.ts run --cwd apps/blog-writer
 - `accept --violations` and `reject --violations` decide on accessibility violations instead of images.
 - `--cwd <folder>` chooses the project, for every command.
 
+After a browser upgrade, every image needs approval again. `accept --all` then leaves out stories that look different
+from their last approved image, until you review them or accept them by name.
+
 ## Use it in CI
 
 `refracto run` ends with one of these exit codes:

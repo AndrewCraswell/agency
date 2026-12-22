@@ -69,17 +69,14 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
     async findPreviousBaselines({ environment }) {
       const manifests = await readManifests()
 
-      return (
-        manifests
-          .filter(
-            (manifest) =>
-              manifest.environment.id !== environment.id &&
-              manifest.environment.os === environment.os &&
-              manifest.environment.browser === environment.browser
-          )
-          .toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-          .at(-1) ?? null
-      )
+      return manifests
+        .filter(
+          (manifest) =>
+            manifest.environment.id !== environment.id &&
+            manifest.environment.os === environment.os &&
+            manifest.environment.browser === environment.browser
+        )
+        .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     },
     async updateBaselines(scope, changes) {
       if (changes.length === 0) {

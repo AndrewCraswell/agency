@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
@@ -23,10 +23,9 @@ function createRun(id: string): RunRecord {
     branch: "main",
     commit: "abc",
     startedAt: "2026-01-01T00:00:00.000Z",
-    durationMs: 1,
+    captureMs: 1,
     workers: 1,
     environment: scope.environment,
-    previousEnvironment: null,
     externalHosts: [],
     results: []
   }
@@ -77,15 +76,31 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {})).toEqual(["button/default"])
     })
 
-    it("keeps environments apart, and finds the previous one on the same system", async () => {
+    it("keeps environments apart, and lists the others on the same system, newest first", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      onTestFinished(() => void vi.useRealTimers())
       const store = await createStore()
       const linux: BaselineScope = { ...scope, environment: { ...scope.environment, id: "linux-a", os: "linux" } }
-      await store.updateBaselines(scope, [{ key: "button/default", from: null, to: entry }])
-      await store.updateBaselines(linux, [{ key: "button/default", from: null, to: { ...entry, image: "linux" } }])
+      const oldest: BaselineScope = { ...scope, environment: { ...scope.environment, id: "oldest" } }
+
+      // Saved out of order, so that neither the ID nor the file order gives the right answer.
+      for (const [day, saved] of [
+        [2, scope],
+        [3, linux],
+        [1, oldest]
+      ] as const) {
+        vi.setSystemTime(new Date(2026, 0, day))
+        await store.updateBaselines(saved, [
+          { key: "button/default", from: null, to: { ...entry, image: saved.environment.id } }
+        ])
+      }
 
       expect(await store.loadBaselines(upgraded)).toBeNull()
-      expect((await store.findPreviousBaselines(upgraded))?.entries).toEqual({ "button/default": entry })
-      expect(await store.findPreviousBaselines(scope)).toBeNull()
+      expect((await store.findPreviousBaselines(upgraded)).map(({ environment }) => environment.id)).toEqual([
+        scope.environment.id,
+        "oldest"
+      ])
+      expect(await store.findPreviousBaselines(linux)).toEqual([])
     })
   })
 }

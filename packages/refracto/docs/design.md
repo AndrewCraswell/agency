@@ -120,7 +120,7 @@ interface RecordStore {
   saveRun(run: RunRecord): Promise<void>
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
-  findPreviousBaselines(scope: BaselineScope): Promise<BaselineManifest | null> // same system and browser, other environment
+  findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
@@ -166,8 +166,9 @@ A contract enters the code with its first adapter, so `SitePublisher` and `CiPro
 
 | Change | Why |
 |---|---|
-| `RecordStore` gained `findPreviousBaselines`, and `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the newest earlier baselines, and only the store knows what it holds |
+| `RecordStore` gained `findPreviousBaselines`, which returns every other environment's baselines, newest first. `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the earlier baselines, and only the store knows what it holds. It returns all of them because a review can be half finished when the next upgrade arrives |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
+| Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
@@ -213,9 +214,12 @@ usually CI.
 
 ### After a browser upgrade
 
-Asking a person to approve thousands of images invites a bulk approval that hides a real regression. So when a run lands
-in a new environment, Refracto also compares it with the project's previous environment, **as a review aid only**. It
-uses the last environment with the same OS and browser, and never one from a different OS.
+Asking a person to approve thousands of images invites a bulk approval that hides a real regression. So while a story has no
+approved image in the current environment, Refracto also compares it with its newest approved image from another environment,
+**as a review aid only**. That environment must have the same OS and browser.
+
+This is decided story by story. It lasts until the story's image is approved in the current environment, however many runs,
+partial approvals, or further upgrades happen first. A story that no environment has approved is simply new.
 
 1. The run fails with exit code 1 and says why, for example: "Chromium changed from 151 to 152. 940 of 1,000 stories look
    the same as before. 60 look different."
@@ -223,9 +227,10 @@ uses the last environment with the same OS and browser, and never one from a dif
    own decision.
 3. One confirmation then accepts the stories that look the same. Violations that were accepted in the previous environment stay
    accepted, because a new browser version doesn't make them new.
-4. Accepting writes a manifest for the new environment. The next run passes or fails against that manifest alone.
+4. Accepting writes to the new environment's manifest. Runs pass or fail against that manifest alone.
 
-`refracto accept --all` covers only the stories that look the same, so nobody can approve the rest without naming them.
+`refracto accept --all` leaves out the stories that look different, and those whose old image isn't on this machine, so nobody
+can approve them without naming them. It still accepts changed, removed, and simply new stories.
 Upgrading the browser in its own pull request keeps upgrade differences apart from design changes.
 
 ## Where data lives
@@ -441,6 +446,17 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | 2 | Refracto could not finish the run |
 
 New stories count as needing review, so a story can't merge without an approved baseline.
+
+### Closing the browsers
+
+A run saves its results and prints them before it closes the browsers, because closing can take longer than capturing.
+Windows ends a process only once all of its threads have ended, and Chromium runs some of them at a low priority. When other
+programs use the whole processor, those threads wait for a turn.
+
+On a PC at 94% to 100% load, closing two browsers took between 0.1 and 11.4 seconds, with a median of 0.6 over 13 runs.
+Raising the priority of those threads cut that to 0.1 to 4.2 seconds, with a median of 0.2. Node can't do that without
+native code, so Refracto waits, says what it is waiting for after a second, and counts the wait in the total time that it
+prints. It doesn't exit early, because that could leave Chromium's temporary files behind.
 
 ## The later plugin system
 

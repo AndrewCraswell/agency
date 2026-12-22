@@ -1,8 +1,8 @@
-import type { Decision, RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { applyDecisions, looksLikePrevious, type ReviewDecision } from "../engine/decisions.ts"
+import type { Decision, ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { applyDecisions, findPreviousComparison, type ReviewDecision } from "../engine/decisions.ts"
 import { needsReview, type ReviewPart } from "../engine/gate.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
-import { plural, print } from "./output.ts"
+import { describeUnavailable, plural, print } from "./output.ts"
 
 export interface DecideFlags {
   all?: boolean
@@ -20,10 +20,14 @@ export async function decide(decision: Decision, names: readonly string[], flags
   const part: ReviewPart = flags.violations ? "violations" : "image"
   const selected = flags.all ? run.results : findByName(run.results, names)
   const reviewable = selected.filter((result) => needsReview(result, part))
-  const chosen =
-    flags.all && decision === "accepted" && part === "image" && run.previousEnvironment
-      ? reviewable.filter(looksLikePrevious)
-      : reviewable
+  const isBulkAccept = flags.all && decision === "accepted" && part === "image"
+  const countSkipped = (status: ImageComparison["status"]) =>
+    isBulkAccept ? reviewable.filter((result) => findPreviousComparison(result)?.status === status).length : 0
+  const different = countSkipped("different")
+  const unavailable = countSkipped("unavailable")
+  const chosen = isBulkAccept
+    ? reviewable.filter((result) => (findPreviousComparison(result)?.status ?? "same") === "same")
+    : reviewable
 
   await saveDecisions(
     config,
@@ -34,11 +38,16 @@ export async function decide(decision: Decision, names: readonly string[], flags
   const subject = part === "image" ? ["image", "images"] : ["story's violations", "stories' violations"]
   print(`${decision === "accepted" ? "Accepted" : "Rejected"} ${plural(chosen.length, subject[0]!, subject[1])}.`)
 
+  if (different > 0) {
+    print(`${plural(different, "story looks", "stories look")} different in the new environment.`)
+  }
+
+  if (unavailable > 0) {
+    print(describeUnavailable(unavailable))
+  }
+
   if (chosen.length < reviewable.length) {
-    print(
-      `${plural(reviewable.length - chosen.length, "story looks", "stories look")} different in the new environment. ` +
-        "Run `refracto review` to check them, or accept them by name."
-    )
+    print("Run `refracto review` to check the rest, or accept them by name.")
   }
 
   const withViolations = part === "image" ? selected.filter((result) => needsReview(result, "violations")).length : 0

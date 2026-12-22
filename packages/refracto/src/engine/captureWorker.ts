@@ -1,4 +1,3 @@
-import type { BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { CaptureSession } from "../contracts/captureRunner.ts"
 import type {
@@ -14,6 +13,7 @@ import { hashBytes, readBlob, writeBlob } from "./blobs.ts"
 import type { CaptureMode, CaptureModes } from "./capturePlan.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { QueueWorker } from "./queue.ts"
+import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
 
 export interface CaptureWorkerOptions {
@@ -25,8 +25,7 @@ export interface CaptureWorkerOptions {
   accessibility: { axe: AxeSource; cache: ViolationCache | null } | null
   blobs: BlobStore
   comparisons: ComparisonPool
-  manifest: BaselineManifest | null
-  previous: BaselineManifest | null
+  findBaseline(key: string): StoryBaseline
   onExternalHost(host: string): void
   onResult?(result: StoryResult): void
 }
@@ -35,7 +34,7 @@ export interface CaptureWorkerOptions {
 export async function startCaptureWorker(
   options: CaptureWorkerOptions
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
-  const { accessibility: checks, blobs, manifest, modes, previous, session, siteUrl, timeoutMs } = options
+  const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
   const openPage = async () =>
     openStoryPage({ browser: await session.connect(), siteUrl, timeoutMs, onExternalHost: options.onExternalHost })
   let storyPage: StoryPage = await openPage()
@@ -76,7 +75,6 @@ export async function startCaptureWorker(
         status: "checked",
         reused,
         strict: first.accessibility.strict,
-        accepted: context.accepted,
         violations: markNewViolations(violations, context.accepted)
       }
     } catch (error) {
@@ -84,9 +82,11 @@ export async function startCaptureWorker(
     }
   }
 
-  async function captureOutcome(identity: StoryIdentity, baseline: BaselineEntry | null): Promise<StoryOutcome> {
+  async function captureOutcome(
+    identity: StoryIdentity,
+    { baseline, previous, acceptedViolations }: StoryBaseline
+  ): Promise<StoryOutcome> {
     const mode = modes[identity.mode]!
-    const previousEntry = previous?.entries[identity.key] ?? null
     const first = await capture(identity, mode)
 
     if (first.status === "failed") {
@@ -94,11 +94,7 @@ export async function startCaptureWorker(
     }
 
     const imageHash = hashBytes(first.image)
-    const accessibility = await check(first, {
-      mode,
-      imageHash,
-      accepted: (baseline ?? previousEntry)?.violations ?? {}
-    })
+    const accessibility = await check(first, { mode, imageHash, accepted: acceptedViolations })
 
     if (baseline?.image === imageHash) {
       return { status: "captured", accessibility, visual: { status: "unchanged", image: imageHash, unstable: false } }
@@ -109,12 +105,10 @@ export async function startCaptureWorker(
       const visual: VisualResult = {
         status: "new",
         image: imageHash,
-        previous: previousEntry?.image
-          ? {
-              image: previousEntry.image,
-              comparison: await compareWithStored(options, previousEntry.image, imageHash, first.image)
-            }
-          : null
+        previous: previous && {
+          ...previous,
+          comparison: await compareWithStored(options, previous.image, imageHash, first.image)
+        }
       }
 
       return { status: "captured", accessibility, visual }
@@ -146,12 +140,13 @@ export async function startCaptureWorker(
   return {
     async run(identity: StoryIdentity): Promise<StoryResult> {
       const startedAt = performance.now()
-      const baseline = manifest?.entries[identity.key] ?? null
-      const outcome = await captureOutcome(identity, baseline)
+      const known = options.findBaseline(identity.key)
+      const outcome = await captureOutcome(identity, known)
       const result: StoryResult = {
         ...identity,
         durationMs: Math.round(performance.now() - startedAt),
-        baseline,
+        baseline: known.baseline,
+        acceptedViolations: known.acceptedViolations,
         outcome,
         decisions: { image: null, violations: null }
       }

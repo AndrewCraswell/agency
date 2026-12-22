@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest"
-import { createRun } from "../fixtures/results.ts"
+import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, upgradedRun } from "../fixtures/runProject.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
@@ -21,12 +21,38 @@ it("accepts images and violations separately", async () => {
   })
 })
 
-it("won't accept every story after a browser upgrade when some look different", async () => {
-  const project = await createRunProject(upgradedRun())
+it("leaves out only the stories that look different when accepting everything after a browser upgrade", async () => {
+  const run = upgradedRun()
+  const changed = createResult({
+    key: "changed/default",
+    outcome: {
+      status: "captured",
+      visual: {
+        status: "changed",
+        image: "new",
+        baseline: "old",
+        comparison: { status: "unavailable" },
+        unstable: false
+      },
+      accessibility: { status: "off" }
+    }
+  })
+  const project = await createRunProject({
+    ...run,
+    results: [...run.results, newStory("added"), newStory("missing-image", { status: "unavailable" }), changed]
+  })
+  await project.saveBaselines({ "changed/default": changed.baseline! })
   const { output } = await project.refracto("accept", "--all")
 
-  expect(output).toContain("2 stories look different")
-  expect(Object.keys((await project.readBaselines()) ?? {})).toEqual(["same/default"])
+  expect(output).toContain("Accepted 3 images.")
+  expect(output).toContain("2 stories look different in the new environment.")
+  expect(output).toContain("1 story couldn't be compared")
+  expect(await project.readBaselines()).toMatchObject({
+    "added/default": { image: "image-of-added" },
+    "changed/default": { image: "new" },
+    "same/default": { image: "image-of-same" }
+  })
+  expect(Object.keys((await project.readBaselines()) ?? {})).toHaveLength(3)
 })
 
 it.each([

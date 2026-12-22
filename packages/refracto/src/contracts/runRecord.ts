@@ -27,8 +27,15 @@ export type VisualResult =
   | { status: "unchanged"; image: string; unstable: boolean }
   /** `unstable` means two captures in a row disagreed with each other. */
   | { status: "changed"; image: string; baseline: string; comparison: ImageComparison; unstable: boolean }
-  /** `previous` compares with the project's last environment. It guides review and never decides the result. */
-  | { status: "new"; image: string; previous: { image: string; comparison: ImageComparison } | null }
+  /**
+   * `previous` compares with the story's newest approved image from another environment. It guides review and never
+   * decides the result.
+   */
+  | {
+      status: "new"
+      image: string
+      previous: { environment: CaptureEnvironment; image: string; comparison: ImageComparison } | null
+    }
 
 export interface Violation {
   rule: string
@@ -45,8 +52,6 @@ export type AccessibilityResult =
       reused: boolean
       /** The story sets `a11y.test` to "error", so accepted violations fail too. */
       strict: boolean
-      /** The number of failing elements for each rule that was accepted before this run. */
-      accepted: Readonly<Record<string, number>>
       violations: readonly (Violation & { isNew: boolean })[]
     }
   | { status: "off" }
@@ -66,6 +71,8 @@ export interface StoryResult extends StoryIdentity {
   durationMs: number
   /** The baseline this result was compared with. */
   baseline: BaselineEntry | null
+  /** The number of failing elements for each rule that was accepted before this run, here or in another environment. */
+  acceptedViolations: Readonly<Record<string, number>>
   outcome: StoryOutcome
   decisions: { image: Decision | null; violations: Decision | null }
 }
@@ -77,11 +84,10 @@ export interface RunRecord {
   branch: string
   commit: string
   startedAt: string
-  durationMs: number
+  /** From the start until every result was ready. Closing the browsers afterward isn't included. */
+  captureMs: number
   workers: number
   environment: CaptureEnvironment
-  /** The environment that new stories were compared with, when this one has no baselines yet. */
-  previousEnvironment: CaptureEnvironment | null
   /** Hosts outside the Storybook that stories loaded files from. */
   externalHosts: readonly string[]
   results: readonly StoryResult[]

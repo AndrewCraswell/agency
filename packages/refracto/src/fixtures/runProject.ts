@@ -3,7 +3,8 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { localFiles } from "../adapters/localFiles.ts"
 import { runCommand } from "../cli/processes.ts"
-import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { BaselineEntry } from "../contracts/baselines.ts"
+import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "./results.ts"
 import { createTemporaryFolder } from "./temporaryFolder.ts"
 
@@ -19,6 +20,9 @@ export async function createRunProject(run?: RunRecord) {
     runs: path.join(directory, ".refracto", "runs")
   })
 
+  const { project, branch, commit, environment } = createRun([])
+  const scope = { project, branch, commit, environment }
+
   if (run) {
     await records.saveRun(run)
   }
@@ -26,30 +30,34 @@ export async function createRunProject(run?: RunRecord) {
   return {
     directory,
     refracto: (...args: string[]) => runCommand("node", [main, "--cwd", directory, ...args], directory),
-    async readBaselines() {
-      const { project, branch, commit, environment } = createRun([])
-
-      return (await records.loadBaselines({ project, branch, commit, environment }))?.entries
-    }
+    readBaselines: async () => (await records.loadBaselines(scope))?.entries,
+    saveBaselines: (entries: Record<string, BaselineEntry>) =>
+      records.updateBaselines(
+        scope,
+        Object.entries(entries).map(([key, to]) => ({ key, from: null, to }))
+      )
   }
 }
 
-export function newStory(
-  storyId: string,
-  previous: Extract<VisualResult, { status: "new" }>["previous"] = null
-): StoryResult {
+/** A story with no approved image here. A `comparison` means that Chromium 151 has one. */
+export function newStory(storyId: string, comparison?: ImageComparison): StoryResult {
+  const environment = { ...createRun([]).environment, id: "windows-old", browserVersion: "151" }
+
   return createResult({
     key: `${storyId}/default`,
     storyId,
     baseline: null,
     outcome: {
       status: "captured",
-      visual: { status: "new", image: `image-of-${storyId}`, previous },
+      visual: {
+        status: "new",
+        image: `image-of-${storyId}`,
+        previous: comparison ? { environment, image: "old", comparison } : null
+      },
       accessibility: {
         status: "checked",
         reused: false,
         strict: false,
-        accepted: {},
         violations: [{ ...contrast, isNew: true }]
       }
     }
@@ -58,18 +66,13 @@ export function newStory(
 
 /** A run after a browser upgrade, where one story looks the same as before and two look different. */
 export function upgradedRun(): RunRecord {
-  const run = createRun([
+  return createRun([
     newStory("different", differentBy(9)),
-    newStory("same", { image: "old", comparison: { status: "same" } }),
+    newStory("same", { status: "same" }),
     newStory("very-different", differentBy(90))
   ])
-
-  return { ...run, previousEnvironment: { ...run.environment, id: "windows-old", browserVersion: "151" } }
 }
 
-function differentBy(differentPixels: number): Extract<VisualResult, { status: "new" }>["previous"] {
-  return {
-    image: "old",
-    comparison: { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, diffImage: "diff" }
-  }
+function differentBy(differentPixels: number): ImageComparison {
+  return { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, diffImage: "diff" }
 }

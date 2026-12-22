@@ -22,10 +22,11 @@ export function createResult(overrides: Partial<StoryResult> = {}): StoryResult 
     mode: "default",
     durationMs: 250,
     baseline: { image: "old", violations: {} },
+    acceptedViolations: {},
     outcome: {
       status: "captured",
       visual: { status: "unchanged", image: "old", unstable: false },
-      accessibility: { status: "checked", reused: false, strict: false, accepted: {}, violations: [] }
+      accessibility: { status: "checked", reused: false, strict: false, violations: [] }
     },
     decisions: { image: null, violations: null },
     ...overrides
@@ -40,10 +41,9 @@ export function createRun(results: readonly StoryResult[]): RunRecord {
     branch: "main",
     commit: "abc",
     startedAt: "2026-01-01T00:00:00.000Z",
-    durationMs: 1000,
+    captureMs: 1000,
     workers: 1,
     environment: { id: "windows-a", os: "windows", browser: "chromium", browserVersion: "152" },
-    previousEnvironment: null,
     externalHosts: [],
     results
   }

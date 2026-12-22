@@ -2,11 +2,12 @@ import path from "node:path"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
+import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import type { CaptureModes } from "../engine/capturePlan.ts"
 import { applyDecisions } from "../engine/decisions.ts"
 import { needsReview } from "../engine/gate.ts"
-import { runStorybook } from "../engine/run.ts"
+import { runStorybook, type RunOptions } from "../engine/run.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
 import { createTemporaryFolder } from "./temporaryFolder.ts"
 
@@ -18,22 +19,25 @@ export async function createProject() {
   const records = localFiles({ baselines: path.join(directory, "baselines"), runs: path.join(directory, "runs") })
 
   return {
-    baselinesDir: path.join(directory, "baselines"),
     imagesDir: path.join(directory, "images"),
-    async run(stories: Record<string, string>, options: { modes?: CaptureModes; timeoutMs?: number } = {}) {
+    async run(
+      stories: Record<string, string>,
+      { onClose, ...options }: Partial<Pick<RunOptions, "modes" | "timeoutMs" | "onFinish">> & { onClose?(): void } = {}
+    ) {
       return runStorybook({
         project: "fake",
         branch: "main",
         commit: "abc",
         buildDir: await createFakeStorybook(stories),
-        modes: options.modes ?? desktop,
+        modes: desktop,
         workers: 2,
-        timeoutMs: options.timeoutMs ?? 10_000,
+        timeoutMs: 10_000,
         accessibility: true,
         accessibilityCacheDir: path.join(directory, "cache"),
-        runner: localRunner(),
+        runner: watchClosing(localRunner(), onClose),
         blobs: localFolder(path.join(directory, "images")),
-        records
+        records,
+        ...options
       })
     },
     async acceptEverything(run: RunRecord) {
@@ -47,6 +51,25 @@ export async function createProject() {
       )
       const { project, branch, commit, environment } = run
       await records.updateBaselines({ project, branch, commit, environment }, changes)
+    }
+  }
+}
+
+/** Calls `onClose` when a run starts to close its browsers. */
+function watchClosing(runner: CaptureRunner, onClose?: () => void): CaptureRunner {
+  return {
+    ...runner,
+    async open(options) {
+      const session = await runner.open(options)
+
+      return {
+        ...session,
+        close() {
+          onClose?.()
+
+          return session.close()
+        }
+      }
     }
   }
 }

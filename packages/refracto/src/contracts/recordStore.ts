@@ -8,8 +8,8 @@ export interface RecordStore {
   /** Without an ID, returns the latest run. */
   loadRun(id?: string): Promise<RunRecord | null>
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
-  /** Finds the project's newest baselines from another environment with the same operating system and browser. */
-  findPreviousBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
+  /** Finds the project's baselines from other environments with the same operating system and browser, newest first. */
+  findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>
   /** Applies every change or none. Rejects if an entry no longer matches the change's `from`. */
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }

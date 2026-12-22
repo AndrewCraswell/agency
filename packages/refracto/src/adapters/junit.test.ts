@@ -36,7 +36,6 @@ it("reports a visual change and a new violation as separate failures", async () 
           status: "checked",
           reused: false,
           strict: false,
-          accepted: {},
           violations: [{ ...contrast, isNew: true }]
         }
       }
@@ -59,7 +58,6 @@ it("passes a story whose violations were all accepted, and still lists them", as
           status: "checked",
           reused: true,
           strict: false,
-          accepted: { "color-contrast": 2 },
           violations: [{ ...contrast, isNew: false }]
         }
       }

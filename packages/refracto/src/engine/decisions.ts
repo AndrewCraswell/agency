@@ -1,5 +1,5 @@
 import type { BaselineChange, BaselineEntry } from "../contracts/baselines.ts"
-import type { Decision, RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { Decision, ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { countViolations } from "./accessibility.ts"
 import { needsReview, type ReviewPart } from "./gate.ts"
 
@@ -40,17 +40,15 @@ export function applyDecisions(
   return { run: { ...run, results }, changes }
 }
 
-/** Whether a new story looks the way it did in the project's previous environment. */
-export function looksLikePrevious({ outcome }: StoryResult): boolean {
-  return (
-    outcome.status === "captured" &&
-    outcome.visual.status === "new" &&
-    outcome.visual.previous?.comparison.status === "same"
-  )
+/** How a new story compares with its approved image from another environment, or null if it never had one. */
+export function findPreviousComparison({ outcome }: StoryResult): ImageComparison | null {
+  return outcome.status === "captured" && outcome.visual.status === "new"
+    ? (outcome.visual.previous?.comparison ?? null)
+    : null
 }
 
 /** Works out the baseline that follows from a result's decisions so far. */
-function approvedEntry({ baseline, decisions, outcome }: StoryResult): BaselineEntry | null {
+function approvedEntry({ acceptedViolations, baseline, decisions, outcome }: StoryResult): BaselineEntry | null {
   if (outcome.status === "failed") {
     return baseline
   }
@@ -71,7 +69,5 @@ function approvedEntry({ baseline, decisions, outcome }: StoryResult): BaselineE
   }
 
   // Violations accepted before a browser upgrade stay accepted once the story's new image is.
-  const carriedOver = accessibility.status === "checked" ? accessibility.accepted : {}
-
-  return { image, violations: baseline?.violations ?? carriedOver }
+  return { image, violations: acceptedViolations }
 }
