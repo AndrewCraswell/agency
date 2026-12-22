@@ -10,7 +10,9 @@ Linux. It has only been tested on Windows. The [design](docs/design.md) covers h
 
 ## Get started
 
-Run these commands from the folder that has the `.storybook` folder:
+Refracto isn't on npm yet, so it only works inside this repository. Add `"@repo/refracto": "workspace:*"` to the
+project's `devDependencies` and run `pnpm install`. Then run these commands from the folder that has the `.storybook`
+folder:
 
 ```sh
 pnpm exec playwright install chromium
@@ -21,7 +23,7 @@ pnpm exec refracto review
 The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
 keeps everything else in `.refracto` out of git.
 
-Inside this repository, before the package is installed anywhere, run it from source:
+To try it on a project without adding the dependency, run it from the root of the repository:
 
 ```sh
 node packages/refracto/src/cli/main.ts run --cwd apps/blog-writer
@@ -60,7 +62,8 @@ developer's PC and a CI machine usually have separate baselines, so choose one o
 
 ## Configure it
 
-Refracto needs no config file. To change something, add `refracto.config.ts` beside `package.json`:
+Refracto needs no config file. To change something, add the dependency, then add `refracto.config.ts` beside
+`package.json`:
 
 ```ts
 import { defineConfig } from "@repo/refracto"

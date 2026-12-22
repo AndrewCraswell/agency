@@ -423,7 +423,7 @@ share a result only when their fingerprints match, so dark mode and mobile are s
 for one mode or completely.
 
 The [Windows benchmark](benchmark.md) measures three cases: no checks, every story checked, and every result reused. Reused
-results matched fresh ones, and reusing them brought capture speed back to within a few percent of running no checks.
+results matched fresh ones. With 16 and 24 workers, reusing them brought capture speed to within 10% of running no checks.
 
 ## Commands and exit codes
 
