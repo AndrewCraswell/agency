@@ -25,7 +25,7 @@ const optionalString = z.preprocess(
 )
 
 const voteCastSchema = z.preprocess(
-  (value) => (isDataObject(value) ? Reflect.get(value, "#text") : value),
+  (value) => (isDataObject(value) ? ("#text" in value ? value["#text"] : undefined) : value),
   z.string().trim().min(1)
 )
 

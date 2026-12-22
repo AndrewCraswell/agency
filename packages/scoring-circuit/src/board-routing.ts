@@ -13,13 +13,13 @@ export function isRoutingError(element: CircuitElement): boolean {
 }
 
 function stringProperty(element: CircuitElement, property: string): string | undefined {
-  const value = Reflect.get(element, property)
+  const value = element[property]
 
   return isString(value) ? value : undefined
 }
 
 function stringArrayProperty(element: CircuitElement, property: string): readonly string[] {
-  const value = Reflect.get(element, property)
+  const value = element[property]
 
   return Array.isArray(value) && value.every((entry) => isString(entry)) ? value : []
 }

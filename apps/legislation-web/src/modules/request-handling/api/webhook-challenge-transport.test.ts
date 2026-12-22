@@ -76,7 +76,7 @@ function challengeFromBody(body: string): string {
     throw new Error("Expected a verification challenge object")
   }
 
-  const challenge = Reflect.get(parsed, "challenge")
+  const challenge = "challenge" in parsed ? parsed.challenge : undefined
 
   if (!isString(challenge)) {
     throw new Error("Expected a string verification challenge")

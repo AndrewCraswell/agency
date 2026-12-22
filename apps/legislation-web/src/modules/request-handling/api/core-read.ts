@@ -222,23 +222,34 @@ function isBillSummaryRead(value: unknown): value is BillSummaryRead {
     return false
   }
 
-  const read = (name: string) => Reflect.get(value, name)
-
   return (
-    isStringArray(read("classification")) &&
-    isDateValue(read("createdAt")) &&
-    isString(read("id")) &&
-    isString(read("identifier")) &&
-    isNullableDateValue(read("introducedAt")) &&
-    isString(read("jurisdictionId")) &&
-    isNullableDateValue(read("latestActionAt")) &&
-    isString(read("sessionId")) &&
-    (isString(read("status")) || read("status") === null) &&
-    isString(read("sourceUrl")) &&
-    isStringArray(read("subjects")) &&
-    isString(read("title")) &&
-    isDateValue(read("updatedAt")) &&
-    (read("upstreamIds") === undefined || isStringRecord(read("upstreamIds")))
+    "classification" in value &&
+    "createdAt" in value &&
+    "id" in value &&
+    "identifier" in value &&
+    "introducedAt" in value &&
+    "jurisdictionId" in value &&
+    "latestActionAt" in value &&
+    "sessionId" in value &&
+    "status" in value &&
+    "sourceUrl" in value &&
+    "subjects" in value &&
+    "title" in value &&
+    "updatedAt" in value &&
+    isStringArray(value.classification) &&
+    isDateValue(value.createdAt) &&
+    isString(value.id) &&
+    isString(value.identifier) &&
+    isNullableDateValue(value.introducedAt) &&
+    isString(value.jurisdictionId) &&
+    isNullableDateValue(value.latestActionAt) &&
+    isString(value.sessionId) &&
+    (isString(value.status) || value.status === null) &&
+    isString(value.sourceUrl) &&
+    isStringArray(value.subjects) &&
+    isString(value.title) &&
+    isDateValue(value.updatedAt) &&
+    (!("upstreamIds" in value) || value.upstreamIds === undefined || isStringRecord(value.upstreamIds))
   )
 }
 
@@ -274,25 +285,39 @@ function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRe
     return false
   }
 
-  const read = (name: string) => Reflect.get(value, name)
-
   return (
-    isNonemptyUniqueStringArray(read("amendmentIds")) &&
-    isNonemptyUniqueStringArray(read("billIds")) &&
-    isString(read("classification")) &&
-    (isString(read("contentType")) || read("contentType") === null) &&
-    isNullableDateValue(read("documentDate")) &&
-    isDateValue(read("createdAt")) &&
-    isString(read("id")) &&
-    isString(read("jurisdictionId")) &&
-    isNonemptyUniqueStringArray(read("meetingIds")) &&
-    isNonemptyUniqueStringArray(read("organizationIds")) &&
-    isString(read("processingStatus")) &&
-    isString(read("sourceUrl")) &&
-    isString(read("title")) &&
-    isDateValue(read("updatedAt")) &&
-    (read("sourceUpdatedAt") === undefined || isNullableDateValue(read("sourceUpdatedAt"))) &&
-    (read("upstreamIds") === undefined || isStringRecord(read("upstreamIds")))
+    "amendmentIds" in value &&
+    "billIds" in value &&
+    "classification" in value &&
+    "contentType" in value &&
+    "documentDate" in value &&
+    "createdAt" in value &&
+    "id" in value &&
+    "jurisdictionId" in value &&
+    "meetingIds" in value &&
+    "organizationIds" in value &&
+    "processingStatus" in value &&
+    "sourceUrl" in value &&
+    "title" in value &&
+    "updatedAt" in value &&
+    isNonemptyUniqueStringArray(value.amendmentIds) &&
+    isNonemptyUniqueStringArray(value.billIds) &&
+    isString(value.classification) &&
+    (isString(value.contentType) || value.contentType === null) &&
+    isNullableDateValue(value.documentDate) &&
+    isDateValue(value.createdAt) &&
+    isString(value.id) &&
+    isString(value.jurisdictionId) &&
+    isNonemptyUniqueStringArray(value.meetingIds) &&
+    isNonemptyUniqueStringArray(value.organizationIds) &&
+    isString(value.processingStatus) &&
+    isString(value.sourceUrl) &&
+    isString(value.title) &&
+    isDateValue(value.updatedAt) &&
+    (!("sourceUpdatedAt" in value) ||
+      value.sourceUpdatedAt === undefined ||
+      isNullableDateValue(value.sourceUpdatedAt)) &&
+    (!("upstreamIds" in value) || value.upstreamIds === undefined || isStringRecord(value.upstreamIds))
   )
 }
 
@@ -301,15 +326,19 @@ function isSupportingMaterialDetailRead(value: unknown): value is SupportingMate
     return false
   }
 
-  const read = (name: string) => Reflect.get(value, name)
-
   return (
-    isBoolean(read("linksTruncated")) &&
-    read("byteSize") === null &&
-    read("pageCount") === null &&
-    read("storedUrl") === null &&
-    isNonnegativeSafeInteger(read("sectionCount")) &&
-    isNonnegativeSafeInteger(read("textCharacterCount"))
+    "linksTruncated" in value &&
+    "byteSize" in value &&
+    "pageCount" in value &&
+    "storedUrl" in value &&
+    "sectionCount" in value &&
+    "textCharacterCount" in value &&
+    isBoolean(value.linksTruncated) &&
+    value.byteSize === null &&
+    value.pageCount === null &&
+    value.storedUrl === null &&
+    isNonnegativeSafeInteger(value.sectionCount) &&
+    isNonnegativeSafeInteger(value.textCharacterCount)
   )
 }
 

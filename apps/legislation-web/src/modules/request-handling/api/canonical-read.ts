@@ -150,7 +150,7 @@ export function projectDocumentSectionRead(value: Readonly<DocumentSectionRead>,
     {
       ...value.section,
       billId: value.document.billId,
-      documentId: requiredString(value.document, "id", "document ID"),
+      documentId: requiredString(value.document.id, "document ID"),
       endOffset: value.section.sourceEndOffset,
       pageEnd: value.section.pageEnd ?? null,
       pageStart: value.section.pageStart ?? null,
@@ -168,7 +168,7 @@ export function projectSupportingMaterialSectionRead(
   return projectSupportingMaterialSection(
     {
       ...value.section,
-      materialId: requiredString(value.material, "id", "supporting material ID"),
+      materialId: requiredString(value.material.id, "supporting material ID"),
       pageEnd: value.section.pageEnd ?? null,
       pageStart: value.section.pageStart ?? null,
       sourceUrl: value.material.sourceUrl
@@ -185,16 +185,16 @@ export function projectSupportingMaterialSummaryRead(
     {
       amendmentIds: value.amendmentIds,
       billIds: value.billIds,
-      classification: requiredString(value, "classification", "supporting material classification"),
+      classification: requiredString(value.classification, "supporting material classification"),
       documentDate: value.documentDate,
-      id: requiredString(value, "id", "supporting material ID"),
-      jurisdictionId: requiredString(value, "jurisdictionId", "supporting material jurisdiction ID"),
+      id: requiredString(value.id, "supporting material ID"),
+      jurisdictionId: requiredString(value.jurisdictionId, "supporting material jurisdiction ID"),
       meetingIds: value.meetingIds,
       mimeType: value.contentType,
       organizationIds: value.organizationIds,
       processingStatus: supportingMaterialProcessingStatus(value.processingStatus),
-      sourceUrl: requiredString(value, "sourceUrl", "supporting material source URL"),
-      title: requiredString(value, "title", "supporting material title")
+      sourceUrl: requiredString(value.sourceUrl, "supporting material source URL"),
+      title: requiredString(value.title, "supporting material title")
     },
     projectionContext(value, apiBaseUrl)
   )
@@ -210,20 +210,20 @@ export function projectSupportingMaterialDetailRead(
       billIds: value.billIds,
       byteSize: value.byteSize,
       linksTruncated: value.linksTruncated,
-      classification: requiredString(value, "classification", "supporting material classification"),
+      classification: requiredString(value.classification, "supporting material classification"),
       documentDate: value.documentDate,
-      id: requiredString(value, "id", "supporting material ID"),
-      jurisdictionId: requiredString(value, "jurisdictionId", "supporting material jurisdiction ID"),
+      id: requiredString(value.id, "supporting material ID"),
+      jurisdictionId: requiredString(value.jurisdictionId, "supporting material jurisdiction ID"),
       meetingIds: value.meetingIds,
       mimeType: value.contentType,
       organizationIds: value.organizationIds,
       pageCount: value.pageCount,
       processingStatus: supportingMaterialProcessingStatus(value.processingStatus),
       sectionCount: value.sectionCount,
-      sourceUrl: requiredString(value, "sourceUrl", "supporting material source URL"),
+      sourceUrl: requiredString(value.sourceUrl, "supporting material source URL"),
       storedUrl: value.storedUrl,
       textCharacterCount: value.textCharacterCount,
-      title: requiredString(value, "title", "supporting material title")
+      title: requiredString(value.title, "supporting material title")
     },
     projectionContext(value, apiBaseUrl)
   )
@@ -295,7 +295,7 @@ export function toProjectionLegislationError(cause: unknown): Error {
  * retrieval time from a request or storage location.
  */
 export function sourceProjectionContext(source: SourceDocument, apiBaseUrl: string): ProjectionContext {
-  const sourceUrl = requiredString(source, "sourceUrl", "source URL")
+  const sourceUrl = requiredString(source.sourceUrl, "source URL")
 
   const provenance: ProjectionSourceInput = {
     isOfficial: isOfficialSource(sourceUrl),
@@ -751,9 +751,7 @@ function sourceHost(sourceUrl: string): string {
   }
 }
 
-function requiredString(value: object, key: string, label: string): string {
-  const candidate = Reflect.get(value, key)
-
+function requiredString(candidate: string | undefined | null, label: string): string {
   if (!isString(candidate) || candidate.trim().length === 0) {
     throw new CanonicalProjectionError(`${label} is required`)
   }

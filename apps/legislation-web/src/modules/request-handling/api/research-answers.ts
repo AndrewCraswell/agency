@@ -906,11 +906,11 @@ function isResearchSourceReference(value: unknown): boolean {
     return false
   }
 
-  const provider = Reflect.get(value, "provider")
-  const sourceUrl = Reflect.get(value, "sourceUrl")
-  const sourceUpdatedAt = Reflect.get(value, "sourceUpdatedAt")
-  const retrievedAt = Reflect.get(value, "retrievedAt")
-  const isOfficial = Reflect.get(value, "isOfficial")
+  const provider = "provider" in value ? value.provider : undefined
+  const sourceUrl = "sourceUrl" in value ? value.sourceUrl : undefined
+  const sourceUpdatedAt = "sourceUpdatedAt" in value ? value.sourceUpdatedAt : undefined
+  const retrievedAt = "retrievedAt" in value ? value.retrievedAt : undefined
+  const isOfficial = "isOfficial" in value ? value.isOfficial : undefined
 
   return (
     isString(provider) &&

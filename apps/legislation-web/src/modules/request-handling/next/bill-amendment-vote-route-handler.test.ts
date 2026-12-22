@@ -1,12 +1,12 @@
-import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
+import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
 type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promise<Response>
 
-type ObserveDatabaseQuery = (_input: unknown, operation: () => Promise<unknown>) => Promise<unknown>
+type ObserveDatabaseQuery = import("../../../services/sentry/databaseQueryTelemetry").DatabaseQueryObserver
 
 type TimelineRead = () => Promise<{ items: never[]; truncated: false }>
 
@@ -20,10 +20,11 @@ const mocks = vi.hoisted(() => {
     billDetailRepository: vi.fn<(...arguments_: readonly unknown[]) => string>(() => "bill-detail-repository"),
     billRelatedHandler: vi.fn<HandlerFactory>(handler),
     billTextHandler: vi.fn<HandlerFactory>(handler),
-    billTimelineHandler: vi.fn<HandlerFactory>(handler),
+    billTimelineHandler:
+      vi.fn<typeof import("../api/bill-timeline-read-routes").createBillTimelineReadApiHandler>(handler),
     changeFeedHandler: vi.fn<HandlerFactory>(handler),
     coreHandler: vi.fn<HandlerFactory>(handler),
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async (request, response) => {
           for (const routeHandler of handlers) {
@@ -39,9 +40,7 @@ const mocks = vi.hoisted(() => {
     ),
     documentHandler: vi.fn<HandlerFactory>(handler),
     execute: vi.fn<NextHttpApiExecutor>(),
-    observeDatabaseQuery: vi.fn<ObserveDatabaseQuery>(
-      async (_input: unknown, operation: () => Promise<unknown>) => await operation()
-    ),
+    observeDatabaseQuery: vi.fn<ObserveDatabaseQuery>(async (_input, operation) => await operation()),
     timelineRead: vi.fn<TimelineRead>(async () => ({ items: [], truncated: false })),
     voteHandler: vi.fn<HandlerFactory>(handler),
     voteRepository: vi.fn<(...arguments_: readonly unknown[]) => string>(() => "vote-repository")
@@ -85,12 +84,12 @@ vi.mock("../api/vote-read-repository.js", () => ({ createVoteReadRepository: moc
 vi.mock("../api/vote-read-routes.js", () => ({ createVoteReadApiHandler: mocks.voteHandler }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => ({
+  getNextLegislationApplication: () => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
     database: {},
     observeDatabaseQuery: mocks.observeDatabaseQuery,
     queryService: {}
-  }))
+  })
 }))
 
 import {
@@ -104,16 +103,7 @@ afterEach(() => {
 
 describe("bill, amendment, and vote route handler", () => {
   it("composes only the nine handler families needed by the eighteen routes", async () => {
-    mocks.execute.mockImplementation(async (request, handler) => {
-      const url = new URL(request.url)
-
-      const handled = await Reflect.apply(handler, undefined, [
-        { method: request.method, url: `${url.pathname}${url.search}` },
-        {}
-      ])
-
-      return new Response(JSON.stringify({ handled }))
-    })
+    mocks.execute.mockImplementation(executeRoute)
 
     await handleBillAmendmentVoteRequest(new Request("https://api.example.test/api/bills"))
 
@@ -131,22 +121,23 @@ describe("bill, amendment, and vote route handler", () => {
     expect(mocks.billRelatedHandler).toHaveBeenCalledWith(expect.any(Object), options)
     expect(mocks.billTimelineHandler).toHaveBeenCalledWith(expect.any(Object), options)
     const timelineApi = mocks.billTimelineHandler.mock.calls[0]?.[0]
-    const timelineRead = Reflect.get(timelineApi ?? {}, "listBillTimeline")
-    expect(timelineRead).toBeTypeOf("function")
-    await Reflect.apply(timelineRead, timelineApi, [{ billId: "bill:us:119:hr:1", limit: 5 }])
+    if (!timelineApi) {
+      throw new Error("Expected the timeline service")
+    }
+    await timelineApi.listBillTimeline({ billId: "bill:us:119:hr:1", limit: 5 })
     expect(mocks.observeDatabaseQuery).toHaveBeenCalledWith(
       { name: "bill.timeline", pool: "canonical", revision: 1 },
       expect.any(Function)
     )
     expect(mocks.timelineRead).toHaveBeenCalledWith({}, { billId: "bill:us:119:hr:1", limit: 5 })
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected the handler to create a composite handler")
     }
 
-    const handlers = Reflect.get(composition, "handlers")
+    const handlers = composition.value.handlers
 
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
@@ -234,9 +225,7 @@ describe("bill, amendment, and vote route handler", () => {
 })
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
-  const results = await Promise.all(
-    handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
-  )
+  const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
 
   return results.filter(Boolean).length
 }

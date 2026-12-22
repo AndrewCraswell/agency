@@ -10,6 +10,7 @@ import {
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import { isNumber } from "es-toolkit"
 import { isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "../../../request-handling/api/canonical-projection"
 
@@ -520,13 +521,19 @@ function isCursor(value: unknown): value is MeetingCursor {
   return (
     isDataObject(value) &&
     !Array.isArray(value) &&
-    Reflect.get(value, "version") === 1 &&
-    isString(Reflect.get(value, "id")) &&
-    isString(Reflect.get(value, "sortValue")) &&
-    Number.isSafeInteger(Reflect.get(value, "sourceSequence")) &&
-    (Reflect.get(value, "sourceSequence") as number) >= 0 &&
-    !Number.isNaN(new Date(Reflect.get(value, "sortValue") as string).valueOf()) &&
-    (Reflect.get(value, "scope") === null || isDataObject(Reflect.get(value, "scope")))
+    "version" in value &&
+    "id" in value &&
+    "sortValue" in value &&
+    "sourceSequence" in value &&
+    "scope" in value &&
+    isNumber(value.sourceSequence) &&
+    value.version === 1 &&
+    isString(value.id) &&
+    isString(value.sortValue) &&
+    Number.isSafeInteger(value.sourceSequence) &&
+    value.sourceSequence >= 0 &&
+    !Number.isNaN(new Date(value.sortValue).valueOf()) &&
+    (value.scope === null || isDataObject(value.scope))
   )
 }
 

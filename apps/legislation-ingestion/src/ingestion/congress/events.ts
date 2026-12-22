@@ -119,12 +119,12 @@ function uniqueCommittees(values: z.infer<typeof committeeSchema>[]): z.infer<ty
   return [...unique.values()]
 }
 
-function hasExplicitCommitteeList(input: unknown, field = "meeting"): boolean {
+function hasExplicitCommitteeList(input: unknown): input is { meeting: { committees: unknown[] } } {
   if (!isDataObject(input) || Array.isArray(input)) {
     return false
   }
 
-  const event = Reflect.get(input, field)
+  const event = "meeting" in input ? input.meeting : undefined
 
   return isDataObject(event) && !Array.isArray(event) && "committees" in event && Array.isArray(event.committees)
 }
@@ -191,12 +191,12 @@ function sourceRemoteStatus(location: JsonFields | undefined): boolean | undefin
     return undefined
   }
 
-  const address = Reflect.get(location, "address")
+  const address = location.address
 
   const hasPhysicalLocation =
     (isString(address) && address.trim().length > 0 && !isVirtualLocationText(address)) ||
     ["building", "room"].some((field) => {
-      const value = Reflect.get(location, field)
+      const value = location[field]
 
       return isString(value) && value.trim().length > 0 && !/^-+$/.test(value.trim()) && !isVirtualLocationText(value)
     })

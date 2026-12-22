@@ -192,7 +192,7 @@ it("rejects noncanonical hardware-selection graphs", () => {
       Reflect.set(value, "requiredEvidenceBeforeRelease", {})
     },
     (value: object) => {
-      const array = Reflect.get(value, "requiredEvidenceBeforeRelease")
+      const array = "requiredEvidenceBeforeRelease" in value ? value.requiredEvidenceBeforeRelease : undefined
       Object.setPrototypeOf(array, {})
     }
   ]) {
