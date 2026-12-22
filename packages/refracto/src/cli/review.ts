@@ -121,6 +121,7 @@ async function askAbout(
 
   while (true) {
     const answer = await select<Answer>({
+      showInstructions: false,
       message: part === "image" ? "Accept this image?" : "Accept these violations?",
       options: [
         { value: "accepted", label: "Accept" },

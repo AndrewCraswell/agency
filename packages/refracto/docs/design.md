@@ -1,6 +1,7 @@
 # Refracto design
 
-Status: proposal, waiting for agreement. "Refracto" is a working name.
+Status: the local path is agreed and built. The cloud adapters and publishing are still proposals. "Refracto" is a working
+name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
 accept or reject the differences, and tells CI whether the change can merge. It can also publish the Storybook to a link the
@@ -85,7 +86,7 @@ interface CaptureRunner {
 }
 interface CaptureSession {
   os: "windows" | "linux" | "macos"
-  connect(): Promise<Browser> // one Playwright browser per worker
+  connect(): Promise<Browser> // a Playwright browser for one worker, which other workers may share
   close(): Promise<void>
 }
 
@@ -119,10 +120,13 @@ interface RecordStore {
   saveRun(run: RunRecord): Promise<void>
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
+  findPreviousBaselines(scope: BaselineScope): Promise<BaselineManifest | null> // same system and browser, other environment
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
-type BaselineScope = { project: string; environment: string; branch: string; commit: string }
-type BaselineEntry = { image: string; violations: Record<string, number> } // image hash, and failing elements per rule
+type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
+type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
+type BaselineEntry = { image: string | null; violations: Record<string, number> } // image hash, and failing elements per rule
+type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
 
 /** Reads branch and commit details from a CI service, and links back to it. */
@@ -136,7 +140,7 @@ interface CiProvider {
 /** Writes a finished run in some format. */
 interface Reporter {
   name: string
-  write(run: RunRecord, outputDir: string): Promise<string> // returns the file it wrote
+  write(run: RunRecord, summary: RunSummary, outputDir: string): Promise<string> // returns the file it wrote
 }
 ```
 
@@ -155,6 +159,18 @@ Five boundaries matter most:
   every builder.
 
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
+
+A contract enters the code with its first adapter, so `SitePublisher` and `CiProvider` exist only in this document for now.
+
+### What changed while building the local path
+
+| Change | Why |
+|---|---|
+| `RecordStore` gained `findPreviousBaselines`, and `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the newest earlier baselines, and only the store knows what it holds |
+| `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
+| `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
+| `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
+| `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
 ### Checks on the foundation
 
@@ -205,7 +221,8 @@ uses the last environment with the same OS and browser, and never one from a dif
    the same as before. 60 look different."
 2. `refracto review` shows the stories that look different first, one at a time, largest difference first. Each needs its
    own decision.
-3. One confirmation then accepts the stories that look the same.
+3. One confirmation then accepts the stories that look the same. Violations that were accepted in the previous environment stay
+   accepted, because a new browser version doesn't make them new.
 4. Accepting writes a manifest for the new environment. The next run passes or fails against that manifest alone.
 
 `refracto accept --all` covers only the stories that look the same, so nobody can approve the rest without naming them.
@@ -215,7 +232,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 
 | Data | Location | In git? |
 |---|---|---|
-| Images, named by the SHA-256 of the PNG file | Blob store: a local folder or R2 | No, unless a team commits its local folder |
+| Images, named by the SHA-256 of the PNG file | Blob store: `.refracto/images/` or R2 | No, unless a team commits its local folder |
 | Baseline manifest: one sorted line per story and mode, with its image hash and accepted violations | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/` | No |
 
@@ -228,15 +245,25 @@ Every capture uses one fixed rendering profile. Changing the profile changes the
 environment.
 
 - **Drawing:** software rendering, grayscale text smoothing, sRGB color, fixed device scale, hidden scrollbars and caret.
-- **Time and randomness:** a fixed `Date` and a seeded `Math.random`. Timers stay real, because play functions and axe need
-  them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each axe run about 500 ms slower.
+- **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026, and `Math.random` is seeded.
+  `Date.now()` starts at that moment and counts up, because popular debounce helpers use it to measure time and would never
+  fire if it stood still. Timers stay real, because play functions and axe need them. Refracto doesn't use Playwright's fake
+  clock: it replaces timers, and made each axe run about 500 ms slower.
+- **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on, and CSS animations are finished before the screenshot.
-- **Readiness:** wait for Storybook's `storyFinished` event, then for fonts and images to load.
+- **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running.
+  Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
+  name inside the page, so Storybook jumps animations to their end instead. That cut each capture by about a third.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable.
 
-When a capture differs from its baseline, Refracto captures it a second time. If the two captures disagree with each
-other, the story is reported as unstable, not just changed.
+When a capture differs from its baseline, Refracto captures it a second time. If the second one matches the baseline, the
+story passes and is listed as unstable. If the two captures disagree with each other, the story is reported as changed and
+unstable.
+
+Any pixel difference counts, however small. In the same environment an unchanged story draws exactly the same pixels, so a
+tolerance would only hide real changes. Comparing two large images takes 0.1 to 0.5 seconds, so it runs on separate threads
+and doesn't hold up captures.
 
 ## Publishing the Storybook
 
@@ -384,7 +411,8 @@ rule goes unnoticed.
 Two changes cut that without losing coverage:
 
 - **Reuse results for unchanged stories.** Refracto fingerprints what axe reads: the page's elements, form values, styles,
-  viewport, screenshot, rule settings, and axe version. If the fingerprint matches an earlier check, it reuses that result.
+  viewport, screenshot, rule settings, and axe version. It leaves out scripts and links to files, whose names change with every
+  edit to the code. If the fingerprint matches an earlier check, it reuses that result.
   Making the fingerprint took a median of 34 ms, against about 320 ms to load and run axe, and it was identical across
   separate browser contexts. A story runs axe as usual if it contains an iframe or a stylesheet the page can't read.
 - **Skip an unused step.** Axe downloads every stylesheet again for one experimental rule that is off by default. Skipping that
@@ -394,17 +422,17 @@ Results are kept in `.refracto/cache/`, outside git. The cache is safe to delete
 share a result only when their fingerprints match, so dark mode and mobile are still checked. A project can turn checks off
 for one mode or completely.
 
-The Windows benchmark measures three cases: no checks, every story checked, and every result reused. It also confirms that
-reused results match fresh ones.
+The [Windows benchmark](benchmark.md) measures three cases: no checks, every story checked, and every result reused. Reused
+results matched fresh ones, and reusing them brought capture speed back to within a few percent of running no checks.
 
 ## Commands and exit codes
 
 | Command | Purpose |
 |---|---|
 | `refracto run` | Build, capture, compare, and report |
-| `refracto publish` | Build and publish the Storybook, without visual tests |
+| `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
 | `refracto review` | Step through changes and accept or reject each one |
-| `refracto accept` and `refracto reject` | Decide without prompts, for named stories or `--all`. After a browser upgrade, `accept --all` skips stories that look different |
+| `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. After a browser upgrade, `accept --all` skips stories that look different |
 
 | Exit code | Meaning |
 |---|---|

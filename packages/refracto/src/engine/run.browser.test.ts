@@ -1,4 +1,5 @@
-import { readdir } from "node:fs/promises"
+import { readdir, readFile, rm, writeFile } from "node:fs/promises"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
@@ -66,6 +67,35 @@ describe("comparing with baselines", () => {
     expect(outcomeOf(run, "noise/default")).toMatchObject({ visual: { status: "changed", unstable: true } })
   })
 
+  it("compares with the previous environment after a browser upgrade, without passing on it", async () => {
+    const project = await createProject()
+    const first = await project.run({
+      same: `root.innerHTML = "<h1>Same</h1>"`,
+      edited: `root.innerHTML = "<h1>Before</h1>"`
+    })
+    await project.acceptEverything(first)
+
+    // The same images, filed under an older environment, are what a browser upgrade leaves behind.
+    const { id } = first.environment
+    const baselines = path.join(project.baselinesDir, `${id}.json`)
+    const manifest = await readFile(baselines, "utf8")
+    await writeFile(path.join(project.baselinesDir, "older.json"), manifest.replace(id, "older"))
+    await rm(baselines)
+    const run = await project.run({
+      same: `root.innerHTML = "<h1>Same</h1>"`,
+      edited: `root.innerHTML = "<h1>After</h1>"`
+    })
+
+    expect(run.previousEnvironment?.id).toBe("older")
+    expect(outcomeOf(run, "same/default")).toMatchObject({
+      visual: { status: "new", previous: { comparison: { status: "same" } } }
+    })
+    expect(outcomeOf(run, "edited/default")).toMatchObject({
+      visual: { status: "new", previous: { comparison: { status: "different" } } }
+    })
+    expect(summarizeRun(run)).toMatchObject({ passed: false, new: 2 })
+  })
+
   it("saves no image for an unchanged story", async () => {
     const project = await createProject()
     const stories = { same: `root.innerHTML = "<h1>Same</h1>"` }
@@ -88,6 +118,7 @@ describe("stories that fail", () => {
         play: `emit("playFunctionThrewException", new Error("Unable to find Save")); emit("storyFinished", { status: "error" })`,
         reporter: `emit("storyFinished", { status: "error", reporters: [{ type: "contrast-tool", status: "failed" }] })`,
         slow: `await pause(60_000)`,
+        stuck: `for (;;) {}`,
         leaves: `location.href = "about:blank"; await pause(60_000)`
       },
       { timeoutMs: 1500 }
@@ -106,7 +137,12 @@ describe("stories that fail", () => {
       message: expect.stringContaining("contrast-tool")
     })
     expect(outcomeOf(run, "slow/default")).toMatchObject({ status: "failed", reason: "timeout" })
+    expect(outcomeOf(run, "stuck/default")).toEqual({
+      status: "failed",
+      reason: "browser",
+      message: "The story's page stopped responding."
+    })
     expect(outcomeOf(run, "leaves/default")).toMatchObject({ status: "failed", reason: "browser" })
-    expect(summarizeRun(run)).toMatchObject({ passed: false, new: 1, failed: 6 })
+    expect(summarizeRun(run)).toMatchObject({ passed: false, new: 1, failed: 7 })
   })
 })

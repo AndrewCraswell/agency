@@ -97,6 +97,7 @@ export function Card({ seed }: { seed: number }) {
         <article key={card} style={{ animation: "appear 400ms", borderRadius: 12, boxShadow: "0 4px 16px rgb(0 0 0 / 15%)", padding: 16 }}>
           <div style={{ height: 90, borderRadius: 8, background: \`linear-gradient(135deg, hsl(\${card * 37} 70% 60%), hsl(\${card * 91} 70% 45%))\` }} />
           <h2>{pick(card)} {card}</h2><p>{words.slice(card % 5, 5 + (card % 5)).join(" ")}</p>
+          <small style={{ color: "#aaa" }}>Added by {pick(card + 2)}</small>
         </article>
       ))}
     </main>

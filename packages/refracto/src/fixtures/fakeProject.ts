@@ -18,6 +18,7 @@ export async function createProject() {
   const records = localFiles({ baselines: path.join(directory, "baselines"), runs: path.join(directory, "runs") })
 
   return {
+    baselinesDir: path.join(directory, "baselines"),
     imagesDir: path.join(directory, "images"),
     async run(stories: Record<string, string>, options: { modes?: CaptureModes; timeoutMs?: number } = {}) {
       return runStorybook({

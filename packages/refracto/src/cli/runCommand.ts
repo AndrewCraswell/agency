@@ -51,7 +51,7 @@ export async function run(flags: RunFlags): Promise<number> {
     blobs: config.blobs,
     records: config.records,
     onStart: ({ total, workers }) => {
-      print(`Capturing ${plural(total, "story", "stories")} with ${plural(workers, "worker")}.`)
+      print(`Taking ${plural(total, "screenshot")} with ${plural(workers, "worker")}.`)
       progress.start(total)
     },
     onResult: progress.advance

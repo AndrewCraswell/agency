@@ -11,6 +11,9 @@ const START_TIME = Date.UTC(2026, 0, 1, 12)
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
 
+/** How much longer than the story's own timeout to wait for the page to answer. */
+const RESPONSE_LIMIT_MS = 2000
+
 export type StoryCapture =
   | {
       status: "captured"
@@ -67,7 +70,7 @@ export async function openStoryPage(options: {
       await clearStorage()
       requests.reset()
       await page.goto(storyUrl(siteUrl, identity.storyId, mode), { waitUntil: "commit", timeout: timeoutMs })
-      const readiness = await page.evaluate(waitForStory, timeoutMs)
+      const readiness = await withLimit(page.evaluate(waitForStory, timeoutMs), timeoutMs + RESPONSE_LIMIT_MS)
 
       if (readiness.status === "failed") {
         return readiness
@@ -79,6 +82,20 @@ export async function openStoryPage(options: {
       return { status: "captured", image, accessibility: readiness.accessibility }
     },
     close: () => context.close()
+  }
+}
+
+/** Gives up on a page that is stuck, for example in an endless loop. Such a page can't run its own timeout. */
+async function withLimit<T>(answer: Promise<T>, limitMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("The story's page stopped responding.")), limitMs)
+  })
+
+  try {
+    return await Promise.race([answer, limit])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

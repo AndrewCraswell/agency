@@ -45,12 +45,17 @@
   "devDependencies": {
     "@repo/oxlint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@storybook/react-vite": "10.4.6",
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
     "@vitest/coverage-v8": "^4.1.10",
     "oxlint": "^1.72.0",
     "playwright": "^1.62.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "storybook": "10.4.6",
     "typescript": "catalog:",
+    "vite": "^8.1.5",
     "vitest": "^4.1.10"
   },
   "publishConfig": {

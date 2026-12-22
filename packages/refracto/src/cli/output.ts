@@ -40,9 +40,9 @@ export function describeComparison(comparison: ImageComparison): string {
 }
 
 export function describeViolation({ rule, impact, help, helpUrl, elements }: Violation): string {
-  const targets = elements.map(({ target }) => `    ${target}`)
+  const targets = elements.map(({ target }) => `  ${target}`)
 
-  return [`${rule} (${impact}): ${help}`, `    ${helpUrl}`, ...targets].join("\n  ")
+  return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
 }
 
 /** Explains why every story needs review after the browser or system changed. */
@@ -61,7 +61,7 @@ export function describeEnvironmentChange(run: RunRecord): string | null {
   const same = comparisons.filter((status) => status === "same").length
   const reason =
     environment.browserVersion === previousEnvironment.browserVersion
-      ? "This machine now draws pages differently, for example because its fonts changed."
+      ? "The approved images come from an environment that draws pages differently, for example with other fonts."
       : `Chromium changed from ${previousEnvironment.browserVersion} to ${environment.browserVersion}.`
 
   return `${reason} ${plural(same, "story looks", "stories look")} the same as before. ${plural(
@@ -144,7 +144,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     .map(([count, label]) => `${count.toLocaleString("en-US")} ${label}`)
     .join(", ")
 
-  print(`\n${plural(summary.total, "capture")}: ${outcome}.`)
+  print(`\n${plural(summary.total, "result")}: ${outcome}.`)
 
   if (run.externalHosts.length > 0) {
     print(
@@ -153,13 +153,15 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   }
 
   for (const file of reportFiles) {
-    print(colors.dim(path.relative(process.cwd(), file)))
+    print(colors.dim(`Report: ${path.relative(process.cwd(), file)}`))
   }
 
   if (summary.passed) {
     print(colors.green("\nNothing to review."))
   } else if (summary.changed + summary.new + summary.removed + summary.accessibilityFailures > 0) {
     print(`\nRun ${colors.bold("refracto review")} to go through the results.`)
+  } else {
+    print("\nFix the stories that failed, then run Refracto again.")
   }
 }
 

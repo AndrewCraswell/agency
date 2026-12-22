@@ -55,8 +55,8 @@
       "ignoreDependencies": ["@repo/oxlint-config"]
     },
     "packages/refracto": {
-      "entry": ["src/engine/comparisonThread.ts!", "benchmark/run.ts"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
+      "entry": ["src/engine/comparisonThread.ts!"],
+      "ignoreDependencies": ["@repo/oxlint-config", "@storybook/react-vite", "react", "react-dom", "storybook"]
     },
     "apps/blog-writer": {
       "entry": [

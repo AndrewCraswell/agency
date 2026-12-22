@@ -40,20 +40,21 @@ export async function startCaptureWorker(
     openStoryPage({ browser: await session.connect(), siteUrl, timeoutMs, onExternalHost: options.onExternalHost })
   let storyPage: StoryPage = await openPage()
 
-  /** Captures a story, with one more try in a fresh page if the browser fails. */
+  /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
   async function capture(identity: StoryIdentity, mode: CaptureMode): Promise<StoryCapture> {
-    try {
-      return await storyPage.capture(identity, mode)
-    } catch {
-      await storyPage.close().catch(() => undefined)
-      storyPage = await openPage()
+    let problem = ""
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await storyPage.capture(identity, mode)
+      } catch (error) {
+        problem = describeError(error)
+        await storyPage.close().catch(() => undefined)
+        storyPage = await openPage()
+      }
     }
 
-    try {
-      return await storyPage.capture(identity, mode)
-    } catch (error) {
-      return { status: "failed", reason: "browser", message: describeError(error) }
-    }
+    return { status: "failed", reason: "browser", message: problem }
   }
 
   async function check(
