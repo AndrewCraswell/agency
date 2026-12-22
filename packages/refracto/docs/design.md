@@ -258,17 +258,27 @@ Links that expire are an acceptable price for having nothing extra to run. The b
 builds a day on `main`, a commit link lasts about 5 days. The branch link keeps working, and running `refracto publish` on an
 old commit creates a new link. If a team needs permanent links, an R2 publisher can be added under the same contract.
 
+When a team passes the branch limit, Cloudflare deletes the branch that was published least recently, with all its commit
+links. Baselines and test results are not affected. A team producing many AI-written branches could reach 100 quickly, so the
+GitHub Actions adapter deletes a branch's preview when its pull request closes. Then only open branches count.
+
 Cloudflare allows only short, simple names in an address. Refracto lowercases the branch name, replaces other characters with
 dashes, and shortens it. A changed name also gets a short hash, so two similar branches can't share an address.
 
 Every address is its own subdomain, so stories from two builds never share cookies or storage. Cloudflare doesn't charge for
 requests to static files. A build can hold 20,000 files on the free plan, each up to 25 MB.
 
-**Private by default.** Cloudflare's preview addresses start out public, so Refracto can't rely on the default:
+**Private by default.** Cloudflare's preview addresses start out public, so Refracto checks instead of trusting the setup.
+"Protected" means one thing: a visitor who isn't signed in is redirected to the team's Cloudflare Access sign-in page. Any other
+answer, including a 404 or an error, counts as unprotected.
 
-1. Setup creates the Worker with an empty page and protects it with Cloudflare Access before any Storybook is uploaded.
-2. Before each upload, Refracto opens the address without signing in. If the page loads, it stops and uploads nothing.
-3. `access: "public"` skips the check. It must be written in the config.
+1. Setup creates the Worker with an empty page and protects the whole Worker with one Access rule. Cloudflare documents that
+   this covers the Worker's previews. A rule for a specific hostname takes priority over it, so the checks below still matter.
+2. The first time a branch is published, Refracto uploads an empty page there and checks the branch address. It uploads the
+   Storybook only if that address is protected. Later uploads check the branch address again first.
+3. After the upload, it checks the branch and commit addresses. If either one serves the Storybook, it deletes that preview and
+   fails the run. A commit address can't be checked earlier, because Cloudflare creates it during the upload.
+4. `access: "public"` skips the checks. It must be written in the config.
 
 **Who gets in.** People sign in through Cloudflare Access, using the rules the team sets there. Capture browsers don't need to
 sign in by default, because they load the Storybook from the engine through the tunnel.
