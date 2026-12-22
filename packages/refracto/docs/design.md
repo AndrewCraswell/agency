@@ -13,8 +13,8 @@ adapters. A public plugin system comes later.
 
 1. **Build** the Storybook once, or take a build that already exists.
 2. **Plan** the captures: every story in `index.json`, multiplied by the configured modes.
-3. **Capture** each planned screenshot in parallel workers.
-4. **Compare** each image with its baseline. Matching hashes finish here, without decoding or downloading an image.
+3. **Capture** each story in parallel workers: its screenshot, play-function result, and accessibility violations.
+4. **Compare** each result with its baseline. Matching hashes finish here, without decoding or downloading an image.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
 6. **Review** the changes in the terminal. Accepting a change updates the baseline.
 
@@ -77,13 +77,18 @@ interface PackageManager {
 interface CaptureRunner {
   name: string
   defaultWorkers: number
-  open(request: { browser: BrowserName; launchArgs: readonly string[]; siteUrl: string }): Promise<CaptureSession>
+  open(request: { browser: BrowserName; launchArgs: readonly string[] }): Promise<CaptureSession>
 }
 interface CaptureSession {
   os: "windows" | "linux" | "macos"
-  siteUrl: string // where these browsers can reach the Storybook
   connect(): Promise<Browser> // one Playwright browser per worker
   close(): Promise<void>
+}
+
+/** Decides where browsers load the built Storybook from. */
+interface SiteHost {
+  name: string
+  publish(buildDir: string): Promise<{ url: string; close(): Promise<void> }>
 }
 
 /** Stores immutable bytes under their SHA-256 hash. */
@@ -98,9 +103,12 @@ interface RecordStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
-  loadBaselines(environment: string): Promise<BaselineManifest | null>
-  saveBaselines(manifest: BaselineManifest): Promise<void>
+  loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
+  updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
+type BaselineScope = { project: string; environment: string }
+type BaselineEntry = { image: string; violations: Record<string, number> } // image hash, and failing elements per rule
+type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
 
 /** Reads branch and commit details from a CI service. */
 interface CiProvider {
@@ -116,10 +124,15 @@ interface Reporter {
 }
 ```
 
-Three boundaries matter most:
+Five boundaries matter most:
 
 - **A runner only supplies browsers.** The engine owns everything that happens on the page, so a story is captured the
   same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
+- **Where browsers run and where the Storybook is served are separate choices.** The first site host is a web server on the
+  engine's machine. A hosted runner must let its browsers reach that machine's local addresses, which Workspaces does
+  through a tunnel. If serving from R2 proves faster, it becomes a second site host, with no change to the engine or runner.
+- **Approvals are sent as changes, not as a whole file.** Two people approving different stories can't overwrite each
+  other. Each change also names the baseline it replaces, so a store can refuse an approval that is out of date.
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
   Unchanged images cause no storage traffic, because the baseline manifest already holds their hashes.
 - **A builder only builds.** Reading `index.json` belongs to the engine, because Storybook writes it the same way for
@@ -147,7 +160,7 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 | Azure Blob, S3, MinIO | None known | |
 | Deleting old images | A blob store can't list or delete | Add optional methods |
 | Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
-| Hosted record store | Baselines need a branch, which local files get from git | Pass branch and commit to the baseline methods. This would be a breaking change |
+| Hosted record store | Baselines need a branch, which local files get from git | Add the branch to `BaselineScope`. Existing adapters can ignore the new field |
 | Azure DevOps | None known | |
 
 ## Baseline identity
@@ -172,7 +185,7 @@ usually CI.
 | Data | Location | In git? |
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | Blob store: a local folder or R2 | No, unless a team commits its local folder |
-| Baseline manifest: one sorted line per story and mode, pointing at an image hash | `.refracto/baselines/<environment>.json` | Yes |
+| Baseline manifest: one sorted line per story and mode, with its image hash and accepted violations | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/` | No |
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
@@ -213,8 +226,8 @@ doing the per-story work in one script inside the page. By default, Workspaces p
 **Measure before settling.** When the Workspaces runner is built, compare the tunnel with serving the build from R2 through
 a Cloudflare custom domain, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Keep the
 tunnel unless R2 lowers the cost per 1,000 snapshots by at least 20%. Serving from R2 would also need access control,
-because R2's signed URLs don't work on custom domains. This test needs an Azure workspace and an R2 bucket, so it waits
-for approval to create them.
+because R2's signed URLs don't work on custom domains. The R2 side of the test is a second site host. The test needs an
+Azure workspace and an R2 bucket, so it waits for approval to create them.
 
 ## What ships when
 
@@ -228,12 +241,55 @@ for approval to create them.
 | Records | Local files | | Hosted store |
 | CI | Exit codes | GitHub Actions | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
-| Checks | Screenshots, play-function failures | | Accessibility with axe-core |
+| Site hosting | Web server on the engine's machine | R2, only for the speed test | |
+| Checks | Screenshots, play-function failures, accessibility with axe-core | | |
 | Story selection | Every story | | Only affected stories |
 | Scale-out | One machine, many workers | | Many machines sharing one build |
 
 Until creating cloud resources is approved, the Workspaces runner is tested against a local Playwright server and R2
 against Cloudflare's local emulator. Neither test proves speed, sign-in, or how Workspaces treats launch flags.
+
+## Accessibility checks
+
+**Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
+last for two reasons. It can't affect the image, and the screenshot has already finished any CSS animation, so half-faded
+text doesn't show up as a contrast failure. The styles Playwright adds for the screenshot are removed before axe runs. The
+fixed date, seeded randomness, and reduced motion stay on, and none of them changes the colors, names, or roles that axe checks.
+
+**Story settings.** Refracto follows Storybook's own `parameters.a11y`, so teams don't configure rules twice:
+
+| Setting | Effect |
+|---|---|
+| `context`, `config`, `options` | Passed to axe the same way Storybook's accessibility addon does. The `region` rule is off by default, also like the addon |
+| `test: "off"` or `disable: true` | The story isn't checked |
+| `test: "error"` | Every violation fails, even an accepted one |
+| `test: "todo"`, or not set | The merge gate rule below applies |
+
+The addon sets `"todo"` on every story by default, so Refracto can't tell a deliberate `"todo"` from an untouched one.
+During capture, Refracto turns off the addon's automatic check so axe doesn't run twice.
+
+**Merge gate, a choice to confirm:**
+
+| Option | What a team sees on its first run |
+|---|---|
+| **New violations only (recommended)** | Existing violations are listed for review with the new stories. Accepting them records them, and later runs fail only when a story gains a violation |
+| Any violation | CI stays red until every existing violation is fixed or its rule is turned off |
+
+A violation counts as new when a story fails a rule it didn't fail before, or when more elements fail that rule. Counting
+elements avoids false alarms when markup moves. The gap is that fixing one element while breaking another under the same
+rule goes unnoticed.
+
+**Where violations appear:**
+
+- **Terminal review:** after the image, each rule with its impact, description, failing elements, and help link. Images and
+  violations are accepted separately, so approving a new look never hides an accessibility problem.
+- **JSON:** a list for each story and mode, with every violation marked new or accepted.
+- **JUnit:** a separate test case for each story and mode, so an accessibility failure doesn't hide a visual one. New
+  violations fail it, and accepted ones go in its output text.
+
+**Speed.** In a quick test on blog-writer with one worker, axe added 170 to 370 ms to each story, which is 50% to 70% on top of
+loading and capturing it. The Windows benchmark will measure it with checks on and off. Checks can be turned off for a whole
+project. The site host serves axe, 559 KB, so each hosted browser downloads it once per worker.
 
 ## Commands and exit codes
 
@@ -246,7 +302,7 @@ against Cloudflare's local emulator. Neither test proves speed, sign-in, or how 
 | Exit code | Meaning |
 |---|---|
 | 0 | Nothing to review |
-| 1 | Unreviewed or rejected changes, new or removed stories, or a story that failed to render |
+| 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a story that failed to render or whose play function failed |
 | 2 | Refracto could not finish the run |
 
 New stories count as needing review, so a story can't merge without an approved baseline.
@@ -277,14 +333,12 @@ The diff library, worker count, web server, and terminal review can all change w
 
 ## Libraries
 
-Already approved or in the stack guide: `commander`, `lilconfig`, `zod`, `@clack/prompts`, `picocolors`, and Playwright.
+Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
+`pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` in the Cloudflare package only.
 
-These need approval:
+These need approval before the adapters that use them are built:
 
 | Library | License | Package | Used for |
 |---|---|---|---|
-| `pixelmatch` | ISC | Core | Counting and drawing pixel differences |
-| `pngjs`, with `@types/pngjs` | MIT | Core | Decoding and encoding PNG files |
-| `aws4fetch` | MIT | Cloudflare only | Signing R2 requests. Small, and used in Cloudflare's own R2 docs |
 | `@azure/playwright` and `@azure/identity` | MIT | Azure only | Microsoft's connection helper and sign-in |
 | `cf`, for development only | MIT or Apache-2.0 | Cloudflare only | Cloudflare's local R2 emulator, for the contract tests. Its S3 endpoint is experimental |
