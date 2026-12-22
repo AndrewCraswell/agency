@@ -1,0 +1,46 @@
+{
+  "extends": ["../oxlint-config/base.json"],
+  "overrides": [
+    {
+      "files": ["src/contracts/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": [{ "group": ["../*"], "message": "Contracts import nothing else from Refracto." }] }
+        ]
+      }
+    },
+    {
+      "files": ["src/engine/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/adapters/**", "**/cli/**", "../config.ts"],
+                "message": "The engine depends on contracts only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/adapters/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/engine/**", "**/cli/**", "../config.ts"],
+                "message": "Adapters depend on contracts only."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

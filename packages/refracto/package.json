@@ -1,0 +1,59 @@
+{
+  "name": "@repo/refracto",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Visual regression testing for Storybook.",
+  "bin": {
+    "refracto": "./src/cli/main.ts"
+  },
+  "exports": {
+    ".": "./src/config.ts",
+    "./adapters/*": "./src/adapters/*.ts",
+    "./adapters/files": null,
+    "./contracts/*": "./src/contracts/*.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "benchmark": "node benchmark/run.ts",
+    "check:types": "tsc --noEmit",
+    "check:unused": "knip --directory ../.. --workspace packages/refracto",
+    "lint": "oxlint --max-warnings=0",
+    "test": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:coverage": "vitest run --project unit --coverage"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "axe-core": "^4.12.1",
+    "commander": "^15.0.0",
+    "lilconfig": "^3.1.5",
+    "picocolors": "^1.1.1",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "playwright": "^1.50.0"
+  },
+  "devDependencies": {
+    "@repo/oxlint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pngjs": "^6.0.5",
+    "@vitest/coverage-v8": "^4.1.10",
+    "oxlint": "^1.72.0",
+    "playwright": "^1.62.0",
+    "typescript": "catalog:",
+    "vitest": "^4.1.10"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

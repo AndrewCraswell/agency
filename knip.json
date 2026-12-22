@@ -54,6 +54,10 @@
     "packages/legislation-diffing": {
       "ignoreDependencies": ["@repo/oxlint-config"]
     },
+    "packages/refracto": {
+      "entry": ["src/engine/comparisonThread.ts!", "benchmark/run.ts"],
+      "ignoreDependencies": ["@repo/oxlint-config"]
+    },
     "apps/blog-writer": {
       "entry": [
         "app/**/*.stories.tsx",
