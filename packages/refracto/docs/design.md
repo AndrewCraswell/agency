@@ -3,7 +3,8 @@
 Status: proposal, waiting for agreement. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
-accept or reject the differences, and tells CI whether the change can merge. It runs on the user's own machines or cloud
+accept or reject the differences, and tells CI whether the change can merge. It can also publish the Storybook to a link the
+team can open. It runs on the user's own machines or cloud
 accounts, so cost follows compute time and not the number of snapshots.
 
 This milestone builds the foundation: a small engine, a few well-shaped contracts, and the smallest useful set of
@@ -17,6 +18,8 @@ adapters. A public plugin system comes later.
 4. **Compare** each result with its baseline. Matching hashes finish here, without decoding or downloading an image.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
 6. **Review** the changes in the terminal. Accepting a change updates the baseline.
+
+If a publisher is configured, the build is also published after step 1, and the pull request links to it.
 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
 
@@ -36,7 +39,8 @@ export default defineConfig({
   builder: vite(),
   packageManager: pnpm(),
   runner: playwrightWorkspaces({ os: "windows" }),
-  blobs: r2({ accountId, bucket })
+  blobs: r2({ accountId, bucket }),
+  publisher: cloudflarePreviews({ accountId, worker })
 })
 ```
 
@@ -49,7 +53,7 @@ export default defineConfig({
 | `adapters/` | Vite, pnpm, local runner, local folder, reporters, GitHub Actions | `contracts/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
 | `@repo/refracto-azure` | Playwright Workspaces runner | `@repo/refracto/contracts` |
-| `@repo/refracto-cloudflare` | R2 blob store | `@repo/refracto/contracts` |
+| `@repo/refracto-cloudflare` | R2 blob store and Storybook publisher | `@repo/refracto/contracts` |
 
 The first four are folders in `@repo/refracto`. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
@@ -85,10 +89,21 @@ interface CaptureSession {
   close(): Promise<void>
 }
 
-/** Decides where browsers load the built Storybook from. */
-interface SiteHost {
+/** Puts a built Storybook online. */
+interface SitePublisher {
   name: string
-  publish(buildDir: string): Promise<{ url: string; close(): Promise<void> }>
+  publish(request: {
+    buildDir: string
+    project: string
+    branch: string
+    commit: string
+    access: "private" | "public"
+  }): Promise<PublishedSite>
+}
+interface PublishedSite {
+  commitUrl: string // always this build
+  branchUrl: string // the branch's latest build
+  cookies: readonly { name: string; value: string }[] // sign capture browsers in; empty when public
 }
 
 /** Stores immutable bytes under their SHA-256 hash. */
@@ -106,15 +121,16 @@ interface RecordStore {
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
-type BaselineScope = { project: string; environment: string }
+type BaselineScope = { project: string; environment: string; branch: string; commit: string }
 type BaselineEntry = { image: string; violations: Record<string, number> } // image hash, and failing elements per rule
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
 
-/** Reads branch and commit details from a CI service. */
+/** Reads branch and commit details from a CI service, and links back to it. */
 interface CiProvider {
   name: string
   detect(env: Env): boolean
   read(env: Env): Promise<{ commit: string; branch: string; runUrl?: string }>
+  postLink(link: { label: string; url: string; commit: string }): Promise<void>
 }
 
 /** Writes a finished run in some format. */
@@ -128,9 +144,9 @@ Five boundaries matter most:
 
 - **A runner only supplies browsers.** The engine owns everything that happens on the page, so a story is captured the
   same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
-- **Where browsers run and where the Storybook is served are separate choices.** The first site host is a web server on the
-  engine's machine. A hosted runner must let its browsers reach that machine's local addresses, which Workspaces does
-  through a tunnel. If serving from R2 proves faster, it becomes a second site host, with no change to the engine or runner.
+- **Where browsers run and where the Storybook is served are separate choices.** The engine has a small web server of its own.
+  Capture browsers load the Storybook from that server or from the published address. A hosted runner must let its browsers
+  reach the engine's local addresses, which Workspaces does through a tunnel.
 - **Approvals are sent as changes, not as a whole file.** Two people approving different stories can't overwrite each
   other. Each change also names the baseline it replaces, so a store can refuse an approval that is out of date.
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
@@ -160,7 +176,7 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 | Azure Blob, S3, MinIO | None known | |
 | Deleting old images | A blob store can't list or delete | Add optional methods |
 | Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
-| Hosted record store | Baselines need a branch, which local files get from git | Add the branch to `BaselineScope`. Existing adapters can ignore the new field |
+| Hosted record store | It gets the project, branch, and commit, which the local store ignores. It may also need the commit's ancestors, to find the right earlier baselines | Add the ancestors to `BaselineScope` |
 | Azure DevOps | None known | |
 
 ## Baseline identity
@@ -195,8 +211,6 @@ uses the last environment with the same OS and browser, and never one from a dif
 `refracto accept --all` covers only the stories that look the same, so nobody can approve the rest without naming them.
 Upgrading the browser in its own pull request keeps upgrade differences apart from design changes.
 
-This relaxes the rule that images from different environments are never compared. It needs the user's agreement.
-
 ## Where data lives
 
 | Data | Location | In git? |
@@ -223,6 +237,33 @@ environment.
 When a capture differs from its baseline, Refracto captures it a second time. If the two captures disagree with each
 other, the story is reported as unstable, not just changed.
 
+## Publishing the Storybook
+
+`refracto run` publishes the build when a publisher is configured. `refracto publish` does it alone, with no visual tests.
+
+The first publisher uses Cloudflare Workers Previews in the user's own account, which already works the way this needs:
+
+| Address | Behavior |
+|---|---|
+| Branch | Always shows the branch's latest build |
+| Commit | Always shows one build. Cloudflare keeps 100 per branch, and 100 branches (500 on paid plans), then deletes the oldest |
+
+Every address is its own subdomain, so stories from two builds never share cookies or storage. Cloudflare doesn't charge for
+requests to static files. A build can hold 20,000 files on the free plan, each up to 25 MB.
+
+**Private by default.** Cloudflare's preview addresses start out public, so Refracto can't rely on the default:
+
+1. Setup creates the Worker with an empty page and protects it with Cloudflare Access before any Storybook is uploaded.
+2. Before each upload, Refracto opens the address without signing in. If the page loads, it stops and uploads nothing.
+3. `access: "public"` skips the check. It must be written in the config.
+
+**Who gets in.** People sign in through Cloudflare Access, using the rules the team sets there. Capture browsers use an Access
+service token. The engine exchanges it for a sign-in cookie that is valid only for that address. It never adds the token as a
+header on every request, because stories can load files from other hosts and would leak it.
+
+**In GitHub.** The GitHub Actions adapter adds the commit's address to the pull request's checks as a commit status, which
+needs the `statuses: write` permission. Pull requests from forks get no secrets, so they are captured but not published.
+
 ## Keeping hosted browsers fast
 
 With images in Cloudflare and browsers in Azure, the slow path would be every browser loading the Storybook from R2. The
@@ -240,12 +281,11 @@ Storybook off the public internet.
 What remains is the delay on each Playwright command between the engine and the browser. The engine keeps that low by
 doing the per-story work in one script inside the page. By default, Workspaces picks the Azure region closest to the client.
 
-**Measure before settling.** When the Workspaces runner is built, compare the tunnel with serving the build from R2 through
-a Cloudflare custom domain, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Switch to R2 if it
-captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots, without making the other
-one worse. Otherwise keep the tunnel. Serving from R2 would also need access control,
-because R2's signed URLs don't work on custom domains. The R2 side of the test is a second site host. The test needs an
-Azure workspace and an R2 bucket, so it waits for approval to create them.
+**Measure before settling.** When the Workspaces runner is built, compare the tunnel with loading the Storybook from its
+published address, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Switch to the
+published address if it captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots,
+without making the other one worse. Otherwise keep the tunnel. Either result is a config default, not an engine change. The
+test needs an Azure workspace and a Cloudflare Worker, so it waits for approval to create them.
 
 ## What ships when
 
@@ -259,13 +299,15 @@ Azure workspace and an R2 bucket, so it waits for approval to create them.
 | Records | Local files | | Hosted store |
 | CI | Exit codes | GitHub Actions | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
-| Site hosting | Web server on the engine's machine | R2, only for the speed test | |
+| Storybook publishing | | Cloudflare Workers Previews | Other hosts |
 | Checks | Screenshots, play-function failures, accessibility with axe-core | | |
 | Story selection | Every story | | Only affected stories |
 | Scale-out | One machine, many workers | | Many machines sharing one build |
 
 Until creating cloud resources is approved, the Workspaces runner is tested against a local Playwright server and R2
 against Cloudflare's local emulator. Neither test proves speed, sign-in, or how Workspaces treats launch flags.
+Publishing is tested against a stand-in, which can't
+prove that Access really blocks visitors.
 
 ## Accessibility checks
 
@@ -307,13 +349,14 @@ rule goes unnoticed.
 
 **Speed.** In a quick test on blog-writer with one worker, axe added 170 to 370 ms to each story, which is 50% to 70% on top of
 loading and capturing it. The Windows benchmark will measure it with checks on and off. Checks can be turned off for a whole
-project. The site host serves axe, 559 KB, so each hosted browser downloads it once per worker.
+project. Axe is 559 KB and is served alongside the Storybook, so each hosted browser downloads it once per worker.
 
 ## Commands and exit codes
 
 | Command | Purpose |
 |---|---|
 | `refracto run` | Build, capture, compare, and report |
+| `refracto publish` | Build and publish the Storybook, without visual tests |
 | `refracto review` | Step through changes and accept or reject each one |
 | `refracto accept` and `refracto reject` | Decide without prompts, for named stories or `--all`. After a browser upgrade, `accept --all` skips stories that look different |
 
@@ -359,4 +402,7 @@ These need approval before the adapters that use them are built:
 | Library | License | Package | Used for |
 |---|---|---|---|
 | `@azure/playwright` and `@azure/identity` | MIT | Azure only | Microsoft's connection helper and sign-in |
-| `cf`, for development only | MIT or Apache-2.0 | Cloudflare only | Cloudflare's local R2 emulator, for the contract tests. Its S3 endpoint is experimental |
+| `cf` | MIT or Apache-2.0 | Cloudflare only | Cloudflare's local R2 emulator, for the contract tests. Its S3 endpoint is experimental |
+
+**To settle when publishing is built:** Cloudflare's docs describe Previews through Wrangler 4.135 or later. If the `cf` CLI or a
+documented API can create them too, Refracto will use that. If not, publishing needs Wrangler, and that is a separate approval.
