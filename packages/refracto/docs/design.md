@@ -103,7 +103,7 @@ interface SitePublisher {
 interface PublishedSite {
   commitUrl: string // always this build
   branchUrl: string // the branch's latest build
-  cookies: readonly { name: string; value: string }[] // sign capture browsers in; empty when public
+  authorize(context: BrowserContext): Promise<void> // lets a capture browser open a private site
 }
 
 /** Stores immutable bytes under their SHA-256 hash. */
@@ -228,7 +228,8 @@ Every capture uses one fixed rendering profile. Changing the profile changes the
 environment.
 
 - **Drawing:** software rendering, grayscale text smoothing, sRGB color, fixed device scale, hidden scrollbars and caret.
-- **Time and randomness:** a fixed date and a seeded `Math.random`. Timers still run, because play functions need them.
+- **Time and randomness:** a fixed `Date` and a seeded `Math.random`. Timers stay real, because play functions and axe need
+  them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each axe run about 500 ms slower.
 - **Motion:** reduced motion is on, and CSS animations are finished before the screenshot.
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts and images to load.
 - **Isolation:** every story gets its own page load and clean browser storage.
@@ -241,12 +242,24 @@ other, the story is reported as unstable, not just changed.
 
 `refracto run` publishes the build when a publisher is configured. `refracto publish` does it alone, with no visual tests.
 
-The first publisher uses Cloudflare Workers Previews in the user's own account, which already works the way this needs:
+Publishing has its own contract, separate from the blob store, because its addresses must outlive the run and control who can
+open them.
 
-| Address | Behavior |
-|---|---|
-| Branch | Always shows the branch's latest build |
-| Commit | Always shows one build. Cloudflare keeps 100 per branch, and 100 branches (500 on paid plans), then deletes the oldest |
+**Recommended host: Cloudflare Workers Previews**, in the user's own account.
+
+| | Workers Previews (recommended) | R2 |
+|---|---|---|
+| Branch and commit addresses | Built in | Refracto would have to build and run a Worker for them |
+| Private access | Cloudflare Access, set once per Worker | The same Access setup, in front of that Worker |
+| Cost | Requests to static files are free | Storage, and a Worker call for each request |
+| Commit link lifetime | The latest 100 builds of each branch, in the 100 most recently used branches (500 on paid plans) | As long as the user keeps the files |
+
+Links that expire are an acceptable price for having nothing extra to run. The busiest branch loses old links first: with 20
+builds a day on `main`, a commit link lasts about 5 days. The branch link keeps working, and running `refracto publish` on an
+old commit creates a new link. If a team needs permanent links, an R2 publisher can be added under the same contract.
+
+Cloudflare allows only short, simple names in an address. Refracto lowercases the branch name, replaces other characters with
+dashes, and shortens it. A changed name also gets a short hash, so two similar branches can't share an address.
 
 Every address is its own subdomain, so stories from two builds never share cookies or storage. Cloudflare doesn't charge for
 requests to static files. A build can hold 20,000 files on the free plan, each up to 25 MB.
@@ -257,9 +270,18 @@ requests to static files. A build can hold 20,000 files on the free plan, each u
 2. Before each upload, Refracto opens the address without signing in. If the page loads, it stops and uploads nothing.
 3. `access: "public"` skips the check. It must be written in the config.
 
-**Who gets in.** People sign in through Cloudflare Access, using the rules the team sets there. Capture browsers use an Access
-service token. The engine exchanges it for a sign-in cookie that is valid only for that address. It never adds the token as a
-header on every request, because stories can load files from other hosts and would leak it.
+**Who gets in.** People sign in through Cloudflare Access, using the rules the team sets there. Capture browsers don't need to
+sign in by default, because they load the Storybook from the engine through the tunnel.
+
+Loading a private published Storybook in a capture browser is harder than it looks:
+
+- Access service tokens are sent as request headers. Cloudflare accounts whose Zero Trust setup dates from October 5, 2026 or
+  later no longer get a sign-in cookie in return, so every request needs the headers.
+- Adding headers to every request would also send the token to other hosts that a story loads files from.
+- Adding them only for the Storybook's address uses Playwright's request routing, which turns off the browser cache. Each story
+  would then download the full 2.6 MB again.
+
+The publisher's `authorize` method leaves room for an answer without fixing one now.
 
 **In GitHub.** The GitHub Actions adapter adds the commit's address to the pull request's checks as a commit status, which
 needs the `statuses: write` permission. Pull requests from forks get no secrets, so they are captured but not published.
@@ -281,11 +303,12 @@ Storybook off the public internet.
 What remains is the delay on each Playwright command between the engine and the browser. The engine keeps that low by
 doing the per-story work in one script inside the page. By default, Workspaces picks the Azure region closest to the client.
 
-**Measure before settling.** When the Workspaces runner is built, compare the tunnel with loading the Storybook from its
-published address, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. Switch to the
-published address if it captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots,
-without making the other one worse. Otherwise keep the tunnel. Either result is a config default, not an engine change. The
-test needs an Azure workspace and a Cloudflare Worker, so it waits for approval to create them.
+**Measure before settling.** When the Workspaces runner is built, compare the tunnel with loading a public sample Storybook from
+its published address, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. The
+published address wins if it captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots,
+without making the other one worse. Only then is private sign-in for capture browsers worth solving. Until that is solved,
+private Storybooks use the tunnel. Either result changes a config default, not the engine. The test needs an Azure workspace
+and a Cloudflare Worker, so it waits for approval to create them.
 
 ## What ships when
 
@@ -347,9 +370,22 @@ rule goes unnoticed.
 - **JUnit:** a separate test case for each story and mode, so an accessibility failure doesn't hide a visual one. New
   violations fail it, and accepted ones go in its output text.
 
-**Speed.** In a quick test on blog-writer with one worker, axe added 170 to 370 ms to each story, which is 50% to 70% on top of
-loading and capturing it. The Windows benchmark will measure it with checks on and off. Checks can be turned off for a whole
-project. Axe is 559 KB and is served alongside the Storybook, so each hosted browser downloads it once per worker.
+**Speed.** In quick tests on blog-writer, axe added 170 to 370 ms to each story, or 50% to 70% on top of loading and capturing it.
+Two changes cut that without losing coverage:
+
+- **Reuse results for unchanged stories.** Refracto fingerprints what axe reads: the page's elements, form values, styles,
+  viewport, screenshot, rule settings, and axe version. If the fingerprint matches an earlier check, it reuses that result.
+  Making the fingerprint took a median of 34 ms, against about 320 ms to load and run axe, and it was identical across
+  separate browser contexts. A story runs axe as usual if it contains an iframe or a stylesheet the page can't read.
+- **Skip an unused step.** Axe downloads every stylesheet again for one experimental rule that is off by default. Skipping that
+  made axe about 20% faster and found the same violations. It turns back on if a project enables the rule.
+
+Results are kept in `.refracto/cache/`, outside git. The cache is safe to delete, and CI can save it between runs. Two modes
+share a result only when their fingerprints match, so dark mode and mobile are still checked. A project can turn checks off
+for one mode or completely.
+
+The Windows benchmark measures three cases: no checks, every story checked, and every result reused. It also confirms that
+reused results match fresh ones.
 
 ## Commands and exit codes
 
