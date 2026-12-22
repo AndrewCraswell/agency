@@ -1,3 +1,4 @@
+import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { describe, expect, it, vi } from "vitest"
 import { RetryingHttpClient } from "../http-client.js"
 import { CongressClient } from "./client.js"
@@ -141,12 +142,12 @@ describe("CongressClient", () => {
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
 
-    const bundle = (await client.getBillBundle({
+    const bundle = await client.getBillBundle({
       congress: 119,
       number: "9",
       type: "HR",
       url: "https://api.congress.gov/v3/bill/119/hr/9"
-    })) as Record<string, unknown[]>
+    })
 
     expect(bundle.actions).toHaveLength(2)
     expect(bundle.bill).toMatchObject({ url: "https://api.congress.gov/v3/bill/119/hr/9" })
@@ -182,12 +183,12 @@ describe("CongressClient", () => {
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
 
-    const bundle = (await client.getAmendmentBundle({
+    const bundle = await client.getAmendmentBundle({
       congress: 119,
       number: "1",
       type: "SAMDT",
       url: "https://api.congress.gov/v3/amendment/119/samdt/1"
-    })) as Record<string, unknown[]>
+    })
 
     expect(paths).toEqual(["/v3/amendment/119/samdt/1"])
     expect(bundle.actions).toEqual([])
@@ -228,16 +229,18 @@ describe("CongressClient", () => {
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
 
-    const bundle = (await client.getCommitteeReportBundle({
-      chamber: "House",
-      citation: "H. Rept. 119-1",
-      cmte_rpt_id: "289187",
-      congress: 119,
-      number: "1",
-      part: "1",
-      type: "HRPT",
-      url: "https://api.congress.gov/v3/committee-report/119/HRPT/1"
-    })) as Record<string, unknown>
+    const bundle = fixtureObject(
+      await client.getCommitteeReportBundle({
+        chamber: "House",
+        citation: "H. Rept. 119-1",
+        cmte_rpt_id: "289187",
+        congress: 119,
+        number: "1",
+        part: "1",
+        type: "HRPT",
+        url: "https://api.congress.gov/v3/committee-report/119/HRPT/1"
+      })
+    )
 
     expect(paths).toEqual(["/v3/committee-report/119/hrpt/1", "/v3/committee-report/119/hrpt/1/text"])
     expect(bundle.text).toEqual([{ formats: [{ type: "PDF", url: "https://congress.gov/report.pdf" }] }])
@@ -274,14 +277,14 @@ describe("CongressClient", () => {
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
 
-    const bundle = (await client.getHouseVoteBundle({
+    const bundle = await client.getHouseVoteBundle({
       congress: 119,
       identifier: "11912025240",
       rollCallNumber: 240,
       sessionNumber: 1,
       sourceDataURL: "https://clerk.house.gov/evs/2025/roll240.xml",
       url: "https://api.congress.gov/v3/house-vote/119/1/240"
-    })) as { members: { results: unknown[]; votePartyTotal: unknown[] } }
+    })
 
     expect(offsets).toEqual(["0", "1"])
     expect(bundle.members.results).toHaveLength(2)
@@ -336,14 +339,14 @@ describe("CongressClient", () => {
       http: new RetryingHttpClient({ fetch: request, maxAttempts: 1, requestTimeoutMs: 1000 })
     })
 
-    const bundle = (await client.getHouseVoteBundle({
+    const bundle = await client.getHouseVoteBundle({
       congress: 119,
       identifier: "11912025240",
       rollCallNumber: 240,
       sessionNumber: 1,
       sourceDataURL: "https://clerk.house.gov/evs/2025/roll240.xml",
       url: "https://api.congress.gov/v3/house-vote/119/1/240"
-    })) as { members: { results: unknown[] } }
+    })
 
     expect(bundle.members.results).toHaveLength(1)
   })

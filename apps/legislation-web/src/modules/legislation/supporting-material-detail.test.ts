@@ -1,4 +1,5 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
@@ -49,7 +50,7 @@ describe("supporting material detail link preview", () => {
       sourceUrl
     ])
 
-    const material: Record<string, unknown> = {
+    const material: JsonFields = {
       id: materialId,
       title: "Report",
       sourceUrl,
@@ -61,7 +62,7 @@ describe("supporting material detail link preview", () => {
     }
 
     const sections = Array.from({ length: fixture.sectionCount }, (_, ordinal) => {
-      const section: Record<string, unknown> = {
+      const section: JsonFields = {
         id: `section:${ordinal}`,
         materialId,
         ordinal,

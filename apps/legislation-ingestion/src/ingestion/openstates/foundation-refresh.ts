@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { readBounded } from "../http-client.js"
@@ -37,8 +38,8 @@ export async function acquireFoundationCommitteeInventory(
 export function foundationSourcesUnchanged(
   state: ScraperBillState,
   revision: string,
-  peopleCursor: Record<string, unknown> | undefined,
-  committeeCursor: Record<string, unknown> | undefined,
+  peopleCursor: JsonFields | undefined,
+  committeeCursor: JsonFields | undefined,
   inventory: Awaited<ReturnType<typeof acquireFoundationCommitteeInventory>>
 ) {
   if (peopleCursor?.revision !== revision || committeeCursor?.revision !== revision) {

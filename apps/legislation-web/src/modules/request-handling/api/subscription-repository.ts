@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNull, lt, lte, ne, or, sql } from "drizzle-orm"
 import type { ExtractTablesWithRelations } from "drizzle-orm"
@@ -78,12 +79,12 @@ const deliveryStatuses = new Set(["delivered", "failed", "pending", "processing"
 
 export class SubscriptionRepositoryError extends Error {
   readonly category: "conflict" | "invalid_cursor" | "invalid_persistence" | "idempotency_conflict"
-  readonly details: Readonly<Record<string, unknown>> | undefined
+  readonly details: Readonly<JsonFields> | undefined
 
   constructor(
     category: "conflict" | "invalid_cursor" | "invalid_persistence" | "idempotency_conflict",
     message: string,
-    details?: Readonly<Record<string, unknown>>
+    details?: Readonly<JsonFields>
   ) {
     super(message)
     this.category = category
@@ -976,7 +977,7 @@ export class PostgresSubscriptionRepository
     owner: SubscriptionOwner,
     action: string,
     occurredAt: Date,
-    details: Record<string, unknown>
+    details: JsonFields
   ): Promise<void> {
     await this.#database.insert(schema.webhookAuditRecords).values({
       action,
@@ -1049,7 +1050,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     })
   }
 
-  #validatedTiming(request: IdempotencyRequest): Readonly<{ expiresAt: Date; now: Date }> {
+  #validatedTiming(request: IdempotencyRequest) {
     validateIdempotencyRequest(request)
     const now = this.#now()
     const expiresAt = new Date(now.getTime() + (request.retentionMs ?? 24 * 60 * 60 * 1000))
@@ -1293,7 +1294,7 @@ function validateIdempotencyRequest(request: IdempotencyRequest): void {
   }
 }
 
-function targetToJson(target: SubscriptionTarget): Record<string, unknown> {
+function targetToJson(target: SubscriptionTarget): JsonFields {
   if (target.type === "record") {
     return { recordId: target.recordId, recordType: target.recordType, type: target.type }
   }
@@ -1301,7 +1302,7 @@ function targetToJson(target: SubscriptionTarget): Record<string, unknown> {
   return { request: target.request, searchType: target.searchType, type: target.type }
 }
 
-function deliveryPreferenceToJson(preference: SubscriptionDeliveryPreference): Record<string, unknown> {
+function deliveryPreferenceToJson(preference: SubscriptionDeliveryPreference): JsonFields {
   return {
     channel: preference.channel,
     destinationId: preference.destinationId,
@@ -1372,7 +1373,7 @@ function toDelivery(row: SubscriptionDeliveryRow): Delivery {
   }
 }
 
-function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
+function parseTarget(value: JsonFields): SubscriptionTarget {
   if (
     value.type === "record" &&
     isString(value.recordId) &&
@@ -1402,7 +1403,7 @@ function parseTarget(value: Record<string, unknown>): SubscriptionTarget {
   throw new SubscriptionRepositoryError("invalid_persistence", "Subscription target is not canonical JSON.")
 }
 
-function parseDelivery(value: readonly Record<string, unknown>[]): readonly SubscriptionDeliveryPreference[] {
+function parseDelivery(value: readonly JsonFields[]): readonly SubscriptionDeliveryPreference[] {
   return value.map((item) => {
     if (
       !isString(item.channel) ||
@@ -1437,11 +1438,11 @@ function parseEventType(value: string): SubscriptionEventType {
   return value as SubscriptionEventType
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function stringRecord(value: Record<string, unknown>): Record<string, string> {
+function stringRecord(value: JsonFields): Record<string, string> {
   const entries = Object.entries(value)
 
   if (entries.some(([, entry]) => !isString(entry))) {

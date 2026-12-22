@@ -1,5 +1,6 @@
 import { createServer, request as sendRequest } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { executeNextHttpApiHandler } from "./next/node-handler"
 import type {
@@ -560,7 +561,7 @@ describe("webhook mutation routes", () => {
     let preflights = 0
     const subject = executor(mutationRepository())
 
-    const requestForBody = (body: Readonly<Record<string, unknown>>) => ({
+    const requestForBody = (body: Readonly<JsonFields>) => ({
       canonicalPath: "/api/webhooks/webhook:test/verify",
       key: "webhook-verify-key",
       method: "POST",

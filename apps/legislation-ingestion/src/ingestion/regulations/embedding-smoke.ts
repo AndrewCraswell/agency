@@ -125,7 +125,9 @@ export async function compareRegulatoryEmbeddingSmoke(
 
     const started = performance.now()
     // Shared-client validation remains in place; the single attempt keeps this diagnostic's retry cost bounded.
-    const documents: { embeddings: number[][]; totalTokens: number | undefined } = { embeddings: [], totalTokens: 0 }
+    type EmbeddingSamples = { embeddings: number[][]; totalTokens: number | undefined }
+
+    const documents: EmbeddingSamples = { embeddings: [], totalTokens: 0 }
     let cacheHits = 0
 
     for (let offset = 0; offset < manifest.records.length; offset += 64) {

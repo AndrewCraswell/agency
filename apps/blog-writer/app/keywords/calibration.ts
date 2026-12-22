@@ -95,11 +95,13 @@ export function calibrate(clusters: Cluster[], ourDomainRank: number | null): Ca
  * Three tiers, and the third one is the point. A store that ranks for nothing has no evidence about its own reach,
  * and inventing a ceiling for it would turn every authority-dependent rule into a coin toss dressed as a measurement.
  */
+type AuthorityCeiling = { ceiling: number | null; confidence: Calibration["authorityConfidence"] }
+
 function readAuthorityCeiling(
   wonClusterCount: number,
   wonAuthorities: number[],
   marketAuthorities: number[]
-): { ceiling: number | null; confidence: Calibration["authorityConfidence"] } {
+): AuthorityCeiling {
   if (wonClusterCount >= MINIMUM_WON_CLUSTERS && wonAuthorities.length >= MINIMUM_WON_CLUSTERS) {
     return { ceiling: percentile(wonAuthorities, WON_CEILING_PERCENTILE), confidence: "own_wins" }
   }

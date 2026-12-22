@@ -1,5 +1,6 @@
 import { propagateAttributes, startActiveObservation } from "@langfuse/tracing"
 import { context, trace } from "@opentelemetry/api"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { getActiveSpan, getIsolationScope, withIsolationScope } from "@sentry/core"
 import type { TextStreamPart, ToolSet } from "ai"
@@ -128,7 +129,7 @@ export async function collectChatStream(stream: ReadableStream<TextStreamPart<To
 export function observeChatResponse(options: {
   sessionId: string
   input: unknown
-  metadata: Record<string, unknown>
+  metadata: JsonFields
   start: () => ReadableStream<TextStreamPart<ToolSet>>
   composed?: Promise<ComposedAnswer>
   retainedEvidence?: EvidenceSnapshot[]

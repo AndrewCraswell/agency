@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { z } from "zod"
 import { buildLexicalBillSearchQuery } from "../search/search"
@@ -23,9 +24,9 @@ const planEnvelopeSchema = z
     z
       .object({
         "Execution Time": z.number().finite().nonnegative(),
-        Plan: z.record(z.string(), z.unknown()),
+        Plan: z.record(z.string(), z.json()),
         "Planning Time": z.number().finite().nonnegative(),
-        Settings: z.record(z.string(), z.unknown()).optional()
+        Settings: z.record(z.string(), z.json()).optional()
       })
       .passthrough()
   )
@@ -136,7 +137,7 @@ type QueryPlanNodeSummary = Readonly<{
 }>
 
 export interface QueryPlanDiagnosticClient {
-  query(text: string, values?: unknown[]): Promise<Readonly<{ rows: Record<string, unknown>[] }>>
+  query(text: string, values?: unknown[]): Promise<Readonly<{ rows: JsonFields[] }>>
 }
 
 const definitions: Record<
@@ -274,7 +275,7 @@ function assertReadOnlyStatement(statement: string): void {
   }
 }
 
-function orderedResultDigest(rows: readonly Record<string, unknown>[]): string {
+function orderedResultDigest(rows: readonly JsonFields[]): string {
   const hash = createHash("sha256")
 
   for (const row of rows) {
@@ -285,7 +286,7 @@ function orderedResultDigest(rows: readonly Record<string, unknown>[]): string {
   return `sha256:${hash.digest("hex")}`
 }
 
-function parsePlan(rows: readonly Record<string, unknown>[]): QueryPlanDiagnosticReport["plan"] {
+function parsePlan(rows: readonly JsonFields[]): QueryPlanDiagnosticReport["plan"] {
   const envelope = planEnvelopeSchema.parse(rows[0]?.["QUERY PLAN"])
   const root = envelope[0]
 
@@ -356,7 +357,7 @@ function collectPlanNodes(
   }
 }
 
-function safePlanSettings(input: Readonly<Record<string, unknown>> | undefined) {
+function safePlanSettings(input: Readonly<JsonFields> | undefined) {
   const allowed = z
     .object({
       effective_cache_size: z.union([z.string(), z.number(), z.boolean()]).optional(),

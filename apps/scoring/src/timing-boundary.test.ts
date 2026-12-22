@@ -120,18 +120,20 @@ function replaySabre(samples: readonly SabreSample[]) {
 function expectContactBoundary(vector: TimingBoundaryVector) {
   const qualifies = vector.position !== "below"
 
-  const state =
-    vector.weapon === "epee"
-      ? replayEpee([epeeSample(0, vector.side, EPEE_HIT), epeeSample(vector.elapsedUs, vector.side, EPEE_HIT)])
-      : vector.weapon === "foil"
-        ? replayFoil([
-            foilSample(0, vector.side, FOIL_ON_TARGET),
-            foilSample(vector.elapsedUs, vector.side, FOIL_ON_TARGET)
-          ])
-        : replaySabre([
-            sabreSample(0, vector.side, SABRE_READY),
-            sabreSample(vector.elapsedUs, vector.side, SABRE_READY)
-          ])
+  let state
+  if (vector.weapon === "epee") {
+    state = replayEpee([epeeSample(0, vector.side, EPEE_HIT), epeeSample(vector.elapsedUs, vector.side, EPEE_HIT)])
+  } else if (vector.weapon === "foil") {
+    state = replayFoil([
+      foilSample(0, vector.side, FOIL_ON_TARGET),
+      foilSample(vector.elapsedUs, vector.side, FOIL_ON_TARGET)
+    ])
+  } else {
+    state = replaySabre([
+      sabreSample(0, vector.side, SABRE_READY),
+      sabreSample(vector.elapsedUs, vector.side, SABRE_READY)
+    ])
+  }
 
   expect(state.hits, vector.id).toHaveLength(qualifies ? 1 : 0)
 }

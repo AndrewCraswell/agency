@@ -94,11 +94,11 @@ function normalizeMalformedCitations(markdown: string) {
 
   protect(markdownParser.parse(masked))
 
-  const edits = candidates
-    .filter(
-      (candidate) => !protectedRanges.some((range) => candidate.start >= range.start && candidate.end <= range.end)
-    )
-    .map((candidate) => candidate.end - 1)
+  const edits = candidates.flatMap((candidate) =>
+    !protectedRanges.some((range) => candidate.start >= range.start && candidate.end <= range.end)
+      ? [candidate.end - 1]
+      : []
+  )
 
   let normalized = markdown
 

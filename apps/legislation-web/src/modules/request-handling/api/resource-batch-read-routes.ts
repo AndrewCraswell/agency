@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import {
@@ -190,11 +191,11 @@ function isResourceType(value: unknown): value is ResourceType {
   return isString(value) && (RESOURCE_TYPES as readonly string[]).includes(value)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactKeys(value: JsonFields, expected: readonly string[]): boolean {
   const actual = Object.keys(value)
 
   return actual.length === expected.length && expected.every((key) => actual.includes(key))

@@ -6,6 +6,7 @@ import {
   type EpeeResistanceSample
 } from "./epee-resistance.js"
 import { advanceFoilScoring, createFoilScoringState, type FoilSample } from "./foil.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { advanceSabreScoring, createSabreScoringState, type SabreContact, type SabreSample } from "./sabre.js"
 import { generateTimingBoundaryVectors, type TimingBoundarySide, type TimingBoundaryVector } from "./timing-boundary.js"
@@ -208,9 +209,19 @@ function makeExpected(
   hits: readonly GoldenVectorHit[],
   diagnostics: readonly GoldenVectorDiagnostic[] = []
 ): GoldenVectorExpected {
+  function resolveDisposition() {
+    if (hits.length > 0) {
+      return "qualified-hit"
+    }
+    if (diagnostics.length > 0) {
+      return "diagnostic"
+    }
+    return "no-hit"
+  }
+
   return Object.freeze({
     diagnostics: Object.freeze([...diagnostics]),
-    disposition: hits.length > 0 ? "qualified-hit" : diagnostics.length > 0 ? "diagnostic" : "no-hit",
+    disposition: resolveDisposition(),
     hits: Object.freeze([...hits])
   })
 }
@@ -366,7 +377,7 @@ function makeFixture(vector: TimingBoundaryVector, table: TimingTable): GoldenVe
   return makeSabreFixture(vector, table)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

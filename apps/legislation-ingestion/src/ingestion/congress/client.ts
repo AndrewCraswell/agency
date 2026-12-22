@@ -1,3 +1,4 @@
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { RetryingHttpClient } from "../http-client.js"
@@ -137,13 +138,12 @@ export class CongressClient {
     }
   }
 
-  async *members(congress: number): AsyncGenerator<readonly unknown[]> {
+  async *members(congress: number): AsyncGenerator<readonly JsonValue[]> {
     yield* this.#pages(`member/congress/${congress}`, "members", { currentMember: "false" })
   }
 
-  async getMember(bioguideId: string): Promise<unknown> {
-    return z.object({ member: z.record(z.string(), z.unknown()) }).parse(await this.#json(`member/${bioguideId}`))
-      .member
+  async getMember(bioguideId: string) {
+    return z.object({ member: z.record(z.string(), z.json()) }).parse(await this.#json(`member/${bioguideId}`)).member
   }
 
   async *amendments(
@@ -171,10 +171,10 @@ export class CongressClient {
     }
   }
 
-  async getAmendmentBundle(reference: CongressAmendmentReference): Promise<unknown> {
+  async getAmendmentBundle(reference: CongressAmendmentReference) {
     const path = `amendment/${reference.congress}/${reference.type.toLowerCase()}/${reference.number}`
     const detail = await this.#json(path)
-    const amendment = z.object({ amendment: z.record(z.string(), z.unknown()) }).parse(detail).amendment
+    const amendment = z.object({ amendment: z.record(z.string(), z.json()) }).parse(detail).amendment
 
     const collectionCount = (key: "actions" | "textVersions") =>
       z.object({ count: z.number().int().nonnegative() }).safeParse(amendment[key]).data?.count ?? 0
@@ -199,9 +199,9 @@ export class CongressClient {
     )
   }
 
-  async getCommitteeMeeting(reference: CongressCommitteeMeetingReference): Promise<unknown> {
+  async getCommitteeMeeting(reference: CongressCommitteeMeetingReference) {
     const path = `committee-meeting/${reference.congress}/${reference.chamber.toLowerCase()}/${reference.eventId}`
-    const detail = z.object({ committeeMeeting: z.record(z.string(), z.unknown()) }).parse(await this.#json(path))
+    const detail = z.object({ committeeMeeting: z.record(z.string(), z.json()) }).parse(await this.#json(path))
 
     return { meeting: detail.committeeMeeting, sourceUrl: reference.url }
   }
@@ -213,9 +213,9 @@ export class CongressClient {
     yield* this.#references(`hearing/${congress}`, "hearings", hearingReferenceSchema, startOffset)
   }
 
-  async getHearing(reference: CongressHearingReference): Promise<unknown> {
+  async getHearing(reference: CongressHearingReference) {
     const path = `hearing/${reference.congress}/${reference.chamber.toLowerCase()}/${reference.jacketNumber}`
-    const detail = z.object({ hearing: z.record(z.string(), z.unknown()) }).parse(await this.#json(path))
+    const detail = z.object({ hearing: z.record(z.string(), z.json().optional()) }).parse(await this.#json(path))
 
     return { hearing: detail.hearing, sourceUrl: reference.url }
   }
@@ -227,11 +227,11 @@ export class CongressClient {
     yield* this.#references(`committee-report/${congress}`, "reports", committeeReportReferenceSchema, startOffset)
   }
 
-  async getCommitteeReportBundle(reference: CongressCommitteeReportReference): Promise<unknown> {
+  async getCommitteeReportBundle(reference: CongressCommitteeReportReference) {
     const path = `committee-report/${reference.congress}/${reference.type.toLowerCase()}/${reference.number}`
 
     const detail = z
-      .object({ committeeReports: z.array(z.record(z.string(), z.unknown())).min(1) })
+      .object({ committeeReports: z.array(z.record(z.string(), z.json())).min(1) })
       .parse(await this.#json(path))
 
     const report =
@@ -257,20 +257,20 @@ export class CongressClient {
     )
   }
 
-  async getHouseVoteBundle(reference: CongressHouseVoteReference): Promise<unknown> {
+  async getHouseVoteBundle(reference: CongressHouseVoteReference) {
     const path = `house-vote/${reference.congress}/${reference.sessionNumber}/${reference.rollCallNumber}`
     const [detail, members] = await Promise.all([this.#json(path), this.#houseVoteMembers(`${path}/members`)])
 
     return {
       members,
       reference,
-      vote: z.object({ houseRollCallVote: z.record(z.string(), z.unknown()) }).parse(detail).houseRollCallVote
+      vote: z.object({ houseRollCallVote: z.record(z.string(), z.json()) }).parse(detail).houseRollCallVote
     }
   }
 
-  async #houseVoteMembers(path: string): Promise<Record<string, unknown>> {
-    const results: unknown[] = []
-    let metadata: Record<string, unknown> | undefined
+  async #houseVoteMembers(path: string): Promise<JsonFields> {
+    const results: JsonValue[] = []
+    let metadata: JsonFields | undefined
     let expectedCount: number | undefined
     let offset = 0
 
@@ -284,9 +284,9 @@ export class CongressClient {
 
       const page = Array.isArray(response.houseRollCallVoteMemberVotes)
         ? { results: response.houseRollCallVoteMemberVotes }
-        : z.record(z.string(), z.unknown()).parse(response.houseRollCallVoteMemberVotes)
+        : z.record(z.string(), z.json()).parse(response.houseRollCallVoteMemberVotes)
 
-      const pageResults = z.array(z.unknown()).parse(page.results ?? [])
+      const pageResults = z.array(z.json()).parse(page.results ?? [])
       metadata ??= page
       expectedCount ??= response.pagination.count
       results.push(...pageResults)
@@ -307,7 +307,7 @@ export class CongressClient {
     return { ...metadata, results }
   }
 
-  async getBillBundle(reference: CongressBillReference): Promise<unknown> {
+  async getBillBundle(reference: CongressBillReference) {
     const path = `bill/${reference.congress}/${reference.type.toLowerCase()}/${reference.number}`
 
     const [bill, actions, committees, cosponsors, relatedBills, subjects, summaries, textVersions] = await Promise.all([
@@ -321,7 +321,7 @@ export class CongressClient {
       this.#collection(`${path}/text`, "textVersions")
     ])
 
-    const billObject = z.object({ bill: z.record(z.string(), z.unknown()) }).parse(bill).bill
+    const billObject = z.object({ bill: z.record(z.string(), z.json()) }).parse(bill).bill
 
     return {
       actions,
@@ -335,8 +335,8 @@ export class CongressClient {
     }
   }
 
-  async #collection(path: string, key: string): Promise<unknown[]> {
-    const records: unknown[] = []
+  async #collection(path: string, key: string): Promise<JsonValue[]> {
+    const records: JsonValue[] = []
 
     for await (const page of this.#pages(path, key)) {
       records.push(...page)
@@ -349,12 +349,12 @@ export class CongressClient {
     path: string,
     key: string,
     parameters: Readonly<Record<string, string>> = {}
-  ): AsyncGenerator<readonly unknown[]> {
+  ): AsyncGenerator<readonly JsonValue[]> {
     let offset = 0
 
     for (;;) {
       const response = z
-        .record(z.string(), z.unknown())
+        .record(z.string(), z.json())
         .parse(await this.#json(path, { ...parameters, limit: "250", offset: String(offset) }))
 
       const value = response[key]
@@ -380,7 +380,7 @@ export class CongressClient {
 
     for (;;) {
       const response = z
-        .record(z.string(), z.unknown())
+        .record(z.string(), z.json())
         .parse(await this.#json(path, { limit: String(this.#pageSize), offset: String(offset) }))
 
       const records = z.array(schema).parse(response[key] ?? [])
@@ -399,7 +399,7 @@ export class CongressClient {
     }
   }
 
-  async #json(path: string, parameters: Readonly<Record<string, string>> = {}): Promise<unknown> {
+  async #json(path: string, parameters: Readonly<Record<string, string>> = {}) {
     const url = new URL(path.replace(/^\//, ""), `${this.#baseUrl.href.replace(/\/$/, "")}/`)
     url.searchParams.set("api_key", this.#apiKey)
     url.searchParams.set("format", "json")

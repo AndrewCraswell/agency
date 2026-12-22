@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { fixtureList, fixtureObject, fixtureRows } from "@repo/legislation-core/testing/fixture-data"
 import { beforeAll, describe, expect, it } from "vitest"
 import { congressBillBundleSchema, normalizeCongressBillBundle } from "./normalize.js"
 
@@ -49,11 +50,11 @@ describe("Congress.gov normalization", () => {
   })
 
   it("accepts null optional fields in older Congress records", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
     source.textVersions = [
       { date: null, formats: [{ type: "PDF", url: "https://www.congress.gov/older.pdf" }], type: "Introduced" }
     ]
-    const bill = source.bill as Record<string, unknown>
+    const bill = fixtureObject(source.bill)
     bill.introducedDate = null
     bill.originChamber = null
     source.relatedBills = [
@@ -86,8 +87,8 @@ describe("Congress.gov normalization", () => {
   })
 
   it("keeps duplicate provider actions distinct by their source order", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
-    const actions = source.actions as unknown[]
+    const source = fixtureObject(structuredClone(fixture))
+    const actions = fixtureList(source.actions)
     actions.push(structuredClone(actions[0]))
 
     const aggregate = normalizeCongressBillBundle(source)
@@ -96,8 +97,8 @@ describe("Congress.gov normalization", () => {
   })
 
   it("ignores actions without representable text while preserving source ordinals", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
-    const actions = source.actions as Array<Record<string, unknown>>
+    const source = fixtureObject(structuredClone(fixture))
+    const actions = fixtureRows(source.actions)
     actions.splice(1, 0, { actionDate: "2025-02-04", type: "Committee" })
 
     const aggregate = normalizeCongressBillBundle(source)
@@ -130,7 +131,7 @@ describe("Congress.gov normalization", () => {
   })
 
   it("links structured committee identifiers without replacing source names", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
     source.committees = [{ name: "House Administration", systemCode: "hsha00" }]
 
     const aggregate = normalizeCongressBillBundle(source)

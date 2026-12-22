@@ -46,6 +46,7 @@ import {
   embeddingRouteFor,
   type EmbeddingSearchTool
 } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { analyzeLegislation } from "@repo/legislation-core/research/analytics"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
@@ -174,10 +175,12 @@ function isTransientSupportingMaterialSearchFailure(error: unknown): boolean {
   )
 }
 
+type HybridBranches<Semantic, Lexical> = Readonly<{ lexical?: Lexical; semantic?: Semantic; warnings: string[] }>
+
 export function resolveSupportingMaterialHybridBranches<Semantic, Lexical>(
   semanticResult: PromiseSettledResult<Semantic>,
   lexicalResult: PromiseSettledResult<Lexical>
-): Readonly<{ lexical?: Lexical; semantic?: Semantic; warnings: string[] }> {
+): HybridBranches<Semantic, Lexical> {
   if (semanticResult.status === "rejected" && !isTransientSupportingMaterialSearchFailure(semanticResult.reason)) {
     throw semanticResult.reason
   }
@@ -575,7 +578,7 @@ export function amendmentSearchPageState(
   offset: number,
   limit: number,
   candidateCapReached: boolean
-): Readonly<{ nextOffset?: number; truncated: boolean }> {
+) {
   const hasKnownRemaining = candidateCount > offset + limit
 
   return {
@@ -1077,7 +1080,7 @@ export function lexicalSupportingMaterialPageState(
   limit: number,
   rowCount: number,
   candidateWindowCapped: boolean
-): { nextCursor: string | undefined; truncated: boolean } {
+) {
   const pageLength = Math.min(rowCount, limit)
   const truncated = rowCount > limit || candidateWindowCapped
   const nextOffset = offset + pageLength
@@ -1286,7 +1289,7 @@ function supportingMaterialLexicalScope(input: SupportingMaterialSearchInput): S
 }
 
 interface LexicalSupportingMaterialCandidate {
-  [key: string]: unknown
+  [key: string]: JsonValue | undefined
   candidateWindowCapped: boolean
   id: string
   lexicalScore: number
@@ -1792,7 +1795,7 @@ function encodeChangeCursor(value: { id: string; observedAt: Date }): string {
   return Buffer.from(JSON.stringify({ id: value.id, observedAt: value.observedAt.toISOString() })).toString("base64url")
 }
 
-function decodeChangeCursor(cursor: string | undefined): { id?: string; observedAt?: Date } {
+function decodeChangeCursor(cursor: string | undefined) {
   if (cursor === undefined) {
     return {}
   }

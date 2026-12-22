@@ -366,11 +366,14 @@ function advanceContact(
   const hasWhiteDiagnostic =
     state.whiteDiagnostic === "white-on" || contact.circuitBCFault === "abnormalChange" || controlBreakQualified
 
-  const whiteDiagnostic: SabreWhiteDiagnostic = hasWhiteDiagnostic
-    ? "white-on"
-    : contact.circuitBCFault === "indeterminate" || contact.circuitBCFault === "unavailable"
-      ? contact.circuitBCFault
-      : "white-off"
+  let whiteDiagnostic: SabreWhiteDiagnostic
+  if (hasWhiteDiagnostic) {
+    whiteDiagnostic = "white-on"
+  } else if (contact.circuitBCFault === "indeterminate" || contact.circuitBCFault === "unavailable") {
+    whiteDiagnostic = contact.circuitBCFault
+  } else {
+    whiteDiagnostic = "white-off"
+  }
 
   const diagnostics = collectDiagnosticDecisions(side, state, contact, yellowDiagnostic, whiteDiagnostic, atUs)
 

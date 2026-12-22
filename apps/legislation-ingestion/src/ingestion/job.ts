@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { ingestionLocks, ingestionRuns, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, lt, lte, sql } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
 import { isDeferredIngestionError } from "./deferred.js"
@@ -21,7 +22,7 @@ export const JOB_EXIT_CODE = {
   succeeded: 0
 } as const
 
-export interface JobCounts {
+export type JobCounts = {
   discovered: number
   failed: number
   inserted: number
@@ -32,7 +33,7 @@ export interface JobCounts {
 }
 
 export interface JobResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   correlationId: string
   counts: JobCounts
   deferKind?: string
@@ -239,7 +240,7 @@ export async function runIngestionJob(
     checkpointStream?: string
     leaseDurationMinutes?: number
     operation: string
-    scope: Readonly<Record<string, unknown>>
+    scope: Readonly<JsonFields>
     scopeKey: string
     source: string
     workflowExecutionId?: string

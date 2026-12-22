@@ -8,6 +8,7 @@ import { waitForDatabase } from "@repo/legislation-core/database/readiness"
 import { jurisdictionId as canonicalJurisdictionId } from "@repo/legislation-core/domain/identifiers"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { Command } from "commander"
@@ -1314,7 +1315,7 @@ async function syncCongressAmendmentData(options: {
       async () => {
         const counts = createJobCounts()
         const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
-        let checkpoint: Readonly<Record<string, unknown>> | undefined
+        let checkpoint: Readonly<JsonFields> | undefined
 
         for (let congress = start; congress <= end; congress += 1) {
           const synchronized = await synchronizeCongressAmendments(database, client, congress, {
@@ -1383,7 +1384,7 @@ async function syncCongressCommitteeReportData(options: {
       async () => {
         const counts = createJobCounts()
         const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
-        let checkpoint: Readonly<Record<string, unknown>> | undefined
+        let checkpoint: Readonly<JsonFields> | undefined
 
         for (let congress = start; congress <= end; congress += 1) {
           const synchronized = await synchronizeCongressCommitteeReports(database, client, congress, {
@@ -1466,7 +1467,7 @@ async function syncCongressEventData(options: {
       async () => {
         const counts = createJobCounts()
         const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
-        let checkpoint: Readonly<Record<string, unknown>> | undefined
+        let checkpoint: Readonly<JsonFields> | undefined
 
         for (let congress = start; congress <= end; congress += 1) {
           for (const domain of domains) {
@@ -1543,7 +1544,7 @@ async function syncCongressHouseVoteData(options: {
       async () => {
         const counts = createJobCounts()
         const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
-        let checkpoint: Readonly<Record<string, unknown>> | undefined
+        let checkpoint: Readonly<JsonFields> | undefined
 
         for (let congress = start; congress <= end; congress += 1) {
           for (const session of sessions) {
@@ -1619,7 +1620,7 @@ async function syncSenateVoteData(options: {
       async () => {
         const counts = createJobCounts()
         const failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>> = []
-        let checkpoint: Readonly<Record<string, unknown>> | undefined
+        let checkpoint: Readonly<JsonFields> | undefined
 
         for (let congress = start; congress <= end; congress += 1) {
           for (const session of sessions) {

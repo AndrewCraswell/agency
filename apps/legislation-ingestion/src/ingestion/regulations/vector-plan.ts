@@ -5,6 +5,7 @@ import {
   type RegulatoryEmbeddingModel
 } from "@repo/legislation-core/embeddings/embedding-routing"
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
@@ -80,7 +81,7 @@ async function buildLegalEmbeddingPlan(
   const route = regulatoryEmbeddingRouteForModel(model)
 
   const generation = (
-    await client.query<{ metadata: Record<string, unknown> }>(
+    await client.query<{ metadata: JsonFields }>(
       `SELECT g.metadata FROM legislation.legal_search_generations g
         WHERE g.id=$1 AND EXISTS (
           SELECT 1 FROM legislation.legal_search_memberships m WHERE m.generation_id=g.id AND NOT EXISTS (

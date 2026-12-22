@@ -2,6 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { bills, legislativeSessions, people, votePositions, votes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { validateVoteDateRange, type VoteDateRange } from "@repo/legislation-core/domain/vote-date-range"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -507,7 +508,7 @@ function decodePersonVoteCursor(value: string | undefined, scope: PersonVoteCurs
   }
 }
 
-function decode(value: string | undefined, label: string): unknown | undefined {
+function decode(value: string | undefined, label: string) {
   if (value === undefined) {
     return undefined
   }
@@ -523,7 +524,7 @@ function invalid(label: string) {
   return new LegislationError("invalid_request", `Invalid ${label}`)
 }
 
-function record(value: unknown): value is Record<string, unknown> {
+function record(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

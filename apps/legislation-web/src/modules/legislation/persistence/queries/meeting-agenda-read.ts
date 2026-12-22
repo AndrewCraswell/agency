@@ -7,6 +7,7 @@ import {
   legislativeEvents
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -373,7 +374,7 @@ function nonnegativeInteger(value: number, name: string): number {
   return value
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

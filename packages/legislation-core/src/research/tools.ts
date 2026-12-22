@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import {
   analyticsCatalogSchema,
@@ -321,7 +322,7 @@ function failure(error: unknown, logger: Logger) {
 
 async function executeTool<T>(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   operation: () => Promise<T>,
   logger: Logger,
   telemetry?: Telemetry
@@ -401,7 +402,7 @@ export function createLegislationResearchTools(
 ) {
   function tool<T>(
     name: string,
-    input: Readonly<Record<string, unknown>>,
+    input: Readonly<JsonFields>,
     operation: () => Promise<T>,
     logger: Logger,
     telemetry?: Telemetry
@@ -440,7 +441,7 @@ export function createLegislationResearchTools(
 
           try {
             const parsed = inputSchema.parse(input)
-            const selection = z.record(z.string(), z.unknown()).parse(parsed)
+            const selection = z.record(z.string(), z.json().optional()).parse(parsed)
             const page = readResultPage(name, selection)
             stage = "execution"
             const { cursor: _cursor, ...withoutCursor } = page.input

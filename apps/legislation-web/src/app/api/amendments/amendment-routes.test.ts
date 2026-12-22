@@ -83,7 +83,7 @@ describe("bill, amendment, and vote amendment route handlers", () => {
 
   it.each(
     routes.flatMap(({ name, route, supportedMethod, url }) =>
-      methods.filter((method) => method !== supportedMethod).map((method) => ({ method, name, route, url }))
+      methods.flatMap((method) => (method !== supportedMethod ? [{ method, name, route, url }] : []))
     )
   )("returns the canonical not-found response for the $method $name route", async ({ method, name, route, url }) => {
     const request = new Request(url, { headers: { "x-correlation-id": `${name}-unsupported` }, method })

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { isIsoDate, isRfc3339Timestamp } from "./canonical-projection"
@@ -48,7 +49,7 @@ export type SmokeReport = Readonly<{
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -804,7 +805,7 @@ function expectedSelfPath(path: string): string {
   return `${url.pathname}${url.search}`
 }
 
-async function parseJson(response: Response): Promise<unknown> {
+async function parseJson(response: Response) {
   try {
     return await response.json()
   } catch {
@@ -872,7 +873,7 @@ function hasCanonicalRecord(value: unknown): boolean {
   return value.sources.every(hasSourceReference)
 }
 
-function hasPageEnvelope(body: Record<string, unknown>, itemsMustBeCanonical: boolean, expectedSelf?: string): boolean {
+function hasPageEnvelope(body: JsonFields, itemsMustBeCanonical: boolean, expectedSelf?: string): boolean {
   const links = body.links
   const meta = body.meta
 
@@ -925,7 +926,7 @@ function hasBillSummary(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   )
 }
 
-function hasBillPageEnvelope(body: Record<string, unknown>, canonicalApiBaseUrl: URL | undefined): boolean {
+function hasBillPageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined): boolean {
   return (
     hasPageEnvelope(body, true) &&
     Array.isArray(body.data) &&
@@ -963,7 +964,7 @@ export function canonicalSmokeApiBaseUrl(value: string | URL): URL {
 function hasSearchMatch(
   value: unknown,
   recordType: "bill" | "supporting-material"
-): value is Record<string, unknown> & { mode: "hybrid" | "lexical" | "semantic" } {
+): value is JsonFields & { mode: "hybrid" | "lexical" | "semantic" } {
   if (
     !isRecord(value) ||
     (value.mode !== "hybrid" && value.mode !== "lexical" && value.mode !== "semantic") ||
@@ -1052,10 +1053,7 @@ function hasSupportingMaterialSummary(value: unknown, canonicalApiBaseUrl: URL |
   )
 }
 
-function hasSupportingMaterialPageEnvelope(
-  body: Record<string, unknown>,
-  canonicalApiBaseUrl: URL | undefined
-): boolean {
+function hasSupportingMaterialPageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined): boolean {
   return (
     hasPageEnvelope(body, true) &&
     Array.isArray(body.data) &&
@@ -1152,11 +1150,7 @@ function hasVoteDetail(value: unknown, canonicalApiBaseUrl: URL | undefined): bo
   )
 }
 
-function hasVotePageEnvelope(
-  body: Record<string, unknown>,
-  canonicalApiBaseUrl: URL | undefined,
-  expectedSelf: string
-): boolean {
+function hasVotePageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined, expectedSelf: string): boolean {
   return (
     hasPageEnvelope(body, false, expectedSelf) &&
     Array.isArray(body.data) &&
@@ -1194,11 +1188,7 @@ function hasChangeEvent(value: unknown, canonicalApiBaseUrl: URL | undefined): b
   return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/changes", canonicalApiBaseUrl)
 }
 
-function hasChangePageEnvelope(
-  body: Record<string, unknown>,
-  canonicalApiBaseUrl: URL | undefined,
-  expectedSelf: string
-): boolean {
+function hasChangePageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined, expectedSelf: string): boolean {
   return (
     hasPageEnvelope(body, false, expectedSelf) &&
     Array.isArray(body.data) &&
@@ -1612,7 +1602,7 @@ function hasCanonicalSearchHit(value: unknown, canonicalApiBaseUrl: URL | undefi
 }
 
 function hasSearchEnvelope(
-  body: Record<string, unknown>,
+  body: JsonFields,
   requireNonEmptySearch: boolean,
   canonicalApiBaseUrl: URL | undefined,
   expectedSelf?: string
@@ -1660,7 +1650,7 @@ function hasSearchEnvelope(
   })
 }
 
-function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): boolean {
+function hasBatchEnvelope(body: JsonFields, expectedSelf: string): boolean {
   const data = body.data
   const links = body.links
   const meta = body.meta
@@ -1716,11 +1706,7 @@ function hasBatchEnvelope(body: Record<string, unknown>, expectedSelf: string): 
   })
 }
 
-function hasVoteBatchEnvelope(
-  body: Record<string, unknown>,
-  canonicalApiBaseUrl: URL | undefined,
-  expectedSelf: string
-): boolean {
+function hasVoteBatchEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined, expectedSelf: string): boolean {
   if (!hasBatchEnvelope(body, expectedSelf) || !Array.isArray(body.data)) {
     return false
   }
@@ -2287,7 +2273,7 @@ function lifecyclePage(
   )
 }
 
-function subscriptionData(body: unknown): Record<string, unknown> | undefined {
+function subscriptionData(body: unknown): JsonFields | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
@@ -2295,7 +2281,7 @@ function subscriptionData(body: unknown): Record<string, unknown> | undefined {
   return body.data
 }
 
-function webhookData(body: unknown): Record<string, unknown> | undefined {
+function webhookData(body: unknown): JsonFields | undefined {
   if (!isRecord(body) || !isRecord(body.data)) {
     return undefined
   }
@@ -2306,7 +2292,7 @@ function webhookData(body: unknown): Record<string, unknown> | undefined {
 function webhookWithSecretData(
   body: unknown,
   canonicalApiBaseUrl: URL | undefined
-): Readonly<{ keyId: string; secret: string; webhook: Record<string, unknown> }> | undefined {
+): Readonly<{ keyId: string; secret: string; webhook: JsonFields }> | undefined {
   const data = webhookData(body)
 
   if (

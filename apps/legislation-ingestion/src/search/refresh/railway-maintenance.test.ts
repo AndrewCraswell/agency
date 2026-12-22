@@ -87,6 +87,16 @@ function harness(
     const service = variables.serviceId
     const isStoppedMcp = options.hasStoppedMcp && service === "mcp" && stopped.get(service)
 
+    function resolveStatus() {
+      if (isStoppedMcp) {
+        return "EXITED"
+      }
+      if (stopped.get(service) && !options.hasRunningReplica) {
+        return "REMOVED"
+      }
+      return "RUNNING"
+    }
+
     const deployment = {
       id: service,
       environmentId: options.hasWrongScope ? "production" : "staging",
@@ -95,7 +105,7 @@ function harness(
       instances: [
         {
           id: `${service}-replica`,
-          status: isStoppedMcp ? "EXITED" : stopped.get(service) && !options.hasRunningReplica ? "REMOVED" : "RUNNING"
+          status: resolveStatus()
         }
       ]
     }

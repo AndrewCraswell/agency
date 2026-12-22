@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { Breadcrumb, ErrorEvent, Event, SpanJSON, TransactionEvent } from "@sentry/core"
 import { isString } from "es-toolkit"
 import { z } from "zod"
@@ -117,7 +118,7 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
   const trace = traceContext(context.trace, policy)
   const correlation = telemetryCorrelationSchema.safeParse(context.correlation)
   const extra = payloadRecord(event.extra)
-  const safeExtra: Record<string, unknown> = projectSentryMetadata(extra, policy)
+  const safeExtra: JsonFields = projectSentryMetadata(extra, policy)
 
   if (extra.measurement !== undefined) {
     const measurement = payloadRecord(extra.measurement)

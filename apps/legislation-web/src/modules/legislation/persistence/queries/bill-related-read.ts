@@ -3,6 +3,7 @@ import { billActions, billEmbeddings, billRelations, bills } from "@repo/legisla
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -588,7 +589,7 @@ function clamp(value: number): number {
   return Math.max(0, Math.min(1, value))
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

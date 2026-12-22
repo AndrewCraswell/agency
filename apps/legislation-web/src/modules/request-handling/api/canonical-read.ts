@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
@@ -584,7 +585,7 @@ function isBillSummary(value: unknown): value is import("./canonical-projection"
   )
 }
 
-function isCanonicalRecord(value: unknown, type: string): value is Record<string, unknown> {
+function isCanonicalRecord(value: unknown, type: string): value is JsonFields {
   return (
     isRecord(value) &&
     value.type === type &&
@@ -655,7 +656,7 @@ function isProcessingStatus(value: unknown): boolean {
   )
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

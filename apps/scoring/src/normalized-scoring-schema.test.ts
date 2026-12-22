@@ -160,16 +160,18 @@ const resultForState = (stateName: NormalizedResult["state"]) => {
     }
   }
 
-  const errorCode =
-    stateName === "capacity"
-      ? "capacity"
-      : stateName === "exhausted"
-        ? "exhausted"
-        : stateName === "fault"
-          ? "fault"
-          : stateName === "overflow"
-            ? "overflow"
-            : "none"
+  let errorCode
+  if (stateName === "capacity") {
+    errorCode = "capacity"
+  } else if (stateName === "exhausted") {
+    errorCode = "exhausted"
+  } else if (stateName === "fault") {
+    errorCode = "fault"
+  } else if (stateName === "overflow") {
+    errorCode = "overflow"
+  } else {
+    errorCode = "none"
+  }
 
   return {
     ...result(),

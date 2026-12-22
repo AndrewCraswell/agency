@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 const maintenanceVariable = "LEGISLATION_STAGING_REFRESH_MAINTENANCE"
@@ -91,7 +92,7 @@ export function createVerifiedRailwayMaintenance(
   let hasPreparedValidation = false
   const restorationIds = new Map<string, string>()
 
-  async function api(document: string, variables: Record<string, unknown>) {
+  async function api(document: string, variables: JsonFields) {
     const output: unknown = JSON.parse(
       await run(["api", document, "--variables", JSON.stringify(variables), "--compact"])
     )

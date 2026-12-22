@@ -1,4 +1,5 @@
 import type { Client } from "@modelcontextprotocol/client"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
 import { expect } from "vitest"
 import { z } from "zod"
@@ -6,7 +7,7 @@ import { z } from "zod"
 export async function readFragmentedResult(
   client: Client,
   name: string,
-  input: Record<string, unknown>
+  input: JsonFields
 ): Promise<z.infer<ReturnType<typeof z.json>>> {
   let cursor: string | undefined
   let text = ""

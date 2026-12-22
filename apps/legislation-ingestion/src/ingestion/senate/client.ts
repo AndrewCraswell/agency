@@ -133,7 +133,7 @@ export class SenateClient {
   }
 }
 
-function parseXml(bytes: Uint8Array): unknown {
+function parseXml(bytes: Uint8Array) {
   return parser.parse(new TextDecoder().decode(bytes))
 }
 

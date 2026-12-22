@@ -1,5 +1,6 @@
 import { billDocuments, bills, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { legislativeSessionId } from "@repo/legislation-core/domain/identifiers"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, inArray, isNotNull, isNull, like, lt, lte, or } from "drizzle-orm"
 import { z } from "zod"
 import { drainBillDocuments, drainEmbeddings, type DerivedBackfillExecutionInput } from "../backfill/derived.js"
@@ -144,7 +145,7 @@ export async function processStateContentBatch(
       const selected = [...pending, ...discovered.filter((bill) => !carried.includes(bill.id))]
       const pendingEmbeddingBillIds = prioritized.slice(billLimit)
       const counts = createJobCounts()
-      const outcomes: Array<Record<string, unknown>> = []
+      const outcomes: Array<JsonFields> = []
       await runStateContentBills(selected, billConcurrency, async (bill) => {
         const documents = await drainBillDocuments(
           input,

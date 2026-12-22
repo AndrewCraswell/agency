@@ -8,6 +8,7 @@ import {
   organizationId,
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
@@ -44,7 +45,7 @@ const meetingBundleSchema = z.object({
       congress: z.number().int().positive(),
       date: z.string().min(1),
       eventId: z.string().min(1),
-      location: z.record(z.string(), z.unknown()).optional(),
+      location: z.record(z.string(), z.json()).optional(),
       meetingDocuments: z.array(z.unknown()).default([]),
       meetingStatus: optionalString,
       relatedItems: z.object({ bills: z.array(billSchema).default([]) }).default({ bills: [] }),
@@ -184,7 +185,7 @@ function eventProvenance(sourceUrl: string, context: CongressEventNormalizationC
  * Its declared location can prove a physical or virtual setting, but a hybrid
  * or otherwise unclassified location must remain unknown.
  */
-function sourceRemoteStatus(location: Record<string, unknown> | undefined): boolean | undefined {
+function sourceRemoteStatus(location: JsonFields | undefined): boolean | undefined {
   if (location === undefined) {
     return undefined
   }

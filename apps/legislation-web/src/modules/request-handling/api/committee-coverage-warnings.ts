@@ -1,7 +1,8 @@
 import { readDirectoryObservation } from "@repo/legislation-core/domain/committee-directory-observation"
+import type { JsonFields } from "@repo/legislation-core/input"
 
 export function personCommitteeCoverageWarnings(
-  checkpoints: readonly { stream: string; cursor: Record<string, unknown> }[],
+  checkpoints: readonly { stream: string; cursor: JsonFields }[],
   personId: string
 ): string[] {
   return checkpoints
@@ -26,7 +27,7 @@ export function personCommitteeCoverageWarnings(
 
 /** Source coverage describes the Congress roster, not the filtered result page. */
 export function committeeCoverageWarnings(
-  checkpoints: readonly { stream: string; cursor: Record<string, unknown> }[],
+  checkpoints: readonly { stream: string; cursor: JsonFields }[],
   organization: { chamber: string | null; name: string }
 ): string[] {
   return checkpoints

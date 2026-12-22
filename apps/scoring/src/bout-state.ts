@@ -1,6 +1,7 @@
 import { isNumber, isString } from "es-toolkit"
 import { createEpeeResistanceScoringState, type EpeeResistanceScoringState } from "./epee-resistance.js"
 import { createFoilScoringState, type FoilScoringState } from "./foil.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { createSabreScoringState, type SabreScoringState } from "./sabre.js"
 
@@ -65,7 +66,7 @@ function isWeapon(value: unknown): value is Weapon {
   return value === "epee" || value === "foil" || value === "sabre"
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
@@ -77,7 +78,7 @@ function assertBoutId(boutId: unknown): asserts boutId is string {
   }
 }
 
-function hasExactlyKeys(value: Record<string, unknown>, allowedKeys: readonly string[]): boolean {
+function hasExactlyKeys(value: JsonFields, allowedKeys: readonly string[]): boolean {
   const keys = Reflect.ownKeys(value)
 
   return keys.length === allowedKeys.length && keys.every((key) => isString(key) && allowedKeys.includes(key))

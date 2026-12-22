@@ -1,6 +1,7 @@
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
 /** RC-02 logical remote-command and bout-event contracts; not a crypto or reducer implementation. */
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const REMOTE_CONTROL_SCHEMA_VERSION = 1
@@ -334,7 +335,7 @@ const CAUSES = {
   "score.clear.supervisor": ["score.clear"]
 } as const satisfies Record<RemoteCommandKey, readonly Exclude<BoutStateEventCause, "command.rejected">[]>
 
-function record(value: unknown): value is Record<string, unknown> {
+function record(value: unknown): value is JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -346,7 +347,7 @@ function record(value: unknown): value is Record<string, unknown> {
   })
 }
 
-function keys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function keys(value: JsonFields, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
   return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))

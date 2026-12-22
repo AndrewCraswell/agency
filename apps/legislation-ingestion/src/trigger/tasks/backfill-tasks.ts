@@ -1,5 +1,6 @@
 import { createDatabase, type LegislationDatabase } from "@repo/legislation-core/database/database"
 import { billDocuments, bills } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { idempotencyKeys, logger, queue, task, wait } from "@trigger.dev/sdk"
 import { and, asc, eq, lt, sql } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -1351,7 +1352,7 @@ async function nextPendingDocumentAttempt(
 export function reconcilePendingDocumentCheckpoint<Result extends JobResult>(
   result: Result,
   nextAttempt: Readonly<{ hasWork: boolean; nextAttemptAt?: Date }>
-): Result & Readonly<{ checkpoint: Readonly<Record<string, unknown>> }> {
+): Result & Readonly<{ checkpoint: Readonly<JsonFields> }> {
   return {
     ...result,
     checkpoint: {
@@ -1453,7 +1454,7 @@ async function triggerOcrWork<Result extends JobResult>(
 export function reconcileSupportingMaterialOcrCheckpoint<Result extends JobResult>(
   result: Result,
   nextAttempt: Readonly<{ hasWork: boolean; nextAttemptAt?: Date }>
-): Result & Readonly<{ checkpoint: Readonly<Record<string, unknown>> }> {
+): Result & Readonly<{ checkpoint: Readonly<JsonFields> }> {
   return {
     ...result,
     checkpoint: {

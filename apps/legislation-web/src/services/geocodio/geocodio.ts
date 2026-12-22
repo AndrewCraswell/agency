@@ -168,7 +168,7 @@ function officeLabel(type: "representative" | "senator", chamber: "congress" | "
   return chamber === "upper" ? "State senator" : "State representative"
 }
 
-async function readResponse(response: Response): Promise<unknown> {
+async function readResponse(response: Response) {
   const reader = response.body?.getReader()
 
   if (!reader) {
@@ -227,7 +227,12 @@ function projectResult(result: z.infer<typeof resultSchema>): GeocodioLookup {
     return empty("unsupported", "Representative lookup currently supports U.S. locations only.")
   }
 
-  const codes = new Set(allDistricts.map((district) => stateCode(district.ocd_id)).filter((code) => code !== undefined))
+  const codes = new Set(
+    allDistricts.flatMap((district) => {
+      const code = stateCode(district.ocd_id)
+      return code !== undefined ? [code] : []
+    })
+  )
 
   if (codes.size > 1 || federal.length > 1 || lower.length > 1 || upper.length > 1) {
     return empty("ambiguous", "The location lookup returned overlapping jurisdiction or district matches.")

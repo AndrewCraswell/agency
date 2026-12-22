@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { ingestionErrorSummary } from "../../ingestion/errors.js"
 
 export type CopyRequest = {
@@ -24,7 +25,7 @@ type SpawnProcess = (
   environment: NodeJS.ProcessEnv
 ) => ChildProcessWithoutNullStreams
 
-type CopyLogger = (event: string, details: Readonly<Record<string, unknown>>) => void
+type CopyLogger = (event: string, details: Readonly<JsonFields>) => void
 
 const identifier = /^[a-z][a-z0-9_]*$/
 

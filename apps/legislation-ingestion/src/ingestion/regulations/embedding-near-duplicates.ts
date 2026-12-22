@@ -15,9 +15,15 @@ const inputSchema = z
 
 /** Candidate coassignment evidence only; lexical similarity cannot establish semantic independence. */
 export function screenRegulatoryNearDuplicates(value: unknown) {
-  const input = inputSchema
-    .parse(value)
-    .sort((a, b) => (a.versionId < b.versionId ? -1 : a.versionId > b.versionId ? 1 : 0))
+  const input = inputSchema.parse(value).sort((a, b) => {
+    if (a.versionId < b.versionId) {
+      return -1
+    }
+    if (a.versionId > b.versionId) {
+      return 1
+    }
+    return 0
+  })
 
   invariant(new Set(input.map((r) => r.versionId)).size === input.length, "regulatory_duplicate_version_identity")
   invariant(input.reduce((n, r) => n + r.body.length, 0) <= 2000000, "regulatory_duplicate_total_character_limit")

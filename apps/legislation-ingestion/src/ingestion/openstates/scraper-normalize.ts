@@ -419,11 +419,14 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           .replace(/\s+/g, " ")
           .trim()
 
-        const identity = wa
-          ? wa.identity
-          : isNc
-            ? officialVoteUrl
-            : JSON.stringify([officialVoteUrl, z.iso.date().parse(vote.start_date), motionIdentity])
+        let identity
+        if (wa) {
+          identity = wa.identity
+        } else if (isNc) {
+          identity = officialVoteUrl
+        } else {
+          identity = JSON.stringify([officialVoteUrl, z.iso.date().parse(vote.start_date), motionIdentity])
+        }
 
         if (seenVotes.has(identity)) {
           throw new Error("Missing or duplicate official roll-call identity")
@@ -447,6 +450,16 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
             : z.iso.date().parse(vote.start_date)
         }
 
+        function resolveResult() {
+          if (wa) {
+            return wa.result
+          }
+          if (isNc) {
+            return vote.result
+          }
+          return explicitAlaskaOutcome(vote.motion_text)
+        }
+
         return {
           ...vote,
           id: identity,
@@ -454,7 +467,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           // outcomes from simple majorities. Retain only explicit outcomes here.
           classification: isNc ? vote.classification : [],
           motion_classification: isNc ? vote.motion_classification : [],
-          result: wa ? wa.result : isNc ? vote.result : explicitAlaskaOutcome(vote.motion_text),
+          result: resolveResult(),
           organization: undefined,
           organization_id: undefined,
           // Older builds lose PM. Only a verified archive from the approved corrected build supplies the instant.
@@ -465,6 +478,16 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           }))
         }
       })
+
+    function resolveJurisdictionName() {
+      if (isNc) {
+        return "North Carolina"
+      }
+      if (isWa) {
+        return "Washington"
+      }
+      return "Alaska"
+    }
 
     const result = normalizeOpenStatesBill(
       {
@@ -484,7 +507,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
       },
       {
         jurisdictionCode: jurisdiction,
-        jurisdictionName: isNc ? "North Carolina" : isWa ? "Washington" : "Alaska",
+        jurisdictionName: resolveJurisdictionName(),
         retrievedAt: input.retrievedAt
       }
     )

@@ -3,6 +3,7 @@ import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools, type LegislationQueryApi } from "@repo/legislation-core/research/tools"
+import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 import { readFragmentedResult } from "./fragment-test-helper.js"
@@ -434,7 +435,7 @@ function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
     return []
   }
 
-  const schema = value as Record<string, unknown>
+  const schema = fixtureObject(value)
   const missing = schema.type === "array" && !("items" in schema) ? [path] : []
 
   return [

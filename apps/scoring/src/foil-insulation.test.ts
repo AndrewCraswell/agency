@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { isNumber, isString } from "es-toolkit"
 import { describe, expect, it } from "vitest"
+import { fixtureObject } from "./fixture-data.js"
 import {
   evaluateFoilAntiBlockingInsulation,
   foilResistanceRange,
@@ -50,7 +51,7 @@ function isMeasurement(value: unknown): value is FoilInsulationResistanceMeasure
     return false
   }
 
-  const candidate = value as Record<string, unknown>
+  const candidate = fixtureObject(value)
   const resistance = candidate.resistanceMilliOhms
   const uncertainty = candidate.resistanceUncertaintyMilliOhms
 
@@ -79,7 +80,7 @@ function isBoundarySource(value: unknown): value is BoundarySource {
     return false
   }
 
-  const candidate = value as Record<string, unknown>
+  const candidate = fixtureObject(value)
 
   return (
     candidate.authority === "fie" &&
@@ -102,7 +103,7 @@ function readBoundaryFixture(): BoundaryFixture {
     throw new TypeError("Foil insulation boundary fixture must be an object")
   }
 
-  const candidate = parsed as Record<string, unknown>
+  const candidate = fixtureObject(parsed)
 
   if (candidate.format !== "foil-insulation-boundary-vectors" || candidate.schemaVersion !== "1.0.0") {
     throw new TypeError("Foil insulation boundary fixture has an unsupported identity")
@@ -134,7 +135,7 @@ function readBoundaryFixture(): BoundaryFixture {
       throw new TypeError("Foil insulation boundary fixture contains a malformed vector")
     }
 
-    const candidateVector = vector as Record<string, unknown>
+    const candidateVector = fixtureObject(vector)
     const expected = candidateVector.expected
 
     if (
@@ -154,7 +155,7 @@ function readBoundaryFixture(): BoundaryFixture {
     }
 
     vectorIds.add(candidateVector.id)
-    const candidateExpected = expected as Record<string, unknown>
+    const candidateExpected = fixtureObject(expected)
 
     if (!isScoringDisposition(candidateExpected.scoring) || !isDiagnosticDisposition(candidateExpected.diagnostic)) {
       throw new TypeError("Foil insulation boundary fixture contains an incomplete expectation")

@@ -45,23 +45,31 @@ const requestSchema = z
   .refine((request) =>
     request.domain === "bills" || request.jurisdiction !== "nc" ? request.session !== null : request.session === null
   )
-  .refine((request) =>
-    request.jurisdiction === "wa"
-      ? request.session === scraperBillProfiles.wa.session &&
+  .refine((request) => {
+    if (request.jurisdiction === "wa") {
+      return (
+        request.session === scraperBillProfiles.wa.session &&
         (request.domain === "bills"
           ? !!request.bill_ids?.every((id) => scraperBillProfiles.wa.identifier.test(id))
           : request.bill_ids === null && request.event_window !== undefined)
-      : request.jurisdiction === "ak"
-        ? request.session === "34" &&
-          (request.domain === "events"
-            ? request.bill_ids === null &&
-              request.event_keys !== undefined &&
-              new Set(request.event_keys).size === request.event_keys.length
-            : !!request.bill_ids?.every((id) => /^[HS](?:B|R|JR|J|CR|SC|SCR)[1-9][0-9]{0,4}$/.test(id)))
-        : request.session !== "34" &&
-          request.session !== "2025-2026" &&
-          (request.bill_ids?.every((id) => scraperBillProfiles.nc.identifier.test(id)) ?? true)
-  )
+      )
+    }
+    if (request.jurisdiction === "ak") {
+      return (
+        request.session === "34" &&
+        (request.domain === "events"
+          ? request.bill_ids === null &&
+            request.event_keys !== undefined &&
+            new Set(request.event_keys).size === request.event_keys.length
+          : !!request.bill_ids?.every((id) => /^[HS](?:B|R|JR|J|CR|SC|SCR)[1-9][0-9]{0,4}$/.test(id)))
+      )
+    }
+    return (
+      request.session !== "34" &&
+      request.session !== "2025-2026" &&
+      (request.bill_ids?.every((id) => scraperBillProfiles.nc.identifier.test(id)) ?? true)
+    )
+  })
   .refine(
     (request) => request.event_window === undefined || (request.jurisdiction === "wa" && request.domain === "events")
   )

@@ -10,6 +10,7 @@
 
 import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { TransportFrameError, decodeTransportFrame, type TransportFrameErrorCode } from "./transport-frame.js"
 import { resolveVirtualProcessorLinkDelivery, type VirtualLinkAttempt } from "./virtual-processor-link.js"
@@ -60,7 +61,7 @@ export type VirtualEsp32 = Readonly<{
   receive: (delivery: VirtualLinkAttempt) => VirtualEsp32Receipt
 }>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
@@ -115,7 +116,7 @@ function assertSynchronous(value: unknown, description: string): void {
   }
 }
 
-function assertPlainDataObject(value: unknown, description: string): asserts value is Record<string, unknown> {
+function assertPlainDataObject(value: unknown, description: string): asserts value is JsonFields {
   if (!isRecord(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
@@ -139,7 +140,7 @@ function assertExactDataObject(
   value: unknown,
   keys: readonly string[],
   description: string
-): asserts value is Record<string, unknown> {
+): asserts value is JsonFields {
   assertPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(value)
 
@@ -391,7 +392,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
     }
 
     context.entries += keys.length
-    const cloned: Record<string, unknown> = {}
+    const cloned: JsonFields = {}
 
     for (const key of keys) {
       if (!isString(key)) {

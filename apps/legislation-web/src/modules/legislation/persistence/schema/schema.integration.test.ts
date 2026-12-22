@@ -3,6 +3,7 @@ import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
@@ -1345,7 +1346,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
       await client.query("set local enable_seqscan = off")
 
       for (const queryCase of cases) {
-        const result = await client.query<{ "QUERY PLAN": Array<Record<string, unknown>> }>(
+        const result = await client.query<{ "QUERY PLAN": Array<JsonFields> }>(
           `explain (analyze, buffers, format json) ${queryCase.query}`
         )
 

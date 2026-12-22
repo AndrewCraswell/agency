@@ -1,5 +1,6 @@
 import { isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 /**
  * RC-05 through RC-10 authoritative reducer for the application-owned bout workflow.
@@ -144,7 +145,7 @@ function isIdentifier(value: unknown): value is string {
 }
 
 /** Verifies descriptors before any untrusted scoring-core field is read. */
-function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
+function isStrictPlainRecord(value: unknown): value is JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -156,7 +157,7 @@ function isStrictPlainRecord(value: unknown): value is Record<string, unknown> {
   })
 }
 
-function hasExactlyKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactlyKeys(value: JsonFields, expected: readonly string[]): boolean {
   const actual = Reflect.ownKeys(value)
 
   return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
@@ -581,7 +582,13 @@ function nextAutoRearm(setting: BoutWorkflowSnapshot["autoRearm"]): BoutWorkflow
 }
 
 function nextWeapon(weapon: Weapon): Weapon {
-  return weapon === "epee" ? "foil" : weapon === "foil" ? "sabre" : "epee"
+  if (weapon === "epee") {
+    return "foil"
+  }
+  if (weapon === "foil") {
+    return "sabre"
+  }
+  return "epee"
 }
 
 function safeIdle(snapshot: BoutWorkflowSnapshot): boolean {
@@ -868,12 +875,14 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
       weapon: pending.operation === "weapon-request" ? pending.nextWeapon : state.snapshot.weapon
     }
 
-    const cause =
-      pending.operation === "scoring-rearm"
-        ? "scoring.rearm.result"
-        : pending.operation === "weapon-request"
-          ? "weapon.request.result"
-          : "device.sleep.result"
+    let cause: "scoring.rearm.result" | "weapon.request.result" | "device.sleep.result"
+    if (pending.operation === "scoring-rearm") {
+      cause = "scoring.rearm.result"
+    } else if (pending.operation === "weapon-request") {
+      cause = "weapon.request.result"
+    } else {
+      cause = "device.sleep.result"
+    }
 
     const snapshot = acceptedSnapshot(next, pending.command, state.snapshot.eventRevision + 1, safeAction.stm32RecordId)
     const event = eventFor(pending.command, snapshot, cause, safeAction.stm32RecordId)
@@ -1093,21 +1102,26 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
   }
 
   if (command.command === "clock.toggle") {
-    const status = state.snapshot.clock.status === "running" ? "stopped" : "running"
+    const status: "running" | "stopped" = state.snapshot.clock.status === "running" ? "stopped" : "running"
 
     if (status === "running" && state.snapshot.clock.remainingDurationCentiseconds === 0) {
       return reject(state, command, "out-of-bounds")
     }
 
+    function resolvePassivity() {
+      if (state.snapshot.clock.mode === "bout" && state.snapshot.passivity !== null) {
+        return { ...structuredClone(state.snapshot.passivity), status }
+      }
+      if (state.snapshot.passivity === null) {
+        return null
+      }
+      return structuredClone(state.snapshot.passivity)
+    }
+
     return apply(state, command, status === "running" ? "clock.start" : "clock.stop", {
       ...copySnapshot(state.snapshot),
       clock: { ...structuredClone(state.snapshot.clock), status },
-      passivity:
-        state.snapshot.clock.mode === "bout" && state.snapshot.passivity !== null
-          ? { ...structuredClone(state.snapshot.passivity), status }
-          : state.snapshot.passivity === null
-            ? null
-            : structuredClone(state.snapshot.passivity)
+      passivity: resolvePassivity()
     })
   }
 

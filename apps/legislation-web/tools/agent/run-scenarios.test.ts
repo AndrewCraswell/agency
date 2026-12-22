@@ -170,7 +170,7 @@ it("drives more than eight exchanges and multiple recoveries using only visible 
     const persisted = await ScenarioSession.open(result.directory)
     expect(persisted.summary.submissions.map((submission) => submission.text)).toEqual([
       scenario.steps[0]!.prompt,
-      ...decisions.filter((decision) => decision.action !== "finish").map((decision) => decision.text)
+      ...decisions.flatMap((decision) => (decision.action !== "finish" ? [decision.text] : []))
     ])
     expect(persisted.summary.scenario.jurisdictions).toEqual(["California", "New York"])
     expect(app.submissions).toHaveLength(11)

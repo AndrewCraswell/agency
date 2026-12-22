@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ProviderHttpError } from "../http-client.js"
 import type { CongressBillReference } from "./client.js"
@@ -51,7 +52,7 @@ describe("Congress bill scan continuation", () => {
     let isResumed = false
     const ranges: Array<[string, string]> = []
 
-    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => {
+    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) => {
       if (!isResumed && record.number === "1") {
         throw exhausted
       }
@@ -94,7 +95,7 @@ describe("Congress bill scan continuation", () => {
     const harness = createDatabaseHarness()
     let isResumed = false
 
-    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => {
+    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) => {
       if (!isResumed && record.number === "2") {
         throw new Error("Transient bundle failure")
       }
@@ -137,7 +138,9 @@ describe("Congress bill scan continuation", () => {
     const harness = createDatabaseHarness()
     const failedReference = reference("2")
     let records = [failedReference]
-    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
+    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
+      bundle(record)
+    )
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -170,7 +173,9 @@ describe("Congress bill scan continuation", () => {
     vi.setSystemTime(to)
     const harness = createDatabaseHarness()
     let records = [reference("2")]
-    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
+    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
+      bundle(record)
+    )
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -199,7 +204,9 @@ describe("Congress bill scan continuation", () => {
     const harness = createDatabaseHarness()
     const old = reference("2")
     const changed = reference("2", "2026-09-01T12:00:00Z")
-    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<unknown>>(async (record) => bundle(record))
+    const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
+      bundle(record)
+    )
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -295,7 +302,7 @@ describe("Congress bill synchronization gap isolation", () => {
     let poisoned = true
 
     const client = {
-      getBillBundle: vi.fn<(reference: CongressBillReference) => Promise<unknown>>(),
+      getBillBundle: vi.fn<(reference: CongressBillReference) => Promise<JsonFields>>(),
       async *listUpdated(from: Date, to: Date): AsyncGenerator<CongressBillReference> {
         if (poisoned && from <= poison && poison <= to) {
           throw NULL_DATE_ERROR
@@ -328,15 +335,15 @@ describe("Congress bill synchronization gap isolation", () => {
 })
 
 function createDatabaseHarness(): {
-  cursors: Array<Record<string, unknown>>
+  cursors: Array<JsonFields>
   database: LegislationDatabase
 } {
-  let checkpoint: { cursor: Record<string, unknown>; watermark: Date } | undefined
-  const cursors: Array<Record<string, unknown>> = []
+  let checkpoint: { cursor: JsonFields; watermark: Date } | undefined
+  const cursors: Array<JsonFields> = []
 
   const database = {
     insert: () => ({
-      values: (value: { cursor: Record<string, unknown>; watermark: Date }) => ({
+      values: (value: { cursor: JsonFields; watermark: Date }) => ({
         onConflictDoUpdate: async () => {
           checkpoint = { cursor: value.cursor, watermark: value.watermark }
           cursors.push(value.cursor)

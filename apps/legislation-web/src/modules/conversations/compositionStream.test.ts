@@ -1,4 +1,5 @@
 import { pipeJsonRender } from "@json-render/core"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { createUIMessageStream, readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai"
 import { describe, expect, it, vi } from "vitest"
 import { presentationBlockSchema, type PresentationBlock, type PresentationReference } from "./composition"
@@ -246,7 +247,7 @@ describe("createCompositionStream", () => {
       await vi.waitFor(() => expect(text(received)).toBe("Here is"))
       await writer.write({ type: "text-delta", id: "original", delta: " an education update." })
       await vi.waitFor(() => expect(text(received)).toBe("Here is an education update."))
-      expect(received.filter((chunk) => chunk.type === "text-delta").map((chunk) => chunk.delta)).toEqual([
+      expect(received.flatMap((chunk) => (chunk.type === "text-delta" ? [chunk.delta] : []))).toEqual([
         "Here is",
         " an education update."
       ])
@@ -503,7 +504,7 @@ describe("createCompositionStream", () => {
     expect(result.resolve).not.toHaveBeenCalled()
   })
 
-  it.each<Record<string, unknown>>([
+  it.each<JsonFields>([
     { children: ["child"] },
     { on: { press: { action: "navigate" } } },
     { visible: true },

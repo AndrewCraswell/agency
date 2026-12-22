@@ -383,15 +383,12 @@ function matchingPeople(member: GovInfoCommitteeMember, people: readonly Indexed
   const names = nameVariants(member.name)
 
   const scopedMatches = new Set(
-    people
-      .filter(
-        (person) =>
-          person.chamber === member.chamber &&
-          person.scopedNames.some(
-            (alias) => alias.state === member.state && names.some((name) => alias.names.has(name))
-          )
-      )
-      .map((person) => person.personId)
+    people.flatMap((person) =>
+      person.chamber === member.chamber &&
+      person.scopedNames.some((alias) => alias.state === member.state && names.some((name) => alias.names.has(name)))
+        ? [person.personId]
+        : []
+    )
   )
 
   if (scopedMatches.size > 0) {
@@ -399,9 +396,9 @@ function matchingPeople(member: GovInfoCommitteeMember, people: readonly Indexed
   }
 
   const matches = new Set(
-    people
-      .filter((person) => person.chamber === member.chamber && names.some((name) => person.names.has(name)))
-      .map((person) => person.personId)
+    people.flatMap((person) =>
+      person.chamber === member.chamber && names.some((name) => person.names.has(name)) ? [person.personId] : []
+    )
   )
 
   return matches
@@ -494,14 +491,17 @@ function organizationSourceId(
   record: Pick<GovInfoCommitteeRecord, "chamber" | "classification" | "name" | "parentName">
 ): string {
   return [record.chamber, record.classification, record.parentName, record.name]
-    .filter((value): value is string => value !== undefined)
-    .map((value) =>
-      value
-        .normalize("NFKC")
-        .trim()
-        .toLowerCase()
-        .replaceAll(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
+    .flatMap((value) =>
+      value !== undefined
+        ? [
+            value
+              .normalize("NFKC")
+              .trim()
+              .toLowerCase()
+              .replaceAll(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+          ]
+        : []
     )
     .join(":")
 }

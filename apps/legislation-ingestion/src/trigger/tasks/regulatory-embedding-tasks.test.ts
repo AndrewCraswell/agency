@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { runRegulatoryEmbeddingDispatch, runRegulatoryEmbeddingShardTask } from "./regulatory-embedding-tasks.js"
 
@@ -11,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
   pool: vi.fn<(options: unknown) => void>(),
   query: vi.fn<(text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>>(),
-  runShard: vi.fn<() => Promise<Record<string, unknown>>>(),
+  runShard: vi.fn<() => Promise<JsonFields>>(),
   trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
 }))
 

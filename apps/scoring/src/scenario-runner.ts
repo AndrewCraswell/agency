@@ -22,6 +22,7 @@ import {
 import { advanceEpeeScoring, createEpeeScoringState, type EpeeSample } from "./epee.js"
 import { classifyFoilScenarioInputs, type FoilScenarioClassification } from "./foil-scenario-evidence.js"
 import { advanceFoilScoring, createFoilScoringState, type FoilContact, type FoilSample } from "./foil.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   projectSabreScenarioInput,
@@ -59,7 +60,7 @@ export const MAX_EXPECTED_DIAGNOSTICS = 4096
 export const MAX_DIAGNOSTIC_SOURCE_INPUT_IDS = 2
 export const MAX_COVERAGE_SCENARIO_IDS = 4096
 
-type JsonObject = Record<string, unknown>
+type JsonObject = JsonFields
 
 type Weapon = "epee" | "foil" | "sabre"
 
@@ -198,11 +199,17 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0
+  if (a < b) {
+    return -1
+  }
+  if (a > b) {
+    return 1
+  }
+  return 0
 }
 
-function sameJson(left: unknown, right: unknown): boolean {
-  const canonical = (value: unknown): unknown => {
+function sameJson(left: JsonValue | undefined, right: JsonValue | undefined): boolean {
+  const canonical = (value: JsonValue | undefined): JsonValue | undefined => {
     if (Array.isArray(value)) {
       return value.map(canonical)
     }
@@ -549,23 +556,27 @@ function mapEpeeResistance(input: ScenarioInput, atUs = input.atUs): EpeeResista
       resistanceUncertaintyMilliOhms: line?.resistanceUncertaintyMilliOhms ?? null
     })
 
-    const circuitComplete: EpeeResistanceContact["circuitComplete"] =
-      tip?.state === "open"
-        ? "open"
-        : tip?.state === "indeterminate"
-          ? "indeterminate"
-          : tip?.state === "disconnected"
-            ? "unavailable"
-            : "closed"
+    let circuitComplete: EpeeResistanceContact["circuitComplete"]
+    if (tip?.state === "open") {
+      circuitComplete = "open"
+    } else if (tip?.state === "indeterminate") {
+      circuitComplete = "indeterminate"
+    } else if (tip?.state === "disconnected") {
+      circuitComplete = "unavailable"
+    } else {
+      circuitComplete = "closed"
+    }
 
-    const groundedMaterial: EpeeResistanceContact["groundedMaterial"] =
-      ground?.state === "grounded"
-        ? "grounded"
-        : ground?.state === "indeterminate"
-          ? "indeterminate"
-          : ground?.state === "disconnected"
-            ? "unavailable"
-            : "not-grounded"
+    let groundedMaterial: EpeeResistanceContact["groundedMaterial"]
+    if (ground?.state === "grounded") {
+      groundedMaterial = "grounded"
+    } else if (ground?.state === "indeterminate") {
+      groundedMaterial = "indeterminate"
+    } else if (ground?.state === "disconnected") {
+      groundedMaterial = "unavailable"
+    } else {
+      groundedMaterial = "not-grounded"
+    }
 
     return {
       circuitComplete,
@@ -585,45 +596,53 @@ export function projectFoilScenarioInput(input: ScenarioInput, atUs = input.atUs
     const target = firstLine(input, side, ["target", "lame"])
     const insulation = firstLine(input, side, ["insulation"])
 
-    const integrity =
-      target?.state === "shorted"
-        ? "lameFault"
-        : circuit?.state === "shorted"
-          ? "weaponFault"
-          : circuit?.state === "disconnected"
-            ? "unavailable"
-            : circuit?.state === "indeterminate"
-              ? "indeterminate"
-              : "intact"
+    let integrity: "lameFault" | "weaponFault" | "unavailable" | "indeterminate" | "intact"
+    if (target?.state === "shorted") {
+      integrity = "lameFault"
+    } else if (circuit?.state === "shorted") {
+      integrity = "weaponFault"
+    } else if (circuit?.state === "disconnected") {
+      integrity = "unavailable"
+    } else if (circuit?.state === "indeterminate") {
+      integrity = "indeterminate"
+    } else {
+      integrity = "intact"
+    }
 
-    const circuitBreak =
-      circuit?.state === "open"
-        ? "open"
-        : circuit?.state === "disconnected"
-          ? "unavailable"
-          : circuit?.state === "indeterminate"
-            ? "indeterminate"
-            : "closed"
+    let circuitBreak: "open" | "unavailable" | "indeterminate" | "closed"
+    if (circuit?.state === "open") {
+      circuitBreak = "open"
+    } else if (circuit?.state === "disconnected") {
+      circuitBreak = "unavailable"
+    } else if (circuit?.state === "indeterminate") {
+      circuitBreak = "indeterminate"
+    } else {
+      circuitBreak = "closed"
+    }
 
-    const targetContext =
-      target?.state === "grounded"
-        ? "grounded"
-        : target?.state === "indeterminate"
-          ? "indeterminate"
-          : target?.state === "disconnected"
-            ? "unavailable"
-            : target === undefined || target.state === "closed"
-              ? "target"
-              : "nonTarget"
+    let targetContext: "grounded" | "indeterminate" | "unavailable" | "target" | "nonTarget"
+    if (target?.state === "grounded") {
+      targetContext = "grounded"
+    } else if (target?.state === "indeterminate") {
+      targetContext = "indeterminate"
+    } else if (target?.state === "disconnected") {
+      targetContext = "unavailable"
+    } else if (target === undefined || target.state === "closed") {
+      targetContext = "target"
+    } else {
+      targetContext = "nonTarget"
+    }
 
-    const insulationDiagnostic =
-      insulation?.state === "closed"
-        ? "withinRange"
-        : insulation?.state === "indeterminate"
-          ? "indeterminate"
-          : insulation?.state === "disconnected"
-            ? "unavailable"
-            : "outsideRange"
+    let insulationDiagnostic: "withinRange" | "indeterminate" | "unavailable" | "outsideRange"
+    if (insulation?.state === "closed") {
+      insulationDiagnostic = "withinRange"
+    } else if (insulation?.state === "indeterminate") {
+      insulationDiagnostic = "indeterminate"
+    } else if (insulation?.state === "disconnected") {
+      insulationDiagnostic = "unavailable"
+    } else {
+      insulationDiagnostic = "outsideRange"
+    }
 
     return { circuitBreak, insulationDiagnostic, integrity, targetContext }
   }
@@ -648,7 +667,7 @@ function inputIdsAt(inputs: readonly ScenarioInput[], atUs: number, side: Side):
   return matching.map((input) => input.id)
 }
 
-function expectedDecisionFields(decision: ScenarioDecision): Record<string, unknown> {
+function expectedDecisionFields(decision: ScenarioDecision): JsonFields {
   const ignored = new Set(["id"])
 
   return Object.fromEntries(
@@ -658,11 +677,11 @@ function expectedDecisionFields(decision: ScenarioDecision): Record<string, unkn
   )
 }
 
-function actualDecisionFields(decision: ActualDecision): Record<string, unknown> {
+function actualDecisionFields(decision: ActualDecision): JsonFields {
   return Object.fromEntries(Object.entries(decision).sort(([left], [right]) => compareText(left, right)))
 }
 
-function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): Record<string, unknown> {
+function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): JsonFields {
   return {
     atUs: diagnostic.atUs,
     audible: diagnostic.audible,
@@ -674,7 +693,7 @@ function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): Record<s
   }
 }
 
-function compareDiagnosticFields(left: Record<string, unknown>, right: Record<string, unknown>): number {
+function compareDiagnosticFields(left: JsonFields, right: JsonFields): number {
   return (left.atUs as number) - (right.atUs as number) || compareText(left.side as string, right.side as string)
 }
 
@@ -716,7 +735,7 @@ function advanceSabreScenarioInput(
   timingTable: TimingTable,
   yellowOnInputIds: Record<SabreSide, string | null>,
   controlBreakInputIds: Record<SabreSide, string | null>
-): { diagnostics: SabreScenarioDiagnosticEvidence[]; state: SabreScoringState } {
+) {
   try {
     const sample = { ...projectSabreScenarioInput(input), atUs }
 
@@ -1041,28 +1060,30 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
     }
   }))
 
-  const finalState =
-    error !== null
-      ? null
-      : scenario.weapon === "epee" && useResistance
-        ? {
-            hitCount: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).hits.length,
-            isLocked: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).isLocked
-          }
-        : scenario.weapon === "epee"
-          ? {
-              hitCount: (scorer as ReturnType<typeof createEpeeScoringState>).hits.length,
-              isLocked: (scorer as ReturnType<typeof createEpeeScoringState>).isLocked
-            }
-          : scenario.weapon === "foil"
-            ? {
-                hitCount: (scorer as ReturnType<typeof createFoilScoringState>).hits.length,
-                isLocked: (scorer as ReturnType<typeof createFoilScoringState>).isLocked
-              }
-            : {
-                hitCount: (scorer as ReturnType<typeof createSabreScoringState>).hits.length,
-                isLocked: (scorer as ReturnType<typeof createSabreScoringState>).isLocked
-              }
+  let finalState
+  if (error !== null) {
+    finalState = null
+  } else if (scenario.weapon === "epee" && useResistance) {
+    finalState = {
+      hitCount: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).hits.length,
+      isLocked: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).isLocked
+    }
+  } else if (scenario.weapon === "epee") {
+    finalState = {
+      hitCount: (scorer as ReturnType<typeof createEpeeScoringState>).hits.length,
+      isLocked: (scorer as ReturnType<typeof createEpeeScoringState>).isLocked
+    }
+  } else if (scenario.weapon === "foil") {
+    finalState = {
+      hitCount: (scorer as ReturnType<typeof createFoilScoringState>).hits.length,
+      isLocked: (scorer as ReturnType<typeof createFoilScoringState>).isLocked
+    }
+  } else {
+    finalState = {
+      hitCount: (scorer as ReturnType<typeof createSabreScoringState>).hits.length,
+      isLocked: (scorer as ReturnType<typeof createSabreScoringState>).isLocked
+    }
+  }
 
   return compareScenario(scenario, path, {
     actualStatus,

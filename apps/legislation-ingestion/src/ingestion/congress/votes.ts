@@ -87,10 +87,7 @@ function normalizeOption(value: string): VotePositionInsert["option"] {
   return "other"
 }
 
-function structuredLegislationTarget(reference: z.infer<typeof referenceSchema>): {
-  amendmentId?: string
-  billId?: string
-} {
+function structuredLegislationTarget(reference: z.infer<typeof referenceSchema>) {
   if (reference.legislationType === undefined || reference.legislationNumber === undefined) {
     return {}
   }

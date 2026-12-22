@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { captureException } from "@sentry/core"
 import { toPublicApiError } from "../error-mapping"
 import type { ModelUsage } from "../research-answers"
 
-export type JsonRecord = Readonly<Record<string, unknown>>
+export type JsonRecord = Readonly<JsonFields>
 
 export type ApiHeaders = Headers | Readonly<Record<string, string>> | readonly (readonly [string, string])[]
 
@@ -33,7 +34,7 @@ export function requestUrl(request: Request): URL {
   return new URL(request.url)
 }
 
-export function apiResource<T>(request: Request, data: T): JsonRecord {
+export function apiResource<T>(request: Request, data: T) {
   return {
     data,
     links: { self: requestUrl(request).pathname },
@@ -45,7 +46,7 @@ export function apiPage<T>(
   request: Request,
   page: Readonly<{ items: readonly T[]; nextCursor?: string; truncated: boolean; warnings?: readonly string[] }>,
   limit: number
-): JsonRecord {
+) {
   const url = requestUrl(request)
   const nextCursor = page.nextCursor ?? null
 
@@ -77,7 +78,7 @@ export function apiSearchPage<T>(
   page: Readonly<{ items: readonly T[]; nextCursor?: string; truncated: boolean; warnings?: readonly string[] }>,
   limit: number,
   search: Readonly<{ isReranked: boolean; mode: "hybrid" | "lexical" | "semantic"; models: readonly ModelUsage[] }>
-): JsonRecord {
+) {
   const response = apiPage(request, page, limit)
   const meta = response.meta
 
@@ -88,12 +89,7 @@ export function apiSearchPage<T>(
   return { ...response, meta: { ...meta, ...search } }
 }
 
-export function apiBatch<T>(
-  request: Request,
-  data: readonly T[],
-  requested: number,
-  warnings: readonly string[] = []
-): JsonRecord {
+export function apiBatch<T>(request: Request, data: readonly T[], requested: number, warnings: readonly string[] = []) {
   const url = requestUrl(request)
 
   return {
@@ -239,7 +235,7 @@ function readBodyChunk(
   })
 }
 
-function abortReason(signal: AbortSignal): unknown {
+function abortReason(signal: AbortSignal) {
   return signal.reason ?? new DOMException("The request was aborted", "AbortError")
 }
 

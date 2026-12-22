@@ -37,7 +37,7 @@ const textVersionSchema = z.object({
   type: z.string().min(1)
 })
 
-function normalizeRelationshipDetails(value: unknown): unknown {
+function normalizeRelationshipDetails(value: unknown) {
   if (!Array.isArray(value)) {
     return value
   }

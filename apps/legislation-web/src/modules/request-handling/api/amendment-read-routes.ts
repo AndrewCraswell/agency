@@ -28,7 +28,7 @@ type BatchItem =
   | Readonly<{ error: ItemError; id: string; status: "error" }>
 
 type BillBatchItem =
-  | Readonly<{ billId: string; page: JsonRecord; status: "ok" }>
+  | Readonly<{ billId: string; page: ReturnType<typeof billAmendmentPage>; status: "ok" }>
   | Readonly<{ billId: string; error: ItemError; status: "error" }>
 
 type ItemError = Readonly<{
@@ -194,16 +194,7 @@ function parseBillAmendmentCollectionInput(url: URL, billId: string) {
   } as const
 }
 
-function parseBillBatchBody(body: JsonRecord): Readonly<{
-  billIds: readonly string[]
-  filters: Readonly<{
-    recordTypes?: readonly ("document" | "structured")[]
-    statuses?: readonly string[]
-    submittedFrom?: string
-    submittedTo?: string
-  }>
-  limitPerBill: number
-}> {
+function parseBillBatchBody(body: JsonRecord) {
   const allowed = ["billIds", "limitPerBill", "recordType", "status", "submittedFrom", "submittedTo"]
   assertExactKeys(body, allowed, ["billIds"])
   const billIds = parseIdsValue(body.billIds, "billIds")
@@ -512,7 +503,7 @@ function billAmendmentPage(
     submittedTo?: string
   }>,
   limit: number
-): JsonRecord {
+) {
   const pathname = `/api/bills/${encodeURIComponent(billId)}/amendments`
   const parameters = new URLSearchParams()
 

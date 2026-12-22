@@ -3,6 +3,7 @@ import { hostname } from "node:os"
 import { promisify } from "node:util"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { releaseBillBatchOwnership, type BillBatchOwnership } from "../../persistence/bill-batch-ownership.js"
@@ -18,10 +19,7 @@ const held = z.object({
   executor: z.object({ host: z.string().min(1), pid: z.number().int().positive(), runtimeId: z.string().min(1) })
 })
 
-async function readHeld(
-  database: LegislationDatabase,
-  owner: BillBatchOwnership
-): Promise<Record<string, unknown> | null> {
+async function readHeld(database: LegislationDatabase, owner: BillBatchOwnership): Promise<JsonFields | null> {
   const rows = await database
     .select({ cursor: syncCheckpoints.cursor, stream: syncCheckpoints.stream })
     .from(syncCheckpoints)

@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { startInactiveSpan, type Span } from "@sentry/core"
 import { z } from "zod"
 import { diagnosticBreadcrumb } from "../../services/sentry/diagnosticBreadcrumb"
@@ -17,7 +18,7 @@ type Attempt = {
 export function createConversationDiagnostics(now = () => performance.now()) {
   let current: Attempt | undefined
 
-  function record(message: TelemetryEventName, data: Readonly<Record<string, unknown>> = {}) {
+  function record(message: TelemetryEventName, data: Readonly<JsonFields> = {}) {
     if (current) {
       diagnosticBreadcrumb(message, {
         ...current.correlation,

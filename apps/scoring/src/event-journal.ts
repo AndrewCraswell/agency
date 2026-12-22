@@ -9,6 +9,7 @@ import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
  */
 import { calculateCrc32c } from "./crc32c.js"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const DEFAULT_EVENT_JOURNAL_MAX_RECORDS = 32
@@ -136,7 +137,7 @@ function assertStorage(value: unknown): asserts value is EventJournalStorage {
     throw new TypeError("Event journal storage must be an object")
   }
 
-  const storage = value as Record<string, unknown>
+  const storage = value as JsonFields
 
   for (const method of [
     "readCommitted",
@@ -426,10 +427,7 @@ export function createVirtualEventJournalStorage(): VirtualEventJournalStorage {
   }
 }
 
-function recover(
-  storage: EventJournalStorage,
-  maxRecords: number
-): Readonly<{ records: readonly DecisionRecord[]; recovery: EventJournalRecovery; generation: number }> {
+function recover(storage: EventJournalStorage, maxRecords: number) {
   const transaction = storage.readCommitted()
 
   if (transaction === null) {
@@ -466,14 +464,16 @@ function recover(
       recovery: Object.freeze({ reason: null, status: "recovered" })
     }
   } catch (error) {
-    const reason =
-      error instanceof RangeError && error.message === "capacity"
-        ? "capacity"
-        : error instanceof RangeError && error.message === "crc"
-          ? "crc"
-          : error instanceof RangeError && error.message === "digest"
-            ? "digest"
-            : "structure"
+    let reason: "capacity" | "crc" | "digest" | "structure"
+    if (error instanceof RangeError && error.message === "capacity") {
+      reason = "capacity"
+    } else if (error instanceof RangeError && error.message === "crc") {
+      reason = "crc"
+    } else if (error instanceof RangeError && error.message === "digest") {
+      reason = "digest"
+    } else {
+      reason = "structure"
+    }
 
     return { generation: 0, records: [], recovery: Object.freeze({ reason, status: "corrupt" }) }
   }

@@ -1,4 +1,5 @@
 import { isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export type RulesOneReleaseArtifact = Readonly<{
   id: string
@@ -320,11 +321,11 @@ export const RULES_ONE_RELEASE = {
   ]
 } satisfies RulesOneRelease
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactKeys(value: JsonFields, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()
 
   return actual.length === expected.length && actual.every((key, index) => key === expected[index])

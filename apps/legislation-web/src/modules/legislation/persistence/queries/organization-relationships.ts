@@ -9,6 +9,7 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import { isString as checkIsString } from "es-toolkit"
@@ -732,7 +733,7 @@ function decodeBillCursor(cursor: string | undefined, expectedScope: BillCursorS
   return { id: parsed.id, scope: expectedScope, sortAt: parsed.sortAt, version: 1 }
 }
 
-function decodeCursor(cursor: string | undefined): Record<string, unknown> | undefined {
+function decodeCursor(cursor: string | undefined): JsonFields | undefined {
   if (cursor === undefined) {
     return undefined
   }
@@ -758,7 +759,7 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

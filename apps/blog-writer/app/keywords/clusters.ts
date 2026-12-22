@@ -219,7 +219,7 @@ function groupByRankingUrl(observations: TrackedObservation[]) {
     }
   }
 
-  return [...byUrl.values()].filter((keywords) => keywords.size >= MINIMUM_GROUP_SIZE).map((keywords) => [...keywords])
+  return [...byUrl.values()].flatMap((keywords) => (keywords.size >= MINIMUM_GROUP_SIZE ? [[...keywords]] : []))
 }
 
 /**

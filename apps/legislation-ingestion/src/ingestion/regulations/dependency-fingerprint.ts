@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
@@ -18,9 +19,9 @@ const lockSchema = z.object({
       optionalDependencies: z.record(z.string(), declaration).default({})
     })
   ),
-  packages: z.record(z.string(), z.record(z.string(), z.unknown())),
+  packages: z.record(z.string(), z.record(z.string(), z.json())),
   snapshots: z.record(z.string(), snapshotSchema),
-  patchedDependencies: z.record(z.string(), z.unknown()).default({})
+  patchedDependencies: z.record(z.string(), z.json()).default({})
 })
 
 function sorted(value: unknown): unknown {
@@ -49,8 +50,8 @@ export function regulatoryDependencyFingerprint(lockText: string, importerId: st
   const declarations = { ...importer.devDependencies, ...importer.dependencies, ...importer.optionalDependencies }
   const selectedRoots: Record<string, z.infer<typeof declaration>> = {}
   const snapshots: Record<string, z.infer<typeof snapshotSchema>> = {}
-  const packages: Record<string, Record<string, unknown>> = {}
-  const patches: Record<string, unknown> = {}
+  const packages: Record<string, JsonFields> = {}
+  const patches: JsonFields = {}
 
   const pending = roots.map((name) => {
     const item = declarations[name]

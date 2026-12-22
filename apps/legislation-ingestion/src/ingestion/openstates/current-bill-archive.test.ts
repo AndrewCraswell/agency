@@ -1,15 +1,16 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { describe, expect, it } from "vitest"
 import type { SourceStore, StoredSource } from "../source-store.js"
 import { retainOpenStatesBillPage } from "./current-bill-archive.js"
 
 class MemorySourceStore implements SourceStore {
-  readonly writes: Array<{ content: Uint8Array; metadata: Readonly<Record<string, unknown>>; scope: string }> = []
+  readonly writes: Array<{ content: Uint8Array; metadata: Readonly<JsonFields>; scope: string }> = []
 
   async put(
     _provider: string,
     scope: string,
     content: Uint8Array,
-    metadata: Readonly<Record<string, unknown>> = {}
+    metadata: Readonly<JsonFields> = {}
   ): Promise<StoredSource> {
     this.writes.push({ content, metadata, scope })
 

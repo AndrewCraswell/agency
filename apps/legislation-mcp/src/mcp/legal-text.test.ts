@@ -26,6 +26,7 @@ import { legalTextRequestSchema, legalTextResponseSchema } from "@repo/legislati
 import { getRequestContext, runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { buildLegalTextProjection, readLegalTextWindow } from "@repo/legislation-core/legal-text/reader-text"
 import { isString } from "es-toolkit"
@@ -220,7 +221,7 @@ async function setup(
             const query = Object.fromEntries(url.searchParams)
             const limit = Number(query.limit ?? 20)
 
-            const page = (data: unknown[], extra: Record<string, unknown> = {}) => ({
+            const page = (data: unknown[], extra: JsonFields = {}) => ({
               data,
               links: { self: `${path}${url.search}`, next: null },
               meta: { correlationId, limit, nextCursor: null, truncated: false, warnings: [], ...extra }

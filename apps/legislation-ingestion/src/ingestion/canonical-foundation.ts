@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { jurisdictions, legislativeSessions, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { z } from "zod"
@@ -76,7 +77,7 @@ export type CanonicalFoundationAuditScope = Readonly<{
 
 export type CanonicalFoundationImportResult = Readonly<{
   audit: CanonicalFoundationAudit
-  checkpoint: Readonly<Record<string, unknown>>
+  checkpoint: Readonly<JsonFields>
   counts: JobCounts
   failures: ReadonlyArray<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }>
@@ -301,7 +302,7 @@ async function saveCanonicalFoundationCheckpoint(
   contentHash: string,
   index: number,
   complete: boolean,
-  cursor: Readonly<Record<string, unknown>> = { complete, contentHash, index }
+  cursor: Readonly<JsonFields> = { complete, contentHash, index }
 ): Promise<void> {
   await database
     .insert(syncCheckpoints)

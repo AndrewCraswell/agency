@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { listMeetings } from "../../legislation/persistence/queries/meeting-read"
 import { listOrganizations } from "../../legislation/persistence/queries/organization-relationships"
@@ -321,7 +322,7 @@ function candidateFromHit(hit: {
   return { ...hit.match, record: hit.record, recordId: hit.recordId, recordType: hit.recordType, sources: hit.sources }
 }
 
-function strings(value: Record<string, unknown>, name: string): string[] | undefined {
+function strings(value: JsonFields, name: string): string[] | undefined {
   const candidate = value[name]
 
   return Array.isArray(candidate) && candidate.every((item): item is string => isString(item))
@@ -329,21 +330,21 @@ function strings(value: Record<string, unknown>, name: string): string[] | undef
     : undefined
 }
 
-function string(value: Record<string, unknown>, name: string): string | undefined {
+function string(value: JsonFields, name: string): string | undefined {
   return isString(value[name]) ? value[name] : undefined
 }
 
-function nullableString(value: Record<string, unknown>, name: string): string | null {
+function nullableString(value: JsonFields, name: string): string | null {
   const candidate = value[name]
 
   return isString(candidate) ? candidate : null
 }
 
-function number(value: Record<string, unknown>, name: string): number | undefined {
+function number(value: JsonFields, name: string): number | undefined {
   return isNumber(value[name]) ? value[name] : undefined
 }
 
-function boolean(value: Record<string, unknown>, name: string): boolean | undefined {
+function boolean(value: JsonFields, name: string): boolean | undefined {
   return isBoolean(value[name]) ? value[name] : undefined
 }
 

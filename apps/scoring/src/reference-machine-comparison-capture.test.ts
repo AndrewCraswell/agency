@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { fixtureObject, fixtureRows } from "./fixture-data.js"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   ReferenceMachineComparisonCaptureError,
@@ -7,10 +9,12 @@ import {
   parseReferenceMachineComparisonCapture
 } from "./reference-machine-comparison-capture.js"
 
-function example(): Record<string, unknown> {
-  return JSON.parse(
-    readFileSync(new URL("../docs/reference-machine-comparison-capture.example.json", import.meta.url), "utf8")
-  ) as Record<string, unknown>
+function example(): JsonFields {
+  return fixtureObject(
+    JSON.parse(
+      readFileSync(new URL("../docs/reference-machine-comparison-capture.example.json", import.meta.url), "utf8")
+    )
+  )
 }
 
 function expectCaptureError(action: () => unknown, code: ReferenceMachineComparisonCaptureError["code"]): void {
@@ -64,24 +68,24 @@ describe("reference-machine comparison capture", () => {
     expectCaptureError(() => parseReferenceMachineComparisonCapture(unknownVersion), "value")
 
     const priorArtAsNormative = example()
-    const sources = priorArtAsNormative.sources as Array<Record<string, unknown>>
+    const sources = fixtureRows(priorArtAsNormative.sources)
     sources[3] = { ...sources[3], use: "normative-context" }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(priorArtAsNormative), "authority")
 
     const implementationWithPage = example()
-    const implementationSources = implementationWithPage.sources as Array<Record<string, unknown>>
+    const implementationSources = fixtureRows(implementationWithPage.sources)
     implementationSources[0] = { ...implementationSources[0], page: 1 }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(implementationWithPage), "authority")
   })
 
   it("requires resolvable provenance and keeps comparison disposition descriptive", () => {
     const missingArtifact = example()
-    const outputs = missingArtifact.outputs as Array<Record<string, unknown>>
+    const outputs = fixtureRows(missingArtifact.outputs)
     outputs[0] = { ...outputs[0], artifactIds: ["artifact-does-not-exist"] }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(missingArtifact), "reference")
 
     const sameMachineComparison = example()
-    const comparisons = sameMachineComparison.comparisons as Array<Record<string, unknown>>
+    const comparisons = fixtureRows(sameMachineComparison.comparisons)
     comparisons[0] = {
       ...comparisons[0],
       left: { machineId: "scoring-prototype", observationId: "prototype-output-001" },
@@ -98,7 +102,7 @@ describe("reference-machine comparison capture", () => {
 
   it("enforces equipment calibration, uncertainty, units, and bounded timestamps", () => {
     const currentWithoutCertificate = example()
-    const instruments = currentWithoutCertificate.instruments as Array<Record<string, unknown>>
+    const instruments = fixtureRows(currentWithoutCertificate.instruments)
     instruments[0] = {
       ...instruments[0],
       calibration: {
@@ -111,32 +115,32 @@ describe("reference-machine comparison capture", () => {
     expectCaptureError(() => parseReferenceMachineComparisonCapture(currentWithoutCertificate), "authority")
 
     const unknownUncertainty = example()
-    const setup = unknownUncertainty.setup as Record<string, unknown>
-    const environment = setup.environment as Array<Record<string, unknown>>
+    const setup = fixtureObject(unknownUncertainty.setup)
+    const environment = fixtureRows(setup.environment)
     environment[0] = {
       ...environment[0],
       measurement: {
-        ...(environment[0]?.measurement as Record<string, unknown>),
+        ...fixtureObject(environment[0]?.measurement),
         uncertainty: { kind: "unknown", value: 1 }
       }
     }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(unknownUncertainty), "value")
 
     const negativeResistance = example()
-    const inputs = negativeResistance.inputs as Array<Record<string, unknown>>
+    const inputs = fixtureRows(negativeResistance.inputs)
     inputs[0] = {
       ...inputs[0],
-      measurement: { ...(inputs[0]?.measurement as Record<string, unknown>), value: -1 }
+      measurement: { ...fixtureObject(inputs[0]?.measurement), value: -1 }
     }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(negativeResistance), "integer")
 
     const outsideSessionArtifact = example()
-    const artifacts = outsideSessionArtifact.artifacts as Array<Record<string, unknown>>
+    const artifacts = fixtureRows(outsideSessionArtifact.artifacts)
     artifacts[0] = { ...artifacts[0], capturedAt: "2026-08-22T19:00:00Z" }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(outsideSessionArtifact), "value")
 
     const outsideSessionObservation = example()
-    const outputs = outsideSessionObservation.outputs as Array<Record<string, unknown>>
+    const outputs = fixtureRows(outsideSessionObservation.outputs)
     outputs[0] = { ...outputs[0], atUs: Number.MAX_SAFE_INTEGER }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(outsideSessionObservation), "bounds")
   })
@@ -156,7 +160,7 @@ function capturePaths(value: unknown, path: string[] = []): string[][] {
   return [path, ...Object.entries(value).flatMap(([key, child]) => capturePaths(child, [...path, key]))]
 }
 
-function changeCapture(path: readonly string[], value: unknown): Record<string, unknown> {
+function changeCapture(path: readonly string[], value: unknown): JsonFields {
   const capture = example()
   let parent: object = capture
 

@@ -28,11 +28,7 @@ try {
   await pool.end()
 }
 
-function parseArguments(arguments_: readonly string[]): Readonly<{
-  database: "canonical" | "passage-search"
-  limit: number
-  sort: QueryStatisticsSort
-}> {
+function parseArguments(arguments_: readonly string[]) {
   let database: "canonical" | "passage-search" = "canonical"
   let limit = 25
   let sort: QueryStatisticsSort = "total"

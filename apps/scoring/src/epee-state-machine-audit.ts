@@ -7,6 +7,7 @@
  */
 
 import { isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 export type M101SourceContract = {
   readonly commit: string
@@ -164,7 +165,7 @@ export const M101_EPEE_STATE_MACHINE_AUDIT = deepFreeze({
   version: "M1-01.epee-state-machine-1"
 } as const satisfies M101EpeeStateMachineAudit)
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

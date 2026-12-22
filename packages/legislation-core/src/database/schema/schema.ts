@@ -2,6 +2,7 @@ import {
   organizationMembershipEndReasons,
   type OrganizationMembershipEndReason
 } from "@repo/legislation-core/domain/membership"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { sql } from "drizzle-orm"
 import {
   bigserial,
@@ -1856,7 +1857,7 @@ export const ingestionRuns = legislationSchema.table(
     source: text("source").notNull(),
     operation: text("operation").notNull(),
     status: text("status").notNull().default("running"),
-    scope: jsonb("scope").$type<Record<string, unknown>>().notNull().default({}),
+    scope: jsonb("scope").$type<JsonFields>().notNull().default({}),
     counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
     errorSummary: text("error_summary"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1886,7 +1887,7 @@ export const canonicalRecordFingerprints = legislationSchema.table(
     recordType: text("record_type").notNull(),
     recordId: text("record_id").notNull(),
     fingerprint: char("fingerprint", { length: 64 }).notNull(),
-    fields: jsonb("fields").$type<Record<string, unknown>>().notNull(),
+    fields: jsonb("fields").$type<JsonFields>().notNull(),
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [
@@ -1915,8 +1916,8 @@ export const changeEvents = legislationSchema.table(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    before: jsonb("before").$type<Record<string, unknown>>(),
-    after: jsonb("after").$type<Record<string, unknown>>(),
+    before: jsonb("before").$type<JsonFields>(),
+    after: jsonb("after").$type<JsonFields>(),
     sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }),
     /** Immutable source reference captured with the observation, not resolved from the live record. */
     sourceUrl: text("source_url"),
@@ -1970,7 +1971,7 @@ export const syncCheckpoints = legislationSchema.table(
   {
     source: text("source").notNull(),
     stream: text("stream").notNull(),
-    cursor: jsonb("cursor").$type<Record<string, unknown>>().notNull().default({}),
+    cursor: jsonb("cursor").$type<JsonFields>().notNull().default({}),
     watermark: timestamp("watermark", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
   },
@@ -1993,10 +1994,10 @@ export const subscriptions = legislationSchema.table(
     ownerUserId: text("owner_user_id").notNull(),
     ownerOrganizationId: text("owner_organization_id"),
     name: text("name").notNull(),
-    target: jsonb("target").$type<Record<string, unknown>>().notNull(),
+    target: jsonb("target").$type<JsonFields>().notNull(),
     targetFingerprint: char("target_fingerprint", { length: 64 }).notNull(),
     eventTypes: text("event_types").array().notNull(),
-    delivery: jsonb("delivery").$type<readonly Record<string, unknown>[]>().notNull(),
+    delivery: jsonb("delivery").$type<readonly JsonFields[]>().notNull(),
     frequency: text("frequency").notNull(),
     timezone: text("timezone").notNull(),
     status: text("status").notNull().default("active"),
@@ -2110,7 +2111,7 @@ export const webhookAuditRecords = legislationSchema.table(
     action: text("action").notNull(),
     actorUserId: text("actor_user_id").notNull(),
     actorOrganizationId: text("actor_organization_id"),
-    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    details: jsonb("details").$type<JsonFields>().notNull().default({}),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [
@@ -2209,7 +2210,7 @@ export const legalDiscoveryCheckpoints = legislationSchema.table(
       .references(() => legalSources.id),
     scopeKey: text("scope_key").notNull(),
     queryHash: text("query_hash").notNull(),
-    query: jsonb("query").$type<Record<string, unknown>>().notNull(),
+    query: jsonb("query").$type<JsonFields>().notNull(),
     committedCursor: jsonb("committed_cursor"),
     windowStartedAt: timestamp("window_started_at", { withTimezone: true }),
     windowEndedAt: timestamp("window_ended_at", { withTimezone: true }),
@@ -2270,19 +2271,19 @@ export const legalDiscoveryUnits = legislationSchema.table(
     scopeKey: text("scope_key").notNull(),
     unitKey: text("unit_key").notNull(),
     payloadHash: text("payload_hash").notNull(),
-    unit: jsonb("unit").$type<Record<string, unknown>>().notNull(),
+    unit: jsonb("unit").$type<JsonFields>().notNull(),
     state: text("state").notNull().default("pending"),
     discoveredAt: timestamp("discovered_at", { withTimezone: true }).notNull().defaultNow(),
     registeredAt: timestamp("registered_at", { withTimezone: true }),
     artifactHash: text("artifact_hash").references(() => legalArtifacts.hash),
     artifactBytes: bigint("artifact_bytes", { mode: "number" }),
     storageLocator: text("storage_locator"),
-    acquisitionReceipt: jsonb("acquisition_receipt").$type<Record<string, unknown>>(),
+    acquisitionReceipt: jsonb("acquisition_receipt").$type<JsonFields>(),
     acquiredAt: timestamp("acquired_at", { withTimezone: true }),
     parserHash: text("parser_hash"),
     normalizedGeneration: text("normalized_generation"),
     normalizedLocator: text("normalized_locator"),
-    parseSummary: jsonb("parse_summary").$type<Record<string, unknown>>(),
+    parseSummary: jsonb("parse_summary").$type<JsonFields>(),
     parsedAt: timestamp("parsed_at", { withTimezone: true })
   },
   (t) => [

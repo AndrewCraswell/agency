@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeEvents, supportingMaterials, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { upsertCongressEventSnapshot, upsertCongressHearingSnapshot } from "../../persistence/congress-events.js"
@@ -14,7 +15,7 @@ import { isCongressRequestBudgetExhaustedError } from "./request-budget.js"
 type CongressEventDomain = "hearings" | "meetings"
 
 export interface CongressEventSyncResult {
-  checkpoint?: Readonly<Record<string, unknown>>
+  checkpoint?: Readonly<JsonFields>
   counts: JobCounts
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>
 }

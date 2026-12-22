@@ -6,6 +6,7 @@ import {
   waitForRequestRetry
 } from "@repo/legislation-core/api-client/request-retry"
 import { normalizeLegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import {
@@ -150,7 +151,7 @@ async function checkPublicWebDestination(value: string, signal: AbortSignal) {
   return url.data
 }
 
-async function readBoundedWebJson(response: Response, signal: AbortSignal): Promise<unknown> {
+async function readBoundedWebJson(response: Response, signal: AbortSignal) {
   signal.throwIfAborted()
 
   if (!response.body) {
@@ -225,7 +226,7 @@ function createWebResearchTools(environment: NodeJS.ProcessEnv, signal: AbortSig
 
   async function request<Schema extends z.ZodType>(
     endpoint: "search" | "scrape",
-    body: Record<string, unknown>,
+    body: JsonFields,
     schema: Schema,
     deadline: ReturnType<typeof operationDeadline>
   ) {
@@ -593,7 +594,7 @@ export async function createResearchTools(
   function projectOutput(
     name: string,
     data: unknown,
-    input: Record<string, unknown>,
+    input: JsonFields,
     assembled: ReturnType<typeof fragments.read>,
     resultSet?: EntityPage,
     preview = false,
@@ -665,7 +666,7 @@ export async function createResearchTools(
   }
 
   function measureResultPage(name: string, input: unknown): ResultPageMeasurement {
-    const selection = z.record(z.string(), z.unknown()).parse(input)
+    const selection = z.record(z.string(), z.json().optional()).parse(input)
     const query = z.object({ query: z.string().optional() }).parse(input).query
 
     return (data) => {
@@ -830,7 +831,7 @@ export async function createResearchTools(
             }
           }
 
-          let selectionInput: Record<string, unknown> | undefined
+          let selectionInput: JsonFields | undefined
 
           try {
             signal.throwIfAborted()
@@ -839,7 +840,7 @@ export async function createResearchTools(
               throw new ResearchFailure("interrupted", reference)
             }
 
-            const pageInput = z.record(z.string(), z.unknown()).parse(definition.inputSchema.parse(input))
+            const pageInput = z.record(z.string(), z.json().optional()).parse(definition.inputSchema.parse(input))
             selectionInput = pageInput
             selections.validate(name, pageInput, reference)
             stage = "dependency"

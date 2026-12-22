@@ -1,11 +1,12 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { readResultPage, researchResultByteLimit } from "@repo/legislation-core/research/result-pages"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import { ResearchFailure, type ResearchFailureCode, type ResearchRecovery } from "./researchFailure"
 
-type Input = Readonly<Record<string, unknown>>
+type Input = Readonly<JsonFields>
 
 type CursorField = "cursor" | "childCursor"
 

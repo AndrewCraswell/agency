@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { changeEvents } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, desc, eq, gte, isNotNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -261,7 +262,7 @@ function incomplete(message: string): LegislationError {
   return new LegislationError("unprocessable", message)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

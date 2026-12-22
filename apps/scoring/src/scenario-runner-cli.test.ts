@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { fixtureObject } from "./fixture-data.js"
 import {
   SCENARIO_RUN_CLI_REPORT_FORMAT,
   SCENARIO_RUN_CLI_REPORT_VERSION,
@@ -62,12 +63,9 @@ describe("scenario runner CLI", () => {
     const directory = temporaryDirectory()
     const path = join(directory, "mismatch.json")
 
-    const fixture = JSON.parse(readFileSync(fixturePath("epee-contact-boundaries.json"), "utf8")) as Record<
-      string,
-      unknown
-    >
+    const fixture = fixtureObject(JSON.parse(readFileSync(fixturePath("epee-contact-boundaries.json"), "utf8")))
 
-    const expectation = fixture.expect as Record<string, unknown>
+    const expectation = fixtureObject(fixture.expect)
     mkdirSync(directory, { recursive: true })
     writeFileSync(
       path,

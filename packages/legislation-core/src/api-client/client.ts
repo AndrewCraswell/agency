@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { analyticsQuerySchema, type AnalyticsQuery } from "@repo/legislation-core/research/analytics-contract"
 import { isFunction } from "es-toolkit"
 import { z } from "zod"
@@ -160,7 +161,7 @@ export type QueryValue = boolean | number | string | readonly (boolean | number 
 
 export type Query = Readonly<Record<string, QueryValue>>
 
-export type ApiRequestBody = Readonly<Record<string, unknown>>
+export type ApiRequestBody = Readonly<JsonFields>
 
 export type ApiRequestOptions = Readonly<{
   bearerToken?: string
@@ -1004,7 +1005,7 @@ export class LegislationApiClient {
     return parseEnvelope(batchSchema, await this.#request(request, options))
   }
 
-  async #request(request: Request, options?: ApiRequestOptions): Promise<unknown> {
+  async #request(request: Request, options?: ApiRequestOptions) {
     const correlationId = options?.correlationId?.trim() || randomUUID()
     const timeoutMs = validatedTimeout(options?.timeoutMs ?? this.#timeoutMs)
     const timeout = new AbortController()
@@ -1106,7 +1107,7 @@ function segment(value: string): string {
   return encodeURIComponent(value)
 }
 
-function idempotencyHeaders(options: MutationRequestOptions): Readonly<Record<string, string>> {
+function idempotencyHeaders(options: MutationRequestOptions) {
   if (!/^[\x20-\x7E]{8,128}$/.test(options.idempotencyKey)) {
     throw new TypeError("idempotencyKey must be 8 to 128 printable ASCII characters")
   }
@@ -1114,7 +1115,7 @@ function idempotencyHeaders(options: MutationRequestOptions): Readonly<Record<st
   return { "idempotency-key": options.idempotencyKey }
 }
 
-function revisionedMutationHeaders(options: RevisionedMutationRequestOptions): Readonly<Record<string, string>> {
+function revisionedMutationHeaders(options: RevisionedMutationRequestOptions) {
   if (options.ifMatch.trim().length === 0 || /[\r\n]/.test(options.ifMatch)) {
     throw new TypeError("ifMatch must not be empty or contain a line break")
   }
@@ -1138,7 +1139,7 @@ function urlFor(baseUrl: URL, path: string, query: Query | undefined): URL {
   return url
 }
 
-async function readJson(response: Response): Promise<unknown> {
+async function readJson(response: Response) {
   const contentType = response.headers.get("content-type")
 
   if (contentType === null || !contentType.toLocaleLowerCase().includes("application/json")) {

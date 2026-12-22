@@ -138,8 +138,8 @@ it("groups streamed model calls by conversation and redacts credentials without 
       expect(JSON.stringify(generation)).not.toContain("synthetic")
     }
 
-    const first = new Set(spans.filter((span) => span.sessionId === "conversation-a").map((span) => span.traceId))
-    const second = new Set(spans.filter((span) => span.sessionId === "conversation-b").map((span) => span.traceId))
+    const first = new Set(spans.flatMap((span) => (span.sessionId === "conversation-a" ? [span.traceId] : [])))
+    const second = new Set(spans.flatMap((span) => (span.sessionId === "conversation-b" ? [span.traceId] : [])))
     expect(first.size).toBe(2)
     expect(second.size).toBe(1)
     expect([...first].some((traceId) => second.has(traceId))).toBe(false)

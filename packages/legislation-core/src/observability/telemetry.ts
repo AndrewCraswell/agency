@@ -1,5 +1,12 @@
+/** Raw tool input is retained until the observer's redaction step. */
+export type TelemetryMetadata = Readonly<{
+  input?: unknown
+  stage?: string
+  durationMs?: number
+  [attribute: string]: unknown
+}>
 export type Telemetry = {
-  observe<T>(name: string, metadata: Readonly<Record<string, unknown>>, operation: () => Promise<T>): Promise<T>
-  reportFailure?(name: string, metadata: Readonly<Record<string, unknown>>, error: unknown): void
+  observe<T>(name: string, metadata: TelemetryMetadata, operation: () => Promise<T>): Promise<T>
+  reportFailure?(name: string, metadata: TelemetryMetadata, error: unknown): void
   shutdown(): Promise<void>
 }

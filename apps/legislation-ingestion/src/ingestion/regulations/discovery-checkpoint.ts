@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import {
   acquisitionUnitSchema,
@@ -75,7 +76,15 @@ function normalizedJson(value: unknown): Json {
   if (isDataObject(parsed)) {
     return Object.fromEntries(
       Object.entries(parsed)
-        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .sort(([left], [right]) => {
+          if (left < right) {
+            return -1
+          }
+          if (left > right) {
+            return 1
+          }
+          return 0
+        })
         .map(([key, item]) => [key, normalizedJson(item)])
     )
   }
@@ -91,7 +100,7 @@ export function legalDiscoveryPayloadHash(value: unknown) {
   return digest(encoded(value))
 }
 
-export function legalDiscoveryScope(sourceId: AcquisitionUnit["sourceId"], query: Readonly<Record<string, unknown>>) {
+export function legalDiscoveryScope(sourceId: AcquisitionUnit["sourceId"], query: Readonly<JsonFields>) {
   const source = sourceSchema.parse(sourceId)
   const parsed = jsonObjectSchema.parse(query)
   const queryHash = digest(encoded(parsed))

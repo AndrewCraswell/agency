@@ -42,12 +42,14 @@ try {
 }
 
 function parseArguments(arguments_: readonly string[]) {
-  const parsed: {
+  type QueryPlanOptions = {
     allowProduction: boolean
     fixture?: string
     query?: string
     timeoutMs: number
-  } = {
+  }
+
+  const parsed: QueryPlanOptions = {
     allowProduction: false,
     timeoutMs: 20_000
   }

@@ -4,9 +4,7 @@
  * than one PDF at a time in the same Trigger worker can multiply that peak
  * memory well beyond the compressed response size.
  */
-export function createPdfExtractionLimiter(maximumConcurrency = 1): {
-  run<T>(contentType: string, operation: () => Promise<T>): Promise<T>
-} {
+export function createPdfExtractionLimiter(maximumConcurrency = 1) {
   if (!Number.isSafeInteger(maximumConcurrency) || maximumConcurrency < 1) {
     throw new Error("PDF extraction concurrency must be a positive integer")
   }

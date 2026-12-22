@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import { z } from "zod"
@@ -44,7 +45,7 @@ const cursorSchema = z.object({
   fragment: fragmentSchema.optional()
 })
 
-function binding(name: string, input: Readonly<Record<string, unknown>>) {
+function binding(name: string, input: Readonly<JsonFields>) {
   const selection = Object.entries(input)
     .filter(([key, value]) => key !== "cursor" && key !== "childCursor" && value !== undefined)
     .sort(([left], [right]) => left.localeCompare(right))
@@ -54,7 +55,7 @@ function binding(name: string, input: Readonly<Record<string, unknown>>) {
     .digest("base64url")
 }
 
-export function readResultPage(name: string, input: Readonly<Record<string, unknown>>) {
+export function readResultPage(name: string, input: Readonly<JsonFields>) {
   const unwrapped = { ...input }
 
   for (const key of ["cursor", "childCursor"] as const) {
@@ -90,7 +91,7 @@ export function readResultPage(name: string, input: Readonly<Record<string, unkn
   return readContentPage(name, unwrapped)
 }
 
-function readContentPage(name: string, input: Readonly<Record<string, unknown>>) {
+function readContentPage(name: string, input: Readonly<JsonFields>) {
   const cursor = input.cursor
 
   if (!isString(cursor) || !cursor.startsWith(prefix)) {
@@ -140,7 +141,7 @@ function isRecord(value: JSONValue | undefined): value is { [key: string]: JSONV
 
 function resultPageFits(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   value: JSONValue,
   measureResult?: ResultPageMeasurement
 ) {
@@ -192,7 +193,7 @@ function apiCorrelationId(value: JSONValue): string | undefined {
 
 function preparePartialResult(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   data: JSONValue,
   offset: number,
   snapshot: string,
@@ -318,7 +319,7 @@ function preparePartialResult(
       },
       // Expose tokens as data too, so selection guards can register even nested continuations without
       // interpreting incomplete JSON. The complete reconstructed page retains their original paths.
-      continuations: continuations.filter((item) => item.end > start && item.end <= end).map((item) => item.value),
+      continuations: continuations.flatMap((item) => (item.end > start && item.end <= end ? [item.value] : [])),
       nextCursor: hasRemaining ? cursor("json", end) : nextCursor
     }
 
@@ -354,28 +355,30 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
     input: { collection, recordId: id }
   })
 
-  const continuations: Record<string, JSONValue> =
-    name === "get_person"
-      ? {
-          terms: collection("person-terms"),
-          memberships: { tool: "get_memberships", input: { personId: id } },
-          sponsoredBills: { tool: "get_sponsored_bills", input: { id } }
-        }
-      : name === "get_organization"
-        ? {
-            children: collection("organization-children"),
-            memberships: { tool: "get_memberships", input: { organizationId: id } },
-            billActivity: { tool: "get_committee_bills", input: { id } }
-          }
-        : name === "get_event"
-          ? {
-              agendaItems: collection("meeting-agenda"),
-              documents: collection("meeting-documents"),
-              outcomes: collection("meeting-outcomes"),
-              participants: collection("meeting-participants"),
-              relatedBills: collection("meeting-bills")
-            }
-          : { links: collection("material-links") }
+  let continuations: Record<string, JSONValue>
+  if (name === "get_person") {
+    continuations = {
+      terms: collection("person-terms"),
+      memberships: { tool: "get_memberships", input: { personId: id } },
+      sponsoredBills: { tool: "get_sponsored_bills", input: { id } }
+    }
+  } else if (name === "get_organization") {
+    continuations = {
+      children: collection("organization-children"),
+      memberships: { tool: "get_memberships", input: { organizationId: id } },
+      billActivity: { tool: "get_committee_bills", input: { id } }
+    }
+  } else if (name === "get_event") {
+    continuations = {
+      agendaItems: collection("meeting-agenda"),
+      documents: collection("meeting-documents"),
+      outcomes: collection("meeting-outcomes"),
+      participants: collection("meeting-participants"),
+      relatedBills: collection("meeting-bills")
+    }
+  } else {
+    continuations = { links: collection("material-links") }
+  }
 
   const collections = Object.keys(continuations)
 
@@ -384,11 +387,17 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
     ...collections.map((key) => {
       const page = data[key]
 
-      return Array.isArray(page) ? page.length : isRecord(page) && Array.isArray(page.items) ? page.items.length : 0
+      if (Array.isArray(page)) {
+        return page.length
+      }
+      if (isRecord(page) && Array.isArray(page.items)) {
+        return page.items.length
+      }
+      return 0
     })
   )
 
-  const candidate = (limit: number): { [key: string]: JSONValue } => {
+  const candidate = (limit: number) => {
     const preview = { ...data }
     let truncated = data.truncated === true
 
@@ -424,7 +433,7 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
 
 function prepareVotePage(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   data: JSONValue,
   offset: number,
   expectedSnapshot?: string,
@@ -559,7 +568,7 @@ function prepareVotePage(
 
 function prepareContentPage(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   value: JSONValue,
   offset: number,
   snapshot?: string,
@@ -572,12 +581,14 @@ function prepareContentPage(
 
   const data = projectDiscoveryRecord(value, name !== "get_bill_text")
 
-  const collection =
-    name === "get_bill_text" || name === "get_supporting_material"
-      ? "sections"
-      : name === "get_bill_timeline"
-        ? "events"
-        : "items"
+  let collection
+  if (name === "get_bill_text" || name === "get_supporting_material") {
+    collection = "sections"
+  } else if (name === "get_bill_timeline") {
+    collection = "events"
+  } else {
+    collection = "items"
+  }
 
   function fits(value: JSONValue) {
     return resultPageFits(name, input, value, measureResult)
@@ -598,11 +609,13 @@ function prepareContentPage(
       return partial(preview ? preview.candidate(0) : data)
     }
 
-    return preview
-      ? selectResultPage(0, preview.length, preview.candidate, fits, partial, 0)
-      : fits(data)
-        ? data
-        : partial(data)
+    if (preview) {
+      return selectResultPage(0, preview.length, preview.candidate, fits, partial, 0)
+    }
+    if (fits(data)) {
+      return data
+    }
+    return partial(data)
   }
 
   if (offset > 0 && offset >= records.length) {
@@ -651,7 +664,7 @@ function prepareContentPage(
 
 export function prepareResultPage(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   value: JSONValue,
   offset: number,
   snapshot?: string,
@@ -679,7 +692,7 @@ export function prepareResultPage(
   return wrapResultCursors(name, input, page)
 }
 
-function wrapResultCursors(name: string, input: Readonly<Record<string, unknown>>, value: JSONValue): JSONValue {
+function wrapResultCursors(name: string, input: Readonly<JsonFields>, value: JSONValue): JSONValue {
   function wrap(value: JSONValue): JSONValue {
     if (Array.isArray(value)) {
       return value.map(wrap)
@@ -705,7 +718,7 @@ function wrapResultCursors(name: string, input: Readonly<Record<string, unknown>
 
 function scopedCursor(
   name: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<JsonFields>,
   key: "nextCursor" | "nextChildCursor",
   upstream: string
 ) {

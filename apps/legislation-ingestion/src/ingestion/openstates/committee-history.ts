@@ -133,35 +133,40 @@ export function inventoryCommitteeHistory(
       }
     }
 
+    function resolveOfficialIdentifiers() {
+      if (state === "ak") {
+        return {
+          ...alaskaCommitteeIdentifiers(
+            committee.links,
+            committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
+          ),
+          ...alaskaCommitteeIdentifiers(
+            committee.sources,
+            committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
+          )
+        }
+      }
+      if (state === "wa") {
+        return {
+          ...washingtonCommitteeIdentifiers(
+            committee.links,
+            committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
+          ),
+          ...washingtonCommitteeIdentifiers(
+            committee.sources,
+            committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
+          )
+        }
+      }
+      return {
+        ...northCarolinaCommitteeIdentifiers(committee.links),
+        ...northCarolinaCommitteeIdentifiers(committee.sources)
+      }
+    }
+
     return {
       ...committeeHomepage(committee.links),
-      officialIdentifiers:
-        state === "ak"
-          ? {
-              ...alaskaCommitteeIdentifiers(
-                committee.links,
-                committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
-              ),
-              ...alaskaCommitteeIdentifiers(
-                committee.sources,
-                committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
-              )
-            }
-          : state === "wa"
-            ? {
-                ...washingtonCommitteeIdentifiers(
-                  committee.links,
-                  committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
-                ),
-                ...washingtonCommitteeIdentifiers(
-                  committee.sources,
-                  committee.chamber ?? (parentChamber.success ? parentChamber.data : null)
-                )
-              }
-            : {
-                ...northCarolinaCommitteeIdentifiers(committee.links),
-                ...northCarolinaCommitteeIdentifiers(committee.sources)
-              },
+      officialIdentifiers: resolveOfficialIdentifiers(),
       committeeId: committee.id,
       name: committee.name,
       classification: committee.classification,

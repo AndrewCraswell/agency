@@ -12,7 +12,7 @@ function chamber(value: unknown) {
 /** Only verified scraper archives may supply this source-specific evidence. No majority inference. */
 export function washingtonVoteEvidence(
   value: unknown,
-  bill: { identifier: string; actions: readonly Record<string, unknown>[] }
+  bill: { identifier: string; actions: readonly { date?: string; description?: string; organization_id?: string }[] }
 ) {
   const vote = z
     .object({
@@ -97,13 +97,22 @@ export function washingtonVoteEvidence(
     }
   }
 
+  function resolveResult() {
+    if (outcomes.length === 1) {
+      if (outcomes[0] === "passed") {
+        return "pass" as const
+      }
+      return "fail" as const
+    }
+    return "unknown" as const
+  }
+
   return {
     identity: JSON.stringify(["wa", "2025-2026", bill.identifier, votingChamber, vote.start_date, motion[2]]),
     chamber: votingChamber,
     date: vote.start_date,
     sequence: motion[2]!,
     sourceUrl,
-    result:
-      outcomes.length === 1 ? (outcomes[0] === "passed" ? ("pass" as const) : ("fail" as const)) : ("unknown" as const)
+    result: resolveResult()
   }
 }

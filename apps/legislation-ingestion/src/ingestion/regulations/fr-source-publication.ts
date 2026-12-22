@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises"
 import { isDeepStrictEqual } from "node:util"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser-contract"
 import { requireRights } from "@repo/legislation-core/legal-text/rights"
@@ -87,7 +88,7 @@ export async function publishReviewedFrSourceIssue(
       )
       const review = reviews.reviews.find((row) => row.recordKey === record.recordKey)
       const html = publications.get(source.publisherNumber)
-      let metadata: Record<string, unknown> & { document_number: string; publication_date: string }
+      let metadata: JsonFields & { document_number: string; publication_date: string }
       let rendition
       let evidence
 

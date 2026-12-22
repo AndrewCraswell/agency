@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { fixtureObject, fixtureRows } from "@repo/legislation-core/testing/fixture-data"
 import { beforeAll, describe, expect, it } from "vitest"
 import { normalizeOpenStatesBill } from "./normalize.js"
 
@@ -290,7 +291,7 @@ describe("Open States normalization", () => {
   })
 
   it("maps the Open States v3 bill shape with resolved sessions and organizations", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
     source.session = "2025-2026"
     delete source.legislative_session
     source.from_organization = {
@@ -298,7 +299,7 @@ describe("Open States normalization", () => {
       id: "ocd-organization/wa-house",
       name: "Washington House of Representatives"
     }
-    source.actions = (source.actions as Array<Record<string, unknown>>).map((action) => {
+    source.actions = fixtureRows(source.actions).map((action) => {
       const { organization_id: _organizationId, ...rest } = action
 
       return {
@@ -310,7 +311,7 @@ describe("Open States normalization", () => {
         }
       }
     })
-    source.votes = (source.votes as Array<Record<string, unknown>>).map((vote) => {
+    source.votes = fixtureRows(source.votes).map((vote) => {
       const { classification: _classification, ...rest } = vote
 
       return {
@@ -321,7 +322,7 @@ describe("Open States normalization", () => {
           id: "ocd-organization/wa-house",
           name: "Washington House of Representatives"
         },
-        votes: (vote.votes as Array<Record<string, unknown>>).map((position) => {
+        votes: fixtureRows(vote.votes).map((position) => {
           if (position.voter_id !== "ocd-person/example") {
             return position
           }
@@ -332,7 +333,7 @@ describe("Open States normalization", () => {
         })
       }
     })
-    source.sponsorships = (source.sponsorships as Array<Record<string, unknown>>).map((sponsor) => {
+    source.sponsorships = fixtureRows(source.sponsorships).map((sponsor) => {
       if (sponsor.person_id !== "ocd-person/example") {
         return sponsor
       }
@@ -379,14 +380,14 @@ describe("Open States normalization", () => {
   })
 
   it("converges formatting variations on the same canonical bill", () => {
-    const source = { ...(fixture as Record<string, unknown>), identifier: " h.b. 001234 " }
+    const source = { ...fixtureObject(fixture), identifier: " h.b. 001234 " }
     const result = normalizeOpenStatesBill(source, { jurisdictionCode: "wa", jurisdictionName: "Washington" })
     expect(result.aggregate.bill.id).toBe("bill:wa:2025-2026:hb:1234")
   })
 
   it("retains structured committee vote organization links", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
-    const sourceVotes = source.votes as Array<Record<string, unknown>>
+    const source = fixtureObject(structuredClone(fixture))
+    const sourceVotes = fixtureRows(source.votes)
     sourceVotes[0] = {
       ...sourceVotes[0],
       classification: ["committee-passage"],
@@ -408,12 +409,12 @@ describe("Open States normalization", () => {
   })
 
   it("treats blank historical vote identities as missing", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
-    const sourceVote = (source.votes as Array<Record<string, unknown>>)[0]
+    const source = fixtureObject(structuredClone(fixture))
+    const sourceVote = fixtureRows(source.votes)[0]
     sourceVote.id = ""
     sourceVote.identifier = " "
     sourceVote.organization_id = ""
-    sourceVote.votes = (sourceVote.votes as Array<Record<string, unknown>>).map((position) => ({
+    sourceVote.votes = fixtureRows(sourceVote.votes).map((position) => ({
       ...position,
       voter_id: ""
     }))
@@ -442,8 +443,8 @@ describe("Open States normalization", () => {
   })
 
   it("sums provider vote-count aliases into canonical totals", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
-    const sourceVote = (source.votes as Array<Record<string, unknown>>)[0]
+    const source = fixtureObject(structuredClone(fixture))
+    const sourceVote = fixtureRows(source.votes)[0]
     sourceVote.counts = [
       { option: "yes", value: 40 },
       { option: "yea", value: 50 },
@@ -464,7 +465,7 @@ describe("Open States normalization", () => {
   })
 
   it("retains unstructured amendment links as classified bill documents", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
     source.documents = [
       {
         classification: "amendment",
@@ -499,7 +500,7 @@ describe("Open States normalization", () => {
     ["SS# 3 SB 1062", "bill:mo:2025-2026:ss3sb:1062"],
     ["SENATE CONCURRENT RESOLUTION NO. 2154", "bill:ri:2025-2026:senateconcurrentresolutionno:2154"]
   ])("preserves provider-specific printed identifier %s", (identifier, expectedId) => {
-    const source = { ...(fixture as Record<string, unknown>), identifier, legislative_session: "2025-2026" }
+    const source = { ...fixtureObject(fixture), identifier, legislative_session: "2025-2026" }
 
     const result = normalizeOpenStatesBill(source, {
       jurisdictionCode: expectedId.split(":")[1] ?? "wa",
@@ -538,7 +539,7 @@ describe("Open States normalization", () => {
 
   it("uses the provider bill endpoint when an archived record has no source links", () => {
     const source = {
-      ...(sparseFixture as Record<string, unknown>),
+      ...fixtureObject(sparseFixture),
       _id: "ocd-bill/af76bfbd-d58a-4af3-9213-1ffe62d2a74b",
       id: undefined,
       sources: []
@@ -555,7 +556,7 @@ describe("Open States normalization", () => {
   })
 
   it("deduplicates provider children that would violate persistence constraints", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
 
     for (const field of ["actions", "documents", "related_bills", "sponsorships", "versions", "votes"] as const) {
       const values = source[field]
@@ -590,7 +591,7 @@ describe("Open States normalization", () => {
       jurisdictionName: "Washington"
     }).aggregate
 
-    const reordered = structuredClone(fixture) as Record<string, unknown>
+    const reordered = fixtureObject(structuredClone(fixture))
 
     for (const field of ["documents", "versions"] as const) {
       const values = reordered[field]
@@ -612,7 +613,7 @@ describe("Open States normalization", () => {
   })
 
   it("retains a bill when optional child records are malformed", () => {
-    const source = structuredClone(fixture) as Record<string, unknown>
+    const source = fixtureObject(structuredClone(fixture))
     source.related_bills = [{ relation_type: "related" }]
     source.sponsorships = [{ primary: false }]
     source.votes = [{ counts: "unavailable" }]

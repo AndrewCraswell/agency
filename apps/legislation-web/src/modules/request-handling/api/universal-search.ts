@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
@@ -55,12 +56,12 @@ export type UniversalSearchApi = Readonly<{
 }>
 
 export type UniversalProductSearchInput = Readonly<{
-  filters: Record<string, unknown> | undefined
+  filters: JsonFields | undefined
   mode: UniversalSearchMode
   perTypeLimit: number
   query: string
   recordType: UniversalRecordType
-  shared: Record<string, unknown>
+  shared: JsonFields
 }>
 
 const identifier = z.string().trim().min(1).max(256)
@@ -275,7 +276,7 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
 
       sendApiJson(response, 200, {
         ...page,
-        meta: { ...(page.meta as Record<string, unknown>), groups }
+        meta: { ...(page.meta as JsonFields), groups }
       })
     } catch (error) {
       sendApiError(
@@ -339,7 +340,7 @@ function effectiveMode(mode: UniversalSearchMode, type: UniversalRecordType): Un
   return mode === "hybrid" && LEXICAL_ONLY_TYPES.has(type) ? "lexical" : mode
 }
 
-function sharedFilters(body: Request): Record<string, unknown> {
+function sharedFilters(body: Request): JsonFields {
   return {
     from: body.from ?? undefined,
     jurisdictionIds: body.jurisdictionIds,
@@ -348,7 +349,7 @@ function sharedFilters(body: Request): Record<string, unknown> {
   }
 }
 
-function filtersForType(filters: Request["filters"], type: UniversalRecordType): Record<string, unknown> | undefined {
+function filtersForType(filters: Request["filters"], type: UniversalRecordType): JsonFields | undefined {
   switch (type) {
     case "supporting-material":
       return filters?.supportingMaterial

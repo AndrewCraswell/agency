@@ -515,7 +515,14 @@ function isSparsePesticideCriteria(row: ReturnType<ReturnType<typeof load>>, has
 function sparseIngredientColumns(row: ReturnType<ReturnType<typeof load>>, hasIngredientHeaders: boolean) {
   const cells = row.children("TD")
   const name = sourceText(cells.eq(1))
-  const columns = name === "Disodium guanylate" ? [5] : name === "Potassium hydroxide" ? [3, 4] : []
+  let columns: number[]
+  if (name === "Disodium guanylate") {
+    columns = [5]
+  } else if (name === "Potassium hydroxide") {
+    columns = [3, 4]
+  } else {
+    columns = []
+  }
 
   return hasIngredientHeaders &&
     cells.length === 5 &&

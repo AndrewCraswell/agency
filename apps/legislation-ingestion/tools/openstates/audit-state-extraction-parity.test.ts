@@ -41,16 +41,24 @@ vi.mock("pg", () => ({
           query: async (sql: string) => {
             mocks.query(sql)
 
+            const resolveRows = () => {
+              if (sql.includes("transaction_timestamp")) {
+                return [{ observed_at: "2026-09-17" }]
+              }
+              if (sql.includes("from legislation.bill_documents")) {
+                if (this.options.connectionString === "reference") {
+                  return mocks.reference
+                }
+                return mocks.target
+              }
+              if (sql.includes("from legislation.bills")) {
+                return [{ id: "bill:ak:34:hb:1" }]
+              }
+              return []
+            }
+
             return {
-              rows: sql.includes("transaction_timestamp")
-                ? [{ observed_at: "2026-09-17" }]
-                : sql.includes("from legislation.bill_documents")
-                  ? this.options.connectionString === "reference"
-                    ? mocks.reference
-                    : mocks.target
-                  : sql.includes("from legislation.bills")
-                    ? [{ id: "bill:ak:34:hb:1" }]
-                    : []
+              rows: resolveRows()
             }
           },
           release() {

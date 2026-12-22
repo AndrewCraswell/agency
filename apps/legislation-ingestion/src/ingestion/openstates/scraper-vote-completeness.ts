@@ -101,12 +101,14 @@ export function planScraperVoteCompletenessRows(
       continue
     }
 
-    const result =
-      row.result === "passed" || row.result === "pass"
-        ? "passed"
-        : row.result === "failed" || row.result === "fail"
-          ? "failed"
-          : "other"
+    let result: "passed" | "failed" | "other"
+    if (row.result === "passed" || row.result === "pass") {
+      result = "passed"
+    } else if (row.result === "failed" || row.result === "fail") {
+      result = "failed"
+    } else {
+      result = "other"
+    }
 
     rows.push({
       absentCount: row.absent_count,

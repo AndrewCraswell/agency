@@ -197,6 +197,15 @@ function membershipFactsWereSupplied(input: unknown): boolean {
   return rawObjectHasOwn(input, "memberships")
 }
 
+type NormalizedPerson = {
+  aliases: PersonAliasInsert[]
+  detail?: PersonDetailInsert
+  externalIdentifiers: PersonExternalIdentifierInsert[]
+  person: PersonInsert
+  jurisdiction?: PersonJurisdictionInsert
+  term?: TermInsert
+}
+
 function normalizePerson(
   input: z.infer<typeof embeddedPersonSchema>,
   context: OpenStatesEntityContext,
@@ -213,14 +222,7 @@ function normalizePerson(
     | "sources"
     | "updated_at"
   >
-): {
-  aliases: PersonAliasInsert[]
-  detail?: PersonDetailInsert
-  externalIdentifiers: PersonExternalIdentifierInsert[]
-  person: PersonInsert
-  jurisdiction?: PersonJurisdictionInsert
-  term?: TermInsert
-} {
+): NormalizedPerson {
   const canonicalPersonId = personId("openstates", input.id)
   const canonicalJurisdictionId = jurisdictionId(context.jurisdictionCode)
   const role = input.current_role

@@ -15,6 +15,7 @@ import {
 } from "@repo/legislation-core/api-client/client"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import type { LegislationQueryApi } from "@repo/legislation-core/research/tools"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
@@ -490,7 +491,7 @@ function requestOptions() {
   }
 }
 
-function resourceData(response: ResourceResponse): unknown {
+function resourceData(response: ResourceResponse) {
   return response.data
 }
 
@@ -524,8 +525,8 @@ function query(input: object, names: Readonly<Record<string, string>> = {}): Que
   return result
 }
 
-function body(input: object, names: Readonly<Record<string, string>> = {}): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
+function body(input: object, names: Readonly<Record<string, string>> = {}): JsonFields {
+  const result: JsonFields = {}
 
   for (const [name, value] of Object.entries(input)) {
     const jsonValue = toJsonValue(value)
@@ -583,7 +584,7 @@ function bodyWithArrayFields(input: object, names: Readonly<Record<string, strin
   return result
 }
 
-function without(input: object, omitted: readonly string[]): Record<string, unknown> {
+function without(input: object, omitted: readonly string[]): JsonFields {
   return Object.fromEntries(Object.entries(input).filter(([name]) => !omitted.includes(name)))
 }
 
@@ -607,7 +608,7 @@ function toQueryValue(value: unknown): QueryValue {
   throw new TypeError("MCP query input contains a value that cannot be represented in an API query string")
 }
 
-function toJsonValue(value: unknown): unknown {
+function toJsonValue(value: JsonValue | Date | undefined): JsonValue | undefined {
   if (value === undefined) {
     return undefined
   }

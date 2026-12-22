@@ -7,6 +7,7 @@ import {
   personId
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { XMLParser } from "fast-xml-parser"
@@ -67,12 +68,12 @@ const relationshipDetailsSchema = z.union([
     .passthrough()
 ])
 
-function normalizeBillFieldNames(value: unknown): unknown {
+function normalizeBillFieldNames(value: unknown) {
   if (!isDataObject(value) || Array.isArray(value)) {
     return value
   }
 
-  const bill = value as Record<string, unknown>
+  const bill = value as JsonFields
 
   return {
     ...bill,

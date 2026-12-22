@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 import {
   projectEntityResult,
@@ -21,7 +22,7 @@ export const retainedResultSchema = z.object({
   expiresAt: z.number(),
   pageStarts: z.array(z.number().int().nonnegative()),
   pageEnds: z.array(z.number().int().nonnegative()),
-  input: z.record(z.string(), z.unknown()).optional()
+  input: z.record(z.string(), z.json().optional()).optional()
 })
 
 export type RetainedResult = z.infer<typeof retainedResultSchema>
@@ -29,7 +30,7 @@ export type RetainedResult = z.infer<typeof retainedResultSchema>
 export type ResultPersistence = {
   save: (id: string, value: RetainedResult) => Promise<void>
   read: (sessionKey: string, id: string) => Promise<unknown>
-  load: (tool: string, input: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>
+  load: (tool: string, input: JsonFields, signal: AbortSignal) => Promise<unknown>
 }
 
 type Snapshot = {
@@ -46,7 +47,7 @@ type Snapshot = {
   load: (cursor: string, signal: AbortSignal) => Promise<unknown>
   pageStarts: number[]
   pageEnds: number[]
-  input?: Record<string, unknown>
+  input?: JsonFields
 }
 
 export function createResultStore(now = Date.now, persistence?: ResultPersistence) {
@@ -124,7 +125,7 @@ export function createResultStore(now = Date.now, persistence?: ResultPersistenc
     data: unknown,
     query: string | undefined,
     load: Snapshot["load"],
-    input?: Record<string, unknown>
+    input?: JsonFields
   ) {
     prune()
     const result = projectEntityResult(toolName, data)

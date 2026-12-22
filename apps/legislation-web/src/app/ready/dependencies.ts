@@ -1,14 +1,15 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { getNextLegislationReadiness } from "../../modules/legislation/runtime/runtime"
 
 export type ReadinessLogger = Readonly<{
-  error: (message: string, context?: Readonly<Record<string, unknown>>) => void
-  warn: (message: string, context?: Readonly<Record<string, unknown>>) => void
+  error: (message: string, context?: Readonly<JsonFields>) => void
+  warn: (message: string, context?: Readonly<JsonFields>) => void
 }>
 
 export type ReadinessDependencies = Readonly<{
   isReady: () => boolean | Promise<boolean>
   logger: ReadinessLogger
-  readinessDetails: () => Readonly<Record<string, unknown>>
+  readinessDetails: () => Readonly<JsonFields>
 }>
 
 export function getReadinessDependencies(): ReadinessDependencies {

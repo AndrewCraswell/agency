@@ -129,12 +129,17 @@ export const telemetrySurfaceSchema = z.enum([
 ])
 
 const matchers = telemetryRouteTemplates
-  .filter((route) => route !== "/_unmatched" && route !== "/api/[...path]")
-  .map((route) => ({
-    route,
-    segments: route.split("/"),
-    dynamicCount: route.split("[").length - 1
-  }))
+  .flatMap((route) =>
+    route !== "/_unmatched" && route !== "/api/[...path]"
+      ? [
+          {
+            route,
+            segments: route.split("/"),
+            dynamicCount: route.split("[").length - 1
+          }
+        ]
+      : []
+  )
   .toSorted((left, right) => left.dynamicCount - right.dynamicCount)
 
 export function resolveTelemetryRoute(pathname: string) {

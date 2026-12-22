@@ -10,6 +10,7 @@ import {
   personJurisdictions,
   syncCheckpoints
 } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { EntitySnapshot } from "../ingestion/entity-snapshot.js"
@@ -130,7 +131,7 @@ export async function replaceEntitySnapshot(
   jurisdictionId: string,
   snapshot: EntitySnapshot,
   options: Readonly<{
-    checkpoint?: { source: string; stream: string; cursor: Record<string, unknown> }
+    checkpoint?: { source: string; stream: string; cursor: JsonFields }
     enforceObservationOrder?: boolean
     membershipDetectionDate?: string
     membershipSessionId?: string

@@ -318,8 +318,11 @@ export async function executeCase(options: {
 
     try {
       const clarification = events
-        .filter((event) => event.turn === turn && event.type === "result" && event.tool === "ask_clarification")
-        .map((event) => z.object({ clarification: clarificationRequestSchema }).parse(event.value).clarification)
+        .flatMap((event) =>
+          event.turn === turn && event.type === "result" && event.tool === "ask_clarification"
+            ? [z.object({ clarification: clarificationRequestSchema }).parse(event.value).clarification]
+            : []
+        )
         .at(-1)
 
       messages.push({ role: "assistant", content: text || clarification?.input.question || "" })

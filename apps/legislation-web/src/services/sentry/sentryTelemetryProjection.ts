@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { Log, Metric } from "@sentry/core"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
@@ -117,7 +118,7 @@ export function projectSentryMetric(input: Metric, policy: SentryPayloadPolicy):
   )
 }
 
-export function decodeSentryAttributes(input: unknown): Record<string, unknown> {
+export function decodeSentryAttributes(input: unknown): JsonFields {
   const values = payloadRecord(input)
 
   const scalar = z.discriminatedUnion("type", [

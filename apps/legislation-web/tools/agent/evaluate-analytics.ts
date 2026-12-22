@@ -5,6 +5,7 @@ import { parseArgs } from "node:util"
 import { isDeepStrictEqual } from "node:util"
 import { propagateAttributes, startActiveObservation } from "@langfuse/tracing"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { sanitizeTelemetry } from "@repo/legislation-core/observability/sanitize-telemetry"
 import { analyticsDataset } from "@repo/legislation-core/research/analytics-catalog"
@@ -70,7 +71,7 @@ function digest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex")
 }
 
-function normalizeRows(rows: Record<string, unknown>[]) {
+function normalizeRows(rows: JsonFields[]) {
   return rows.map((row) => {
     const entries = Object.entries(row).map(([key, value]) => {
       const name = key.split(".").at(-1) ?? key
@@ -87,8 +88,8 @@ function normalizeRows(rows: Record<string, unknown>[]) {
   })
 }
 
-function sameRowValues(left: Record<string, unknown>[], right: Record<string, unknown>[]) {
-  const values = (rows: Record<string, unknown>[]) =>
+function sameRowValues(left: JsonFields[], right: JsonFields[]) {
+  const values = (rows: JsonFields[]) =>
     normalizeRows(rows).map((row) =>
       Object.values(row)
         .map((value) => JSON.stringify(value))
@@ -219,13 +220,22 @@ async function main() {
     ),
     { flag: "wx" }
   )
-  const results: Record<string, unknown>[] = []
+  type EvaluationRecord = Pick<z.infer<typeof retainedCaseSchema>, "id" | "question" | "sessionId"> &
+    Partial<z.infer<typeof retainedCaseSchema>> & {
+      status?: string
+      durationMs?: number
+      hasAliasOnlyDifference?: boolean
+      hasSourceDataDrift?: boolean
+      requiresEmptyPlanReview?: boolean
+      [field: string]: unknown
+    }
+  const results: EvaluationRecord[] = []
 
   async function execute(item: AnalyticsCase) {
     const startedAt = performance.now()
     const sessionId = `${runId}:${item.id}`
     const client = await pool.connect()
-    let record: Record<string, unknown> = { id: item.id, question: item.question, sessionId }
+    let record: EvaluationRecord = { id: item.id, question: item.question, sessionId }
 
     try {
       await client.query("begin isolation level repeatable read read only")
@@ -236,7 +246,7 @@ async function main() {
         "select pg_current_snapshot()::text as snapshot, transaction_timestamp() as observed_at"
       )
 
-      let reference: Record<string, unknown>[] | undefined
+      let reference: EvaluationRecord["reference"]
       await client.query("savepoint reference_query")
       await client.query("set local statement_timeout = '60000'")
       const referenceStartedAt = performance.now()
@@ -457,9 +467,9 @@ async function main() {
               ...(selectedOutput.data.query.metrics.length === 1
                 ? (selectedOutput.data.query.metrics[0]?.filters ?? [])
                 : [])
-            ]
-              .filter((filter) => ["eq", "in"].includes(filter.op))
-              .map((filter) => scopeOwner(selectedOutput.data.query.dataset, filter.field))
+            ].flatMap((filter) =>
+              ["eq", "in"].includes(filter.op) ? [scopeOwner(selectedOutput.data.query.dataset, filter.field)] : []
+            )
           : []
 
         const hasCorrectScopeOwner = !item.requiredScope || scopeOwners.includes(item.requiredScope)
@@ -526,9 +536,7 @@ async function main() {
           hasAliasOnlyDifference,
           requiresEmptyPlanReview:
             reference !== undefined &&
-            reference.every((row: Record<string, unknown>) =>
-              Object.values(row).every((value) => value === 0 || value === null)
-            ),
+            reference.every((row: JsonFields) => Object.values(row).every((value) => value === 0 || value === null)),
           status
         }
       }
@@ -563,12 +571,12 @@ async function main() {
     planned: selected.length,
     matched: results.filter((result) => result.status === "matched").length,
     referencesVerified: results.filter((result) => result.status === "reference-verified").length,
-    failed: results.filter((result) => result.status === "failed").map((result) => result.id),
-    mismatched: results.filter((result) => result.status === "mismatch").map((result) => result.id),
-    referenceBlocked: results.filter((result) => result.status === "reference-blocked").map((result) => result.id),
-    aliasOnlyDifferences: results.filter((result) => result.hasAliasOnlyDifference).map((result) => result.id),
-    sourceDataDrift: results.filter((result) => result.hasSourceDataDrift).map((result) => result.id),
-    requiresEmptyPlanReview: results.filter((result) => result.requiresEmptyPlanReview).map((result) => result.id)
+    failed: results.flatMap((result) => (result.status === "failed" ? [result.id] : [])),
+    mismatched: results.flatMap((result) => (result.status === "mismatch" ? [result.id] : [])),
+    referenceBlocked: results.flatMap((result) => (result.status === "reference-blocked" ? [result.id] : [])),
+    aliasOnlyDifferences: results.flatMap((result) => (result.hasAliasOnlyDifference ? [result.id] : [])),
+    sourceDataDrift: results.flatMap((result) => (result.hasSourceDataDrift ? [result.id] : [])),
+    requiresEmptyPlanReview: results.flatMap((result) => (result.requiresEmptyPlanReview ? [result.id] : []))
   }
 
   const casesReport = results

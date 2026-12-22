@@ -558,10 +558,7 @@ function allowedQueryParameters(name: CoreRoute["name"]): readonly string[] {
   }
 }
 
-function querySupportingMaterialDateRange(url: URL): {
-  documentFrom: string | undefined
-  documentTo: string | undefined
-} {
+function querySupportingMaterialDateRange(url: URL) {
   const documentFrom = queryOptionalIsoDate(url, "documentFrom")
   const documentTo = queryOptionalIsoDate(url, "documentTo")
 

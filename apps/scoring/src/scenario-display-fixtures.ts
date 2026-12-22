@@ -1,4 +1,5 @@
 import { isBoolean, isNumber, isString as checkIsString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   createScenarioDisplayTimeline,
@@ -54,7 +55,7 @@ function fail(): never {
   throw new DisplayFixtureValidationError()
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -203,7 +204,7 @@ function validateCase(value: unknown): asserts value is ScenarioDisplayCase {
   }
 
   if (result.diagnostics !== undefined) {
-    const diagnostics = result.diagnostics
+    const diagnostics: readonly unknown[] | JsonFields[keyof JsonFields] = result.diagnostics
 
     if (scenario.weapon !== "sabre" || !boundedArray(diagnostics) || !diagnostics.every(isScenarioDisplayDiagnostic)) {
       fail()
@@ -246,7 +247,7 @@ function validateExpectedProjection(value: unknown): void {
   }
 }
 
-export function parseDisplayFixtureDocument(value: unknown): DisplayFixtureDocument {
+function assertDisplayFixtureDocument(value: unknown): asserts value is DisplayFixtureDocument {
   if (
     !isRecord(value) ||
     value.format !== "scoring-display-state-fixtures" ||
@@ -284,6 +285,9 @@ export function parseDisplayFixtureDocument(value: unknown): DisplayFixtureDocum
   if (new Set(ids).size !== ids.length) {
     fail()
   }
+}
 
-  return value as DisplayFixtureDocument
+export function parseDisplayFixtureDocument(value: unknown): DisplayFixtureDocument {
+  assertDisplayFixtureDocument(value)
+  return value
 }

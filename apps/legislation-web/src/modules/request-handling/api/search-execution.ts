@@ -29,11 +29,7 @@ export type SearchModel = Readonly<{
 }>
 
 /** Expand actual execution facts, never configured-but-unused models. */
-export function searchExecution(
-  execution: SearchExecution | undefined,
-  mode: SearchMode,
-  product: SearchProduct
-): Readonly<{ isReranked: boolean; models: readonly SearchModel[] }> {
+export function searchExecution(execution: SearchExecution | undefined, mode: SearchMode, product: SearchProduct) {
   const rawModels = execution?.models ?? []
   const isReranked = execution?.isReranked ?? false
 

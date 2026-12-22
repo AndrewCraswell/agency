@@ -2,6 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -11,7 +12,7 @@ import type { JobCounts } from "../job.js"
 import { normalizeOpenStatesBill, type NormalizationDiagnostic, type OpenStatesContext } from "./normalize.js"
 
 export interface OpenStatesImportResult {
-  checkpoint: Readonly<Record<string, unknown>>
+  checkpoint: Readonly<JsonFields>
   counts: JobCounts
   diagnostics: NormalizationDiagnostic[]
   failures: Array<Readonly<{ identifier?: string; message: string; retryable: boolean }>>

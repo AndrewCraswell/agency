@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber } from "es-toolkit"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { CongressClient, CongressCommitteeMeetingReference, CongressHearingReference } from "./client.js"
@@ -36,17 +37,13 @@ function committeeMeetingReference(eventId: string): CongressCommitteeMeetingRef
   }
 }
 
-function createDatabaseHarness(existingSourceUpdatedAt?: Date): {
-  checkpointWrites: number[]
-  database: LegislationDatabase
-  readOffset: () => number | undefined
-} {
+function createDatabaseHarness(existingSourceUpdatedAt?: Date) {
   let checkpoint: { cursor: { nextOffset: number }; source: string } | undefined
   const checkpointWrites: number[] = []
 
   const database = {
     insert: () => ({
-      values: (value: { cursor: Record<string, unknown> }) => ({
+      values: (value: { cursor: JsonFields }) => ({
         onConflictDoUpdate: async () => {
           const nextOffset = value.cursor.nextOffset
 

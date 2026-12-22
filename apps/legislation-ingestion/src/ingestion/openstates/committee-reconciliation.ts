@@ -40,9 +40,9 @@ export function reconcileNorthCarolinaCommittees(
     // Include all identity claims when detecting collisions, even for non-legislators.
     const claims = [
       person.id,
-      ...[...person.identifiers, ...person.other_identifiers]
-        .filter((value) => value.scheme === "openstates" && value.identifier.startsWith("ocd-person/"))
-        .map((value) => value.identifier)
+      ...[...person.identifiers, ...person.other_identifiers].flatMap((value) =>
+        value.scheme === "openstates" && value.identifier.startsWith("ocd-person/") ? [value.identifier] : []
+      )
     ]
 
     for (const claim of claims) {

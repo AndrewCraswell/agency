@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { isTelemetryEventName, telemetryEvents, type TelemetryEventName } from "./telemetryEvents"
 import {
@@ -36,13 +37,13 @@ const inputEventSchema = z.strictObject({
   operation_id: f.id,
   attempt: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   event_id: f.id.optional(),
-  attributes: z.record(z.string(), z.unknown())
+  attributes: z.record(z.string(), z.json().optional())
 })
 
 const inputMetricSchema = z.strictObject({
   name: z.string().max(128),
   value: f.duration,
-  attributes: z.record(z.string(), z.unknown())
+  attributes: z.record(z.string(), z.json().optional())
 })
 
 export type TelemetryEventRecord = Readonly<
@@ -97,7 +98,7 @@ export function parseTelemetryContext(value: unknown): TelemetryContext {
   return Object.freeze(parsed.data)
 }
 
-function attributes(value: Record<string, unknown>, schema: z.ZodType): Readonly<Record<string, TelemetryScalar>> {
+function attributes(value: JsonFields, schema: z.ZodType): Readonly<Record<string, TelemetryScalar>> {
   if (Object.keys(value).length > telemetryLimits.attributeCount) {
     throw new TelemetryContractError("attribute_limit")
   }

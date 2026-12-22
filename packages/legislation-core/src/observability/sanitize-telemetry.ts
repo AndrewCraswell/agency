@@ -1,6 +1,6 @@
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-export function sanitizeTelemetry(value: unknown, key = ""): unknown {
+export function sanitizeTelemetry(value: unknown, key = "") {
   const visited = new WeakSet<object>()
 
   function visit(input: unknown, field: string, depth: number): unknown {

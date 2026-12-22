@@ -1,4 +1,5 @@
 import { isFunction, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   MAX_TRANSPORT_FRAME_BYTES,
@@ -131,7 +132,7 @@ function assertEndpoint(value: unknown): asserts value is ProcessorEndpoint {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 

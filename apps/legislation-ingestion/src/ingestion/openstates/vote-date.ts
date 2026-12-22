@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /** Retain only source precision; a calendar date never becomes a fabricated instant. */
-export function parseVoteDate(value: string | undefined): { heldAt?: Date; heldDate?: string } {
+export function parseVoteDate(value: string | undefined) {
   if (value === undefined) {
     return {}
   }

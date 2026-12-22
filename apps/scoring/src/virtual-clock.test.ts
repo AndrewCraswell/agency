@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { JsonFields } from "./input.js"
 import { createVirtualClock, type VirtualClockCallback } from "./virtual-clock.js"
 
 describe("virtual scoring clock", () => {
@@ -200,8 +201,8 @@ describe("virtual scoring clock", () => {
     const clock = createVirtualClock()
     const thenProperty = String.fromCharCode(116, 104, 101, 110)
 
-    const withThen = (thenValue: unknown): object => {
-      const value: Record<string, unknown> = {}
+    const withThen = (thenValue: unknown) => {
+      const value: JsonFields = {}
       Object.defineProperty(value, thenProperty, { value: thenValue })
 
       return value

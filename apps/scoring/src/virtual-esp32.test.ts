@@ -43,18 +43,20 @@ function decisionRecord(recordId: string, decisionAtUs: number): DecisionRecord 
 }
 
 function recordForOutcome(recordId: string, outcome: DecisionRecordOutcome): DecisionRecord {
-  const decisionAtUs =
-    outcome.disposition === "qualified-hit" || outcome.disposition === "off-target"
-      ? outcome.qualifiedAtUs
-      : outcome.disposition === "rejected-contact"
-        ? outcome.attemptedAtUs
-        : outcome.disposition === "line-fault"
-          ? outcome.detectedAtUs
-          : outcome.disposition === "reset"
-            ? outcome.resetAtUs
-            : outcome.disposition === "uncertainty"
-              ? outcome.observedAtUs
-              : outcome.performedAtUs
+  let decisionAtUs
+  if (outcome.disposition === "qualified-hit" || outcome.disposition === "off-target") {
+    decisionAtUs = outcome.qualifiedAtUs
+  } else if (outcome.disposition === "rejected-contact") {
+    decisionAtUs = outcome.attemptedAtUs
+  } else if (outcome.disposition === "line-fault") {
+    decisionAtUs = outcome.detectedAtUs
+  } else if (outcome.disposition === "reset") {
+    decisionAtUs = outcome.resetAtUs
+  } else if (outcome.disposition === "uncertainty") {
+    decisionAtUs = outcome.observedAtUs
+  } else {
+    decisionAtUs = outcome.performedAtUs
+  }
 
   return {
     ...decisionRecord(recordId, decisionAtUs),

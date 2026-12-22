@@ -30,7 +30,7 @@ const transientDatabaseErrorCodes = new Set([
 const transientDatabaseErrorMessages = new Set(["Connection terminated unexpectedly"])
 
 /** Maps known boundary failures without hiding deterministic application errors. */
-export function toPublicApiError(error: unknown): unknown {
+export function toPublicApiError(error: unknown) {
   if (error instanceof LegislationError) {
     return error
   }

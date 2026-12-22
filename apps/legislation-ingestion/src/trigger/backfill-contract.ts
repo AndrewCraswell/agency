@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { DOCUMENT_BACKFILL_SHARD_COUNT } from "../ingestion/documents/shard-policy.js"
 import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/coverage.js"
@@ -99,7 +100,7 @@ export function maximumDerivedBackfillShardCountFor(
 export type BackfillUnit = Readonly<{
   key: string
   phase: BackfillPhase
-  payload: Readonly<Record<string, unknown>>
+  payload: Readonly<JsonFields>
 }>
 
 export function createBackfillUnits(payload: ParsedBackfillControllerPayload): BackfillUnit[] {

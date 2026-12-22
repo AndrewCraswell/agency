@@ -1,5 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { and, eq, sql } from "drizzle-orm"
 import { assertBillBatchOwnership, type BillBatchOwnership } from "./bill-batch-ownership.js"
 
@@ -7,7 +8,7 @@ import { assertBillBatchOwnership, type BillBatchOwnership } from "./bill-batch-
 export async function commitOwnedEmptyPromotion(
   database: LegislationDatabase,
   ownership: BillBatchOwnership,
-  receipt: { source: string; stream: string; cursor: Record<string, unknown> }
+  receipt: { source: string; stream: string; cursor: JsonFields }
 ) {
   if (receipt.source === ownership.source && receipt.stream === ownership.stream) {
     throw new Error("Empty promotion requires a separate immutable receipt")
@@ -26,7 +27,7 @@ export async function commitOwnedEmptyPromotion(
 /** Serialize admission and return true only for an identical committed receipt. Hold through commit. */
 export async function promotionAlreadyCommitted(
   transaction: Omit<LegislationDatabase, "$client">,
-  receipt: { source: string; stream: string; cursor: Record<string, unknown> }
+  receipt: { source: string; stream: string; cursor: JsonFields }
 ) {
   if (!receipt.source || !receipt.stream) {
     throw new Error("Invalid batch receipt identity")

@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { organizationMemberships, organizations, people } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNotNull, lt, or, sql, type SQL } from "drizzle-orm"
 import { isString as checkIsString } from "es-toolkit"
@@ -160,7 +161,7 @@ function decodePersonMembershipCursor(
   return { id: parsed.id, scope: expectedScope, sortDate: parsed.sortDate, version: 1 }
 }
 
-function decodeCursor(cursor: string): Record<string, unknown> | undefined {
+function decodeCursor(cursor: string): JsonFields | undefined {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
 
@@ -230,6 +231,6 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }

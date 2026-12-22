@@ -8,6 +8,7 @@
  */
 
 import { isBoolean, isNumber, isString } from "es-toolkit"
+import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
 import { assertIntegerMicroseconds } from "./scoring-glossary-and-units.js"
 
@@ -390,13 +391,11 @@ function assertNonNegativeSafeInteger(value: number, description: string): void 
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value)
 }
 
-function hasSnapshotMembers(
-  value: Record<string, unknown>
-): value is Record<string, unknown> & VirtualFrontEndSnapshot {
+function hasSnapshotMembers(value: JsonFields): value is JsonFields & VirtualFrontEndSnapshot {
   return (
     Object.hasOwn(value, "atUs") &&
     Object.hasOwn(value, "contradictoryRelationIds") &&
@@ -1019,7 +1018,7 @@ export function createVirtualFrontEndCycleState(): VirtualFrontEndCycleState {
   })
 }
 
-function plainDataRecord(value: unknown, expected: readonly string[], description: string): Record<string, unknown> {
+function plainDataRecord(value: unknown, expected: readonly string[], description: string): JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
@@ -1030,7 +1029,7 @@ function plainDataRecord(value: unknown, expected: readonly string[], descriptio
     throw new TypeError(`${description} has missing or unrecognized fields`)
   }
 
-  const result: Record<string, unknown> = {}
+  const result: JsonFields = {}
 
   for (const key of expected) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)

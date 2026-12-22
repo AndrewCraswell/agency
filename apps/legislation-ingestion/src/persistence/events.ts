@@ -15,6 +15,7 @@ import {
   bills,
   syncCheckpoints
 } from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { eq, inArray, sql } from "drizzle-orm"
 import { assertBillBatchOwnership, type BillBatchOwnership } from "./bill-batch-ownership.js"
 import { observeCanonicalRecord } from "./changes.js"
@@ -161,7 +162,7 @@ export async function upsertEventSnapshots(
   database: LegislationDatabase,
   snapshots: readonly EventSnapshot[],
   options: {
-    receipt?: { source: string; stream: string; cursor: Record<string, unknown> }
+    receipt?: { source: string; stream: string; cursor: JsonFields }
     ownership?: BillBatchOwnership
   } = {}
 ): Promise<void> {
