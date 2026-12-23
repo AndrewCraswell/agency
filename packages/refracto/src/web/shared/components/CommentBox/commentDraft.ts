@@ -5,7 +5,7 @@ import { keepMentioned } from "../MentionText/MentionText.utils.ts"
 /** What someone is writing, before they send it. */
 export interface CommentDraft {
   text: string
-  /** Everyone who was picked, even if their name is gone from the text by now. */
+  /** Everyone who was picked, in the order of the text. Those whose names are gone from it come last. */
   mentions: readonly Mention[]
   pictures: readonly Picture[]
   isBlocking: boolean

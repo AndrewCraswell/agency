@@ -5,6 +5,7 @@ import type { Change, Conversation, Picture, RunDetails, Someone } from "../../.
 import { useInviteMutation } from "../../api/reviewApi.ts"
 import { useSave } from "../../hooks/useSave.ts"
 import type { SendStatus } from "../../hooks/useSend.ts"
+import { followMentions } from "../MentionText/MentionText.utils.ts"
 import { useCommentBoxStyles } from "./CommentBox.styles.ts"
 import { completeMention, insertText, type Candidate, type MentionQuery } from "./CommentBox.utils.ts"
 import { isEmptyComment, type CommentDraft } from "./commentDraft.ts"
@@ -80,7 +81,8 @@ export function CommentBox(props: CommentBoxProps) {
 
   function handlePick(query: MentionQuery, { id, name, memberCount, person }: Candidate) {
     const { text, caret } = completeMention(draft.text, query, name)
-    onChange({ ...draft, text, mentions: [...draft.mentions, { id, name, memberCount }] })
+    const picked = { start: query.start, mention: { id, name, memberCount } }
+    onChange({ ...draft, text, mentions: followMentions(draft, { text, caret }, picked) })
     moveCaret(caret)
 
     if (person && !person.canOpenProject) {
@@ -88,11 +90,16 @@ export function CommentBox(props: CommentBoxProps) {
     }
   }
 
+  function handleText(text: string, caret: number) {
+    const mentions = followMentions(draft, { text, caret })
+    onChange({ ...draft, text, mentions })
+    menu.follow(text, caret, mentions)
+  }
+
   function handleInsert(added: string) {
     const { text, caret } = insertText(draft.text, field.current?.selectionStart ?? draft.text.length, added)
     setIsUsed(true)
-    onChange({ ...draft, text })
-    menu.follow(text, caret, draft.mentions)
+    handleText(text, caret)
     moveCaret(caret)
   }
 
@@ -167,10 +174,7 @@ export function CommentBox(props: CommentBoxProps) {
             activeId={menu.isOpen && menu.active ? `${menuId}-${menu.active.id}` : undefined}
             onFocus={() => setIsUsed(true)}
             onKeyDown={handleKeyDown}
-            onChange={(text, caret) => {
-              onChange({ ...draft, text })
-              menu.follow(text, caret, draft.mentions)
-            }}
+            onChange={handleText}
           />
           {!isOpen && <span className={classes.closedSend}>{sendButton}</span>}
         </div>

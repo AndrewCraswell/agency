@@ -85,6 +85,28 @@ describe("commenting on a picture", () => {
       .toMatchObject({ messages: [{ text: "Too small, @Daisy Phillips", mentions: [{ id: "daisy" }] }] })
   })
 
+  it("mentions the second of two people with the same name after the first was taken out", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+    const pick = async (job: RegExp) => {
+      await boxOf(page).pressSequentially("@daniel r")
+      await page.getByRole("option", { name: job }).click()
+    }
+
+    await pick(/Marketing manager/)
+    await expect.poll(() => boxOf(page).inputValue()).toBe("@Daniel Rivera ")
+    await boxOf(page).press("ControlOrMeta+a")
+    await boxOf(page).press("Backspace")
+    await pick(/Engineer/)
+    await expect.poll(() => boxOf(page).inputValue()).toBe("@Daniel Rivera ")
+    await boxOf(page).pressSequentially("is this yours?")
+    await page.keyboard.press("Enter")
+
+    await expect
+      .poll(() => findConversation(source, "is this yours?"))
+      .toMatchObject({ messages: [{ mentions: [{ id: "daniel" }] }] })
+  })
+
   it("doesn’t send a comment while the names for it are on their way", async () => {
     const { page, source } = await openApp(ON_A_CHECKBOX, { source: withSlowNames("") })
     await pointAt(page, 0.55, 0.36)
@@ -298,5 +320,19 @@ describe("reviewers", () => {
     await page.getByRole("button", { name: "More for Daniela Mandera" }).click()
     await page.getByRole("menuitem", { name: "Make required" }).click()
     await expect.poll(findDaniela).toMatchObject({ isOptional: false })
+  })
+
+  it("decides the run when the last one it waits for becomes optional", async () => {
+    const source = createDemoSource()
+    await source.setReviewer("1041", { personId: "daisy", isOptional: false })
+    await source.submitReview("1041", { verdicts: {}, acceptedIssues: {}, note: "" })
+    const { page } = await openApp("/runs/1041", { source })
+
+    await page.getByRole("button", { name: /^Reviewers/ }).click()
+    await page.getByRole("button", { name: "More for Daisy Phillips" }).click()
+    await page.getByRole("menuitem", { name: "Make optional" }).click()
+
+    await expect.poll(async () => (await source.loadRun("1041"))?.outcome).toBe("approved")
+    await expect.poll(isShown(page.getByText("Approved", { exact: true }).first())).toBe(true)
   })
 })

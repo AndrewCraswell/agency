@@ -145,6 +145,15 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     return run
   }
 
+  /** Decides a run that waited only for someone who isn't needed anymore. */
+  function judgeWaiting(runId: string) {
+    const run = findRun(runId)
+
+    if (run.outcome === "review") {
+      run.outcome = reviewers.judge(runId)
+    }
+  }
+
   function summarizeComponent(component: DemoComponent) {
     return {
       ...omit(component, ["stories", "modes", "versions"]),
@@ -237,8 +246,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     startRun: async () => ({ runId: RUN_IN_PROGRESS }),
     runAgain: async () => ({ runId: RUN_IN_PROGRESS }),
-    setReviewer: reviewers.setReviewer,
-    removeReviewer: reviewers.removeReviewer,
+    async setReviewer(runId, choice) {
+      await reviewers.setReviewer(runId, choice)
+      judgeWaiting(runId)
+    },
+    async removeReviewer(runId, personId) {
+      await reviewers.removeReviewer(runId, personId)
+      judgeWaiting(runId)
+    },
     remindReviewer: reviewers.remindReviewer,
     listConversations: async (runId) => toNow(await conversations.listConversations(runId)),
     startConversation: conversations.startConversation,
