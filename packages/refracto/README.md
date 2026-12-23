@@ -4,31 +4,58 @@ Visual regression testing for Storybook that runs on your own machine. Refracto 
 compares it with an approved baseline, checks accessibility, and tells CI whether the change can merge. "Refracto" is a
 working name.
 
-It currently supports Storybooks built with Vite, projects that use pnpm, and Chromium on Windows, macOS, and Linux. It
-has only been tested on Windows. The [design](docs/design.md) covers how it works and what comes next, and the
-[benchmark](docs/benchmark.md) shows how fast it is.
+It currently supports Storybooks built with Vite, and Chromium on Windows, macOS, and Linux. It has been tested on
+Windows and on GitHub's Linux machines, but not on a Mac. The [design](docs/design.md) covers how it works and what
+comes next, and the [benchmark](docs/benchmark.md) shows how fast it is.
 
 ## Get started
 
-Refracto isn't on npm yet, so it only works inside this repository. Add `"@repo/refracto": "workspace:*"` to the
-project's `devDependencies` and run `pnpm install`. Then run these commands from the folder that has the `.storybook`
-folder:
+Refracto isn't on npm yet. Until it is, only this repository can use it, with `"workspace:*"` as the version.
+
+Install it with [`@better-apps/refracto-container`](../refracto-container/README.md), which gives everyone on the team
+the same pixels:
 
 ```sh
-pnpm exec playwright install chromium
-pnpm --filter @repo/refracto build
+pnpm add --save-dev @better-apps/refracto @better-apps/refracto-container playwright@~1.62.0
+```
+
+Add `refracto.config.ts` next to the project's `package.json`:
+
+```ts
+import { defineConfig } from "@better-apps/refracto"
+import { containerRunner } from "@better-apps/refracto-container"
+
+export default defineConfig({
+  runner: containerRunner()
+})
+```
+
+Then run these commands from the folder that has the `.storybook` folder:
+
+```sh
 pnpm exec refracto run
 pnpm exec refracto open
+```
+
+With npm, build the Storybook yourself, because Refracto only knows how to do that with pnpm:
+
+```sh
+npx storybook build --output-dir .refracto/storybook
+npx refracto run --build-dir .refracto/storybook
 ```
 
 The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
 keeps everything else in `.refracto` out of git.
 
-To try it on a project without adding the dependency, run it from the root of the repository:
+To try it on a project in this repository without adding the dependency, build the review app once with
+`pnpm --filter @better-apps/refracto build`, then run it from the root:
 
 ```sh
 node packages/refracto/src/cli/main.ts run --cwd apps/blog-writer
 ```
+
+Without the container package, Refracto uses the Chromium on your own computer. Install it with
+`pnpm exec playwright install chromium`.
 
 ## Commands
 
@@ -108,12 +135,14 @@ accessibility tests for each story. A story that already fails on main is a skip
 
 Baselines belong to one rendering environment: the system, the browser version, and how the machine draws a test page. A
 developer's PC and a CI machine usually have separate baselines. To share them, capture in one image on every computer
-with [`@repo/refracto-container`](../refracto-container/README.md).
+with [`@better-apps/refracto-container`](../refracto-container/README.md).
 
-In this repository, `.github/workflows/refracto.yml` checks every package that has a `refracto.config.ts` when it, or
-something it depends on, changes in a pull request. It captures the stories on several machines, and fails when
-something needs a review. Run it on `main` once after you add a package, so that later pull requests can show the
-approved pictures next to the new ones.
+On GitHub, one `uses:` line runs all of this in your pull requests. [Refracto for CI](action/README.md) shows how to set
+it up. One machine captures up to 400 pictures. Larger Storybooks get a machine for every 150, up to 16.
+
+In this repository, `.github/workflows/refracto.yml` calls the same workflow for every package that has a
+`refracto.config.ts` when it, or something it depends on, changes. Run it on `main` once after you add a package, so
+that later pull requests can show the approved pictures next to the new ones.
 
 To split a run yourself, give each machine a part with `refracto run --build-dir <folder> --part 1/4`. Then copy every
 machine's `.refracto/parts` folder to one place and run `refracto merge` there. It has the same exit codes.
@@ -127,7 +156,7 @@ Refracto needs no config file. To change something, add the dependency, then add
 `package.json`:
 
 ```ts
-import { defineConfig } from "@repo/refracto"
+import { defineConfig } from "@better-apps/refracto"
 
 export default defineConfig({
   modes: {
@@ -137,14 +166,14 @@ export default defineConfig({
 })
 ```
 
-| Setting                                                                | Default                                                   | What it controls                                                                                |
-| ---------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `modes`                                                                | One mode, 1280 by 800 pixels                              | Viewport, color scheme, and Storybook globals. Every story is captured in every mode            |
-| `accessibility`                                                        | `true`                                                    | Accessibility checks. A mode can also turn them off for itself                                  |
-| `workers`                                                              | Half of the machine's threads                             | How many stories to capture at once                                                             |
-| `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                     |
-| `project`                                                              | The name in `package.json`                                | The project name in reports                                                                     |
-| `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@repo/refracto/adapters/<name>` |
+| Setting                                                                | Default                                                   | What it controls                                                                                       |
+| ---------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `modes`                                                                | One mode, 1280 by 800 pixels                              | Viewport, color scheme, and Storybook globals. Every story is captured in every mode                   |
+| `accessibility`                                                        | `true`                                                    | Accessibility checks. A mode can also turn them off for itself                                         |
+| `workers`                                                              | Every thread on a build machine, half of them elsewhere   | How many stories to capture at once                                                                    |
+| `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                            |
+| `project`                                                              | The name in `package.json`                                | The project name in reports                                                                            |
+| `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>` |
 
 ## Accessibility
 
@@ -172,14 +201,14 @@ To leave a story out, tag it with `!test`.
 
 ## Work on Refracto
 
-| Command                                     | What it runs                                        |
-| ------------------------------------------- | --------------------------------------------------- |
-| `pnpm --filter @repo/refracto dev`          | The review app with a made-up project               |
-| `pnpm --filter @repo/refracto storybook`    | The review app's components on their own            |
-| `pnpm --filter @repo/refracto build`        | Builds the review app that `refracto open` serves   |
-| `pnpm --filter @repo/refracto test`         | Fast tests, without a browser                       |
-| `pnpm --filter @repo/refracto test:browser` | Tests that use Chromium                             |
-| `pnpm --filter @repo/refracto check:types`  | Type checks                                         |
-| `pnpm --filter @repo/refracto lint`         | Lint, including which folders may import each other |
+| Command                                            | What it runs                                        |
+| -------------------------------------------------- | --------------------------------------------------- |
+| `pnpm --filter @better-apps/refracto dev`          | The review app with a made-up project               |
+| `pnpm --filter @better-apps/refracto storybook`    | The review app's components on their own            |
+| `pnpm --filter @better-apps/refracto build`        | Builds the review app that `refracto open` serves   |
+| `pnpm --filter @better-apps/refracto test`         | Fast tests, without a browser                       |
+| `pnpm --filter @better-apps/refracto test:browser` | Tests that use Chromium                             |
+| `pnpm --filter @better-apps/refracto check:types`  | Type checks                                         |
+| `pnpm --filter @better-apps/refracto lint`         | Lint, including which folders may import each other |
 
 Each adapter must pass the shared tests for its contract in `src/contract-tests/`.

@@ -12,7 +12,7 @@
     "gen:shopify-app": "turbo gen shopify-app",
     "verify": "pnpm verify:legislation",
     "verify:legislation": "run-s legislation:check:types legislation:check:lint legislation:check:unused legislation:test:coverage legislation:test:python legislation:test:database legislation:test:acceptance",
-    "verify:refracto": "pnpm --filter \"@repo/refracto*\" verify",
+    "verify:refracto": "pnpm --filter \"./packages/refracto*\" verify",
     "check": "run-p check:*",
     "check:change": "beachball check",
     "check:format": "oxfmt",

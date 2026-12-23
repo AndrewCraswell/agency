@@ -1182,7 +1182,7 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.900.0
         version: 3.1195.0
-      '@repo/refracto':
+      '@better-apps/refracto':
         specifier: workspace:*
         version: link:../refracto
       better-auth:
@@ -1213,8 +1213,8 @@ importers:
 
   packages/refracto-container:
     dependencies:
-      '@repo/refracto':
-        specifier: workspace:*
+      '@better-apps/refracto':
+        specifier: workspace:^
         version: link:../refracto
     devDependencies:
       '@repo/oxlint-config':

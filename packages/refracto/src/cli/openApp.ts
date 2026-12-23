@@ -20,7 +20,7 @@ export interface OpenFlags {
 /** Serves the review app until the person stops it. */
 export async function openApp({ port, browser }: OpenFlags): Promise<void> {
   if (!(await fileExists(path.join(APP_DIR, "index.html")))) {
-    throw new Error("The review app isn't built. Run `pnpm --filter @repo/refracto build` first.")
+    throw new Error("The review app isn't built. Run `pnpm --filter @better-apps/refracto build` first.")
   }
 
   const projectDir = process.cwd()

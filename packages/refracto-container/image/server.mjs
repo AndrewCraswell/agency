@@ -1,7 +1,9 @@
 // Runs Playwright's browser server in the container. Each connection gets a browser of its own.
 import { readFile } from "node:fs/promises"
 
-const PORT = 3000
+// On a build machine, the container shares the machine's network. It then needs a free port, and only that machine may connect.
+const PORT = Number(process.env.REFRACTO_PORT ?? 3000)
+const HOST = process.env.REFRACTO_HOST ?? "0.0.0.0"
 const CHECK_EVERY_MS = 5000
 const STOP_AFTER_MS = 30_000
 
@@ -12,7 +14,7 @@ const openConnection = new RegExp(
 )
 
 // Without a secret path, any web page open on the computer could connect.
-process.argv.splice(2, Infinity, "run-server", "--host", "0.0.0.0", "--port", String(PORT), "--unsafe")
+process.argv.splice(2, Infinity, "run-server", "--host", HOST, "--port", String(PORT), "--unsafe")
 process.argv.push("--path", `/${process.env.REFRACTO_SECRET}`)
 await import("./node_modules/playwright-core/cli.js")
 

@@ -1,6 +1,6 @@
-import { availableParallelism } from "node:os"
 import { chromium, type Browser } from "playwright"
 import type { CaptureRunner, OperatingSystem } from "../contracts/captureRunner.ts"
+import { countWorkers } from "./countWorkers.ts"
 import { shareBrowsers } from "./shareBrowsers.ts"
 
 const OPERATING_SYSTEMS: Partial<Record<NodeJS.Platform, OperatingSystem>> = {
@@ -15,7 +15,7 @@ export function localRunner(options: { workersPerBrowser?: number } = {}): Captu
 
   return {
     name: "local",
-    defaultWorkers: Math.max(1, Math.floor(availableParallelism() / 2)),
+    defaultWorkers: countWorkers(),
     async open({ launchArgs }) {
       const os = OPERATING_SYSTEMS[process.platform]
 

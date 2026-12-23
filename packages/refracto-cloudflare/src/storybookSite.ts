@@ -1,6 +1,6 @@
-import { projectFolder } from "@repo/refracto/adapters/objectStorage"
-import type { ObjectStore } from "@repo/refracto/contracts/objectStore"
-import { contentTypeOf } from "@repo/refracto/engine/contentTypes"
+import { projectFolder } from "@better-apps/refracto/adapters/objectStorage"
+import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 
 const COOKIE = "__Secure-refracto-storybook"
 const PASS = "refracto-pass"

@@ -1,0 +1,58 @@
+# Installs the project the same way on each machine. Only `review.yml` uses this.
+parameters:
+  - name: folder
+    type: string
+  - name: install
+    type: string
+  - name: nodeVersion
+    type: string
+
+steps:
+  # Refracto reads the commit's title and author, which the second level of history has.
+  - checkout: self
+    fetchDepth: 2
+  - task: NodeTool@0
+    displayName: Install Node
+    inputs:
+      versionSpec: ${{ parameters.nodeVersion }}
+  - bash: |
+      set -euo pipefail
+      # The lockfile is in the project's folder or in one above it.
+      folder=$(realpath --relative-to . "$FOLDER")
+      root=$folder
+      find_lockfile() {
+        for name in pnpm-lock.yaml package-lock.json yarn.lock bun.lock; do
+          if [ -e "$root/$name" ]; then echo "$name"; return; fi
+        done
+      }
+      until [ -n "$(find_lockfile)" ]; do
+        if [ "$root" = . ]; then
+          echo "##vso[task.logissue type=error]There is no lockfile in $folder or above it. Refracto needs one to install the project."
+          exit 1
+        fi
+        root=$(dirname "$root")
+      done
+      for bin in "$root" "$folder"; do echo "##vso[task.prependpath]$PWD/$bin/node_modules/.bin"; done
+      # The cache of approved images belongs to the approved baselines.
+      baselines=$(cat "$folder"/.refracto/baselines/*.json 2> /dev/null | git hash-object --stdin || true)
+      echo "##vso[task.setvariable variable=REFRACTO_BASELINES]$baselines"
+
+      lockfile=$(find_lockfile)
+      cd "$root"
+      if [ "$lockfile" = pnpm-lock.yaml ]; then
+        npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
+      fi
+      if [ -n "$INSTALL" ]; then
+        bash -euo pipefail -c "$INSTALL"
+      elif [ "$lockfile" = pnpm-lock.yaml ]; then
+        pnpm install --frozen-lockfile
+      elif [ "$lockfile" = package-lock.json ]; then
+        npm ci
+      else
+        echo "##vso[task.logissue type=error]Refracto can't install from $lockfile by itself. Give the template an \`install\` command."
+        exit 1
+      fi
+    displayName: Install the dependencies
+    env:
+      FOLDER: ${{ parameters.folder }}
+      INSTALL: ${{ parameters.install }}

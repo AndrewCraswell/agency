@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
-import type { ObjectStore } from "@repo/refracto/contracts/objectStore"
-import { contentTypeOf } from "@repo/refracto/engine/contentTypes"
+import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { storybookFolder } from "./storybookSite.ts"
 
 const UPLOADS_AT_ONCE = 32

@@ -48,6 +48,26 @@ jobs:
         run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      # Node doesn't run TypeScript from `node_modules`, so other projects get JavaScript.
+      - name: Build Refracto for npm
+        run: |
+          pnpm exec tsc --project packages/refracto/tsconfig.build.json
+          pnpm exec tsc --project packages/refracto-container/tsconfig.build.json
+      - name: Try the packed packages in a project of their own
+        run: |
+          project=$(mktemp --directory)
+          for package in refracto refracto-container; do
+            pnpm --dir "packages/$package" pack --pack-destination "$project"
+          done
+          cd "$project"
+          npm init --yes > /dev/null
+          npm install --no-audit --no-fund ./*.tgz playwright@~1.62.0
+          npx --no-install refracto --help
+          npx --no-install refracto-container name
+      # Without this, every machine that uses the new version would have to build the image itself.
+      - name: Check that the image for screenshots is published
+        if: env.NODE_AUTH_TOKEN != ''
+        run: node packages/refracto-container/src/cli.ts published
       - name: Configure git identity
         run: |
           git config user.name "github-actions[bot]"
@@ -58,6 +78,21 @@ jobs:
       - name: Publish
         if: env.NODE_AUTH_TOKEN != ''
         run: pnpm exec beachball publish --yes --message "applying package updates [skip ci]"
+      # Other projects call the workflow from a small public repository. It gets the same version as the package on npm.
+      - name: Copy the Refracto workflow to its public repository
+        if: env.NODE_AUTH_TOKEN != ''
+        env:
+          REPOSITORY: ${{ vars.REFRACTO_ACTION_REPOSITORY }}
+          # It only needs to change files and workflows in that repository.
+          GH_TOKEN: ${{ secrets.REFRACTO_ACTION_TOKEN }}
+        run: |
+          if [ -z "$REPOSITORY" ] || [ -z "$GH_TOKEN" ]; then
+            echo "::notice::The Refracto workflow wasn't copied, because its public repository isn't set up."
+            exit 0
+          fi
+          # Beachball changed the version on the main branch.
+          git pull --ff-only
+          node packages/refracto/action/publishAction.ts "$REPOSITORY"
       - name: Report skipped publication
         if: env.NODE_AUTH_TOKEN == ''
         run: echo "::notice::Package publication skipped because NPM_TOKEN is not configured."

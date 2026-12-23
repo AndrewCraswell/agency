@@ -1,0 +1,46 @@
+name: Refracto image
+
+# Puts the image for screenshots in GitHub's registry, so that nobody has to build it. Run it by hand after the image's files
+# change. Then copy what it prints into packages/refracto-container/src/publishedImage.ts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publish the image for screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Build and publish the image
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TOKEN: ${{ github.token }}
+        run: |
+          name=$(node packages/refracto-container/src/cli.ts name)
+          address="ghcr.io/${OWNER,,}/$name"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          # A second build has the same files but another digest, so an image that is there already stays as it is.
+          if ! docker pull --quiet "$address"; then
+            node packages/refracto-container/src/cli.ts build
+            docker tag "$name" "$address"
+            docker push "$address"
+          fi
+          digest=$(docker image inspect --format '{{ join .RepoDigests "\n" }}' "$address" | grep "^ghcr.io/")
+          {
+            echo "Put this in \`packages/refracto-container/src/publishedImage.ts\`:"
+            echo '```ts'
+            printf 'const PUBLISHED_IMAGE: PublishedImage | null = {\n  builtFrom: "%s",\n  address: "%s"\n}\n' "$name" "$digest"
+            echo '```'
+            echo "The first time, also make the package public on GitHub. Until then, only you can download it."
+          } | tee -a "$GITHUB_STEP_SUMMARY"

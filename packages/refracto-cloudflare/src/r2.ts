@@ -8,7 +8,7 @@ import {
   S3Client,
   S3ServiceException
 } from "@aws-sdk/client-s3"
-import type { ObjectStore, ObjectVersion } from "@repo/refracto/contracts/objectStore"
+import type { ObjectStore, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 
 const VERSION_CHANGED = 412
 /** The most that R2 lists at once. */

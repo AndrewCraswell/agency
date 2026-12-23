@@ -1,4 +1,4 @@
-import { testCaptureRunner } from "@repo/refracto/contract-tests/captureRunnerContract"
+import { testCaptureRunner } from "@better-apps/refracto/contract-tests/captureRunnerContract"
 import { chromium, type Browser } from "playwright"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { checkDrawing } from "./checkDrawing.ts"

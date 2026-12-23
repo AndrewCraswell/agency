@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "First release: visual review of a Storybook in pull requests, without any cloud storage.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
