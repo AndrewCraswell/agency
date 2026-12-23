@@ -1,11 +1,15 @@
 # Staging database refresh
 
-The refresh subsystem under `src/search/refresh` is deliberately inert until GitHub runs it through the protected
-`staging` environment. The source is read only from `LEGISLATION_PRODUCTION_REFRESH_DATABASE_URL`; the command requires
-TLS in that URL and never creates, rotates or prints the credential. LEG-124 provisions the read-only production role
-with a two-connection ceiling. The source catalog/snapshot session is reused while the copy engine owns the second
-connection. Operators supply explicit target primary, target passage-search, staging W and staging M endpoints plus
-Railway project, environment, service and restore-topology identifiers. Tests do not mutate an external environment.
+**Current status:** the refresh cannot run. The Railway services it manages no longer answer, and the GitHub workflow
+that ran it has been removed. The rest of this page describes the command as it was built for Railway. Its maintenance
+steps need a replacement before it can serve another host.
+
+The refresh subsystem under `src/search/refresh` is deliberately inert until a protected job runs it. The source is read
+only from `LEGISLATION_PRODUCTION_REFRESH_DATABASE_URL`; the command requires TLS in that URL and never creates, rotates
+or prints the credential. LEG-124 provisions the read-only production role with a two-connection ceiling. The source
+catalog/snapshot session is reused while the copy engine owns the second connection. Operators supply explicit target
+primary, target passage-search, staging W and staging M endpoints plus Railway project, environment, service and
+restore-topology identifiers. Tests do not mutate an external environment.
 
 The bulk engine streams each policy-approved table as PostgreSQL binary `COPY` inside one exported read-only source
 snapshot. The snapshot transaction disables only its idle-in-transaction timeout so it remains valid while external
@@ -38,21 +42,20 @@ exclude only standalone embedding tables when estimating: canonical tables also 
 September 22 rehearsal was cancelled before completion; production allocated table storage for `document_sections`
 alone was 75 GB while the staging primary volume was configured for 50 GB. Physical source sizes can include bloat,
 but that discrepancy requires a measured capacity plan before another dispatch.
-The protected workflow requires the explicit `capacity_reviewed` operator attestation (false by default). This is not
-an automatic sizing calculation and must not be checked just to get past the gate.
+The job that runs a refresh must require an explicit operator attestation that capacity was reviewed.
 
 Railway database endpoints use encrypted `sslmode=require` connections with a platform-managed self-signed certificate.
 Node PostgreSQL clients opt into standard libpq semantics for that mode, which preserves transport encryption without
 requiring a public certificate authority. Endpoints configured with `verify-ca` or `verify-full` retain certificate
 verification and are never weakened by the refresh.
 
-The workflow shares the non-cancelling `legislation-staging-database-mutation` concurrency group with staging
-application deployments, holds a target PostgreSQL advisory lock and reads the existing GitHub issue-backed schema
-lease. It sets the shared Railway `LEGISLATION_STAGING_REFRESH_MAINTENANCE` marker, removes W and M application
-deployments, and verifies stopped replicas and repeated unavailable readiness responses before terminating stale
-target sessions or doing destructive work. Zero replicas is not a supported Railway maintenance mechanism:
-the CLI serializes zero as region deletion, which can restore a default live replica. A successful stop/remove API
-response alone is not evidence of shutdown.
+The job that runs a refresh must use the non-cancelling `legislation-staging-database-mutation` concurrency group,
+shared with staging application deployments. The command holds a target PostgreSQL advisory lock and reads the existing
+GitHub issue-backed schema lease. It sets the shared Railway `LEGISLATION_STAGING_REFRESH_MAINTENANCE` marker, removes W
+and M application deployments, and verifies stopped replicas and repeated unavailable readiness responses before
+terminating stale target sessions or doing destructive work. Zero replicas is not a supported Railway maintenance
+mechanism: the CLI serializes zero as region deletion, which can restore a default live replica. A successful
+stop/remove API response alone is not evidence of shutdown.
 
 Maintenance operations use a dedicated workspace API token from the protected `RAILWAY_API_TOKEN` secret.
 Ordinary project operations continue to use the narrower `RAILWAY_TOKEN` secret. The refresh
@@ -65,9 +68,9 @@ extensions, copy counts, foreign keys, private-data absence, passage index and r
 authenticated M smoke validations must all pass. A failure is redacted, emitted as a GitHub Actions error and appended
 to the step summary; the lock is released but maintenance is intentionally retained.
 
-The staging deployment workflow checks the persistent marker before starting either service and fails closed on an
-active/invalid marker or unreadable Railway response. The marker is cleared only after refresh acceptance. Direct
-Railway deployments and previews bypass this workflow guard: operators must keep those paths paused, including any
+Any staging deployment must check the persistent marker before starting either service, and fail closed on an active,
+invalid or unreadable marker. The marker is cleared only after refresh acceptance. Direct
+Railway deployments and previews bypass that guard: operators must keep those paths paused, including any
 preview using the staging databases, throughout maintenance. This is an operational fence, not an application-level
 request gate. In the September 22 containment check, W returned 404 after deployment removal and M returned 502 after
 stopping; both had stopped replicas and no pending deployments.
@@ -99,10 +102,3 @@ process arguments. There is one bulk-copy engine and no automatic fallback. Requ
 The protected staging job must also provide the existing schema-lease GitHub variables/token, deployment commit SHA,
 MCP smoke token and canonical smoke fixture IDs expected by the repository W readiness and M smoke scripts. It must pass
 `LEGISLATION_PRODUCTION_REFRESH_DATABASE_URL` only from the protected GitHub `staging` environment.
-
-The manual `Legislation staging database refresh` workflow owns that integration. It has no schedule or push trigger,
-requires the operator to type `REFRESH STAGING`, uses the non-cancelling staging database-mutation lock and defaults to
-the transactional bulk-copy engine. Protected target endpoints are stored as
-`LEGISLATION_STAGING_PRIMARY_DATABASE_URL` and `LEGISLATION_STAGING_PASSAGE_SEARCH_DATABASE_URL`. Creating the workflow
-does not copy production content; an operator must dispatch it explicitly after reviewing the current staging lease and
-maintenance window.
