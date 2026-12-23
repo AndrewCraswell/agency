@@ -99,6 +99,20 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
   })
 
+  it("keeps a message that closes after a while", async () => {
+    const project = await createProject()
+    const message = `root.innerHTML = "<h1>Saved</h1><span></span>"`
+    // Fluent's messages time themselves with an animation that changes nothing. Storybook pauses it after the story.
+    const timer = `
+      ${message}
+      const timer = root.lastChild.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 5000 })
+      timer.onfinish = () => { root.innerHTML = "" }`
+    await project.acceptEverything(await project.run({ running: message, paused: message }))
+    const run = await project.run({ running: timer, paused: `${timer}; timer.pause()` })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
+  })
+
   it("draws a picture the same at every size, whichever size loaded first", async () => {
     const project = await createProject()
     // Fine detail, in a picture large enough for the browser to keep shrunken copies of it.

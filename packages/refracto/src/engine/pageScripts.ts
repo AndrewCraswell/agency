@@ -258,10 +258,26 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
     )
   }
 
-  /** Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. */
+  /** Components also use animations as timers, for example for how long a message stays open. Those change nothing. */
+  function isTimer({ effect }: Animation): boolean {
+    const keyframes = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
+    const styles = keyframes.map(({ offset: _offset, computedOffset: _computed, easing: _easing, ...style }) =>
+      JSON.stringify(style)
+    )
+
+    return new Set(styles).size === 1
+  }
+
+  /**
+   * Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. Timers
+   * stop instead, or a message would close before its picture is taken.
+   */
   function finishAnimations() {
     for (const animation of document.getAnimations()) {
-      if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+      if (isTimer(animation)) {
+        // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
+        animation.playbackRate = 0
+      } else if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
         animation.finish()
       }
     }
