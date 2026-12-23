@@ -1,7 +1,7 @@
 # Refracto design
 
-Status: the local path is agreed and built. The cloud adapters and publishing are still proposals. "Refracto" is a working
-name.
+Status: the local path and the screens of the review app are built. The cloud adapters and publishing are still proposals.
+[What is left to build](remaining-work.md) lists the rest. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
 accept or reject the differences, and tells CI whether the change can merge. It can also publish the Storybook to a link the
@@ -18,7 +18,7 @@ adapters. A public plugin system comes later.
 3. **Capture** each story in parallel workers: its screenshot, play-function result, and accessibility violations.
 4. **Compare** each result with its baseline. Matching hashes finish here, without decoding or downloading an image.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
-6. **Review** the changes in the terminal. Accepting a change updates the baseline.
+6. **Review** the changes in the review app or in the terminal. Accepting a change updates the baseline.
 
 If a publisher is configured, the build is also published after step 1, and the pull request links to it.
 
@@ -52,11 +52,13 @@ export default defineConfig({
 | `contracts/` | Adapter interfaces and the data types they exchange | Nothing else in Refracto |
 | `engine/` | Plan, capture, compare, and review logic | `contracts/` |
 | `adapters/` | Vite, pnpm, local runner, local folder, reporters, GitHub Actions | `contracts/` |
+| `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
+| `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
 | `@repo/refracto-azure` | Playwright Workspaces runner | `@repo/refracto/contracts` |
 | `@repo/refracto-cloudflare` | R2 blob store and Storybook publisher | `@repo/refracto/contracts` |
 
-The first four are folders in `@repo/refracto`. Lint rules enforce the import column, so an adapter can't reach into the
+The first six are folders in `@repo/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
 dependency. Every package stays `private` until the public name is chosen.
 
@@ -125,7 +127,9 @@ interface RecordStore {
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
-type BaselineEntry = { image: string | null; violations: Record<string, number> } // image hash, and failing elements per rule
+// The image hash, the failing elements per rule, and how the story already fails on main
+type BaselineEntry = { image: string | null; violations: Record<string, number>; failure?: RecordedFailure }
+type RecordedFailure = { reason: FailureReason; message: string }
 type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
 
@@ -154,7 +158,8 @@ Five boundaries matter most:
 - **Approvals are sent as changes, not as a whole file.** Two people approving different stories can't overwrite each
   other. Each change also names the baseline it replaces, so a store can refuse an approval that is out of date.
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
-  Unchanged images cause no storage traffic, because the baseline manifest already holds their hashes.
+  Every run also writes the images of its unchanged stories, so that a fresh clone gets its approved images back. A store
+  should check whether it has an image before it sends the bytes, as the local folder does.
 - **A builder only builds.** Reading `index.json` belongs to the engine, because Storybook writes it the same way for
   every builder.
 
@@ -170,6 +175,7 @@ A contract enters the code with its first adapter, so `SitePublisher` and `CiPro
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
+| `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
@@ -195,6 +201,37 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 | Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
 | Hosted record store | It gets the project, branch, and commit, which the local store ignores. It may also need the commit's ancestors, to find the right earlier baselines | Add the ancestors to `BaselineScope` |
 | Azure DevOps | None known | |
+
+## The review app
+
+`refracto open` serves the app from this computer. The app only talks to a `ReviewSource`, an interface with one method for
+each thing it loads or does. Two sources exist: `createLocalSource` reads the runs that Refracto saved, and
+`createDemoSource` holds a made-up project in memory. A hosted Refracto would be a third one, with no change to the app.
+
+- **One request handler.** `handleReviewRequest` takes a web-standard `Request` and returns a `Response`. The local server,
+  the tests, and Storybook all use it, and it could run on Cloudflare Workers.
+- **Decisions stay in the browser until they are submitted.** Submitting sends them all at once, and the server refuses an
+  approval that the merge gate wouldn't pass.
+- **A review that rejects anything puts nothing new in the baselines.** Its decisions and its note are saved with the run. A
+  story with a new failure counts as rejected. The terminal saves each decision straight away, and a decision there that takes back
+  the last rejection also puts the waiting approvals in the baselines. If the review rejects a story that was accepted in the
+  terminal, its earlier baseline comes back, as with `refracto reject <story>`.
+- **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
+  instead of calling the story new, and the server refuses the approval. `refracto accept <story>` still works, because it
+  names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a
+  story that matches its baseline has just drawn that image again.
+- **Decisions only go to the branch that the run is from.** Baselines are files in the checkout, so the app and the terminal
+  save nothing while another branch is checked out. A run without a branch, such as one from a detached HEAD, has to match
+  the checked-out commit instead.
+- **A failure that is already on main waits for nobody.** Such a story is listed apart, under "Already failing on main". It
+  isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
+  another mode, that change still needs a review.
+- **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
+  notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In
+  other runs the link is turned off and says why.
+- **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
+  accepted violations the same way.
+- **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity
 
@@ -227,10 +264,12 @@ partial approvals, or further upgrades happen first. A story that no environment
    own decision.
 3. One confirmation then accepts the stories that look the same. Violations that were accepted in the previous environment stay
    accepted, because a new browser version doesn't make them new.
-4. Accepting writes to the new environment's manifest. Runs pass or fail against that manifest alone.
+4. Accepting writes to the new environment's manifest. Runs pass or fail against that manifest alone, except for failures: a
+   story that failed on main in the previous environment is still known to fail, until the new manifest has the story.
 
 `refracto accept --all` leaves out the stories that look different, and those whose old image isn't on this machine, so nobody
-can approve them without naming them. It still accepts changed, removed, and simply new stories.
+can approve them without naming them. It still accepts changed, removed, and simply new stories, except a changed story whose
+approved image isn't on this machine and a new story whose two captures disagreed.
 Upgrading the browser in its own pull request keeps upgrade differences apart from design changes.
 
 ## Where data lives
@@ -238,7 +277,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Data | Location | In git? |
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | Blob store: `.refracto/images/` or R2 | No, unless a team commits its local folder |
-| Baseline manifest: one sorted line per story and mode, with its image hash and accepted violations | `.refracto/baselines/<environment>.json` | Yes |
+| Baseline manifest: one sorted line per story and mode, with its image hash, its accepted violations, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/` | No |
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
@@ -260,15 +299,61 @@ environment.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook jumps animations to their end instead. That cut each capture by about a third.
 - **Isolation:** every story gets its own page load and clean browser storage.
-- **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable.
+- **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
+  one fails, the report and the review app say so, because the changes in that run may not be real.
 
-When a capture differs from its baseline, Refracto captures it a second time. If the second one matches the baseline, the
-story passes and is listed as unstable. If the two captures disagree with each other, the story is reported as changed and
-unstable.
+Refracto captures a story a second time when it is new, or when it differs from its baseline. If the second capture matches
+the baseline, the story passes and is listed as unstable. If the two captures disagree with each other, the story is reported
+as new or changed, and as unstable. Accessibility is only checked on the first capture. A new story that looks exactly like
+its approved image from another environment isn't captured again, because that image has already shown up twice.
 
-Any pixel difference counts, however small. In the same environment an unchanged story draws exactly the same pixels, so a
-tolerance would only hide real changes. Comparing two large images takes 0.1 to 0.5 seconds, so it runs on separate threads
-and doesn't hold up captures.
+The second capture costs the most on a project's first run, where every story is new. In 44 captures of a real app's stories
+it added 56% to the time spent on stories with accessibility checks, and 84% without them. Later runs only pay for stories
+that are new or changed.
+
+Two captures of an unstable story can agree by chance. So a changed story is also marked as unstable when one of the last 50
+runs on this computer found it unstable with the baseline that it still has. That run either compared the story with this
+baseline, or took the image that was then approved. The mark is only a label: the story needs review with or without it. It
+goes away once someone approves an image whose two captures agreed. Refracto reads the earlier runs only when a story changed
+and its captures agreed.
+
+Any pixel difference counts, however small. In the same environment an unchanged story should draw exactly the same pixels,
+so a tolerance would only hide real changes. In practice about 1 in 100 stories of the review app, all with scaled-down
+pictures, still comes back 2 or 3 pixels different. [What is left to build](remaining-work.md) starts with that. Comparing
+two large images takes 0.1 to 0.5 seconds, so it runs on separate threads and doesn't hold up captures.
+
+A screenshot always covers the whole page, so that nothing outside the component goes unnoticed. For a small component most
+of that is empty, so after each screenshot Refracto also records which part of the page the story draws on. The review app
+shows that part, together with everything that changed, and leaves out the empty rest. The comparison itself never does.
+
+A page can also be very long: one story of a real app was 26,000 pixels high. A card then shows the part around the first
+change, and the comparison fits the width of the page and starts at that change.
+
+When a story fails, Refracto still takes a picture of what the page showed at that moment. The picture is only there to
+look at. It is never compared, and nobody can approve it.
+
+## Failures that are already on main
+
+A story that fails blocks the merge, unless it already fails the same way on main. Blocking every branch for the same broken
+story teaches people to ignore the check. In five saved runs of a real project, the same 14 stories failed on main and on all
+four branches.
+
+`refracto accept --failures` records the failures of a run on main in the baselines, like accepted violations. They reach the
+other branches the way approved images do, through a commit and a merge. The alternative was to look up the latest run on main,
+but CI has no earlier runs, and the answer would change without a commit.
+
+- **The error has to match.** The baselines hold the kind of failure and its message, and a different one is a new failure.
+  Refracto leaves out the parts that vary between runs or builds: times, ports, stack lines, generated IDs and class names, and
+  the copy of the page that Testing Library adds. It keeps at most 2,000 characters.
+- **Only a run on `main` or `master` can add to the list.** On another branch, `accept --failures` saves nothing and says why.
+  Otherwise a branch could wave its own failures through.
+- **The list shrinks when stories are fixed.** `accept --failures --all` replaces it with what fails now, and accepting a
+  picture of a story that no longer fails takes the story off it. A run on main says when the list is out of date.
+- **Known failures stay visible.** The terminal, both report files, and the review app list and count them apart from new
+  failures. In JUnit they are skipped tests.
+- **Strict accessibility still blocks.** A story with `test: "error"` allows no violations, on any branch.
+
+The gap: whoever can commit to a branch can also edit its baselines. A pull request shows that change, as it does for images.
 
 ## Publishing the Storybook
 
@@ -436,13 +521,14 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 |---|---|
 | `refracto run` | Build, capture, compare, and report |
 | `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
-| `refracto review` | Step through changes and accept or reject each one |
-| `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. After a browser upgrade, `accept --all` skips stories that look different |
+| `refracto open` | Review runs in the browser |
+| `refracto review` | Step through changes in the terminal and accept or reject each one |
+| `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Nothing to review |
-| 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a story that failed to render or whose play function failed |
+| 0 | Nothing to review. Stories that already fail the same way on main don't count |
+| 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a new failure: a story that didn't render or whose play function failed |
 | 2 | Refracto could not finish the run |
 
 New stories count as needing review, so a story can't merge without an approved baseline.
@@ -486,6 +572,7 @@ The diff library, worker count, web server, and terminal review can all change w
 
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
 `pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` in the Cloudflare package only.
+The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:
 
