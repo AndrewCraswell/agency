@@ -16,8 +16,15 @@ const MOST_PICTURES = 3
 const MOST_LISTED = 20
 const LONGEST_NAME = 80
 
-/** Tags for what is unusual, each with an image of the same name. A changed picture is the usual case, so it has none. */
-const TAGS = { failed: "Failed", accessibility: "Accessibility", new: "New", removed: "Removed", flaky: "Flaky" }
+/** Each has an image of the same name. A story can have several, and the first one here is the furthest to the right. */
+const TAGS = {
+  failed: "Failed",
+  removed: "Removed",
+  new: "New",
+  changed: "Changed",
+  accessibility: "Accessibility",
+  flaky: "Flaky"
+}
 
 const pullRequestsSchema = z.array(z.object({ number: z.int(), head: z.object({ sha: z.string() }) }))
 const commentsSchema = z.array(
@@ -155,15 +162,15 @@ function listStories(
   return `<details${open}><summary>${plural(stories.length, "more story", "more stories")}</summary><br>\n\n${table}\n\n</details>`
 }
 
-/** A row with the story's name on the left, its tags in the middle, and how much it changed on the right. */
+/** A row with the story's name, then how much it changed, and its tags on the right, where they line up. */
 function describeStory(story: StoryToReview, address: string, dashboardUrl: string): string {
   // The title starts with the component's group, which the dashboard doesn't show here either.
   const component = story.title.split("/").at(-1)?.trim() || story.title
   const link = `<a href="${addressOf(story, address)}"><b>${toText(story.name)}</b></a>`
-  const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20, "left"))
+  const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20, "right"))
   const share = story.difference === null ? "" : formatShare(story.difference)
 
-  return `<tr><td>${toText(component)} ${link}</td><td align="right">${tags.join("")}${share}</td></tr>`
+  return `<tr><td>${toText(component)} ${link}</td><td>${tags.join("")}${share}</td></tr>`
 }
 
 /** Opens the story in the review, where it can be approved. */
@@ -172,7 +179,9 @@ function addressOf({ storyId }: StoryToReview, address: string): string {
 }
 
 function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
-  return [...reasons.filter((reason) => reason !== "changed"), ...(unstable ? (["flaky"] as const) : [])]
+  const tags = Object.keys(TAGS) as (keyof typeof TAGS)[]
+
+  return tags.filter((tag) => (tag === "flaky" ? unstable : reasons.includes(tag)))
 }
 
 function describeEnd(run: RunRecord, dashboardUrl: string): string {

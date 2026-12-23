@@ -120,14 +120,14 @@ it("shows the pictures of the first stories, and links each one to its place in 
   expect(body).toContain("5 of 5 stories to review")
   expect(readRows(body)).toEqual([
     "Before | After",
-    "Card Large | [Accessibility]25.00%",
+    "Card Large | [Changed][Accessibility]25.00%",
     "[Before] | [After]",
     "Menu Open | [New][Flaky]",
     "[The story]",
-    "Menu Wide | 0.10%",
+    "Menu Wide | [Changed]0.10%",
     "[Before] | [After]",
     "Card Gone | [Removed]",
-    "Menu Tall | 0.10%"
+    "Menu Tall | [Changed]0.10%"
   ])
   expect(body).toContain("<details><summary>2 more stories</summary>")
   expect(body).toContain(`Card <a href="${page}/runs/run-1/surfaces%2Fcard--large"><b>Large</b></a>`)

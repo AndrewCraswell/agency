@@ -24,6 +24,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
 | Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
 | Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
+| Let other repositories use the check | The workflow runs this repository's own code and setup. Others need Refracto on npm, the image in a registry, and the workflow in a small public repository that each release fills. It stays a reusable workflow, because a single action can't start several machines. Azure DevOps needs a pipeline template that does the same |
 | Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
 | Pause videos and go back to their start | A story with a playing video gives another picture each time |
 | Show several projects in one dashboard | One Worker shows one project |
