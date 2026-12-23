@@ -368,6 +368,7 @@ These made Chromium draw the same page in slightly different ways, and the rende
 | Parts that were drawn while the page changed were a step of color off | Draw the whole page again once it is still |
 | A picture that is shown in two sizes was shrunk from its other size | Hide pictures until all of them can be drawn in the page's order, on one thread |
 | Drawing code that suits each processor rounds colors differently | Turn that code off |
+| With reduced motion, Fluent's panels still start 10 pixels away for one frame. A menu that opened in that frame stayed 10 pixels too high | An animation that is over by the next frame shows its end from the start. This covers the ones that a script starts with `element.animate()`, not those in a stylesheet |
 
 A screenshot always covers the whole page, so that nothing outside the component goes unnoticed. For a small component most
 of that is empty, so after each screenshot Refracto also records which part of the page the story draws on. The review app

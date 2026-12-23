@@ -148,6 +148,51 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
   })
 
+  it("places a menu beside a panel that is still sliding in", async () => {
+    const project = await createProject()
+    // Like Fluent with reduced motion: the panel moves for 1 ms, and the menu is placed once.
+    const openMenu = (slideIn: string) => `
+      root.innerHTML = "<div style='height: 40px; background: silver'>Panel</div><div style='position: fixed'>Menu</div>"
+      const [panel, menu] = root.children
+      ${slideIn}
+      menu.style.top = panel.getBoundingClientRect().bottom + "px"`
+    await project.acceptEverything(await project.run({ menu: openMenu("") }))
+    const run = await project.run({
+      menu: openMenu(`panel.animate([{ transform: "translateY(-10px)" }, { transform: "none" }], { duration: 1 })`)
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
+  })
+
+  it("keeps the time, the events, and the end of a story's own animations", async () => {
+    const project = await createProject()
+    const fade = `const fade = (options) => root.animate([{ opacity: 0 }, { opacity: 1 }], options)
+      const end = (animation) => new Promise((resolve) => (animation.onfinish = resolve))`
+    const run = await project.run({
+      time: expectInPage(
+        `${fade}
+          const [short, long, endless] = [fade(1), fade(5000), fade({ duration: 1, iterations: Infinity })]
+          await end(short)
+          return [long.playState, endless.playState]`,
+        ["running", "running"]
+      ),
+      end: expectInPage(
+        `${fade}
+          const opacities = []
+          for (const options of [{}, { direction: "reverse" }, { iterations: 0.5 }, { duration: 4, endDelay: -3 }]) {
+            await end(fade({ duration: 1, fill: "forwards", ...options }))
+            opacities.push(getComputedStyle(root).opacity)
+          }
+          return opacities`,
+        ["1", "0", "0.5", "0.25"]
+      )
+    })
+
+    expect(
+      run.results.flatMap(({ key, outcome }) => (outcome.status === "failed" ? [[key, outcome.message]] : []))
+    ).toEqual([])
+  })
+
   it("draws a picture the same at every size, whichever size loaded first", async () => {
     const project = await createProject()
     // Fine detail, in a picture large enough for the browser to keep shrunken copies of it.

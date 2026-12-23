@@ -123,6 +123,33 @@ export function preparePage(startTime: number) {
   const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
+  // With reduced motion, Fluent slides a panel in within 1 ms. The browser still shows how that starts for one frame, and a
+  // play function can open a menu in that frame. The menu is then placed beside a panel that hasn't arrived, and stays
+  // there. So an animation that is over by the next frame shows its end from the start. Its time and its events stay the
+  // same, because components wait for them.
+  const frameMs = 1000 / 60
+
+  Element.prototype.animate = new Proxy(Element.prototype.animate, {
+    apply(animate, element: Element, args: Parameters<Element["animate"]>) {
+      const animation = Reflect.apply(animate, element, args)
+      // Chromium returns no animation for an element of a frame that is gone.
+      const effect = animation?.effect
+      const timing = effect?.getComputedTiming()
+      // One that runs backward, in part, or is cut short ends somewhere else.
+      const endsAtLastKeyframe =
+        timing?.direction === "normal" &&
+        timing.iterationStart === 0 &&
+        timing.iterations === 1 &&
+        timing.endDelay === 0
+
+      if (endsAtLastKeyframe && Number(timing.endTime) <= frameMs) {
+        effect?.updateTiming({ easing: "steps(1, jump-start)" })
+      }
+
+      return animation
+    }
+  })
+
   // When a page shows one picture at two sizes, Chromium shrinks the copy it already has instead of the original. The
   // result then depends on which size it drew first. So no picture is drawn until `drawStory` lets it draw them all in
   // the page's order. Play functions can't tell, because the image keeps its box and stays visible.
