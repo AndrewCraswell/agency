@@ -1,0 +1,60 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { handleReviewRequest } from "./handleRequest.ts"
+import type { ReviewSource } from "./source.ts"
+
+const MOST_BYTES = 1_000_000
+
+/** Answers the app's own requests, and refuses any that another website could have sent. */
+export async function answerReviewRequest(
+  source: ReviewSource,
+  incoming: IncomingMessage,
+  outgoing: ServerResponse
+): Promise<void> {
+  const { method = "GET", headers, url = "/" } = incoming
+  const isWrite = method !== "GET" && method !== "HEAD"
+
+  if (!isLocalHost(headers.host) || (isWrite && !isSameSite(headers))) {
+    outgoing.writeHead(403).end()
+    return
+  }
+
+  const body = isWrite ? await readBody(incoming) : undefined
+
+  if (body === null) {
+    outgoing.writeHead(413).end()
+    return
+  }
+
+  const request = new Request(`http://${headers.host}${url}`, { method, ...(body ? { body } : {}) })
+  const response = await handleReviewRequest(source, request)
+  outgoing.writeHead(response.status, Object.fromEntries(response.headers))
+  outgoing.end(new Uint8Array(await response.arrayBuffer()))
+}
+
+/** A website can point its own domain at this computer. Checking the name in the request keeps those out. */
+export function isLocalHost(host: string | undefined): boolean {
+  return /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(host ?? "")
+}
+
+/** Browsers send another site's address with its requests, and don't let it send JSON without asking first. */
+function isSameSite({ host, origin, "content-type": contentType }: IncomingMessage["headers"]): boolean {
+  return (origin === undefined || origin === `http://${host}`) && contentType === "application/json"
+}
+
+/** Returns null when the body is larger than anything the app sends. */
+async function readBody(incoming: IncomingMessage): Promise<string | null> {
+  const chunks: Buffer[] = []
+  let size = 0
+
+  for await (const chunk of incoming as AsyncIterable<Buffer>) {
+    size += chunk.byteLength
+
+    if (size > MOST_BYTES) {
+      return null
+    }
+
+    chunks.push(chunk)
+  }
+
+  return Buffer.concat(chunks).toString("utf8")
+}

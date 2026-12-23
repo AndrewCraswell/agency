@@ -1,0 +1,171 @@
+# Refracto
+
+Visual regression testing for Storybook that runs on your own machine. Refracto takes a screenshot of every story,
+compares it with an approved baseline, checks accessibility, and tells CI whether the change can merge. "Refracto" is a
+working name.
+
+It currently supports Storybooks built with Vite, projects that use pnpm, and local Chromium on Windows, macOS, and
+Linux. It has only been tested on Windows. The [design](docs/design.md) covers how it works and what comes next, and the
+[benchmark](docs/benchmark.md) shows how fast it is.
+
+## Get started
+
+Refracto isn't on npm yet, so it only works inside this repository. Add `"@repo/refracto": "workspace:*"` to the
+project's `devDependencies` and run `pnpm install`. Then run these commands from the folder that has the `.storybook`
+folder:
+
+```sh
+pnpm exec playwright install chromium
+pnpm --filter @repo/refracto build
+pnpm exec refracto run
+pnpm exec refracto open
+```
+
+The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
+keeps everything else in `.refracto` out of git.
+
+To try it on a project without adding the dependency, run it from the root of the repository:
+
+```sh
+node packages/refracto/src/cli/main.ts run --cwd apps/blog-writer
+```
+
+## Commands
+
+| Command                     | What it does                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `refracto run`              | Builds the Storybook, captures every story, and compares it with its baseline       |
+| `refracto open`             | Opens the review app in the browser                                                 |
+| `refracto review`           | Goes through the latest run in the terminal                                         |
+| `refracto accept <stories>` | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
+| `refracto reject <stories>` | Rejects images without asking                                                       |
+
+- `run --build-dir <folder>` uses a Storybook that is already built.
+- `run --workers <count>` sets how many stories to capture at once.
+- `run --no-accessibility` skips accessibility checks.
+- `accept --violations` and `reject --violations` decide on accessibility violations instead of images.
+- `accept --failures` records the stories that [already fail on main](#stories-that-already-fail-on-main).
+- `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
+- `--cwd <folder>` chooses the project, for every command.
+
+After a browser upgrade, every image needs approval again. `accept --all` then leaves out stories that look different
+from their last approved image, until you review them or accept them by name. It also leaves out a changed story whose
+approved image isn't on this computer, because nobody can see what changed. In any run, it leaves out new stories that
+are unstable.
+
+Baselines are part of the branch you have checked out. If a run is from another branch, Refracto saves no decision and
+tells you which branch to switch to.
+
+## Review in the browser
+
+`refracto open` shows your runs, a library of every component, and the open accessibility issues. In a run, compare the
+pictures side by side, with a slider, or on top of each other. Approve or reject each story, then submit the review.
+Only then do approved pictures become baselines. If you reject any story, none of them do, and Refracto saves your
+decisions and your note with the run. Rejecting a story that was already accepted in the terminal takes that back. Press
+`?` in the app for its keyboard shortcuts.
+
+**Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one. In other
+runs, including those with `--build-dir`, it is turned off.
+
+You can't approve a changed story in the app when its approved picture isn't on this computer, for example in a fresh
+clone. To get the picture back, run Refracto on a version without the change, such as `main`, then run it on your branch
+again. This works on a computer that draws pages the same way as the one that approved the picture. You can also accept
+the story by name in the terminal, without comparing it.
+
+Some of what the app offers isn't built yet, such as comments, sign-in, and starting a run. It tells you when you reach
+one of these. [What is left to build](docs/remaining-work.md) has the whole list.
+
+## Stories that already fail on main
+
+A story that fails blocks the merge, unless it already fails the same way on main. Refracto knows which ones do from the
+baselines, so record them once:
+
+1. Check out `main`, on a system that uses the same baselines as CI.
+2. Run `refracto run`. It lists the stories that fail.
+3. Run `refracto accept --failures --all`, or name the stories to record.
+4. Commit `.refracto/baselines`, and merge `main` into the branches that are already open.
+
+From then on, these stories are listed as "Already failing on main" and don't block. A story still blocks when it fails
+with a different error. Details that change between runs, such as times and generated class names, don't count as
+different.
+
+After you fix a story, do the same steps again. `accept --failures --all` replaces the list with what fails now, so a
+story that you fixed blocks again if it breaks later. Accepting a picture of a story that no longer fails also takes it
+off the list. Failures can only be recorded from a run on `main` or `master`.
+
+## Use it in CI
+
+`refracto run` ends with one of these exit codes:
+
+| Code | Meaning                                                                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Nothing to review. Stories that already fail the same way on main don't count                                                                                                |
+| 1    | Something needs review or failed: a changed, new, or removed story, a new accessibility violation, or a new failure, where a story didn't render or its play function failed |
+| 2    | Refracto couldn't finish the run                                                                                                                                             |
+
+Each run also writes `report.json` and `junit.xml` to `.refracto/runs/<run>/`. The JUnit file has separate visual and
+accessibility tests for each story. A story that already fails on main is a skipped test there.
+
+Baselines belong to one rendering environment: the system, the browser version, and how the machine draws a test page. A
+developer's PC and a CI machine usually have separate baselines, so choose one of them to gate on.
+
+## Configure it
+
+Refracto needs no config file. To change something, add the dependency, then add `refracto.config.ts` beside
+`package.json`:
+
+```ts
+import { defineConfig } from "@repo/refracto"
+
+export default defineConfig({
+  modes: {
+    desktop: { viewport: { width: 1280, height: 800 } },
+    "dark-mobile": { viewport: { width: 375, height: 667 }, colorScheme: "dark", globals: { theme: "dark" } }
+  }
+})
+```
+
+| Setting                                                                | Default                                                   | What it controls                                                                                |
+| ---------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `modes`                                                                | One mode, 1280 by 800 pixels                              | Viewport, color scheme, and Storybook globals. Every story is captured in every mode            |
+| `accessibility`                                                        | `true`                                                    | Accessibility checks. A mode can also turn them off for itself                                  |
+| `workers`                                                              | Half of the machine's threads                             | How many stories to capture at once                                                             |
+| `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                     |
+| `project`                                                              | The name in `package.json`                                | The project name in reports                                                                     |
+| `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@repo/refracto/adapters/<name>` |
+
+## Accessibility
+
+Each story is checked with axe-core after its screenshot. A run fails when a story breaks a rule it didn't break before,
+or when more elements break it. You can accept the violations a project already has, and fix them over time.
+
+Refracto follows Storybook's own `parameters.a11y`. Set `test: "error"` to fail on every violation in a story, or
+`test: "off"` to skip it.
+
+## Keep captures repeatable
+
+An unchanged story should give exactly the same image every time, so any difference counts. Refracto fixes the date,
+language, time zone, and randomness, turns on reduced motion, and finishes animations. Two things can still cause
+differences:
+
+- **Files from other hosts.** The report lists these hosts, and warns when a file didn't load. Without a font, for
+  example, nearly every story looks different. Serve fonts and images from the Storybook where you can.
+- **Stories that don't always end up the same**, such as one that shows `crypto.randomUUID()` as text, or whose text box
+  only sometimes gets focus. Refracto captures new and changed stories twice, and reports a story as unstable when the
+  two images differ. Fix the story before you approve it, because either image could be the wrong one.
+
+To leave a story out, tag it with `!test`.
+
+## Work on Refracto
+
+| Command                                     | What it runs                                        |
+| ------------------------------------------- | --------------------------------------------------- |
+| `pnpm --filter @repo/refracto dev`          | The review app with a made-up project               |
+| `pnpm --filter @repo/refracto storybook`    | The review app's components on their own            |
+| `pnpm --filter @repo/refracto build`        | Builds the review app that `refracto open` serves   |
+| `pnpm --filter @repo/refracto test`         | Fast tests, without a browser                       |
+| `pnpm --filter @repo/refracto test:browser` | Tests that use Chromium                             |
+| `pnpm --filter @repo/refracto check:types`  | Type checks                                         |
+| `pnpm --filter @repo/refracto lint`         | Lint, including which folders may import each other |
+
+Each adapter must pass the shared tests for its contract in `src/contract-tests/`.

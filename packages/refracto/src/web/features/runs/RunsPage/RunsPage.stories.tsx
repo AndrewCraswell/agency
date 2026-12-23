@@ -1,0 +1,31 @@
+import type { Meta, StoryObj } from "@storybook/react-vite"
+import { failsToAnswer, neverAnswers, withManyWaiting, withNothingWaiting } from "../../../testing/sources.ts"
+import { RunsPage } from "./RunsPage.tsx"
+
+const meta = {
+  title: "Pages/Runs",
+  component: RunsPage,
+  parameters: { url: "/runs" }
+} satisfies Meta<typeof RunsPage>
+
+export default meta
+
+type Story = StoryObj<typeof meta>
+
+export const ReviewsWaiting: Story = {}
+
+export const ManyWaiting: Story = { parameters: { source: withManyWaiting } }
+
+export const ManyWaitingExpanded: Story = {
+  parameters: { url: "/runs?waiting=all", source: withManyWaiting }
+}
+
+export const NothingWaiting: Story = { parameters: { source: withNothingWaiting } }
+
+export const NothingMatches: Story = { parameters: { url: "/runs?filter=navigation%20bar" } }
+
+export const NoRunsYet: Story = { parameters: { source: () => ({ listRuns: async () => [] }) } }
+
+export const Loading: Story = { parameters: { source: () => ({ listRuns: neverAnswers }) } }
+
+export const Unavailable: Story = { parameters: { source: () => ({ listRuns: failsToAnswer }) } }

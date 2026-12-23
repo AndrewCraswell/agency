@@ -1,0 +1,60 @@
+import { readFile, rm } from "node:fs/promises"
+import path from "node:path"
+import { isMissing, writeFileSafely } from "../adapters/files.ts"
+import { serveSite, type SiteServer } from "../engine/siteServer.ts"
+import type { SavedStorybook } from "../review/model.ts"
+
+/** It is inside the build, so that a new build takes it away together with the old files. */
+const RUN_FILE = "refracto-run.txt"
+
+/** Remembers which run a finished Storybook belongs to. */
+export async function saveStorybookRun(directory: string, runId: string): Promise<void> {
+  await writeFileSafely(path.join(directory, RUN_FILE), runId)
+}
+
+/** Comes before a new build, because one that fails or stops halfway belongs to no run. */
+export async function forgetStorybook(directory: string): Promise<void> {
+  await rm(path.join(directory, RUN_FILE), { force: true })
+}
+
+/** Serves the Storybook of the last run that built one. A new run can replace it while the review app is open. */
+export function serveSavedStorybook(directory: string) {
+  let served: { runId: string; site: SiteServer } | null = null
+  let latest: Promise<SavedStorybook | null> = Promise.resolve(null)
+
+  async function update(): Promise<SavedStorybook | null> {
+    const runId = await readStorybookRun(directory)
+
+    if (served && served.runId !== runId) {
+      await served.site.close()
+      served = null
+    }
+
+    if (runId && !served) {
+      served = { runId, site: await serveSite(directory) }
+    }
+
+    return served && { runId: served.runId, url: served.site.url }
+  }
+
+  return {
+    find(): Promise<SavedStorybook | null> {
+      // One at a time, so that two pages that ask at once don't both start a server.
+      latest = latest.catch(() => null).then(update)
+
+      return latest
+    }
+  }
+}
+
+async function readStorybookRun(directory: string): Promise<string | null> {
+  try {
+    return await readFile(path.join(directory, RUN_FILE), "utf8")
+  } catch (error) {
+    if (isMissing(error)) {
+      return null
+    }
+
+    throw error
+  }
+}

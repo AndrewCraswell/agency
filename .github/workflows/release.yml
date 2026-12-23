@@ -13,10 +13,6 @@ permissions:
   contents: write
 
 env:
-  # The committed .npmrc supports development behind the work VPN. CI uses
-  # pnpm's higher-precedence override and does not need Azure credentials.
-  NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-  PNPM_CONFIG_REGISTRY: https://registry.npmjs.org/
   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
   # Turbo Remote Cache (see CI workflow) speeds up the build before publishing.
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -38,7 +34,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Install pnpm
-        run: npm install --global pnpm@11.9.0 --registry=https://registry.npmjs.org/
+        run: npm install --global pnpm@11.9.0
       - name: Resolve pnpm store
         id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"

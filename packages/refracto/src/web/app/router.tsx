@@ -1,0 +1,64 @@
+import { createRootRoute, createRoute, createRouter, redirect, type RouterHistory } from "@tanstack/react-router"
+import { AccessibilityPage } from "../features/accessibility/AccessibilityPage/AccessibilityPage.tsx"
+import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.tsx"
+import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
+import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
+import { RunPage } from "../features/review/RunPage/RunPage.tsx"
+import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
+import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
+import { SignInPage } from "../features/signIn/SignInPage/SignInPage.tsx"
+import { TeamPage } from "../features/team/TeamPage/TeamPage.tsx"
+import { AppFrame } from "./AppFrame/AppFrame.tsx"
+import { AppRoot } from "./AppRoot.tsx"
+import { NotFoundPage } from "./NotFoundPage.tsx"
+
+const rootRoute = createRootRoute({ component: AppRoot })
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/runs", replace: true })
+  }
+})
+const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage })
+const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "frame", component: AppFrame })
+const inFrame = { getParentRoute: () => frameRoute } as const
+
+const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
+const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
+const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
+const libraryRoute = createRoute({ ...inFrame, path: "/library", component: LibraryPage })
+const componentRoute = createRoute({ ...inFrame, path: "/library/$componentId", component: ComponentPage })
+const accessibilityRoute = createRoute({ ...inFrame, path: "/accessibility", component: AccessibilityPage })
+const problemRoute = createRoute({ ...inFrame, path: "/accessibility/$problemId", component: ProblemPage })
+const teamRoute = createRoute({ ...inFrame, path: "/team", component: TeamPage })
+const settingsRoute = createRoute({ ...inFrame, path: "/settings", component: SettingsPage })
+const anyOtherRoute = createRoute({ ...inFrame, path: "$", component: NotFoundPage })
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  signInRoute,
+  frameRoute.addChildren([
+    runsRoute,
+    runRoute,
+    changeRoute,
+    libraryRoute,
+    componentRoute,
+    accessibilityRoute,
+    problemRoute,
+    teamRoute,
+    settingsRoute,
+    anyOtherRoute
+  ])
+])
+
+/** Stories and tests pass their own history, so they can start on any page. */
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({ routeTree, ...(history && { history }) })
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>
+  }
+}

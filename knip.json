@@ -6,8 +6,7 @@
   "workspaces": {
     ".": {
       "entry": ["turbo/generators/config.ts"],
-      "ignoreDependencies": ["@vitest/expect"],
-      "ignoreBinaries": ["ado-npm-auth"]
+      "ignoreDependencies": ["@vitest/expect"]
     },
     "apps/scoring": {
       "entry": ["simulator/src/**/*.test.{ts,tsx}"],
@@ -53,6 +52,15 @@
     },
     "packages/legislation-diffing": {
       "ignoreDependencies": ["@repo/oxlint-config"]
+    },
+    "packages/refracto": {
+      "entry": ["src/engine/comparisonThread.ts!", "src/web/**/*.stories.tsx", ".storybook/{main,preview}.ts{,x}"],
+      "ignoreDependencies": [
+        "@repo/oxlint-config",
+        "@chromatic-com/storybook",
+        "@storybook/addon-a11y",
+        "@storybook/addon-vitest"
+      ]
     },
     "apps/blog-writer": {
       "entry": [

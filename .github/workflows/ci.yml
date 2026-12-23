@@ -16,10 +16,6 @@ jobs:
   changes:
     name: Detect legislation changes
     runs-on: ubuntu-latest
-    env:
-      # The committed .npmrc supports development behind the work VPN. CI uses
-      # pnpm's higher-precedence override and does not need Azure credentials.
-      PNPM_CONFIG_REGISTRY: https://registry.npmjs.org/
     outputs:
       web: ${{ steps.detect.outputs.web }}
       mcp: ${{ steps.detect.outputs.mcp }}
@@ -47,12 +43,10 @@ jobs:
     with:
       # The full history this job has always fetched.
       fetch-depth: 0
-      # A called workflow doesn't get this one's env, so its settings go here. The committed .npmrc supports development
-      # behind the work VPN: CI uses pnpm's higher-precedence override and does not need Azure credentials. Vitest's
-      # workers are capped to keep interaction-heavy browser tests deterministic on hosted runners. Turbo Remote Cache
-      # takes TURBO_TOKEN (secret) and TURBO_TEAM (variable) from the repository settings, once they're set there.
+      # A called workflow doesn't get this one's env, so its settings go here. Vitest's workers are capped to keep
+      # interaction-heavy browser tests deterministic on hosted runners. Turbo Remote Cache takes TURBO_TOKEN (secret)
+      # and TURBO_TEAM (variable) from the repository settings, once they're set there.
       env: |
-        PNPM_CONFIG_REGISTRY=https://registry.npmjs.org/
         VITEST_MAX_WORKERS=2
         TURBO_TEAM=${{ vars.TURBO_TEAM }}
       prepare: |
@@ -61,3 +55,14 @@ jobs:
         pnpm --filter blog-writer exec playwright install --with-deps chromium
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+
+  # `pnpm verify` only covers the legislation packages. A job of its own runs beside it, so neither waits for the other.
+  refracto:
+    name: Refracto
+    uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
+    with:
+      command: pnpm verify:refracto
+      # Without a key of its own, this call and the one above would cancel each other.
+      concurrency-key: refracto-${{ github.ref }}
+      env: VITEST_MAX_WORKERS=2
+      prepare: pnpm --filter ./packages/refracto exec playwright install --with-deps chromium

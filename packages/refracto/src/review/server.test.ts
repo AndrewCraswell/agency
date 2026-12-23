@@ -1,0 +1,77 @@
+import { mkdir, writeFile } from "node:fs/promises"
+import { request } from "node:http"
+import path from "node:path"
+import { text } from "node:stream/consumers"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { createDemoSource } from "../../demo/createDemoSource.ts"
+import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { serveReview } from "./server.ts"
+import type { ReviewSource } from "./source.ts"
+
+async function startServer() {
+  const folder = await createTemporaryFolder()
+  const appDir = path.join(folder, "app")
+  await mkdir(appDir)
+  await writeFile(path.join(appDir, "index.html"), "<title>Refracto</title>")
+  await writeFile(path.join(folder, "secret.txt"), "secret")
+  const saveSettings = vi.fn<ReviewSource["saveSettings"]>().mockResolvedValue()
+  const server = await serveReview({ source: { ...createDemoSource(), saveSettings }, appDir, port: 0 })
+  onTestFinished(() => server.close())
+
+  /** `fetch` cleans up paths and won't change the host, so this sends requests as they are. */
+  const send = (url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const { method = "GET", headers, body } = options
+      const { port } = new URL(server.url)
+      request({ host: "127.0.0.1", port, path: url, method, headers: { host: `localhost:${port}`, ...headers } })
+        .on("response", async (response) => {
+          resolve({ status: response.statusCode ?? 0, text: await text(response) })
+        })
+        .on("error", reject)
+        .end(body)
+    })
+
+  return { send, saveSettings, origin: server.url }
+}
+
+const settings = JSON.stringify({ ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true })
+const json = { "content-type": "application/json" }
+
+describe("the review server", () => {
+  it("opens the app on any of its addresses, but not for a missing file", async () => {
+    const { send } = await startServer()
+
+    expect(await send("/runs/1042")).toMatchObject({ status: 200, text: "<title>Refracto</title>" })
+    expect(await send("/assets/missing.js")).toMatchObject({ status: 404 })
+  })
+
+  it("never sends a file from outside the app’s folder", async () => {
+    const { send } = await startServer()
+
+    expect((await send("/../secret.txt")).text).not.toContain("secret")
+    expect((await send("/%2e%2e%2fsecret.txt")).text).not.toContain("secret")
+  })
+
+  it("takes changes from the app only, not from another website", async () => {
+    const { send, saveSettings, origin } = await startServer()
+    const change = { method: "PUT", body: settings }
+
+    expect(
+      await send("/api/settings", { ...change, headers: { ...json, origin: "https://example.com" } })
+    ).toMatchObject({ status: 403 })
+    expect(await send("/api/settings", { ...change, headers: { "content-type": "text/plain", origin } })).toMatchObject(
+      { status: 403 }
+    )
+    expect(saveSettings).not.toHaveBeenCalled()
+
+    expect(await send("/api/settings", { ...change, headers: { ...json, origin } })).toMatchObject({ status: 200 })
+    expect(saveSettings).toHaveBeenCalledOnce()
+  })
+
+  it("refuses a website that points its own name at this computer", async () => {
+    const { send } = await startServer()
+
+    expect(await send("/api/runs", { headers: { host: "example.com" } })).toMatchObject({ status: 403 })
+    expect(await send("/runs", { headers: { host: "example.com" } })).toMatchObject({ status: 400 })
+  })
+})

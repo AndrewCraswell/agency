@@ -1,0 +1,32 @@
+/** What the review app offers but Refracto can't do yet. docs/remaining-work.md says what each one needs. */
+export const remainingFeatures = {
+  comments: "Comments aren’t available yet",
+  editorOnTheWeb: "VS Code for the web isn’t available yet",
+  flakyStories: "Marking stories as flaky isn’t available yet",
+  fullLog: "The full log isn’t available yet",
+  ignoredAreas: "Ignoring an area isn’t available yet",
+  invitations: "Inviting people isn’t available yet",
+  projectSettings: "Changing project settings here isn’t available yet",
+  reviewers: "Choosing a reviewer isn’t available yet",
+  runAgain: "Running again from here isn’t available yet",
+  signIn: "Signing in isn’t available yet",
+  startRun: "Starting a run from here isn’t available yet",
+  team: "The team page isn’t available yet"
+} as const
+
+export type RemainingFeature = keyof typeof remainingFeatures
+
+export class NotImplementedError extends Error {
+  readonly feature: RemainingFeature
+
+  constructor(feature: RemainingFeature) {
+    super(remainingFeatures[feature])
+    this.name = "NotImplementedError"
+    this.feature = feature
+  }
+}
+
+/** Stands in for work that isn't built yet. The app tells the person, and nothing pretends to have worked. */
+export function notImplemented(feature: RemainingFeature): never {
+  throw new NotImplementedError(feature)
+}

@@ -20,7 +20,7 @@ catalog:
   "@types/node": 24.13.2
   typescript: 7.0.1-rc
 # React and React DOM must resolve to one exact, identical version: react-dom throws on a
-# mismatch, and the registry mirror tags canaries as "latest", so a bare install drifts.
+# mismatch.
 overrides:
   ai@7.0.94: file:apps/legislation-web/vendor/ai-7.0.94.tgz
   react: 19.2.7

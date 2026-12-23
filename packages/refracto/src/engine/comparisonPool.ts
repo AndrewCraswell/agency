@@ -1,0 +1,70 @@
+import { once } from "node:events"
+import { availableParallelism } from "node:os"
+import { Worker } from "node:worker_threads"
+import type { ComparisonReply, ComparisonRequest } from "./comparisonThread.ts"
+import type { ImageDifference } from "./imageComparison.ts"
+
+export interface ComparisonPool {
+  compare(before: Uint8Array, after: Uint8Array): Promise<ImageDifference>
+  close(): Promise<void>
+}
+
+/**
+ * Compares images on other threads. One comparison can take half a second, which would hold up every capture if it ran
+ * beside them. Threads start only when they are needed, because most runs compare nothing.
+ */
+export function createComparisonPool(limit = Math.max(1, Math.floor(availableParallelism() / 4))): ComparisonPool {
+  const threads: Worker[] = []
+  const idle: Worker[] = []
+  const waiting: ((thread: Worker) => void)[] = []
+
+  async function take(): Promise<Worker> {
+    const ready = idle.pop()
+
+    if (ready) {
+      return ready
+    }
+
+    if (threads.length < limit) {
+      const thread = new Worker(new URL("comparisonThread.ts", import.meta.url))
+      threads.push(thread)
+
+      return thread
+    }
+
+    return new Promise((resolve) => waiting.push(resolve))
+  }
+
+  function giveBack(thread: Worker) {
+    const next = waiting.shift()
+
+    if (next) {
+      next(thread)
+    } else {
+      idle.push(thread)
+    }
+  }
+
+  return {
+    async compare(before, after) {
+      const thread = await take()
+
+      try {
+        const reply = once(thread, "message")
+        thread.postMessage({ before, after } satisfies ComparisonRequest)
+        const [message] = (await reply) as [ComparisonReply]
+
+        if (message.status === "failed") {
+          throw new Error(`Two images couldn't be compared. ${message.message}`)
+        }
+
+        return message
+      } finally {
+        giveBack(thread)
+      }
+    },
+    async close() {
+      await Promise.all(threads.map((thread) => thread.terminate()))
+    }
+  }
+}

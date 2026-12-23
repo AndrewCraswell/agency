@@ -13,6 +13,7 @@ This Turborepo includes the following packages and apps:
 - [legislation-ingestion](apps/legislation-ingestion/README.md): source acquisition, workers and indexing
 - [legislation-mcp](apps/legislation-mcp/README.md): standalone authenticated MCP-to-HTTP adapter
 - [@repo/legislation-core](packages/legislation-core/README.md): shared contracts, database schema and primitives
+- [@repo/refracto](packages/refracto/README.md): visual regression testing for Storybook
 - `scoring`: fencing scoring application and supporting tools
 - `@repo/oxlint-config`: shared [oxlint](https://oxc.rs) configuration
 - `@repo/storybook-config`: shared [Storybook](https://storybook.js.org) configuration
@@ -23,16 +24,7 @@ owns Python parser and scraper runtimes.
 
 ### Install dependencies
 
-Some workspaces use `@1js` packages from the Office Azure Artifacts feed. Install dependencies normally:
-
 ```sh
-pnpm install
-```
-
-If installation fails because the feed credentials have expired, refresh them and retry:
-
-```sh
-pnpm auth
 pnpm install
 ```
 
@@ -40,7 +32,7 @@ For legislation setup, including local credentials after the workspace moves, se
 [runtime guide](apps/legislation-web/docs/operations/development.md). From the repository root,
 `pnpm verify:legislation` runs the five-package legislation verification suite, including the diffing package.
 `pnpm verify` currently delegates to that same legislation-only gate; it is not a full monorepo check. Database release
-commands are owned by web and delegate to core.
+commands are owned by web and delegate to core. `pnpm verify:refracto` runs every check for Refracto.
 
 ### Utilities
 

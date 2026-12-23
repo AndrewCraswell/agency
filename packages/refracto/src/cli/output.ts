@@ -1,0 +1,218 @@
+import path from "node:path"
+import colors from "picocolors"
+import type { RunSummary } from "../contracts/reporter.ts"
+import type { ImageComparison, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import { describeEnvironmentChange } from "../engine/environmentChange.ts"
+import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, hasNewViolations } from "../engine/gate.ts"
+import { isRecordOutdated } from "../engine/knownFailures.ts"
+import { isOnMain } from "../engine/mainBranch.ts"
+import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
+import { plural } from "../plural.ts"
+
+/** How many stories to list under one heading. The report files hold the full list. */
+const LIST_LIMIT = 20
+
+export function print(text = ""): void {
+  process.stdout.write(`${text}\n`)
+}
+
+export function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} seconds`
+}
+
+export function storyLabel({ title, name, mode }: StoryResult): string {
+  return `${name ? `${title} / ${name}` : title} (${mode})`
+}
+
+export function describeComparison(comparison: ImageComparison): string {
+  if (comparison.status === "same") {
+    return "looks the same"
+  }
+
+  if (comparison.status === "unavailable") {
+    return "the approved image isn't on this machine, so there is nothing to compare"
+  }
+
+  const { differentPixels, totalPixels, sizeChanged } = comparison
+  const percent = (differentPixels / totalPixels) * 100
+  const share = percent < 0.01 ? "under 0.01%" : `${percent.toFixed(2)}%`
+
+  return `${plural(differentPixels, "pixel")} differ (${share})${sizeChanged ? ", and the size changed" : ""}`
+}
+
+/**
+ * Says how to get the approved images of changed stories back, or returns null when none is missing. It doesn't help
+ * after a browser upgrade, because the new version can't draw the old images.
+ */
+export function describeMissingImages(results: readonly StoryResult[]): string | null {
+  const isMissing = results.some(
+    ({ outcome }) =>
+      outcome.status === "captured" &&
+      outcome.visual.status === "changed" &&
+      outcome.visual.comparison.status === "unavailable"
+  )
+
+  return isMissing
+    ? "To get a missing approved image back, run Refracto on a version without the change, such as main. Then run it here again."
+    : null
+}
+
+/** Says how Refracto knows that a new or changed story is unstable, or returns null when it isn't. */
+function describeUnstable(visual: Exclude<VisualResult, { status: "unchanged" }>): string | null {
+  if (!visual.unstable) {
+    return null
+  }
+
+  return visual.status === "changed" && visual.unstableInRun
+    ? "Unstable: two captures of it disagreed in an earlier run"
+    : "Unstable: two captures of it disagreed"
+}
+
+export function describeViolation({ rule, impact, help, helpUrl, elements }: Violation): string {
+  const targets = elements.map(({ target }) => `  ${target}`)
+
+  return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
+}
+
+export function printRun(run: RunRecord, summary: RunSummary, reportFiles: readonly string[]): void {
+  const captured = run.results.flatMap((result) =>
+    result.outcome.status === "captured" ? [{ result, ...result.outcome }] : []
+  )
+  const environmentChange = describeEnvironmentChange(run)
+
+  if (environmentChange) {
+    print(`\n${environmentChange}`)
+  }
+
+  const describeFailures = (results: readonly StoryResult[]) =>
+    results.flatMap((result) =>
+      result.outcome.status === "failed" ? [`${storyLabel(result)}\n    ${firstLines(result.outcome.message)}`] : []
+    )
+
+  printList(colors.red("Failed"), describeFailures(run.results.filter(hasNewFailure)))
+  printList(
+    colors.yellow("Changed"),
+    captured.flatMap(({ result, visual }) =>
+      visual.status === "changed"
+        ? [
+            `${storyLabel(result)}\n    ${[describeComparison(visual.comparison), describeUnstable(visual)]
+              .filter((text) => text !== null)
+              .join(". ")}`
+          ]
+        : []
+    )
+  )
+  const added = captured.flatMap(({ result, visual }) =>
+    visual.status === "new" ? [{ label: storyLabel(result), note: describeUnstable(visual) }] : []
+  )
+  // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
+  printList(colors.cyan("New"), [
+    ...added.flatMap(({ label, note }) => (note ? [`${label}\n    ${note}`] : [])),
+    ...added.flatMap(({ label, note }) => (note ? [] : [label]))
+  ])
+  printList(
+    colors.yellow("Removed"),
+    run.results.flatMap((result) => (result.outcome.status === "removed" ? [storyLabel(result)] : []))
+  )
+  printList(
+    colors.red("Accessibility"),
+    captured.flatMap(({ result, accessibility }) => {
+      if (accessibility.status === "failed") {
+        return [`${storyLabel(result)}\n    The check didn't finish: ${firstLines(accessibility.message)}`]
+      }
+
+      if (accessibility.status === "off" || !(hasNewViolations(result) || hasFailedAccessibility(result))) {
+        return []
+      }
+
+      const rules = accessibility.violations
+        .filter(({ isNew }) => isNew || accessibility.strict)
+        .map(({ rule, elements }) => `${rule} on ${plural(elements.length, "element")}`)
+
+      return [`${storyLabel(result)}\n    ${rules.join(", ")}`]
+    })
+  )
+  printList(
+    colors.dim("Unstable, but matched on a second try"),
+    captured.flatMap(({ result, visual }) =>
+      visual.status === "unchanged" && visual.unstable ? [storyLabel(result)] : []
+    )
+  )
+
+  printList(colors.dim("Already failing on main"), describeFailures(run.results.filter(hasKnownFailure)))
+
+  const counts = [
+    [summary.unchanged, "unchanged"],
+    [summary.changed, "changed"],
+    [summary.new, "new"],
+    [summary.removed, "removed"],
+    [summary.failed, "failed"],
+    [summary.knownFailures, "already failing on main"]
+  ] as const
+  const outcome = counts
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count.toLocaleString("en-US")} ${label}`)
+    .join(", ")
+
+  print(`\n${plural(summary.total, "result")}: ${outcome}.`)
+
+  const missingImages = describeMissingImages(run.results)
+
+  if (missingImages) {
+    print(missingImages)
+  }
+
+  const unreachable = describeUnreachableHosts(run)
+
+  if (unreachable) {
+    print(colors.yellow(unreachable))
+  } else if (run.externalHosts.length > 0) {
+    print(
+      `Stories loaded files from other hosts, which can make captures unrepeatable: ${run.externalHosts.join(", ")}.`
+    )
+  }
+
+  for (const file of reportFiles) {
+    print(colors.dim(`Report: ${path.relative(process.cwd(), file)}`))
+  }
+
+  if (summary.passed) {
+    print(colors.green("\nNothing to review."))
+  } else if (summary.changed + summary.new + summary.removed + summary.accessibilityFailures > 0) {
+    print(`\nRun ${colors.bold("refracto review")} to go through the results.`)
+  } else {
+    print("\nFix the stories that failed, then run Refracto again.")
+  }
+
+  const outdated = isOnMain(run) ? run.results.filter(isRecordOutdated) : []
+
+  if (outdated.length > 0) {
+    print(
+      `Run ${colors.bold("refracto accept --failures --all")} to ${
+        outdated.some(({ outcome }) => outcome.status === "failed")
+          ? "record what fails on main, so that it doesn't block other branches."
+          : "take the stories that no longer fail on main off the list."
+      }`
+    )
+  }
+}
+
+function printList(heading: string, items: readonly string[]): void {
+  if (items.length === 0) {
+    return
+  }
+
+  print(`\n${colors.bold(heading)}`)
+
+  for (const item of items.slice(0, LIST_LIMIT)) {
+    print(`  ${item}`)
+  }
+
+  if (items.length > LIST_LIMIT) {
+    print(colors.dim(`  And ${plural(items.length - LIST_LIMIT, "more story", "more stories")}.`))
+  }
+}
+
+function firstLines(text: string): string {
+  return text.trim().split("\n").slice(0, 3).join("\n    ")
+}

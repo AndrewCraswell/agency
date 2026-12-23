@@ -1,0 +1,64 @@
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { chromium, type Browser, type Locator, type Page } from "playwright"
+import { build } from "vite"
+import { afterAll, beforeAll, onTestFinished } from "vitest"
+import { createDemoSource } from "../../../demo/createDemoSource.ts"
+import { serveReview } from "../../review/server.ts"
+import type { ReviewSource } from "../../review/source.ts"
+
+export interface OpenAppOptions {
+  /** Replaces part of the demo project. */
+  source?: Partial<ReviewSource>
+  theme?: "dark" | "light"
+  width?: number
+}
+
+const inPackage = (location: string) => fileURLToPath(new URL(`../../../${location}`, import.meta.url))
+
+/** Builds the app once for a test file, and opens it in Chromium with its own demo project for each test. */
+export function prepareApp() {
+  let appDir: string
+  let browser: Browser
+
+  beforeAll(async () => {
+    appDir = await mkdtemp(path.join(tmpdir(), "refracto-app-"))
+    await build({
+      configFile: inPackage("vite.config.ts"),
+      logLevel: "error",
+      publicDir: inPackage("demo/public"),
+      build: { outDir: appDir, emptyOutDir: true, chunkSizeWarningLimit: 5000 }
+    })
+    browser = await chromium.launch()
+  }, 60_000)
+
+  afterAll(async () => {
+    await browser?.close()
+    await rm(appDir, { recursive: true, force: true })
+    // Chromium can take a while to close on a busy computer.
+  }, 60_000)
+
+  return async function openApp(url: string, options: OpenAppOptions = {}) {
+    const { theme = "light", width = 1440 } = options
+    const source: ReviewSource = { ...createDemoSource(), ...options.source }
+    const server = await serveReview({ source, appDir, port: 0 })
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" })
+    onTestFinished(async () => {
+      await context.close()
+      await server.close()
+    })
+    const preferences = JSON.stringify({ theme })
+    await context.addInitScript((value) => localStorage.setItem("refracto-preferences", value), preferences)
+    const page = await context.newPage()
+    page.setDefaultTimeout(10_000)
+    await page.goto(server.url + url)
+
+    return { page, source, goTo: (next: string) => page.goto(server.url + next) }
+  }
+}
+
+export const pathOf = (page: Page) => () => new URL(page.url()).pathname
+
+export const isShown = (locator: Locator) => () => locator.isVisible()

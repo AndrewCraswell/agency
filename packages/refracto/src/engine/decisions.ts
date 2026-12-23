@@ -1,0 +1,262 @@
+import { isEmptyObject, isEqual, omit } from "es-toolkit"
+import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
+import type { RecordStore } from "../contracts/recordStore.ts"
+import type { Decision, ImageComparison, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
+import { countViolations } from "./accessibility.ts"
+import { hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "./gate.ts"
+import { toRecordedFailure } from "./knownFailures.ts"
+import { isOnMain } from "./mainBranch.ts"
+
+/** What a run and git both say when no branch is checked out, or when the project isn't in a git repository. */
+const UNKNOWN = "unknown"
+const SHORT_COMMIT = 8
+
+export type ReviewDecision =
+  | { key: string; part: ReviewPart; decision: Decision }
+  /** Records how the story fails now, or that it no longer does. */
+  | { key: string; part: "failure"; decision: "accepted" }
+
+/** The branch and commit that git has checked out. The baselines are files in it, so an approval lands there. */
+export type Checkout = Pick<RunRecord, "branch" | "commit">
+
+/**
+ * Records review decisions, and lists the baseline changes that follow from them. `baselines` holds what is approved
+ * now. Without it, every decision that the run already has counts as saved.
+ */
+export function applyDecisions(
+  run: RunRecord,
+  decisions: readonly ReviewDecision[],
+  baselines?: BaselineManifest["entries"]
+): { run: RunRecord; changes: BaselineChange[] } {
+  const decided = run.results.map((result) =>
+    decisions
+      .filter(
+        ({ key, part }) =>
+          key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
+      )
+      .reduce(decidePart, result)
+  )
+  // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
+  const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: decided })
+  const results = endsWait ? decided.map((result) => setHeld(result, [])) : decided
+  const changes = run.results.flatMap((result, index) => {
+    const next = results[index]!
+
+    if (next === result) {
+      return []
+    }
+
+    const from = baselines ? findReplacedEntry(result, baselines[result.key] ?? null) : approvedEntry(result)
+    const to = approvedEntry(next)
+
+    return isEqual(from, to) ? [] : [{ key: result.key, from, to }]
+  })
+
+  return { run: { ...run, results }, changes }
+}
+
+/** Records one decision. An approval that a review held back for the same part no longer waits. */
+function decidePart(result: StoryResult, { part, decision }: ReviewDecision): StoryResult {
+  const stillHeld = result.heldApprovals?.filter((held) => held !== part) ?? []
+
+  return setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
+}
+
+function setHeld(result: StoryResult, heldApprovals: NonNullable<StoryResult["heldApprovals"]>): StoryResult {
+  if (heldApprovals.length > 0) {
+    return { ...result, heldApprovals }
+  }
+
+  return result.heldApprovals ? omit(result, ["heldApprovals"]) : result
+}
+
+/** Leaves out the approvals that a review holds back, so that only what is in the baselines counts as approved. */
+export function withoutHeldApprovals(result: StoryResult): StoryResult {
+  const { decisions, heldApprovals = [] } = result
+  const waiting = Object.fromEntries(heldApprovals.map((part) => [part, null]))
+
+  return setHeld({ ...result, decisions: { ...decisions, ...waiting } }, [])
+}
+
+/** Updates the baselines and the saved run together. Returns the updated run. */
+export async function saveDecisions(
+  records: RecordStore,
+  run: RunRecord,
+  decisions: readonly ReviewDecision[],
+  checkout: Checkout
+): Promise<RunRecord> {
+  if (decisions.some(({ part }) => part === "failure")) {
+    checkMainBranch(run)
+  }
+
+  checkBranch(run, checkout)
+
+  // Someone else may have decided on other stories since this run was read.
+  return records.updateRun(run.id, (latest) => updateApproved(records, latest, decisions))
+}
+
+/**
+ * Saves a review of the whole run. One rejected story sends the run back, so the baselines then stay as they are, and the
+ * approvals are only saved with the run.
+ */
+export async function saveReview(
+  records: RecordStore,
+  run: RunRecord,
+  decisions: readonly ReviewDecision[],
+  review: RunReview,
+  checkout: Checkout
+): Promise<RunRecord> {
+  checkBranch(run, checkout)
+
+  return records.updateRun(run.id, async (latest) => {
+    // The terminal puts an accepted story in the baselines straight away, so rejecting it now takes it out again.
+    const takenBack = decisions.filter(
+      ({ key, part, decision }) =>
+        decision === "rejected" &&
+        latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
+    )
+    const current = takenBack.length > 0 ? await updateApproved(records, latest, takenBack) : latest
+    const reviewed = { ...applyDecisions(current, decisions).run, review }
+
+    return holdsBackApprovals(reviewed)
+      ? {
+          ...reviewed,
+          results: reviewed.results.map((result, index) => holdApprovals(result, current.results[index]!))
+        }
+      : updateApproved(records, { ...current, review }, decisions)
+  })
+}
+
+/** Marks what a review accepted without changing the baselines. What the terminal accepted before is already in them. */
+function holdApprovals(result: StoryResult, before: StoryResult): StoryResult {
+  const heldApprovals = (["image", "violations"] as const).filter(
+    (part) =>
+      result.decisions[part] === "accepted" &&
+      (before.decisions[part] !== "accepted" || before.heldApprovals?.includes(part))
+  )
+
+  return setHeld(result, heldApprovals)
+}
+
+/** Applies decisions to a run and to the baselines. Returns the run, which the caller still has to save. */
+async function updateApproved(
+  records: RecordStore,
+  run: RunRecord,
+  decisions: readonly ReviewDecision[]
+): Promise<RunRecord> {
+  const { project, branch, commit, environment } = run
+  const scope = { project, branch, commit, environment }
+  const approved = await records.loadBaselines(scope)
+  const { run: decided, changes } = applyDecisions(run, decisions, approved?.entries ?? {})
+  await records.updateBaselines(scope, changes)
+
+  return decided
+}
+
+/** Whether a submitted review rejected something, so that its approvals aren't in the baselines. */
+export function holdsBackApprovals({ results, review }: RunRecord): boolean {
+  return (
+    review !== null &&
+    results.some(
+      (result) =>
+        hasNewFailure(result) || hasFailedAccessibility(result) || Object.values(result.decisions).includes("rejected")
+    )
+  )
+}
+
+/**
+ * Throws when approving a run would change the baselines of another branch. A run without a branch belongs to its commit,
+ * so a new branch at that commit is fine too.
+ */
+export function checkBranch({ branch, commit }: Checkout, checkout: Checkout): void {
+  if (branch === UNKNOWN) {
+    if (commit !== checkout.commit) {
+      const goBack = commit === UNKNOWN ? "Run" : `Switch to its commit, ${commit.slice(0, SHORT_COMMIT)}, or run`
+
+      throw new Error(`This run has no branch. ${goBack} Refracto again on the branch you want to change.`)
+    }
+  } else if (branch !== checkout.branch) {
+    const current = checkout.branch === UNKNOWN ? "no branch" : checkout.branch
+
+    throw new Error(
+      `This run is from the branch ${branch}, but ${current} is checked out. Switch to ${branch}, then try again.`
+    )
+  }
+}
+
+/** Throws unless the run is from the main branch. Any other branch could otherwise excuse its own new failure. */
+function checkMainBranch(run: RunRecord): void {
+  if (!isOnMain(run)) {
+    const origin = run.branch === UNKNOWN ? "has no branch" : `is from the branch ${run.branch}`
+
+    throw new Error(
+      `Only failures on the main branch can be recorded, and this run ${origin}. Run Refracto on the main branch first.`
+    )
+  }
+}
+
+/** Whether a story fails now, or did when someone last recorded the failures. */
+export function canRecordFailure({ baseline, outcome }: StoryResult): boolean {
+  return outcome.status === "failed" || baseline?.failure !== undefined
+}
+
+/** How a new story compares with its approved image from another environment, or null if it never had one. */
+export function findPreviousComparison({ outcome }: StoryResult): ImageComparison | null {
+  return outcome.status === "captured" && outcome.visual.status === "new"
+    ? (outcome.visual.previous?.comparison ?? null)
+    : null
+}
+
+/**
+ * Finds the entry that a decision replaces. That is what the run was compared with, or what its own decisions made of it.
+ * For anything else, another run changed the baseline, and the store refuses the change.
+ */
+function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): BaselineEntry | null {
+  const released = setHeld(result, [])
+  const choices = [null, "accepted"] as const
+  const recorded = [{}, { failure: "accepted" }] as const
+  const isOwn = choices.some((image) =>
+    choices.some((violations) =>
+      recorded.some((failure) =>
+        isEqual(approvedEntry({ ...released, decisions: { image, violations, ...failure } }), current)
+      )
+    )
+  )
+
+  return isOwn ? current : result.baseline
+}
+
+/** Works out the baseline that follows from a result's decisions so far. */
+function approvedEntry(result: StoryResult): BaselineEntry | null {
+  const { acceptedViolations, baseline, decisions, outcome } = withoutHeldApprovals(result)
+  const isDecided = Object.values(decisions).includes("accepted")
+
+  if (!isDecided) {
+    return baseline
+  }
+
+  const image = baseline?.image ?? null
+
+  if (outcome.status === "failed") {
+    return { image, violations: acceptedViolations, failure: toRecordedFailure(outcome) }
+  }
+
+  if (outcome.status === "removed") {
+    return decisions.image === "accepted" ? null : withoutFailure(image, acceptedViolations)
+  }
+
+  const { accessibility, visual } = outcome
+
+  // Violations accepted before a browser upgrade stay accepted once the story's new image is.
+  return withoutFailure(
+    decisions.image === "accepted" ? visual.image : image,
+    accessibility.status === "checked" && decisions.violations === "accepted"
+      ? countViolations(accessibility.violations)
+      : acceptedViolations
+  )
+}
+
+/** The baseline of a story that no longer fails, or null when nothing else was approved. */
+function withoutFailure(image: string | null, violations: BaselineEntry["violations"]): BaselineEntry | null {
+  return image === null && isEmptyObject(violations) ? null : { image, violations }
+}

@@ -130,14 +130,8 @@ The existing root `pnpm verify` remains the required code-quality gate. Package 
 workflow, so it cannot grant or block application deployment. If publication intentionally becomes a release
 prerequisite later, the deployment workflow must declare that dependency explicitly rather than relying on another
 push-triggered check suite.
-The repository `.npmrc` intentionally routes developer installs through the Azure Artifacts proxy because the public
-npm registry is unavailable on the work VPN. The proxy contains no repository-only packages. GitHub-hosted workflows
-therefore install the pinned pnpm version with npm's explicit public-registry command-line option, then set pnpm's
-higher-precedence `PNPM_CONFIG_REGISTRY` environment override for repository installs. Package publication also sets
-`NPM_CONFIG_REGISTRY` to the public registry. GitHub does not receive Azure registry credentials, and the committed
-developer configuration remains unchanged. Railway Docker builds use the public registry explicitly or omit the
-repository `.npmrc` from their build context.
-GitHub also caps Vitest at two workers so interaction-heavy browser tests do not compete for the hosted runner's limited
+
+GitHub caps Vitest at two workers so interaction-heavy browser tests do not compete for the hosted runner's limited
 CPU; local development retains the repository default.
 
 ### Deployment controls
