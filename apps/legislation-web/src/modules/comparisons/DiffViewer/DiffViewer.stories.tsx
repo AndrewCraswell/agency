@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite"
-import { expect, fn, within } from "storybook/test"
+import { expect, fn, waitFor, within } from "storybook/test"
 import { ComparisonExampleFrame } from "../stories/ComparisonExampleFrame"
 import {
   federalRevisionDescription,
@@ -37,11 +37,21 @@ export const StateWordingChanges: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole("region", { name: "Text comparison" })).toBeVisible()
     await expect(canvas.getByRole("table")).toBeVisible()
+    const unified = canvas.getByRole("button", { name: "Unified" })
     const split = canvas.getByRole("button", { name: "Side by side" })
+
+    if (window.matchMedia("(max-width: 48rem)").matches) {
+      await waitFor(() => expect(split).toBeDisabled())
+      await expect(unified).toHaveAttribute("aria-pressed", "true")
+
+      return
+    }
+
     split.focus()
     await userEvent.keyboard("{Enter}")
     await expect(split).toHaveAttribute("aria-pressed", "true")
-    await userEvent.click(canvas.getByRole("button", { name: "Unified" }))
+    await userEvent.click(unified)
+    await expect(unified).toHaveAttribute("aria-pressed", "true")
   }
 }
 

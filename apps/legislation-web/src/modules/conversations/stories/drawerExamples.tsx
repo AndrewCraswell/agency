@@ -29,13 +29,15 @@ export function DrawerExample({
   )
 }
 
-export function drawerSelection(kind: "vote" | "meeting", index = 0) {
+/** Selects a captured drawer by its position in the captures, or by record ID when a story needs one exact record. */
+export function drawerSelection(kind: "vote" | "meeting", selected: number | string = 0) {
   const captures = capturedCards.filter(
     ({ record, resultId }) => record.kind === kind && reviewData.details[`${resultId}/${record.id}`]
   )
 
-  const capture = captures[index]
-  invariant(capture, `Missing captured ${kind} drawer ${index}`)
+  const capture =
+    typeof selected === "number" ? captures[selected] : captures.find(({ record }) => record.id === selected)
+  invariant(capture, `Missing captured ${kind} drawer ${selected}`)
 
   return { resultId: capture.resultId, recordId: capture.record.id }
 }

@@ -119,7 +119,7 @@
     "@vanilla-extract/vite-plugin": "^5.2.6",
     "@vitest/coverage-v8": "^4.1.9",
     "fuse.js": "^7.5.0",
-    "happy-dom": "20.10.6",
+    "happy-dom": "20.11.2",
     "jose": "^6.2.8",
     "msw": "2.15.0",
     "oxlint": "^1.72.0",
