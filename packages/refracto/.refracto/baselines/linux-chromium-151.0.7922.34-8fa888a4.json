@@ -1,0 +1,619 @@
+{
+  "environment": {
+    "id": "linux-chromium-151.0.7922.34-8fa888a4",
+    "os": "linux",
+    "browser": "chromium",
+    "browserVersion": "151.0.7922.34"
+  },
+  "createdAt": "2026-12-23T15:07:26.867Z",
+  "entries": {
+    "app-appframe--library-open/default": {
+      "image": "35d69ed5e9bb244de9af69103ef00144e11a9ba8d56573223f71dd58d66695fb",
+      "violations": {}
+    },
+    "app-appframe--nothing-found/default": {
+      "image": "d1c2856d0ace830b03146331220b9f705162329df59251578f67cdb910f86844",
+      "violations": {}
+    },
+    "app-appframe--searching/default": {
+      "image": "1094f63066ffef5c8518f286aec5350a310a260f47450e7b3d50509ef5c300f7",
+      "violations": {}
+    },
+    "app-appframe--shortcuts/default": {
+      "image": "18597c3e60473963f643844df22efe4391f6a3be5524df644a5b51d9e03ae6c2",
+      "violations": {}
+    },
+    "app-crashpage--crashed/default": {
+      "image": "83ca3affeab830514a967ff46c1bd9d1d2c0fa4ddcdca1064c599eafbcd6ed34",
+      "violations": {}
+    },
+    "app-notfoundpage--missing/default": {
+      "image": "38381b015db445cd1fbf31a956535bbcd53c4a2d48fe82bafbc1a02048fd0df0",
+      "violations": {}
+    },
+    "library-componentcard--has-issues/default": {
+      "image": "f7f7dc7c23fedab76eaae29f77abe41cc875f0117fd7f348dded3df5dc6e5928",
+      "violations": {}
+    },
+    "library-componentcard--long-name/default": {
+      "image": "832bb5fa2b9d506a3e3d53b3b55f877e1acff11f38d3e349e80f898c986e9370",
+      "violations": {}
+    },
+    "library-componentcard--no-issues/default": {
+      "image": "2cab572c87db5b321ba00d274936ea189cb76e94bc10fa1285f980dab1c206bb",
+      "violations": {}
+    },
+    "library-componentcard--no-picture/default": {
+      "image": "063c45546d4b2aac0985d6fa2a0fd7d0c20a3831262e011377ae578a48cbdbd9",
+      "violations": {}
+    },
+    "pages-accessibility--first-issues/default": {
+      "image": "f6bee008eb7e70af268d5066f7c41e9a158aaab063e9473ab08c58d2947b1c09",
+      "violations": {}
+    },
+    "pages-accessibility--first-week/default": {
+      "image": "8980cf60cbd5e73c646a1e34ec0891bbe73d765df1056f37499da276e44d9bc6",
+      "violations": {}
+    },
+    "pages-accessibility--loading/default": {
+      "image": "efbaa84823b1e6684beaab61186108d69c3c0ac38a59e3138f777d39d4469a6e",
+      "violations": {}
+    },
+    "pages-accessibility--no-issues/default": {
+      "image": "176a8ef45a2e5f0214944c027453e07b46270c7fba80eec9e01450937eb9475a",
+      "violations": {}
+    },
+    "pages-accessibility--none-of-mine/default": {
+      "image": "31e26d17eac323a614ee1509f7caf4390b1f066a8e570bcf5a22a12aafb414f6",
+      "violations": {}
+    },
+    "pages-accessibility--nothing-stopped/default": {
+      "image": "a3c27a812805dcc9fb98eba87ddff2f9bfd051560cf6e9dc00a155fa5e30372e",
+      "violations": {}
+    },
+    "pages-accessibility--open-issues/default": {
+      "image": "f98c99d89972c152fcac1d99a139deb61f6a79b1b2e82c7e3d3be0300bc9c9c0",
+      "violations": {}
+    },
+    "pages-accessibility--same-as-before/default": {
+      "image": "0624aa84bd1fda74ee17e25ceca2364b8ca969dbd048f66e7a4ce6f51341ad14",
+      "violations": {}
+    },
+    "pages-accessibility--unavailable/default": {
+      "image": "f66949b93f97fae4c0919f433e46049aa29ed44c46de09fee10835598bbee87f",
+      "violations": {}
+    },
+    "pages-component--accessibility/default": {
+      "image": "612c584c09d13806d910f23c97ae3e331b8844ea4d5ef59bea6a9c899999142f",
+      "violations": {}
+    },
+    "pages-component--flaky-story/default": {
+      "image": "96212a22df7e5796ea49be50dd1d707cedbc040c2a670eb09071854e1c6e84cb",
+      "violations": {}
+    },
+    "pages-component--history/default": {
+      "image": "c6d0929d1f3cf52c224b8122e8cc5b3df12fee0f84a8dda6685bef83fa13e197",
+      "violations": {}
+    },
+    "pages-component--issues-unavailable/default": {
+      "image": "2fa39b625a8e57529dcaef63d8df59f90ff1fc118a5e3799a0dde46d7a1ded2d",
+      "violations": {}
+    },
+    "pages-component--loading/default": {
+      "image": "377dced6d3a32d18cae5088c6cb08facce999ac4a657611e41d8291e9e3783b1",
+      "violations": {}
+    },
+    "pages-component--missing/default": {
+      "image": "1c06cd27ce01c4a9c51a1172b6348fd9e55d73bb7b93777763b52551e7464f34",
+      "violations": {}
+    },
+    "pages-component--no-issues/default": {
+      "image": "a27ac675f7ee2929eb28b8bd6055d3326507fbdaf0ed52ca3dc69dee42df54e8",
+      "violations": {}
+    },
+    "pages-component--one-version/default": {
+      "image": "8d28a381969c49bca67259198b62bff6baac72f46a1cb5631386c377181c8fe1",
+      "violations": {}
+    },
+    "pages-component--stories/default": {
+      "image": "8c6ec76e1602283bdd26e9326698cb31bb87ce2cf352720f8e2d3164372ed03b",
+      "violations": {}
+    },
+    "pages-component--unavailable/default": {
+      "image": "ad53b192bd412f2bb5bbcc72b12bf9aabf8dadaa1b6bd1c28d9e1028bb98b980",
+      "violations": {}
+    },
+    "pages-library--list/default": {
+      "image": "8e2761d05390786eb04f27a0e432c001539ff500738956ce76022f71e5c741ba",
+      "violations": {}
+    },
+    "pages-library--loading/default": {
+      "image": "7dff0796bff8a34d4ab9659de40bd003453ee0b6f8667c8a3f8fdfedd64245e0",
+      "violations": {}
+    },
+    "pages-library--no-components-yet/default": {
+      "image": "0e3d474c00c2bcb373b771af3cdbc539224d7abde8ddc44117bfb8ae4dc4add0",
+      "violations": {}
+    },
+    "pages-library--nothing-matches/default": {
+      "image": "6632f2a1f41507da8ee8e2295ba2a81c91329ba6f240f2a87c5021632e1c1109",
+      "violations": {}
+    },
+    "pages-library--pictures/default": {
+      "image": "a75eb774e83de75b2fa2982f78a78713dba8cb68eef053b55523405d48addea5",
+      "violations": {}
+    },
+    "pages-library--storybook-from-another-run/default": {
+      "image": "909ddf3dc386dd235e265c7693c44e268b8d37382074ffa5205c13b83c949667",
+      "violations": {}
+    },
+    "pages-library--unavailable/default": {
+      "image": "32a3f1e2644fd877dfe904a070a17f9183c9368324f122ebbf1584e28b2bef9e",
+      "violations": {}
+    },
+    "pages-problem--already-fixed/default": {
+      "image": "601c8627447c0e03fa04a6af42c7d2c9b3edf95b9a8611a4698e4f87957dfb31",
+      "violations": {}
+    },
+    "pages-problem--details-open/default": {
+      "image": "ae6581b983e44feca32e340ce530dd2e0d4a903dffcbb8ff194bb6809dc12571",
+      "violations": {}
+    },
+    "pages-problem--loading/default": {
+      "image": "377dced6d3a32d18cae5088c6cb08facce999ac4a657611e41d8291e9e3783b1",
+      "violations": {}
+    },
+    "pages-problem--no-fix-known/default": {
+      "image": "2e1b0d18a1a2e99f8dbab5f0e6356b965ddd77318a19dc5d9a06785577ebb9f1",
+      "violations": {}
+    },
+    "pages-problem--screen-reader/default": {
+      "image": "244f75cc8556422e027e0030e75205a90c99c174885c0b983ce085a54c9aef19",
+      "violations": {}
+    },
+    "pages-problem--shared-fix/default": {
+      "image": "31528ac5f9c26a35964bf2587454199a1a63871b96db41a42f663f469c90f703",
+      "violations": {}
+    },
+    "pages-problem--small-target/default": {
+      "image": "13e6ff0828ce529d98f14b6e1acde424e4848381cde904ebfa66e385ee308666",
+      "violations": {}
+    },
+    "pages-problem--unavailable/default": {
+      "image": "88b6390ee1c864b1f35f5c8d2eedb6df51c6b0a5783b73b8bdecbb6b554c1d70",
+      "violations": {}
+    },
+    "pages-run--accepted-issue/default": {
+      "image": "0ff188b69aa184069c940663e366a8daf7e7c9c5c39f2ad1e569b9de411c5248",
+      "violations": {}
+    },
+    "pages-run--approved-picture-missing/default": {
+      "image": "154ab8507d7001dcebfd2f0f88e7b85e3faf038bd0486156dc1ab4b0bc8d0539",
+      "violations": {}
+    },
+    "pages-run--blocked-stories/default": {
+      "image": "b3e0bab4e93b62dc52417c4a7c662a7737a5f206e3eb1c9083fd52a28c93cc25",
+      "violations": {}
+    },
+    "pages-run--choosing-another-run/default": {
+      "image": "df002d06af8481781e146e9fc0de04421747112ad01f48422dd514ad0afb8f09",
+      "violations": {}
+    },
+    "pages-run--details-hidden/default": {
+      "image": "5190eabb5ea20587e33dc15a783e23b3d29d72d09d4134fd7c286257bcf0cd08",
+      "violations": {}
+    },
+    "pages-run--details-open/default": {
+      "image": "3ec7de4e58b20f8262f8fddda9b772147d5d1e681ccc5808794b4d0617b0c4fd",
+      "violations": {}
+    },
+    "pages-run--did-not-finish/default": {
+      "image": "e6f63f57215aea765aa71f5eb29db9da9c1270fdd25b94db68a2c793b03be8a0",
+      "violations": {}
+    },
+    "pages-run--failed-story/default": {
+      "image": "3eca9c64aa7f7909a44725806d3dfa5f678d8040d2bb24015692746022ab71ad",
+      "violations": {}
+    },
+    "pages-run--failed-test/default": {
+      "image": "04088bffbdeffdf9c5ae609f70f8407e126c2b2783806401fddeae9df99e3298",
+      "violations": {}
+    },
+    "pages-run--finished/default": {
+      "image": "954eb4538b0781179c14087544a12f246c78e67fadf832d76b92052e87060ca8",
+      "violations": {}
+    },
+    "pages-run--getting-ready/default": {
+      "image": "8e6361c8163bb1f4bb59053bdb0e7ab68ba38a482bd0ed02677edfb4f7548a09",
+      "violations": {}
+    },
+    "pages-run--known-failure/default": {
+      "image": "b11b36a5867d8eab8b5cf4f8377de434db8cf295309d4e8631c1c0e5e638fd06",
+      "violations": {}
+    },
+    "pages-run--loading-changes/default": {
+      "image": "f11e6ae736a18c23c36defc2b9177592e0f1e7e671bfda49c886a1e2dd2e4ed6",
+      "violations": {}
+    },
+    "pages-run--loading-one-change/default": {
+      "image": "cb44009c8eb27da65700cbefa00420d08566e8d4cedfded82d9f633cf76d4872",
+      "violations": {}
+    },
+    "pages-run--many-modes/default": {
+      "image": "d7d940a5b0e4f75d8b667cf5241666c417a742f493f26472e8a7973061eedc18",
+      "violations": {}
+    },
+    "pages-run--missing/default": {
+      "image": "933dc84edf4f516f33e778f716f051ec552efdaf06dcc3d6b15dffeba7987580",
+      "violations": {}
+    },
+    "pages-run--new-accessibility-issues/default": {
+      "image": "62751c461f364d0593dbaeea9b23691e33c32b15b1e2195dd644e0eb62099028",
+      "violations": {}
+    },
+    "pages-run--new-story/default": {
+      "image": "995d7ee6f3b01bd6c35f3731b49dba2a7596bb1804b2d68b74b5641f7d494751",
+      "violations": {}
+    },
+    "pages-run--no-issues/default": {
+      "image": "227082d8b013d7cb33a5ff3dc156ddde8a39146c8383884690f268dc831d27e0",
+      "violations": {}
+    },
+    "pages-run--nothing-changed/default": {
+      "image": "52be37eb8adbc6d961ee247e49c087f526ee991e4049275ceafd6e7e9333a7a6",
+      "violations": {}
+    },
+    "pages-run--nothing-matches/default": {
+      "image": "135e3ad43b648eec5f38d0ffd13387491be85d7f92f92f3b806d4c3fe9de222e",
+      "violations": {}
+    },
+    "pages-run--one-change-in-many-screenshots/default": {
+      "image": "25a78cabcfce9c77e049676d0229b4b38944ea1a3718ac8f91d370209233139b",
+      "violations": {}
+    },
+    "pages-run--one-change/default": {
+      "image": "e0624648e59eebdcd72201bcc86cdf3a389925bb832ea75b0e2a73767bc3aad9",
+      "violations": {}
+    },
+    "pages-run--one-known-failure/default": {
+      "image": "a68fc5864905df0e66c407abdd83a6c579b70e3071dfc402280cd27be0a995a8",
+      "violations": {}
+    },
+    "pages-run--overview/default": {
+      "image": "386f93d0a23eafdda978cebeb0ac722bc85691ad4abe7ef5368accdb071b34ce",
+      "violations": {}
+    },
+    "pages-run--some-selected/default": {
+      "image": "378c209fe128329b5c45ec6e2ee10d4b0b65c33482c3a7b93e5741a1b9d9afd6",
+      "violations": {}
+    },
+    "pages-run--taking-pictures/default": {
+      "image": "f5e33fc4d7df492cd1e615256d4458d7b8b3cc1ba359eaebe61e6bcb1b2bb3cd",
+      "violations": {}
+    },
+    "pages-run--unavailable/default": {
+      "image": "06f929e4a6cbf081575dd4693e836dc11fc8035802ccc8b5433ba38dac702487",
+      "violations": {}
+    },
+    "pages-run--with-note/default": {
+      "image": "b20b71a1c9c920584a6a6fdefb993b76eebe63beda814e594146528e30090c1a",
+      "violations": {}
+    },
+    "pages-runs--loading/default": {
+      "image": "073b3f0608fd0c621aabec5c5e9dc544db7043f13fb2b35e5fad632ccc987682",
+      "violations": {}
+    },
+    "pages-runs--many-waiting-expanded/default": {
+      "image": "ab21e22294255e448463ae0eb687161aacd539a18be38f1f79f8effba79b1880",
+      "violations": {}
+    },
+    "pages-runs--many-waiting/default": {
+      "image": "a55ca767ae9b19c72b472e91ada70808de6632cb7e2c718944d3e14d44acb599",
+      "violations": {}
+    },
+    "pages-runs--no-runs-yet/default": {
+      "image": "2c2d94d5ee6de1de63fb54915c9682a7c3a0bd6e41a7a7db8197e48d81320edb",
+      "violations": {}
+    },
+    "pages-runs--nothing-matches/default": {
+      "image": "d0f27e56e5bb70c8bfb820b4b773fbbf013a950ac2490873e90319043c032828",
+      "violations": {}
+    },
+    "pages-runs--nothing-waiting/default": {
+      "image": "d74948271d2c539bb9f6c19fed9ae7ac6c49ab8d8caf51b08839dfc9cc972ba8",
+      "violations": {}
+    },
+    "pages-runs--reviews-waiting/default": {
+      "image": "befa62192e8c28865944153b3797136a5576edb51aab154bc21c53646701fde5",
+      "violations": {}
+    },
+    "pages-runs--unavailable/default": {
+      "image": "35b2fa7a93acc29d1b066b1a63e99b7a7cca74250a0597f81b6bbef06e2e380b",
+      "violations": {}
+    },
+    "pages-settings--loading-project/default": {
+      "image": "9e008b202cc42697bb4d6826b35916e5ecde954dcda72ef0a4a1347da1909558",
+      "violations": {}
+    },
+    "pages-settings--project-unavailable/default": {
+      "image": "726a5895f8d606bfc3732d153439dc91feed9a4e45deec3bb9f1ab6039d18160",
+      "violations": {}
+    },
+    "pages-settings--project/default": {
+      "image": "b0ac741bf71a43497b2c4a1147fd895b8f275302f9bb8e47a39751cc1f16fd47",
+      "violations": {}
+    },
+    "pages-settings--you/default": {
+      "image": "c80d513d046812fefe13539477de7b5b768d19016e1fbf29c50056e246243510",
+      "violations": {}
+    },
+    "pages-signin--not-available-yet/default": {
+      "image": "1a5787db88bcefabf97faa756442fe50dee80148f90cbf5ebdb697976e7af16f",
+      "violations": {}
+    },
+    "pages-signin--signed-out/default": {
+      "image": "8b14c3b3ad27f325672f76538c57da10658643dc81d35297f3d2aa02bb283b02",
+      "violations": {}
+    },
+    "pages-team--just-you/default": {
+      "image": "8d619a1ac1d5068ee763a55e06b432304211e1876d2ae0b3b095acf9a5abaa29",
+      "violations": {}
+    },
+    "pages-team--loading/default": {
+      "image": "8d481802a8fa67e20804a8a15a84d1c2cf222cad00612c0d34d3542545cc6742",
+      "violations": {}
+    },
+    "pages-team--not-available-yet/default": {
+      "image": "a788a168d48345e2575aff81ae65bad37cd3cb56485f9b258f6c6cdfc18f6628",
+      "violations": {}
+    },
+    "pages-team--nothing-waiting/default": {
+      "image": "82509540333649d4e999aef4b08a3f1bf4957ae8c91e19b4d7032947f281d3bd",
+      "violations": {}
+    },
+    "pages-team--reviews-waiting/default": {
+      "image": "c9e8b9940ba75eb1eead5ae13e36344eb024a560545f03470f7ceddd12dbd241",
+      "violations": {}
+    },
+    "pages-team--unavailable/default": {
+      "image": "ad89d36d82cb2f1a204de92509e42501d10c50b0c655ac3369e577d38cb7dfee",
+      "violations": {}
+    },
+    "review-changecard--approved/default": {
+      "image": "362d11d803c1b3eef51893f45f1f166f8e6589c532ab8575e60f6a55fa7e560b",
+      "violations": {}
+    },
+    "review-changecard--changed/default": {
+      "image": "24d8ce083124ff8f2063471b4cc9cad3fec3b92cd038b267fcbf76a6c3887984",
+      "violations": {}
+    },
+    "review-changecard--failed-test/default": {
+      "image": "6afc09fc078ead33e6cfc9e22b08ad6b8f93f15efd44afb308c6e4420dc5dea9",
+      "violations": {}
+    },
+    "review-changecard--long-names/default": {
+      "image": "8fc3ba1b9b5bf96f070bed427f4d4837198e5d8a907c9206d191b803ad587041",
+      "violations": {}
+    },
+    "review-changecard--many-screenshots/default": {
+      "image": "801a964903fc063710212db1bfccdaa1912910da1a4437786abc66daa76ec49a",
+      "violations": {}
+    },
+    "review-changecard--new-issues/default": {
+      "image": "26b0731172ae300f5fa3a85cba31eca575a4e86155e47b84ac5c468a40bd11fc",
+      "violations": {}
+    },
+    "review-changecard--selected/default": {
+      "image": "e9042fb56ab5ac34a3ef7479378ce2c4c1c31b4c782271f387f39c77d1e1ff38",
+      "violations": {}
+    },
+    "review-modepicker--more-than-fit/default": {
+      "image": "748af968e7103b23b98caff053183e363ea57dd1a1717d8d0594fcaebe198a43",
+      "violations": {}
+    },
+    "review-modepicker--one-mode/default": {
+      "image": "9b05f344933386c7be4b389132d2c79e4b833b3cc27361371d1a7ad4bd176027",
+      "violations": {}
+    },
+    "review-modepicker--uneven-themes-and-sizes/default": {
+      "image": "80433eeb76c00b5c06a457213f2e81d83635b099a5f7d9ba74138276b9e3ac35",
+      "violations": {}
+    },
+    "review-newissuecard--can-be-accepted/default": {
+      "image": "3fd6a0e6423af28a534f00064a2d3c2e38e5f35eda20dfc7062c35ccd32447f1",
+      "violations": {}
+    },
+    "review-newissuecard--has-to-be-fixed/default": {
+      "image": "caa7f9133237d9288bb0ec828c66741b463a82e308f9af3e0b6b5253d5e5181c",
+      "violations": {}
+    },
+    "review-newissuecard--pointed-at/default": {
+      "image": "49e70009b17fbd3c4764718ac224c3ebc4cd6e29d4609ec20f2aebc5359822c5",
+      "violations": {}
+    },
+    "review-stylechangerow--added/default": {
+      "image": "6246c7537de4c80589aa8c0cc7490225545aade1c95dd742468cdecfed94eb1e",
+      "violations": {}
+    },
+    "review-stylechangerow--color/default": {
+      "image": "b74370c40f585560a6c16e632af128b89bddaa789f75f3d83f2a4fdfd701efcc",
+      "violations": {}
+    },
+    "review-stylechangerow--size/default": {
+      "image": "a506f9eb5b4be4aa65d0f9bd6d217ab60532c8bcde86835cb9b069894d1abd50",
+      "violations": {}
+    },
+    "review-submitreviewdialog--approving/default": {
+      "image": "92e0fbe4941ff994c8a7d0a678c6856b2013e2ae67cb07fa994a4a68a002cd4f",
+      "violations": {}
+    },
+    "review-submitreviewdialog--not-sent/default": {
+      "image": "9b02181c3d3efbb4c25fb85185a99a9faecf7ed6ac24587f862d124f551da30c",
+      "violations": {}
+    },
+    "review-submitreviewdialog--note-missing/default": {
+      "image": "9d1757d473506f38574f57b2b3d09bc5b421cac8013cce61063a09b08cdd5294",
+      "violations": {}
+    },
+    "review-submitreviewdialog--requesting-changes/default": {
+      "image": "eb3ed2ac17a1579b7719086d1d77f67b865c310e947938b4b9e00a696f6712c2",
+      "violations": {}
+    },
+    "review-teststab--already-failing/default": {
+      "image": "f7d20220e5b0c3ebc21e37f3ebc1390455eb61bfa1396b1b4c0640c8981de96e",
+      "violations": {}
+    },
+    "review-teststab--failed-without-steps/default": {
+      "image": "bda98e3c2861fdc32f87574882cb3108f87435d9484a398d4e679ce6a7bde925",
+      "violations": {}
+    },
+    "review-teststab--failed/default": {
+      "image": "31b42eb7375e02a1d827dd5679f50f53195d424ebfdcdcd23c55adb5335faaf2",
+      "violations": {}
+    },
+    "review-teststab--no-test/default": {
+      "image": "ed74c87a05f6b9606d3ae6ddc23c7f1390d7ab14146397486f07552f2b8d2347",
+      "violations": {}
+    },
+    "review-teststab--passed-without-steps/default": {
+      "image": "4cd154d45e75d5d23cbb6ac1e5856fa31ae1697c82e3fbf0f3c2b1fd857170de",
+      "violations": {}
+    },
+    "review-teststab--story-failed/default": {
+      "image": "47764ec0d23535ab16ac4e04d53c9fb157140be48f20dd370c5ed64a3150a4cf",
+      "violations": {}
+    },
+    "runs-featuredrun--half-reviewed/default": {
+      "image": "97b425c05c6b159276edf75fe409635d9099c0a57e14ab1600c0785656893248",
+      "violations": {}
+    },
+    "runs-featuredrun--long-title-without-author/default": {
+      "image": "b0694a5cf8dfcf6cc6aff98617f3e9fa012068553993c795130bd519de9bc210",
+      "violations": {}
+    },
+    "runs-featuredrun--not-started/default": {
+      "image": "b5a70ea5a3e9e843cffaef4d67a7c4e14db2aa3c635e510320f133781024742b",
+      "violations": {}
+    },
+    "runs-startrundialog--not-available-yet/default": {
+      "image": "86f09683d38f50710654038019b9991d7338f17195206faefdcec016ee26dd01",
+      "violations": {}
+    },
+    "runs-startrundialog--open/default": {
+      "image": "0b52ed81c68804ff37bf680c508bb652a58ba9720e318636ea48e711d9eabbab",
+      "violations": {}
+    },
+    "runs-waitingrun--long-title/default": {
+      "image": "9ef270386aa9076a451290c42b8564987cf94cb45361e95b43fd1edc7e973ef2",
+      "violations": {}
+    },
+    "runs-waitingrun--screenshots/default": {
+      "image": "e6b5b1b4d7e6f6a99fad24b2570084222e244653b232c297f6f2dc85ce7b7295",
+      "violations": {}
+    },
+    "runs-waitingrun--stories/default": {
+      "image": "cb33eef5f9243c5763c85a4024d256981eaebf02a5aad1f3ae472e6d1c596be8",
+      "violations": {}
+    },
+    "shared-issuecard--contrast/default": {
+      "image": "06905f328c7adbf9d9160384bd21164872e9b84004174bbd7b14eb8e521e0541",
+      "violations": {}
+    },
+    "shared-issuecard--order/default": {
+      "image": "f700af95dc4d8c0aba0bbcc1df47ed0a9a01a4bfa2e62fedcefe5aa795dd25ce",
+      "violations": {}
+    },
+    "shared-issuecard--screen-reader/default": {
+      "image": "cd4bc207923bba977238c9d948737960b48d547e6a52736c040658e13b657109",
+      "violations": {}
+    },
+    "shared-issuecard--small-target/default": {
+      "image": "a3b6f398b4127bfc1e08e3a2f68683e4f00dbcb5351b417f412970b5fb36b32b",
+      "violations": {}
+    },
+    "shared-picturelist--grouped/default": {
+      "image": "335ad60e01971c7b9578af1d89d7d6dc97894542bee85ce129418a3a3ae77c46",
+      "violations": {}
+    },
+    "shared-picturelist--one/default": {
+      "image": "78e62e6f2be76c339db97607bd12bbc47d16b420fdac66bedad26346cb97ee78",
+      "violations": {}
+    },
+    "shared-stage--approved-picture-missing/default": {
+      "image": "1badb14604f7b9c4969eaaa5461fbb514e7c13d8f179527b03358861e641ce55",
+      "violations": {}
+    },
+    "shared-stage--blink/default": {
+      "image": "a78338ecbf7d1ece24a662f8af0cdaca675d21495687724c5108fe394eb7230d",
+      "violations": {}
+    },
+    "shared-stage--difference/default": {
+      "image": "b00fb913ea412f7af64b4dbf92d120156b21f2bd2a20e4072bb2090603487003",
+      "violations": {}
+    },
+    "shared-stage--loading/default": {
+      "image": "299ded769d3dfed1189077fd2ce99bc82a4eff4668f55e6e4faa51e33048f2a8",
+      "violations": {}
+    },
+    "shared-stage--magnifying/default": {
+      "image": "11c84b9afc533892e68a0513ea761712d6b4721f252c943804897b4ca67bd2a2",
+      "violations": {}
+    },
+    "shared-stage--no-picture/default": {
+      "image": "922693b4cf2bd378d0cd479360efb8dc9c0ac39eac20a8ebef60ff3db27c5c0b",
+      "violations": {}
+    },
+    "shared-stage--nothing-to-compare-with/default": {
+      "image": "a6f5a8d40f9b03fa749f21b0ac4cad16391d0216fe93cbfa8ac2eb281c11a18f",
+      "violations": {}
+    },
+    "shared-stage--overlay/default": {
+      "image": "a0c24591165dd8a5fe7c339177f6404dd476fb461da03afde0553f1e02a76334",
+      "violations": {}
+    },
+    "shared-stage--picture-missing/default": {
+      "image": "d801dbfa66b4665eb833fa7f6aee9cfd344fade9b09da4e860d9cde3b5d49ad3",
+      "violations": {}
+    },
+    "shared-stage--side-by-side/default": {
+      "image": "04ad59ae108b0edeebea3d0267102fb8786341291a4db522bc8a876d415c0f92",
+      "violations": {}
+    },
+    "shared-stage--slider/default": {
+      "image": "21e9e070fbf7728a3836a50d0e62f9ddc8409b8c588252cec58f49ba852dacbf",
+      "violations": {}
+    },
+    "shared-stage--wide-picture/default": {
+      "image": "1344d7d4d9a925d36c507eb3416488b27652f0e2dfd2b37174aeccef81ccc105",
+      "violations": {}
+    },
+    "shared-stage--writing-comment/default": {
+      "image": "179682c8b8cadf311851caf27027225160973e86fbdf302aba80149e973df134",
+      "violations": {}
+    },
+    "team-invitedialog--no-address/default": {
+      "image": "1f314f00d9465a90dcfe1604e140aad4504ed66801112ce59a7e55430e0d03dd",
+      "violations": {}
+    },
+    "team-invitedialog--not-sent/default": {
+      "image": "c6cad94898bc51d133516beb732c917a33a0000c01d83738c94a96c703b3451c",
+      "violations": {}
+    },
+    "team-invitedialog--open/default": {
+      "image": "2b7ec5ec71cf2e7fdfe7270c77959b170460c36818177a0bf2e348aa079a4ba9",
+      "violations": {}
+    },
+    "team-membercard--long-name/default": {
+      "image": "24d74c7d21c0b02f40e6c41b6c426252b306ac68eba75f4963e751e3d510faa4",
+      "violations": {}
+    },
+    "team-membercard--owns-components/default": {
+      "image": "36b5f27a31c66a586e030424fd4eebb5db3b26e6130f9009255352f658715859",
+      "violations": {}
+    },
+    "team-membercard--owns-nothing/default": {
+      "image": "2feb3e0e147734fd445a0448b1e07faefb31bf85170c1d9680bfd7ab6639ed65",
+      "violations": {}
+    }
+  }
+}
