@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addGuest, EMPTY_COMMENT, findGuests, inviteGuest } from "./commentDraft.ts"
+import { addGuest, EMPTY_COMMENT, findGuests, setInvited } from "./commentDraft.ts"
 
 const isaac = { id: "isaac", name: "Isaac Fielder", email: "isaac.fielder@contoso.com" }
 const nora = { id: "nora", name: "Nora Berg", email: "nora.berg@contoso.com" }
@@ -7,7 +7,7 @@ const mentions = [isaac, nora].map(({ id, name }) => ({ id, name, memberCount: n
 
 describe("the guests of a comment", () => {
   it("are listed once, however often someone picks them", () => {
-    const guests = inviteGuest(addGuest([], isaac), "isaac")
+    const guests = setInvited(addGuest([], isaac), [{ ...isaac, isInvited: false }], true)
 
     expect(addGuest(guests, isaac)).toEqual([{ ...isaac, isInvited: true }])
   })

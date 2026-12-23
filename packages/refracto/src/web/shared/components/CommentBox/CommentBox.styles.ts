@@ -2,7 +2,7 @@ import { makeStyles, tokens } from "@fluentui/react-components"
 
 /** Looks like a text area with tools inside it, so it draws the text area's border itself. */
 export const useCommentBoxStyles = makeStyles({
-  root: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "8px" },
+  root: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)" },
   box: {
     position: "relative",
     display: "grid",
@@ -42,7 +42,7 @@ export const useCommentBoxStyles = makeStyles({
   },
   line: { display: "flex", alignItems: "center", minWidth: "0" },
   closedSend: { display: "flex", paddingRight: "4px" },
-  problem: { display: "flex", alignItems: "center", gap: "8px" },
+  problem: { display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" },
   problemText: { flex: "1", color: tokens.colorPaletteRedForeground1 },
   menu: { width: "288px", padding: "4px", boxSizing: "border-box" }
 })

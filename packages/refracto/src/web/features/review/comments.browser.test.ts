@@ -195,7 +195,7 @@ describe("commenting on a picture", () => {
     await boxOf(page).pressSequentially("@isaac")
     await page.getByRole("option", { name: /Isaac Fielder/ }).click()
     await inviteButton.click()
-    await page.getByText("Isaac gets an invite with your comment.").waitFor()
+    await page.getByText("Isaac gets an invite.").waitFor()
 
     await boxOf(page).fill("Never mind, @daniel")
     await page.getByRole("option", { name: /Marketing manager/ }).click()
@@ -204,6 +204,35 @@ describe("commenting on a picture", () => {
 
     await expect.poll(() => findConversation(source, "Never mind")).toBeTruthy()
     await expect.poll(() => invite.mock.calls).toEqual([["daniel.rivera2@contoso.com"]])
+  })
+
+  it("invites everyone with one press, and nobody after that was undone", async () => {
+    const invite = vi.fn<ReviewSource["invite"]>().mockResolvedValue()
+    const { page, source } = await openApp(ON_A_CHECKBOX, { source: { invite } })
+    await pointAt(page, 0.55, 0.36)
+    const mentionBoth = async () => {
+      await boxOf(page).pressSequentially("@isaac")
+      await page.getByRole("option", { name: /Isaac Fielder/ }).click()
+      await boxOf(page).pressSequentially("and @daniel")
+      await page.getByRole("option", { name: /Marketing manager/ }).click()
+      await page.getByText("Isaac and Daniel can’t open this project.").waitFor()
+    }
+    await mentionBoth()
+
+    await page.getByRole("button", { name: "Invite", exact: true }).click()
+    await page.getByText("Isaac and Daniel get an invite.").waitFor()
+    await page.getByRole("button", { name: "Undo", exact: true }).click()
+    await boxOf(page).press("Enter")
+    await expect.poll(() => findConversation(source, "@Isaac Fielder and @Daniel Rivera")).toBeTruthy()
+    expect(invite).not.toHaveBeenCalled()
+
+    await pointAt(page, 0.55, 0.36)
+    await mentionBoth()
+    await page.getByRole("button", { name: "Invite", exact: true }).click()
+    await boxOf(page).press("Enter")
+    await expect
+      .poll(() => invite.mock.calls.flat())
+      .toEqual(["isaac.fielder@contoso.com", "daniel.rivera2@contoso.com"])
   })
 
   it("keeps the words when they can’t be sent, and sends them on the next try", async () => {
