@@ -11,7 +11,7 @@ ENV NODE_ENV=production
 ENV DOCUMENT_FETCH_RELAY_HOST=0.0.0.0
 ENV PORT=3000
 
-RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.10.1 --activate
 
 WORKDIR /workspace
 
