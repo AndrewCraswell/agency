@@ -96,6 +96,14 @@ jobs:
         with:
           path: "**/node_modules"
           key: ${{ steps.project.outputs.modules }}
+      # The machine doesn't come with pnpm. When the packages come from the cache, `before-build` can still need it.
+      - &get-pnpm
+        name: Get pnpm
+        if: >-
+          steps.project.outputs.lockfile == 'pnpm-lock.yaml' && (steps.modules.outputs.cache-hit != 'true' ||
+          inputs.before-build != '')
+        working-directory: ${{ steps.project.outputs.root }}
+        run: npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
       - &install
         name: Install the dependencies
         if: steps.modules.outputs.cache-hit != 'true'
@@ -103,9 +111,6 @@ jobs:
         env:
           LOCKFILE: ${{ steps.project.outputs.lockfile }}
         run: |
-          if [ "$LOCKFILE" = pnpm-lock.yaml ]; then
-            npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
-          fi
           if [ -n "$INSTALL" ]; then
             bash -euo pipefail -c "$INSTALL"
           elif [ "$LOCKFILE" = pnpm-lock.yaml ]; then
@@ -229,6 +234,7 @@ jobs:
       - *node
       - *project
       - *get-modules
+      - *get-pnpm
       - *install
       - *save-modules
       - *get-image
@@ -277,6 +283,7 @@ jobs:
       - *node
       - *project
       - *get-modules
+      - *get-pnpm
       - *install
       - *save-modules
       - uses: actions/download-artifact@v8
