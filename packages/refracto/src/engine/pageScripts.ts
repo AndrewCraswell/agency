@@ -289,16 +289,20 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   }
 
   /**
-   * Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. Timers
-   * stop instead, or a message would close before its picture is taken.
+   * Jumps to the end of every animation that has one, and stops the others. What a component does afterward is then part of
+   * the picture. Timers stop too, or a message would close before its picture is taken.
    */
   function finishAnimations() {
     for (const animation of document.getAnimations()) {
       if (isTimer(animation)) {
         // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
         animation.playbackRate = 0
-      } else if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
-        animation.finish()
+      } else if (animation.playState === "running") {
+        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+          animation.finish()
+        } else {
+          animation.pause()
+        }
       }
     }
   }

@@ -94,6 +94,21 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
   })
 
+  it("stops animations that never end", async () => {
+    const project = await createProject()
+    const show = (style: string) => `
+      root.innerHTML = "<style>@keyframes pulse { 50% { opacity: 0 } }</style><h1 style='${style}'>0</h1>"`
+    await project.acceptEverything(await project.run({ endless: show("") }))
+    const run = await project.run({
+      endless: `
+        ${show("animation: pulse 20ms infinite")}
+        const count = root.lastChild
+        count.addEventListener("animationiteration", () => { count.textContent = Number(count.textContent) + 1 })`
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
+  })
+
   it("waits for what a component shows after its story has finished", async () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1 style='width: 300px; height: 60px; background: red'>Loaded</h1>"`
