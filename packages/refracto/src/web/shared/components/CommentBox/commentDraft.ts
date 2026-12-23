@@ -39,8 +39,9 @@ export function addGuest(guests: readonly Guest[], { id, name, email }: Person):
   return guests.some((guest) => guest.id === id) ? guests : [...guests, { id, name, email, isInvited: false }]
 }
 
-export function inviteGuest(guests: readonly Guest[], id: string): readonly Guest[] {
-  return guests.map((guest) => (guest.id === id ? { ...guest, isInvited: true } : guest))
+/** Invites some of the guests, or takes that back. */
+export function setInvited(guests: readonly Guest[], some: readonly Guest[], isInvited: boolean): readonly Guest[] {
+  return guests.map((guest) => (some.some(({ id }) => id === guest.id) ? { ...guest, isInvited } : guest))
 }
 
 /** The guests whose names are still in the text. */

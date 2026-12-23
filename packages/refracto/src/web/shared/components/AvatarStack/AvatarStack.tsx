@@ -8,12 +8,14 @@ export interface AvatarStackProps {
   size?: AvatarSize
   /** How many people to show before the rest becomes a number. */
   most?: number
+  /** For people who aren't part of it yet. */
+  isQuiet?: boolean
 }
 
 const LARGE = 32
 
 /** Several people in one place. The first one lies on top, so nobody covers someone else's sign. */
-export function AvatarStack({ people, size = 24, most = 3 }: AvatarStackProps) {
+export function AvatarStack({ people, size = 24, most = 3, isQuiet = false }: AvatarStackProps) {
   const classes = useAvatarStackStyles()
   const hiddenCount = people.length - most
 
@@ -23,7 +25,7 @@ export function AvatarStack({ people, size = 24, most = 3 }: AvatarStackProps) {
         <AvatarGroupItem
           key={id}
           name={name}
-          color="colorful"
+          color={isQuiet ? "neutral" : "colorful"}
           style={{ zIndex: most - index }}
           initials={mark ? { className: classes.marked } : undefined}
           badge={

@@ -32,6 +32,7 @@ export function BoxField(props: BoxFieldProps) {
   const { onChange, onFocus, onKeyDown } = props
   const classes = useBoxFieldStyles()
   const field = useRef<HTMLTextAreaElement>(null)
+  const unreachedIds = draft.guests.filter(({ isInvited }) => !isInvited).map(({ id }) => id)
   useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(ref, () => field.current, [])
 
   const takeFocus = useEffectEvent(() => {
@@ -49,7 +50,7 @@ export function BoxField(props: BoxFieldProps) {
   return (
     <div className={mergeClasses(classes.root, isOpen && classes.open)}>
       <div aria-hidden className={classes.mirror} style={{ minHeight: (isOpen ? rows : 1) * LINE_HEIGHT }}>
-        <MentionText text={draft.text} mentions={draft.mentions} />
+        <MentionText text={draft.text} mentions={draft.mentions} unreachedIds={unreachedIds} />
         {EMPTY_LINE}
       </div>
       <Textarea

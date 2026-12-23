@@ -114,7 +114,7 @@ describe("reviewing a run", () => {
     await dialog.waitFor({ state: "hidden" })
     expect(invite).not.toHaveBeenCalled()
     await page.getByRole("button", { name: "Submit review" }).click()
-    await dialog.getByText("Isaac gets an invite with your comment.").waitFor()
+    await dialog.getByText("Isaac gets an invite.").waitFor()
     await dialog.getByRole("button", { name: "Approve run" }).click()
 
     await expect.poll(pathOf(page)).toBe("/runs")

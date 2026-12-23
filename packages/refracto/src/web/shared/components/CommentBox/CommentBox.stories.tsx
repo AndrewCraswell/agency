@@ -6,7 +6,7 @@ import { reviewRun, sampleShot } from "../../../testing/samples.ts"
 import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
 import { CommentBox, type CommentBoxProps } from "./CommentBox.tsx"
-import { EMPTY_COMMENT } from "./commentDraft.ts"
+import { EMPTY_COMMENT, type CommentDraft } from "./commentDraft.ts"
 
 /** Whoever uses the box keeps what is in it. */
 function WritingBox({ draft: start, ...props }: Omit<CommentBoxProps, "onChange">) {
@@ -16,6 +16,14 @@ function WritingBox({ draft: start, ...props }: Omit<CommentBoxProps, "onChange"
 }
 
 const picture = sampleShot("button--primary").after!
+const isaac = { id: "isaac", name: "Isaac Fielder", email: "isaac.fielder@contoso.com", isInvited: false }
+const daniel = { id: "daniel2", name: "Daniel Rivera", email: "daniel.rivera2@contoso.com", isInvited: false }
+const mentioning = (...guests: CommentDraft["guests"]): CommentDraft => ({
+  ...EMPTY_COMMENT,
+  text: `Can you check this, ${guests.map(({ name }) => `@${name}`).join(" and ")}`,
+  mentions: guests.map(({ id, name }) => ({ id, name, memberCount: null })),
+  guests
+})
 const words = { ...EMPTY_COMMENT, text: "Is the text bigger on purpose?" }
 
 const meta = {
@@ -93,11 +101,18 @@ export const PeopleUnavailable: Story = {
   }
 }
 
-export const NoAccessYet: Story = {
-  play: async ({ canvas, userEvent }) => {
-    const box = await canvas.findByRole("textbox", { name: "Comment" })
-    await userEvent.type(box, "@Isaac")
-    await userEvent.click(await screen.findByRole("option", { name: /Isaac/ }))
-    await canvas.findByRole("button", { name: "Invite" })
+export const NoAccessYet: Story = { args: { draft: mentioning(isaac) } }
+
+export const SeveralWithoutAccess: Story = { args: { draft: mentioning(isaac, daniel) } }
+
+export const Invited: Story = { args: { draft: mentioning({ ...isaac, isInvited: true }) } }
+
+export const LargeGroup: Story = {
+  args: {
+    draft: {
+      ...EMPTY_COMMENT,
+      text: "New focus ring, @Contoso Web",
+      mentions: [{ id: "contoso-web", name: "Contoso Web", memberCount: 38 }]
+    }
   }
 }

@@ -8,7 +8,7 @@ import type { SendStatus } from "../../hooks/useSend.ts"
 import { followMentions } from "../MentionText/MentionText.utils.ts"
 import { useCommentBoxStyles } from "./CommentBox.styles.ts"
 import { completeMention, insertText, type Candidate, type MentionQuery } from "./CommentBox.utils.ts"
-import { addGuest, inviteGuest, isEmptyComment, type CommentDraft } from "./commentDraft.ts"
+import { addGuest, isEmptyComment, type CommentDraft } from "./commentDraft.ts"
 import { BoxExtras } from "./components/BoxExtras.tsx"
 import { BoxField } from "./components/BoxField.tsx"
 import { BoxTools } from "./components/BoxTools.tsx"
@@ -181,12 +181,6 @@ export function CommentBox(props: CommentBoxProps) {
         {isOpen && (
           <>
             <BoxExtras draft={draft} onChange={onChange} />
-            {!isSending && (
-              <MentionNotice
-                draft={draft}
-                onInvite={(id) => onChange({ ...draft, guests: inviteGuest(draft.guests, id) })}
-              />
-            )}
             <BoxTools
               draft={draft}
               canAddPictures={kind === "write"}
@@ -211,6 +205,7 @@ export function CommentBox(props: CommentBoxProps) {
           </>
         )}
       </div>
+      <MentionNotice draft={draft} isSending={isSending} onChange={onChange} />
       {status === "failed" && (
         <span role="alert" className={classes.problem}>
           <Body1 className={classes.problemText}>
