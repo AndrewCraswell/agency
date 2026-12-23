@@ -11,9 +11,8 @@ export interface Connection {
  * How the browsers in the container reach the Storybook on this computer.
  *
  * A Linux build machine shares its network with the container, so pages load directly. That made captures 4% to 5%
- * faster.
- * Elsewhere, Playwright passes every file on, because most computers run containers in a virtual machine that has a
- * network of its own.
+ * faster. Elsewhere, Playwright passes every file on, because most computers run containers in a virtual machine that has
+ * a network of its own.
  */
 export function planConnection(
   port: number,
