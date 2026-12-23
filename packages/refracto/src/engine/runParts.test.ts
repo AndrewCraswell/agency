@@ -12,8 +12,8 @@ function createPart(index: number, count: number, changes: Partial<RunRecord> = 
 it.each([
   [0, 1],
   [400, 1],
-  [401, 2],
-  [1200, 3],
+  [401, 3],
+  [1200, 8],
   [100_000, 16]
 ])("divides %i captures between %i machines", (captures, machines) => {
   const parts = divideRun(captures)

@@ -20,5 +20,5 @@ it("counts every story in every mode when it divides a run", async () => {
     `export default { modes: ${JSON.stringify({ light: { viewport }, dark: { viewport, colorScheme: "dark" } })} }`
   )
 
-  expect((await project.refracto("parts", "--build-dir", storybook)).output).toBe('["1/2","2/2"]\n')
+  expect((await project.refracto("parts", "--build-dir", storybook)).output).toBe('["1/4","2/4","3/4","4/4"]\n')
 })

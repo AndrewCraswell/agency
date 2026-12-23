@@ -138,7 +138,7 @@ developer's PC and a CI machine usually have separate baselines. To share them, 
 with [`@better-apps/refracto-container`](../refracto-container/README.md).
 
 On GitHub, one `uses:` line runs all of this in your pull requests. [Refracto for CI](action/README.md) shows how to set
-it up. One machine captures up to 400 stories, and larger Storybooks get up to 16 machines.
+it up. One machine captures up to 400 pictures. Larger Storybooks get a machine for every 150, up to 16.
 
 In this repository, `.github/workflows/refracto.yml` calls the same workflow for every package that has a
 `refracto.config.ts` when it, or something it depends on, changes. Run it on `main` once after you add a package, so

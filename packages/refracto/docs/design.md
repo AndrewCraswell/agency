@@ -470,8 +470,8 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 
 1. **Find what changed.** A package takes part when it has a `refracto.config.ts`, and it or something it depends on changed.
 2. **Build once.** One machine builds the Storybook. The image from `@better-apps/refracto-container` arrives in the meantime.
-3. **Capture.** The same machine captures up to 400 stories. When there are more, it shares the Storybook with the others, one
-   for each 400 captures and up to 16.
+3. **Capture.** The same machine captures up to 400 pictures. When there are more, it shares the Storybook with others, one
+   for each 150 pictures and up to 16.
 4. **Join the parts.** `refracto merge` checks that every planned story has exactly one result, because a story that nobody
    captured would otherwise pass. The check fails while something needs a review.
 5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull
@@ -503,8 +503,8 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
 - **Each release copies it** to a small public repository and tags it with the package's version, as Chromatic does with
   `chromaui/action`. `packages/refracto/action/publishAction.ts` does this. A change to the workflow alone also needs a
   change file for `@better-apps/refracto`, or no release picks it up.
-- **One machine does everything for up to 400 captures.** Starting a second one takes longer than it saves. `refracto parts`
-  decides how many machines a run gets, up to 16.
+- **One machine does everything for up to 400 pictures.** Starting others takes up to 47 seconds, however many there are. So
+  a larger run gets a machine for every 150 pictures, up to 16. `refracto parts` decides this.
 - **Nothing is stored outside of the CI service.** Its cache keeps the installed packages, the approved pictures, and the
   accessibility results. The main branch never starts from the last two, so nothing outdated stays in them.
 

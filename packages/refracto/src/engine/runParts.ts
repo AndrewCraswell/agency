@@ -8,16 +8,18 @@ export interface RunPart {
 }
 
 /**
- * What one machine captures before another one helps. A second machine has to start, install the project, and hand over
- * its results, and then a third one joins them. That takes over a minute, and one machine captures several hundred
- * stories in that time.
+ * What one machine captures before others help. They have to start, get the project, and hand over their results. That
+ * takes up to 47 seconds on GitHub, and one machine captures about 150 stories in that time.
  */
-const CAPTURES_PER_MACHINE = 400
+const MOST_FOR_ONE_MACHINE = 400
+/** That time is the same for two machines as for ten, so once it is spent, each one gets a small share. */
+const SHARE_OF_EACH_MACHINE = 150
 const MOST_MACHINES = 16
 
 /** Divides a run into the shares that are worth a machine of their own. There is always at least one. */
 export function divideRun(captures: number): RunPart[] {
-  const count = Math.min(Math.max(Math.ceil(captures / CAPTURES_PER_MACHINE), 1), MOST_MACHINES)
+  const count =
+    captures <= MOST_FOR_ONE_MACHINE ? 1 : Math.min(Math.ceil(captures / SHARE_OF_EACH_MACHINE), MOST_MACHINES)
 
   return Array.from({ length: count }, (_value, position) => ({ index: position + 1, count }))
 }
