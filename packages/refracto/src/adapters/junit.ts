@@ -1,6 +1,6 @@
 import path from "node:path"
 import type { Reporter } from "../contracts/reporter.ts"
-import type { AccessibilityResult, RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
+import type { AccessibilityResult, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
 import { writeFileSafely } from "./files.ts"
 
 interface TestCase {
@@ -45,7 +45,9 @@ function toVisualTest(result: StoryResult): TestCase {
   const test = { ...describeTest(result), seconds: result.durationMs / 1000 }
 
   if (outcome.status === "failed") {
-    return { ...test, outcome: "failed", message: "The story didn't finish.", details: outcome.message }
+    return outcome.isKnown
+      ? { ...test, outcome: "skipped", message: "The story already fails on main.", details: outcome.message }
+      : { ...test, outcome: "failed", message: "The story didn't finish.", details: outcome.message }
   }
 
   if (outcome.status === "removed") {
@@ -64,20 +66,34 @@ function toVisualTest(result: StoryResult): TestCase {
   }
 
   if (visual.status === "new") {
-    return { ...test, outcome: "failed", message: "The story is new. Its image needs approval.", details: "" }
+    return {
+      ...test,
+      outcome: "failed",
+      message: "The story is new. Its image needs approval.",
+      details: describeUnstable(visual)
+    }
   }
 
   const { comparison } = visual
+  const difference =
+    comparison.status === "different" ? `${comparison.differentPixels} of ${comparison.totalPixels} pixels differ.` : ""
 
   return {
     ...test,
     outcome: "failed",
     message: "The image changed.",
-    details:
-      comparison.status === "different"
-        ? `${comparison.differentPixels} of ${comparison.totalPixels} pixels differ.`
-        : ""
+    details: [difference, describeUnstable(visual)].filter(Boolean).join(" ")
   }
+}
+
+function describeUnstable(visual: Exclude<VisualResult, { status: "unchanged" }>): string {
+  if (!visual.unstable) {
+    return ""
+  }
+
+  return visual.status === "changed" && visual.unstableInRun
+    ? "Unstable: two captures of it disagreed in an earlier run."
+    : "Unstable: two captures of it disagreed."
 }
 
 function toAccessibilityTests(result: StoryResult): TestCase[] {
@@ -144,7 +160,9 @@ function formatTest({ className, name, seconds, outcome, message, details }: Tes
   }
 
   if (outcome === "skipped") {
-    return `${start}><skipped/></testcase>`
+    return message
+      ? `${start}><skipped ${attributes({ message })}>${escapeXml(details)}</skipped></testcase>`
+      : `${start}><skipped/></testcase>`
   }
 
   return message ? `${start}><system-out>${escapeXml(message)}</system-out></testcase>` : `${start}/>`

@@ -1,17 +1,6 @@
+import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { StoryIdentity } from "../contracts/runRecord.ts"
 import type { Story } from "./storybookBuild.ts"
-
-/** A named way to render every story. */
-export interface CaptureMode {
-  viewport: { width: number; height: number }
-  colorScheme?: "light" | "dark"
-  /** Storybook globals, such as `{ theme: "dark" }`. */
-  globals?: Readonly<Record<string, string>>
-  /** Set to false to skip accessibility checks in this mode. */
-  accessibility?: boolean
-}
-
-export type CaptureModes = Readonly<Record<string, CaptureMode>>
 
 /** Lists every capture in a stable order, with nothing specific to this machine. */
 export function planCaptures(stories: readonly Story[], modes: CaptureModes): StoryIdentity[] {
@@ -22,7 +11,9 @@ export function planCaptures(stories: readonly Story[], modes: CaptureModes): St
         storyId: story.id,
         title: story.title,
         name: story.name,
-        mode
+        mode,
+        file: story.file,
+        hasTest: story.hasTest
       }))
     )
     .toSorted((a, b) => compareText(a.key, b.key))

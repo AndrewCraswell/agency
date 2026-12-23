@@ -131,6 +131,8 @@ function capture(options: {
     project: "benchmark",
     branch: "main",
     commit: "none",
+    title: null,
+    author: null,
     buildDir,
     modes: { default: { viewport: { width: 1280, height: 800 } } },
     timeoutMs: 30_000,

@@ -7,6 +7,8 @@ export interface RecordStore {
   saveRun(run: RunRecord): Promise<void>
   /** Without an ID, returns the latest run. */
   loadRun(id?: string): Promise<RunRecord | null>
+  /** Returns up to `limit` runs, the newest first. */
+  listRuns(limit: number): Promise<readonly RunRecord[]>
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   /** Finds the project's baselines from other environments with the same operating system and browser, newest first. */
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>

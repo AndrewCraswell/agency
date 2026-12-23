@@ -1,8 +1,11 @@
+import path from "node:path"
 import { describe, expect, it } from "vitest"
-import type { AccessibilityResult, StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
+import { localFiles } from "../adapters/localFiles.ts"
+import type { AccessibilityResult, RunRecord, StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
+import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { applyDecisions, type ReviewDecision } from "./decisions.ts"
+import { applyDecisions, checkBranch, saveDecisions, saveReview, type ReviewDecision } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 
 const key = "button--primary/default"
@@ -28,7 +31,7 @@ function captured(
     violations: markNewViolations([contrast], accepted)
   }
 
-  return { status: "captured", visual, accessibility }
+  return { status: "captured", visual, accessibility, content: null }
 }
 
 const accept = (part: ReviewDecision["part"]): ReviewDecision => ({ key, part, decision: "accepted" })
@@ -79,7 +82,12 @@ describe("accepting results", () => {
   })
 
   it("keeps those violations when the image is accepted in a run without accessibility checks", () => {
-    const outcome: StoryOutcome = { status: "captured", visual: added, accessibility: { status: "off" } }
+    const outcome: StoryOutcome = {
+      status: "captured",
+      visual: added,
+      accessibility: { status: "off" },
+      content: null
+    }
     const result = createResult({ baseline: null, acceptedViolations: { "color-contrast": 2 }, outcome })
     const { changes } = applyDecisions(createRun([result]), [accept("image")])
 
@@ -87,7 +95,9 @@ describe("accepting results", () => {
   })
 
   it("ignores decisions that nobody can make", () => {
-    const failed = createResult({ outcome: { status: "failed", reason: "play", message: "No button." } })
+    const failed = createResult({
+      outcome: { status: "failed", reason: "play", message: "No button.", image: null, content: null }
+    })
     const strict = createResult({ key: "strict/default", outcome: captured(unchanged, {}, true) })
     const { run, changes } = applyDecisions(createRun([failed, strict]), [
       accept("image"),
@@ -96,6 +106,227 @@ describe("accepting results", () => {
 
     expect(changes).toEqual([])
     expect(summarizeRun(run)).toMatchObject({ passed: false, failed: 1, accessibilityFailures: 1 })
+  })
+})
+
+describe("recording failures", () => {
+  const failure = { reason: "play", message: "No button." } as const
+  const failed = { status: "failed", ...failure, image: null, content: null } as const
+  const record: ReviewDecision = { key, part: "failure", decision: "accepted" }
+
+  it("lets the same failure pass, and keeps what was approved before", () => {
+    const result = createResult({
+      outcome: failed,
+      baseline: { image: "old", violations: { label: 1 } },
+      acceptedViolations: { label: 1 }
+    })
+    const { run, changes } = applyDecisions(createRun([result]), [record])
+
+    expect(changes).toEqual([
+      {
+        key,
+        from: { image: "old", violations: { label: 1 } },
+        to: { image: "old", violations: { label: 1 }, failure }
+      }
+    ])
+    expect(summarizeRun(run)).toMatchObject({ passed: true, failed: 0, knownFailures: 1 })
+  })
+
+  it("records a story that never had a picture, with the violations accepted before a browser upgrade", () => {
+    const result = createResult({ outcome: failed, baseline: null, acceptedViolations: { label: 1 } })
+    const { changes } = applyDecisions(createRun([result]), [record])
+
+    expect(changes).toEqual([{ key, from: null, to: { image: null, violations: { label: 1 }, failure } }])
+  })
+
+  it("replaces a failure that changed", () => {
+    const baseline = { image: "old", violations: {}, failure: { reason: "render", message: "No theme." } } as const
+    const { changes } = applyDecisions(createRun([createResult({ outcome: failed, baseline })]), [record])
+
+    expect(changes[0]?.to).toEqual({ image: "old", violations: {}, failure })
+  })
+
+  it.each([
+    ["when the failures are recorded again", captured(unchanged), record, { image: "old", violations: {} }],
+    ["when someone approves its new picture", captured(changed), accept("image"), { image: "new", violations: {} }],
+    ["when the story is gone too", { status: "removed" }, record, { image: "old", violations: {} }]
+  ] satisfies [string, StoryOutcome, ReviewDecision, object][])(
+    "takes a story that no longer fails off the list %s",
+    (_name, outcome, decision, to) => {
+      const baseline = { image: "old", violations: {}, failure }
+      const { changes } = applyDecisions(createRun([createResult({ outcome, baseline })]), [decision])
+
+      expect(changes).toEqual([{ key, from: baseline, to }])
+    }
+  )
+
+  it("deletes a baseline that held only the failure", () => {
+    const baseline = { image: null, violations: {}, failure }
+    const { changes } = applyDecisions(createRun([createResult({ outcome: captured(added), baseline })]), [record])
+
+    expect(changes).toEqual([{ key, from: baseline, to: null }])
+  })
+
+  it("leaves the list alone when someone rejects the new picture", () => {
+    const baseline = { image: "old", violations: {}, failure }
+    const { changes } = applyDecisions(createRun([createResult({ outcome: captured(changed), baseline })]), [
+      { key, part: "image", decision: "rejected" }
+    ])
+
+    expect(changes).toEqual([])
+  })
+
+  it.each(["cards", "unknown"])("saves nothing for a run from the branch %s", async (branch) => {
+    const folder = await createTemporaryFolder()
+    const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+    const run = { ...createRun([createResult({ outcome: failed, baseline: null })]), branch }
+
+    await expect(saveDecisions(records, run, [record], run)).rejects.toThrow(/only .* main branch/i)
+    expect(await records.loadBaselines(run)).toBeNull()
+    expect(await records.loadRun()).toBeNull()
+  })
+})
+
+describe("deciding in the terminal after a review with a rejection", () => {
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry", reasons: {} }
+  const decide = (story: string, decision: ReviewDecision["decision"]): ReviewDecision => ({
+    key: `${story}/default`,
+    part: "image",
+    decision
+  })
+
+  /** A project where a review approved the card and rejected the icon, so both still have their old baselines. */
+  async function reviewCardAndIcon() {
+    const folder = await createTemporaryFolder()
+    const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+    const accessibility: AccessibilityResult = { status: "off" }
+    const run = createRun(
+      ["card", "icon"].map((storyId) =>
+        createResult({
+          key: `${storyId}/default`,
+          storyId,
+          outcome: { status: "captured", visual: changed, accessibility, content: null }
+        })
+      )
+    )
+    await records.updateBaselines(
+      run,
+      run.results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
+    )
+    const reviewed = await saveReview(
+      records,
+      run,
+      [decide("card", "accepted"), decide("icon", "rejected")],
+      review,
+      run
+    )
+    const readImages = async () => {
+      const { entries = {} } = (await records.loadBaselines(run)) ?? {}
+
+      return Object.fromEntries(Object.entries(entries).map(([key, { image }]) => [key, image]))
+    }
+
+    return { records, run: reviewed, readImages }
+  }
+
+  it("saves a story that the review had approved, and leaves the rejected one", async () => {
+    const { records, run, readImages } = await reviewCardAndIcon()
+    expect(await readImages()).toEqual({ "card/default": "old", "icon/default": "old" })
+
+    await saveDecisions(records, run, [decide("card", "accepted")], run)
+
+    expect(await readImages()).toEqual({ "card/default": "new", "icon/default": "old" })
+  })
+
+  it("saves the approvals that waited once nothing is rejected any more", async () => {
+    const { records, run, readImages } = await reviewCardAndIcon()
+
+    await saveDecisions(records, run, [decide("icon", "accepted")], run)
+
+    expect(await readImages()).toEqual({ "card/default": "new", "icon/default": "new" })
+  })
+
+  it("can reject the approved story too, although its baseline never changed", async () => {
+    const { records, run, readImages } = await reviewCardAndIcon()
+
+    await saveDecisions(records, run, [decide("card", "rejected")], run)
+
+    expect(await readImages()).toEqual({ "card/default": "old", "icon/default": "old" })
+  })
+
+  it("refuses an approval when another run has changed the baseline since", async () => {
+    const { records, run, readImages } = await reviewCardAndIcon()
+    await records.updateBaselines(run, [
+      { key: "card/default", from: { image: "old", violations: {} }, to: { image: "newer", violations: {} } }
+    ])
+
+    await expect(saveDecisions(records, run, [decide("card", "accepted")], run)).rejects.toThrow(/has changed since/)
+    expect(await readImages()).toMatchObject({ "card/default": "newer" })
+  })
+})
+
+describe("reviewing a run where a story already fails on main", () => {
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "", reasons: {} }
+  const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+
+  it.each([
+    [true, { image: "new", violations: {} }],
+    [false, undefined]
+  ])("saves approvals when the failure is known: %s", async (isKnown, saved) => {
+    const folder = await createTemporaryFolder()
+    const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+    const accessibility: AccessibilityResult = { status: "off" }
+    const run = createRun([
+      createResult({ baseline: null, outcome: { status: "captured", visual: added, accessibility, content: null } }),
+      createResult({ key: "broken/default", storyId: "broken", outcome: { ...failed, isKnown } })
+    ])
+
+    const reviewed = await saveReview(records, run, [accept("image")], review, run)
+
+    expect((await records.loadBaselines(run))?.entries[key]).toEqual(saved)
+    expect(summarizeRun(reviewed).passed).toBe(isKnown)
+  })
+})
+
+describe("matching a run with what is checked out", () => {
+  const runFrom = (branch: string, commit: string): RunRecord => ({ ...createRun([]), branch, commit })
+
+  it.each([
+    ["the run's branch, whatever its commit", runFrom("cards", "abc"), { branch: "cards", commit: "def" }],
+    ["the same commit, for a run without a branch", runFrom("unknown", "abc"), { branch: "unknown", commit: "abc" }],
+    ["a new branch at that commit", runFrom("unknown", "abc"), { branch: "cards", commit: "abc" }],
+    ["a folder without git", runFrom("unknown", "unknown"), { branch: "unknown", commit: "unknown" }]
+  ])("allows %s", (_name, run, checkout) => {
+    expect(() => checkBranch(run, checkout)).not.toThrow()
+  })
+
+  it.each([
+    [
+      "another branch",
+      runFrom("cards", "abc"),
+      { branch: "main", commit: "abc" },
+      "This run is from the branch cards, but main is checked out. Switch to cards, then try again."
+    ],
+    [
+      "no branch",
+      runFrom("cards", "abc"),
+      { branch: "unknown", commit: "abc" },
+      "This run is from the branch cards, but no branch is checked out. Switch to cards, then try again."
+    ],
+    [
+      "another commit, for a run without a branch",
+      runFrom("unknown", "0123456789abcdef"),
+      { branch: "main", commit: "def" },
+      "This run has no branch. Switch to its commit, 01234567, or run Refracto again on the branch you want to change."
+    ],
+    [
+      "a branch, for a run from a folder without git",
+      runFrom("unknown", "unknown"),
+      { branch: "main", commit: "abc" },
+      "This run has no branch. Run Refracto again on the branch you want to change."
+    ]
+  ])("refuses %s, and says what to do", (_name, run, checkout, message) => {
+    expect(() => checkBranch(run, checkout)).toThrow(message)
   })
 })
 
@@ -109,7 +340,12 @@ describe("the merge gate", () => {
     ["a changed image", captured(changed, { "color-contrast": 2 }), false],
     ["a new story", captured(added, { "color-contrast": 2 }), false],
     ["a removed story", { status: "removed" }, false],
-    ["a story that failed", { status: "failed", reason: "render", message: "" }, false]
+    ["a story that failed", { status: "failed", reason: "render", message: "", image: null, content: null }, false],
+    [
+      "a story that already fails on main",
+      { status: "failed", reason: "render", message: "", image: null, content: null, isKnown: true },
+      true
+    ]
   ] satisfies [string, StoryOutcome, boolean][])("handles %s", (_name, outcome, passed) => {
     expect(summarizeRun(createRun([createResult({ outcome })])).passed).toBe(passed)
   })

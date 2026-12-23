@@ -54,3 +54,38 @@ it("compares more images at once than it has threads, and survives a damaged one
       )
   ).toEqual([1, 2, 3, 4, 5])
 })
+
+it("boxes changes that are far apart separately, and close ones together", () => {
+  const white = createImage(400, 100)
+  const changed = PNG.sync.read(Buffer.from(white))
+
+  for (const [x, y] of [
+    [10, 10],
+    [20, 14],
+    [300, 90]
+  ] as const) {
+    changed.data[(y * 400 + x) * 4] = 0
+  }
+
+  expect(compareImages(white, PNG.sync.write(changed))).toMatchObject({
+    areas: [
+      [10, 10, 11, 5],
+      [300, 90, 1, 1]
+    ]
+  })
+})
+
+it("never draws so many boxes that they are hard to look at", () => {
+  const white = createImage(1000, 1000)
+  const changed = PNG.sync.read(Buffer.from(white))
+
+  for (let y = 5; y < 1000; y += 100) {
+    for (let x = 5; x < 1000; x += 100) {
+      changed.data[(y * 1000 + x) * 4] = 0
+    }
+  }
+
+  const result = compareImages(white, PNG.sync.write(changed))
+
+  expect(result.status === "different" && result.areas.length).toBeLessThanOrEqual(20)
+})

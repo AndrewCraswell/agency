@@ -1,5 +1,5 @@
-import type { AxeResults, ContextProp, RunOptions, Spec } from "axe-core"
-import type { FailureReason } from "../contracts/runRecord.ts"
+import type { AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
+import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
 
 /*
  * Playwright sends these functions to the browser as text. They can't use anything from outside their own body, except
@@ -14,6 +14,11 @@ export interface PageFingerprint {
   hash: string
   /** The page has content that a script can't read, such as an iframe, so an earlier result can't be reused. */
   isPartial: boolean
+}
+
+/** A violation as the page sends it, before its selectors are joined into text. */
+export type PageViolation = Omit<Violation, "elements"> & {
+  elements: (Omit<ViolationElement, "target"> & { target: NodeResult["target"] })[]
 }
 
 interface AccessibilityScope {
@@ -270,7 +275,8 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
 }
 
 /** Runs axe with the story's own settings, the same way Storybook's accessibility addon does. */
-export async function runAxe(): Promise<Pick<AxeResults, "violations">> {
+export async function runAxe(): Promise<PageViolation[]> {
+  const htmlLimit = 500
   const parameters = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? {}
   const { config, context, options } = parameters
   const isScope = (value: typeof context): value is AccessibilityScope =>
@@ -295,9 +301,47 @@ export async function runAxe(): Promise<Pick<AxeResults, "violations">> {
     {
       ...(needsStylesheets ? {} : { preload: { assets: ["media"] } }),
       ...options,
+      elementRef: true,
       resultTypes: ["violations"]
     }
   )
 
-  return { violations }
+  function measureBox(element: Element | undefined): Box | null {
+    const box = element?.getBoundingClientRect()
+
+    return box && box.width > 0 && box.height > 0
+      ? [Math.round(box.left + scrollX), Math.round(box.top + scrollY), Math.round(box.width), Math.round(box.height)]
+      : null
+  }
+
+  function readContrast(checks: NodeResult["any"]): ViolationElement["contrast"] {
+    const data = checks.find(({ id }) => id.startsWith("color-contrast"))?.data as
+      | { contrastRatio?: number; expectedContrastRatio?: string; fgColor?: string; bgColor?: string }
+      | null
+      | undefined
+
+    return data?.contrastRatio && data.expectedContrastRatio && data.fgColor && data.bgColor
+      ? {
+          ratio: data.contrastRatio,
+          required: data.expectedContrastRatio,
+          foreground: data.fgColor,
+          background: data.bgColor
+        }
+      : null
+  }
+
+  return violations.map(({ id, impact, help, helpUrl, tags, nodes }) => ({
+    rule: id,
+    impact: impact ?? "unknown",
+    help,
+    helpUrl,
+    tags,
+    elements: nodes.map(({ target, html, element, any, all, none }) => ({
+      target,
+      html: html.slice(0, htmlLimit),
+      message: [...any, ...all, ...none][0]?.message ?? "",
+      box: measureBox(element),
+      contrast: readContrast(any)
+    }))
+  }))
 }

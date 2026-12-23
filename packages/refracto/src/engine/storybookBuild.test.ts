@@ -21,12 +21,23 @@ it("lists stories, without docs pages and stories tagged !test", async () => {
       entries: {
         "button--primary": { ...entry, id: "button--primary" },
         "button--draft": { ...entry, id: "button--draft", tags: ["dev"] },
-        "button--docs": { ...entry, id: "button--docs", type: "docs" }
+        "button--docs": { ...entry, id: "button--docs", type: "docs" },
+        "card--plain": {
+          ...entry,
+          id: "card--plain",
+          title: "Card",
+          name: "Plain",
+          importPath: "./src/Card.stories.tsx",
+          tags: ["test", "play-fn"]
+        }
       }
     }
   })
 
-  expect(await readStories(directory)).toEqual([{ id: "button--primary", title: "Button", name: "Primary" }])
+  expect(await readStories(directory)).toEqual([
+    { id: "button--primary", title: "Button", name: "Primary", file: null, hasTest: false },
+    { id: "card--plain", title: "Card", name: "Plain", file: "src/Card.stories.tsx", hasTest: true }
+  ])
 })
 
 it("explains that a folder isn't a finished Storybook", async () => {

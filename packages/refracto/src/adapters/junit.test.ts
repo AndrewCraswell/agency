@@ -19,6 +19,7 @@ it("reports a visual change and a new violation as separate failures", async () 
     createResult({
       outcome: {
         status: "captured",
+        content: null,
         visual: {
           status: "changed",
           image: "new",
@@ -28,6 +29,7 @@ it("reports a visual change and a new violation as separate failures", async () 
             differentPixels: 12,
             totalPixels: 100,
             sizeChanged: false,
+            areas: [],
             diffImage: "d"
           },
           unstable: false
@@ -48,11 +50,34 @@ it("reports a visual change and a new violation as separate failures", async () 
   expect(xml).toContain("color-contrast (serious)")
 })
 
+it("says which new and changed stories are unstable", async () => {
+  const outcome = { status: "captured", content: null, accessibility: { status: "off" } } as const
+  const change = { status: "changed", image: "new", baseline: "old", comparison: { status: "unavailable" } } as const
+  const xml = await report(
+    createResult({
+      name: "Added",
+      outcome: { ...outcome, visual: { status: "new", image: "new", previous: null, unstable: true } }
+    }),
+    createResult({ name: "Now", outcome: { ...outcome, visual: { ...change, unstable: true } } }),
+    createResult({
+      name: "Before",
+      outcome: { ...outcome, visual: { ...change, unstable: true, unstableInRun: "run-0" } }
+    }),
+    createResult({ name: "Stable", outcome: { ...outcome, visual: { ...change, unstable: false } } })
+  )
+
+  expect(xml).toMatch(/name="Added .*>Unstable: two captures of it disagreed\.<\/failure>/)
+  expect(xml).toMatch(/name="Now .*>Unstable: two captures of it disagreed\.<\/failure>/)
+  expect(xml).toMatch(/name="Before .*>Unstable: two captures of it disagreed in an earlier run\.<\/failure>/)
+  expect(xml).toMatch(/name="Stable .*><\/failure>/)
+})
+
 it("passes a story whose violations were all accepted, and still lists them", async () => {
   const xml = await report(
     createResult({
       outcome: {
         status: "captured",
+        content: null,
         visual: { status: "unchanged", image: "old", unstable: false },
         accessibility: {
           status: "checked",
@@ -68,9 +93,23 @@ it("passes a story whose violations were all accepted, and still lists them", as
   expect(xml).toMatch(/<system-out>Accepted violations:.*color-contrast/)
 })
 
+it("skips a story that already fails on main, and still says why it fails", async () => {
+  const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+  const xml = await report(
+    createResult({ name: "Old", outcome: { ...failed, isKnown: true } }),
+    createResult({ name: "Fresh", outcome: { ...failed, isKnown: false } })
+  )
+
+  expect(xml).toContain('<testsuite name="Visual" tests="2" failures="1" skipped="1"')
+  expect(xml).toMatch(/name="Old .*<skipped message="The story already fails on main\.">No button\.<\/skipped>/)
+  expect(xml).toMatch(/name="Fresh .*<failure message="The story didn't finish\.">No button\.<\/failure>/)
+})
+
 it("escapes markup and drops characters that XML forbids", async () => {
   const xml = await report(
-    createResult({ outcome: { status: "failed", reason: "play", message: '\u001B[31m<button> & "Save"' } })
+    createResult({
+      outcome: { status: "failed", reason: "play", message: '\u001B[31m<button> & "Save"', image: null, content: null }
+    })
   )
 
   expect(xml).toContain("[31m&lt;button&gt; &amp; &quot;Save&quot;</failure>")

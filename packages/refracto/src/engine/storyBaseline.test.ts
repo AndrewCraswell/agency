@@ -42,10 +42,19 @@ it("ignores other environments once the image is approved here", () => {
   expect(found).toMatchObject({ baseline: { image: "current" }, previous: null, acceptedViolations: {} })
 })
 
+it("keeps a failure that was recorded before a browser upgrade, until the story has a baseline here", () => {
+  const failure = { reason: "play", message: "Invariant failed" } as const
+  const earlier = [manifest("151", { image: null, violations: {}, failure })]
+
+  expect(findStoryBaseline(key, manifest("152"), earlier).knownFailure).toEqual(failure)
+  expect(findStoryBaseline(key, manifest("152", { image: "current", violations: {} }), earlier).knownFailure).toBeNull()
+})
+
 it("finds nothing for a story that no environment has", () => {
   expect(findStoryBaseline(key, null, [manifest("151")])).toEqual({
     baseline: null,
     previous: null,
-    acceptedViolations: {}
+    acceptedViolations: {},
+    knownFailure: null
   })
 })

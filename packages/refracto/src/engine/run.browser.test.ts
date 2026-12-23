@@ -1,7 +1,16 @@
-import { readdir } from "node:fs/promises"
+import { readdir, rm } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
+
+/**
+ * A story that looks different from one capture to the next, in the given order. The window's name is the only thing that
+ * Refracto doesn't clear between two captures by the same worker.
+ */
+const showInTurn = (...looks: string[]) => `
+  const turn = Number(window.name)
+  window.name = String(turn + 1)
+  root.innerHTML = "<h1>" + ${JSON.stringify(looks)}[turn] + "</h1>"`
 
 describe("comparing with baselines", () => {
   it("passes an unchanged second run, then reports what changed, appeared, and went away", async () => {
@@ -66,7 +75,48 @@ describe("comparing with baselines", () => {
     expect(outcomeOf(run, "noise/default")).toMatchObject({ visual: { status: "changed", unstable: true } })
   })
 
-  it("saves no image for an unchanged story", async () => {
+  it("marks a new story as unstable when two captures of it disagree", async () => {
+    const project = await createProject()
+    const flickers = await project.run({ input: showInTurn("No focus ring", "Focus ring") })
+    const repeats = await project.run({ input: showInTurn("Focus ring", "Focus ring") })
+
+    expect(outcomeOf(flickers, "input/default")).toMatchObject({ visual: { status: "new", unstable: true } })
+    expect(summarizeRun(flickers)).toMatchObject({ passed: false, new: 1, unstable: 1 })
+    expect(outcomeOf(repeats, "input/default")).toMatchObject({ visual: { status: "new", unstable: false } })
+  })
+
+  it("captures a new story once when it looks the same as in the previous environment", async () => {
+    const project = await createProject()
+    const run = await project.run({ input: showInTurn("Same", "Same") })
+    await project.acceptEverything({ ...run, environment: { ...run.environment, id: "older" } })
+    const upgraded = await project.run({ input: showInTurn("Same", "Never captured") })
+
+    expect(outcomeOf(upgraded, "input/default")).toMatchObject({
+      visual: { status: "new", unstable: false, previous: { comparison: { status: "same" } } }
+    })
+  })
+
+  it("remembers an unstable story until someone approves a new image", async () => {
+    const project = await createProject()
+    await project.acceptEverything(await project.run({ input: showInTurn("No focus ring", "No focus ring") }))
+    const matched = await project.run({ input: showInTurn("Focus ring", "No focus ring") })
+
+    expect(outcomeOf(matched, "input/default")).toMatchObject({ visual: { status: "unchanged", unstable: true } })
+
+    const agreed = await project.run({ input: showInTurn("Focus ring", "Focus ring") })
+
+    expect(summarizeRun(agreed)).toMatchObject({ passed: false, changed: 1, unstable: 1 })
+    expect(outcomeOf(agreed, "input/default")).toMatchObject({
+      visual: { status: "changed", unstable: true, unstableInRun: matched.id }
+    })
+
+    await project.acceptEverything(agreed)
+    const edited = await project.run({ input: showInTurn("Edited", "Edited") })
+
+    expect(outcomeOf(edited, "input/default")).toMatchObject({ visual: { status: "changed", unstable: false } })
+  })
+
+  it("saves no other image for an unchanged story", async () => {
     const project = await createProject()
     const stories = { same: `root.innerHTML = "<h1>Same</h1>"` }
     await project.acceptEverything(await project.run(stories))
@@ -74,6 +124,28 @@ describe("comparing with baselines", () => {
     await project.run(stories)
 
     expect(await readdir(project.imagesDir, { recursive: true })).toEqual(before)
+  })
+
+  it("brings back an approved image that is missing, from whichever capture matches it", async () => {
+    const project = await createProject()
+    const approved = {
+      same: `root.innerHTML = "<h1>Same</h1>"`,
+      input: showInTurn("No focus ring", "No focus ring")
+    }
+    await project.acceptEverything(await project.run(approved))
+    const listImages = async () => (await readdir(project.imagesDir, { recursive: true })).toSorted()
+    const before = await listImages()
+    // A fresh clone has the baselines, but none of the images.
+    await rm(project.imagesDir, { recursive: true })
+
+    const run = await project.run({ ...approved, input: showInTurn("Focus ring", "No focus ring") })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 1 })
+    expect(await listImages()).toEqual(before)
+
+    const edited = await project.run({ same: `root.innerHTML = "<h1>Edited</h1>"` })
+
+    expect(outcomeOf(edited, "same/default")).toMatchObject({ visual: { comparison: { status: "different" } } })
   })
 })
 
@@ -113,9 +185,12 @@ describe("stories that fail", () => {
     expect(outcomeOf(run, "render/default")).toEqual({
       status: "failed",
       reason: "render",
-      message: "Cannot read price"
+      message: "Cannot read price",
+      image: expect.any(String),
+      content: null,
+      isKnown: false
     })
-    expect(outcomeOf(run, "play/default")).toEqual({ status: "failed", reason: "play", message: "Unable to find Save" })
+    expect(outcomeOf(run, "play/default")).toMatchObject({ reason: "play", message: "Unable to find Save" })
     expect(outcomeOf(run, "reporter/default")).toMatchObject({
       reason: "play",
       message: expect.stringContaining("contrast-tool")
@@ -124,7 +199,10 @@ describe("stories that fail", () => {
     expect(outcomeOf(run, "stuck/default")).toEqual({
       status: "failed",
       reason: "browser",
-      message: "The story's page stopped responding."
+      message: "The story's page stopped responding.",
+      image: null,
+      content: null,
+      isKnown: false
     })
     expect(outcomeOf(run, "leaves/default")).toMatchObject({ status: "failed", reason: "browser" })
     expect(summarizeRun(run)).toMatchObject({ passed: false, new: 1, failed: 7 })

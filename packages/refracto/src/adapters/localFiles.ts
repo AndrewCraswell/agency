@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises"
+import { readdir, readFile, stat } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import type { BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
@@ -16,18 +16,52 @@ const manifestSchema = z.object({
   createdAt: z.string(),
   entries: z.record(
     z.string(),
-    z.object({ image: z.string().nullable(), violations: z.record(z.string(), z.number()) })
+    z.object({
+      image: z.string().nullable(),
+      violations: z.record(z.string(), z.number()),
+      failure: z
+        .object({ reason: z.enum(["missing", "render", "play", "timeout", "browser"]), message: z.string() })
+        .optional()
+    })
   )
 })
 
 /**
  * Keeps one project's baselines and runs in folders on this machine. It ignores the branch and commit, because the
- * baselines are committed to git.
+ * baselines are committed to git. Whoever saves an approval checks first that the run's branch is the one checked out.
  */
 export function localFiles(directories: { baselines?: string; runs?: string } = {}): RecordStore {
   const { baselines = ".refracto/baselines", runs = ".refracto/runs" } = directories
   const manifestFile = (environmentId: string) => path.join(baselines, `${environmentId}.json`)
   const runFile = (id: string) => path.join(runs, id, "run.json")
+  /** Runs that were read before, because a list of large runs takes seconds to read from disk. */
+  const known = new Map<string, { changedAt: number; run: RunRecord }>()
+
+  async function readRun(id: string): Promise<RunRecord | null> {
+    const file = runFile(id)
+    const changedAt = await stat(file).then(
+      ({ mtimeMs }) => mtimeMs,
+      () => null
+    )
+    const earlier = known.get(id)
+
+    if (earlier && earlier.changedAt === changedAt) {
+      return earlier.run
+    }
+
+    const content = changedAt === null ? null : await readOptional(file)
+
+    if (changedAt === null || content === null) {
+      return null
+    }
+
+    const run = JSON.parse(content) as RunRecord
+    known.set(id, { changedAt, run })
+
+    return run
+  }
+
+  const listRunIds = async () => (await listFolder(runs)).toSorted().toReversed()
 
   async function readManifest(file: string): Promise<BaselineManifest | null> {
     const content = await readOptional(file)
@@ -60,10 +94,14 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       await writeFileSafely(runFile(run.id), `${JSON.stringify(run, null, 2)}\n`)
     },
     async loadRun(id) {
-      const latest = id ?? (await listFolder(runs)).toSorted().at(-1)
-      const content = latest ? await readOptional(runFile(latest)) : null
+      const latest = id ?? (await listRunIds())[0]
 
-      return content === null ? null : (JSON.parse(content) as RunRecord)
+      return latest ? readRun(latest) : null
+    },
+    async listRuns(limit) {
+      const found = await Promise.all((await listRunIds()).slice(0, limit).map(readRun))
+
+      return found.filter((run) => run !== null)
     },
     loadBaselines: ({ environment }) => readManifest(manifestFile(environment.id)),
     async findPreviousBaselines({ environment }) {
@@ -121,10 +159,14 @@ function formatManifest({ entries, ...details }: BaselineManifest): string {
   return `${header},\n  "entries": {\n${lines.join(",\n")}\n  }\n}\n`
 }
 
-function formatEntry({ image, violations }: BaselineEntry): string {
+function formatEntry({ image, violations, failure }: BaselineEntry): string {
   const rules = Object.keys(violations).toSorted()
 
-  return JSON.stringify({ image, violations: Object.fromEntries(rules.map((rule) => [rule, violations[rule]])) })
+  return JSON.stringify({
+    image,
+    violations: Object.fromEntries(rules.map((rule) => [rule, violations[rule]])),
+    failure: failure && { reason: failure.reason, message: failure.message }
+  })
 }
 
 function isSameEntry(a: BaselineEntry | null, b: BaselineEntry | null): boolean {

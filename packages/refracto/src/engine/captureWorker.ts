@@ -1,4 +1,5 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
+import type { CaptureMode, CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureSession } from "../contracts/captureRunner.ts"
 import type {
   AccessibilityResult,
@@ -10,13 +11,13 @@ import type {
 } from "../contracts/runRecord.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type ViolationCache } from "./accessibility.ts"
 import { hashBytes, readBlob, writeBlob } from "./blobs.ts"
-import type { CaptureMode, CaptureModes } from "./capturePlan.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
+import { isSameFailure } from "./knownFailures.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
-import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
 
-export interface CaptureWorkerOptions {
+export interface CaptureWorkerOptions extends HostWatcher {
   session: CaptureSession
   siteUrl: string
   modes: CaptureModes
@@ -26,7 +27,6 @@ export interface CaptureWorkerOptions {
   blobs: BlobStore
   comparisons: ComparisonPool
   findBaseline(key: string): StoryBaseline
-  onExternalHost(host: string): void
   onResult?(result: StoryResult): void
 }
 
@@ -36,7 +36,13 @@ export async function startCaptureWorker(
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
   const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
   const openPage = async () =>
-    openStoryPage({ browser: await session.connect(), siteUrl, timeoutMs, onExternalHost: options.onExternalHost })
+    openStoryPage({
+      browser: await session.connect(),
+      siteUrl,
+      timeoutMs,
+      onExternalHost: options.onExternalHost,
+      onUnreachableHost: options.onUnreachableHost
+    })
   let storyPage: StoryPage = await openPage()
 
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
@@ -53,7 +59,14 @@ export async function startCaptureWorker(
       }
     }
 
-    return { status: "failed", reason: "browser", message: problem }
+    return { status: "failed", reason: "browser", message: problem, image: null, content: null }
+  }
+
+  /** Captures a story again and returns its image, or null if the story failed this time. */
+  async function captureAgain(identity: StoryIdentity, mode: CaptureMode) {
+    const second = await capture(identity, mode)
+
+    return second.status === "captured" ? { hash: hashBytes(second.image), image: second.image } : null
   }
 
   async function check(
@@ -84,57 +97,69 @@ export async function startCaptureWorker(
 
   async function captureOutcome(
     identity: StoryIdentity,
-    { baseline, previous, acceptedViolations }: StoryBaseline
+    { baseline, previous, acceptedViolations, knownFailure }: StoryBaseline
   ): Promise<StoryOutcome> {
     const mode = modes[identity.mode]!
     const first = await capture(identity, mode)
 
     if (first.status === "failed") {
-      return first
+      return {
+        ...first,
+        image: first.image && (await writeBlob(blobs, first.image)),
+        isKnown: knownFailure !== null && isSameFailure(knownFailure, first)
+      }
     }
 
     const imageHash = hashBytes(first.image)
     const accessibility = await check(first, { mode, imageHash, accepted: acceptedViolations })
+    const describe = (visual: VisualResult): StoryOutcome => ({
+      status: "captured",
+      visual,
+      accessibility,
+      content: first.content
+    })
 
     if (baseline?.image === imageHash) {
-      return { status: "captured", accessibility, visual: { status: "unchanged", image: imageHash, unstable: false } }
+      // In a fresh clone, this brings the approved image back.
+      await blobs.write(imageHash, first.image)
+
+      return describe({ status: "unchanged", image: imageHash, unstable: false })
     }
 
     if (!baseline?.image) {
       await blobs.write(imageHash, first.image)
-      const visual: VisualResult = {
+      // An image that was approved in another environment has already shown up twice.
+      const unstable = previous?.image !== imageHash && (await captureAgain(identity, mode))?.hash !== imageHash
+
+      return describe({
         status: "new",
         image: imageHash,
         previous: previous && {
           ...previous,
           comparison: await compareWithStored(options, previous.image, imageHash, first.image)
-        }
-      }
-
-      return { status: "captured", accessibility, visual }
+        },
+        unstable
+      })
     }
 
-    const second = await capture(identity, mode)
-    const secondHash = second.status === "captured" ? hashBytes(second.image) : null
+    const second = await captureAgain(identity, mode)
 
-    if (secondHash === baseline.image) {
-      return { status: "captured", accessibility, visual: { status: "unchanged", image: secondHash, unstable: true } }
+    if (second?.hash === baseline.image) {
+      await blobs.write(second.hash, second.image)
+
+      return describe({ status: "unchanged", image: second.hash, unstable: true })
     }
 
     const comparison = await compareWithStored(options, baseline.image, imageHash, first.image)
-    const unstable = secondHash !== imageHash
+    const unstable = second?.hash !== imageHash
 
     if (comparison.status === "same") {
-      return { status: "captured", accessibility, visual: { status: "unchanged", image: baseline.image, unstable } }
+      return describe({ status: "unchanged", image: baseline.image, unstable })
     }
 
     await blobs.write(imageHash, first.image)
 
-    return {
-      status: "captured",
-      accessibility,
-      visual: { status: "changed", image: imageHash, baseline: baseline.image, comparison, unstable }
-    }
+    return describe({ status: "changed", image: imageHash, baseline: baseline.image, comparison, unstable })
   }
 
   return {

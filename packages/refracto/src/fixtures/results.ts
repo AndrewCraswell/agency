@@ -6,9 +6,10 @@ export const contrast: Violation = {
   impact: "serious",
   help: "Text must have enough contrast",
   helpUrl: "https://example.com/color-contrast",
+  tags: ["wcag2aa", "wcag143"],
   elements: [
-    { target: "h1", html: "<h1>" },
-    { target: "p", html: "<p>" }
+    { target: "h1", html: "<h1>", message: "Contrast is 2 and needs 4.5.", box: [0, 0, 100, 40], contrast: null },
+    { target: "p", html: "<p>", message: "Contrast is 3 and needs 4.5.", box: [0, 40, 100, 20], contrast: null }
   ]
 }
 
@@ -20,13 +21,16 @@ export function createResult(overrides: Partial<StoryResult> = {}): StoryResult 
     title: "Button",
     name: "Primary",
     mode: "default",
+    file: "src/Button.stories.tsx",
+    hasTest: false,
     durationMs: 250,
     baseline: { image: "old", violations: {} },
     acceptedViolations: {},
     outcome: {
       status: "captured",
       visual: { status: "unchanged", image: "old", unstable: false },
-      accessibility: { status: "checked", reused: false, strict: false, violations: [] }
+      accessibility: { status: "checked", reused: false, strict: false, violations: [] },
+      content: [0, 0, 1280, 800]
     },
     decisions: { image: null, violations: null },
     ...overrides
@@ -40,12 +44,17 @@ export function createRun(results: readonly StoryResult[]): RunRecord {
     project: "shop",
     branch: "main",
     commit: "abc",
+    title: "Bigger buttons",
+    author: { name: "Ada Kowalski", email: "ada@example.com" },
     startedAt: "2026-01-01T00:00:00.000Z",
     captureMs: 1000,
     workers: 1,
     environment: { id: "windows-a", os: "windows", browser: "chromium", browserVersion: "152" },
+    modes: { default: { viewport: { width: 1280, height: 800 } } },
     externalHosts: [],
-    results
+    unreachableHosts: [],
+    results,
+    review: null
   }
 }
 
@@ -58,6 +67,7 @@ export const passedSummary: RunSummary = {
   new: 0,
   removed: 0,
   failed: 0,
+  knownFailures: 0,
   unstable: 0,
   accessibilityFailures: 0
 }

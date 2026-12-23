@@ -66,3 +66,16 @@ describe("repeatable pages", () => {
     expect(summarizeRun(await project.run(stories))).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
   })
 })
+
+it("remembers which other hosts didn't answer", async () => {
+  const project = await createProject()
+  // Chromium never connects to port 9, so this fails right away on any network.
+  const { externalHosts, unreachableHosts } = await project.run({
+    image: `root.innerHTML = "<h1>Logo</h1><img alt='' src='http://localhost:9/logo.png'>"`
+  })
+
+  expect({ externalHosts, unreachableHosts }).toEqual({
+    externalHosts: ["localhost:9"],
+    unreachableHosts: ["localhost:9"]
+  })
+})

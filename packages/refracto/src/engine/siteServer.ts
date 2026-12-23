@@ -1,29 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import path from "node:path"
-
-const CONTENT_TYPES: Record<string, string> = {
-  ".avif": "image/avif",
-  ".css": "text/css; charset=utf-8",
-  ".gif": "image/gif",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".mp4": "video/mp4",
-  ".otf": "font/otf",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".ttf": "font/ttf",
-  ".wasm": "application/wasm",
-  ".webm": "video/webm",
-  ".webp": "image/webp",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2"
-}
+import { contentTypeOf } from "./contentTypes.ts"
 
 export interface SiteServer {
   url: string
@@ -71,11 +49,10 @@ export async function serveSite(
       return
     }
 
-    const extension = path.extname(pathname) || ".html"
     response.writeHead(200, {
       "cache-control": "public, max-age=31536000, immutable",
       "content-length": body.byteLength,
-      "content-type": CONTENT_TYPES[extension] ?? "application/octet-stream"
+      "content-type": contentTypeOf(pathname)
     })
     response.end(request.method === "HEAD" ? undefined : body)
   })

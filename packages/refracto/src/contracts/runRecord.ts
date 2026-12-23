@@ -1,4 +1,8 @@
 import type { BaselineEntry, CaptureEnvironment } from "./baselines.ts"
+import type { CaptureModes } from "./captureMode.ts"
+
+/** A rectangle on a screenshot in CSS pixels: left, top, width, and height. */
+export type Box = readonly [left: number, top: number, width: number, height: number]
 
 export interface StoryIdentity {
   /** The story ID and mode, for example `button--primary/dark-mobile`. */
@@ -7,6 +11,10 @@ export interface StoryIdentity {
   title: string
   name: string
   mode: string
+  /** The file that defines the story, relative to the project's folder, or null when it's unknown. */
+  file: string | null
+  /** Whether the story has a play function. */
+  hasTest: boolean
 }
 
 export type ImageComparison =
@@ -16,6 +24,8 @@ export type ImageComparison =
       differentPixels: number
       totalPixels: number
       sizeChanged: boolean
+      /** The parts of the image that differ. Together they cover every different pixel. */
+      areas: readonly Box[]
       /** Hash of an image that marks the differences. */
       diffImage: string
     }
@@ -25,8 +35,16 @@ export type ImageComparison =
 export type VisualResult =
   /** `unstable` means a second capture was needed to match the baseline. */
   | { status: "unchanged"; image: string; unstable: boolean }
-  /** `unstable` means two captures in a row disagreed with each other. */
-  | { status: "changed"; image: string; baseline: string; comparison: ImageComparison; unstable: boolean }
+  /** `unstable` means two captures in a row disagreed with each other, in this run or in an earlier one. */
+  | {
+      status: "changed"
+      image: string
+      baseline: string
+      comparison: ImageComparison
+      unstable: boolean
+      /** The ID of the earlier run that found the story unstable, when the captures in this run agreed. */
+      unstableInRun?: string
+    }
   /**
    * `previous` compares with the story's newest approved image from another environment. It guides review and never
    * decides the result.
@@ -35,14 +53,29 @@ export type VisualResult =
       status: "new"
       image: string
       previous: { environment: CaptureEnvironment; image: string; comparison: ImageComparison } | null
+      /** Two captures in a row disagreed with each other. Runs saved before new stories were captured twice don't say. */
+      unstable?: boolean
     }
+
+export interface ViolationElement {
+  target: string
+  html: string
+  /** What axe found on this element. */
+  message: string
+  /** Where it is on the screenshot, or null when it isn't visible. */
+  box: Box | null
+  /** What axe measured, for the color contrast rules. */
+  contrast: { ratio: number; required: string; foreground: string; background: string } | null
+}
 
 export interface Violation {
   rule: string
   impact: string
   help: string
   helpUrl: string
-  elements: readonly { target: string; html: string }[]
+  /** Axe's own labels, such as `wcag143` for WCAG criterion 1.4.3. */
+  tags: readonly string[]
+  elements: readonly ViolationElement[]
 }
 
 export type AccessibilityResult =
@@ -60,8 +93,23 @@ export type AccessibilityResult =
 export type FailureReason = "missing" | "render" | "play" | "timeout" | "browser"
 
 export type StoryOutcome =
-  | { status: "captured"; visual: VisualResult; accessibility: AccessibilityResult }
-  | { status: "failed"; reason: FailureReason; message: string }
+  | {
+      status: "captured"
+      visual: VisualResult
+      accessibility: AccessibilityResult
+      /** The part of the image that the story draws on, or null when it draws nothing. The rest of the page is empty. */
+      content: Box | null
+    }
+  | {
+      status: "failed"
+      reason: FailureReason
+      message: string
+      /** What the page looked like at that moment, or null when it couldn't answer. */
+      image: string | null
+      content: Box | null
+      /** The baselines say that the story already fails this way on the main branch. Older runs don't say. */
+      isKnown?: boolean
+    }
   /** The story has a baseline but is no longer in the Storybook. */
   | { status: "removed" }
 
@@ -74,7 +122,26 @@ export interface StoryResult extends StoryIdentity {
   /** The number of failing elements for each rule that was accepted before this run, here or in another environment. */
   acceptedViolations: Readonly<Record<string, number>>
   outcome: StoryOutcome
-  decisions: { image: Decision | null; violations: Decision | null }
+  decisions: {
+    image: Decision | null
+    violations: Decision | null
+    /** Set once the baselines say how the story fails now, or that it no longer does. */
+    failure?: "accepted"
+  }
+}
+
+export interface Author {
+  name: string
+  email: string
+}
+
+/** What a person sent when they finished reviewing a run. */
+export interface RunReview {
+  reviewer: Author | null
+  submittedAt: string
+  note: string
+  /** Why each rule's new violations were accepted, by story ID and then rule. */
+  reasons: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
 export interface RunRecord {
@@ -83,12 +150,21 @@ export interface RunRecord {
   project: string
   branch: string
   commit: string
+  /** The first line of the commit message, or null outside a git repository. */
+  title: string | null
+  /** Who wrote the commit. */
+  author: Author | null
   startedAt: string
   /** From the start until every result was ready. Closing the browsers afterward isn't included. */
   captureMs: number
   workers: number
   environment: CaptureEnvironment
+  modes: CaptureModes
   /** Hosts outside the Storybook that stories loaded files from. */
   externalHosts: readonly string[]
+  /** The ones among them that a file didn't load from, so some stories may be missing a font or an image. */
+  unreachableHosts: readonly string[]
   results: readonly StoryResult[]
+  /** Null until someone submits a review. */
+  review: RunReview | null
 }

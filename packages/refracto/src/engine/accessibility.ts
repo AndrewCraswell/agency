@@ -1,16 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import type { AxeResults } from "axe-core"
 import type { Page } from "playwright"
 import type { AccessibilityResult, Violation } from "../contracts/runRecord.ts"
 import { hashBytes } from "./blobs.ts"
 import { compareText } from "./capturePlan.ts"
-import { fingerprintPage, runAxe } from "./pageScripts.ts"
+import { fingerprintPage, runAxe, type PageViolation } from "./pageScripts.ts"
 
 /** Where the engine's web server offers axe to the page. */
 export const AXE_PATH = "/__refracto/axe.js"
 
-const HTML_LIMIT = 500
+/** Changing what Refracto keeps about a violation needs a new number, so that older results aren't reused. */
+const CACHE_FORMAT = 2
 
 /** Keeps earlier results, so an unchanged story doesn't need axe again. */
 export interface ViolationCache {
@@ -35,7 +35,7 @@ export async function checkAccessibility(options: {
   const viewport = page.viewportSize()
   const key =
     fingerprint && !fingerprint.isPartial
-      ? hashBytes(JSON.stringify([axe.version, viewport, imageHash, fingerprint.hash]))
+      ? hashBytes(JSON.stringify([CACHE_FORMAT, axe.version, viewport, imageHash, fingerprint.hash]))
       : null
   const known = key ? await cache?.read(key) : null
 
@@ -44,8 +44,7 @@ export async function checkAccessibility(options: {
   }
 
   await page.addScriptTag({ url: axe.url })
-  const { violations: found } = await page.evaluate(runAxe)
-  const violations = toViolations(found)
+  const violations = toViolations(await page.evaluate(runAxe))
 
   if (key) {
     await cache?.write(key, violations)
@@ -90,16 +89,13 @@ export function createFileCache(directory: string): ViolationCache {
   }
 }
 
-function toViolations(violations: AxeResults["violations"]): Violation[] {
+function toViolations(violations: readonly PageViolation[]): Violation[] {
   return violations
-    .map(({ id, impact, help, helpUrl, nodes }) => ({
-      rule: id,
-      impact: impact ?? "unknown",
-      help,
-      helpUrl,
-      elements: nodes.map(({ target, html }) => ({
-        target: target.map((part) => (Array.isArray(part) ? part.join(" >>> ") : part)).join(" "),
-        html: html.slice(0, HTML_LIMIT)
+    .map(({ elements, ...violation }) => ({
+      ...violation,
+      elements: elements.map(({ target, ...element }) => ({
+        ...element,
+        target: target.map((part) => (Array.isArray(part) ? part.join(" >>> ") : part)).join(" ")
       }))
     }))
     .toSorted((a, b) => compareText(a.rule, b.rule))

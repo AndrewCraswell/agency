@@ -18,12 +18,22 @@ export function needsReview(result: StoryResult, part: ReviewPart): boolean {
   return part === "image" ? outcome.visual.status !== "unchanged" : hasNewViolations(result)
 }
 
+/** Whether a story failed in a way that the main branch doesn't. Nobody can accept it, so it blocks the merge. */
+export function hasNewFailure(result: StoryResult): boolean {
+  return result.outcome.status === "failed" && !hasKnownFailure(result)
+}
+
+/** Whether a story fails the way it already does on the main branch, where someone recorded it. */
+export function hasKnownFailure({ decisions, outcome }: StoryResult): boolean {
+  return outcome.status === "failed" && (outcome.isKnown === true || decisions.failure === "accepted")
+}
+
 export function passes(result: StoryResult): boolean {
   const isSettled = (part: ReviewPart, decision: Decision | null) =>
     !needsReview(result, part) || decision === "accepted"
 
   return (
-    result.outcome.status !== "failed" &&
+    !hasNewFailure(result) &&
     !hasFailedAccessibility(result) &&
     isSettled("image", result.decisions.image) &&
     isSettled("violations", result.decisions.violations)
@@ -65,10 +75,9 @@ export function summarizeRun(run: RunRecord): RunSummary {
     changed: countVisual("changed"),
     new: countVisual("new"),
     removed: count(({ outcome }) => outcome.status === "removed"),
-    failed: count(({ outcome }) => outcome.status === "failed"),
-    unstable: count(
-      ({ outcome }) => outcome.status === "captured" && outcome.visual.status !== "new" && outcome.visual.unstable
-    ),
+    failed: count(hasNewFailure),
+    knownFailures: count(hasKnownFailure),
+    unstable: count(({ outcome }) => outcome.status === "captured" && outcome.visual.unstable === true),
     accessibilityFailures: count((result) => hasNewViolations(result) || hasFailedAccessibility(result))
   }
 }

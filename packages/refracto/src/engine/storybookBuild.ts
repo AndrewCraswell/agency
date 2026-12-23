@@ -10,6 +10,7 @@ const indexSchema = z.object({
       id: z.string(),
       title: z.string(),
       name: z.string(),
+      importPath: z.string().optional(),
       tags: z.array(z.string()).default([])
     })
   )
@@ -21,6 +22,10 @@ export interface Story {
   id: string
   title: string
   name: string
+  /** The file that defines it, relative to the project's folder. */
+  file: string | null
+  /** Whether it has a play function. */
+  hasTest: boolean
 }
 
 /** Lists the stories in a finished build. Stories tagged `!test` are left out, as in Storybook's own tests. */
@@ -36,7 +41,13 @@ export async function readStories(buildDir: string): Promise<Story[]> {
 
   return Object.values(entries)
     .filter((entry) => entry.type === "story" && entry.tags.includes("test"))
-    .map(({ id, title, name }) => ({ id, title, name }))
+    .map(({ id, title, name, importPath, tags }) => ({
+      id,
+      title,
+      name,
+      file: importPath?.replace(/^\.\//, "") ?? null,
+      hasTest: tags.includes("play-fn")
+    }))
 }
 
 /** Rejects a build made by a different builder than the configured one. */

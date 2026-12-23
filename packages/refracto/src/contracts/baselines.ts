@@ -1,4 +1,5 @@
 import type { BrowserName, OperatingSystem } from "./captureRunner.ts"
+import type { FailureReason } from "./runRecord.ts"
 
 /** Where a capture ran. Two machines share an ID only when they draw the test page identically. */
 export interface CaptureEnvironment {
@@ -8,11 +9,20 @@ export interface CaptureEnvironment {
   browserVersion: string
 }
 
+/** How a story already fails on the main branch. */
+export interface RecordedFailure {
+  reason: FailureReason
+  /** The error, without details that differ from run to run. */
+  message: string
+}
+
 export interface BaselineEntry {
-  /** Hash of the approved image, or null when only violations have been accepted. */
+  /** Hash of the approved image, or null when nobody has approved one. */
   image: string | null
   /** The number of failing elements accepted for each accessibility rule. */
   violations: Readonly<Record<string, number>>
+  /** Only for a story that already fails on the main branch. The same failure doesn't block other branches. */
+  failure?: RecordedFailure
 }
 
 export interface BaselineManifest {

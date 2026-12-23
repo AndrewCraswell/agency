@@ -22,12 +22,17 @@ function createRun(id: string): RunRecord {
     project: "shop",
     branch: "main",
     commit: "abc",
+    title: null,
+    author: null,
     startedAt: "2026-01-01T00:00:00.000Z",
     captureMs: 1,
     workers: 1,
     environment: scope.environment,
+    modes: { default: { viewport: { width: 1280, height: 800 } } },
     externalHosts: [],
-    results: []
+    unreachableHosts: [],
+    results: [],
+    review: null
   }
 }
 
@@ -47,6 +52,22 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(await store.loadRun("2020-01-01")).toBeNull()
     })
 
+    it("lists the newest runs first, and shows a run's latest state after it is saved again", async () => {
+      const store = await createStore()
+
+      expect(await store.listRuns(5)).toEqual([])
+
+      for (const id of ["2026-01-02", "2026-01-03", "2026-01-01"]) {
+        await store.saveRun(createRun(id))
+      }
+
+      expect((await store.listRuns(2)).map(({ id }) => id)).toEqual(["2026-01-03", "2026-01-02"])
+
+      await store.saveRun({ ...createRun("2026-01-02"), title: "Reviewed" })
+
+      expect((await store.listRuns(5)).map(({ title }) => title)).toEqual([null, "Reviewed", null])
+    })
+
     it("adds, replaces, and removes baselines", async () => {
       const store = await createStore()
       await store.updateBaselines(scope, [
@@ -61,6 +82,21 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.loadBaselines(scope))?.entries).toEqual({
         "button/default": { image: "two", violations: {} }
       })
+    })
+
+    it("keeps how a story fails with its baseline", async () => {
+      const store = await createStore()
+      const failing = { ...entry, failure: { reason: "play", message: 'No button named "Save"' } } as const
+      await store.updateBaselines(scope, [{ key: "button/default", from: null, to: failing }])
+
+      expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": failing })
+      await expect(store.updateBaselines(scope, [{ key: "button/default", from: entry, to: null }])).rejects.toThrow(
+        "button/default"
+      )
+
+      await store.updateBaselines(scope, [{ key: "button/default", from: failing, to: entry }])
+
+      expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": entry })
     })
 
     it("applies no change when one of them is out of date", async () => {

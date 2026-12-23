@@ -2,9 +2,9 @@ import path from "node:path"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
+import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
-import type { CaptureModes } from "../engine/capturePlan.ts"
 import { applyDecisions } from "../engine/decisions.ts"
 import { needsReview } from "../engine/gate.ts"
 import { runStorybook, type RunOptions } from "../engine/run.ts"
@@ -28,6 +28,8 @@ export async function createProject() {
         project: "fake",
         branch: "main",
         commit: "abc",
+        title: null,
+        author: null,
         buildDir: await createFakeStorybook(stories),
         modes: desktop,
         workers: 2,

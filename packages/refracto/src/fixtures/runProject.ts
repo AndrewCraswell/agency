@@ -30,6 +30,7 @@ export async function createRunProject(run?: RunRecord) {
   return {
     directory,
     refracto: (...args: string[]) => runCommand("node", [main, "--cwd", directory, ...args], directory),
+    loadLatestRun: () => records.loadRun(),
     readBaselines: async () => (await records.loadBaselines(scope))?.entries,
     saveBaselines: (entries: Record<string, BaselineEntry>) =>
       records.updateBaselines(
@@ -49,6 +50,7 @@ export function newStory(storyId: string, comparison?: ImageComparison): StoryRe
     baseline: null,
     outcome: {
       status: "captured",
+      content: null,
       visual: {
         status: "new",
         image: `image-of-${storyId}`,
@@ -64,6 +66,17 @@ export function newStory(storyId: string, comparison?: ImageComparison): StoryRe
   })
 }
 
+/** The same new story, but its two captures disagreed. */
+export function unstable(result: StoryResult): StoryResult {
+  const { outcome } = result
+
+  if (outcome.status !== "captured" || outcome.visual.status !== "new") {
+    throw new Error("Only a new story can be marked here.")
+  }
+
+  return { ...result, outcome: { ...outcome, visual: { ...outcome.visual, unstable: true } } }
+}
+
 /** A run after a browser upgrade, where one story looks the same as before and two look different. */
 export function upgradedRun(): RunRecord {
   return createRun([
@@ -74,5 +87,5 @@ export function upgradedRun(): RunRecord {
 }
 
 function differentBy(differentPixels: number): ImageComparison {
-  return { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, diffImage: "diff" }
+  return { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, areas: [], diffImage: "diff" }
 }

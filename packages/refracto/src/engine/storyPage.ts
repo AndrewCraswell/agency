@@ -1,6 +1,7 @@
 import type { Browser, Page } from "playwright"
-import type { StoryIdentity } from "../contracts/runRecord.ts"
-import type { CaptureMode } from "./capturePlan.ts"
+import type { CaptureMode } from "../contracts/captureMode.ts"
+import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
+import { measureContent } from "./measureContent.ts"
 import { preparePage, waitForStory, type StoryReadiness } from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
@@ -18,9 +19,10 @@ export type StoryCapture =
   | {
       status: "captured"
       image: Uint8Array
+      content: Box | null
       accessibility: Extract<StoryReadiness, { status: "ready" }>["accessibility"]
     }
-  | Extract<StoryReadiness, { status: "failed" }>
+  | (Extract<StoryReadiness, { status: "failed" }> & { image: Uint8Array | null; content: Box | null })
 
 /** One browser page that captures stories one after another. */
 export interface StoryPage {
@@ -29,18 +31,22 @@ export interface StoryPage {
   close(): Promise<void>
 }
 
-export async function openStoryPage(options: {
-  browser: Browser
-  siteUrl: string
-  timeoutMs: number
+export interface HostWatcher {
+  /** Called when a story asks another host for a file. */
   onExternalHost(host: string): void
-}): Promise<StoryPage> {
-  const { browser, siteUrl, timeoutMs, onExternalHost } = options
+  /** Called when a file from another host didn't load. */
+  onUnreachableHost(host: string): void
+}
+
+export async function openStoryPage(
+  options: HostWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
+): Promise<StoryPage> {
+  const { browser, siteUrl, timeoutMs } = options
   const { origin } = new URL(siteUrl)
   const context = await browser.newContext(CONTEXT_OPTIONS)
   const page = await context.newPage()
   const devTools = await context.newCDPSession(page)
-  const requests = watchRequests(page, origin, onExternalHost)
+  const requests = watchRequests(page, origin, options)
   let currentMode: CaptureMode | undefined
 
   await page.addInitScript(preparePage, START_TIME)
@@ -73,15 +79,28 @@ export async function openStoryPage(options: {
       const readiness = await withLimit(page.evaluate(waitForStory, timeoutMs), timeoutMs + RESPONSE_LIMIT_MS)
 
       if (readiness.status === "failed") {
-        return readiness
+        return { ...readiness, ...(await takeLastLook(page)) }
       }
 
       await requests.settle(NETWORK_LIMIT_MS)
       const image = await takeScreenshot(page, timeoutMs)
 
-      return { status: "captured", image, accessibility: readiness.accessibility }
+      const content = await page.evaluate(measureContent)
+
+      return { status: "captured", image, content, accessibility: readiness.accessibility }
     },
     close: () => context.close()
+  }
+}
+
+/** Takes a picture of a story that failed. Its page may be broken too, so there can be nothing to see. */
+async function takeLastLook(page: Page): Promise<{ image: Uint8Array | null; content: Box | null }> {
+  try {
+    const image = await takeScreenshot(page, RESPONSE_LIMIT_MS)
+
+    return { image, content: await withLimit(page.evaluate(measureContent), RESPONSE_LIMIT_MS) }
+  } catch {
+    return { image: null, content: null }
   }
 }
 
@@ -115,7 +134,7 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
   return url.href
 }
 
-function watchRequests(page: Page, origin: string, onExternalHost: (host: string) => void) {
+function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachableHost }: HostWatcher) {
   const pending = new Set<unknown>()
   let notify: (() => void) | undefined
 
@@ -141,7 +160,17 @@ function watchRequests(page: Page, origin: string, onExternalHost: (host: string
     }
   })
   page.on("requestfinished", finish)
-  page.on("requestfailed", finish)
+  page.on("requestfailed", (request) => {
+    const { origin: requestOrigin, host, protocol } = new URL(request.url())
+    // Leaving a story also stops its requests. That says nothing about the host.
+    const wasStopped = request.failure()?.errorText === "net::ERR_ABORTED"
+
+    if (protocol.startsWith("http") && requestOrigin !== origin && !wasStopped) {
+      onUnreachableHost(host)
+    }
+
+    finish(request)
+  })
 
   return {
     reset: () => pending.clear(),

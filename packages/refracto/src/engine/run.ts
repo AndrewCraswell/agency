@@ -3,14 +3,16 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
+import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
-import { compareText, parseKey, planCaptures, type CaptureModes } from "./capturePlan.ts"
+import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
+import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 import { serveSite } from "./siteServer.ts"
@@ -19,10 +21,15 @@ import { readStories } from "./storybookBuild.ts"
 
 const BROWSER: BrowserName = "chromium"
 
+/** How many saved runs to search for unstable stories. Each one is read from disk whole. */
+const EARLIER_RUNS = 50
+
 export interface RunOptions {
   project: string
   branch: string
   commit: string
+  title: string | null
+  author: Author | null
   /** The finished Storybook. */
   buildDir: string
   modes: CaptureModes
@@ -36,6 +43,7 @@ export interface RunOptions {
   blobs: BlobStore
   records: RecordStore
   onStart?(plan: { total: number; workers: number }): void
+  /** Receives each result as it finishes, before the run looks for stories that earlier runs found unstable. */
   onResult?(result: StoryResult): void
   /**
    * Receives the saved run before the browsers close. Chromium closes with low-priority threads, so when other programs
@@ -69,6 +77,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
     const externalHosts = new Set<string>()
+    const unreachableHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
     options.onStart?.({ total: plan.length, workers })
@@ -93,9 +102,13 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
           comparisons,
           findBaseline: (key) => findStoryBaseline(key, manifest, earlier),
           onExternalHost: (host) => externalHosts.add(host),
+          onUnreachableHost: (host) => unreachableHosts.add(host),
           onResult: options.onResult
         })
     })
+
+    const needsEarlierRuns = captured.some(({ outcome }) => isAgreedChange(outcome))
+    const results = needsEarlierRuns ? markKnownUnstable(captured, await records.listRuns(EARLIER_RUNS)) : captured
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -103,12 +116,17 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       project,
       branch,
       commit,
+      title: options.title,
+      author: options.author,
       startedAt: startedAt.toISOString(),
       captureMs: Date.now() - startedAt.getTime(),
       workers,
       environment,
+      modes,
       externalHosts: [...externalHosts].toSorted(compareText),
-      results: [...captured, ...findRemovedStories(manifest, plan)].toSorted((a, b) => compareText(a.key, b.key))
+      unreachableHosts: [...unreachableHosts].toSorted(compareText),
+      results: [...results, ...findRemovedStories(manifest, plan)].toSorted((a, b) => compareText(a.key, b.key)),
+      review: null
     }
 
     await records.saveRun(run)
@@ -134,6 +152,8 @@ function findRemovedStories(manifest: BaselineManifest | null, plan: readonly St
         title: storyId,
         name: "",
         mode,
+        file: null,
+        hasTest: false,
         durationMs: 0,
         baseline,
         acceptedViolations: baseline.violations,
