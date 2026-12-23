@@ -25,7 +25,7 @@ importers:
     devDependencies:
       '@betterapps/playbook':
         specifier: github:betterapps-hq/playbook#main
-        version: https://codeload.github.com/betterapps-hq/playbook/tar.gz/48d56a4b9895c47cc000feb59d65748b478e8260(@types/node@26.5.1)
+        version: https://codeload.github.com/betterapps-hq/playbook/tar.gz/40ccb9deb67454660c1b85dfe24578e91be8ebc3(@types/node@26.5.1)
       '@turbo/gen':
         specifier: ^2.10.0
         version: 2.10.7(@types/node@26.5.1)
@@ -1427,10 +1427,10 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@betterapps/playbook@https://codeload.github.com/betterapps-hq/playbook/tar.gz/48d56a4b9895c47cc000feb59d65748b478e8260':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/betterapps-hq/playbook/tar.gz/48d56a4b9895c47cc000feb59d65748b478e8260}
+  '@betterapps/playbook@https://codeload.github.com/betterapps-hq/playbook/tar.gz/40ccb9deb67454660c1b85dfe24578e91be8ebc3':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/betterapps-hq/playbook/tar.gz/40ccb9deb67454660c1b85dfe24578e91be8ebc3}
     version: 0.0.0
-    engines: {node: '>=22.22.0'}
+    engines: {node: ^24.20.0 || >=26.0.0}
     hasBin: true
 
   '@biomejs/biome@2.5.8':
@@ -13620,7 +13620,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@betterapps/playbook@https://codeload.github.com/betterapps-hq/playbook/tar.gz/48d56a4b9895c47cc000feb59d65748b478e8260(@types/node@26.5.1)':
+  '@betterapps/playbook@https://codeload.github.com/betterapps-hq/playbook/tar.gz/40ccb9deb67454660c1b85dfe24578e91be8ebc3(@types/node@26.5.1)':
     dependencies:
       rulesync: 43.5.0(@types/node@26.5.1)
     transitivePeerDependencies:
