@@ -17,12 +17,13 @@ The code is there. These need someone's approval, an account, or another compute
 
 | To do | Notes |
 |---|---|
-| Run the check on GitHub for the first time | The workflows are written and their parts are tested, but GitHub has never run them. The review app also has no approved images yet |
 | Make "Refracto review" a required check | Until then, a failing check doesn't block a merge |
-| Create the R2 bucket, the Worker, and the GitHub App | The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test against the real services |
+| Create the GitHub App and the key for R2 | The bucket and the Worker are there. The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test of the sign-in and of saving a run |
+| Find out why some stories of the run page draw differently now and then | In each of three runs on GitHub, two or three of the 152 stories needed a second try. The one that was looked at had 3 pixels that were one step of color off. The check passes, but lists these stories as unstable |
+| Make the check faster | Capturing takes half a minute of the five and a half. Four jobs that wait for each other each spend about 45 seconds on installing |
 | Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
 | Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
-| Try the image with Docker, Podman, and Apple's tool | It has only run with WSL on Windows |
+| Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
 | Pause videos and go back to their start | A story with a playing video gives another picture each time |
 | Show several projects in one dashboard | One Worker shows one project |
 | Delete old files from R2 | Nothing does. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |

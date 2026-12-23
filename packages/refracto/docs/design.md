@@ -1,7 +1,8 @@
 # Refracto design
 
 Status: the local path, the review app, the shared image for screenshots, and the check for pull requests are built. Storage in
-Cloudflare R2, the hosted dashboard, and the published Storybooks are built too, but have only run against stand-ins.
+Cloudflare R2, the hosted dashboard, and the published Storybooks are built too. The dashboard is online, but nobody can sign in
+yet, so those parts have only run against stand-ins.
 [What is left to build](remaining-work.md) lists the rest. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
@@ -533,8 +534,8 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Story selection | Every story | | Only affected stories |
 | Scale-out | One machine, many workers | Many machines sharing one build | |
 
-Cloudflare comes first, and Azure next. Until creating cloud resources is approved, R2, GitHub, and the sign-in are tested
-against small stand-ins. Those don't prove speed, or that the real services answer the same way.
+Cloudflare comes first, and Azure next. The tests use small stand-ins for R2, GitHub, and the sign-in. Those don't prove speed,
+or that the real services answer the same way.
 
 ## Accessibility checks
 

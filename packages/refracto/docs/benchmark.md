@@ -66,22 +66,20 @@ keep each run to about a minute by choosing fewer worker counts or rounds.
 
 ## The pull request check
 
-Measured on December 23, 2026 with the review app's own 152 stories, on the machine above. It captures in the shared Linux image,
-with 16 workers and accessibility checks on. Other programs kept the computer very busy, so expect better times on an idle one.
+Measured on December 23, 2026 on GitHub's standard machines, with the review app's own 152 stories. They are captured in the
+shared Linux image, by two machines with 2 workers each, and with accessibility checks on.
 
-**GitHub has never run this check, so its times there are unknown.** These are the workflow's own commands, run one after
-another in a fresh checkout on this computer.
+**With nothing changed, the whole check took 5 minutes and 32 seconds.** These steps wait for each other:
 
-| Step | Time | When |
+| Step | Time | Of that, the work itself |
 |---|---|---|
-| Install what one package needs, with the downloads in the cache | 99 s | On each machine |
-| Build the Storybook | 285 s | Once |
-| Capture half of the stories, with nothing changed | 27 to 48 s | On each of two machines, at the same time |
-| Capture half of the stories, all new, so each is captured twice | 52 to 92 s | The first time only |
-| Join the parts and compare | 9 s | Once |
+| Find what changed, and get the image for screenshots from the cache | 24 s | 1 s. Building the image takes 40 s, but only after it changes |
+| Build the Storybook | 86 s | 19 s |
+| Capture half of the stories, on each of two machines at the same time | 97 and 106 s | 34 and 31 s. When every story was new, 72 s |
+| Join the parts and compare | 64 s | 1 s |
 
-The image is 174 MB compressed. Building it took about two minutes and starting it under a second. Playwright's own image with
-the same browser is about 1 GB.
+The rest is starting machines, installing packages, and moving files. The image is 174 MB compressed, and Playwright's own image
+with the same browser is about 1 GB. Building it on the computer above took about two minutes.
 
 ### The same pixels every time
 
@@ -90,6 +88,7 @@ the same browser is about 1 GB.
 | The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
 | Two stories that load large pictures, each time in a new page | 500 | 500 |
 | The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
+| The review app's stories in three runs on GitHub, each on other machines | 456 | 453, and 8 of them needed a second try. The other 3 showed a message that an earlier version of Refracto had closed too early |
 
 Before Refracto waited for the browser to be idle, 18 to 25 of every 240 captures of those two stories missed a picture.
 

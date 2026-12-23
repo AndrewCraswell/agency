@@ -3,7 +3,7 @@
 Keeps [Refracto](../refracto/README.md)'s images, runs, and Storybooks in Cloudflare R2, and hosts its review app on
 Cloudflare Workers. A team can then review a pull request in the browser, without running anything themselves.
 
-> This has only run against small stand-ins for R2 and GitHub so far, not against the real services.
+> The dashboard runs on Cloudflare, but signing in and saving a run have only been tried with small stand-ins so far.
 
 ## Keep images and runs in R2
 

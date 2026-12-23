@@ -57,8 +57,8 @@ second and remove it when they finish.
 
 ## Limits
 
-- **It has only run with WSL on Windows so far.** Docker, Podman, and Apple's tool take the same commands, but nobody
-  has tried them yet. On a Mac with Apple silicon, expect captures to be slower.
+- **It has only run with Docker on GitHub and with WSL on Windows so far.** Podman and Apple's tool take the same
+  commands, but nobody has tried them yet. On a Mac with Apple silicon, expect captures to be slower.
 - **Windows computers with an ARM processor can't use WSL for this**, because it doesn't translate. Use Docker there.
 - **WSL 3.0.5 can freeze.** It shuts down its virtual machine after 30 seconds without a container, and sometimes hangs
   while it does ([microsoft/WSL#42463](https://github.com/microsoft/WSL/issues/42463)). Every command then waits
