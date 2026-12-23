@@ -323,7 +323,7 @@ environment.
   page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
-  backwards, so finishing one would show its first frame. Refracto gives them their own direction back before it does.
+  backwards, so finishing one would show its first frame. Refracto gives those that end their own direction back first.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
   one fails, the report and the review app say so, because the changes in that run may not be real.
