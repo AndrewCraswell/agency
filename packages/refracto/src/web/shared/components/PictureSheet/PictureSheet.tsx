@@ -1,7 +1,8 @@
 import { mergeClasses } from "@fluentui/react-components"
 import { useState, type CSSProperties, type PointerEvent } from "react"
-import type { Box, Picture, Shot } from "../../../../review/model.ts"
+import type { Box, Change, Picture, Shot } from "../../../../review/model.ts"
 import { findCardFrame, moveInto } from "../../frame.ts"
+import { leadShot } from "../../state/review.ts"
 import { usePictureSheetStyles } from "./PictureSheet.styles.ts"
 import { SheetImage } from "./SheetImage.tsx"
 
@@ -82,4 +83,13 @@ export function sheetOf({ after, before, areas, isChanged }: Shot) {
   const picture = after ?? before
 
   return picture && { picture, before: after ? before : null, areas: isChanged && after ? areas : [] }
+}
+
+/** The clearest sheet of each change that has a picture. */
+export function sheetsOf(changes: readonly Change[]) {
+  return changes.flatMap((change) => {
+    const shot = leadShot(change)
+
+    return (shot && sheetOf(shot)) ?? []
+  })
 }

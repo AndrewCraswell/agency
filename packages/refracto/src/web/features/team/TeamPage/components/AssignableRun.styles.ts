@@ -14,5 +14,5 @@ export const useAssignableRunStyles = makeStyles({
   },
   words: { display: "grid", flex: "1", minWidth: "0", [PHONE]: { flexBasis: "calc(100% - 110px)" } },
   age: { width: "90px", [PHONE]: { width: "auto" } },
-  reviewer: { width: "190px", minWidth: "0", [PHONE]: { flex: "1", whiteSpace: "nowrap" } }
+  reviewers: { display: "flex", width: "190px", [PHONE]: { flex: "1" } }
 })

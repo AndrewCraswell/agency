@@ -1,4 +1,4 @@
-const TIME_FIELDS = new Set(["approvedAt", "changedAt", "createdAt", "startedAt", "week"])
+const TIME_FIELDS = new Set(["answeredAt", "approvedAt", "changedAt", "createdAt", "resolvedAt", "startedAt", "week"])
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Keeps the demo's times recent, so "6 min ago" and "Yesterday" stay true whenever someone opens it. */

@@ -1,8 +1,9 @@
-import { Caption1Strong, List, SearchBox } from "@fluentui/react-components"
-import { useEffect, useId, useRef, useState } from "react"
+import { Caption1Strong, SearchBox } from "@fluentui/react-components"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Quiet } from "../Quiet/Quiet.tsx"
 import { usePictureListStyles } from "./PictureList.styles.ts"
-import { PictureListItem, type PictureListItemProps } from "./PictureListItem.tsx"
+import type { PictureListItemProps } from "./PictureListItem.tsx"
+import { PictureListItems } from "./PictureListItems.tsx"
 
 export interface PictureListEntry extends PictureListItemProps {
   id: string
@@ -12,16 +13,20 @@ export interface PictureListGroup {
   id: string
   label: string
   items: readonly PictureListEntry[]
+  /** Shows in place of the items, until someone searches. */
+  summary?: ReactNode
 }
 
 export interface PictureListProps {
   label: string
   searchLabel: string
   groups: readonly PictureListGroup[]
+  /** A group with more items than this shows one line for each title. */
+  mostSingleItems?: number
 }
 
 /** Everything there is to look at, beside the pictures. It keeps the current one in sight. */
-export function PictureList({ label, searchLabel, groups }: PictureListProps) {
+export function PictureList({ label, searchLabel, groups, mostSingleItems = Infinity }: PictureListProps) {
   const classes = usePictureListStyles()
   const id = useId()
   const list = useRef<HTMLDivElement>(null)
@@ -54,18 +59,24 @@ export function PictureList({ label, searchLabel, groups }: PictureListProps) {
       </div>
       <div ref={list} className={classes.list}>
         {shown.length === 0 && <Quiet className={classes.empty}>Nothing matches</Quiet>}
-        {shown.map((group) => (
-          <div key={group.id} className={classes.group}>
-            <Caption1Strong as="h2" id={`${id}${group.id}`} className={classes.heading}>
-              {group.label}
-            </Caption1Strong>
-            <List aria-labelledby={`${id}${group.id}`} navigationMode="items">
-              {group.items.map(({ id: itemId, ...item }) => (
-                <PictureListItem key={itemId} {...item} />
-              ))}
-            </List>
-          </div>
-        ))}
+        {shown.map((group) => {
+          const headingId = `${id}${group.id}`
+
+          return (
+            <div key={group.id} className={classes.group}>
+              <Caption1Strong as="h2" id={headingId} className={classes.heading}>
+                {group.label}
+              </Caption1Strong>
+              {(text === "" && group.summary) || (
+                <PictureListItems
+                  labelledBy={headingId}
+                  items={group.items}
+                  isBundled={group.items.length > mostSingleItems}
+                />
+              )}
+            </div>
+          )
+        })}
       </div>
     </nav>
   )

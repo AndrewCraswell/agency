@@ -2,6 +2,7 @@ import {
   Link,
   Toast,
   ToastBody,
+  ToastFooter,
   ToastTitle,
   ToastTrigger,
   useToastController,
@@ -16,13 +17,15 @@ export interface Notice {
   body?: string
   intent?: ToastIntent
   onUndo?: () => void
+  /** Offers to do it again. The notice then stays until someone answers it. */
+  onRetry?: () => void
 }
 
 /** Says what just happened. A new message replaces the one before it. */
 export function useNotify() {
   const { dispatchToast, dismissAllToasts } = useToastController(TOASTER_ID)
 
-  return ({ title, body, intent = "success", onUndo }: Notice) => {
+  return ({ title, body, intent = "success", onUndo, onRetry }: Notice) => {
     dismissAllToasts()
     dispatchToast(
       <Toast>
@@ -36,8 +39,15 @@ export function useNotify() {
           {title}
         </ToastTitle>
         {body && <ToastBody>{body}</ToastBody>}
+        {onRetry && (
+          <ToastFooter>
+            <ToastTrigger>
+              <Link onClick={onRetry}>Try again</Link>
+            </ToastTrigger>
+          </ToastFooter>
+        )}
       </Toast>,
-      { intent, timeout: TIMEOUT_MS }
+      { intent, timeout: onRetry ? -1 : TIMEOUT_MS }
     )
   }
 }

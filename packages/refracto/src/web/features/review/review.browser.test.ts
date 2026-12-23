@@ -19,7 +19,28 @@ async function approveAll(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Approve all" }).click()
 }
 
+/** Every button of the bar that isn't fully inside the picture's area, where a small window would cut it off. */
+const findCutButtons = (page: Page) => () =>
+  page.getByRole("region", { name: "Review", exact: true }).evaluate((bar) => {
+    const area = bar.parentElement!.getBoundingClientRect()
+
+    return [...bar.querySelectorAll("button")]
+      .filter((button) => {
+        const { left, right, bottom } = button.getBoundingClientRect()
+
+        return left < area.left || right > area.right || bottom > area.bottom
+      })
+      .map((button) => button.textContent)
+  })
+
 describe("reviewing a run", () => {
+  it.each([390, 700, 768, 1024, 1280])("keeps every decision in reach in a window of %i pixels", async (width) => {
+    const { page } = await openApp("/runs/1042/dropdown--open", { width })
+    await waitForPictures(page)
+
+    await expect.poll(findCutButtons(page)).toEqual([])
+  })
+
   it("approves everything at once, then sends the review", async () => {
     const { page, source } = await openApp("/runs/1041")
 
@@ -266,13 +287,14 @@ describe("comparing two pictures", () => {
     const picture = stageOf(page).getByRole("img", { name: /after$/ })
     const { width, height } = (await picture.boundingBox())!
     await picture.click({ position: { x: width / 4, y: height / 2 }, force: true })
-    await page.getByRole("textbox", { name: "Comment" }).fill("Check this")
-    await page.getByRole("button", { name: "Add", exact: true }).click()
+    await page.getByRole("textbox", { name: "Comment", exact: true }).fill("Check this")
+    await page.getByRole("button", { name: "Send" }).click()
 
-    await expect.poll(isShown(page.getByRole("complementary").getByText("Check this"))).toBe(true)
-    const comment = (await source.loadRun("1042"))?.comments.find(({ text }) => text === "Check this")
-    expect(comment?.x).toBeCloseTo(0.25, 1)
-    expect(comment?.y).toBeCloseTo(0.5, 1)
+    await expect.poll(isShown(page.getByText("Comment added"))).toBe(true)
+    const conversations = await source.listConversations("1042")
+    const place = conversations.find(({ messages }) => messages[0]?.text === "Check this")?.place
+    expect(place?.x).toBeCloseTo(0.25, 1)
+    expect(place?.y).toBeCloseTo(0.5, 1)
   })
 })
 

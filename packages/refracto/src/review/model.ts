@@ -25,6 +25,40 @@ export interface Person {
   email: string | null
 }
 
+/** Someone who can be mentioned or asked for a review, with what helps people see whether they are the right one. */
+export interface Someone extends Person {
+  job: string | null
+  /** The part of the company they work in. */
+  group: string | null
+  /** The names of the components they own. */
+  owns: readonly string[]
+  /** False when they can't open this project yet, so a mention wouldn't reach them. */
+  canOpenProject: boolean
+}
+
+export interface SomeoneDetails extends Someone {
+  components: readonly ComponentReference[]
+}
+
+/** Several people who can be mentioned at once. */
+export interface PeopleGroup {
+  id: string
+  name: string
+  memberCount: number
+}
+
+export interface PeopleGroupDetails extends PeopleGroup {
+  /** The first few. */
+  members: readonly Person[]
+}
+
+export interface PeopleSearch {
+  people: readonly Someone[]
+  groups: readonly PeopleGroup[]
+  /** How many people fit, with those that the list leaves out. */
+  count: number
+}
+
 /** A theme at one screen size. */
 export interface Mode {
   id: string
@@ -79,6 +113,12 @@ export interface StyleChange {
   part: string | null
 }
 
+/** A part of a story that has a name, such as "Close button", and where it is on the picture. */
+export interface NamedPart {
+  name: string
+  box: Box
+}
+
 /** One comparison: a story in one mode, or one example of a change that many stories share. */
 export interface Shot {
   id: string
@@ -103,6 +143,8 @@ export interface Shot {
   areas: readonly Box[]
   /** Null when Refracto didn't record any styles. */
   styles: readonly StyleChange[] | null
+  /** Empty when Refracto didn't record where the story's parts are. */
+  parts: readonly NamedPart[]
 }
 
 export type IssueLevel = "Critical" | "Serious" | "Moderate"
@@ -181,16 +223,78 @@ export interface Change {
   owner: Person | null
 }
 
-export interface Comment {
+/** A person or a group whose name is in a message after an @. */
+export interface Mention {
   id: string
-  changeId: string
-  shotId: string
-  /** Where it points, as shares of the picture's width and height. */
-  x: number
-  y: number
+  name: string
+  /** Set for a group. */
+  memberCount: number | null
+}
+
+export interface Reaction {
+  emoji: string
+  people: readonly Person[]
+}
+
+/** One thing someone said. */
+export interface Message {
+  id: string
   author: Person
   createdAt: string
   text: string
+  mentions: readonly Mention[]
+  pictures: readonly Picture[]
+  reactions: readonly Reaction[]
+  isEdited: boolean
+  /** Its author deleted it after someone had answered, so its place stays and its text is empty. */
+  isDeleted: boolean
+  /** The person who is looking hasn't seen it yet. */
+  isNew: boolean
+  /** The people it mentions got it by email. Only its author sees that. */
+  isEmailed: boolean
+}
+
+/** Where a conversation is pinned: a spot on one picture, which can be the corner of a whole area. */
+export interface CommentPlace {
+  changeId: string
+  shotId: string
+  /** Shares of the picture's width and height. */
+  x: number
+  y: number
+  /** Left, top, width, and height, as shares too. */
+  area: Box | null
+  /** The part of the story it is about. */
+  part: string | null
+}
+
+/** What people said about one spot on a picture, or about the whole run. */
+export interface Conversation {
+  id: string
+  /** Null when it is about the whole run. */
+  place: CommentPlace | null
+  /** The oldest first. There is always at least one. */
+  messages: readonly Message[]
+  isUnread: boolean
+  /** Nobody can approve what it is about until someone resolves it. */
+  isBlocking: boolean
+  /** The part it is about isn't in the newest picture anymore. */
+  isPartMissing: boolean
+  /** The picture that people were looking at, if the newest one no longer shows what they mean. */
+  oldPicture: Picture | null
+  resolved: { by: Person; resolvedAt: string } | null
+  /** Set when it starts with the note that someone left with their review. */
+  verdict: Verdict | null
+}
+
+/** Someone who was asked to review a run, and what they said. */
+export interface Reviewer {
+  person: Someone
+  state: "waiting" | Verdict
+  answeredAt: string | null
+  /** They were asked for their opinion, and never hold up the pull request. */
+  isOptional: boolean
+  /** Why they were asked, such as "Asked by Lydia", when it isn't for what they own. */
+  reason: string | null
 }
 
 export interface RunSummary {
@@ -200,9 +304,13 @@ export interface RunSummary {
   isOnMain: boolean
   pullRequest: { number: number; url: string | null } | null
   author: Person | null
-  reviewer: Person | null
+  reviewers: readonly Reviewer[]
+  /** How many approvals the pull request needs. */
+  neededApprovals: number
   outcome: RunOutcome
   startedAt: string
+  /** Null while it is still running. */
+  tookMs: number | null
   /** Something to know before reviewing, or why there is nothing to review. */
   note: string | null
   /** What `size` and the counts below measure. */
@@ -238,9 +346,10 @@ export interface RunFailure {
 export interface RunDetails extends RunSummary {
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
   changes: readonly Change[]
-  comments: readonly Comment[]
   progress: CaptureProgress | null
   failure: RunFailure | null
+  /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */
+  canChangeReview: boolean
 }
 
 export interface ComponentReference {
@@ -360,6 +469,22 @@ export interface TeamMember {
   person: Person
   components: readonly ComponentReference[]
   minutesPerReview: number | null
+}
+
+/** Something that reached the person who is looking. */
+export interface Notice {
+  id: string
+  kind: "mention" | "reply" | "resolved" | "review"
+  by: Person
+  createdAt: string
+  isUnread: boolean
+  run: { id: string; title: string }
+  /** Null for a request to review. */
+  conversationId: string | null
+  /** The story it is about, "Whole run", or how much the run changed. */
+  about: string
+  /** What they said, or the run's title. */
+  text: string
 }
 
 export interface SearchResults {

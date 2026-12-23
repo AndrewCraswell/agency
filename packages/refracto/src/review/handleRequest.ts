@@ -1,33 +1,19 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import {
+  areaSchema,
+  conversationChangeSchema,
+  conversationSchema,
+  messageChangeSchema,
+  messageSchema,
+  noticesSchema,
+  reviewerSchema,
+  settingsSchema,
+  submissionSchema
+} from "./schemas.ts"
 import { search } from "./search.ts"
 import type { ReviewSource } from "./source.ts"
-
-const verdictSchema = z.enum(["approved", "rejected"])
-const submissionSchema = z.object({
-  verdicts: z.record(z.string(), verdictSchema),
-  acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),
-  note: z.string()
-})
-const commentSchema = z.object({
-  changeId: z.string(),
-  shotId: z.string(),
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  text: z.string().trim().min(1)
-})
-const areaSchema = z.object({
-  changeId: z.string(),
-  shotId: z.string(),
-  area: z.tuple([z.number(), z.number(), z.number(), z.number()]),
-  isIgnored: z.boolean()
-})
-const settingsSchema = z.object({
-  ignoreBelowPercent: z.number().min(0),
-  flakyAfterRuns: z.int().positive().nullable(),
-  blocksNewIssues: z.boolean()
-})
 
 /** Answers one request from the review app. It works wherever `Request` and `Response` exist, so tests can call it too. */
 export async function handleReviewRequest(source: ReviewSource, request: Request): Promise<Response> {
@@ -51,16 +37,32 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["POST", "runs", P.string, "review"], async ([, , id]) =>
         done(source.submitReview(id, await readBody(submissionSchema)))
       )
-      .with(["PUT", "runs", P.string, "reviewer"], async ([, , id]) => {
-        const { personId } = await readBody(z.object({ personId: z.string() }))
-
-        return done(source.assignReviewer(id, personId))
-      })
-      .with(["POST", "runs", P.string, "comments"], async ([, , id]) =>
-        done(source.addComment(id, await readBody(commentSchema)))
+      .with(["DELETE", "runs", P.string, "review"], ([, , id]) => done(source.withdrawReview(id)))
+      .with(["PUT", "runs", P.string, "reviewers", P.string], async ([, , id, , personId]) =>
+        done(source.setReviewer(id, { personId, ...(await readBody(reviewerSchema)) }))
       )
-      .with(["DELETE", "runs", P.string, "comments", P.string], ([, , id, , commentId]) =>
-        done(source.resolveComment(id, commentId))
+      .with(["DELETE", "runs", P.string, "reviewers", P.string], ([, , id, , personId]) =>
+        done(source.removeReviewer(id, personId))
+      )
+      .with(["POST", "runs", P.string, "reviewers", P.string, "reminder"], ([, , id, , personId]) =>
+        done(source.remindReviewer(id, personId))
+      )
+      .with(["GET", "runs", P.string, "conversations"], async ([, , id]) =>
+        Response.json(await source.listConversations(id))
+      )
+      .with(["POST", "runs", P.string, "conversations"], async ([, , id]) =>
+        Response.json(await source.startConversation(id, await readBody(conversationSchema)))
+      )
+      .with(["PATCH", "runs", P.string, "conversations", P.string], async ([, , id, , conversationId]) =>
+        done(source.updateConversation(id, conversationId, await readBody(conversationChangeSchema)))
+      )
+      .with(["POST", "runs", P.string, "conversations", P.string, "messages"], async ([, , id, , conversationId]) =>
+        done(source.addMessage(id, conversationId, await readBody(messageSchema)))
+      )
+      .with(
+        ["PATCH", "runs", P.string, "conversations", P.string, "messages", P.string],
+        async ([, , id, , conversationId, , messageId]) =>
+          done(source.updateMessage(id, conversationId, messageId, await readBody(messageChangeSchema)))
       )
       .with(["PUT", "runs", P.string, "ignored-areas"], async ([, , id]) =>
         done(source.setAreaIgnored(id, await readBody(areaSchema)))
@@ -75,6 +77,15 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "components"], async () => Response.json(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))
       .with(["GET", "accessibility"], async () => Response.json(await source.loadAccessibility()))
+      .with(["GET", "inbox"], async () => Response.json(await source.listNotices()))
+      .with(["PUT", "inbox"], async () => {
+        const { ids, isUnread } = await readBody(noticesSchema)
+
+        return done(source.setNoticesUnread(ids, isUnread))
+      })
+      .with(["GET", "people"], async () => Response.json(await source.findPeople(searchParams.get("text") ?? "")))
+      .with(["GET", "people", P.string], async ([, , id]) => jsonOrMissing(await source.loadPerson(id)))
+      .with(["GET", "groups", P.string], async ([, , id]) => jsonOrMissing(await source.loadGroup(id)))
       .with(["GET", "team"], async () => Response.json(await source.listTeam()))
       .with(["POST", "invitations"], async () => {
         const { email } = await readBody(z.object({ email: z.email() }))

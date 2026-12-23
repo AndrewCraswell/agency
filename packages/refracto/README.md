@@ -72,8 +72,8 @@ clone. To get the picture back, run Refracto on a version without the change, su
 again. This works on a computer that draws pages the same way as the one that approved the picture. You can also accept
 the story by name in the terminal, without comparing it.
 
-Some of what the app offers isn't built yet, such as comments, sign-in, and starting a run. It tells you when you reach
-one of these. [What is left to build](docs/remaining-work.md) has the whole list.
+Some of what the app offers isn't built yet, such as sign-in, comments, reviewers, the inbox, and starting a run. It
+tells you when you reach one of these. [What is left to build](docs/remaining-work.md) has the whole list.
 
 ## Stories that already fail on main
 

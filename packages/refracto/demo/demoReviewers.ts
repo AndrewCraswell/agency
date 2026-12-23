@@ -1,0 +1,68 @@
+import type { Reviewer, RunOutcome, Verdict } from "../src/review/model.ts"
+import type { ReviewSource } from "../src/review/source.ts"
+import { findPerson } from "./demoPeople.ts"
+
+export const NEEDED_APPROVALS = 2
+
+type ReviewerActions = Pick<ReviewSource, "remindReviewer" | "removeReviewer" | "setReviewer">
+
+export interface DemoReviewers extends ReviewerActions {
+  of: (runId: string) => readonly Reviewer[]
+  /** Saves what someone said. Without a verdict, their turn starts again. */
+  answer: (runId: string, personId: string, verdict: Verdict | null) => void
+  /** What the run is now, after everyone who answered. */
+  judge: (runId: string) => RunOutcome
+}
+
+/** Who looks at the demo's runs. `now` gives the time in the demo. */
+export function createDemoReviewers(
+  start: Readonly<Record<string, readonly Reviewer[]>>,
+  now: () => string
+): DemoReviewers {
+  const reviewers = new Map(Object.entries(start))
+  const of = (runId: string) => reviewers.get(runId) ?? []
+
+  function set(runId: string, personId: string, change: Partial<Reviewer>) {
+    const isKnown = of(runId).some(({ person }) => person.id === personId)
+    const asked: Reviewer = {
+      person: findPerson(personId),
+      state: "waiting",
+      answeredAt: null,
+      isOptional: false,
+      reason: null
+    }
+    const list = isKnown ? of(runId) : [...of(runId), asked]
+    reviewers.set(
+      runId,
+      list.map((reviewer) => (reviewer.person.id === personId ? { ...reviewer, ...change } : reviewer))
+    )
+  }
+
+  return {
+    of,
+    answer: (runId, personId, verdict) =>
+      set(runId, personId, { state: verdict ?? "waiting", answeredAt: verdict && now() }),
+    judge(runId) {
+      const required = of(runId).filter(({ isOptional }) => !isOptional)
+      const approvals = of(runId).filter(({ state }) => state === "approved").length
+
+      if (required.some(({ state }) => state === "waiting")) {
+        return "review"
+      }
+
+      if (required.some(({ state }) => state === "rejected")) {
+        return "rejected"
+      }
+
+      return approvals >= NEEDED_APPROVALS ? "approved" : "review"
+    },
+    setReviewer: async (runId, { personId, isOptional }) => set(runId, personId, { isOptional }),
+    async removeReviewer(runId, personId) {
+      reviewers.set(
+        runId,
+        of(runId).filter(({ person }) => person.id !== personId)
+      )
+    },
+    remindReviewer: async () => undefined
+  }
+}

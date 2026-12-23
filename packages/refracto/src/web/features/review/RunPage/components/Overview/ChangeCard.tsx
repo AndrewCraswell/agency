@@ -1,23 +1,21 @@
-import { Body1Strong, Button, Card, CardFooter, Checkbox, mergeClasses } from "@fluentui/react-components"
-import type { MouseEvent } from "react"
 import type { Change } from "../../../../../../review/model.ts"
-import { Desk } from "../../../../../shared/components/Desk/Desk.tsx"
 import { MissingPicture } from "../../../../../shared/components/MissingPicture/MissingPicture.tsx"
 import { PictureSheet, sheetOf } from "../../../../../shared/components/PictureSheet/PictureSheet.tsx"
-import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
+import { Pin } from "../../../../../shared/components/Pin/Pin.tsx"
 import { leadShot, type ReviewGroupId } from "../../../../../shared/state/review.ts"
 import type { Review } from "../../../useReview.ts"
 import { CardStatus } from "./CardStatus.tsx"
 import { useChangeCardStyles } from "./ChangeCard.styles.ts"
 import { cardSizes } from "./ChangeCard.utils.ts"
 import { ExampleFan } from "./ExampleFan.tsx"
+import { ReviewCard, type CardSelection } from "./ReviewCard.tsx"
 
 export interface ChangeCardProps {
   change: Change
   group: ReviewGroupId
   review: Review
   /** Whether people can select it, and did. Null once it has a decision. */
-  selection: { isSelected: boolean; onSelect: (isSelected: boolean) => void } | null
+  selection: CardSelection | null
   /** While something is selected, every card shows its checkbox. */
   isSelecting: boolean
   onOpen: () => void
@@ -35,64 +33,38 @@ export function ChangeCard({ change, group, review, selection, isSelecting, onOp
   const { width, height } = cardSizes[group]
   const shot = leadShot(change)
   const sheet = shot && sheetOf(shot)
-  const isSelected = selection?.isSelected ?? false
-
-  function handleClick({ target }: MouseEvent) {
-    if (!(target instanceof Element && target.closest("input, .fui-Checkbox"))) {
-      onOpen()
-    }
-  }
+  const open = review.conversationsOf(change).filter(({ resolved }) => !resolved)
 
   return (
-    <Card
-      aria-label={name}
-      focusMode="off"
-      className={mergeClasses(classes.card, !isSelecting && classes.quiet, isSelected && classes.selected)}
-      {...(selection && {
-        selected: isSelected,
-        onSelectionChange: (_, { selected }) => selection.onSelect(selected),
-        floatingAction: (
-          <Checkbox
-            checked={isSelected}
-            aria-label={`Select ${name}`}
-            className={mergeClasses("change-checkbox", classes.checkbox)}
-            onChange={(_, { checked }) => selection.onSelect(Boolean(checked))}
-          />
-        )
-      })}
-      onClick={handleClick}
+    <ReviewCard
+      label={name}
+      selectLabel={`Select ${name}`}
+      title={title}
+      subtitle={spread ? `${subtitle}, ${spread}` : subtitle}
+      kind={kind}
+      height={isWide ? WIDE_HEIGHT : height}
+      selection={selection}
+      isSelecting={isSelecting}
+      isSmall={group === "done"}
+      end={<CardStatus change={change} review={review} />}
+      onOpen={onOpen}
     >
-      <Desk kind={kind} height={isWide ? WIDE_HEIGHT : height}>
-        {isWide && <ExampleFan shots={change.shots} />}
-        {!isWide && !sheet && <MissingPicture />}
-        {!isWide && sheet && (
-          <PictureSheet
-            {...sheet}
-            width={width - DESK_PADDING.width}
-            height={height - DESK_PADDING.height}
-            maxScale={LARGEST_SCALE}
-            canWipe
-          />
-        )}
-      </Desk>
-      <CardFooter className={mergeClasses(classes.footer, group === "done" && classes.smallFooter)}>
-        <span className={classes.words}>
-          <Button
-            appearance="transparent"
-            className={classes.title}
-            onClick={(event) => {
-              event.stopPropagation()
-              onOpen()
-            }}
-          >
-            <Body1Strong wrap={false} truncate>
-              {title}
-            </Body1Strong>
-          </Button>
-          <Quiet isTruncated>{spread ? `${subtitle}, ${spread}` : subtitle}</Quiet>
+      {isWide && <ExampleFan shots={change.shots} />}
+      {!isWide && !sheet && <MissingPicture />}
+      {!isWide && sheet && (
+        <PictureSheet
+          {...sheet}
+          width={width - DESK_PADDING.width}
+          height={height - DESK_PADDING.height}
+          maxScale={LARGEST_SCALE}
+          canWipe
+        />
+      )}
+      {open.length > 0 && (
+        <span className={classes.pin}>
+          <Pin conversations={open} />
         </span>
-        <CardStatus change={change} review={review} />
-      </CardFooter>
-    </Card>
+      )}
+    </ReviewCard>
   )
 }

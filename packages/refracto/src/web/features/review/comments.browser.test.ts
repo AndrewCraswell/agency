@@ -1,0 +1,227 @@
+import type { Page } from "playwright"
+import { describe, expect, it } from "vitest"
+import type { ReviewSource } from "../../../review/source.ts"
+import { isShown, prepareApp } from "../../testing/prepareApp.ts"
+import { failsToAnswer } from "../../testing/sources.ts"
+
+const openApp = prepareApp()
+const ON_A_CHECKBOX = "/runs/1042/checkbox--checked"
+
+const boxOf = (page: Page) => page.getByRole("textbox", { name: "Comment", exact: true })
+
+async function findConversation(source: ReviewSource, text: string) {
+  const conversations = await source.listConversations("1042")
+
+  return conversations.find(({ messages }) => messages.some((message) => message.text.includes(text)))
+}
+
+/** Clicks the part of the picture that shows, at this share of its width and height. */
+async function pointAt(page: Page, x: number, y: number) {
+  await page.getByRole("img", { name: /, after$/ }).waitFor()
+  await page.keyboard.press("c")
+  await page.getByRole("button", { name: "Done" }).waitFor()
+  const picture = await page.getByRole("region", { name: "Comparison" }).getByRole("presentation").last().boundingBox()
+  await page.mouse.click(picture!.x + picture!.width * x, picture!.y + picture!.height * y)
+  await boxOf(page).waitFor()
+}
+
+describe("commenting on a picture", () => {
+  it("keeps the part, the words, and the people in them", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+
+    await boxOf(page).pressSequentially("Is this bigger on purpose, @dais")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).waitFor()
+    await page.keyboard.press("Enter")
+    await page.keyboard.press("Enter")
+
+    await expect
+      .poll(() => findConversation(source, "bigger on purpose"))
+      .toMatchObject({
+        place: { changeId: "checkbox--checked", part: "Email me a copy" },
+        messages: [{ text: "Is this bigger on purpose, @Daisy Phillips", mentions: [{ id: "daisy" }] }]
+      })
+    await expect.poll(isShown(page.getByText("Comment added"))).toBe(true)
+  })
+
+  it("works without a mouse", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await page.getByRole("img", { name: /, after$/ }).waitFor()
+
+    await page.keyboard.press("c")
+    await page.getByRole("button", { name: "Done" }).waitFor()
+    await page.keyboard.press("Enter")
+    await boxOf(page).fill("The gap looks uneven")
+    await page.keyboard.press("Enter")
+
+    await expect.poll(() => findConversation(source, "uneven")).toMatchObject({ place: { x: 0.5, y: 0.5 } })
+  })
+
+  it("stops when someone presses Escape, and brings the decisions back", async () => {
+    const { page } = await openApp(ON_A_CHECKBOX)
+    await page.getByRole("img", { name: /, after$/ }).waitFor()
+
+    await page.keyboard.press("c")
+    await expect.poll(isShown(page.getByText("Click a part, or drag over an area"))).toBe(true)
+    await page.keyboard.press("Escape")
+
+    await expect.poll(isShown(page.getByRole("button", { name: "Approve", exact: true }))).toBe(true)
+  })
+
+  it("keeps the words when they can’t be sent, and sends them on the next try", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await page.route("**/conversations", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback()
+    )
+    await pointAt(page, 0.55, 0.36)
+
+    await boxOf(page).fill("Is the text bigger on purpose?")
+    await page.keyboard.press("Enter")
+    await page.getByText("Not sent. Your words are still here.").waitFor()
+    expect(await boxOf(page).inputValue()).toBe("Is the text bigger on purpose?")
+
+    await page.unroute("**/conversations")
+    await page.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(() => findConversation(source, "bigger on purpose")).toBeTruthy()
+  })
+})
+
+describe("a conversation", () => {
+  it("opens from its link, and takes an answer and a reaction", async () => {
+    const { page, source } = await openApp("/runs/1042/button--primary?comment=t2")
+    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+
+    await conversation.getByRole("textbox", { name: "Reply" }).fill("Thanks, that helps")
+    await page.keyboard.press("Enter")
+    await expect.poll(isShown(conversation.getByText("Thanks, that helps"))).toBe(true)
+
+    await conversation.getByRole("button", { name: "Add a reaction" }).first().click()
+    await page.getByRole("button", { name: "Thumbs up" }).last().click()
+
+    await expect
+      .poll(async () => (await findConversation(source, "Corners match"))?.messages[0]?.reactions)
+      .toContainEqual(expect.objectContaining({ emoji: "👍" }))
+  })
+
+  it("opens someone’s card, and keeps it open after a click on their name", async () => {
+    const { page } = await openApp("/runs/1042/dropdown--open?comment=t3")
+    const card = page.getByRole("group", { name: "Mona Kane" })
+    const name = page.getByRole("button", { name: "@Mona Kane" }).first()
+
+    await name.hover()
+    await card.waitFor()
+    await name.click()
+    await card.getByText("Owns").waitFor()
+
+    await page.keyboard.press("Escape")
+    await expect.poll(() => card.count()).toBe(0)
+  })
+
+  it("takes the whole width of a phone, and gives the picture back", async () => {
+    const { page } = await openApp("/runs/1042/button--primary?comment=t2", { width: 390 })
+    const conversation = page.getByRole("complementary", { name: "Conversation" })
+    await expect.poll(async () => (await conversation.boundingBox())?.width).toBe(390)
+
+    await conversation.getByRole("button", { name: "Close comments" }).click()
+
+    await expect.poll(() => conversation.count()).toBe(0)
+    await expect.poll(isShown(page.getByRole("button", { name: "Approve", exact: true }))).toBe(true)
+  })
+
+  it("holds back the approval of its story until someone resolves it", async () => {
+    const { page, source } = await openApp("/runs/1042/dropdown--open?comment=t3")
+    const conversation = page.getByRole("dialog", { name: "Dropdown field" })
+    // The open conversation hides the page behind it from screen readers.
+    const approve = page.getByRole("button", { name: "Approve", exact: true, includeHidden: true })
+    await conversation.waitFor()
+    await expect.poll(() => approve.getAttribute("aria-disabled")).toBe("true")
+
+    await conversation.getByRole("button", { name: "Resolve" }).click()
+
+    await expect.poll(() => approve.getAttribute("aria-disabled")).not.toBe("true")
+    await expect
+      .poll(() => findConversation(source, "Combobox and Select"))
+      .toMatchObject({ resolved: { by: { id: "ada" } } })
+  })
+
+  it("lets people change and delete only their own words", async () => {
+    const { page, source } = await openApp("/runs/1042/button--primary?comment=t2")
+    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+    const more = conversation.getByRole("button", { name: "More for your comment" })
+    await conversation.waitFor()
+    expect(await more.count()).toBe(1)
+
+    await more.click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await conversation.getByRole("textbox").first().fill("Do all sizes change?")
+    await conversation.getByRole("button", { name: "Save" }).click()
+
+    await expect
+      .poll(() => findConversation(source, "Do all sizes change?"))
+      .toMatchObject({
+        messages: [{}, { isEdited: true }, {}]
+      })
+  })
+})
+
+describe("the comments beside a run", () => {
+  it("lists what is open, and goes to the picture that a conversation is about", async () => {
+    const { page } = await openApp("/runs/1042")
+
+    await page.getByRole("button", { name: "Comments, 5 open" }).click()
+    await page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now.").click()
+
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/runs/1042/button--primary")
+    await expect
+      .poll(isShown(page.getByRole("complementary", { name: "Conversation" }).getByText("Submit form button")))
+      .toBe(true)
+  })
+
+  it.each([1440, 390])("keeps the place of someone who uses the keyboard, %i pixels wide", async (width) => {
+    const { page } = await openApp("/runs/1042", { width })
+    const findFocused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))
+    await page.getByRole("button", { name: "Comments, 5 open" }).press("Enter")
+
+    await page.getByRole("listitem").filter({ hasText: "Corners match the new spec now." }).press("Enter")
+    await expect.poll(findFocused).toBe("Conversation")
+
+    await page.getByRole("button", { name: "All comments" }).press("Enter")
+    await expect.poll(findFocused).toBe("Comments")
+
+    await page.getByRole("button", { name: "Close comments" }).press("Enter")
+    await expect.poll(findFocused).toBe("Comments, 5 open")
+  })
+
+  it("says when they don’t load, and tries again", async () => {
+    let isBroken = true
+    const { page } = await openApp("/runs/1041?comments=open", {
+      source: { listConversations: () => (isBroken ? failsToAnswer() : Promise.resolve([])) }
+    })
+    await page.getByText("Comments didn’t load").waitFor()
+
+    isBroken = false
+    await page.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(isShown(page.getByText("No comments yet"))).toBe(true)
+  })
+})
+
+describe("reviewers", () => {
+  it("asks someone else, and lets the run wait for them", async () => {
+    const { page, source } = await openApp("/runs/1042")
+    const findDaniela = async () => {
+      const run = await source.loadRun("1042")
+
+      return run?.reviewers.find(({ person }) => person.name === "Daniela Mandera")
+    }
+
+    await page.getByRole("button", { name: /^Reviewers/ }).click()
+    await page.getByRole("button", { name: "Add a reviewer" }).click()
+    await page.getByRole("combobox", { name: "Add a reviewer" }).pressSequentially("daniela")
+    await page.getByRole("option", { name: /Daniela Mandera/ }).click()
+    await expect.poll(findDaniela).toMatchObject({ state: "waiting", isOptional: true })
+
+    await page.getByRole("button", { name: "More for Daniela Mandera" }).click()
+    await page.getByRole("menuitem", { name: "Make required" }).click()
+    await expect.poll(findDaniela).toMatchObject({ isOptional: false })
+  })
+})

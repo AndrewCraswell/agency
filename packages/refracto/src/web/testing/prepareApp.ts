@@ -32,7 +32,8 @@ export function prepareApp() {
       build: { outDir: appDir, emptyOutDir: true, chunkSizeWarningLimit: 5000 }
     })
     browser = await chromium.launch()
-  }, 60_000)
+    // Building takes a few times longer on a busy computer.
+  }, 180_000)
 
   afterAll(async () => {
     await browser?.close()

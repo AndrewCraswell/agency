@@ -1,4 +1,4 @@
-import type { Change } from "../../review/model.ts"
+import type { Change, Conversation } from "../../review/model.ts"
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
@@ -18,7 +18,10 @@ export async function failsToAnswer(): Promise<never> {
 export const withManyWaiting: SourceChange = (demo) => ({
   async listRuns() {
     const [runs, { me }] = await Promise.all([demo.listRuns(), demo.loadProject()])
-    const waiting = runs.filter(({ outcome, reviewer }) => outcome === "review" && reviewer?.id === me.id)
+    const waiting = runs.filter(
+      ({ outcome, reviewers }) =>
+        outcome === "review" && reviewers.some(({ person, state }) => person.id === me.id && state === "waiting")
+    )
     const copies = Array.from({ length: COPIES }, (_, index) =>
       waiting.map((run) => ({ ...run, id: `${run.id}-${index + 1}` }))
     )
@@ -99,4 +102,52 @@ export const withOneWeek: SourceChange = (demo) => ({
 export const withNothingWaiting: SourceChange = (demo) => ({
   listRuns: async () =>
     (await demo.listRuns()).map((run) => (run.outcome === "review" ? { ...run, outcome: "approved" as const } : run))
+})
+
+/** Changes one conversation of every run that has it. */
+export function withConversation(
+  id: string,
+  change: (conversation: Conversation) => Partial<Conversation>
+): SourceChange {
+  return (demo) => ({
+    listConversations: async (runId) =>
+      (await demo.listConversations(runId)).map((conversation) =>
+        conversation.id === id ? { ...conversation, ...change(conversation) } : conversation
+      )
+  })
+}
+
+/** Everything that people write or choose fails to arrive. */
+export const withNothingSaved: SourceChange = () => ({
+  startConversation: failsToAnswer,
+  updateConversation: failsToAnswer,
+  addMessage: failsToAnswer,
+  updateMessage: failsToAnswer,
+  setReviewer: failsToAnswer,
+  removeReviewer: failsToAnswer
+})
+
+/** This person approved the run already, and others didn't. */
+export const withApproval: SourceChange = (demo) => ({
+  async loadRun(id) {
+    const [run, { me }] = await Promise.all([demo.loadRun(id), demo.loadProject()])
+
+    return (
+      run && {
+        ...run,
+        canChangeReview: true,
+        changes: run.changes.map((change) => ({ ...change, verdict: "approved" as const })),
+        reviewers: run.reviewers.map((reviewer) =>
+          reviewer.person.id === me.id
+            ? { ...reviewer, state: "approved" as const, answeredAt: run.startedAt }
+            : reviewer
+        )
+      }
+    )
+  }
+})
+
+/** This person read every message. */
+export const withNothingUnread: SourceChange = (demo) => ({
+  listNotices: async () => (await demo.listNotices()).map((notice) => ({ ...notice, isUnread: false }))
 })

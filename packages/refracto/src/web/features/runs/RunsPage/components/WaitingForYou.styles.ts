@@ -9,5 +9,6 @@ export const useWaitingForYouStyles = makeStyles({
     borderRadius: tokens.borderRadius2XLarge
   },
   words: { display: "grid" },
-  rest: { marginTop: "16px" }
+  actions: { display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "end", gap: "8px" },
+  order: { minWidth: "160px" }
 })

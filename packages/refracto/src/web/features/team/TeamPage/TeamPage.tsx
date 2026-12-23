@@ -57,7 +57,7 @@ export function TeamPage() {
               {waiting.length > 0 ? (
                 <div className={classes.runs}>
                   {waiting.map((run) => (
-                    <AssignableRun key={run.id} run={run} team={team} />
+                    <AssignableRun key={run.id} run={run} />
                   ))}
                 </div>
               ) : (

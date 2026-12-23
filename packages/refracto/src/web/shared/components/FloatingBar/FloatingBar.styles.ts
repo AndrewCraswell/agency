@@ -1,5 +1,9 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { PHONE } from "../../media.ts"
+import { COVERING, TIGHT } from "../../media.ts"
+
+/** Two rows: how to look at the picture, and what to do with it. */
+const twoRows = { flexWrap: "wrap", justifyContent: "center" } as const
+const rowBreak = { flexBasis: "100%", height: "0", minHeight: "0", margin: "0", visibility: "hidden" } as const
 
 export const useFloatingBarStyles = makeStyles({
   bar: {
@@ -16,12 +20,14 @@ export const useFloatingBarStyles = makeStyles({
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: tokens.shadow28,
     zIndex: 10,
-    [PHONE]: { flexWrap: "wrap", justifyContent: "center" }
+    [COVERING]: twoRows,
+    [TIGHT]: twoRows
   },
   divider: {
     flex: "none",
     height: "24px",
     margin: "0 8px",
-    [PHONE]: { flexBasis: "100%", height: "0", minHeight: "0", margin: "0", visibility: "hidden" }
+    [COVERING]: rowBreak,
+    [TIGHT]: rowBreak
   }
 })

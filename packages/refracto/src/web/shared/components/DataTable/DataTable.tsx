@@ -19,6 +19,8 @@ export interface DataTableColumn<Row> {
   flex: string
   /** Leave the column out on phones. */
   isExtra?: boolean
+  /** Leave the column out until there is a lot of room. */
+  needsWideWindow?: boolean
   compare?: (a: Row, b: Row) => number
   render: (row: Row) => ReactNode
 }
@@ -47,7 +49,7 @@ export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: Da
     const column = columns.find(({ id }) => id === columnId)
 
     return {
-      className: mergeClasses(classes.cell, column?.isExtra && classes.extra),
+      className: mergeClasses(classes.cell, column?.isExtra && classes.extra, column?.needsWideWindow && classes.wide),
       style: { flex: column?.flex }
     }
   }
