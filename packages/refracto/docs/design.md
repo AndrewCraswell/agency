@@ -1,6 +1,7 @@
 # Refracto design
 
-Status: the local path and the screens of the review app are built. The cloud adapters and publishing are still proposals.
+Status: the local path, the review app, the shared image for screenshots, and the check for pull requests are built. Storage in
+Cloudflare R2, the hosted dashboard, and the published Storybooks are built too, but have only run against stand-ins.
 [What is left to build](remaining-work.md) lists the rest. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
@@ -20,7 +21,7 @@ adapters. A public plugin system comes later.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
 6. **Review** the changes in the review app or in the terminal. Accepting a change updates the baseline.
 
-If a publisher is configured, the build is also published after step 1, and the pull request links to it.
+For a pull request, a second workflow also publishes the build and links to it.
 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
 
@@ -35,13 +36,15 @@ export default defineConfig({
   blobs: localFolder()
 })
 
-// The same project, captured on Azure browsers with images in Cloudflare R2
+// The same project, captured in the image that the whole team shares, with images and runs in Cloudflare R2
+const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
+
 export default defineConfig({
   builder: vite(),
   packageManager: pnpm(),
-  runner: playwrightWorkspaces({ os: "windows" }),
-  blobs: r2({ accountId, bucket }),
-  publisher: cloudflarePreviews({ accountId, worker })
+  runner: containerRunner(),
+  blobs: imagesIn(objects),
+  records: { ...localFiles(), ...runsIn(objects, "shop") } // baselines stay in git
 })
 ```
 
@@ -55,8 +58,8 @@ export default defineConfig({
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
-| `@repo/refracto-azure` | Playwright Workspaces runner | `@repo/refracto/contracts` |
-| `@repo/refracto-cloudflare` | R2 blob store and Storybook publisher | `@repo/refracto/contracts` |
+| `@repo/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@repo/refracto/contracts` and `adapters/` |
+| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@repo/refracto/contracts`, `adapters/`, and `review/` |
 
 The first six are folders in `@repo/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
@@ -116,12 +119,25 @@ interface BlobStore {
   write(hash: string, bytes: Uint8Array): Promise<void> // writing the same hash twice is safe
 }
 
-/** Keeps run records and approved baselines. */
-interface RecordStore {
+/** Keeps files under names, such as a bucket does. A cloud provider only needs this one. */
+interface ObjectStore {
+  name: string
+  has(key: string): Promise<boolean>
+  read(key: string, length?: number): Promise<{ bytes: Uint8Array; version: string } | null>
+  write(key: string, bytes: Uint8Array, options: WriteOptions): Promise<boolean> // false if someone else saved first
+  list(prefix: string, limit: number): Promise<readonly { key: string; version: string }[]>
+}
+
+/** Keeps run records and approved baselines. Each half can also stand alone, because they often live apart. */
+interface RecordStore extends RunStore, BaselineStore {}
+interface RunStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
   updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord> // starts from the latest save
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
+  listRuns(limit: number): Promise<readonly RunRecord[]> // newest first
+}
+interface BaselineStore {
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
@@ -134,12 +150,12 @@ type RecordedFailure = { reason: FailureReason; message: string }
 type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
 
-/** Reads branch and commit details from a CI service, and links back to it. */
+/** Knows one CI service. */
 interface CiProvider {
   name: string
   detect(env: Env): boolean
-  read(env: Env): Promise<{ commit: string; branch: string; runUrl?: string }>
-  postLink(link: { label: string; url: string; commit: string }): Promise<void>
+  readChange(env: Env): Promise<{ commit: string; branch: string }> // the change that is tested, which git can't tell
+  reporter: Reporter // shows the result on the service's own page
 }
 
 /** Writes a finished run in some format. */
@@ -154,8 +170,8 @@ Five boundaries matter most:
 - **A runner only supplies browsers.** The engine owns everything that happens on the page, so a story is captured the
   same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
 - **Where browsers run and where the Storybook is served are separate choices.** The engine has a small web server of its own.
-  Capture browsers load the Storybook from that server or from the published address. A hosted runner must let its browsers
-  reach the engine's local addresses, which Workspaces does through a tunnel.
+  Capture browsers load the Storybook from that server or from the published address. A runner whose browsers are elsewhere
+  must let them reach the engine's local addresses. The container does that with Playwright's `exposeNetwork`.
 - **Approvals are sent as changes, not as a whole file.** Two people approving different stories can't overwrite each
   other. Each change also names the baseline it replaces, so a store can refuse an approval that is out of date.
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
@@ -166,7 +182,7 @@ Five boundaries matter most:
 
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
-A contract enters the code with its first adapter, so `SitePublisher` and `CiProvider` exist only in this document for now.
+A contract enters the code when it has two adapters to describe, so `SitePublisher` exists only in this document for now.
 
 ### What changed while building the local path
 
@@ -183,8 +199,9 @@ A contract enters the code with its first adapter, so `SitePublisher` and `CiPro
 
 ### Checks on the foundation
 
-- Adding an adapter to an existing area needs no engine change. Playwright Workspaces and R2 are the test, because they
-  arrive after the local path works. If either one forces a change, this doc will record what and why.
+- Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
+  R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
+  that the dashboard can learn a picture's size without downloading it.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 
@@ -198,17 +215,16 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 | Affected stories, for any builder | Needs the module graph. Vite's stats file lists each module and what imports it; webpack's and Rspack's formats are unchecked | Add an optional `readModuleGraph` to the builder. No graph means capture everything |
 | Yarn, npm, Bun, Deno | None for running commands. Affected stories also needs lockfile differences | Add an optional method |
 | Firefox and WebKit | The launch flags are Chromium-only | Keep one rendering profile per browser, inside the engine |
-| Azure Blob, S3, MinIO | None known | |
+| Azure Blob, S3, MinIO | None known. Each one is another `ObjectStore` | |
 | Deleting old images | A blob store can't list or delete | Add optional methods |
 | Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
-| Hosted record store | It gets the project, branch, and commit, which the local store ignores. It may also need the commit's ancestors, to find the right earlier baselines | Add the ancestors to `BaselineScope` |
 | Azure DevOps | None known | |
 
 ## The review app
 
 `refracto open` serves the app from this computer. The app only talks to a `ReviewSource`, an interface with one method for
 each thing it loads or does. Two sources exist: `createLocalSource` reads the runs that Refracto saved, and
-`createDemoSource` holds a made-up project in memory. A hosted Refracto would be a third one, with no change to the app.
+`createDemoSource` holds a made-up project in memory. The hosted dashboard uses the first one too, with other stores.
 
 - **One request handler.** `handleReviewRequest` takes a web-standard `Request` and returns a `Response`. The local server,
   the tests, and Storybook all use it, and it could run on Cloudflare Workers.
@@ -279,9 +295,9 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 
 | Data | Location | In git? |
 |---|---|---|
-| Images, named by the SHA-256 of the PNG file | Blob store: `.refracto/images/` or R2 | No, unless a team commits its local folder |
+| Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its accepted violations, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
-| Run records and review decisions | `.refracto/runs/` | No |
+| Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story or neighboring lines.
@@ -292,13 +308,16 @@ Every capture uses one fixed rendering profile. Changing the profile changes the
 environment.
 
 - **Drawing:** software rendering, grayscale text smoothing, sRGB color, fixed device scale, hidden scrollbars and caret.
-- **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026, and `Math.random` is seeded.
+- **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026. `Math.random` and `crypto` give the same
+  numbers and IDs in the same order every time.
   `Date.now()` starts at that moment and counts up, because popular debounce helpers use it to measure time and would never
   fire if it stood still. Timers stay real, because play functions and axe need them. Refracto doesn't use Playwright's fake
   clock: it replaces timers, and made each axe run about 500 ms slower.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on, and CSS animations are finished before the screenshot.
-- **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running.
+- **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
+  until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
+  page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook jumps animations to their end instead. That cut each capture by about a third.
 - **Isolation:** every story gets its own page load and clean browser storage.
@@ -310,6 +329,10 @@ the baseline, the story passes and is listed as unstable. If the two captures di
 as new or changed, and as unstable. Accessibility is only checked on the first capture. A new story that looks exactly like
 its approved image from another environment isn't captured again, because that image has already shown up twice.
 
+A story that fails also gets a second try, unless it already fails the same way on main. Testing Library gives up on an
+element after one second, which a busy computer can need for the page alone. If the second try works, its picture counts, and
+the story is listed as unstable.
+
 The second capture costs the most on a project's first run, where every story is new. In 44 captures of a real app's stories
 it added 56% to the time spent on stories with accessibility checks, and 84% without them. Later runs only pay for stories
 that are new or changed.
@@ -320,10 +343,18 @@ baseline, or took the image that was then approved. The mark is only a label: th
 goes away once someone approves an image whose two captures agreed. Refracto reads the earlier runs only when a story changed
 and its captures agreed.
 
-Any pixel difference counts, however small. In the same environment an unchanged story should draw exactly the same pixels,
-so a tolerance would only hide real changes. In practice about 1 in 100 stories of the review app, all with scaled-down
-pictures, still comes back 2 or 3 pixels different. [What is left to build](remaining-work.md) starts with that. Comparing
-two large images takes 0.1 to 0.5 seconds, so it runs on separate threads and doesn't hold up captures.
+Any pixel difference counts, however small. In the same environment an unchanged story draws exactly the same pixels, so a
+tolerance would only hide real changes. The [benchmark](benchmark.md#the-same-pixels-every-time) has the counts. Comparing two
+large images takes 0.1 to 0.5 seconds, so it runs on separate threads and doesn't hold up captures.
+
+These made Chromium draw the same page in slightly different ways, and the rendering profile rules each one out:
+
+| Cause | Answer |
+|---|---|
+| The page was still changing | Wait until it is still and the browser is idle, as above |
+| Parts that were drawn while the page changed were a step of color off | Draw the whole page again once it is still |
+| A picture that is shown in two sizes was shrunk from its other size | Hide pictures until all of them can be drawn in the page's order, on one thread |
+| Drawing code that suits each processor rounds colors differently | Turn that code off |
 
 A screenshot always covers the whole page, so that nothing outside the component goes unnoticed. For a small component most
 of that is empty, so after each screenshot Refracto also records which part of the page the story draws on. The review app
@@ -360,23 +391,29 @@ The gap: whoever can commit to a branch can also edit its baselines. A pull requ
 
 ## Publishing the Storybook
 
-`refracto run` publishes the build when a publisher is configured. `refracto publish` does it alone, with no visual tests.
+The workflow that saves a run also saves its Storybook in R2, and the dashboard's Worker shows it. An earlier version of this
+design chose Cloudflare Workers Previews. The dashboard now has its own Worker and sign-in, and reusing those is simpler: there
+is no second product to set up, no other tool in CI, and the same people get in.
 
-Publishing has its own contract, separate from the blob store, because its addresses must outlive the run and control who can
-open them.
-
-**Recommended host: Cloudflare Workers Previews**, in the user's own account.
-
-| | Workers Previews (recommended) | R2 |
+| | R2 and the dashboard's Worker (built) | Workers Previews |
 |---|---|---|
-| Branch and commit addresses | Built in | Refracto would have to build and run a Worker for them |
-| Private access | Cloudflare Access, set once per Worker | The same Access setup, in front of that Worker |
-| Cost | Requests to static files are free | Storage, and a Worker call for each request |
-| Commit link lifetime | The latest 100 builds of each branch, in the 100 most recently used branches (500 on paid plans) | As long as the user keeps the files |
+| Extra setup | A second address for the Worker | Wrangler in CI, and Cloudflare Access |
+| Who gets in | Whoever can see the repository on GitHub | Whoever the team's Access rules let in |
+| Addresses | One for each run | One for each branch and commit |
+| Cost | Storage, and a Worker call for each file | Requests to static files are free |
+| Link lifetime | As long as the user keeps the files | The latest 100 builds of each branch, in the 100 most recently used branches (500 on paid plans) |
 
-Links that expire are an acceptable price for having nothing extra to run. The busiest branch loses old links first: with 20
-builds a day on `main`, a commit link lasts about 5 days. The branch link keeps working, and running `refracto publish` on an
-old commit creates a new link. If a team needs permanent links, an R2 publisher can be added under the same contract.
+- **Another address than the dashboard's.** Anyone's pull request can put code in a Storybook. On the dashboard's address, that
+  code could approve changes as the person who opens it. The Worker refuses to start when both addresses are the same.
+- **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
+  lasts 7.5 hours.
+- **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
+  the Storybook is in a folder.
+- **Links inside a build are left out.** The build can come from a fork, and a link could point to any file on the CI machine.
+
+### If a team wants public links or branch addresses
+
+Workers Previews could be a second way to publish. The rest of this section is what that would take.
 
 When a team passes the branch limit, Cloudflare deletes the branch that was published least recently, with all its commit
 links. Baselines and test results are not affected. A team producing many AI-written branches could reach 100 quickly, so the
@@ -413,8 +450,36 @@ Loading a private published Storybook in a capture browser is harder than it loo
 
 The publisher's `authorize` method leaves room for an answer without fixing one now.
 
-**In GitHub.** The GitHub Actions adapter adds the commit's address to the pull request's checks as a commit status, which
-needs the `statuses: write` permission. Pull requests from forks get no secrets, so they are captured but not published.
+## Reviewing a pull request
+
+1. **Find what changed.** A package takes part when it has a `refracto.config.ts`, and it or something it depends on changed.
+2. **Build once.** One machine builds the Storybook and shares it with the others as an artifact.
+3. **Capture on many machines.** Each takes an equal share of the stories: one machine for each 100 stories, up to 16. They
+   all use the same image from `@repo/refracto-container`, which comes from the cache.
+4. **Join the parts.** `refracto merge` checks that every planned story has exactly one result, because a story that nobody
+   captured would otherwise pass. The check fails while something needs a review.
+5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull
+   request.
+6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
+   commit with the new baselines, which starts the check again.
+
+**Forks.** The first workflow has no secrets, so anyone's pull request can run it. The second has the keys to R2, and GitHub
+always runs it with the code on the main branch. To it, a pull request's results are only data: GitHub says which branch and
+commit they belong to, every run gets a new ID, so none can replace another, and parts that hold approvals or unsafe links are
+refused.
+
+**Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
+database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names
+the person who approved. It never commits to the main branch, and it can't commit to a fork.
+
+## The hosted dashboard
+
+The same review app, on a Cloudflare Worker in the user's own account. `packages/refracto-cloudflare/src/worker.ts` lists what
+to connect to it.
+
+- **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
+  database. People who can see the repository can open the dashboard, and people who can push to it can review.
+- **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
 
 ## Keeping hosted browsers fast
 
@@ -433,7 +498,7 @@ Storybook off the public internet.
 What remains is the delay on each Playwright command between the engine and the browser. The engine keeps that low by
 doing the per-story work in one script inside the page. By default, Workspaces picks the Azure region closest to the client.
 
-**Measure before settling.** When the Workspaces runner is built, compare the tunnel with loading a public sample Storybook from
+**Measure before settling.** When a runner for Playwright Workspaces is built, compare the tunnel with loading a public sample Storybook from
 its published address, at 1, 20, and 50 workers. Record first-story time, later-story time, and snapshots per second. The
 published address wins if it captures at least 20% more snapshots per second, or costs at least 20% less per 1,000 snapshots,
 without making the other one worse. Only then is private sign-in for capture browsers worth solving. Until that is solved,
@@ -447,20 +512,19 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Storybook builders | Vite | | webpack, Rspack/Rsbuild |
 | Package managers | pnpm | | npm, Yarn classic and Berry, Bun, Deno |
 | Browsers | Chromium | | Firefox, WebKit |
-| Capture runners | Local Playwright | Playwright Workspaces | Remote Playwright endpoint |
+| Capture runners | Local Playwright | One shared Linux image | Playwright Workspaces on Azure, remote Playwright endpoint |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
-| Records | Local files | | Hosted store |
+| Records | Local files | Runs in Cloudflare R2, baselines on a GitHub branch | |
+| Dashboard | On your own computer | Cloudflare Workers | Several projects in one |
 | CI | Exit codes | GitHub Actions | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
-| Storybook publishing | | Cloudflare Workers Previews | Other hosts |
+| Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |
 | Checks | Screenshots, play-function failures, accessibility with axe-core | | |
 | Story selection | Every story | | Only affected stories |
-| Scale-out | One machine, many workers | | Many machines sharing one build |
+| Scale-out | One machine, many workers | Many machines sharing one build | |
 
-Until creating cloud resources is approved, the Workspaces runner is tested against a local Playwright server and R2
-against Cloudflare's local emulator. Neither test proves speed, sign-in, or how Workspaces treats launch flags.
-Publishing is tested against a stand-in, which can't
-prove that Access really blocks visitors.
+Cloudflare comes first, and Azure next. Until creating cloud resources is approved, R2, GitHub, and the sign-in are tested
+against small stand-ins. Those don't prove speed, or that the real services answer the same way.
 
 ## Accessibility checks
 
@@ -574,7 +638,8 @@ The diff library, worker count, web server, and terminal review can all change w
 ## Libraries
 
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
-`pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` in the Cloudflare package only.
+`pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` and `better-auth` in the
+Cloudflare package only.
 The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:
@@ -584,5 +649,5 @@ These need approval before the adapters that use them are built:
 | `@azure/playwright` and `@azure/identity` | MIT | Azure only | Microsoft's connection helper and sign-in |
 | `cf` | MIT or Apache-2.0 | Cloudflare only | Cloudflare's local R2 emulator, for the contract tests. Its S3 endpoint is experimental |
 
-**To settle when publishing is built:** Cloudflare's docs describe Previews through Wrangler 4.135 or later. If the `cf` CLI or a
-documented API can create them too, Refracto will use that. If not, publishing needs Wrangler, and that is a separate approval.
+**To settle before anyone deploys the dashboard:** Cloudflare's docs describe deploying a Worker through Wrangler. If the `cf` CLI
+or a documented API can do it too, Refracto will use that. If not, it needs Wrangler, and that is a separate approval.

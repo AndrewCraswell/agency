@@ -4,8 +4,8 @@ Visual regression testing for Storybook that runs on your own machine. Refracto 
 compares it with an approved baseline, checks accessibility, and tells CI whether the change can merge. "Refracto" is a
 working name.
 
-It currently supports Storybooks built with Vite, projects that use pnpm, and local Chromium on Windows, macOS, and
-Linux. It has only been tested on Windows. The [design](docs/design.md) covers how it works and what comes next, and the
+It currently supports Storybooks built with Vite, projects that use pnpm, and Chromium on Windows, macOS, and Linux. It
+has only been tested on Windows. The [design](docs/design.md) covers how it works and what comes next, and the
 [benchmark](docs/benchmark.md) shows how fast it is.
 
 ## Get started
@@ -107,7 +107,19 @@ Each run also writes `report.json` and `junit.xml` to `.refracto/runs/<run>/`. T
 accessibility tests for each story. A story that already fails on main is a skipped test there.
 
 Baselines belong to one rendering environment: the system, the browser version, and how the machine draws a test page. A
-developer's PC and a CI machine usually have separate baselines, so choose one of them to gate on.
+developer's PC and a CI machine usually have separate baselines. To share them, capture in one image on every computer
+with [`@repo/refracto-container`](../refracto-container/README.md).
+
+In this repository, `.github/workflows/refracto.yml` checks every package that has a `refracto.config.ts` when it, or
+something it depends on, changes in a pull request. It captures the stories on several machines, and fails when
+something needs a review. Run it on `main` once after you add a package, so that later pull requests can show the
+approved pictures next to the new ones.
+
+To split a run yourself, give each machine a part with `refracto run --build-dir <folder> --part 1/4`. Then copy every
+machine's `.refracto/parts` folder to one place and run `refracto merge` there. It has the same exit codes.
+
+To review pull requests in the browser, host the review app with
+[`@repo/refracto-cloudflare`](../refracto-cloudflare/README.md).
 
 ## Configure it
 

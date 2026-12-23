@@ -11,16 +11,21 @@ In the code, `src/review/notImplemented.ts` lists the actions. `src/review/local
 `notImplemented()` for each one. To build a feature, replace that call, then remove its name from the list and from this
 page.
 
-## First: small differences that nobody made
+## The hosted dashboard and the pull request check
 
-Capturing the same build again should give the same pictures. With 108 stories of the review app, 1 story came back as
-changed in each of three runs, by 2 or 3 pixels out of about a million. In one run on a busy computer, 2 stories did, one
-of them by 285 pixels. In all of them, the difference was in thumbnails that the browser had made smaller.
+The code is there. These need someone's approval, an account, or another computer.
 
-| To build | Notes |
+| To do | Notes |
 |---|---|
-| Ignore changes smaller than a chosen share | The setting is designed and has no effect yet. The [design](design.md#repeatable-rendering) argues against a tolerance, and this finding is a reason to look at that choice again |
-| Find the cause in the capture | Look at how Chromium scales pictures before hiding the result |
+| Run the check on GitHub for the first time | The workflows are written and their parts are tested, but GitHub has never run them. The review app also has no approved images yet |
+| Make "Refracto review" a required check | Until then, a failing check doesn't block a merge |
+| Create the R2 bucket, the Worker, and the GitHub App | The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test against the real services |
+| Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
+| Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
+| Try the image with Docker, Podman, and Apple's tool | It has only run with WSL on Windows |
+| Pause videos and go back to their start | A story with a playing video gives another picture each time |
+| Show several projects in one dashboard | One Worker shows one project |
+| Delete old files from R2 | Nothing does. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Sign in, comments, and approvals
 

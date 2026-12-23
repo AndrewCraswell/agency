@@ -63,3 +63,46 @@ keep each run to about a minute by choosing fewer worker counts or rounds.
 | `--workers` | Worker counts, separated by commas |
 | `--rounds` | How many times to repeat each setting. Rounds take turns, so a busy moment doesn't affect only one setting |
 | `--stories` | 320 or fewer |
+
+## The pull request check
+
+Measured on December 23, 2026 with the review app's own 152 stories, on the machine above. It captures in the shared Linux image,
+with 16 workers and accessibility checks on. Other programs kept the computer very busy, so expect better times on an idle one.
+
+**GitHub has never run this check, so its times there are unknown.** These are the workflow's own commands, run one after
+another in a fresh checkout on this computer.
+
+| Step | Time | When |
+|---|---|---|
+| Install what one package needs, with the downloads in the cache | 99 s | On each machine |
+| Build the Storybook | 285 s | Once |
+| Capture half of the stories, with nothing changed | 27 to 48 s | On each of two machines, at the same time |
+| Capture half of the stories, all new, so each is captured twice | 52 to 92 s | The first time only |
+| Join the parts and compare | 9 s | Once |
+
+The image is 174 MB compressed. Building it took about two minutes and starting it under a second. Playwright's own image with
+the same browser is about 1 GB.
+
+### The same pixels every time
+
+| What was repeated | Captures | Identical |
+|---|---|---|
+| The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
+| Two stories that load large pictures, each time in a new page | 500 | 500 |
+| The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
+
+Before Refracto waited for the browser to be idle, 18 to 25 of every 240 captures of those two stories missed a picture.
+
+### What a run costs
+
+GitHub's standard machines are free for public repositories. Cloudflare's prices are from December 2026.
+
+| Item | One run of the review app | Free each month | After that |
+|---|---|---|---|
+| Storage in R2 | 13 MB for the Storybook, 0.2 MB for the run, and about 80 KB for each changed picture | 10 GB, or about 750 runs kept | $0.015 for each GB, and $0.0185 from January 2027 |
+| Writes to R2 | About 440 | 1 million, or about 2,200 runs | $4.50 for each million, or $0.002 a run |
+| Reads from R2 | About 150 to save a run, and a few hundred to review it | 10 million | $0.36 for each million |
+| The dashboard's Worker | A request for each file | 100,000 requests a day | $5 a month. The free plan allows 10 ms of processor time for each request, which may be too little |
+
+Downloads from R2 are free, so looking at pictures costs only the reads. Storage is the only part that keeps growing, and
+almost all of it is old Storybooks.

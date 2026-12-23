@@ -1,0 +1,134 @@
+name: Refracto package
+
+# Reviews the stories of one package: builds its Storybook once, captures it on several machines, and joins the parts.
+on:
+  workflow_call:
+    inputs:
+      folder:
+        description: The package's folder, such as packages/refracto.
+        type: string
+        required: true
+      id:
+        description: The folder without slashes, for names that can't have them.
+        type: string
+        required: true
+      image:
+        description: The name of the image for screenshots, which is also its key in the cache.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  FOLDER: ${{ inputs.folder }}
+
+jobs:
+  build:
+    name: Build the Storybook
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: betterapps-hq/pipelines/github/actions/setup@main
+        with:
+          install: "false"
+      - uses: ./.github/actions/refracto-setup
+        with:
+          folder: ${{ inputs.folder }}
+      - name: Build the Storybook
+        run: pnpm --filter "./$FOLDER" exec storybook build --disable-telemetry --output-dir .refracto/storybook
+      - uses: actions/upload-artifact@v7
+        with:
+          name: storybook-${{ inputs.id }}
+          path: ${{ inputs.folder }}/.refracto/storybook
+          include-hidden-files: true
+          retention-days: 3
+      # One machine for each 100 stories, up to 16.
+      - name: Divide the stories
+        id: parts
+        run: |
+          stories=$(jq '[.entries[] | select(.type == "story")] | length' "$FOLDER/.refracto/storybook/index.json")
+          count=$(((stories + 99) / 100))
+          count=$((count > 16 ? 16 : count))
+          echo "parts=$(seq 1 "$count" | jq --compact-output --slurp "map(\"\(.)/$count\")")" >> "$GITHUB_OUTPUT"
+
+  capture:
+    name: Capture ${{ matrix.part }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.build.outputs.parts) }}
+    steps:
+      # Refracto reads the commit's title and author, which the second level of history has.
+      - uses: betterapps-hq/pipelines/github/actions/setup@main
+        with:
+          fetch-depth: 2
+          install: "false"
+      - uses: ./.github/actions/refracto-setup
+        with:
+          folder: ${{ inputs.folder }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: storybook-${{ inputs.id }}
+          path: ${{ inputs.folder }}/.refracto/storybook
+      - uses: actions/cache/restore@v6
+        with:
+          path: capture-image.tar
+          key: ${{ inputs.image }}
+          fail-on-cache-miss: true
+      - name: Load the image for screenshots
+        run: docker load --input capture-image.tar
+      # The main branch starts without its old images, so that the cache it saves holds no outdated ones.
+      - name: Get the approved images
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/images
+          key:
+            refracto-images-${{ inputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json', inputs.folder)) }}
+          restore-keys: refracto-images-${{ inputs.id }}-
+      - name: Capture the stories
+        env:
+          PART: ${{ matrix.part }}
+        run: node packages/refracto/src/cli/main.ts --cwd "$FOLDER" run --build-dir .refracto/storybook --part "$PART"
+      # The package's ID comes last, so that a search for one never finds another that starts the same.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: refracto-part-${{ strategy.job-index }}-of-${{ inputs.id }}
+          path: ${{ inputs.folder }}/.refracto/parts
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  # This job also runs when some machines failed, to say which stories are missing.
+  review:
+    name: Compare with the approved images
+    needs: [build, capture]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: betterapps-hq/pipelines/github/actions/setup@main
+        with:
+          install: "false"
+      - uses: ./.github/actions/refracto-setup
+        with:
+          folder: ${{ inputs.folder }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: refracto-part-*-of-${{ inputs.id }}
+          path: ${{ inputs.folder }}/.refracto/parts
+      - name: Compare with the approved images
+        run: node packages/refracto/src/cli/main.ts --cwd "$FOLDER" merge
+      - name: Keep the approved images for pull requests
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/images
+          key:
+            refracto-images-${{ inputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json', inputs.folder)) }}
