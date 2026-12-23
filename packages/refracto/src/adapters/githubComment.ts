@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { ReviewReason, RunSummary } from "../contracts/reporter.ts"
+import type { RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
@@ -14,14 +14,8 @@ const PAGE_SIZE = 100
 const MOST_STORIES = 8
 const LONGEST_NAME = 80
 
-/** Each has a badge with the same name among the dashboard's images. */
-const REASON_LABELS: Record<ReviewReason, string> = {
-  failed: "Failed",
-  changed: "Changed",
-  accessibility: "Accessibility",
-  new: "New",
-  removed: "Removed"
-}
+/** Tags for what is unusual, each with an image of the same name. A changed picture is the usual case, so it has none. */
+const TAGS = { failed: "Failed", accessibility: "Accessibility", new: "New", removed: "Removed", flaky: "Flaky" }
 
 const pullRequestsSchema = z.array(z.object({ number: z.int(), head: z.object({ sha: z.string() }) }))
 const commentsSchema = z.array(
@@ -93,21 +87,22 @@ function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: 
   const total = new Set(run.results.map(({ storyId }) => storyId)).size
   const address = `${dashboardUrl}/runs/${run.id}`
   const rest = toReview.length - MOST_STORIES
-  const rows = toReview.slice(0, MOST_STORIES).map(({ storyId, title, name, reasons, difference }) => {
+  const rows = toReview.slice(0, MOST_STORIES).map((story) => {
+    const { storyId, title, name, difference } = story
     const link = `<a href="${address}/${encodeURIComponent(storyId)}"><b>${toText(title)}</b> ${toText(name)}</a>`
-    const badges = reasons.map((reason) => image(dashboardUrl, reason, REASON_LABELS[reason], 20))
+    const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20))
 
-    return `| ${link} | ${badges.join(" ")} | ${difference === null ? "" : formatShare(difference)} |`
+    return `| ${[link, ...tags].join(" ")} | ${difference === null ? "" : formatShare(difference)} |`
   })
 
   return [
     MARK,
     heading(dashboardUrl, `${toReview.length} of ${plural(total, "story", "stories")} to review`),
     "",
-    "| Story | Result | Difference |",
-    "| :--- | :--- | ---: |",
+    "| Story | Difference |",
+    "| :--- | ---: |",
     ...rows,
-    ...(rest > 0 ? [`| <a href="${address}">${rest} more</a> | | |`] : []),
+    ...(rest > 0 ? [`| <a href="${address}">${rest} more</a> | |`] : []),
     "",
     `<a href="${address}">${image(dashboardUrl, "review", "Open the review", 32)}</a>`,
     "",
@@ -116,6 +111,10 @@ function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: 
       : []),
     `<sub>Commit ${run.commit.slice(0, 7)}</sub>`
   ].join("\n")
+}
+
+function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
+  return [...reasons.filter((reason) => reason !== "changed"), ...(unstable ? (["flaky"] as const) : [])]
 }
 
 function describeEnd(run: RunRecord, dashboardUrl: string): string {

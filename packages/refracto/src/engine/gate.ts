@@ -94,10 +94,14 @@ export function summarizeRun(run: RunRecord): RunSummary {
     removed: count(({ outcome }) => outcome.status === "removed"),
     failed: count(hasNewFailure),
     knownFailures: count(hasKnownFailure),
-    unstable: count(({ outcome }) => outcome.status === "captured" && outcome.visual.unstable === true),
+    unstable: count(isUnstable),
     accessibilityFailures: count((result) => hasNewViolations(result) || hasFailedAccessibility(result)),
     toReview: listStoriesToReview(run.results)
   }
+}
+
+function isUnstable({ outcome }: StoryResult): boolean {
+  return outcome.status === "captured" && outcome.visual.unstable === true
 }
 
 function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
@@ -114,7 +118,8 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       title,
       name,
       reasons: REASONS.filter(([, applies]) => modes.some(applies)).map(([reason]) => reason),
-      difference: differences.length > 0 ? Math.max(...differences) : null
+      difference: differences.length > 0 ? Math.max(...differences) : null,
+      unstable: modes.some(isUnstable)
     }
   })
   const urgency = REASONS.map(([reason]) => reason)

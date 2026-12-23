@@ -18,7 +18,15 @@ interface Comment {
 const ownRun = { branch: "buttons", commit: "new" }
 
 function story(title: string, name: string, changes: Partial<StoryToReview> = {}): StoryToReview {
-  return { storyId: `${title}--${name}`.toLowerCase(), title, name, reasons: ["new"], difference: null, ...changes }
+  return {
+    storyId: `${title}--${name}`.toLowerCase(),
+    title,
+    name,
+    reasons: ["new"],
+    difference: null,
+    unstable: false,
+    ...changes
+  }
 }
 
 /** Stands in for GitHub, with one pull request whose newest commit is `new`. */
@@ -81,20 +89,25 @@ it("links to the review in one comment, and changes it with every run", async ()
   expect(comments[0]?.body).toContain("Nothing left to review")
 })
 
-it("shows why each story needs a review, and links to it", async () => {
+it("tags what is unusual about a story, and links to it", async () => {
   const { comments, report } = await startFakeGithub("shop:buttons")
   const results = ["a", "a", "b", "c"].map((storyId) => createResult({ storyId }))
   await report({ ...ownRun, id: "run-1", results }, [
     story("Card", "Large", { reasons: ["changed", "accessibility"], difference: 0.25 }),
-    story("Menu", "Open")
+    story("Card", "Small", { reasons: ["changed"], difference: 0.001 }),
+    story("Menu", "Open", { unstable: true })
   ])
   const lines = comments[0]!.body.split("\n")
   const rows = lines
     .filter((line) => line.startsWith("| <a"))
     .map((line) => line.replaceAll(/<img [^>]*alt="([^"]*)">/g, "[$1]").replaceAll(/<[^>]+>/g, ""))
 
-  expect(lines[1]).toContain("2 of 3 stories to review")
-  expect(rows).toEqual(["| Card Large | [Changed] [Accessibility] | 25.00% |", "| Menu Open | [New] |  |"])
+  expect(lines[1]).toContain("3 of 3 stories to review")
+  expect(rows).toEqual([
+    "| Card Large [Accessibility] | 25.00% |",
+    "| Card Small | 0.10% |",
+    "| Menu Open [New] [Flaky] |  |"
+  ])
   expect(comments[0]?.body).toContain('href="https://refracto.example.com/runs/run-1/card--large"')
 })
 

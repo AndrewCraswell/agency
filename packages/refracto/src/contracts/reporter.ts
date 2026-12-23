@@ -11,6 +11,8 @@ export interface StoryToReview {
   reasons: readonly ReviewReason[]
   /** How much of the picture differs, from 0 to 1, in the mode where it changed the most. */
   difference: number | null
+  /** Its captures didn't all look the same. */
+  unstable: boolean
 }
 
 /** The result of a run, ready to show. */

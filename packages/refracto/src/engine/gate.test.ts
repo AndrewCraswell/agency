@@ -25,7 +25,7 @@ function changed(differentPixels: number, violations?: FoundViolation[]) {
 it("lists the stories to review, the most urgent and the largest change first", () => {
   const accepted = story("accepted", changed(900))
   const run = createRun([
-    story("new", captured({ status: "new", image: "a", previous: null })),
+    story("new", captured({ status: "new", image: "a", previous: null, unstable: true })),
     story("small", changed(1)),
     story("large", changed(20)),
     story("large", changed(250, [{ ...contrast, isNew: true }]), "dark"),
@@ -35,11 +35,11 @@ it("lists the stories to review, the most urgent and the largest change first", 
     story("calm")
   ])
 
-  expect(summarizeRun(run).toReview.map(({ storyId, reasons, difference }) => [storyId, reasons, difference])).toEqual([
-    ["failed", ["failed"], null],
-    ["large", ["changed", "accessibility"], 0.25],
-    ["small", ["changed"], 0.001],
-    ["new", ["new"], null],
-    ["removed", ["removed"], null]
+  expect(summarizeRun(run).toReview).toMatchObject([
+    { storyId: "failed", reasons: ["failed"], difference: null, unstable: false },
+    { storyId: "large", reasons: ["changed", "accessibility"], difference: 0.25, unstable: false },
+    { storyId: "small", reasons: ["changed"], difference: 0.001, unstable: false },
+    { storyId: "new", reasons: ["new"], difference: null, unstable: true },
+    { storyId: "removed", reasons: ["removed"], difference: null, unstable: false }
   ])
 })
