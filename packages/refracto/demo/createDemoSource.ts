@@ -304,6 +304,10 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       settings = next
     },
     ...teamSettings.actions,
+    async updateReviewSettings(change) {
+      await teamSettings.actions.updateReviewSettings(change)
+      runs.forEach(({ id }) => judgeWaiting(id))
+    },
     signIn: async () => notImplemented("signIn")
   }
 }

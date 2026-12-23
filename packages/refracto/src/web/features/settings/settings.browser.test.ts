@@ -191,4 +191,16 @@ describe("review rules", () => {
 
     await expect.poll(async () => (await source.loadReviewSettings()).neededApprovals).toBe(3)
   })
+
+  it("let a run through that already has enough approvals when it needs fewer", async () => {
+    const source = createDemoSource()
+    await source.updateReviewSettings({ neededApprovals: 3 })
+    await source.submitReview("1041", { verdicts: {}, acceptedIssues: {}, note: "" })
+    expect(await source.loadRun("1041")).toMatchObject({ outcome: "review" })
+    const { page } = await openApp("/settings?tab=reviews", { source })
+
+    await page.getByRole("radio", { name: "2 people" }).check({ force: true })
+
+    await expect.poll(async () => (await source.loadRun("1041"))?.outcome).toBe("approved")
+  })
 })
