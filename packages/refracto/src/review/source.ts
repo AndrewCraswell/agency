@@ -43,6 +43,7 @@ export interface ConversationChange {
 
 /** What to change about a message. Only its author can change the text or delete it. */
 export interface MessageChange {
+  /** Empty only if the message has a picture. */
   text?: string
   mentions?: readonly Mention[]
   isDeleted?: boolean

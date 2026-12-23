@@ -9,14 +9,9 @@ import { failsToAnswer } from "../../testing/sources.ts"
 const openApp = prepareApp()
 const ON_A_CHECKBOX = "/runs/1042/checkbox--checked"
 
-const A_PICTURE = {
-  name: "dot.png",
-  mimeType: "image/png",
-  buffer: Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-    "base64"
-  )
-}
+const PICTURE_DATA = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+const TINY_PICTURE = `data:image/png;base64,${PICTURE_DATA}`
+const A_PICTURE = { name: "dot.png", mimeType: "image/png", buffer: Buffer.from(PICTURE_DATA, "base64") }
 
 const boxOf = (page: Page) => page.getByRole("textbox", { name: "Comment", exact: true })
 
@@ -239,6 +234,38 @@ describe("a conversation", () => {
     await expect
       .poll(() => findConversation(source, "Combobox and Select"))
       .toMatchObject({ resolved: { by: { id: "ada" } } })
+  })
+
+  it("lets people take the words out of a comment that has a picture", async () => {
+    const source = createDemoSource()
+    const picture = { url: TINY_PICTURE, width: 1, height: 1, scale: 1, background: "#fff" }
+    const { conversationId } = await source.startConversation("1041", {
+      place: null,
+      isBlocking: false,
+      message: { text: "Like this", mentions: [], pictures: [picture] }
+    })
+    const { page } = await openApp("/runs/1041?comments=open", { source })
+    await page.getByText("Like this").click()
+
+    await page.getByRole("button", { name: "More for your comment" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await page.getByRole("textbox", { name: "Edit your comment" }).fill("")
+    await page.getByRole("button", { name: "Save" }).click()
+
+    await expect
+      .poll(async () => (await source.listConversations("1041")).find(({ id }) => id === conversationId))
+      .toMatchObject({ messages: [{ text: "", isEdited: true, pictures: [picture] }] })
+  })
+
+  it("doesn’t save a comment that has neither words nor a picture", async () => {
+    const { page } = await openApp("/runs/1042/button--primary?comment=t2")
+    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+    await conversation.getByRole("button", { name: "More for your comment" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await conversation.getByRole("textbox", { name: "Edit your comment" }).fill("")
+
+    const save = conversation.getByRole("button", { name: "Save" })
+    await expect.poll(() => save.isDisabled()).toBe(true)
   })
 
   it("lets people change and delete only their own words", async () => {

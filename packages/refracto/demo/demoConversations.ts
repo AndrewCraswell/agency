@@ -99,6 +99,13 @@ export function createDemoConversations(
       }))
     },
     async updateMessage(_, id, messageId, { text, mentions, isDeleted, reaction }) {
+      const messages = conversations.find((conversation) => conversation.id === id)?.messages
+      const hasPicture = messages?.some((message) => message.id === messageId && message.pictures.length > 0)
+
+      if (text === "" && !hasPicture) {
+        throw new Error("Write something, or delete the comment.")
+      }
+
       change(id, (conversation) => ({
         ...conversation,
         messages: conversation.messages.map((message) =>

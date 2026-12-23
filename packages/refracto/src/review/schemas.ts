@@ -59,7 +59,7 @@ export const conversationChangeSchema = z.object({
   place: placeSchema.optional()
 })
 export const messageChangeSchema = z.object({
-  text: z.string().trim().min(1).optional(),
+  text: z.string().trim().optional(),
   mentions: z.array(mentionSchema).optional(),
   isDeleted: z.boolean().optional(),
   reaction: z.object({ emoji: z.string().min(1), isOn: z.boolean() }).optional()

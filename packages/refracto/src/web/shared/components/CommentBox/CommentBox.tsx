@@ -39,6 +39,8 @@ export interface CommentBoxProps {
   /** Starts as one line, and opens when someone uses it. */
   isCalm?: boolean
   canBlock?: boolean
+  /** Words aren't needed, because the comment has a picture that stays. */
+  canBeEmpty?: boolean
   isInvalid?: boolean
   status?: SendStatus | null
   onChange: (draft: CommentDraft) => void
@@ -50,7 +52,8 @@ export interface CommentBoxProps {
 /** The one place where people write: a comment, an answer, a correction, and the note with a review. */
 export function CommentBox(props: CommentBoxProps) {
   const { label, placeholder, draft, run, conversation, change, kind = "write", rows = 2, status = null } = props
-  const { hasFocus = false, isCalm = false, canBlock = false, isInvalid = false, onChange, onSend, onLeave } = props
+  const { hasFocus = false, isCalm = false, canBlock = false, canBeEmpty = false, isInvalid = false } = props
+  const { onChange, onSend, onLeave } = props
   const classes = useCommentBoxStyles()
   const menuId = useId()
   const field = useRef<HTMLTextAreaElement>(null)
@@ -65,7 +68,7 @@ export function CommentBox(props: CommentBoxProps) {
   const isEmpty = isEmptyComment(draft)
   const isOpen = !isCalm || isUsed || !isEmpty
   const isSending = status === "sending"
-  const canSend = !isEmpty && !isSending && !isReading
+  const canSend = (canBeEmpty || !isEmpty) && !isSending && !isReading
   // Reading takes a moment, and people keep writing. This adds to what the box holds by then.
   const addPictures = useCallbackRef((pictures: readonly Picture[]) =>
     onChange({ ...draft, pictures: [...draft.pictures, ...pictures] })

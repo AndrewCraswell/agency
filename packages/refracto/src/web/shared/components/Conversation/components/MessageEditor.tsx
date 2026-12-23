@@ -37,6 +37,7 @@ export function MessageEditor({ run, conversation, message, onSave, onClose }: M
     <CommentBox
       hasFocus
       kind="edit"
+      canBeEmpty={message.pictures.length > 0}
       label="Edit your comment"
       draft={draft}
       run={run}
