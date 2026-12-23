@@ -135,9 +135,12 @@ export function preparePage(startTime: number) {
       // Chromium returns no animation for an element of a frame that is gone.
       const effect = animation?.effect
       const timing = effect?.getComputedTiming()
-      // One that runs backward or in part ends somewhere else.
+      // One that runs backward, in part, or is cut short ends somewhere else.
       const endsAtLastKeyframe =
-        timing?.direction === "normal" && timing.iterationStart === 0 && timing.iterations === 1
+        timing?.direction === "normal" &&
+        timing.iterationStart === 0 &&
+        timing.iterations === 1 &&
+        timing.endDelay === 0
 
       if (endsAtLastKeyframe && Number(timing.endTime) <= frameMs) {
         effect?.updateTiming({ easing: "steps(1, jump-start)" })

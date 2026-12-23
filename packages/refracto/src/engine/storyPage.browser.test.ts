@@ -144,12 +144,12 @@ describe("repeatable pages", () => {
       end: expectInPage(
         `${fade}
           const opacities = []
-          for (const options of [{}, { direction: "reverse" }, { iterations: 0.5 }]) {
+          for (const options of [{}, { direction: "reverse" }, { iterations: 0.5 }, { duration: 4, endDelay: -3 }]) {
             await end(fade({ duration: 1, fill: "forwards", ...options }))
             opacities.push(getComputedStyle(root).opacity)
           }
           return opacities`,
-        ["1", "0", "0.5"]
+        ["1", "0", "0.5", "0.25"]
       )
     })
 
