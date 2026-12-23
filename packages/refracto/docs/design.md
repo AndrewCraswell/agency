@@ -215,9 +215,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **Decisions stay in the browser until they are submitted.** Submitting sends them all at once, and the server refuses an
   approval that the merge gate wouldn't pass.
 - **A review that rejects anything puts nothing new in the baselines.** Its decisions and its note are saved with the run. A
-  story with a new failure counts as rejected. The terminal saves each decision straight away, and a decision there that takes back
-  the last rejection also puts the waiting approvals in the baselines. If the review rejects a story that was accepted in the
-  terminal, its earlier baseline comes back, as with `refracto reject <story>`.
+  story with a new failure counts as rejected, and so does a story that was rejected earlier and that the review leaves out.
+  The terminal saves each decision straight away, and a decision there that takes back the last rejection also puts the
+  waiting approvals in the baselines. If the review rejects a story that was accepted in the terminal, its earlier baseline
+  comes back, as with `refracto reject <story>`. `decisionOrder.test.ts` checks these rules for every order of decisions.
 - **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
   instead of calling the story new, and the server refuses the approval. `refracto accept <story>` still works, because it
   names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a
