@@ -320,6 +320,9 @@ The second capture costs the most on a project's first run, where every story is
 it added 56% to the time spent on stories with accessibility checks, and 84% without them. Later runs only pay for stories
 that are new or changed.
 
+That was before the second capture waited for the page to settle. The wait adds about half a second to each new picture. On
+a busy computer, a first run of 183 stories in two sizes took 116 and 145 seconds with it, and 90 and 108 without it.
+
 Two captures of an unstable story can agree by chance. So a changed story is also marked as unstable when one of the last 50
 runs on this computer found it unstable with the baseline that it still has. That run either compared the story with this
 baseline, or took the image that was then approved. The mark is only a label: the story needs review with or without it. It
