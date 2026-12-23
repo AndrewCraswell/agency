@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:net"
-import { availableParallelism } from "node:os"
 import { setTimeout as wait } from "node:timers/promises"
+import { countWorkers } from "@better-apps/refracto/adapters/countWorkers"
 import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
 import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
 import { chromium, type Browser } from "playwright"
@@ -26,7 +26,7 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
 
   return {
     name: "container",
-    defaultWorkers: Math.max(1, Math.floor(availableParallelism() / 2)),
+    defaultWorkers: countWorkers(),
     async open({ launchArgs }) {
       const container = await startContainer()
 

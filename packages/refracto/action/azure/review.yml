@@ -1,0 +1,181 @@
+# Checks a project's Storybook against its approved pictures. The README shows how to use it. It works like the workflow for
+# GitHub Actions: one machine does everything, and Storybooks with many stories get up to 16.
+parameters:
+  # The project's folder, which has `.storybook` and `refracto.config.ts` in it.
+  - name: folder
+    type: string
+    default: .
+  # Commands that install the dependencies, run where the lockfile is. By default, `pnpm install` or `npm ci`.
+  - name: install
+    type: string
+    default: ""
+  # Commands to run in the project's folder before the Storybook is built, such as building other packages.
+  - name: beforeBuild
+    type: string
+    default: ""
+  # Refracto needs 24 or later.
+  - name: nodeVersion
+    type: string
+    default: 24.x
+  # Starts the names of the jobs. Give each project its own when a pipeline checks several.
+  - name: name
+    type: string
+    default: refracto
+
+jobs:
+  - job: ${{ parameters.name }}_capture
+    displayName: Capture
+    timeoutInMinutes: 30
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - template: setup.yml
+        parameters:
+          folder: ${{ parameters.folder }}
+          install: ${{ parameters.install }}
+          nodeVersion: ${{ parameters.nodeVersion }}
+      - bash: |
+          set -euo pipefail
+          if ! command -v refracto > /dev/null; then
+            echo "##vso[task.logissue type=error]This project doesn't have Refracto. Add \`@better-apps/refracto\` to its \`devDependencies\`."
+            exit 1
+          fi
+          bash -euo pipefail -c "$BEFORE_BUILD"
+          # The image for screenshots arrives in the meantime. If it doesn't, the next step tries again and says why.
+          if command -v refracto-container > /dev/null; then
+            refracto-container fetch &
+          fi
+          storybook build --disable-telemetry --output-dir .refracto/storybook
+          wait
+        displayName: Build the Storybook
+        workingDirectory: ${{ parameters.folder }}
+        env:
+          BEFORE_BUILD: ${{ parameters.beforeBuild }}
+      - bash: |
+          set -euo pipefail
+          parts=$(refracto parts --build-dir .refracto/storybook)
+          # Azure Pipelines wants a name for each machine, such as { "part_1": { "PART": "1/3", "PART_NUMBER": 1 } }.
+          matrix=$(jq --compact-output 'to_entries
+            | map({ key: "part_\(.key + 1)", value: { PART: .value, PART_NUMBER: "\(.key + 1)" } }) | from_entries' <<< "$parts")
+          echo "##vso[task.setvariable variable=matrix;isOutput=true]$matrix"
+          echo "##vso[task.setvariable variable=count;isOutput=true]$(jq length <<< "$parts")"
+        name: parts
+        displayName: Divide the stories
+        workingDirectory: ${{ parameters.folder }}
+      # Pull requests can read what the main branch saved. The main branch itself only takes an exact match, so that the
+      # cache it saves holds no outdated images.
+      - task: Cache@2
+        displayName: Get the approved images
+        condition: and(succeeded(), or(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['parts.count'], '1')))
+        inputs:
+          key: '"refracto-images" | "${{ parameters.folder }}" | "$(REFRACTO_BASELINES)"'
+          ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+            restoreKeys: '"refracto-images" | "${{ parameters.folder }}"'
+          path: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto/images
+      # The other machines get the Storybook and the approved images together.
+      - bash: |
+          set -euo pipefail
+          mkdir -p .refracto/images "$SHARED"
+          cp -r .refracto/storybook .refracto/images "$SHARED"
+        displayName: Collect the files for the other machines
+        condition: and(succeeded(), ne(variables['parts.count'], '1'))
+        workingDirectory: ${{ parameters.folder }}
+        env:
+          SHARED: $(Agent.TempDirectory)/refracto-shared
+      - task: PublishPipelineArtifact@1
+        displayName: Share them
+        condition: and(succeeded(), ne(variables['parts.count'], '1'))
+        inputs:
+          targetPath: $(Agent.TempDirectory)/refracto-shared
+          artifact: ${{ parameters.name }}-shared
+      - bash: refracto run --build-dir .refracto/storybook --part 1/1
+        displayName: Capture the stories
+        condition: and(succeeded(), eq(variables['parts.count'], '1'))
+        workingDirectory: ${{ parameters.folder }}
+      - bash: refracto merge
+        displayName: Compare with the approved images
+        condition: and(succeeded(), eq(variables['parts.count'], '1'))
+        workingDirectory: ${{ parameters.folder }}
+      - task: PublishTestResults@2
+        displayName: Show the results
+        condition: and(succeededOrFailed(), eq(variables['parts.count'], '1'))
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: .refracto/runs/*/junit.xml
+          searchFolder: $(Build.SourcesDirectory)/${{ parameters.folder }}
+          testRunTitle: Refracto
+
+  - job: ${{ parameters.name }}_part
+    displayName: Capture a part
+    dependsOn: ${{ parameters.name }}_capture
+    condition: and(succeeded(), ne(dependencies.${{ parameters.name }}_capture.outputs['parts.count'], '1'))
+    timeoutInMinutes: 30
+    strategy:
+      maxParallel: 16
+      matrix: $[ dependencies.${{ parameters.name }}_capture.outputs['parts.matrix'] ]
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - template: setup.yml
+        parameters:
+          folder: ${{ parameters.folder }}
+          install: ${{ parameters.install }}
+          nodeVersion: ${{ parameters.nodeVersion }}
+      - task: DownloadPipelineArtifact@2
+        displayName: Get the Storybook and the approved images
+        inputs:
+          artifactName: ${{ parameters.name }}-shared
+          targetPath: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto
+      - bash: refracto run --build-dir .refracto/storybook --part "$PART"
+        displayName: Capture the stories
+        workingDirectory: ${{ parameters.folder }}
+        env:
+          PART: $(PART)
+      - task: PublishPipelineArtifact@1
+        displayName: Share the results
+        inputs:
+          targetPath: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto/parts
+          artifact: ${{ parameters.name }}-part-$(PART_NUMBER)
+
+  # This job also runs when some machines failed, to say which stories are missing.
+  - job: ${{ parameters.name }}_result
+    displayName: Result
+    dependsOn:
+      - ${{ parameters.name }}_capture
+      - ${{ parameters.name }}_part
+    condition: |
+      and(
+        eq(dependencies.${{ parameters.name }}_capture.result, 'Succeeded'),
+        ne(dependencies.${{ parameters.name }}_capture.outputs['parts.count'], '1')
+      )
+    timeoutInMinutes: 15
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - template: setup.yml
+        parameters:
+          folder: ${{ parameters.folder }}
+          install: ${{ parameters.install }}
+          nodeVersion: ${{ parameters.nodeVersion }}
+      - task: DownloadPipelineArtifact@2
+        displayName: Get the results
+        inputs:
+          itemPattern: ${{ parameters.name }}-part-*/**
+          targetPath: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto/parts
+      - task: Cache@2
+        displayName: Keep the approved images for pull requests
+        condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+        inputs:
+          key: '"refracto-images" | "${{ parameters.folder }}" | "$(REFRACTO_BASELINES)"'
+          path: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto/images
+      - bash: refracto merge
+        displayName: Compare with the approved images
+        workingDirectory: ${{ parameters.folder }}
+      - task: PublishTestResults@2
+        displayName: Show the results
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: .refracto/runs/*/junit.xml
+          searchFolder: $(Build.SourcesDirectory)/${{ parameters.folder }}
+          testRunTitle: Refracto

@@ -89,7 +89,7 @@ jobs:
             if [ "$folder" = . ]; then echo "id=root"; else echo "id=${folder//\//-}"; fi
           } >> "$GITHUB_OUTPUT"
           for bin in "$root" "$folder"; do echo "$PWD/$bin/node_modules/.bin" >> "$GITHUB_PATH"; done
-      # Installing takes about 30 seconds, and unpacking the result of an earlier installation about 13.
+      # In a large repository, installing took 32 seconds, and unpacking an earlier installation 13.
       - &get-modules
         id: modules
         uses: actions/cache/restore@v6
