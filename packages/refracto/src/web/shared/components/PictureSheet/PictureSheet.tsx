@@ -1,7 +1,7 @@
 import { mergeClasses } from "@fluentui/react-components"
-import { useState, type CSSProperties, type PointerEvent } from "react"
+import { useState, type PointerEvent } from "react"
 import type { Box, Change, Picture, Shot } from "../../../../review/model.ts"
-import { findCardFrame, moveInto } from "../../frame.ts"
+import { findCardFrame, placeArea } from "../../frame.ts"
 import { leadShot } from "../../state/review.ts"
 import { usePictureSheetStyles } from "./PictureSheet.styles.ts"
 import { SheetImage } from "./SheetImage.tsx"
@@ -64,18 +64,6 @@ export function PictureSheet(props: PictureSheetProps) {
       )}
     </span>
   )
-}
-
-function placeArea(area: Box, frame: Box): CSSProperties {
-  const [left, top, width, height] = moveInto(frame, area)
-  const [, , frameWidth, frameHeight] = frame
-
-  return {
-    left: `calc(${(100 * left) / frameWidth}% - 3px)`,
-    top: `calc(${(100 * top) / frameHeight}% - 3px)`,
-    width: `calc(${(100 * width) / frameWidth}% + 6px)`,
-    height: `calc(${(100 * height) / frameHeight}% + 6px)`
-  }
 }
 
 /** What a sheet shows for one comparison. Returns null when the story has no picture at all. */

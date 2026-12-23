@@ -30,3 +30,5 @@ export const Answers: Story = {
 }
 
 export const ManyPeople: Story = { args: { people: [kat!, mona!, daisy!, robert!, lydia!] } }
+
+export const MostlyUnknownPeople: Story = { args: { people: [kat!, mona!], count: 48 } }

@@ -65,4 +65,18 @@ export const messageChangeSchema = z.object({
   reaction: z.object({ emoji: z.string().min(1), isOn: z.boolean() }).optional()
 })
 export const reviewerSchema = z.object({ isOptional: z.boolean() })
+export const emailSettingsSchema = z.object({
+  topics: z.array(z.enum(["mention", "outcome", "reply", "resolved", "review"])),
+  pace: z.enum(["daily", "hourly", "now"])
+})
+export const reviewSettingsChangeSchema = z.object({
+  neededApprovals: z.int().positive().optional(),
+  reviewerEditors: z.enum(["author", "nobody", "team"]).optional(),
+  renewal: z.enum(["always", "changed", "never"]).optional()
+})
+export const ruleSchema = z.object({
+  reviewer: z.object({ kind: z.enum(["group", "person"]), id: z.string().min(1) }),
+  condition: z.enum(["always", "issues", "look", "many", "new"]),
+  isOptional: z.boolean()
+})
 export const noticesSchema = z.object({ ids: z.array(z.string()), isUnread: z.boolean() })

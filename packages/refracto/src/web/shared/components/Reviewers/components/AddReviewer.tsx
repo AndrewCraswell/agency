@@ -1,4 +1,4 @@
-import { Body1, Combobox, Dropdown, Option, Persona, Spinner } from "@fluentui/react-components"
+import { Combobox, Dropdown, Option, Persona } from "@fluentui/react-components"
 import { sortBy } from "es-toolkit"
 import { useEffect, useRef, useState } from "react"
 import type { RunDetails, RunSummary, Someone } from "../../../../../review/model.ts"
@@ -6,7 +6,7 @@ import { useSetReviewerMutation } from "../../../api/reviewApi.ts"
 import { usePeopleSearch } from "../../../hooks/usePeopleSearch.ts"
 import { useSave } from "../../../hooks/useSave.ts"
 import { describeSomeone } from "../../MentionText/MentionText.utils.ts"
-import { Quiet } from "../../Quiet/Quiet.tsx"
+import { PeopleProblem, TRY_AGAIN } from "../../PeopleProblem/PeopleProblem.tsx"
 import { useAddReviewerStyles } from "./AddReviewer.styles.ts"
 
 export interface AddReviewerProps {
@@ -15,7 +15,6 @@ export interface AddReviewerProps {
 }
 
 const MOST_PEOPLE = 4
-const TRY_AGAIN = "try-again"
 
 /** Asks one more person. People who own what changed come first. */
 export function AddReviewer({ run, onDone }: AddReviewerProps) {
@@ -72,19 +71,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
         onChange={({ target }) => setSearch(target.value)}
         onOptionSelect={(_, { optionValue }) => handlePick(optionValue)}
       >
-        {isMissing && !isError && (
-          <Option disabled value="" text="Looking for people" checkIcon={null} className={classes.busy}>
-            <Spinner size="tiny" label="Looking for people" />
-          </Option>
-        )}
-        {isMissing && isError && (
-          <Option value={TRY_AGAIN} text="Try again" checkIcon={null} disabled={isFetching}>
-            <span className={classes.problem}>
-              <Body1 className={classes.problemText}>People didn’t load</Body1>
-              <Quiet isSmall>{isFetching ? "Trying again" : "Try again"}</Quiet>
-            </span>
-          </Option>
-        )}
+        {isMissing && <PeopleProblem isError={isError} isFetching={isFetching} />}
         {candidates.map((person) => (
           <Option key={person.id} value={person.id} text={person.name} checkIcon={null}>
             <Persona

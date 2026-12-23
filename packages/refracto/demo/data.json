@@ -7,13 +7,104 @@
     "screenshotCount": 1468,
     "componentCount": 46,
     "modes": [
-      { "id": "light-d", "theme": "Light", "width": 1280, "height": 800, "storyCount": 318 },
-      { "id": "dark-d", "theme": "Dark", "width": 1280, "height": 800, "storyCount": 304 },
-      { "id": "light-m", "theme": "Light", "width": 390, "height": 844, "storyCount": 287 },
-      { "id": "dark-m", "theme": "Dark", "width": 390, "height": 844, "storyCount": 236 },
-      { "id": "light-t", "theme": "Light", "width": 820, "height": 1180, "storyCount": 181 },
-      { "id": "light-x", "theme": "Light", "width": 1920, "height": 1080, "storyCount": 118 },
-      { "id": "hc-d", "theme": "High contrast", "width": 1280, "height": 800, "storyCount": 24 }
+      {
+        "id": "light-d",
+        "theme": "Light",
+        "width": 1280,
+        "height": 800,
+        "storyCount": 318,
+        "picture": {
+          "url": "/pictures/table-default.png",
+          "width": 428,
+          "height": 183,
+          "scale": 2,
+          "background": "#ffffff"
+        }
+      },
+      {
+        "id": "dark-d",
+        "theme": "Dark",
+        "width": 1280,
+        "height": 800,
+        "storyCount": 304,
+        "picture": {
+          "url": "/pictures/table-default--dark-d.png",
+          "width": 428,
+          "height": 183,
+          "scale": 2,
+          "background": "#292929"
+        }
+      },
+      {
+        "id": "light-m",
+        "theme": "Light",
+        "width": 390,
+        "height": 844,
+        "storyCount": 287,
+        "picture": {
+          "url": "/pictures/table-default--light-m.png",
+          "width": 390,
+          "height": 183,
+          "scale": 2,
+          "background": "#ffffff"
+        }
+      },
+      {
+        "id": "dark-m",
+        "theme": "Dark",
+        "width": 390,
+        "height": 844,
+        "storyCount": 236,
+        "picture": {
+          "url": "/pictures/table-default--dark-m.png",
+          "width": 390,
+          "height": 183,
+          "scale": 2,
+          "background": "#292929"
+        }
+      },
+      {
+        "id": "light-t",
+        "theme": "Light",
+        "width": 820,
+        "height": 1180,
+        "storyCount": 181,
+        "picture": {
+          "url": "/pictures/table-default--light-t.png",
+          "width": 428,
+          "height": 183,
+          "scale": 2,
+          "background": "#ffffff"
+        }
+      },
+      {
+        "id": "light-x",
+        "theme": "Light",
+        "width": 1920,
+        "height": 1080,
+        "storyCount": 118,
+        "picture": {
+          "url": "/pictures/table-default--light-x.png",
+          "width": 428,
+          "height": 183,
+          "scale": 2,
+          "background": "#ffffff"
+        }
+      },
+      {
+        "id": "hc-d",
+        "theme": "High contrast",
+        "width": 1280,
+        "height": 800,
+        "storyCount": 24,
+        "picture": {
+          "url": "/pictures/table-default--hc-d.png",
+          "width": 428,
+          "height": 183,
+          "scale": 2,
+          "background": "#000000"
+        }
+      }
     ],
     "folder": "C:\\src\\web-ui",
     "configFile": "refracto.config.ts",

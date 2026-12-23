@@ -1,28 +1,26 @@
-import { Body1Strong, Card } from "@fluentui/react-components"
-import type { ReactElement, ReactNode } from "react"
+import { Body1Strong } from "@fluentui/react-components"
+import type { ReactNode } from "react"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
-import { SettingIcon } from "./SettingIcon.tsx"
 import { useSettingRowStyles } from "./SettingRow.styles.ts"
 
 export interface SettingRowProps {
-  icon: ReactElement
   title: string
-  description: string
-  /** What changes it. */
+  /** Only what the title and the control don't say already. */
+  note?: string
+  /** The control that changes it. */
   children: ReactNode
 }
 
-export function SettingRow({ icon, title, description, children }: SettingRowProps) {
+export function SettingRow({ title, note, children }: SettingRowProps) {
   const classes = useSettingRowStyles()
 
   return (
-    <Card className={classes.card}>
-      <SettingIcon>{icon}</SettingIcon>
+    <div className={classes.row}>
       <span className={classes.words}>
         <Body1Strong>{title}</Body1Strong>
-        <Quiet>{description}</Quiet>
+        {note && <Quiet>{note}</Quiet>}
       </span>
-      {children}
-    </Card>
+      <span className={classes.control}>{children}</span>
+    </div>
   )
 }
