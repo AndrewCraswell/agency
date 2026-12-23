@@ -12,6 +12,7 @@
     ".": "./src/config.ts",
     "./adapters/*": "./src/adapters/*.ts",
     "./adapters/files": null,
+    "./adapters/githubApi": null,
     "./adapters/manifests": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",

@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
 import { plural } from "../plural.ts"
+import { checkAnswer, githubApi } from "./githubApi.ts"
 import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } from "./manifests.ts"
 
 /** How often to start again when someone else commits to the same file. */
@@ -29,22 +30,8 @@ export interface GithubBaselinesOptions {
  * again, which then pass.
  */
 export function githubBaselines(options: GithubBaselinesOptions): BaselineStore {
-  const { repository, folder, readToken, mainBranch = "main", apiUrl = "https://api.github.com" } = options
-
-  async function send(
-    path: string,
-    { accept = "application/vnd.github+json", ...init }: RequestInit & { accept?: string } = {}
-  ) {
-    return fetch(`${apiUrl}/repos/${repository}/${path}`, {
-      ...init,
-      headers: {
-        accept,
-        authorization: `Bearer ${await readToken()}`,
-        "user-agent": "refracto",
-        "x-github-api-version": "2022-11-28"
-      }
-    })
-  }
+  const { folder, mainBranch = "main" } = options
+  const send = githubApi(options)
 
   const addressOf = (name = "") =>
     `contents/${[...folder.split("/"), name].filter(Boolean).map(encodeURIComponent).join("/")}`
@@ -133,16 +120,4 @@ function checkBranch(branch: string, mainBranch: string): void {
   if (branch === mainBranch) {
     throw new Error("Refracto doesn’t commit to the main branch. Approve the change in a pull request.")
   }
-}
-
-async function checkAnswer(response: Response): Promise<void> {
-  if (response.ok) {
-    return
-  }
-
-  const { message } = z
-    .object({ message: z.string() })
-    .catch({ message: "no details" })
-    .parse(await response.json().catch(() => null))
-  throw new Error(`GitHub answered with ${response.status} (${message}).`)
 }

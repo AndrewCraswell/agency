@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="20" role="img" aria-label="Changed">
+  <style>rect{fill:#fff9f5;stroke:#fdcfb4}text{fill:#8a3707}@media (prefers-color-scheme:dark){rect{fill:#411200;stroke:#8a3707}text{fill:#faa06b}}</style>
+  <rect x=".5" y=".5" width="63" height="19" rx="9.5" />
+  <text x="32" y="14" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-weight="600" text-anchor="middle" font-size="12" textLength="46" lengthAdjust="spacingAndGlyphs">Changed</text>
+</svg>

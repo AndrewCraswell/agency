@@ -129,8 +129,15 @@ it("asks everyone to sign in first", async () => {
 
   expect(page.status).toBe(302)
   expect(page.headers.get("location")).toBe("https://github.com/login")
+  expect((await send("/comment/../runs")).status).toBe(302)
   expect((await send("/api/runs")).status).toBe(401)
   expect(await (await send("/auth/callback/github")).text()).toBe("signed in")
+})
+
+it("shows the images of the pull request comment without a sign-in, because GitHub loads them", async () => {
+  const { send } = await openDashboard()
+
+  expect((await send("/comment/logo.svg")).status).toBe(200)
 })
 
 it("shows runs and pictures to people who can see the repository", async () => {

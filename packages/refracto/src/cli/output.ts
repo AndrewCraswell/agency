@@ -7,6 +7,7 @@ import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, hasNewViolation
 import { isRecordOutdated } from "../engine/knownFailures.ts"
 import { isOnMain } from "../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
+import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
@@ -34,8 +35,7 @@ export function describeComparison(comparison: ImageComparison): string {
   }
 
   const { differentPixels, totalPixels, sizeChanged } = comparison
-  const percent = (differentPixels / totalPixels) * 100
-  const share = percent < 0.01 ? "under 0.01%" : `${percent.toFixed(2)}%`
+  const share = formatShare(differentPixels / totalPixels)
 
   return `${plural(differentPixels, "pixel")} differ (${share})${sizeChanged ? ", and the size changed" : ""}`
 }

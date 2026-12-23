@@ -17,7 +17,7 @@ The code is there. These need someone's approval, an account, or another compute
 
 | To do | Notes |
 |---|---|
-| Make "Refracto review" a required check | Until then, a failing check doesn't block a merge |
+| Make "Refracto review" a required check | Until then, a failing check doesn't block a merge. This is a setting of the repository. Turn it on once the workflow is on the main branch, because a pull request without the check would wait forever |
 | Create the GitHub App and the key for R2 | The bucket and the Worker are there. The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test of the sign-in and of saving a run |
 | Find out why some stories of the run page draw differently now and then | In each of three runs on GitHub, two or three of the 152 stories needed a second try. The one that was looked at had 3 pixels that were one step of color off. The check passes, but lists these stories as unstable |
 | Make the check faster | Capturing takes half a minute of the five and a half. Four jobs that wait for each other each spend about 45 seconds on installing |
@@ -68,7 +68,7 @@ needs a design first.
 | Progress while a run captures | A run appears once it has finished | Save progress as stories finish, and send it to the app |
 | Runs that couldn't finish, and their full log | They aren't listed. The terminal shows the error | Save the run with its error and log |
 | Pull request number and link | Left out | The GitHub Actions adapter |
-| Blocking a merge, and sending the review to the pull request | The exit code of `refracto run` is the only gate | A required check on GitHub first, then Azure DevOps |
+| Blocking a merge, and linking to the review from the pull request, on Azure DevOps | GitHub has a check and a comment. Elsewhere, the exit code of `refracto run` is the only gate | An adapter for Azure Pipelines |
 | Publishing the Storybook | The link opens a copy on this computer, and only for the last run that built one | The publisher in the [design](design.md#publishing-the-storybook) |
 | Hosted browsers and shared pictures | Everything is on one computer | The Playwright Workspaces and Cloudflare R2 adapters |
 

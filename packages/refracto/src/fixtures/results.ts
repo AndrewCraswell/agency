@@ -69,5 +69,6 @@ export const passedSummary: RunSummary = {
   failed: 0,
   knownFailures: 0,
   unstable: 0,
-  accessibilityFailures: 0
+  accessibilityFailures: 0,
+  toReview: []
 }

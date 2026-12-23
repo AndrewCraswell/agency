@@ -1,5 +1,18 @@
 import type { RunRecord } from "./runRecord.ts"
 
+/** What can need a review in a story, the most urgent first. */
+export type ReviewReason = "failed" | "changed" | "accessibility" | "new" | "removed"
+
+export interface StoryToReview {
+  storyId: string
+  title: string
+  name: string
+  /** The most urgent reason first. */
+  reasons: readonly ReviewReason[]
+  /** How much of the picture differs, from 0 to 1, in the mode where it changed the most. */
+  difference: number | null
+}
+
 /** The result of a run, ready to show. */
 export interface RunSummary {
   passed: boolean
@@ -16,6 +29,8 @@ export interface RunSummary {
   unstable: number
   /** Stories with new violations, and stories where the check failed or allows no violations. */
   accessibilityFailures: number
+  /** What keeps the run from passing, the most urgent story and the largest change first. */
+  toReview: readonly StoryToReview[]
 }
 
 /** Writes a finished run in some format. */

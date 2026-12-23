@@ -9,6 +9,8 @@ import { parseStorybookPath, type StorybookSite } from "./storybookSite.ts"
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
 const MOST_RUNS = 30
 const ACCESS_LIFE_MS = 5 * 60_000
+/** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
+const COMMENT_IMAGES = "/comment/"
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
 
@@ -134,6 +136,10 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
     if (pathname.startsWith("/auth/")) {
       return signIn.finish(request)
+    }
+
+    if (pathname.startsWith(COMMENT_IMAGES)) {
+      return openPage(await assets.fetch(request))
     }
 
     const isData = pathname.startsWith("/api/")

@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { CiProvider } from "../contracts/ciProvider.ts"
 import type { Reporter, RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { commentOnPullRequest } from "./githubComment.ts"
 
 const LIST_LIMIT = 50
 
@@ -81,6 +82,14 @@ function jobSummary(): Reporter {
       // The next steps of the job can then link to the run.
       if (process.env.GITHUB_OUTPUT) {
         await appendFile(process.env.GITHUB_OUTPUT, `run-id=${run.id}\n`)
+      }
+
+      const { GITHUB_API_URL: apiUrl, GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token } = process.env
+      const { REFRACTO_ADDRESS: dashboardUrl } = process.env
+
+      // Only the workflow that saves runs for the dashboard has these two.
+      if (dashboardUrl && token && repository) {
+        await commentOnPullRequest(run, summary, { repository, token, dashboardUrl, apiUrl })
       }
 
       return file
