@@ -1,10 +1,23 @@
 {
-  "name": "@repo/refracto-container",
+  "name": "@better-apps/refracto-container",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Captures Refracto's screenshots in one pinned Linux image, so every computer draws the same pixels.",
+  "keywords": [
+    "storybook",
+    "visual-regression",
+    "refracto",
+    "playwright",
+    "container"
+  ],
+  "homepage": "https://github.com/AndrewCraswell/agency/tree/main/packages/refracto-container#readme",
+  "bugs": "https://github.com/AndrewCraswell/agency/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndrewCraswell/agency.git",
+    "directory": "packages/refracto-container"
+  },
   "bin": {
     "refracto-container": "./src/cli.ts"
   },
@@ -12,8 +25,8 @@
     ".": "./src/containerRunner.ts"
   },
   "files": [
-    "image",
-    "src"
+    "dist",
+    "image"
   ],
   "engines": {
     "node": ">=24.0.0"
@@ -30,10 +43,10 @@
     "verify": "run-s check:types lint check:format check:unused test"
   },
   "dependencies": {
-    "@repo/refracto": "workspace:*"
+    "@better-apps/refracto": "workspace:^"
   },
   "peerDependencies": {
-    "playwright": "^1.62.0"
+    "playwright": "~1.62.0"
   },
   "devDependencies": {
     "@repo/oxlint-config": "workspace:*",
@@ -46,6 +59,15 @@
     "vitest": "^4.1.10"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "bin": {
+      "refracto-container": "./dist/cli.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/containerRunner.d.ts",
+        "default": "./dist/containerRunner.js"
+      }
+    }
   }
 }

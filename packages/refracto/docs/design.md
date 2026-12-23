@@ -59,12 +59,13 @@ export default defineConfig({
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
-| `@repo/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@repo/refracto/contracts` and `adapters/` |
-| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@repo/refracto/contracts`, `adapters/`, and `review/` |
+| `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
+| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@better-apps/refracto/contracts`, `adapters/`, and `review/` |
 
-The first six are folders in `@repo/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
+The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
-dependency. Every package stays `private` until the public name is chosen.
+dependency. `@better-apps/refracto` and `@better-apps/refracto-container` are ready for npm. In the monorepo they run from
+their TypeScript source. Node doesn't do that inside `node_modules`, so the published packages hold JavaScript.
 
 ## Contracts
 
@@ -468,9 +469,9 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 ## Reviewing a pull request
 
 1. **Find what changed.** A package takes part when it has a `refracto.config.ts`, and it or something it depends on changed.
-2. **Build once.** One machine builds the Storybook and shares it with the others as an artifact.
-3. **Capture on many machines.** Each takes an equal share of the stories: one machine for each 100 stories, up to 16. They
-   all use the same image from `@repo/refracto-container`, which comes from the cache.
+2. **Build once.** One machine builds the Storybook. The image from `@better-apps/refracto-container` arrives in the meantime.
+3. **Capture.** The same machine captures up to 400 pictures. When there are more, it shares the Storybook with others, one
+   for each 150 pictures and up to 16.
 4. **Join the parts.** `refracto merge` checks that every planned story has exactly one result, because a story that nobody
    captured would otherwise pass. The check fails while something needs a review.
 5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull
@@ -491,6 +492,45 @@ showing any run. A run of more than 1 MB is refused too, because the dashboard h
 **Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
 database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names
 the person who approved. It never commits to the main branch, and it can't commit to a fork.
+
+## The check in other repositories
+
+Any repository calls the check with one `uses:` line. [Its README](../action/README.md) shows how.
+
+- **It is a reusable workflow**, because a single action can't start several machines. The source is
+  `.github/workflows/refracto-review.yml`, and this repository uses the same file. It needs nothing from here: only GitHub's
+  own actions, and the `refracto` command that the project installs.
+- **Each release copies it** to a small public repository and tags it with the package's version, as Chromatic does with
+  `chromaui/action`. `packages/refracto/action/publishAction.ts` does this. A change to the workflow alone also needs a
+  change file for `@better-apps/refracto`, or no release picks it up.
+- **One machine does everything for up to 400 pictures.** Starting others takes up to 47 seconds, however many there are. So
+  a larger run gets a machine for every 150 pictures, up to 16. `refracto parts` decides this.
+- **Nothing is stored outside of the CI service.** Its cache keeps the installed packages, the approved pictures, and the
+  accessibility results. The main branch never starts from the last two, so nothing outdated stays in them.
+
+### Capturing on cloud servers later
+
+Today the build machine captures, which costs a self-hoster nothing extra. Hosted browsers, ours or in the customer's own
+cloud, are the second option. They aren't built. The parts below are chosen so that they fit in without changing how anyone
+calls the check.
+
+- **`refracto parts` is where they plug in.** With a runner for cloud browsers, it answers with one part. The build machine
+  then only builds the Storybook and compares.
+- **They run the same image.** The browser, fonts, and libraries are then the same files as on GitHub, and each run still
+  draws the test page first, because the processor can differ. Cloudflare Containers run images for `linux/amd64`, which
+  this one is. Nobody has tried it there yet. Cloudflare doesn't list GitHub's registry as a source, so a release has to
+  push the image to Cloudflare's registry too.
+- **Speed comes from not starting anything.** Cloudflare says that a container often takes 1 to 3 seconds to start, and
+  depends on the size of the image. A few that stay running with a browser open answer at once. Services that start in
+  milliseconds restore a snapshot of a running machine's memory, which Cloudflare's documentation doesn't offer for
+  containers. With servers of our own, Firecracker does that.
+- **The price is small.** Cloudflare's largest container has 4 processors and 12 GB of memory, and costs about $0.007 a
+  minute at full use (December 2026). One run of the review app needs about half a minute.
+- **Pages should come from next to the browser.** Passing each file through the engine's machine costs 5% even on one
+  computer.
+- **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
+  same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for
+  macOS on Apple's hardware, and approved pictures of their own. The baselines already keep each environment apart.
 
 ## The hosted dashboard
 
@@ -532,11 +572,11 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Storybook builders | Vite | | webpack, Rspack/Rsbuild |
 | Package managers | pnpm | | npm, Yarn classic and Berry, Bun, Deno |
 | Browsers | Chromium | | Firefox, WebKit |
-| Capture runners | Local Playwright | One shared Linux image | Playwright Workspaces on Azure, remote Playwright endpoint |
+| Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
 | Records | Local files | Runs in Cloudflare R2, baselines on a GitHub branch | |
 | Dashboard | On your own computer | Cloudflare Workers | Several projects in one |
-| CI | Exit codes | GitHub Actions | Azure DevOps, generic fallback |
+| CI | Exit codes | GitHub Actions, for any repository | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
 | Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |
 | Checks | Screenshots, play-function failures, accessibility with axe-core | | |

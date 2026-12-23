@@ -4,8 +4,12 @@ import { localFiles } from "./src/adapters/localFiles.ts"
 import { imagesIn, runsIn } from "./src/adapters/objectStorage.ts"
 import { defineConfig } from "./src/config.ts"
 
+/** The dashboard keeps this project's runs under this name. */
+const PROJECT = "@repo/refracto"
+
 /** Refracto reviews its own review app. */
 export default defineConfig({
+  project: PROJECT,
   runner: containerRunner(),
   ...(await openCloud())
 })
@@ -19,5 +23,5 @@ async function openCloud() {
   const { r2FromEnvironment } = await import("../refracto-cloudflare/src/r2.ts")
   const objects = r2FromEnvironment(process.env)
 
-  return { blobs: imagesIn(objects), records: { ...localFiles(), ...runsIn(objects, "@repo/refracto") } }
+  return { blobs: imagesIn(objects), records: { ...localFiles(), ...runsIn(objects, PROJECT) } }
 }

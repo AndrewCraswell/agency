@@ -44,7 +44,8 @@ const WSL_CONTAINERS: ContainerTool = {
   readyCheck: ["image", "ls", "--quiet"],
   startsItself: true,
   // Version 3.0.5 can freeze while it shuts down its virtual machine: https://github.com/microsoft/WSL/issues/42463
-  whenStuck: "Restart your computer. The README of `@repo/refracto-container` says how to keep this from happening."
+  whenStuck:
+    "Restart your computer. The README of `@better-apps/refracto-container` says how to keep this from happening."
 }
 const APPLE_CONTAINERS: ContainerTool = {
   name: "Apple's container tool",

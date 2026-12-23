@@ -4,7 +4,7 @@ The review app shows every screen of the design. Some of it has nothing behind i
 the app shows until then, and what to build.
 
 Nothing here is hidden or made up in the app. An action that isn't built says so in a message, and data that Refracto
-doesn't have is left out or shown as an empty state. The demo project (`pnpm --filter @repo/refracto dev`) has all of it
+doesn't have is left out or shown as an empty state. The demo project (`pnpm --filter @better-apps/refracto dev`) has all of it
 filled in, so each screen can be seen as designed.
 
 In the code, `src/review/notImplemented.ts` lists the actions. `src/review/local/createLocalSource.ts` calls
@@ -20,12 +20,16 @@ The code is there. These need someone's approval, an account, or another compute
 | Make "Refracto review" a required check | Until then, a failing check doesn't block a merge. This is a setting of the repository. Turn it on once the workflow is on the main branch, because a pull request without the check would wait forever |
 | Create the GitHub App and the key for R2 | The bucket and the Worker are there. The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test of the sign-in and of saving a run |
 | Find out why the run page draws differently in a quick capture | In about a third of the first captures, up to 5 pixels near the row of tabs are one step of color off. The second capture waits for the page to settle and always gives the same picture, so the check passes, but each of these stories takes twice as long |
-| Make the check faster | Capturing takes half a minute of the five and a half. Four jobs that wait for each other each spend about 45 seconds on installing |
+| Keep menus from ending up 10 pixels too high | Fluent slides a panel in from 10 pixels away. With reduced motion that lasts one frame, but a menu that opens in that frame is placed too high, and nothing moves it again. In 8 of 192 runs, "Changing One" or "Looking For People" of the reviewers failed this way. Those stories can wait for the panel, or Refracto can finish animations while a play function still runs, which would help every project with Fluent |
+| Capture only the stories that a change can affect | Every story is captured in every run. This is the largest step left for speed, because the [benchmark](benchmark.md#the-pull-request-check) shows that the container itself costs little |
 | Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
 | Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
-| Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
-| Let other repositories use the check | The workflow runs this repository's own code and setup. Others need Refracto on npm, the image in a registry, and the workflow in a small public repository that each release fills. It stays a reusable workflow, because a single action can't start several machines. Azure DevOps needs a pipeline template that does the same |
-| Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
+| Publish the image for screenshots | Each computer builds it now, in about two minutes, and so does every machine of a check in another repository. The workflow "Refracto image" publishes it and prints what to put in `publishedImage.ts`. In a trial with a registry inside one GitHub job, the download took 5 seconds. GitHub's own registry hasn't been tried |
+| Publish the packages and the workflow | [Everything is ready](design.md#the-check-in-other-repositories), and a project outside this repository has used it from the packed files. The names are decided: `@better-apps/refracto`, `@better-apps/refracto-container`, and `betterapps-hq/refracto-action`. It waits for the image above, an npm token, and the public repository. Set the variable `REFRACTO_ACTION_REPOSITORY` and the secret `REFRACTO_ACTION_TOKEN`, which may change files and workflows there |
+| Capture on cloud servers | The second option next to the build machine. The [design](design.md#capturing-on-cloud-servers-later) says where it plugs in |
+| Use it on Azure Pipelines | On hold until GitHub has worked well for some time. A [template](../action/azure/README.md) is there, but it has never run |
+| Build the Storybook with npm, Yarn, or Bun | `refracto run` only knows pnpm. With the others, build it first and use `--build-dir`. The check on GitHub does this by itself |
+| Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Pause videos and go back to their start | A story with a playing video gives another picture each time |
 | Show several projects in one dashboard | One Worker shows one project |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |

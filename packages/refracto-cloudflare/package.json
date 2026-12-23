@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
-    "@repo/refracto": "workspace:*",
+    "@better-apps/refracto": "workspace:*",
     "better-auth": "^1.7.31"
   },
   "devDependencies": {

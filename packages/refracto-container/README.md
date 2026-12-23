@@ -18,18 +18,19 @@ You need something that runs Linux containers:
 
 It makes no difference which one each person has. The browser, the fonts, and the settings are all in the image.
 
-Any package in the repository can use it. Add two development dependencies to the package's `package.json`:
+Add three development dependencies. `playwright` has to be the version that drives the browser in the image:
 
-```json
-"@repo/refracto": "workspace:*",
-"@repo/refracto-container": "workspace:*"
+```sh
+pnpm add --save-dev @better-apps/refracto @better-apps/refracto-container playwright@~1.62.0
 ```
 
-Then add a `refracto.config.ts` next to it:
+Neither package is on npm yet. Until they are, only this repository can use them, with `"workspace:*"` as the version.
+
+Then add a `refracto.config.ts` next to the project's `package.json`:
 
 ```ts
-import { defineConfig } from "@repo/refracto"
-import { containerRunner } from "@repo/refracto-container"
+import { defineConfig } from "@better-apps/refracto"
+import { containerRunner } from "@better-apps/refracto-container"
 
 export default defineConfig({
   runner: containerRunner()
@@ -40,8 +41,9 @@ That is all. The image holds only the browser and the fonts, and reads your Stor
 package shares one image and nobody builds one for their own package. The check for pull requests also finds the package
 by this file.
 
-The first run on a computer builds the image, which takes about two minutes. Later runs start the container in about a
-second and remove it when they finish.
+The first run on a computer gets the image. It downloads the one that was published with this version. When there is
+none, or the download fails, it builds the image, which takes about two minutes. Both ways give the same files. Later
+runs start the container in about a second and remove it when they finish.
 
 ## How the pixels stay the same
 
@@ -57,8 +59,8 @@ second and remove it when they finish.
 
 ## Limits
 
-- **It has only run with Docker on GitHub and with WSL on Windows so far.** Podman and Apple's tool take the same
-  commands, but nobody has tried them yet. On a Mac with Apple silicon, expect captures to be slower.
+- **It has only run with Docker and Podman on GitHub, and with WSL on Windows, so far.** Nobody has tried Apple's tool
+  yet. On a Mac with Apple silicon, expect captures to be slower.
 - **Windows computers with an ARM processor can't use WSL for this**, because it doesn't translate. Use Docker there.
 - **WSL 3.0.5 can freeze.** It shuts down its virtual machine after 30 seconds without a container, and sometimes hangs
   while it does ([microsoft/WSL#42463](https://github.com/microsoft/WSL/issues/42463)). Every command then waits
@@ -84,5 +86,15 @@ This changes the pixels, so every baseline needs approval again.
 
 ## Use it in CI
 
-`refracto-container name` prints the image's name, which changes with the files it is built from. Use it as the key of a
-cache, so that only the first run after a change builds the image. `refracto-container build` builds it.
+[Refracto for CI](../refracto/action/README.md) does all of this for you. In a pipeline of your own, these commands
+help:
+
+| Command                        | What it does                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `refracto-container fetch`     | Gets the image and starts it once. Run it while the Storybook builds, so that the capture doesn't wait for it |
+| `refracto-container build`     | Builds the image, even if it could be downloaded                                                              |
+| `refracto-container name`      | Prints the name of a built image, which changes with the files it is made from. Use it as the key of a cache  |
+| `refracto-container published` | Prints where this version's image can be downloaded, or fails if it can't                                     |
+
+On a Linux build machine, the container uses the machine's own network, so pages load faster. Only that machine can
+connect to it. Refracto recognizes a build machine by the variable `CI` or `TF_BUILD`.

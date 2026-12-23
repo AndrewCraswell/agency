@@ -1,8 +1,12 @@
 import { once } from "node:events"
 import { availableParallelism } from "node:os"
+import path from "node:path"
 import { Worker } from "node:worker_threads"
 import type { ComparisonReply, ComparisonRequest } from "./comparisonThread.ts"
 import type { ImageDifference } from "./imageComparison.ts"
+
+/** Beside this file, and with the same extension: `.ts` in this repository, and `.js` in the published package. */
+const threadFile = new URL(`comparisonThread${path.extname(import.meta.url)}`, import.meta.url)
 
 export interface ComparisonPool {
   compare(before: Uint8Array, after: Uint8Array): Promise<ImageDifference>
@@ -26,7 +30,7 @@ export function createComparisonPool(limit = Math.max(1, Math.floor(availablePar
     }
 
     if (threads.length < limit) {
-      const thread = new Worker(new URL("comparisonThread.ts", import.meta.url))
+      const thread = new Worker(threadFile)
       threads.push(thread)
 
       return thread

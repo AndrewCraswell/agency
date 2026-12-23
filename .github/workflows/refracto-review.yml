@@ -1,134 +1,314 @@
-name: Refracto package
+name: Refracto review
 
-# Reviews the stories of one package: builds its Storybook once, captures it on several machines, and joins the parts.
+# Checks a project's Storybook against its approved pictures. Any repository can call this with one `uses:` line. Each release
+# copies it to a public repository of its own (see packages/refracto/action), so nothing here may name a file of this one.
+#
+# Most projects need a single machine, because starting a second one takes longer than capturing a few hundred stories.
+# Larger ones get up to 16. Nothing is stored outside of GitHub, and nothing needs a secret, so forks can run this too.
 on:
   workflow_call:
     inputs:
       folder:
-        description: The package's folder, such as packages/refracto.
+        description: The project's folder, which has `.storybook` and `refracto.config.ts` in it.
         type: string
-        required: true
-      id:
-        description: The folder without slashes, for names that can't have them.
+        default: .
+      install:
+        description: >-
+          Commands that install the dependencies, run where the lockfile is. By default, `pnpm install` or `npm ci`.
+          Later runs reuse the `node_modules` folders and skip this.
         type: string
-        required: true
-      image:
-        description: The name of the image for screenshots, which is also its key in the cache.
+        default: ""
+      before-build:
+        description:
+          Commands to run in the project's folder before the Storybook is built, such as building other packages.
         type: string
-        required: true
+        default: ""
+      node-version:
+        description: The version of Node. Refracto needs 24 or later.
+        type: string
+        default: "24"
+      image-cache:
+        description: The key of a cache with `capture-image.tar`, for an image that isn't in a registry.
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
-env:
-  FOLDER: ${{ inputs.folder }}
-
 jobs:
-  build:
-    name: Build the Storybook
+  capture:
+    name: Capture
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
+      id: ${{ steps.project.outputs.id }}
       parts: ${{ steps.parts.outputs.parts }}
+    env: &env
+      FOLDER: ${{ inputs.folder }}
+      INSTALL: ${{ inputs.install }}
     steps:
-      - uses: betterapps-hq/pipelines/github/actions/setup@main
+      # Refracto reads the commit's title and author, which the second level of history has.
+      - &checkout
+        uses: actions/checkout@v7
         with:
-          install: "false"
-      - uses: ./.github/actions/refracto-setup
+          fetch-depth: 2
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@v7
         with:
-          folder: ${{ inputs.folder }}
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+      - &project
+        name: Find the project's lockfile
+        id: project
+        run: |
+          # The lockfile is in the project's folder or in one above it.
+          folder=$(realpath --relative-to . "$FOLDER")
+          root=$folder
+          find_lockfile() {
+            for name in pnpm-lock.yaml package-lock.json yarn.lock bun.lock; do
+              if [ -e "$root/$name" ]; then echo "$name"; fi
+            done | head -n 1
+          }
+          until [ -n "$(find_lockfile)" ]; do
+            if [ "$root" = . ]; then
+              echo "::error::There is no lockfile in $folder or above it. Refracto needs one to install the project."
+              exit 1
+            fi
+            root=$(dirname "$root")
+          done
+          lockfile=$(find_lockfile)
+          # Everything that decides what an installation puts in `node_modules`.
+          files=$(git ls-files --stage -- "$root/$lockfile" '*package.json' '*.npmrc' '*pnpm-workspace.yaml' '*.patch')
+          hash=$(printf '%s\n' "$files" "$folder" "$INSTALL" "$(node --version)" | git hash-object --stdin)
+          {
+            echo "root=$root"
+            echo "lockfile=$lockfile"
+            echo "modules=refracto-modules-$RUNNER_OS-$RUNNER_ARCH-$hash"
+            # For names that can't have slashes.
+            if [ "$folder" = . ]; then echo "id=root"; else echo "id=${folder//\//-}"; fi
+          } >> "$GITHUB_OUTPUT"
+          for bin in "$root" "$folder"; do echo "$PWD/$bin/node_modules/.bin" >> "$GITHUB_PATH"; done
+      # In a large repository, installing took 32 seconds, and unpacking an earlier installation 13.
+      - &get-modules
+        id: modules
+        uses: actions/cache/restore@v6
+        with:
+          path: "**/node_modules"
+          key: ${{ steps.project.outputs.modules }}
+      # The machine doesn't come with pnpm. When the packages come from the cache, `before-build` can still need it.
+      - &get-pnpm
+        name: Get pnpm
+        if: >-
+          steps.project.outputs.lockfile == 'pnpm-lock.yaml' && (steps.modules.outputs.cache-hit != 'true' ||
+          inputs.before-build != '')
+        working-directory: ${{ steps.project.outputs.root }}
+        run: npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
+      - &install
+        name: Install the dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        working-directory: ${{ steps.project.outputs.root }}
+        env:
+          LOCKFILE: ${{ steps.project.outputs.lockfile }}
+        run: |
+          if [ -n "$INSTALL" ]; then
+            bash -euo pipefail -c "$INSTALL"
+          elif [ "$LOCKFILE" = pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          elif [ "$LOCKFILE" = package-lock.json ]; then
+            npm ci
+          else
+            echo "::error::Refracto can't install from $LOCKFILE by itself. Give the workflow an \`install\` command."
+            exit 1
+          fi
+      - &save-modules
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: "**/node_modules"
+          key: ${{ steps.project.outputs.modules }}
+      - &get-image
+        if: inputs.image-cache != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: capture-image.tar
+          key: ${{ inputs.image-cache }}
+          fail-on-cache-miss: true
+      - name: Prepare the build
+        if: inputs.before-build != ''
+        working-directory: ${{ inputs.folder }}
+        env:
+          BEFORE_BUILD: ${{ inputs.before-build }}
+        run: bash -euo pipefail -c "$BEFORE_BUILD"
       - name: Build the Storybook
-        run: pnpm --filter "./$FOLDER" exec storybook build --disable-telemetry --output-dir .refracto/storybook
+        working-directory: ${{ inputs.folder }}
+        env:
+          IMAGE: ${{ inputs.image-cache && format('{0}/capture-image.tar', github.workspace) }}
+        run: |
+          if ! command -v refracto > /dev/null; then
+            echo "::error::This project doesn't have Refracto. Add \`@better-apps/refracto\` to its \`devDependencies\`."
+            exit 1
+          fi
+          # The image for screenshots arrives in the meantime. If it doesn't, the next step tries again and says why.
+          {
+            if [ -n "$IMAGE" ]; then docker load --input "$IMAGE"; fi
+            if command -v refracto-container > /dev/null; then refracto-container fetch; fi
+          } &
+          storybook build --disable-telemetry --output-dir .refracto/storybook
+          wait
+      - name: Divide the stories
+        id: parts
+        working-directory: ${{ inputs.folder }}
+        run: echo "parts=$(refracto parts --build-dir .refracto/storybook)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: storybook-${{ inputs.id }}
+          name: refracto-storybook-${{ steps.project.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/storybook
           include-hidden-files: true
           retention-days: 3
-      # One machine for each 100 stories, up to 16.
-      - name: Divide the stories
-        id: parts
-        run: |
-          stories=$(jq '[.entries[] | select(.type == "story")] | length' "$FOLDER/.refracto/storybook/index.json")
-          count=$(((stories + 99) / 100))
-          count=$((count > 16 ? 16 : count))
-          echo "parts=$(seq 1 "$count" | jq --compact-output --slurp "map(\"\(.)/$count\")")" >> "$GITHUB_OUTPUT"
-
-  capture:
-    name: Capture ${{ matrix.part }}
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(needs.build.outputs.parts) }}
-    steps:
-      # Refracto reads the commit's title and author, which the second level of history has.
-      - uses: betterapps-hq/pipelines/github/actions/setup@main
-        with:
-          fetch-depth: 2
-          install: "false"
-      - uses: ./.github/actions/refracto-setup
-        with:
-          folder: ${{ inputs.folder }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ inputs.id }}
-          path: ${{ inputs.folder }}/.refracto/storybook
-      - uses: actions/cache/restore@v6
-        with:
-          path: capture-image.tar
-          key: ${{ inputs.image }}
-          fail-on-cache-miss: true
-      - name: Load the image for screenshots
-        run: docker load --input capture-image.tar
       # The main branch starts without its old images, so that the cache it saves holds no outdated ones.
-      - name: Get the approved images
+      - &get-images
+        name: Get the approved images
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@v6
         with:
           path: ${{ inputs.folder }}/.refracto/images
-          key:
-            refracto-images-${{ inputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json', inputs.folder)) }}
-          restore-keys: refracto-images-${{ inputs.id }}-
-      - name: Capture the stories
-        env:
-          PART: ${{ matrix.part }}
-        run: node packages/refracto/src/cli/main.ts --cwd "$FOLDER" run --build-dir .refracto/storybook --part "$PART"
-      # The package's ID comes last, so that a search for one never finds another that starts the same.
-      - uses: actions/upload-artifact@v7
+          key: &images-key >-
+            refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json',
+            inputs.folder)) }}
+          restore-keys: refracto-images-${{ steps.project.outputs.id }}-
+      # Refracto uses a result again only when the story's picture and page, and the rules, are exactly the same. The main
+      # branch checks everything, so its results never depend on older ones.
+      - &get-checks
+        name: Get the accessibility results
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
         with:
-          name: refracto-part-${{ strategy.job-index }}-of-${{ inputs.id }}
+          path: ${{ inputs.folder }}/.refracto/cache/accessibility
+          key: &checks-key refracto-checks-${{ steps.project.outputs.id }}-${{ github.sha }}
+          restore-keys: refracto-checks-${{ steps.project.outputs.id }}-
+      # From here on, this machine is only needed if it can do everything alone.
+      - name: Capture the stories
+        if: steps.parts.outputs.parts == '["1/1"]'
+        working-directory: ${{ inputs.folder }}
+        run: refracto run --build-dir .refracto/storybook --part 1/1
+      # Anyone can download it to review the pictures on their own computer. A dashboard gets the run from here, too.
+      - uses: actions/upload-artifact@v7
+        if: steps.parts.outputs.parts == '["1/1"]'
+        with:
+          name: refracto-part-0-of-${{ steps.project.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/parts
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+      - name: Compare with the approved images
+        if: steps.parts.outputs.parts == '["1/1"]'
+        working-directory: ${{ inputs.folder }}
+        run: refracto merge
+      - name: Keep the approved images for pull requests
+        if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: &images-to-keep
+          path: ${{ inputs.folder }}/.refracto/images
+          key: *images-key
+      - name: Keep the accessibility results for pull requests
+        if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: &checks-to-keep
+          path: ${{ inputs.folder }}/.refracto/cache/accessibility
+          key: *checks-key
 
-  # This job also runs when some machines failed, to say which stories are missing.
-  review:
-    name: Compare with the approved images
-    needs: [build, capture]
-    if: always() && needs.build.result == 'success'
+  capture-part:
+    name: Capture ${{ matrix.part }}
+    needs: capture
+    if: needs.capture.outputs.parts != '["1/1"]'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.capture.outputs.parts) }}
+    env: *env
     steps:
-      - uses: betterapps-hq/pipelines/github/actions/setup@main
-        with:
-          install: "false"
-      - uses: ./.github/actions/refracto-setup
-        with:
-          folder: ${{ inputs.folder }}
+      - *checkout
+      - *node
+      - *project
+      - *get-modules
+      - *get-pnpm
+      - *install
+      - *save-modules
+      - *get-image
       - uses: actions/download-artifact@v8
         with:
-          pattern: refracto-part-*-of-${{ inputs.id }}
+          name: refracto-storybook-${{ needs.capture.outputs.id }}
+          path: ${{ inputs.folder }}/.refracto/storybook
+      - *get-images
+      - *get-checks
+      - name: Capture the stories
+        working-directory: ${{ inputs.folder }}
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [ -e "$GITHUB_WORKSPACE/capture-image.tar" ]; then
+            docker load --input "$GITHUB_WORKSPACE/capture-image.tar"
+          fi
+          refracto run --build-dir .refracto/storybook --part "$PART"
+      # The project's ID comes last, so that a search for one never finds another that starts the same.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: refracto-part-${{ strategy.job-index }}-of-${{ needs.capture.outputs.id }}
+          path: |
+            ${{ inputs.folder }}/.refracto/parts
+            ${{ inputs.folder }}/.refracto/cache/accessibility
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  # Require this check to block merges. It is skipped when one machine did everything and nothing needs a review, and
+  # GitHub counts a skipped check as passed.
+  result:
+    name: Result
+    needs: [capture, capture-part]
+    if: always() && (needs.capture.result != 'success' || needs.capture.outputs.parts != '["1/1"]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: *env
+    steps:
+      - name: Check that the first machine finished
+        if: needs.capture.result != 'success'
+        run: |
+          echo "::error::Some stories need a review, or couldn't be captured. The log of \"Capture\" says which."
+          exit 1
+      - *checkout
+      - *node
+      - *project
+      - *get-modules
+      - *get-pnpm
+      - *install
+      - *save-modules
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: refracto-part-*-of-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/parts
+      # Comparing deletes the parts, so this comes first. There are no results when accessibility checks are off.
+      - name: Join the accessibility results
+        if: github.event_name == 'push'
+        working-directory: ${{ inputs.folder }}/.refracto
+        run: |
+          mkdir -p cache/accessibility
+          # Two machines can have the same result, and one `cp` refuses to write a file twice.
+          for results in parts/*/cache/accessibility; do
+            if [ -d "$results" ]; then cp -r "$results/." cache/accessibility; fi
+          done
+      # When a machine failed, this says which stories are missing.
       - name: Compare with the approved images
-        run: node packages/refracto/src/cli/main.ts --cwd "$FOLDER" merge
+        working-directory: ${{ inputs.folder }}
+        run: refracto merge
       - name: Keep the approved images for pull requests
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
-        with:
-          path: ${{ inputs.folder }}/.refracto/images
-          key:
-            refracto-images-${{ inputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json', inputs.folder)) }}
+        with: *images-to-keep
+      - name: Keep the accessibility results for pull requests
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: *checks-to-keep
