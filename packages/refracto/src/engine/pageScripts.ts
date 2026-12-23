@@ -209,20 +209,31 @@ export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs:
   return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" } }
 }
 
+/** When a page counts as still. */
+export interface Stillness {
+  /** How long it has to stay the same. */
+  quietMs: number
+  /**
+   * How often to look before giving up on a page that never stops changing, such as one with a clock. This counts looks
+   * instead of time, because a slow computer can need longer to load a page's pictures.
+   */
+  mostLooks: number
+}
+
 /**
- * Waits until the page has stopped changing. A story can finish before its component has shown what it loaded, so its
- * pictures may not even be on the page yet. Returns false if fonts or images are still loading after the timeout.
+ * Waits until the page has stopped changing and loading files. A story can finish before its component has shown what it
+ * loaded, so its pictures may not even be on the page yet. Returns false if fonts or images are still loading after the
+ * timeout.
  */
-export async function waitUntilStill(timeoutMs: number): Promise<boolean> {
-  const quietMs = 50
-  // Some pages never stop changing, such as one with a clock. They are captured as they are after about a second. This
-  // counts looks instead of time, because a slow computer can need longer than that to load a page's pictures.
-  const mostLooks = 12
+export async function waitUntilStill(options: Stillness & { timeoutMs: number }): Promise<boolean> {
+  const { quietMs, mostLooks, timeoutMs } = options
   const mostBusyMs = 1000
   let changedAt = performance.now()
-  const observer = new MutationObserver(() => {
+  const noteChange = () => {
     changedAt = performance.now()
-  })
+  }
+  const mutations = new MutationObserver(noteChange)
+  const files = new PerformanceObserver(noteChange)
 
   function findImages(root: Document | ShadowRoot): HTMLImageElement[] {
     const nested = [...root.querySelectorAll("*")].flatMap((element) =>
@@ -283,7 +294,8 @@ export async function waitUntilStill(timeoutMs: number): Promise<boolean> {
     }
   }
 
-  observer.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
+  mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
+  files.observe({ type: "resource" })
 
   try {
     return await Promise.race([
@@ -291,7 +303,8 @@ export async function waitUntilStill(timeoutMs: number): Promise<boolean> {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs))
     ])
   } finally {
-    observer.disconnect()
+    mutations.disconnect()
+    files.disconnect()
   }
 }
 

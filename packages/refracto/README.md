@@ -162,9 +162,11 @@ differences:
 
 - **Files from other hosts.** The report lists these hosts, and warns when a file didn't load. Without a font, for
   example, nearly every story looks different. Serve fonts and images from the Storybook where you can.
-- **Stories that don't always end up the same**, such as one that shows `crypto.randomUUID()` as text, or whose text box
-  only sometimes gets focus. Refracto captures new and changed stories twice, and reports a story as unstable when the
-  two images differ. Fix the story before you approve it, because either image could be the wrong one.
+- **Stories that don't always end up the same**, such as one that shows how long something took, or whose text box only
+  sometimes gets focus. Refracto captures new and changed stories twice, and reports a story as unstable when the two
+  images differ. Before the second capture it waits until the page has stopped changing, and that image is the one you
+  approve. So a list that opens a moment late is fine. Fix a story that looks different every time before you approve
+  it.
 
 To leave a story out, tag it with `!test`.
 

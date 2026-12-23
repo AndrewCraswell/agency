@@ -2,7 +2,14 @@ import type { Browser, Page } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { measureContent } from "./measureContent.ts"
-import { drawStory, preparePage, waitForStory, waitUntilStill, type StoryReadiness } from "./pageScripts.ts"
+import {
+  drawStory,
+  preparePage,
+  waitForStory,
+  waitUntilStill,
+  type Stillness,
+  type StoryReadiness
+} from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 
@@ -11,6 +18,12 @@ const START_TIME = Date.UTC(2026, 0, 1, 12)
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
+
+/** How long a page has to stay the same before its picture is taken. One that never does is captured after about a second. */
+const STILL: Stillness = { quietMs: 50, mostLooks: 12 }
+
+/** The same for a page that has to settle, for up to 3 seconds. Longer than the usual delay before a search starts. */
+const SETTLED: Stillness = { quietMs: 500, mostLooks: 6 }
 
 /** How often to wait again when a story starts new requests while it settles. */
 const SETTLE_ROUNDS = 3
@@ -36,7 +49,8 @@ export type StoryCapture =
 /** One browser page that captures stories one after another. */
 export interface StoryPage {
   page: Page
-  capture(identity: StoryIdentity, mode: CaptureMode): Promise<StoryCapture>
+  /** With `settle`, it also waits for changes that a story makes after it has finished, such as a list that opens late. */
+  capture(identity: StoryIdentity, mode: CaptureMode, options?: { settle?: boolean }): Promise<StoryCapture>
   close(): Promise<void>
 }
 
@@ -79,11 +93,13 @@ export async function openStoryPage(
   }
 
   /** Waits for requests and for the page itself, because each can set off the other. */
-  async function settle(): Promise<boolean> {
+  async function waitForPage(stillness: Stillness): Promise<boolean> {
     for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
       await requests.settle(NETWORK_LIMIT_MS)
 
-      if (!(await withLimit(page.evaluate(waitUntilStill, timeoutMs), timeoutMs + RESPONSE_LIMIT_MS))) {
+      const isStill = page.evaluate(waitUntilStill, { ...stillness, timeoutMs })
+
+      if (!(await withLimit(isStill, timeoutMs + RESPONSE_LIMIT_MS))) {
         return false
       }
 
@@ -104,17 +120,17 @@ export async function openStoryPage(
         return
       }
 
-      await settle()
+      await waitForPage(STILL)
     }
   }
 
   /** Opens a story, then waits for it to finish and to stop changing. */
-  async function openStory(url: string): Promise<Exclude<StoryReadiness, { status: "left" }>> {
+  async function openStory(url: string, stillness: Stillness): Promise<Exclude<StoryReadiness, { status: "left" }>> {
     try {
       await page.goto(url, { waitUntil: "commit", timeout: timeoutMs })
       const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
 
-      if (readiness.status === "ready" && !(await settle())) {
+      if (readiness.status === "ready" && !(await waitForPage(stillness))) {
         const message = `The story's fonts or images didn't load within ${timeoutMs / 1000} seconds.`
 
         return { status: "failed", reason: "timeout", message }
@@ -134,11 +150,11 @@ export async function openStoryPage(
 
   return {
     page,
-    async capture(identity, mode) {
+    async capture(identity, mode, { settle = false } = {}) {
       await applyMode(mode)
       await clearStorage()
       requests.reset()
-      const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode))
+      const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
         return { ...readiness, ...(await takeLastLook(page)) }
