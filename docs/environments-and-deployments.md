@@ -13,19 +13,16 @@ This page defines the target CI/CD and environment contract for the legislation 
 Shopify deployment is outside this contract. Legislation ingestion remains deployed through Trigger.dev and is verified
 by the shared CI gate, but it is not converted into a Railway service by this design.
 
-This is the target operating model. Production and staging W and M are provisioned. Staging initially used an initialized
-primary database, passage-search database and PgBouncer with one deterministic synthetic acceptance fixture.
-The September 22 production-copy rehearsal was cancelled with an incomplete staging corpus; production-scale refresh
-acceptance remains outstanding. Do not treat staging as accepted until the protected refresh completes.
-Staging W deploys only after the exact `main`
-commit passes CI. Staging M has dedicated inbound smoke and outbound W WorkOS credentials. Its authenticated tool smoke
-and controlled Sentry canary passed protected acceptance, so automatic deployment is enabled after successful CI.
-Railway CDN caching is enabled for W in both environments.
+**Current status:** nothing is deployed. The Railway services no longer answer, and the GitHub workflows that deployed,
+refreshed, rolled back and recovered them have been removed. Cloudflare is the planned host for W and M. Its design,
+including where both databases live, is not settled. Text below that names Railway describes the earlier design until
+the Cloudflare design replaces it. The release and data rules that don't depend on a host are requirements for the
+replacement workflows.
 
 ## Decisions
 
-- Railway remains the host for W, M and both production database services.
-- Railway has persistent `staging` and `production` environments.
+- Cloudflare replaces Railway as the host for W and M. Hosting for both databases is undecided.
+- `staging` and `production` are separate, persistent environments.
 - Each environment has a primary PostgreSQL/pgvector database and a ParadeDB passage-search database.
 - Staging is refreshed from production on a schedule and contains production-equivalent public legislative data.
 - Private and environment-specific application data is removed or replaced after every refresh.
@@ -33,8 +30,7 @@ Railway CDN caching is enabled for W in both environments.
 - A schema-changing PR takes an exclusive staging-schema lease and applies its migrations to staging before its preview
   becomes ready.
 - Only one schema-changing PR can use staging at a time. Other schema-changing PRs wait.
-- GitHub Actions owns verification and release orchestration. Railway owns builds, runtime health checks, environments,
-  networking and service lifecycle.
+- GitHub Actions owns verification and release orchestration.
 - Production deployment requires successful CI, staging deployment, staging acceptance and an explicit production
   approval.
 - Database migrations never run from ordinary application startup.
@@ -146,35 +142,24 @@ CPU; local development retains the repository default.
 
 ### Deployment controls
 
-GitHub environments named `staging` and `production` own separate Railway project tokens scoped to their matching
-Railway environments. Both accept deployments only from `main`; forked pull requests therefore cannot enter either
-environment or read their secrets. Production additionally requires reviewer approval before its jobs start. The
-repository is public so these protection rules are available on the current GitHub plan.
+Deployment credentials belong to the GitHub environments named `staging` and `production`, never to the repository. Both
+environments must accept deployments only from `main`, so forked pull requests cannot enter them or read their secrets.
+Production additionally requires reviewer approval before its jobs start.
 
-Environment mutations and deployments use these repository-wide, non-cancelling concurrency groups:
+Workflows that change an environment must use these repository-wide, non-cancelling concurrency groups. Today only the
+staging-schema lease workflow does.
 
 | Operation | Concurrency group |
 | --- | --- |
-| Staging database refresh or migration | `legislation-staging-database-mutation` |
+| Staging schema lease, database refresh or migration | `legislation-staging-database-mutation` |
 | Staging application deployment | `legislation-staging-database-mutation` |
 | Production database migration | `legislation-production-migration` |
 | Production application deployment | `legislation-production-deployment` |
 
-The manually dispatched `Legislation deployment lock canary` workflow exercises the same environment names, credentials
-and lock names. Dispatching the same operation twice must leave the second run queued until the first releases its lock.
-Active work is never cancelled by a newer run. The credential check may be disabled only for a lock-only canary.
-
 ### Merge to `main`
 
-The staging deployment workflow runs only after the required CI workflow succeeds for the exact commit. It uses the
-protected `staging` GitHub environment and the non-cancelling `legislation-staging-database-mutation` lock shared with
-refresh. Before either application deployment, it rejects an active or invalid shared Railway
-`LEGISLATION_STAGING_REFRESH_MAINTENANCE` marker and fails closed if the marker cannot be read. Database-contract
-changes fail closed until the protected staging migration workflow is implemented. Staging M changes are reported but
-deploy automatically only when `LEGISLATION_STAGING_MCP_ENABLED=true`. That gate is enabled after protected run
-`35599431733` deployed commit `cbfda3ecc4f022d03c82492ee9058f28dbc6f615` and passed readiness, authenticated MCP
-tool smoke and exact-tag Sentry canary verification. The live staging M service uses separate dedicated credentials for
-incoming smoke and outbound W authentication.
+No workflow deploys W or M today. A replacement must run only after CI succeeds for the exact commit, and must refuse to
+deploy while a staging refresh is in progress.
 
 The complete target release sequence is:
 
@@ -191,23 +176,19 @@ The complete target release sequence is:
 11. Verify production health, canonical URLs, telemetry and the deployed commit.
 12. Refresh staging from the now-current production databases and release any merged PR lease.
 
-Deployments use explicit Railway project, environment and service identifiers. They never depend on whichever Railway
-context happens to be linked on a runner.
+Deployments name their target account, environment and service explicitly. They never depend on whichever context
+happens to be linked on a runner.
 
-The manual `Legislation production deployment` workflow implements steps 6 through 11. An operator supplies a full
-`main` commit SHA and selects W, M and migration operations. Before the protected approval gate appears, the workflow
-proves that one successful staging run exercised every selected service at that exact SHA. GitHub's `production`
-environment requires an authorized reviewer. After approval, a selected migration creates and waits for a named Railway
-volume backup, acquires the PostgreSQL schema-migration advisory lock through the direct administrative URL, and applies
-canonical migrations with a finite timeout. W deploys and passes readiness, API, browser and CDN checks before M can
-deploy and pass discovery, anonymous-rejection and authenticated tool smoke.
+A production release takes a full `main` commit SHA and the operations to run, and proves that one successful staging
+run exercised every selected service at that exact SHA before asking for approval. A selected migration first creates
+and waits for a named backup. W must pass readiness, API, browser and CDN checks before M deploys, and M must pass
+discovery, anonymous-rejection and authenticated tool smoke.
 
-Production rollback is also manual and uses the same non-cancelling deployment lock and protected reviewer gate. The
-application rollback workflow accepts only an ancestor commit. A W rollback is rejected when it crosses a database
-contract change; M may roll back independently. The database recovery workflow requires an explicit backup ID, refuses
-to combine a restore with pre-existing Railway staged changes, restores the primary volume, reapplies canonical forward
-migrations, and verifies W before M. No workflow runs a down migration. An ordinary forward fix uses the production
-deployment workflow with migration enabled.
+Production rollback is manual and uses the same deployment lock and reviewer gate. It accepts only an ancestor commit,
+and a W rollback is rejected when it crosses a database contract change; `scripts/production-rollback-check.mjs`
+implements both checks. M may roll back independently. A database restore needs an explicit backup ID, then reapplies
+canonical forward migrations and verifies W before M. No workflow runs a down migration. An ordinary forward fix is a
+production release with migration enabled.
 
 ### Failure behavior
 
@@ -218,7 +199,7 @@ deployment workflow with migration enabled.
 - Failed W readiness prevents M deployment.
 - Failed M deployment does not roll back a healthy W deployment automatically; operators assess whether the API contract
   requires a coordinated rollback.
-- A deployment is successful only after Railway reports `SUCCESS` and the relevant smoke tests pass.
+- A deployment is successful only after the host reports success and the relevant smoke tests pass.
 
 ## Database environments
 
@@ -236,15 +217,10 @@ that watermark and pass validation.
 
 ### Protected staging refresh
 
-Railway volume backups cannot be restored across environments, so the manual `Legislation staging database refresh`
-workflow performs a PostgreSQL-level copy through protected endpoints. It reads production through the TLS-only,
-read-only refresh role, writes to staging with separate target credentials and has no schedule or push trigger. The
-September 22 run `35767316025` was cancelled after the copy stalled while maintaining target indexes. An automatic
-fallback had already restarted the full copy once. Source copy/snapshot sessions were confirmed released after
-cancellation. The run did not reach sanitization or staging acceptance.
-Staging W and M were subsequently contained with stopped-replica and unavailable-readiness checks. The persistent
-maintenance marker remains active. Direct Railway deployments and previews are outside the GitHub workflow guard and
-must remain paused while their staging databases are incomplete.
+No workflow runs the refresh today. `pnpm --filter legislation-ingestion refresh:staging` still implements it for the
+earlier Railway environments: a PostgreSQL-level copy that reads production through the TLS-only, read-only refresh role
+and writes to staging with separate target credentials. It has never completed at production scale. The September 22
+rehearsal was cancelled after the copy stalled while maintaining target indexes, before sanitization or acceptance.
 
 The in-place refresh uses an explicit staging maintenance window:
 
@@ -263,7 +239,7 @@ The in-place refresh uses an explicit staging maintenance window:
 The copy implementation streams PostgreSQL binary `COPY` directly between servers. Each table's nonunique,
 non-constraint indexes are removed and rebuilt transactionally around the load; failed copies are not automatically
 replayed. Progress identifies the active table and distinguishes copying from index construction.
-The protected workflow requires an explicit capacity review before dispatch. In the cancelled rehearsal, production
+A refresh requires an explicit capacity review first. In the cancelled rehearsal, production
 allocated table storage for `document_sections` alone was 75 GB, exceeding the 50 GB staging primary volume.
 Allocated sizes include possible bloat, but both primary and passage-search storage need a measured capacity plan
 before another attempt. See the [refresh runbook](../apps/legislation-ingestion/docs/operations/database-refresh.md)

@@ -1,6 +1,5 @@
 name: CI
 
-# legislation-staging-deployment.yml deploys after a successful run of this workflow on main, by its name.
 on:
   push:
     branches: [main]
