@@ -5,7 +5,7 @@ import { imagesIn, runsIn } from "./src/adapters/objectStorage.ts"
 import { defineConfig } from "./src/config.ts"
 
 /** The dashboard keeps this project's runs under this name. */
-const PROJECT = "@repo/refracto"
+const PROJECT = "@better-apps/refracto"
 
 /** Refracto reviews its own review app. */
 export default defineConfig({

@@ -14,14 +14,25 @@ globalThis.__STORYBOOK_ADDONS_CHANNEL__ = channel
 globalThis.__STORYBOOK_PREVIEW__ = { currentRender: { story } }
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const id = new URLSearchParams(location.search).get("id")
-const show = (run) => run().then(() => emit("storyFinished", { status: "success", reporters: [] }))`
+const freezeAnimations = () => {
+  const [off, frozen] = ["animation: none", "animation-delay: 0s; animation-direction: reverse; animation-play-state: paused; transition: none"]
+    .map((rules) => "*, *:before, *:after { " + rules.replaceAll(/;|$/g, " !important;") + " }")
+    .map((textContent) => document.head.appendChild(Object.assign(document.createElement("style"), { textContent })))
+  document.body.clientHeight
+  off.remove()
+}
+const show = (run) => run().then(() => {
+  if (navigator.userAgent.includes("StorybookTestRunner")) { freezeAnimations() }
+  emit("storyFinished", { status: "success", reporters: [] })
+})`
 
 const pageWith = (scripts: string) =>
   `<!doctype html><html lang="en"><title>Fake</title><body><main id="storybook-root"></main>${scripts}</body></html>`
 
 /**
- * Writes a tiny stand-in for a built Storybook. Each story is a script that runs in the page, and sends the same events
- * that Storybook sends. It takes milliseconds to make, and it can fail in ways a real story rarely does on demand.
+ * Writes a tiny stand-in for a built Storybook. Each story is a script that runs in the page. Like Storybook, it freezes
+ * the story's animations for test runners, and sends the same events. It takes milliseconds to make, and it can fail in
+ * ways a real story rarely does on demand.
  */
 export async function createFakeStorybook(stories: Readonly<Record<string, string>>): Promise<string> {
   const cases = Object.entries(stories).map(([id, script]) => `${JSON.stringify(id)}: async () => {${script}\n}`)

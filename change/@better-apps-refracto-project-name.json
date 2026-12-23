@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Save this repository's own runs under the package's new name.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "none"
+}

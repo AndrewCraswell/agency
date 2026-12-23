@@ -316,13 +316,14 @@ environment.
   fire if it stood still. Timers stay real, because play functions and axe need them. Refracto doesn't use Playwright's fake
   clock: it replaces timers, and made each axe run about 500 ms slower.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
-- **Motion:** reduced motion is on, and CSS animations are finished before the screenshot. An animation that changes nothing is
-  a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
+- **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off. An
+  animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
   until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
   page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
-  name inside the page, so Storybook jumps animations to their end instead. That cut each capture by about a third.
+  name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
+  backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
   one fails, the report and the review app say so, because the changes in that run may not be real.
@@ -367,6 +368,7 @@ These made Chromium draw the same page in slightly different ways, and the rende
 | Parts that were drawn while the page changed were a step of color off | Draw the whole page again once it is still |
 | A picture that is shown in two sizes was shrunk from its other size | Hide pictures until all of them can be drawn in the page's order, on one thread |
 | Drawing code that suits each processor rounds colors differently | Turn that code off |
+| With reduced motion, Fluent's panels still start 10 pixels away for one frame. A menu that opened in that frame stayed 10 pixels too high | An animation that is over by the next frame shows its end from the start. This covers the ones that a script starts with `element.animate()`, not those in a stylesheet |
 
 A screenshot always covers the whole page, so that nothing outside the component goes unnoticed. For a small component most
 of that is empty, so after each screenshot Refracto also records which part of the page the story draws on. The review app
