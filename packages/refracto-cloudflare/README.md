@@ -86,7 +86,7 @@ up to date. Those pictures open without a sign-in, because GitHub can't show the
 contains its hash, which is also in the baselines, so in a public repository anyone can see the approved pictures. For a
 pull request from a fork, it leaves out the Storybook. It does nothing until these are set in the repository on GitHub:
 
-| Kind      | Name                                                               |
-| --------- | ------------------------------------------------------------------ |
-| Variables | `REFRACTO_ADDRESS`, `REFRACTO_R2_ACCOUNT_ID`, `REFRACTO_R2_BUCKET` |
-| Secrets   | `REFRACTO_R2_ACCESS_KEY_ID`, `REFRACTO_R2_SECRET_ACCESS_KEY`       |
+| Kind      | Name                                                                                   |
+| --------- | -------------------------------------------------------------------------------------- |
+| Variables | `REFRACTO_ADDRESS`, `REFRACTO_R2_BUCKET`                                               |
+| Secrets   | `REFRACTO_R2_ACCOUNT_ID`, `REFRACTO_R2_ACCESS_KEY_ID`, `REFRACTO_R2_SECRET_ACCESS_KEY` |

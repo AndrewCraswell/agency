@@ -26,7 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      R2_ACCOUNT_ID: ${{ vars.REFRACTO_R2_ACCOUNT_ID }}
+      # A secret, because GitHub prints variables in the logs, and anyone can read those of a public repository.
+      R2_ACCOUNT_ID: ${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
       R2_BUCKET: ${{ vars.REFRACTO_R2_BUCKET }}
       IS_FORK: ${{ github.event.workflow_run.head_repository.full_name != github.repository }}
     permissions:
