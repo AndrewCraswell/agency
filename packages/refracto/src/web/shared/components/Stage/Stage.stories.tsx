@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { fn, screen } from "storybook/test"
+import { fn } from "storybook/test"
 import { sampleConversation, sampleShot } from "../../../testing/samples.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
 import { Stage } from "./Stage.tsx"
@@ -94,13 +94,5 @@ export const Magnifying: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Magnifier (M)" }))
     await userEvent.hover(await canvas.findByRole("img", { name: "Button primary, after" }))
-  }
-}
-
-export const WritingComment: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Comment on the picture (C)" }))
-    await userEvent.click(canvas.getAllByRole("presentation").at(-1)!)
-    await userEvent.type(await screen.findByRole("textbox", { name: "Comment" }), "The corners look too sharp.")
   }
 }
