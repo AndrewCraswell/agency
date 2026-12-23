@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
 import { fn, screen } from "storybook/test"
+import { MOST_PICTURES } from "../../../../review/source.ts"
 import { reviewRun, sampleShot } from "../../../testing/samples.ts"
 import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
@@ -49,6 +50,10 @@ export const LongText: Story = {
 }
 
 export const WithPictures: Story = { args: { draft: { ...words, pictures: [picture, picture] } } }
+
+export const FullOfPictures: Story = {
+  args: { draft: { ...words, pictures: Array.from({ length: MOST_PICTURES }, () => picture) } }
+}
 
 export const Sending: Story = { args: { draft: words, status: "sending" } }
 

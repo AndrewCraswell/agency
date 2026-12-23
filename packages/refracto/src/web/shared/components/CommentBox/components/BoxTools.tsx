@@ -1,6 +1,7 @@
 import { Button, Spinner, ToggleButton } from "@fluentui/react-components"
 import { Emoji20Regular, ImageAdd20Regular, LockClosed20Regular, Mention20Regular } from "@fluentui/react-icons"
 import { useRef, type ReactNode } from "react"
+import { MOST_PICTURES } from "../../../../../review/source.ts"
 import { EmojiMenu } from "../../EmojiPicker/EmojiMenu.tsx"
 import { Hint } from "../../Hint/Hint.tsx"
 import type { CommentDraft } from "../commentDraft.ts"
@@ -25,6 +26,7 @@ export function BoxTools(props: BoxToolsProps) {
   const { draft, canAddPictures, canBlock, isReading, children, onInsert, onFiles, onChange } = props
   const classes = useBoxToolsStyles()
   const files = useRef<HTMLInputElement>(null)
+  const isFull = draft.pictures.length >= MOST_PICTURES
 
   function handleFiles(input: HTMLInputElement) {
     onFiles([...(input.files ?? [])])
@@ -48,12 +50,12 @@ export function BoxTools(props: BoxToolsProps) {
       </EmojiMenu>
       {canAddPictures && (
         <>
-          <Hint label="Add a picture">
+          <Hint label={isFull ? "No room for more pictures" : "Add a picture"}>
             <Button
               size="small"
               appearance="subtle"
               icon={isReading ? <Spinner size="extra-tiny" aria-hidden /> : <ImageAdd20Regular />}
-              disabledFocusable={isReading}
+              disabledFocusable={isReading || isFull}
               className={classes.tool}
               onClick={() => files.current?.click()}
             />

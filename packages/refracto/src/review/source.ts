@@ -22,6 +22,9 @@ import type {
   TeamMember
 } from "./model.ts"
 
+/** How many pictures a message can have. */
+export const MOST_PICTURES = 6
+
 export interface NewMessage {
   text: string
   mentions: readonly Mention[]

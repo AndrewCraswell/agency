@@ -1,14 +1,14 @@
 import { Body1, Button, mergeClasses, Popover, PopoverSurface } from "@fluentui/react-components"
 import { useCallbackRef } from "@mantine/hooks"
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import type { Change, Conversation, Picture, RunDetails, Someone } from "../../../../review/model.ts"
-import { useInviteMutation } from "../../api/reviewApi.ts"
-import { useSave } from "../../hooks/useSave.ts"
+import type { Change, Conversation, Picture, RunDetails } from "../../../../review/model.ts"
+import { MOST_PICTURES } from "../../../../review/source.ts"
+import { useNotify } from "../../hooks/useNotify.tsx"
 import type { SendStatus } from "../../hooks/useSend.ts"
 import { followMentions } from "../MentionText/MentionText.utils.ts"
 import { useCommentBoxStyles } from "./CommentBox.styles.ts"
 import { completeMention, insertText, type Candidate, type MentionQuery } from "./CommentBox.utils.ts"
-import { isEmptyComment, type CommentDraft } from "./commentDraft.ts"
+import { addGuest, inviteGuest, isEmptyComment, type CommentDraft } from "./commentDraft.ts"
 import { BoxExtras } from "./components/BoxExtras.tsx"
 import { BoxField } from "./components/BoxField.tsx"
 import { BoxTools } from "./components/BoxTools.tsx"
@@ -16,11 +16,12 @@ import { MentionMenu } from "./components/MentionMenu.tsx"
 import { MentionNotice } from "./components/MentionNotice.tsx"
 import { SendButton } from "./components/SendButton.tsx"
 import { readPictures } from "./readPictures.ts"
+import { useInviteGuests } from "./useInviteGuests.ts"
 import { useMentionMenu } from "./useMentionMenu.ts"
 
 /**
  * `write` sends something new, `edit` saves something old, and `note` has no button of its own, because the dialog around
- * it has one.
+ * it has one. That dialog also sends the invites, with `useInviteGuests`.
  */
 export type CommentBoxKind = "edit" | "note" | "write"
 
@@ -57,13 +58,11 @@ export function CommentBox(props: CommentBoxProps) {
   const classes = useCommentBoxStyles()
   const menuId = useId()
   const field = useRef<HTMLTextAreaElement>(null)
-  const save = useSave()
-  const [invite] = useInviteMutation()
+  const notify = useNotify()
+  const inviteGuests = useInviteGuests()
   const [box, setBox] = useState<HTMLElement | null>(null)
   const [isUsed, setIsUsed] = useState(false)
   const [isReading, setIsReading] = useState(false)
-  const [guests, setGuests] = useState<readonly Someone[]>([])
-  const [invitedIds, setInvitedIds] = useState<readonly string[]>([])
   const menu = useMentionMenu({ run, conversation, change }, handlePick)
   const isEmpty = isEmptyComment(draft)
   const isOpen = !isCalm || isUsed || !isEmpty
@@ -85,12 +84,10 @@ export function CommentBox(props: CommentBoxProps) {
   function handlePick(query: MentionQuery, { id, name, memberCount, person }: Candidate) {
     const { text, caret } = completeMention(draft.text, query, name)
     const picked = { start: query.start, mention: { id, name, memberCount } }
-    onChange({ ...draft, text, mentions: followMentions(draft, { text, caret }, picked) })
+    const mentions = followMentions(draft, { text, caret }, picked)
+    const guests = person && !person.canOpenProject ? addGuest(draft.guests, person) : draft.guests
+    onChange({ ...draft, text, mentions, guests })
     moveCaret(caret)
-
-    if (person && !person.canOpenProject) {
-      setGuests([...guests, person])
-    }
   }
 
   function handleText(text: string, caret: number) {
@@ -107,27 +104,27 @@ export function CommentBox(props: CommentBoxProps) {
   }
 
   async function handleFiles(files: readonly File[]) {
+    const room = MOST_PICTURES - draft.pictures.length
     setIsReading(true)
-    addPictures(await readPictures(files))
+    addPictures(await readPictures(files.slice(0, room)))
     setIsReading(false)
+
+    if (files.length > room) {
+      notify({
+        title: `Only ${MOST_PICTURES} pictures fit in a comment`,
+        body: "The others weren’t added.",
+        intent: "warning"
+      })
+    }
   }
 
   async function handleSend() {
-    const invited = guests.filter(({ id }) => invitedIds.includes(id))
-
     if (!canSend || !(await onSend?.())) {
       return
     }
 
     setIsUsed(false)
-    setGuests([])
-    setInvitedIds([])
-
-    for (const { name, email } of invited) {
-      if (email) {
-        void save(`${name} wasn’t invited`, () => invite({ email }).unwrap())
-      }
-    }
+    inviteGuests(draft)
   }
 
   function handleLeave() {
@@ -187,9 +184,7 @@ export function CommentBox(props: CommentBoxProps) {
             {!isSending && (
               <MentionNotice
                 draft={draft}
-                guests={guests}
-                invitedIds={invitedIds}
-                onInvite={(id) => setInvitedIds([...invitedIds, id])}
+                onInvite={(id) => onChange({ ...draft, guests: inviteGuest(draft.guests, id) })}
               />
             )}
             <BoxTools

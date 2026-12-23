@@ -1,6 +1,7 @@
 import type { Page } from "playwright"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withBlockedStories, withKnownFailure } from "../../testing/sources.ts"
 
@@ -97,6 +98,27 @@ describe("reviewing a run", () => {
         ]
       })
     )
+  })
+
+  it("invites someone from the note once the review is sent, even if the dialog was closed in between", async () => {
+    const invite = vi.fn<ReviewSource["invite"]>().mockResolvedValue()
+    const { page } = await openApp("/runs/1041", { source: { invite } })
+    await approveAll(page)
+    const dialog = page.getByRole("dialog")
+    await page.getByRole("button", { name: "Submit review" }).click()
+    await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Can you check this, @isaac")
+    await page.getByRole("option", { name: /Isaac Fielder/ }).click()
+    await dialog.getByRole("button", { name: "Invite" }).click()
+
+    await dialog.getByRole("button", { name: "Keep reviewing" }).click()
+    await dialog.waitFor({ state: "hidden" })
+    expect(invite).not.toHaveBeenCalled()
+    await page.getByRole("button", { name: "Submit review" }).click()
+    await dialog.getByText("Isaac gets an invite with your comment.").waitFor()
+    await dialog.getByRole("button", { name: "Approve run" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/runs")
+    await expect.poll(() => invite.mock.calls).toEqual([["isaac.fielder@contoso.com"]])
   })
 
   it("puts a decision back when the person undoes it", async () => {

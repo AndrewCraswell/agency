@@ -1,6 +1,8 @@
+import { randomFillSync } from "node:crypto"
 import { delay } from "es-toolkit"
 import type { Page } from "playwright"
-import { describe, expect, it } from "vitest"
+import { PNG } from "pngjs"
+import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, prepareApp } from "../../testing/prepareApp.ts"
@@ -12,6 +14,14 @@ const ON_A_CHECKBOX = "/runs/1042/checkbox--checked"
 const PICTURE_DATA = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 const TINY_PICTURE = `data:image/png;base64,${PICTURE_DATA}`
 const A_PICTURE = { name: "dot.png", mimeType: "image/png", buffer: Buffer.from(PICTURE_DATA, "base64") }
+
+/** A picture that hardly gets smaller when the app compresses it, like a photo or a page full of text. */
+function createLargePicture() {
+  const image = new PNG({ width: 1000, height: 800 })
+  randomFillSync(image.data)
+
+  return { name: "photo.png", mimeType: "image/png", buffer: PNG.sync.write(image) }
+}
 
 const boxOf = (page: Page) => page.getByRole("textbox", { name: "Comment", exact: true })
 
@@ -158,6 +168,42 @@ describe("commenting on a picture", () => {
     await expect
       .poll(() => findConversation(source, "Compare this"))
       .toMatchObject({ messages: [{ text: "Compare this with the old one", pictures: [{ width: 1 }] }] })
+  })
+
+  it("takes as many large pictures as fit, says so, and sends them", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).fill("All of these are off")
+
+    await page.getByLabel("Pictures to add").setInputFiles(Array.from({ length: 7 }, createLargePicture))
+    await page.getByText("Only 6 pictures fit in a comment", { exact: true }).waitFor()
+    expect(await page.getByRole("img", { name: "Added by you" }).count()).toBe(6)
+    const add = page.getByRole("button", { name: "No room for more pictures" })
+    expect(await add.getAttribute("aria-disabled")).toBe("true")
+    await boxOf(page).press("Enter")
+
+    await expect
+      .poll(async () => (await findConversation(source, "All of these"))?.messages[0]?.pictures.length)
+      .toBe(6)
+  })
+
+  it("invites only the people who are still in the comment when it is sent", async () => {
+    const invite = vi.fn<ReviewSource["invite"]>().mockResolvedValue()
+    const { page, source } = await openApp(ON_A_CHECKBOX, { source: { invite } })
+    await pointAt(page, 0.55, 0.36)
+    const inviteButton = page.getByRole("button", { name: "Invite", exact: true })
+    await boxOf(page).pressSequentially("@isaac")
+    await page.getByRole("option", { name: /Isaac Fielder/ }).click()
+    await inviteButton.click()
+    await page.getByText("Isaac gets an invite with your comment.").waitFor()
+
+    await boxOf(page).fill("Never mind, @daniel")
+    await page.getByRole("option", { name: /Marketing manager/ }).click()
+    await inviteButton.click()
+    await boxOf(page).press("Enter")
+
+    await expect.poll(() => findConversation(source, "Never mind")).toBeTruthy()
+    await expect.poll(() => invite.mock.calls).toEqual([["daniel.rivera2@contoso.com"]])
   })
 
   it("keeps the words when they can’t be sent, and sends them on the next try", async () => {

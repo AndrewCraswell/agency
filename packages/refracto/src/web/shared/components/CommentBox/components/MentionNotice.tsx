@@ -1,15 +1,11 @@
 import { Button, MessageBar, MessageBarActions, MessageBarBody, MessageBarTitle } from "@fluentui/react-components"
-import type { Someone } from "../../../../../review/model.ts"
 import { firstNameOf } from "../../../names.ts"
 import { keepMentioned } from "../../MentionText/MentionText.utils.ts"
-import type { CommentDraft } from "../commentDraft.ts"
+import { findGuests, type CommentDraft } from "../commentDraft.ts"
 import { useMentionNoticeStyles } from "./MentionNotice.styles.ts"
 
 export interface MentionNoticeProps {
   draft: CommentDraft
-  /** The people who were mentioned and can't open the project yet. */
-  guests: readonly Someone[]
-  invitedIds: readonly string[]
   onInvite: (id: string) => void
 }
 
@@ -17,14 +13,15 @@ export interface MentionNoticeProps {
 const LARGE_GROUP = 25
 
 /** Says who a mention won't reach, or that it reaches many people. */
-export function MentionNotice({ draft, guests, invitedIds, onInvite }: MentionNoticeProps) {
+export function MentionNotice({ draft, onInvite }: MentionNoticeProps) {
   const classes = useMentionNoticeStyles()
-  const mentioned = keepMentioned(draft.text, draft.mentions)
-  const guest = guests.find(({ id }) => mentioned.some((mention) => mention.id === id))
-  const group = mentioned.find(({ memberCount }) => (memberCount ?? 0) > LARGE_GROUP)
+  const guests = findGuests(draft)
+  // Whoever still needs an answer comes before those who already get an invite.
+  const guest = guests.find(({ isInvited }) => !isInvited) ?? guests[0]
+  const group = keepMentioned(draft.text, draft.mentions).find(({ memberCount }) => (memberCount ?? 0) > LARGE_GROUP)
 
   if (guest) {
-    const isInvited = invitedIds.includes(guest.id)
+    const { id, email, isInvited } = guest
     const name = firstNameOf(guest.name)
 
     return (
@@ -36,9 +33,9 @@ export function MentionNotice({ draft, guests, invitedIds, onInvite }: MentionNo
             </MessageBarTitle>
             {!isInvited && "Without an invite, this won’t reach them."}
           </MessageBarBody>
-          {!isInvited && (
+          {!isInvited && email && (
             <MessageBarActions>
-              <Button size="small" onClick={() => onInvite(guest.id)}>
+              <Button size="small" onClick={() => onInvite(id)}>
                 Invite
               </Button>
             </MessageBarActions>
