@@ -25,16 +25,16 @@ export function RuleRow({ rule, hasFocus, onMove, onEdit }: RuleRowProps) {
       ) : (
         <RuleAvatar kind={reviewer.kind} />
       )}
-      <span className={classes.words}>
-        <Body1Strong truncate wrap={false}>
-          {nameReviewer(rule)}
-        </Body1Strong>
-        <Quiet isTruncated>{reviewer.kind === "added" ? "For a second opinion" : labelCondition(condition)}</Quiet>
-      </span>
-      {reviewer.kind === "owners" && <AvatarStack people={reviewer.people} size={28} />}
-      {reviewer.kind === "group" && (
-        <AvatarStack people={reviewer.group.members} count={reviewer.group.memberCount} size={28} />
-      )}
+      <div className={classes.details}>
+        <span className={classes.words}>
+          <Body1Strong>{nameReviewer(rule)}</Body1Strong>
+          <Quiet>{reviewer.kind === "added" ? "For a second opinion" : labelCondition(condition)}</Quiet>
+        </span>
+        {reviewer.kind === "owners" && <AvatarStack people={reviewer.people} size={28} />}
+        {reviewer.kind === "group" && (
+          <AvatarStack people={reviewer.group.members} count={reviewer.group.memberCount} size={28} />
+        )}
+      </div>
       <RuleMenu rule={rule} hasFocus={hasFocus} onMove={onMove} onEdit={onEdit} />
     </li>
   )

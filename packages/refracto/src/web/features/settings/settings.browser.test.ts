@@ -187,8 +187,10 @@ describe("review rules", () => {
 
   it("decide how many people a run needs", async () => {
     const { page, source } = await openApp("/settings?tab=reviews")
-    await page.getByRole("radio", { name: "3 people" }).check({ force: true })
+    const three = page.getByRole("radio", { name: "3 people" })
+    await three.click({ force: true })
 
+    await expect.poll(() => three.isChecked()).toBe(true)
     await expect.poll(async () => (await source.loadReviewSettings()).neededApprovals).toBe(3)
   })
 
@@ -199,7 +201,7 @@ describe("review rules", () => {
     expect(await source.loadRun("1041")).toMatchObject({ outcome: "review" })
     const { page } = await openApp("/settings?tab=reviews", { source })
 
-    await page.getByRole("radio", { name: "2 people" }).check({ force: true })
+    await page.getByRole("radio", { name: "2 people" }).click({ force: true })
 
     await expect.poll(async () => (await source.loadRun("1041"))?.outcome).toBe("approved")
   })
