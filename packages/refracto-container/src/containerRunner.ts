@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:net"
-import { setTimeout as wait } from "node:timers/promises"
 import { countWorkers } from "@better-apps/refracto/adapters/countWorkers"
 import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
 import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
@@ -9,14 +8,11 @@ import { checkDrawing } from "./checkDrawing.ts"
 import { planConnection, type Connection } from "./connection.ts"
 import { findContainerTool, runTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
+import { connectWhenReady, ContainerStoppedError, startAgain } from "./startAgain.ts"
 
 const START_LIMIT_MS = 30_000
-const RETRY_AFTER_MS = 50
 /** The container also stops by itself once nobody uses it, so a run doesn't wait long for a tool that is stuck. */
 const STOP_LIMIT_MS = 10_000
-
-/** What a connection says while the server isn't listening yet. Some tools accept connections before it does. */
-const STILL_STARTING = /ECONNREFUSED|ECONNRESET|socket hang up|code=1006/
 
 /**
  * Runs browsers in a small Linux container on this computer. The browser and the fonts come from the container, so
@@ -29,20 +25,19 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
     name: "container",
     defaultWorkers: countWorkers(),
     async open({ launchArgs }) {
-      const container = await startContainer()
+      const { container, connect, browser } = await startAgain(() => startBrowser(launchArgs))
+      // It is needed anyway, and it can only connect once the container is ready.
+      let first: Browser | null = browser
 
       try {
-        const connect = () => connectBrowser(container, launchArgs)
-        // The first browser is needed anyway, and it can only connect once the container is ready.
-        let first: Browser | null = await connectWhenReady(connect, container.readLog)
-        await checkDrawing(first)
+        await checkDrawing(browser)
         const browsers = shareBrowsers({
           workersPerBrowser,
           async launch() {
-            const browser = first ?? (await connect())
+            const next = first ?? (await connect())
             first = null
 
-            return browser
+            return next
           }
         })
 
@@ -60,6 +55,18 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
         throw error
       }
     }
+  }
+}
+
+async function startBrowser(launchArgs: readonly string[]) {
+  const container = await startContainer()
+  const connect = () => connectBrowser(container, launchArgs)
+
+  try {
+    return { container, connect, browser: await connectWhenReady(connect, container.readLog) }
+  } catch (error) {
+    await container.stop()
+    throw error
   }
 }
 
@@ -85,13 +92,15 @@ async function startContainer() {
   const { code, output } = await runTool(tool.command, startArgs, { limitMs: START_LIMIT_MS })
 
   if (code !== 0) {
-    throw new Error(`${tool.name} couldn't start the container for screenshots.\n${output.trim()}`)
+    const message = `${tool.name} couldn't start the container for screenshots.\n${output.trim()}`
+    // One that took too long would take too long again.
+    throw code === null ? new Error(message) : new ContainerStoppedError(message)
   }
 
   return {
     address: `ws://127.0.0.1:${port}/${secret}`,
     connectOptions: connection.options,
-    readLog: async () => (await runTool(tool.command, ["logs", name], { limitMs: STOP_LIMIT_MS })).output.trim(),
+    readLog: () => runTool(tool.command, ["logs", name], { limitMs: STOP_LIMIT_MS }),
     stop: async () => void (await runTool(tool.command, ["kill", name], { limitMs: STOP_LIMIT_MS }))
   }
 }
@@ -104,31 +113,6 @@ function connectBrowser(
     ...connectOptions,
     headers: { "x-playwright-launch-options": JSON.stringify({ args: launchArgs, headless: true }) }
   })
-}
-
-async function connectWhenReady(connect: () => Promise<Browser>, readLog: () => Promise<string>): Promise<Browser> {
-  const giveUpAt = performance.now() + START_LIMIT_MS
-
-  for (;;) {
-    try {
-      return await connect()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-
-      if (message.includes("Playwright version mismatch")) {
-        throw new Error(
-          "This project's Playwright version doesn't match the one in the image for screenshots. Use the version of `playwright` that `@better-apps/refracto-container` depends on.",
-          { cause: error }
-        )
-      }
-
-      if (!STILL_STARTING.test(message) || performance.now() > giveUpAt) {
-        throw new Error(`The browser in the container didn't start.\n${message}\n${await readLog()}`, { cause: error })
-      }
-    }
-
-    await wait(RETRY_AFTER_MS)
-  }
 }
 
 /** Not every tool can choose a free port by itself. */
