@@ -318,6 +318,9 @@ environment.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on, and CSS animations are finished before the screenshot. An animation that changes nothing is
   a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
+  With reduced motion, Fluent's panels still start 10 pixels away for one frame. A menu that opened in that frame stayed 10
+  pixels too high, so an animation that is over by the next frame now shows its end from the start. This covers animations
+  that a script starts with `element.animate()`, and not the ones in a stylesheet.
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
   until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
   page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
