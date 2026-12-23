@@ -5,7 +5,7 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/brand-voice/SKILL.md",
-      "computedHash": "a658a57d9ae0f5f0109190a0c5e8d76ba010b4a2c2d1077d9fadbc1e86703c79"
+      "computedHash": "cf41a6dd98fc90b6699de6c4119060832fb8f6fb962061fda8cb6024e6c2b2ad"
     },
     "brandkit": {
       "source": "Leonxlnx/taste-skill",
@@ -13,11 +13,17 @@
       "skillPath": "skills/brandkit/SKILL.md",
       "computedHash": "735007879f5110aeae1e981a53fe74a12afde70347f9773dacd50e4697a091bf"
     },
+    "codebase-design": {
+      "source": "betterapps-hq/playbook",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/codebase-design/SKILL.md",
+      "computedHash": "aa11a96c08451f4ff86052d5da94004a8c97bb4ea41b2ac8a4300c189f66c89c"
+    },
     "copy-editing": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/copy-editing/SKILL.md",
-      "computedHash": "518fe1bee52da66c3aed7fbb51c03ee9363c398322edb5545fd039e0982eb9dc"
+      "computedHash": "17482ff3811628fd4a092f4d331d1eaebb7b2b7dab9704e40d6541e97b8e3bcf"
     },
     "design-taste-frontend": {
       "source": "Leonxlnx/taste-skill",
@@ -35,7 +41,13 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/deslopify-writing/SKILL.md",
-      "computedHash": "0574b45bf37b0328d2bb0c3220dd12afefdc1bef9c3375e1fdaf19bcc62b4548"
+      "computedHash": "5ce8d93b07257ef315bac953d4ad2a948a8cba2b4b747357d60f053bd561386a"
+    },
+    "domain-modeling": {
+      "source": "betterapps-hq/playbook",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/domain-modeling/SKILL.md",
+      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369"
     },
     "full-output-enforcement": {
       "source": "Leonxlnx/taste-skill",
@@ -53,19 +65,19 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/grill-me/SKILL.md",
-      "computedHash": "12d394a76ce92567b9c90a640865ed815fd54d2f4c6a6717216ba64f655fa729"
+      "computedHash": "4e7e53a5f9230fa961450e7621358c848ca3844d8183895e35b0b9268551a389"
     },
     "grilling": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/grilling/SKILL.md",
-      "computedHash": "c4d88fc37a17a0b3864109d3a42bf8e30d78a085c78f2df5ff02fcfbeaf59540"
+      "computedHash": "c4aa79893d93827540c52eeb329df139c760d94295ea650f524a6edab361eac1"
     },
     "handoff": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/handoff/SKILL.md",
-      "computedHash": "00e2d31992d62490083ed2fa2fc2a4418362f765875a59e7a3dc52836f826ab2"
+      "computedHash": "772d29bd38531e007f2d4d9c6a67d4358e07ab8b8e33fee82588d6f779b09c72"
     },
     "high-end-visual-design": {
       "source": "Leonxlnx/taste-skill",
@@ -95,13 +107,13 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
-      "computedHash": "2f6574130e9ff78098396076d0c5443cef8794e5504621506e9f001b35910905"
+      "computedHash": "780dc933cc568238c25b9a5a459397c3af930d1718508f2f83536f0184b560ba"
     },
     "improve-codebase-architecture": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/improve-codebase-architecture/SKILL.md",
-      "computedHash": "11cfd9568d71445df710d5a9332c674ad773de0c9d5fc22d3ffa175bdd7d988b"
+      "computedHash": "315ba4f3fd26946d39aea5d7806319650448015cacab418f5f314a2ebbcb25a3"
     },
     "industrial-brutalist-ui": {
       "source": "Leonxlnx/taste-skill",
@@ -113,7 +125,7 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/internal-documentation/SKILL.md",
-      "computedHash": "ab90059d619192d895f4408e7a5492b776559cd100c21274239fbcd47225fa37"
+      "computedHash": "7339de5de56b321c54c367aeb89f8f652e51a56115167593e2b59584fa88194f"
     },
     "minimalist-ui": {
       "source": "Leonxlnx/taste-skill",
@@ -125,25 +137,25 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/msw/SKILL.md",
-      "computedHash": "c9bf8559954ee374b35658def686ddc10127f249a282ca9350bb41f2bd1db591"
+      "computedHash": "cd57dfd94c3a0cce3af59941495c866fcd412864ddced0c5c290c686ca0f7466"
     },
     "pen-design": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/pen-design/SKILL.md",
-      "computedHash": "910c7851531e6908605b4488a889b6f957b373bacc960329064600bb83eba34d"
+      "computedHash": "8f7bd65f7ff2f7357f0a5ac21f0f47dc07ec858bfaf3057bf8c4d69675b117ca"
     },
     "pr": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/pr/SKILL.md",
-      "computedHash": "e6e63bada1f038e0b5488f8b62f77ebbd36c97669ddc5afaffcd17f974709f9a"
+      "computedHash": "964ce1fbb62f3f6372a8f1a42aea8c56390ad4ab1fdd2413b130ba59660f2f2d"
     },
     "react-components": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/react-components/SKILL.md",
-      "computedHash": "96d105d132b7d754468164450e581b69d180a95442893e22dd0603414115feef"
+      "computedHash": "0ccd172f2a159ebbdd649166fca8c17c6a14816108ad9f67b9ba95f7edd8b3f0"
     },
     "redesign-existing-projects": {
       "source": "Leonxlnx/taste-skill",
@@ -155,7 +167,7 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/show-me/SKILL.md",
-      "computedHash": "57ebd85cbff1bf53c74de911af93aa071b6353ffe6f887322541cb02c3128542"
+      "computedHash": "63dfa3dcc8d1a63ec7cba9a1f59da86a3311c9f6b6862ee9adb02bb1919d89fa"
     },
     "stitch-design-taste": {
       "source": "Leonxlnx/taste-skill",
@@ -167,43 +179,43 @@
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/storybook-development/SKILL.md",
-      "computedHash": "f3ea23f62969f1c62c1f1080c226cb2103cd685d7712c432716792bcd6e57ea5"
+      "computedHash": "9b882531aef1abb56cda9f8c7884a9c18b5209e72ede4d607d4ff61eeb6a388b"
     },
     "test-quality": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/test-quality/SKILL.md",
-      "computedHash": "fc64c09ef6239689bd7ee5f5d0bb9f8ac5c836270c276fac572427cff0fc3af5"
+      "computedHash": "cbc31c855c6525ac0319d989132a3bb5484d09aca4121d1eedcc398bb88c3b10"
     },
     "vitest": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/vitest/SKILL.md",
-      "computedHash": "61e8ebc1118999f481f403d974033c5f7f4fa40037f1497f6ca7090e88f8ffd6"
+      "computedHash": "31e25ba1b1ee14c188bf228fc60aac00bdef4caf529c4ca6d49523ec7c1bebdc"
     },
     "wait-what": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/wait-what/SKILL.md",
-      "computedHash": "b4f3760a199cbd6415e4c885de230bef4eecba563791de211a92d335e16a9cb0"
+      "computedHash": "13662141122279349ae890e49f2393d7fce05e5f35c873cdf24b62142224e5d0"
     },
     "wayfinder": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/wayfinder/SKILL.md",
-      "computedHash": "4af8ec5362024e82017056169efdcb1bc7671d11a1d6e2a8a8aab997675426e0"
+      "computedHash": "9aa1fa73c540310dd1b91edd3e8924793978e054d87e5116799e5aa88117e13d"
     },
     "writing-for-agents": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/writing-for-agents/SKILL.md",
-      "computedHash": "7db5b86d202d7cf250dfa95c1a69b34d7a6505b2b2b72af49d8d27be805494f3"
+      "computedHash": "c7cbaaccc6a0d481093fd12963e2369ccb93f0e89a233317a16201039d4b13ce"
     },
     "writing-style-guide": {
       "source": "betterapps-hq/playbook",
       "sourceType": "github",
       "skillPath": ".agents/skills/writing-style-guide/SKILL.md",
-      "computedHash": "595b2bba782f5aa2544793174d3864229cb35006c773ce233c846e457f30d254"
+      "computedHash": "d7748fec9c36a83b477e283762a90b5a65c8c2033242589bf70a14a4acbac4ea"
     }
   }
 }
