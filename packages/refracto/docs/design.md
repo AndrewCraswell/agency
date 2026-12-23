@@ -305,10 +305,16 @@ environment.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
   one fails, the report and the review app say so, because the changes in that run may not be real.
 
-Refracto captures a story a second time when it is new, or when it differs from its baseline. If the second capture matches
-the baseline, the story passes and is listed as unstable. If the two captures disagree with each other, the story is reported
-as new or changed, and as unstable. Accessibility is only checked on the first capture. A new story that looks exactly like
-its approved image from another environment isn't captured again, because that image has already shown up twice.
+Refracto captures a story a second time when it is new, or when it differs from its baseline. The first capture can come too
+early: a story whose search box waits 300 ms before it opens a list has already finished, as far as Storybook can tell. So
+the second capture also waits until the page hasn't changed and hasn't asked for a file for 500 ms. After 3 seconds it stops
+waiting, because some pages never rest. An unchanged story whose first capture matches never waits for this.
+
+If the second capture matches the baseline, the story passes and is listed as unstable. If the two captures disagree with
+each other, the story is reported as new or changed, and as unstable. The second capture counts whenever the two disagree,
+unless the story failed in it: its image is the one to approve, and accessibility is checked again on that page. A new story
+that looks exactly like its approved image from another environment isn't captured again, because that image has already
+shown up twice.
 
 The second capture costs the most on a project's first run, where every story is new. In 44 captures of a real app's stories
 it added 56% to the time spent on stories with accessibility checks, and 84% without them. Later runs only pay for stories

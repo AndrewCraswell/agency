@@ -204,6 +204,27 @@ export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs:
   return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" } }
 }
 
+/** Waits until the page hasn't changed for a while. A list that opens after a short delay counts as a change. */
+export async function waitForQuiet(quietMs: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      mutations.disconnect()
+      sizes.disconnect()
+      resolve()
+    }
+    let timer = setTimeout(finish, quietMs)
+    const restart = () => {
+      clearTimeout(timer)
+      timer = setTimeout(finish, quietMs)
+    }
+    const mutations = new MutationObserver(restart)
+    mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
+    // An image or a font can change the layout without changing any element.
+    const sizes = new ResizeObserver(restart)
+    sizes.observe(document.documentElement)
+  })
+}
+
 /** Hashes everything on the page that axe reads, except the pixels. */
 export async function fingerprintPage(): Promise<PageFingerprint> {
   const parts: string[] = []

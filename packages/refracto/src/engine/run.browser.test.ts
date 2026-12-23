@@ -85,6 +85,37 @@ describe("comparing with baselines", () => {
     expect(outcomeOf(repeats, "input/default")).toMatchObject({ visual: { status: "new", unstable: false } })
   })
 
+  it("keeps what a story shows late, and reports when that changes", async () => {
+    const project = await createProject()
+    // The first capture always comes too early, however slow this computer is.
+    const opensLate = (list: string) => ({
+      search: `
+        const turn = Number(window.name)
+        window.name = String(turn + 1)
+        root.innerHTML = "<h1>Search</h1>"
+        setTimeout(() => root.insertAdjacentHTML("beforeend", ${JSON.stringify(list)}), turn === 0 ? 60_000 : 300)`
+    })
+    const pale = (text: string) => `<p style="color: #ccc">${text}</p>`
+    const first = await project.run(opensLate(pale("Ada")))
+
+    expect(outcomeOf(first, "search/default")).toMatchObject({
+      visual: { status: "new", unstable: true },
+      accessibility: { violations: [{ rule: "color-contrast", isNew: true }] }
+    })
+
+    await project.acceptEverything(first)
+
+    expect(summarizeRun(await project.run(opensLate(pale("Ada"))))).toMatchObject({
+      passed: true,
+      unchanged: 1,
+      unstable: 1
+    })
+    expect(outcomeOf(await project.run(opensLate(pale("Ada") + pale("Ben"))), "search/default")).toMatchObject({
+      visual: { status: "changed", comparison: { status: "different" } },
+      accessibility: { violations: [{ rule: "color-contrast", isNew: true }] }
+    })
+  })
+
   it("captures a new story once when it looks the same as in the previous environment", async () => {
     const project = await createProject()
     const run = await project.run({ input: showInTurn("Same", "Same") })

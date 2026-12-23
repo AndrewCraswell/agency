@@ -84,10 +84,9 @@ it("remembers which other hosts didn't answer", async () => {
   })
 })
 
-it("says that a story left its page, even when it left before Refracto started to wait", async () => {
-  const site = await serveSite(
-    await createFakeStorybook({ leaves: `location.href = "about:blank"; await pause(60_000)` })
-  )
+/** Opens a page that can capture these stories one by one. */
+async function openPage(stories: Record<string, string>, timeoutMs: number) {
+  const site = await serveSite(await createFakeStorybook(stories))
   const browser = await chromium.launch()
   onTestFinished(async () => {
     await browser.close()
@@ -96,10 +95,24 @@ it("says that a story left its page, even when it left before Refracto started t
   const { page, capture } = await openStoryPage({
     browser,
     siteUrl: site.url,
-    timeoutMs: 1500,
+    timeoutMs,
     onExternalHost: () => undefined,
     onUnreachableHost: () => undefined
   })
+
+  return {
+    page,
+    capture: (id: string, options?: { settle: boolean }) =>
+      capture(
+        { storyId: id, title: "Fake", name: id, mode: "default", key: `${id}/default`, file: null, hasTest: false },
+        { viewport: { width: 400, height: 300 } },
+        options
+      )
+  }
+}
+
+it("says that a story left its page, even when it left before Refracto started to wait", async () => {
+  const { page, capture } = await openPage({ leaves: `location.href = "about:blank"; await pause(60_000)` }, 1500)
   const evaluate = page.evaluate.bind(page)
   page.evaluate = async (...args: Parameters<typeof evaluate>) => {
     await page.waitForURL("about:blank")
@@ -107,20 +120,25 @@ it("says that a story left its page, even when it left before Refracto started t
     return evaluate(...args)
   }
 
-  await expect(
-    capture(
-      {
-        storyId: "leaves",
-        title: "Fake",
-        name: "leaves",
-        mode: "default",
-        key: "leaves/default",
-        file: null,
-        hasTest: false
-      },
-      {
-        viewport: { width: 400, height: 300 }
-      }
-    )
-  ).rejects.toThrow("The story left or reloaded its page.")
+  await expect(capture("leaves")).rejects.toThrow("The story left or reloaded its page.")
+})
+
+it("waits for a story to settle, but not forever", async () => {
+  const { capture } = await openPage(
+    {
+      found: `root.innerHTML = "<h1>Found</h1>"`,
+      searches: `
+        root.innerHTML = "<h1>Searching</h1>"
+        setTimeout(async () => {
+          await fetch("index.json")
+          setTimeout(() => (root.innerHTML = "<h1>Found</h1>"), 300)
+        }, 300)`,
+      counts: `setInterval(() => (root.innerHTML = "<h1>" + performance.now() + "</h1>"), 50)`
+    },
+    10_000
+  )
+  const found = await capture("found")
+
+  expect(await capture("searches", { settle: true })).toEqual(found)
+  expect(await capture("counts", { settle: true })).toMatchObject({ status: "captured" })
 })
