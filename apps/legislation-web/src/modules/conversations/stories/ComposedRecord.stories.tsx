@@ -9,6 +9,7 @@ import { projectPresentationContents } from "../presentationContent"
 import { reviewMeetingIds } from "./reviewData"
 import { capturedCards, toolCaptures } from "./reviewFixtures"
 import * as compactStyles from "../components/CompactRecordCard.css"
+import * as recordStyles from "../components/ComposedRecord.css"
 import * as styles from "./ReviewGallery.css"
 
 type RecordArgs = { kind: EntityKind; recordIds?: readonly string[] }
@@ -99,7 +100,7 @@ export const HearingPublication: Story = {
 }
 
 export const MeetingWithAgenda: Story = {
-  args: { kind: "meeting", recordIds: [reviewMeetingIds[1]!] },
+  args: { kind: "meeting", recordIds: [reviewMeetingIds[1]] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByText("Agenda items", { exact: true })).toBeVisible()
@@ -244,7 +245,7 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("status")).toHaveTextContent("Loading content...")
     await expect(within(canvasElement).getByText("Reading")).toBeVisible()
-    await expect(canvasElement.querySelectorAll('[class*="ComposedRecord_skeleton__"]')).toHaveLength(2)
+    await expect(canvasElement.querySelectorAll(`.${recordStyles.skeleton}`)).toHaveLength(2)
     await expect(within(canvasElement).queryByText("This content could not be displayed.")).not.toBeInTheDocument()
   }
 }

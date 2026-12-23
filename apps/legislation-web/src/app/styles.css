@@ -114,7 +114,8 @@ html[data-theme="dark"] {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Any duration above 0s starts a transition on every element, which hides new content for several frames. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

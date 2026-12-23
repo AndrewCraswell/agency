@@ -2,9 +2,10 @@ import { z } from "zod"
 import { entityKindSchema, entityPageSchema } from "../entityResults"
 import { meetingDetailsSchema, profileDetailsSchema, voteDetailsSchema } from "../recordDetails"
 
-export const reviewMeetingIds: readonly string[] = [
+export const reviewMeetingIds: readonly [string, string, string] = [
   "event:congress:committee-meeting-100052",
-  "event:openstates:ak-meeting-34-003163d494518de76653ddf9c42e1d59a80b37de1bfa4b2d60232c5d23bce1ca"
+  "event:openstates:ak-meeting-34-003163d494518de76653ddf9c42e1d59a80b37de1bfa4b2d60232c5d23bce1ca",
+  "event:congress:committee-meeting-100139"
 ]
 
 export const reviewMaterialIds: readonly string[] = [
