@@ -90,7 +90,7 @@
     "@vitejs/plugin-react": "^6.0.4",
     "@vitest/coverage-v8": "^4.1.9",
     "babel-plugin-react-compiler": "^1.0.0",
-    "happy-dom": "^20.11.1",
+    "happy-dom": "^20.11.2",
     "oxlint": "^1.72.0",
     "tailwindcss": "^4.3.3",
     "typescript": "catalog:",

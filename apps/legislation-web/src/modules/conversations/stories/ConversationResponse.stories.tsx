@@ -287,6 +287,8 @@ export const MalformedCitations: Story = {
     const dialog = within(await body.findByRole("dialog", { name: "Source 1" }))
     await expect(dialog.getByRole("heading", { name: "Citation syntax fixture 071" })).toBeVisible()
     await userEvent.click(dialog.getByRole("button", { name: "Close evidence" }))
+    // On narrow screens the drawer is modal and hides the answer until its closing animation ends.
+    await waitFor(() => expect(body.queryByRole("dialog")).not.toBeInTheDocument())
     await expect(answer.getByRole("button", { name: "Citation 2 unavailable" })).toHaveAttribute(
       "aria-disabled",
       "true"
