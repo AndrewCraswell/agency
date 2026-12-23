@@ -15,7 +15,7 @@ permissions: {}
 
 env:
   FOLDER: packages/refracto
-  PROJECT: "@repo/refracto"
+  PROJECT: "@better-apps/refracto"
 
 jobs:
   publish:
