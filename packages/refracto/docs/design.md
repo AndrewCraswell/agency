@@ -316,13 +316,14 @@ environment.
   fire if it stood still. Timers stay real, because play functions and axe need them. Refracto doesn't use Playwright's fake
   clock: it replaces timers, and made each axe run about 500 ms slower.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
-- **Motion:** reduced motion is on, and CSS animations are finished before the screenshot. An animation that changes nothing is
-  a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
+- **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off. An
+  animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
   until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
   page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
-  name inside the page, so Storybook jumps animations to their end instead. That cut each capture by about a third.
+  name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
+  backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
   one fails, the report and the review app say so, because the changes in that run may not be real.
