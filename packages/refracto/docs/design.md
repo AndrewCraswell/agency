@@ -475,8 +475,10 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
    captured would otherwise pass. The check fails while something needs a review.
 5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull
    request. When there is something to review, it comments there with a link to the review and the stories to look at, the
-   most urgent first. Each pull request gets one comment, which every later run updates. Its tags and logo come from the
-   dashboard, which shows only those images without a sign-in.
+   most urgent first. Each pull request gets one comment, which every later run updates. The first stories show their
+   pictures before and after. The images come from the dashboard, which opens them without a sign-in, because GitHub loads
+   them that way. Anyone who has a picture's address or hash can see it, so in a public repository the approved pictures
+   are public too.
 6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
    commit with the new baselines, which starts the check again.
 

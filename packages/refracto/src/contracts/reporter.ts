@@ -1,7 +1,16 @@
-import type { RunRecord } from "./runRecord.ts"
+import type { Box, RunRecord } from "./runRecord.ts"
 
 /** What can need a review in a story, the most urgent first. */
 export type ReviewReason = "failed" | "changed" | "accessibility" | "new" | "removed"
+
+/** Hashes of the pictures that show best what to review. */
+export interface PicturesToReview {
+  /** The approved picture, when there is one to compare with. */
+  before: string | null
+  after: string
+  /** What to look at. */
+  areas: readonly Box[]
+}
 
 export interface StoryToReview {
   storyId: string
@@ -13,6 +22,8 @@ export interface StoryToReview {
   difference: number | null
   /** Its captures didn't all look the same. */
   unstable: boolean
+  /** From the mode where the story changed the most. */
+  pictures: PicturesToReview | null
 }
 
 /** The result of a run, ready to show. */

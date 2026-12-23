@@ -138,6 +138,12 @@ it("shows the images of the pull request comment without a sign-in, because GitH
   const { send } = await openDashboard()
 
   expect((await send("/comment/logo.svg")).status).toBe(200)
+
+  const drawing = await send(`/comment/pictures/${image}.svg?areas=1-2-3-4`)
+  expect(drawing.headers.get("content-type")).toBe("image/svg+xml")
+  expect(await drawing.text()).toContain(Buffer.from(picture).toString("base64"))
+  expect((await send(`/comment/pictures/${"0".repeat(64)}.svg`)).status).toBe(404)
+  expect((await send(`/api/pictures/${image}`)).status).toBe(401)
 })
 
 it("shows runs and pictures to people who can see the repository", async () => {

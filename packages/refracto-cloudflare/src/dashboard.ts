@@ -1,3 +1,4 @@
+import { COMMENT_PICTURES, drawCommentPicture, parseCommentPicture } from "@repo/refracto/adapters/commentPicture"
 import { githubBaselines, isForkBranch } from "@repo/refracto/adapters/githubBaselines"
 import { imagesIn, runsIn } from "@repo/refracto/adapters/objectStorage"
 import type { BlobStore } from "@repo/refracto/contracts/blobStore"
@@ -114,6 +115,27 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       : Response.redirect(await storybooks.letIn(runId, page), 302)
   }
 
+  /**
+   * Answers without a sign-in, because GitHub loads the images of a comment that way. Opening a picture takes its hash,
+   * which is only in the repository, its pull requests, and its runs.
+   */
+  async function openCommentPicture(url: URL): Promise<Response> {
+    const picture = parseCommentPicture(url)
+    const png = picture && (await blobs.read(picture.hash))
+    const drawing = png && drawCommentPicture(png, picture.areas)
+
+    return drawing
+      ? new Response(drawing, {
+          headers: {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'none'; img-src data:",
+            "content-type": "image/svg+xml",
+            "x-content-type-options": "nosniff"
+          }
+        })
+      : new Response("There is no picture at this address.", { status: 404 })
+  }
+
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method === "GET") {
       return (await readKnownAccess(reviewer)).canRead
@@ -132,10 +154,15 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   }
 
   return async (request) => {
-    const { pathname, search } = new URL(request.url)
+    const url = new URL(request.url)
+    const { pathname, search } = url
 
     if (pathname.startsWith("/auth/")) {
       return signIn.finish(request)
+    }
+
+    if (pathname.startsWith(COMMENT_PICTURES)) {
+      return openCommentPicture(url)
     }
 
     if (pathname.startsWith(COMMENT_IMAGES)) {

@@ -17,16 +17,27 @@ interface Comment {
 
 const ownRun = { branch: "buttons", commit: "new" }
 
+const before = "b".repeat(64)
+const after = "a".repeat(64)
+
 function story(title: string, name: string, changes: Partial<StoryToReview> = {}): StoryToReview {
-  return {
-    storyId: `${title}--${name}`.toLowerCase(),
-    title,
-    name,
-    reasons: ["new"],
-    difference: null,
-    unstable: false,
-    ...changes
-  }
+  const storyId = `${title}--${name}`.toLowerCase()
+
+  return { storyId, title, name, reasons: ["new"], difference: null, unstable: false, pictures: null, ...changes }
+}
+
+/** The comment's rows, with images as their labels and without other tags. */
+function readRows(comment: string): string[] {
+  return comment
+    .split("\n")
+    .filter((line) => line.startsWith("<tr>"))
+    .map((line) =>
+      line
+        .replaceAll(/<img [^>]*alt="([^"]*)">/g, "[$1]")
+        .replaceAll("</td><td", "</td> | <td")
+        .replaceAll("</th><th", "</th> | <th")
+        .replaceAll(/<[^>]+>/g, "")
+    )
 }
 
 /** Stands in for GitHub, with one pull request whose newest commit is `new`. */
@@ -89,26 +100,51 @@ it("links to the review in one comment, and changes it with every run", async ()
   expect(comments[0]?.body).toContain("Nothing left to review")
 })
 
-it("tags what is unusual about a story, and links to it", async () => {
+it("shows the pictures of the first stories, and links each one to its place in the review", async () => {
   const { comments, report } = await startFakeGithub("shop:buttons")
-  const results = ["a", "a", "b", "c"].map((storyId) => createResult({ storyId }))
+  const results = ["a", "a", "b", "c", "d", "e"].map((storyId) => createResult({ storyId }))
   await report({ ...ownRun, id: "run-1", results }, [
-    story("Surfaces/Card", "Large", { reasons: ["changed", "accessibility"], difference: 0.25 }),
-    story("Card", "Small", { reasons: ["changed"], difference: 0.001 }),
-    story("Menu", "Open", { unstable: true })
+    story("Surfaces/Card", "Large", {
+      reasons: ["changed", "accessibility"],
+      difference: 0.25,
+      pictures: { before, after, areas: [[1, 2, 30, 40]] }
+    }),
+    story("Card", "Gone", { reasons: ["removed"] }),
+    story("Menu", "Open", { unstable: true, pictures: { before: null, after, areas: [] } }),
+    story("Menu", "Wide", { reasons: ["changed"], difference: 0.001, pictures: { before, after, areas: [] } }),
+    story("Menu", "Tall", { reasons: ["changed"], difference: 0.001, pictures: { before, after, areas: [] } })
   ])
-  const lines = comments[0]!.body.split("\n")
-  const rows = lines
-    .filter((line) => line.startsWith("| <a"))
-    .map((line) => line.replaceAll(/<img [^>]*alt="([^"]*)">/g, "[$1]").replaceAll(/<[^>]+>/g, ""))
+  const { body } = comments[0]!
+  const page = "https://refracto.example.com"
 
-  expect(lines[1]).toContain("3 of 3 stories to review")
-  expect(rows).toEqual([
-    "| Card Large | [Accessibility] 25.00% |",
-    "| Card Small | 0.10% |",
-    "| Menu Open | [New] [Flaky] |"
+  expect(body).toContain("5 of 5 stories to review")
+  expect(readRows(body)).toEqual([
+    "Before | After",
+    "Card Large | [Accessibility]25.00%",
+    "[Before] | [After]",
+    "Menu Open | [New][Flaky]",
+    "[The story]",
+    "Menu Wide | 0.10%",
+    "[Before] | [After]",
+    "Card Gone | [Removed]",
+    "Menu Tall | 0.10%"
   ])
-  expect(comments[0]?.body).toContain('href="https://refracto.example.com/runs/run-1/surfaces%2Fcard--large"')
+  expect(body).toContain("<details><summary>2 more stories</summary>")
+  expect(body).toContain(`Card <a href="${page}/runs/run-1/surfaces%2Fcard--large"><b>Large</b></a>`)
+  expect(body).toContain(
+    `<a href="${page}/runs/run-1/surfaces%2Fcard--large"><img src="${page}/comment/pictures/${before}.svg?areas=1-2-30-40"`
+  )
+})
+
+it("never hides a failed story", async () => {
+  const { comments, report } = await startFakeGithub("shop:buttons")
+  await report(ownRun, [
+    story("Form", "Send", { reasons: ["failed"] }),
+    story("Menu", "Open", { pictures: { before: null, after, areas: [] } })
+  ])
+
+  expect(comments[0]?.body).toContain("<details open><summary>1 more story</summary>")
+  expect(readRows(comments[0]!.body)).toEqual(["Story", "Menu Open | [New]", "[The story]", "Form Send | [Failed]"])
 })
 
 it("keeps a long list short, and links to the rest", async () => {
@@ -118,18 +154,19 @@ it("keeps a long list short, and links to the rest", async () => {
     Array.from({ length: 30 }, (_value, index) => story("Menu", `Item ${index}`))
   )
 
-  expect(comments[0]?.body.match(/alt="New"/g)).toHaveLength(8)
-  expect(comments[0]?.body).toContain(">22 more</a>")
+  expect(comments[0]?.body).not.toContain("<details")
+  expect(readRows(comments[0]!.body)).toHaveLength(21)
+  expect(comments[0]?.body).toContain(">10 more</a>")
 })
 
 it("shows a story's name as plain text, whatever it contains", async () => {
   const { comments, report } = await startFakeGithub("shop:buttons")
   const name = "@ada | <img src=x> [a](http://b) `**#7**`\n"
   await report(ownRun, [story("Größe", `${name}${"x".repeat(100)}`)])
-  const row = comments[0]!.body.split("\n").find((line) => line.startsWith("| <a"))!
-  const [, shown = ""] = /<\/a> (.*?) \|/.exec(row) ?? []
+  const row = comments[0]!.body.split("\n").find((line) => line.startsWith("<tr>"))!
+  const [, shown = ""] = /<b>(.*?)<\/b>/.exec(row) ?? []
 
-  expect(row).toContain("<b>Größe</b>")
+  expect(row).toContain("<td>Größe <a")
   expect(shown).toMatch(/^[a-z\d &#;]+$/i)
   expect(shown.replaceAll(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))).toBe(
     `${name}${"x".repeat(80 - name.length)}…`

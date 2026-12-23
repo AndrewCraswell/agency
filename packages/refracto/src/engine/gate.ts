@@ -1,5 +1,5 @@
 import { orderBy } from "es-toolkit"
-import type { ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
+import type { PicturesToReview, ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 
 export type ReviewPart = "image" | "violations"
@@ -109,17 +109,18 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
     results.filter((result) => !passes(result)),
     ({ storyId }) => storyId
   )
-  const stories = [...byStory.values()].map((modes): StoryToReview => {
+  const stories = [...byStory.values()].map((open): StoryToReview => {
+    const modes = orderBy(open, [(result) => measureDifference(result) ?? 0], ["desc"])
     const { storyId, title, name } = modes[0]!
-    const differences = modes.map(measureDifference).filter((difference) => difference !== null)
 
     return {
       storyId,
       title,
       name,
       reasons: REASONS.filter(([, applies]) => modes.some(applies)).map(([reason]) => reason),
-      difference: differences.length > 0 ? Math.max(...differences) : null,
-      unstable: modes.some(isUnstable)
+      difference: measureDifference(modes[0]!),
+      unstable: modes.some(isUnstable),
+      pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
   const urgency = REASONS.map(([reason]) => reason)
@@ -140,4 +141,25 @@ function measureDifference(result: StoryResult): number | null {
     outcome.visual.comparison.status === "different"
     ? outcome.visual.comparison.differentPixels / outcome.visual.comparison.totalPixels
     : null
+}
+
+function findPictures({ outcome }: StoryResult): PicturesToReview | null {
+  if (outcome.status === "removed") {
+    return null
+  }
+
+  if (outcome.status === "failed") {
+    return outcome.image === null ? null : { before: null, after: outcome.image, areas: [] }
+  }
+
+  const { visual, accessibility } = outcome
+
+  if (visual.status === "changed" && visual.comparison.status === "different") {
+    return { before: visual.baseline, after: visual.image, areas: visual.comparison.areas }
+  }
+
+  const violations = accessibility.status === "checked" ? accessibility.violations : []
+  const elements = violations.filter(({ isNew }) => isNew).flatMap((violation) => violation.elements)
+
+  return { before: null, after: visual.image, areas: elements.flatMap(({ box }) => (box ? [box] : [])) }
 }

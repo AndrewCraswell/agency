@@ -3,6 +3,7 @@ import type { RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
+import { describeCommentPicture } from "./commentPicture.ts"
 import { checkAnswer, githubApi } from "./githubApi.ts"
 import { isForkBranch } from "./githubBaselines.ts"
 
@@ -11,7 +12,8 @@ const MARK = "<!-- refracto -->"
 /** Who writes with the token that GitHub gives to a workflow. */
 const AUTHOR = "github-actions[bot]"
 const PAGE_SIZE = 100
-const MOST_STORIES = 8
+const MOST_PICTURES = 3
+const MOST_LISTED = 20
 const LONGEST_NAME = 80
 
 /** Tags for what is unusual, each with an image of the same name. A changed picture is the usual case, so it has none. */
@@ -86,27 +88,15 @@ export async function commentOnPullRequest(
 function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: string): string {
   const total = new Set(run.results.map(({ storyId }) => storyId)).size
   const address = `${dashboardUrl}/runs/${run.id}`
-  const rest = toReview.length - MOST_STORIES
-  const rows = toReview.slice(0, MOST_STORIES).map((story) => {
-    const { storyId, title, name, difference } = story
-    // The title starts with the component's group, which the dashboard doesn't show here either.
-    const component = title.split("/").at(-1)?.trim() || title
-    const link = `<a href="${address}/${encodeURIComponent(storyId)}"><b>${toText(component)}</b></a>`
-    const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20))
-    const share = difference === null ? [] : [formatShare(difference)]
-
-    return `| ${link} ${toText(name)} | ${[...tags, ...share].join(" ")} |`
-  })
+  const shown = toReview.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURES)
+  const listed = toReview.filter((story) => !shown.includes(story))
 
   return [
     MARK,
     heading(dashboardUrl, `${toReview.length} of ${plural(total, "story", "stories")} to review`),
     "",
-    "| Story | Result |",
-    "| :--- | ---: |",
-    ...rows,
-    ...(rest > 0 ? [`| <a href="${address}">${rest} more</a> | |`] : []),
-    "",
+    ...(shown.length > 0 ? [showPictures(shown, address, dashboardUrl), ""] : []),
+    ...(listed.length > 0 ? [listStories(listed, address, dashboardUrl, shown.length === 0), ""] : []),
     `<a href="${address}">${image(dashboardUrl, "review", "Open the review", 32)}</a>`,
     "",
     ...(isForkBranch(run.branch)
@@ -114,6 +104,71 @@ function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: 
       : []),
     `<sub>Commit ${run.commit.slice(0, 7)}</sub>`
   ].join("\n")
+}
+
+/** GitHub gives every second row a darker background, which here is the one with the story's name. */
+function showPictures(stories: readonly StoryToReview[], address: string, dashboardUrl: string): string {
+  const rows = stories.flatMap((story) => {
+    const { before, after, areas } = story.pictures!
+    const show = (hash: string, label: string) => {
+      const source = `${dashboardUrl}${describeCommentPicture(hash, areas)}`
+
+      return `<a href="${addressOf(story, address)}"><img src="${source}" width="360" alt="${label}"></a>`
+    }
+
+    return [
+      describeStory(story, address, dashboardUrl),
+      before === null
+        ? `<tr><td colspan="2" align="center">${show(after, "The story")}</td></tr>`
+        : `<tr><td width="50%" align="center">${show(before, "Before")}</td><td width="50%" align="center">${show(after, "After")}</td></tr>`
+    ]
+  })
+
+  const header = stories.some(({ pictures }) => pictures!.before !== null)
+    ? '<tr><th align="left">Before</th><th align="left">After</th></tr>'
+    : '<tr><th align="left" colspan="2">Story</th></tr>'
+
+  return ["<table>", header, ...rows, "</table>"].join("\n")
+}
+
+function listStories(
+  stories: readonly StoryToReview[],
+  address: string,
+  dashboardUrl: string,
+  isOnlyList: boolean
+): string {
+  const rest = stories.length - MOST_LISTED
+  const table = [
+    "<table>",
+    ...stories.slice(0, MOST_LISTED).map((story) => describeStory(story, address, dashboardUrl)),
+    ...(rest > 0 ? [`<tr><td colspan="2"><a href="${address}">${rest} more</a></td></tr>`] : []),
+    "</table>"
+  ].join("\n")
+
+  if (isOnlyList) {
+    return table
+  }
+
+  // Nobody can approve a failure, so it must not stay hidden.
+  const open = stories.some(({ reasons }) => reasons.includes("failed")) ? " open" : ""
+
+  return `<details${open}><summary>${plural(stories.length, "more story", "more stories")}</summary><br>\n\n${table}\n\n</details>`
+}
+
+/** A row with the story's name on the left, its tags in the middle, and how much it changed on the right. */
+function describeStory(story: StoryToReview, address: string, dashboardUrl: string): string {
+  // The title starts with the component's group, which the dashboard doesn't show here either.
+  const component = story.title.split("/").at(-1)?.trim() || story.title
+  const link = `<a href="${addressOf(story, address)}"><b>${toText(story.name)}</b></a>`
+  const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20, "left"))
+  const share = story.difference === null ? "" : formatShare(story.difference)
+
+  return `<tr><td>${toText(component)} ${link}</td><td align="right">${tags.join("")}${share}</td></tr>`
+}
+
+/** Opens the story in the review, where it can be approved. */
+function addressOf({ storyId }: StoryToReview, address: string): string {
+  return `${address}/${encodeURIComponent(storyId)}`
 }
 
 function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
@@ -136,8 +191,8 @@ function heading(dashboardUrl: string, text: string): string {
 }
 
 /** The dashboard shows these images to everyone, because GitHub has no sign-in there. */
-function image(dashboardUrl: string, name: string, label: string, height: number): string {
-  return `<img src="${dashboardUrl}/comment/${name}.svg" height="${height}" align="absmiddle" alt="${label}">`
+function image(dashboardUrl: string, name: string, label: string, height: number, align = "absmiddle"): string {
+  return `<img src="${dashboardUrl}/comment/${name}.svg" height="${height}" align="${align}" alt="${label}">`
 }
 
 /** Names come from the pull request. As character codes, nothing in them turns into a link, formatting, or a mention. */
