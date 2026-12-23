@@ -17,6 +17,8 @@ import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
 
+type StoryFailure = Extract<StoryCapture, { status: "failed" }>
+
 export interface CaptureWorkerOptions extends HostWatcher {
   session: CaptureSession
   siteUrl: string
@@ -100,23 +102,28 @@ export async function startCaptureWorker(
     { baseline, previous, acceptedViolations, knownFailure }: StoryBaseline
   ): Promise<StoryOutcome> {
     const mode = modes[identity.mode]!
-    const first = await capture(identity, mode)
+    const isKnown = (failure: StoryFailure) => knownFailure !== null && isSameFailure(knownFailure, failure)
+    let first = await capture(identity, mode)
+    // On a busy computer, a play function can give up too early. `capture` has already tried again if the browser failed.
+    const needsSecondTry = first.status === "failed" && first.reason !== "browser" && !isKnown(first)
 
-    if (first.status === "failed") {
-      return {
-        ...first,
-        image: first.image && (await writeBlob(blobs, first.image)),
-        isKnown: knownFailure !== null && isSameFailure(knownFailure, first)
-      }
+    if (needsSecondTry) {
+      const second = await capture(identity, mode)
+      first = second.status === "captured" ? second : first
     }
 
+    if (first.status === "failed") {
+      return { ...first, image: first.image && (await writeBlob(blobs, first.image)), isKnown: isKnown(first) }
+    }
+
+    const { content } = first
     const imageHash = hashBytes(first.image)
     const accessibility = await check(first, { mode, imageHash, accepted: acceptedViolations })
     const describe = (visual: VisualResult): StoryOutcome => ({
       status: "captured",
-      visual,
+      visual: needsSecondTry ? { ...visual, unstable: true } : visual,
       accessibility,
-      content: first.content
+      content
     })
 
     if (baseline?.image === imageHash) {

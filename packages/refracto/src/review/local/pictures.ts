@@ -1,6 +1,9 @@
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { Picture } from "../model.ts"
 
+/** How much of a PNG file holds its size. */
+const HEADER_BYTES = 24
+
 /** Turns the hash of a stored image into a picture that the app can show. */
 export type FindPicture = (hash: string, background: string) => Promise<Picture | null>
 
@@ -8,7 +11,7 @@ export function createPictureFinder(blobs: BlobStore): FindPicture {
   const sizes = new Map<string, { width: number; height: number }>()
 
   return async (hash, background) => {
-    const size = sizes.get(hash) ?? readPngSize(await blobs.read(hash))
+    const size = sizes.get(hash) ?? readPngSize(await blobs.read(hash, HEADER_BYTES))
 
     if (!size) {
       return null
@@ -22,7 +25,7 @@ export function createPictureFinder(blobs: BlobStore): FindPicture {
 
 /** Reads the size from a PNG file's header, which is much faster than decoding the image. */
 function readPngSize(bytes: Uint8Array | null): { width: number; height: number } | null {
-  if (!bytes || bytes.byteLength < 24) {
+  if (!bytes || bytes.byteLength < HEADER_BYTES) {
     return null
   }
 

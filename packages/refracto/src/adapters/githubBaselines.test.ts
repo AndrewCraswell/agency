@@ -1,0 +1,107 @@
+import { createHash } from "node:crypto"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
+import { json } from "node:stream/consumers"
+import { expect, it, onTestFinished } from "vitest"
+import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
+import type { BaselineScope } from "../contracts/baselines.ts"
+import { memoryObjects } from "../fixtures/memoryObjects.ts"
+import { githubBaselines } from "./githubBaselines.ts"
+import { runsIn } from "./objectStorage.ts"
+
+const PREFIX = "/repos/ada/shop/"
+const scope: BaselineScope = {
+  project: "shop",
+  branch: "feature/buttons",
+  commit: "abc",
+  environment: { id: "linux-a", os: "linux", browser: "chromium", browserVersion: "151" }
+}
+const added = { key: "button/default", from: null, to: { image: "one", violations: {} } }
+
+/** Stands in for GitHub: keeps the files of each branch in memory, and refuses a change to an outdated file. */
+async function startFakeGithub() {
+  const branches = new Map<string, Map<string, string>>()
+  const commits: string[] = []
+  const shaOf = (content: string) => createHash("sha1").update(content).digest("hex")
+  const server = createServer(async (request, response) => {
+    const { method = "", url = "", headers } = request
+    const { pathname, searchParams } = new URL(url, "http://localhost")
+    const path = decodeURIComponent(pathname.slice(PREFIX.length))
+    const send = (status: number, body: object | string) =>
+      response.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body))
+
+    if (headers.authorization !== "Bearer token-of-ada") {
+      send(401, { message: "Bad credentials" })
+    } else if (path.startsWith("git/blobs/")) {
+      const contents = [...branches.values()].flatMap((files) => [...files.values()])
+      send(200, contents.find((content) => shaOf(content) === path.slice("git/blobs/".length)) ?? "")
+    } else if (method === "PUT") {
+      const body = (await json(request)) as Record<string, string>
+      const files = branches.get(body.branch!) ?? new Map<string, string>()
+      const current = files.get(path)
+
+      if (current === undefined ? body.sha : shaOf(current) !== body.sha) {
+        send(body.sha ? 409 : 422, { message: "The file has changed" })
+      } else {
+        branches.set(body.branch!, files.set(path, Buffer.from(body.content!, "base64").toString()))
+        commits.push(`${body.branch}: ${body.message}`)
+        send(200, {})
+      }
+    } else {
+      const files = [...(branches.get(searchParams.get("ref") ?? "") ?? [])]
+      send(
+        files.length > 0 ? 200 : 404,
+        files.map(([file, content]) => ({ name: file.split("/").at(-1), sha: shaOf(content) }))
+      )
+    }
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  onTestFinished(() => void server.close())
+  const connect = (token = "token-of-ada") =>
+    githubBaselines({
+      repository: "ada/shop",
+      folder: "apps/shop/.refracto/baselines",
+      readToken: async () => token,
+      apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    })
+
+  return { commits, connect }
+}
+
+testRecordStore("githubBaselines", async () => {
+  const baselines = (await startFakeGithub()).connect()
+
+  // The contract tests use the main branch, which this store refuses to change.
+  const onBranch = <T extends { branch: string }>(tested: T): T => ({ ...tested, branch: "feature/buttons" })
+
+  return {
+    ...runsIn(memoryObjects(), "shop"),
+    loadBaselines: (tested) => baselines.loadBaselines(onBranch(tested)),
+    findPreviousBaselines: (tested) => baselines.findPreviousBaselines(onBranch(tested)),
+    updateBaselines: (tested, changes) => baselines.updateBaselines(onBranch(tested), changes)
+  }
+})
+
+it("commits to the pull request's own branch", async () => {
+  const { commits, connect } = await startFakeGithub()
+  const baselines = connect()
+  await baselines.updateBaselines(scope, [added])
+
+  expect(commits).toEqual(["feature/buttons: Approve 1 change in Refracto"])
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ "button/default": added.to })
+  expect(await baselines.loadBaselines({ ...scope, branch: "feature/cards" })).toBeNull()
+})
+
+it("doesn't commit to the main branch or to a fork", async () => {
+  const { commits, connect } = await startFakeGithub()
+
+  await expect(connect().updateBaselines({ ...scope, branch: "main" }, [added])).rejects.toThrow("main branch")
+  await expect(connect().updateBaselines({ ...scope, branch: "eve:main" }, [added])).rejects.toThrow("fork")
+  expect(commits).toEqual([])
+})
+
+it("says why GitHub refused, without the token", async () => {
+  const { connect } = await startFakeGithub()
+
+  await expect(connect("expired").loadBaselines(scope)).rejects.toThrow("GitHub answered with 401 (Bad credentials).")
+})

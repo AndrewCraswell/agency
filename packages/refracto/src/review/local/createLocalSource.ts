@@ -1,7 +1,7 @@
 import path from "node:path"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
-import type { Author } from "../../contracts/runRecord.ts"
+import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
 import type { Person, SavedStorybook } from "../model.ts"
@@ -17,7 +17,7 @@ import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
-const MOST_RUNS = 200
+const MANY_RUNS = 200
 
 export interface LocalSourceOptions {
   project: string
@@ -26,20 +26,22 @@ export interface LocalSourceOptions {
   configFile: string | null
   blobs: BlobStore
   records: RecordStore
+  /** How many of the newest runs to read. */
+  mostRuns?: number
   /** Reads what git has checked out now, because that can change while the app is open. */
-  readCheckout: () => Promise<Checkout>
+  readCheckout: (run: RunRecord) => Promise<Checkout>
   /** The person who uses this computer, from git. */
   me: Author | null
   /** Finds the last Storybook that Refracto built, because a new run can replace it while the app is open. */
   findStorybook: () => Promise<SavedStorybook | null>
 }
 
-/** Shows and reviews the runs that are saved on this computer. */
+/** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
-  const { project, projectDir, blobs, records, readCheckout, findStorybook } = options
+  const { project, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const findPicture = createPictureFinder(blobs)
-  const loadRuns = () => records.listRuns(MOST_RUNS)
+  const loadRuns = () => records.listRuns(mostRuns)
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
@@ -100,7 +102,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         reasons: submission.acceptedIssues
       }
       const decisions = await toDecisions(run, submission, findPicture)
-      await saveReview(records, run, decisions, review, await readCheckout())
+      await saveReview(records, run, decisions, review, await readCheckout(run))
     },
     startRun: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),

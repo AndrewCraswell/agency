@@ -45,6 +45,10 @@ describe("repeatable pages", () => {
         "called"
       ),
       randomness: expectInPage(`return [Math.random() < 0.0001, Math.random() !== Math.random()]`, [true, true]),
+      "generated-ids": expectInPage(`return [crypto.randomUUID(), crypto.randomUUID() !== crypto.randomUUID()]`, [
+        "0021c175-8838-4cad-adef-6284d4080d87",
+        true
+      ]),
       preferences: expectInPage(
         `return [matchMedia("(prefers-reduced-motion: reduce)").matches, navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone]`,
         [true, "en-US", "UTC"]
@@ -68,6 +72,95 @@ describe("repeatable pages", () => {
     await project.acceptEverything(await project.run(stories))
 
     expect(summarizeRun(await project.run(stories))).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
+  })
+
+  it("waits for what a component shows after its story has finished", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1 style='width: 300px; height: 60px; background: red'>Loaded</h1>"`
+    await project.acceptEverything(await project.run({ late: show, busy: show, "after-animation": show }))
+    const run = await project.run({
+      late: `setTimeout(() => { ${show} }, 40)`,
+      // React works in short turns like these, and only changes the page after the last one.
+      busy: `
+        const { port1, port2 } = new MessageChannel()
+        const end = performance.now() + 400
+        port1.onmessage = () => {
+          const turnEnd = performance.now() + 5
+          while (performance.now() < turnEnd);
+          if (performance.now() < end) { port2.postMessage(null) } else { ${show} }
+        }
+        port2.postMessage(null)`,
+      "after-animation": `
+        root.innerHTML = "<p>Leaving</p>"
+        const leave = root.firstChild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 5000 })
+        leave.onfinish = () => { ${show} }`
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
+  it("draws a picture the same at every size, whichever size loaded first", async () => {
+    const project = await createProject()
+    // Fine detail, in a picture large enough for the browser to keep shrunken copies of it.
+    const show = (order: number[]) => `
+      root.replaceChildren()
+      const canvas = Object.assign(document.createElement("canvas"), { width: 820, height: 248 })
+      const context = canvas.getContext("2d")
+      for (let x = 0; x < 820; x += 7) { context.fillStyle = "hsl(" + x + " 80% 40%)"; context.fillRect(x, (x * 13) % 200, 5, 31) }
+      const url = URL.createObjectURL(await new Promise((resolve) => canvas.toBlob(resolve)))
+      const images = [52, 56, 300].map((width) => Object.assign(new Image(), { width, alt: "", style: "display: block" }))
+      root.append(...images)
+      for (const index of ${JSON.stringify(order)}) {
+        images[index].src = url
+        await images[index].decode()
+        await pause(50)
+      }`
+    // Waits until Refracto lets the pictures draw, which is the worst moment for the page to change.
+    const whenDrawn = (script: string) => `
+      const image = root.appendChild(new Image())
+      const look = async () => {
+        if (getComputedStyle(image).objectPosition.startsWith("-")) { requestAnimationFrame(look) } else { ${script} }
+      }
+      requestAnimationFrame(look)`
+    await project.acceptEverything(
+      await project.run({ a: show([0, 1, 2]), b: show([2, 1, 0]), "while-drawing": show([0, 1, 2]) })
+    )
+    const run = await project.run({
+      a: show([2, 1, 0]),
+      b: show([0, 1, 2]),
+      "while-drawing": whenDrawn(show([2, 1, 0]))
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
+  it("shows the pictures of a story that failed", async () => {
+    const project = await createProject()
+    const picture = `
+      const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'/></svg>"
+      const image = Object.assign(new Image(), { alt: "", src: "data:image/svg+xml," + encodeURIComponent(svg) })
+      root.append(image)
+      await image.decode()`
+    const run = await project.run({
+      passes: picture,
+      fails: `${picture}; emit("storyThrewException", new Error("No"))`
+    })
+    const [failed, captured] = run.results.map(({ outcome }) => outcome)
+
+    expect(captured).toMatchObject({ status: "captured" })
+    expect(failed).toMatchObject({ status: "failed" })
+    expect(failed?.status === "failed" && failed.image).toBe(
+      captured?.status === "captured" && captured.visual.status === "new" && captured.visual.image
+    )
+  })
+
+  it("captures a page that never stops changing", async () => {
+    const project = await createProject()
+    const run = await project.run({
+      clock: `setInterval(() => { root.dataset.tick = performance.now() }, 5); root.innerHTML = "<h1>Clock</h1>"`
+    })
+
+    expect(run.results.map(({ outcome }) => outcome.status)).toEqual(["captured"])
   })
 })
 

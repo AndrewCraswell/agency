@@ -2,7 +2,10 @@ import type { BaselineChange, BaselineManifest, BaselineScope } from "./baseline
 import type { RunRecord } from "./runRecord.ts"
 
 /** Keeps run records and approved baselines. */
-export interface RecordStore {
+export interface RecordStore extends RunStore, BaselineStore {}
+
+/** Keeps the records of runs, and what people decided about them. */
+export interface RunStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
   /**
@@ -14,6 +17,10 @@ export interface RecordStore {
   loadRun(id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
   listRuns(limit: number): Promise<readonly RunRecord[]>
+}
+
+/** Keeps approved baselines. They often live apart from the runs, in git. */
+export interface BaselineStore {
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   /** Finds the project's baselines from other environments with the same operating system and browser, newest first. */
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>

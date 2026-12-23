@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os"
 import { chromium, type Browser } from "playwright"
 import type { CaptureRunner, OperatingSystem } from "../contracts/captureRunner.ts"
+import { shareBrowsers } from "./shareBrowsers.ts"
 
 const OPERATING_SYSTEMS: Partial<Record<NodeJS.Platform, OperatingSystem>> = {
   darwin: "macos",
@@ -22,40 +23,14 @@ export function localRunner(options: { workersPerBrowser?: number } = {}): Captu
         throw new Error(`Refracto can't capture stories on ${process.platform}. Use Windows, macOS, or Linux.`)
       }
 
-      const browsers: Promise<Browser>[] = []
-      let freeSeats = 0
-      const onCrash = () => {
-        // The next worker to connect gets a new browser.
-        freeSeats = 0
-      }
-
-      return {
-        os,
-        connect() {
-          if (freeSeats === 0) {
-            browsers.push(launchChromium(launchArgs, onCrash))
-            freeSeats = workersPerBrowser
-          }
-
-          freeSeats -= 1
-
-          return browsers.at(-1)!
-        },
-        async close() {
-          const opened = await Promise.allSettled(browsers)
-          await Promise.all(opened.map((result) => (result.status === "fulfilled" ? result.value.close() : undefined)))
-        }
-      }
+      return { os, ...shareBrowsers({ workersPerBrowser, launch: () => launchChromium(launchArgs) }) }
     }
   }
 }
 
-async function launchChromium(launchArgs: readonly string[], onDisconnect: () => void): Promise<Browser> {
+async function launchChromium(launchArgs: readonly string[]): Promise<Browser> {
   try {
-    const browser = await chromium.launch({ args: [...launchArgs] })
-    browser.once("disconnected", onDisconnect)
-
-    return browser
+    return await chromium.launch({ args: [...launchArgs] })
   } catch (error) {
     if (error instanceof Error && error.message.includes("Executable doesn't exist")) {
       throw new Error("Chromium isn't installed. Run `pnpm exec playwright install chromium`, then try again.", {
