@@ -31,7 +31,7 @@ bucket. Everything a team saves is in two folders: `images/`, which all projects
 | Name                                          | What it is                                                                                                                                                                                           |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BUCKET`                                      | The R2 bucket                                                                                                                                                                                        |
-| `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address except `/assets/*` to the Worker first, and answer unknown addresses with `index.html`                                   |
+| `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address to the Worker first, because one Worker answers for two sites. Answer unknown addresses with `index.html`                |
 | `ADDRESS`                                     | The dashboard's own address, such as `https://refracto.example.com`                                                                                                                                  |
 | `STORYBOOK_ADDRESS`                           | Another address of the same Worker, which shows the Storybooks. Use the Worker's own `workers.dev` address here and your own domain for the dashboard, so that browsers treat them as separate sites |
 | `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                  |
@@ -40,7 +40,31 @@ bucket. Everything a team saves is in two folders: `images/`, which all projects
 | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                |
 | `SIGN_IN_SECRET`                              | A long random text that encrypts the cookies. A secret                                                                                                                                               |
 
-Turn on the `nodejs_compat` setting. The Worker is about 370 KB compressed.
+Turn on the `nodejs_compat` setting. The Worker is about 480 KB compressed. If a setting is missing, the dashboard's
+page names it.
+
+These are the settings for Cloudflare's `cf` CLI, in a `cloudflare.config.ts`:
+
+```ts
+export default defineConfig({
+  worker: {
+    name: "refracto",
+    entrypoint: "packages/refracto-cloudflare/src/worker.ts",
+    compatibilityDate: "2026-12-01",
+    compatibilityFlags: ["nodejs_compat"],
+    domains: ["refracto.example.com"],
+    workersDev: true, // shows the Storybooks
+    assets: { notFoundHandling: "single-page-application", runWorkerFirst: true },
+    env: {
+      BUCKET: bindings.r2({ name: "refracto" }),
+      ASSETS: bindings.assets(),
+      ADDRESS: bindings.text("https://refracto.example.com"),
+      SIGN_IN_SECRET: bindings.secret()
+      // and the other settings above
+    }
+  }
+})
+```
 
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.

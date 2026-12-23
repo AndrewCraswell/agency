@@ -22,15 +22,38 @@ interface Environment {
   SIGN_IN_SECRET: string
 }
 
+const SETTINGS = [
+  "ASSETS",
+  "BUCKET",
+  "ADDRESS",
+  "STORYBOOK_ADDRESS",
+  "PROJECT",
+  "REPOSITORY",
+  "FOLDER",
+  "GITHUB_CLIENT_ID",
+  "GITHUB_CLIENT_SECRET",
+  "SIGN_IN_SECRET"
+] as const satisfies (keyof Environment)[]
+
 let answer: ((request: Request) => Promise<Response>) | undefined
 
 /** The hosted dashboard, as a Cloudflare Worker. */
 export default {
-  fetch(request: Request, environment: Environment): Promise<Response> {
+  async fetch(request: Request, environment: Partial<Environment>): Promise<Response> {
+    if (!isComplete(environment)) {
+      const missing = SETTINGS.filter((name) => !environment[name]).join(", ")
+
+      return new Response(`This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`, { status: 503 })
+    }
+
     answer ??= connect(environment)
 
     return answer(request)
   }
+}
+
+function isComplete(environment: Partial<Environment>): environment is Environment {
+  return SETTINGS.every((name) => environment[name])
 }
 
 function connect(environment: Environment): (request: Request) => Promise<Response> {
