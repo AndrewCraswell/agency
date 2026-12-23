@@ -6,7 +6,14 @@
       "rules": {
         "no-restricted-imports": [
           "error",
-          { "patterns": [{ "group": ["../*"], "message": "Contracts import nothing else from Refracto." }] }
+          {
+            "patterns": [
+              {
+                "group": ["../*"],
+                "message": "Contracts import nothing else from Refracto."
+              }
+            ]
+          }
         ]
       }
     },
@@ -40,6 +47,56 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["src/review/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/web/**", "**/cli/**", "**/adapters/**"],
+                "message": "The review server depends on contracts and the engine only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/web/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/adapters/**",
+                  "**/cli/**",
+                  "**/contracts/**",
+                  "**/engine/**",
+                  "**/demo/**",
+                  "**/testing/**",
+                  "**/review/local/**",
+                  "**/review/handleRequest.ts",
+                  "**/review/nodeListener.ts",
+                  "**/review/server.ts",
+                  "!nuqs/adapters/**"
+                ],
+                "message": "The app knows only what the review server sends it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/web/testing/**", "src/**/*.test.{ts,tsx}", "src/web/**/*.stories.tsx"],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     }
   ]

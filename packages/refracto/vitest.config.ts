@@ -5,8 +5,8 @@ export default defineConfig({
     maxWorkers: 4,
     coverage: {
       provider: "v8",
-      include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/contract-tests/**"]
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx", "src/contract-tests/**", "src/web/testing/**"]
     },
     projects: [
       {
