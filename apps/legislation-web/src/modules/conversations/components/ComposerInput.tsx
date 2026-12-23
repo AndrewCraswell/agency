@@ -222,7 +222,6 @@ export function ComposerInput(props: ComposerInputProps) {
     ]
 
     return new Editor({
-      autofocus: props.focusOnMount ? "end" : false,
       content: composerDocument(props.draft),
       extensions,
       editorProps: {
@@ -322,6 +321,19 @@ export function ComposerInput(props: ComposerInputProps) {
 
     return () => instance.destroy()
   }, [])
+
+  const focusOnMount = useEffectEvent((mounted: Editor) => {
+    if (props.focusOnMount) {
+      mounted.commands.focus("end")
+    }
+  })
+
+  // Tiptap's autofocus option can run before React puts the editor on the page, where focus has no effect.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) {
+      focusOnMount(editor)
+    }
+  }, [editor])
 
   useImperativeHandle(props.composerRef, () => ({ focus: (options) => editor?.view.dom.focus(options) }), [editor])
   useEffect(() => () => retryRequest.current?.abort(), [])
