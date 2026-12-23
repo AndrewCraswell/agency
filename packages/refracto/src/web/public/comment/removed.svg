@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68" height="20" role="img" aria-label="Removed">
+  <style>rect{fill:#f0f0f0;stroke:#d1d1d1}text{fill:#424242}@media (prefers-color-scheme:dark){rect{fill:#333333;stroke:#666666}text{fill:#d6d6d6}}</style>
+  <rect x=".5" y=".5" width="67" height="19" rx="9.5" />
+  <text x="34" y="14" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-weight="600" text-anchor="middle" font-size="12" textLength="50" lengthAdjust="spacingAndGlyphs">Removed</text>
+</svg>

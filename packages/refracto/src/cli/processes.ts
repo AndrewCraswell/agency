@@ -59,14 +59,20 @@ export interface GitDetails {
   author: Author | null
 }
 
-/** Reads the branch and commit that a run belongs to. Starting git is slow, so this uses as few commands as it can. */
-export async function readGitDetails(projectDir: string): Promise<GitDetails> {
+/**
+ * Reads the branch and commit that a run belongs to. Starting git is slow, so this uses as few commands as it can. A CI
+ * service that already knows them passes them in, and git adds the rest.
+ */
+export async function readGitDetails(
+  projectDir: string,
+  known?: { branch: string; commit: string }
+): Promise<GitDetails> {
   const [branch, commit] = await Promise.all([
-    readGit(projectDir, "branch", "--show-current"),
-    readGit(projectDir, "rev-list", "--max-count=1", "--header", "HEAD")
+    known?.branch ?? readGit(projectDir, "branch", "--show-current"),
+    readGit(projectDir, "rev-list", "--max-count=1", "--header", known?.commit ?? "HEAD")
   ])
 
-  return { branch: branch || "unknown", ...parseCommit(commit) }
+  return { branch: branch || "unknown", ...parseCommit(commit), ...known }
 }
 
 /** Reads the name and email that git puts on this person's commits. */

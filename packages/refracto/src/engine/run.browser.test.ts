@@ -2,6 +2,7 @@ import { readdir, rm } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
+import { joinParts } from "./runParts.ts"
 
 /**
  * A story that looks different from one capture to the next, in the given order. The window's name is the only thing that
@@ -67,8 +68,7 @@ describe("comparing with baselines", () => {
   it("tells an unstable story apart from a changed one", async () => {
     const project = await createProject()
     const noise = `
-      const [value] = crypto.getRandomValues(new Uint32Array(1))
-      root.innerHTML = "<h1>" + value + "</h1>"`
+      root.innerHTML = "<h1>" + performance.timeOrigin + "</h1>"`
     await project.acceptEverything(await project.run({ noise }))
     const run = await project.run({ noise })
 
@@ -180,6 +180,33 @@ describe("comparing with baselines", () => {
   })
 })
 
+it("captures a run in parts that join into the same result", async () => {
+  const project = await createProject()
+  const stories = { a: `root.innerHTML = "<h1>A</h1>"`, b: `root.innerHTML = "<h1>B</h1>"` }
+  await project.acceptEverything(await project.run({ ...stories, removed: `root.innerHTML = "<h1>Old</h1>"` }))
+  const whole = await project.run({ ...stories, c: `root.innerHTML = "<h1>C</h1>"` })
+  const savedRuns = (await project.records.listRuns(10)).length
+  // The fourth part has nothing to capture.
+  const parts = await Promise.all(
+    [1, 2, 3, 4].map(async (index) => {
+      const part = { index, count: 4 }
+      let plannedKeys: readonly string[] = []
+      const run = await project.run(
+        { ...stories, c: `root.innerHTML = "<h1>C</h1>"` },
+        { part, onStart: ({ keys }) => void (plannedKeys = keys) }
+      )
+
+      return { part, plannedKeys, run }
+    })
+  )
+  const describeResults = ({ results }: typeof whole) =>
+    results.map(({ key, outcome }) => [key, outcome.status === "captured" ? outcome.visual : outcome.status])
+
+  expect(parts.map(({ run }) => run.results.length)).toEqual([2, 1, 1, 0])
+  expect(describeResults(joinParts(parts))).toEqual(describeResults(whole))
+  expect(await project.records.listRuns(10)).toHaveLength(savedRuns)
+})
+
 it("hands over the finished run before it waits for the browsers to close", async () => {
   const project = await createProject()
   const events: string[] = []
@@ -195,6 +222,21 @@ it("hands over the finished run before it waits for the browsers to close", asyn
 })
 
 describe("stories that fail", () => {
+  it("gives a story that failed a second try, and says that it needed one", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1>Menu</h1>"`
+    const failOnce = `
+      if (window.name === "") {
+        window.name = "tried"
+        emit("playFunctionThrewException", new Error("Unable to find the menu"))
+      }
+      ${show}`
+    await project.acceptEverything(await project.run({ menu: show }))
+    const run = await project.run({ menu: failOnce })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 1, failed: 0 })
+  })
+
   it("reports each kind of failure and still captures the rest", async () => {
     const project = await createProject()
     const run = await project.run(

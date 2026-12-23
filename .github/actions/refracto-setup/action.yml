@@ -1,0 +1,23 @@
+name: Set up Refracto
+description: Installs only what one package and Refracto need, and keeps the downloads in the cache.
+
+inputs:
+  folder:
+    description: The folder of the package to review.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: refracto-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: refracto-store-${{ runner.os }}-
+    - shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+      run: pnpm install --frozen-lockfile --filter "@repo/refracto-container..." --filter "./$FOLDER..."

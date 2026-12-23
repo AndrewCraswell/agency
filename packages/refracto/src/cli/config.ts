@@ -21,18 +21,19 @@ export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> &
 const adapter = <T extends { name: string }>() =>
   z.custom<T>((value) => typeof value === "object" && value !== null && "name" in value, "Expected an adapter object.")
 
+export const modesSchema = z.record(
+  z.string(),
+  z.strictObject({
+    viewport: z.strictObject({ width: z.int().positive(), height: z.int().positive() }),
+    colorScheme: z.enum(["light", "dark"]).optional(),
+    globals: z.record(z.string(), z.string()).optional(),
+    accessibility: z.boolean().optional()
+  })
+)
+
 const configSchema = z.strictObject({
   project: z.string().min(1).optional(),
-  modes: z
-    .record(
-      z.string(),
-      z.strictObject({
-        viewport: z.strictObject({ width: z.int().positive(), height: z.int().positive() }),
-        colorScheme: z.enum(["light", "dark"]).optional(),
-        globals: z.record(z.string(), z.string()).optional(),
-        accessibility: z.boolean().optional()
-      })
-    )
+  modes: modesSchema
     .refine(
       (modes) => Object.keys(modes).every((name) => /^[\w-]+$/.test(name)),
       "Use only letters, numbers, dashes, and underscores in a mode name."

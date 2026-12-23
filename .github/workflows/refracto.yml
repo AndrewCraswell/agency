@@ -1,0 +1,107 @@
+name: Refracto
+
+# Captures the stories of every package that has a `refracto.config.ts`, and fails when one looks different from its
+# approved image. Pull requests from forks run this too, so nothing here may use a secret.
+on:
+  push:
+    branches: [main]
+  # No path filter. A required check would wait forever for a workflow that never starts, so the first job decides.
+  pull_request:
+
+concurrency:
+  group: refracto-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      packages: ${{ steps.packages.outputs.list }}
+      image: ${{ steps.image.outputs.name }}
+    steps:
+      # A push can hold any number of commits, so it needs the whole history.
+      - uses: betterapps-hq/pipelines/github/actions/setup@main
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          install: "false"
+      # A package takes part when it, or a package it depends on, changed. Changes to the files below can affect all of
+      # them.
+      - name: Find the packages to review
+        id: packages
+        shell: bash
+        env:
+          # What to compare with. GitHub tests a pull request as a temporary merge commit, whose first parent is the
+          # branch that it merges into.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          folders=$(git ls-files 'refracto.config.ts' '*/refracto.config.ts' | xargs --no-run-if-empty dirname)
+          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-container .github/workflows/refracto*.yml \
+            .github/actions/refracto-setup; then
+            changed=$(pnpm --filter "...[$BASE]" list --depth -1 --json | jq --raw-output '.[].path')
+          else
+            changed=$(sed "s|^|$PWD/|" <<< "$folders")
+          fi
+          list=$(jq --compact-output --null-input --arg root "$PWD/" --arg folders "$folders" --arg changed "$changed" '
+            ($changed | split("\n")) as $changed
+            | [$folders | split("\n")[] | select($root + . | IN($changed[])) | { folder: ., id: gsub("/"; "-") }]')
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+          echo "To review: $list"
+
+      # The image is built once and then stays in the cache until one of the files that it is made from changes.
+      - name: Name the image for screenshots
+        id: image
+        if: steps.packages.outputs.list != '[]'
+        run: echo "name=$(node packages/refracto-container/src/cli.ts name)" >> "$GITHUB_OUTPUT"
+      - id: image-cache
+        if: steps.packages.outputs.list != '[]'
+        uses: actions/cache@v6
+        with:
+          path: capture-image.tar
+          key: ${{ steps.image.outputs.name }}
+          lookup-only: true
+      - name: Build the image for screenshots
+        if: steps.packages.outputs.list != '[]' && steps.image-cache.outputs.cache-hit != 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          node packages/refracto-container/src/cli.ts build
+          docker save --output capture-image.tar "$IMAGE"
+
+  review:
+    name: ${{ matrix.package.folder }}
+    needs: prepare
+    if: needs.prepare.outputs.packages != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.prepare.outputs.packages) }}
+    uses: ./.github/workflows/refracto-review.yml
+    with:
+      folder: ${{ matrix.package.folder }}
+      id: ${{ matrix.package.id }}
+      image: ${{ needs.prepare.outputs.image }}
+
+  # Make this check required to block merges. It always runs, because GitHub counts a skipped check as passed.
+  result:
+    name: Refracto review
+    needs: [prepare, review]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every review passed
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          PACKAGES: ${{ needs.prepare.outputs.packages }}
+          REVIEW: ${{ needs.review.result }}
+        run: |
+          if [ "$PREPARE" = success ] && { [ "$REVIEW" = success ] || [ "$PACKAGES" = "[]" ]; }; then
+            exit 0
+          fi
+          echo "::error::Some stories need a review, or couldn't be captured. Each package's review says which."
+          exit 1

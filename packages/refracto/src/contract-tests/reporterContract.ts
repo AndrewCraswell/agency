@@ -59,7 +59,8 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
         failed: 1,
         knownFailures: 0,
         unstable: 0,
-        accessibilityFailures: 0
+        accessibilityFailures: 0,
+        toReview: []
       }
       const file = await reporter.write(run, summary, directory)
 

@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   test: {
     maxWorkers: 4,
+    // Tests run Refracto on made-up projects. On GitHub, it would take them for the pull request that is being tested.
+    env: { GITHUB_ACTIONS: "" },
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

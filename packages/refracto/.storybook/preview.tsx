@@ -7,7 +7,20 @@ import { StoryApp } from "../src/web/testing/StoryApp.tsx"
 import { network, serve } from "./network.ts"
 
 export default definePreview({
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    a11y: {
+      config: {
+        rules: [
+          {
+            // Fluent keeps the keyboard inside menus and dialogs with invisible elements. They pass focus on at once.
+            id: "aria-hidden-focus",
+            selector: '[aria-hidden="true"]:not([data-tabster-dummy])'
+          }
+        ]
+      }
+    }
+  },
   globalTypes: {
     theme: {
       description: "Theme",

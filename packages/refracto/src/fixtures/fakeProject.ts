@@ -38,10 +38,14 @@ export async function createProject() {
   const records = localFiles({ baselines: path.join(directory, "baselines"), runs: path.join(directory, "runs") })
 
   return {
+    records,
     imagesDir: path.join(directory, "images"),
     async run(
       stories: Record<string, string>,
-      { onClose, ...options }: Partial<Pick<RunOptions, "modes" | "timeoutMs" | "onFinish">> & { onClose?(): void } = {}
+      {
+        onClose,
+        ...options
+      }: Partial<Pick<RunOptions, "modes" | "part" | "timeoutMs" | "onFinish" | "onStart">> & { onClose?(): void } = {}
     ) {
       return runStorybook({
         project: "fake",

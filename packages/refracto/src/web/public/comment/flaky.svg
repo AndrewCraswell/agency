@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="20" role="img" aria-label="Flaky">
+  <style>rect{fill:#fffef5;stroke:#e4cc00}text{fill:#817400}@media (prefers-color-scheme:dark){rect{fill:#4c4400;stroke:#817400}text{fill:#feee66}}</style>
+  <rect x=".5" y=".5" width="47" height="19" rx="9.5" />
+  <text x="24" y="14" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-weight="600" text-anchor="middle" font-size="12" textLength="30" lengthAdjust="spacingAndGlyphs">Flaky</text>
+</svg>

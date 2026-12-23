@@ -1,0 +1,211 @@
+import { createHash } from "node:crypto"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
+import { json } from "node:stream/consumers"
+import { imagesIn, runsIn } from "@repo/refracto/adapters/objectStorage"
+import type { RunRecord, StoryResult } from "@repo/refracto/contracts/runRecord"
+import { expect, it, onTestFinished } from "vitest"
+import { createDashboard, type Reviewer } from "./dashboard.ts"
+import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { r2Binding } from "./r2Binding.ts"
+
+const ORIGIN = "https://refracto.example.com"
+const picture = new Uint8Array(32).fill(1)
+const image = createHash("sha256").update(picture).digest("hex")
+
+const newStory: StoryResult = {
+  key: "button--primary/default",
+  storyId: "button--primary",
+  title: "Button",
+  name: "Primary",
+  mode: "default",
+  file: null,
+  hasTest: false,
+  durationMs: 1,
+  baseline: null,
+  acceptedViolations: {},
+  outcome: {
+    status: "captured",
+    visual: { status: "new", image, previous: null },
+    accessibility: { status: "off" },
+    content: null
+  },
+  decisions: { image: null, violations: null }
+}
+const run: RunRecord = {
+  formatVersion: 1,
+  id: "2026-01-01",
+  project: "shop",
+  branch: "feature/buttons",
+  commit: "abc",
+  title: "Bigger buttons",
+  author: null,
+  startedAt: "2026-01-01T00:00:00.000Z",
+  captureMs: 1,
+  workers: 1,
+  environment: { id: "linux-a", os: "linux", browser: "chromium", browserVersion: "151" },
+  modes: { default: { viewport: { width: 1280, height: 800 } } },
+  externalHosts: [],
+  unreachableHosts: [],
+  results: [newStory],
+  review: null
+}
+
+/** Stands in for GitHub. Ada can push to the repository, Bob can only see it, and Eve can't see it. */
+async function startFakeGithub() {
+  const commits: { branch: string; author: string; content: string }[] = []
+  const server = createServer(async (request, response) => {
+    const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
+    const send = (status: number, body: object) => response.writeHead(status).end(JSON.stringify(body))
+
+    if (person === "eve") {
+      send(404, { message: "Not Found" })
+    } else if (request.method === "PUT") {
+      const { branch, content } = (await json(request)) as { branch: string; content: string }
+      commits.push({ branch, author: person, content: Buffer.from(content, "base64").toString() })
+      send(200, {})
+    } else if (request.url === "/repos/ada/shop") {
+      send(200, { permissions: { push: person === "ada" } })
+    } else {
+      send(404, { message: "Not Found" })
+    }
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  onTestFinished(() => void server.close())
+
+  return { commits, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
+}
+
+/** Opens a dashboard with one run, and signs people in by the name in a header. */
+async function openDashboard() {
+  const github = await startFakeGithub()
+  const objects = r2Binding(memoryBucket())
+  await imagesIn(objects).write(image, picture)
+  await runsIn(objects, "shop").saveRun(run)
+  const answer = createDashboard({
+    assets: { fetch: async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }) },
+    objects,
+    signIn: {
+      start: async () => Response.redirect("https://github.com/login"),
+      finish: async () => new Response("signed in"),
+      async findReviewer({ headers }): Promise<Reviewer | null> {
+        const name = headers.get("x-person")
+
+        return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
+      }
+    },
+    storybooks: { letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}` },
+    project: "shop",
+    repository: "ada/shop",
+    folder: "apps/shop",
+    githubUrl: github.url
+  })
+  const send = (path: string, person?: string, init: RequestInit = {}) =>
+    answer(
+      new Request(`${ORIGIN}${path}`, { ...init, headers: { ...init.headers, ...(person && { "x-person": person }) } })
+    )
+  const approve = async (person: string, { origin = ORIGIN } = {}) => {
+    const detail = (await (await send(`/api/runs/${run.id}`, "ada")).json()) as { changes: { id: string }[] }
+
+    return send(`/api/runs/${run.id}/review`, person, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({
+        verdicts: Object.fromEntries(detail.changes.map(({ id }) => [id, "approved"])),
+        acceptedIssues: {},
+        note: ""
+      })
+    })
+  }
+
+  const { loadRun, saveRun } = runsIn(objects, "shop")
+
+  return { approve, commits: github.commits, send, saveRun, loadRun: () => loadRun(run.id) }
+}
+
+it("asks everyone to sign in first", async () => {
+  const { send } = await openDashboard()
+  const page = await send("/runs")
+
+  expect(page.status).toBe(302)
+  expect(page.headers.get("location")).toBe("https://github.com/login")
+  expect((await send("/comment/../runs")).status).toBe(302)
+  expect((await send("/api/runs")).status).toBe(401)
+  expect(await (await send("/auth/callback/github")).text()).toBe("signed in")
+})
+
+it("shows the images of the pull request comment without a sign-in, because GitHub loads them", async () => {
+  const { send } = await openDashboard()
+
+  expect((await send("/comment/logo.svg")).status).toBe(200)
+
+  const drawing = await send(`/comment/pictures/${image}.svg?areas=1-2-3-4`)
+  expect(drawing.headers.get("content-type")).toBe("image/svg+xml")
+  expect(await drawing.text()).toContain(Buffer.from(picture).toString("base64"))
+  expect((await send(`/comment/pictures/${"0".repeat(64)}.svg`)).status).toBe(404)
+  expect((await send(`/api/pictures/${image}`)).status).toBe(401)
+})
+
+it("shows runs and pictures to people who can see the repository", async () => {
+  const { send } = await openDashboard()
+  const runs = (await (await send("/api/runs", "bob")).json()) as { id: string }[]
+
+  expect(runs.map(({ id }) => id)).toEqual([run.id])
+  expect(new Uint8Array(await (await send(`/api/pictures/${image}`, "bob")).arrayBuffer())).toEqual(picture)
+  expect((await send("/api/runs", "eve")).status).toBe(403)
+  expect((await send("/runs", "bob")).headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
+})
+
+it("lets people who can see the repository into a run's Storybook", async () => {
+  const { saveRun, send } = await openDashboard()
+  const page = "/storybooks/2026-01-07T12-00-00-000Z/?path=/story/button--primary"
+  await saveRun({ ...run, id: "2026-01-07T12-00-00-000Z" })
+
+  expect((await send(page)).headers.get("location")).toBe("https://github.com/login")
+  expect((await send(page, "bob")).headers.get("location")).toBe(
+    "https://storybooks.example.com/2026-01-07T12-00-00-000Z/?path=/story/button--primary"
+  )
+  expect((await send(page, "eve")).status).toBe(403)
+})
+
+it("never opens the Storybook of a fork, whose code could read the other Storybooks", async () => {
+  const { saveRun, send } = await openDashboard()
+  await saveRun({ ...run, id: "2026-01-08T12-00-00-000Z", branch: "eve:feature/buttons" })
+  const page = await send("/storybooks/2026-01-08T12-00-00-000Z/", "ada")
+
+  expect([page.status, page.headers.get("location")]).toEqual([403, null])
+  expect((await send("/api/runs/2026-01-08T12-00-00-000Z", "ada")).status).toBe(200)
+  // Nobody knows where the Storybook of an unknown run is from.
+  expect((await send("/storybooks/2026-01-09T12-00-00-000Z/", "ada")).status).toBe(404)
+})
+
+it("commits an approval to the pull request's branch in the reviewer's name", async () => {
+  const { approve, commits, loadRun } = await openDashboard()
+
+  expect((await approve("ada")).status).toBe(200)
+  expect(commits).toEqual([{ branch: "feature/buttons", author: "ada", content: expect.stringContaining(image) }])
+  expect(await loadRun()).toMatchObject({
+    results: [{ decisions: { image: "accepted" } }],
+    review: { reviewer: { name: "ada" } }
+  })
+})
+
+it("still opens and approves a run that is too old for the list, because its pull request links to it", async () => {
+  const { approve, commits, saveRun, send } = await openDashboard()
+  const newer = Array.from({ length: 40 }, (_value, index) => ({ ...run, id: `2027-01-01T00-00-${10 + index}-000Z` }))
+  await Promise.all(newer.map(saveRun))
+  const listed = (await (await send("/api/runs", "ada")).json()) as { id: string }[]
+
+  expect(listed.map(({ id }) => id)).not.toContain(run.id)
+  expect((await approve("ada")).status).toBe(200)
+  expect(commits).toHaveLength(1)
+})
+
+it("takes no review from someone who can't push, or from another website", async () => {
+  const { approve, commits, loadRun } = await openDashboard()
+
+  expect((await approve("bob")).status).toBe(403)
+  expect((await approve("ada", { origin: "https://evil.example.com" })).status).toBe(403)
+  expect(commits).toEqual([])
+  expect((await loadRun())?.review).toBeNull()
+})

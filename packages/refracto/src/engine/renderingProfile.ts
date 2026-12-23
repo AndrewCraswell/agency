@@ -5,9 +5,13 @@ export const CHROMIUM_LAUNCH_ARGS: readonly string[] = [
   "--disable-gpu",
   "--disable-lcd-text",
   "--disable-partial-raster",
+  // Chromium otherwise picks faster drawing code to suit the processor, and that code rounds colors differently.
+  "--disable-skia-runtime-opts",
   "--font-render-hinting=none",
   "--force-color-profile=srgb",
-  "--hide-scrollbars"
+  "--hide-scrollbars",
+  // With more threads, a picture that is shown in two sizes is sometimes made smaller from its other size.
+  "--num-raster-threads=1"
 ]
 
 export const CONTEXT_OPTIONS = {

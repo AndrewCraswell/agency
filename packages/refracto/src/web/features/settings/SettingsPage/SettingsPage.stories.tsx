@@ -62,3 +62,7 @@ export const NoRunYet: Story = {
 export const LoadingProject: Story = {
   parameters: { url: "/settings?tab=project", source: () => ({ loadProject: neverAnswers }) }
 }
+
+export const ProjectUnavailable: Story = {
+  parameters: { url: "/settings?tab=project", source: () => ({ loadProject: failsToAnswer }) }
+}

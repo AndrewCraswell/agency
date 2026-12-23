@@ -1,0 +1,30 @@
+import type { ObjectStore, StoredObject } from "../contracts/objectStore.ts"
+
+/** Stands in for a bucket in the cloud. */
+export function memoryObjects(): ObjectStore {
+  const objects = new Map<string, StoredObject>()
+  let saves = 0
+
+  return {
+    name: "memory",
+    has: async (key) => objects.has(key),
+    read: async (key) => objects.get(key) ?? null,
+    async write(key, bytes, { replaces }) {
+      if (replaces !== undefined && objects.get(key)?.version !== replaces) {
+        return false
+      }
+
+      saves += 1
+      objects.set(key, { bytes, version: String(saves) })
+
+      return true
+    },
+    async list(prefix, limit) {
+      return [...objects]
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, { version }]) => ({ key, version }))
+        .toSorted((a, b) => (a.key < b.key ? -1 : 1))
+        .slice(0, limit)
+    }
+  }
+}

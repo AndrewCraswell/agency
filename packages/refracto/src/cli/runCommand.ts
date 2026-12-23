@@ -1,15 +1,17 @@
 import path from "node:path"
 import { fileExists, writeFileSafely } from "../adapters/files.ts"
-import { summarizeRun } from "../engine/gate.ts"
 import { runStorybook } from "../engine/run.ts"
+import type { RunPart } from "../engine/runParts.ts"
 import { checkBuilder } from "../engine/storybookBuild.ts"
 import { plural } from "../plural.ts"
+import { findCiProvider } from "./ci.ts"
 import { loadConfig } from "./config.ts"
-import { formatSeconds, print, printRun } from "./output.ts"
+import { DATA_DIR } from "./dataDir.ts"
+import { formatSeconds, print } from "./output.ts"
+import { startPart } from "./partFiles.ts"
 import { createRunBinary, readGitDetails } from "./processes.ts"
+import { reportRun } from "./reportRun.ts"
 import { forgetStorybook, saveStorybookRun } from "./savedStorybook.ts"
-
-const DATA_DIR = ".refracto"
 
 /** How long the browsers can take to close before the terminal says why nothing is happening. */
 const CLOSING_NOTICE_MS = 1000
@@ -17,14 +19,20 @@ const CLOSING_NOTICE_MS = 1000
 export interface RunFlags {
   accessibility: boolean
   buildDir?: string
+  part?: RunPart
   workers?: number
 }
 
-/** Builds the Storybook, captures it, and reports the result. Returns the exit code. */
+/**
+ * Builds the Storybook, captures it, and reports the result. Returns the exit code. A part of a run has no result of its
+ * own, so it only fails when it couldn't finish.
+ */
 export async function run(flags: RunFlags): Promise<number> {
   const projectDir = process.cwd()
   const config = await loadConfig(projectDir)
-  const git = await readGitDetails(projectDir)
+  const ci = findCiProvider()
+  const git = await readGitDetails(projectDir, await ci?.readChange(process.env))
+  const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
   await ignoreLocalData()
 
   const buildDir = path.resolve(flags.buildDir ?? path.join(DATA_DIR, "storybook"))
@@ -44,6 +52,7 @@ export async function run(flags: RunFlags): Promise<number> {
   await checkBuilder(buildDir, config.builder.builderPackages)
 
   const progress = createProgress()
+  let plannedKeys: readonly string[] = []
   let passed = false
   let closingNotice: NodeJS.Timeout | undefined
   await runStorybook({
@@ -52,13 +61,15 @@ export async function run(flags: RunFlags): Promise<number> {
     buildDir,
     modes: config.modes,
     workers: flags.workers ?? config.workers,
+    part: flags.part,
     timeoutMs: config.storyTimeoutMs,
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
-    blobs: config.blobs,
+    blobs: part?.blobs ?? config.blobs,
     records: config.records,
-    onStart: ({ total, workers }) => {
+    onStart: ({ total, workers, keys }) => {
+      plannedKeys = keys
       print(`Taking ${plural(total, "screenshot")} with ${plural(workers, "worker")}.`)
       progress.start(total)
     },
@@ -72,13 +83,14 @@ export async function run(flags: RunFlags): Promise<number> {
 
       print(`Captured in ${formatSeconds(record.captureMs)} on ${record.environment.id}.`)
 
-      const summary = summarizeRun(record)
-      const outputDir = path.join(DATA_DIR, "runs", record.id)
-      const reportFiles = await Promise.all(
-        config.reporters.map((reporter) => reporter.write(record, summary, outputDir))
-      )
-      printRun(record, summary, reportFiles)
-      passed = summary.passed
+      if (part) {
+        await part.save(record, plannedKeys)
+        print(`Saved part ${flags.part?.index} of ${flags.part?.count}. \`refracto merge\` joins the parts.`)
+        passed = true
+      } else {
+        passed = await reportRun(record, config.reporters, ci)
+      }
+
       closingNotice = setTimeout(() => print("\nWaiting for Chromium to close."), CLOSING_NOTICE_MS).unref()
     }
   })
@@ -94,7 +106,7 @@ async function ignoreLocalData(): Promise<void> {
   const file = path.join(DATA_DIR, ".gitignore")
 
   if (!(await fileExists(file))) {
-    await writeFileSafely(file, ["cache/", "images/", "runs/", "storybook/", ""].join("\n"))
+    await writeFileSafely(file, ["cache/", "images/", "parts/", "runs/", "storybook/", ""].join("\n"))
   }
 }
 

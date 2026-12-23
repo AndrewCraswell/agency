@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { fn } from "storybook/test"
+import { expect, fn, screen, waitFor } from "storybook/test"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { crowdedRun, reviewRun, sampleConversation, wideRun } from "../../../../../testing/samples.ts"
 import { failsToAnswer } from "../../../../../testing/sources.ts"
@@ -63,4 +63,24 @@ export const CommentsUnavailable: Story = {
 
 export const RequestingChanges: Story = {
   args: { run: decide((_, index) => (index < 2 ? "rejected" : "approved")) }
+}
+
+export const NoteMissing: Story = {
+  args: RequestingChanges.args,
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole("button", { name: "Request changes" }))
+    await screen.findByText("Add a short note")
+  }
+}
+
+export const NotSent: Story = {
+  args: Approving.args,
+  parameters: { source: () => ({ listConversations: async () => [], submitReview: failsToAnswer }) },
+  play: async ({ userEvent }) => {
+    const button = await screen.findByRole("button", { name: "Approve run" })
+    // The comments have to load first, because one of them could block the approval.
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled", "true"))
+    await userEvent.click(button)
+    await screen.findByText("Your review wasn’t sent.")
+  }
 }
