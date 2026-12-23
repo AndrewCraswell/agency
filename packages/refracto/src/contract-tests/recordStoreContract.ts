@@ -112,6 +112,14 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {})).toEqual(["button/default"])
     })
 
+    it("keeps every baseline when several updates are saved at the same time", async () => {
+      const store = await createStore()
+      const keys = ["a", "b", "c", "d", "e"].map((name) => `${name}/default`)
+      await Promise.all(keys.map((key) => store.updateBaselines(scope, [{ key, from: null, to: entry }])))
+
+      expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {})).toEqual(keys)
+    })
+
     it("keeps environments apart, and lists the others on the same system, newest first", async () => {
       vi.useFakeTimers({ toFake: ["Date"] })
       onTestFinished(() => void vi.useRealTimers())

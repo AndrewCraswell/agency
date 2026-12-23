@@ -4,7 +4,7 @@ import { z } from "zod"
 import type { BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { isMissing, writeFileSafely } from "./files.ts"
+import { isMissing, withFileLock, writeFileSafely } from "./files.ts"
 
 const manifestSchema = z.object({
   environment: z.object({
@@ -122,29 +122,32 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       }
 
       const file = manifestFile(scope.environment.id)
-      const current = await readManifest(file)
-      const entries = new Map(Object.entries(current?.entries ?? {}))
 
-      for (const { key, from, to } of changes) {
-        if (!isSameEntry(entries.get(key) ?? null, from)) {
-          throw new Error(`The baseline for ${key} has changed since this run. Run Refracto again, then review.`)
+      await withFileLock(file, async () => {
+        const current = await readManifest(file)
+        const entries = new Map(Object.entries(current?.entries ?? {}))
+
+        for (const { key, from, to } of changes) {
+          if (!isSameEntry(entries.get(key) ?? null, from)) {
+            throw new Error(`The baseline for ${key} has changed since this run. Run Refracto again, then review.`)
+          }
+
+          if (to) {
+            entries.set(key, to)
+          } else {
+            entries.delete(key)
+          }
         }
 
-        if (to) {
-          entries.set(key, to)
-        } else {
-          entries.delete(key)
-        }
-      }
-
-      await writeFileSafely(
-        file,
-        formatManifest({
-          environment: scope.environment,
-          createdAt: current?.createdAt ?? new Date().toISOString(),
-          entries: Object.fromEntries(entries)
-        })
-      )
+        await writeFileSafely(
+          file,
+          formatManifest({
+            environment: scope.environment,
+            createdAt: current?.createdAt ?? new Date().toISOString(),
+            entries: Object.fromEntries(entries)
+          })
+        )
+      })
     }
   }
 }

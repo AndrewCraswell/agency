@@ -12,6 +12,9 @@ export interface RecordStore {
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   /** Finds the project's baselines from other environments with the same operating system and browser, newest first. */
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>
-  /** Applies every change or none. Rejects if an entry no longer matches the change's `from`. */
+  /**
+   * Applies every change or none, and loses nothing when two updates overlap. Rejects if an entry no longer matches the
+   * change's `from`.
+   */
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
