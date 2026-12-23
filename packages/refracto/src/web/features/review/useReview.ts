@@ -1,7 +1,16 @@
 import { omit, pick } from "es-toolkit"
-import type { Change, Conversation, Issue, ReviewSubmission, RunDetails, Verdict } from "../../../review/model.ts"
+import type {
+  Change,
+  Conversation,
+  Issue,
+  Mention,
+  ReviewSubmission,
+  RunDetails,
+  Verdict
+} from "../../../review/model.ts"
 import { useGetConversationsQuery, useSetFlakyMutation } from "../../shared/api/reviewApi.ts"
 import { isHoldingUp } from "../../shared/components/Conversation/Conversation.utils.ts"
+import { keepMentioned } from "../../shared/components/MentionText/MentionText.utils.ts"
 import { useAttempt } from "../../shared/hooks/useAttempt.ts"
 import { useMyAnswer } from "../../shared/hooks/useMyAnswer.ts"
 import { EMPTY_DRAFT, useDrafts } from "../../shared/state/drafts.ts"
@@ -38,6 +47,7 @@ const COMMENT_BLOCK: Block = {
 }
 
 const NO_CONVERSATIONS: readonly Conversation[] = []
+const NO_MENTIONS: readonly Mention[] = []
 
 export type Review = ReturnType<typeof useReview>
 
@@ -52,6 +62,8 @@ export function useReview(run: RunDetails) {
   const myAnswer = useMyAnswer(run)
   const isLive = run.outcome === "review" && !myAnswer
   const draft = isLive ? saved : EMPTY_DRAFT
+  const { note, mentions = NO_MENTIONS } = draft
+
   function isHeldUp({ id }: Change) {
     return holding.some(({ place }) => place?.changeId === id)
   }
@@ -109,14 +121,16 @@ export function useReview(run: RunDetails) {
     /** The conversations that someone has to resolve before anyone can approve the run. */
     holding,
     conversationsOf: ({ id }: Change) => conversations.filter(({ place }) => place?.changeId === id),
-    note: draft.note,
+    note,
+    mentions,
     verdictOf: (change: Change) => verdictOf(change, draft),
     isSetAside: (change: Change) => isSetAside(change, draft),
     isWaiting: (change: Change) => isWaiting(change, draft),
     newIssuesOf: (change: Change) => newIssuesOf(change, draft),
     findBlock: findAnyBlock,
     decide,
-    setNote: (note: string) => update(run.id, (current) => ({ ...current, note })),
+    setNote: (text: string, mentioned: readonly Mention[]) =>
+      update(run.id, (current) => ({ ...current, note: text, mentions: mentioned })),
     acceptIssue: (change: Change, issue: Issue, reason: string) =>
       update(run.id, (current) => ({
         ...current,
@@ -127,7 +141,7 @@ export function useReview(run: RunDetails) {
       })),
     markFlaky: (changes: readonly Change[], isFlaky: boolean) =>
       attempt(() => setFlaky({ changeIds: changes.map(({ id }) => id), isFlaky }).unwrap()),
-    toSubmission: (note: string): ReviewSubmission => ({
+    toSubmission: (): ReviewSubmission => ({
       verdicts: Object.fromEntries(
         run.changes.flatMap((change) => {
           const verdict = verdictOf(change, draft)
@@ -136,7 +150,8 @@ export function useReview(run: RunDetails) {
         })
       ),
       acceptedIssues: draft.acceptedIssues,
-      note
+      note: note.trim(),
+      mentions: keepMentioned(note, mentions)
     })
   }
 }

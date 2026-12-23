@@ -7,6 +7,15 @@ import { failsToAnswer } from "../../testing/sources.ts"
 const openApp = prepareApp()
 const ON_A_CHECKBOX = "/runs/1042/checkbox--checked"
 
+const A_PICTURE = {
+  name: "dot.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64"
+  )
+}
+
 const boxOf = (page: Page) => page.getByRole("textbox", { name: "Comment", exact: true })
 
 async function findConversation(source: ReviewSource, text: string) {
@@ -66,6 +75,30 @@ describe("commenting on a picture", () => {
     await page.keyboard.press("Escape")
 
     await expect.poll(isShown(page.getByRole("button", { name: "Approve", exact: true }))).toBe(true)
+  })
+
+  it("keeps what someone types while it reads a picture, and sends both", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX)
+    await page.addScriptTag({
+      content: `
+        const read = window.createImageBitmap.bind(window)
+        const isReleased = new Promise((resolve) => (window.releasePicture = resolve))
+        window.createImageBitmap = async (file) => (await isReleased, read(file))
+      `
+    })
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).fill("Compare this")
+    await page.getByLabel("Pictures to add").setInputFiles(A_PICTURE)
+
+    await boxOf(page).fill("Compare this with the old one")
+    expect(await page.getByRole("button", { name: "Send (Enter)" }).getAttribute("aria-disabled")).toBe("true")
+    await page.evaluate("window.releasePicture()")
+    await page.getByRole("button", { name: /^Remove/ }).waitFor()
+    await boxOf(page).press("Enter")
+
+    await expect
+      .poll(() => findConversation(source, "Compare this"))
+      .toMatchObject({ messages: [{ text: "Compare this with the old one", pictures: [{ width: 1 }] }] })
   })
 
   it("keeps the words when they can’t be sent, and sends them on the next try", async () => {

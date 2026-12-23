@@ -1,6 +1,7 @@
 import { Body1, Button, mergeClasses, Popover, PopoverSurface } from "@fluentui/react-components"
+import { useCallbackRef } from "@mantine/hooks"
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import type { Change, Conversation, RunDetails, Someone } from "../../../../review/model.ts"
+import type { Change, Conversation, Picture, RunDetails, Someone } from "../../../../review/model.ts"
 import { useInviteMutation } from "../../api/reviewApi.ts"
 import { useSave } from "../../hooks/useSave.ts"
 import type { SendStatus } from "../../hooks/useSend.ts"
@@ -13,6 +14,7 @@ import { BoxTools } from "./components/BoxTools.tsx"
 import { MentionMenu } from "./components/MentionMenu.tsx"
 import { MentionNotice } from "./components/MentionNotice.tsx"
 import { SendButton } from "./components/SendButton.tsx"
+import { readPictures } from "./readPictures.ts"
 import { useMentionMenu } from "./useMentionMenu.ts"
 
 /**
@@ -55,12 +57,18 @@ export function CommentBox(props: CommentBoxProps) {
   const [invite] = useInviteMutation()
   const [box, setBox] = useState<HTMLElement | null>(null)
   const [isUsed, setIsUsed] = useState(false)
+  const [isReading, setIsReading] = useState(false)
   const [guests, setGuests] = useState<readonly Someone[]>([])
   const [invitedIds, setInvitedIds] = useState<readonly string[]>([])
   const menu = useMentionMenu({ run, conversation, change }, handlePick)
   const isEmpty = isEmptyComment(draft)
   const isOpen = !isCalm || isUsed || !isEmpty
   const isSending = status === "sending"
+  const canSend = !isEmpty && !isSending && !isReading
+  // Reading takes a moment, and people keep writing. This adds to what the box holds by then.
+  const addPictures = useCallbackRef((pictures: readonly Picture[]) =>
+    onChange({ ...draft, pictures: [...draft.pictures, ...pictures] })
+  )
 
   function moveCaret(caret: number) {
     // The new text has to be in the field before the caret can go to its end.
@@ -88,10 +96,16 @@ export function CommentBox(props: CommentBoxProps) {
     moveCaret(caret)
   }
 
+  async function handleFiles(files: readonly File[]) {
+    setIsReading(true)
+    addPictures(await readPictures(files))
+    setIsReading(false)
+  }
+
   async function handleSend() {
     const invited = guests.filter(({ id }) => invitedIds.includes(id))
 
-    if (isEmpty || isSending || !(await onSend?.())) {
+    if (!canSend || !(await onSend?.())) {
       return
     }
 
@@ -128,7 +142,7 @@ export function CommentBox(props: CommentBoxProps) {
     }
   }
 
-  const sendButton = <SendButton isOpen={isOpen} isSending={isSending} isDisabled={isEmpty} onSend={handleSend} />
+  const sendButton = <SendButton isOpen={isOpen} isSending={isSending} isDisabled={!canSend} onSend={handleSend} />
 
   return (
     // A press in here must not start a drag on the picture below.
@@ -175,7 +189,9 @@ export function CommentBox(props: CommentBoxProps) {
               draft={draft}
               canAddPictures={kind === "write"}
               canBlock={canBlock}
+              isReading={isReading}
               onInsert={handleInsert}
+              onFiles={(files) => void handleFiles(files)}
               onChange={onChange}
             >
               {kind === "write" && sendButton}
@@ -184,12 +200,7 @@ export function CommentBox(props: CommentBoxProps) {
                   <Button size="small" appearance="subtle" onClick={onLeave}>
                     Cancel
                   </Button>
-                  <Button
-                    size="small"
-                    appearance="primary"
-                    disabledFocusable={isEmpty || isSending}
-                    onClick={handleSend}
-                  >
+                  <Button size="small" appearance="primary" disabledFocusable={!canSend} onClick={handleSend}>
                     Save
                   </Button>
                 </>

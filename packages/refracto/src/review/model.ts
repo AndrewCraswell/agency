@@ -499,4 +499,6 @@ export interface ReviewSubmission {
   /** Why each new issue was accepted, by change ID and then issue ID. */
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
   note: string
+  /** Everyone the note mentions. */
+  mentions?: readonly Mention[]
 }

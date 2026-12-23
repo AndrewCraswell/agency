@@ -13,7 +13,7 @@ import {
 } from "@fluentui/react-components"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
-import type { Mention, RunDetails } from "../../../../../../review/model.ts"
+import type { RunDetails } from "../../../../../../review/model.ts"
 import { describeError } from "../../../../../shared/api/describeError.ts"
 import { useGetConversationsQuery, useSubmitReviewMutation } from "../../../../../shared/api/reviewApi.ts"
 import { AvatarStack } from "../../../../../shared/components/AvatarStack/AvatarStack.tsx"
@@ -52,7 +52,6 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
   const discard = useDrafts((store) => store.discard)
   const conversations = useGetConversationsQuery(run.id)
   const [submitReview, { isLoading, error }] = useSubmitReviewMutation()
-  const [mentions, setMentions] = useState<readonly Mention[]>([])
   const [wasTried, setWasTried] = useState(false)
   const rejected = run.changes.filter((change) => review.verdictOf(change) === "rejected")
   const approved = run.changes.filter((change) => review.verdictOf(change) === "approved")
@@ -84,10 +83,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
       return
     }
 
-    const { error: problem } = await submitReview({
-      runId: run.id,
-      submission: review.toSubmission(review.note.trim())
-    })
+    const { error: problem } = await submitReview({ runId: run.id, submission: review.toSubmission() })
 
     if (!problem) {
       onOpenChange(false)
@@ -156,13 +152,10 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
               <CommentBox
                 kind="note"
                 label={noteLabel}
-                draft={{ ...EMPTY_COMMENT, text: review.note, mentions }}
+                draft={{ ...EMPTY_COMMENT, text: review.note, mentions: review.mentions }}
                 run={run}
                 isInvalid={showsMissingNote}
-                onChange={(draft) => {
-                  review.setNote(draft.text)
-                  setMentions(draft.mentions)
-                }}
+                onChange={({ text, mentions }) => review.setNote(text, mentions)}
               />
               {showsMissingNote && (
                 <Caption1 role="alert" className={classes.missing}>

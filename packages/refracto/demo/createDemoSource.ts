@@ -225,8 +225,10 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       submitted.add(runId)
       run.outcome = reviewers.judge(runId)
 
-      if (submission.note) {
-        conversations.addReviewNote(runId, verdict, submission.note)
+      const { note, mentions = [] } = submission
+
+      if (note) {
+        conversations.addReviewNote(runId, verdict, { text: note, mentions, pictures: [] })
       }
     },
     async withdrawReview(runId) {

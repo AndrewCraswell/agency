@@ -13,7 +13,7 @@ type ConversationActions = Pick<
 
 export interface DemoConversations extends ConversationActions {
   /** Starts a conversation with the note that came with a review. */
-  addReviewNote: (runId: string, verdict: Verdict, text: string) => void
+  addReviewNote: (runId: string, verdict: Verdict, note: NewMessage) => void
   find: (id: string) => Conversation | undefined
 }
 
@@ -68,8 +68,8 @@ export function createDemoConversations(
 
   return {
     find: (id) => conversations.filter(hasMessages).find((conversation) => conversation.id === id),
-    addReviewNote(runId, verdict, text) {
-      begin(runId, { place: null, isBlocking: false, verdict }, write({ text, mentions: [], pictures: [] }))
+    addReviewNote(runId, verdict, note) {
+      begin(runId, { place: null, isBlocking: false, verdict }, write(note))
     },
     listConversations: async (runId) =>
       conversations.filter((conversation) => conversation.runId === runId && hasMessages(conversation)).map(describe),

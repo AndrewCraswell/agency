@@ -1,32 +1,35 @@
-import { Button, ToggleButton } from "@fluentui/react-components"
+import { Button, Spinner, ToggleButton } from "@fluentui/react-components"
 import { Emoji20Regular, ImageAdd20Regular, LockClosed20Regular, Mention20Regular } from "@fluentui/react-icons"
 import { useRef, type ReactNode } from "react"
 import { EmojiMenu } from "../../EmojiPicker/EmojiMenu.tsx"
 import { Hint } from "../../Hint/Hint.tsx"
 import type { CommentDraft } from "../commentDraft.ts"
-import { readPictures } from "../readPictures.ts"
 import { useBoxToolsStyles } from "./BoxTools.styles.ts"
 
 export interface BoxToolsProps {
   draft: CommentDraft
   canAddPictures: boolean
   canBlock: boolean
+  /** The pictures that someone picked aren't in the draft yet. */
+  isReading: boolean
   /** The buttons at the end, which send or save. */
   children: ReactNode
   /** Puts text where the caret is. */
   onInsert: (text: string) => void
+  /** Adds the pictures that someone picked. */
+  onFiles: (files: readonly File[]) => void
   onChange: (draft: CommentDraft) => void
 }
 
-export function BoxTools({ draft, canAddPictures, canBlock, children, onInsert, onChange }: BoxToolsProps) {
+export function BoxTools(props: BoxToolsProps) {
+  const { draft, canAddPictures, canBlock, isReading, children, onInsert, onFiles, onChange } = props
   const classes = useBoxToolsStyles()
   const files = useRef<HTMLInputElement>(null)
 
-  async function handleFiles(input: HTMLInputElement) {
-    const pictures = await readPictures(input.files ?? [])
+  function handleFiles(input: HTMLInputElement) {
+    onFiles([...(input.files ?? [])])
     // Otherwise the browser wouldn't tell anyone when the same file is picked again.
     input.value = ""
-    onChange({ ...draft, pictures: [...draft.pictures, ...pictures] })
   }
 
   return (
@@ -49,7 +52,8 @@ export function BoxTools({ draft, canAddPictures, canBlock, children, onInsert, 
             <Button
               size="small"
               appearance="subtle"
-              icon={<ImageAdd20Regular />}
+              icon={isReading ? <Spinner size="extra-tiny" aria-hidden /> : <ImageAdd20Regular />}
+              disabledFocusable={isReading}
               className={classes.tool}
               onClick={() => files.current?.click()}
             />
@@ -61,7 +65,7 @@ export function BoxTools({ draft, canAddPictures, canBlock, children, onInsert, 
             type="file"
             accept="image/*"
             aria-label="Pictures to add"
-            onChange={(event) => void handleFiles(event.currentTarget)}
+            onChange={(event) => handleFiles(event.currentTarget)}
           />
         </>
       )}

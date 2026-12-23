@@ -77,6 +77,28 @@ describe("reviewing a run", () => {
     expect(await source.loadRun("1041")).toMatchObject({ outcome: "rejected", counts: { rejected: 1, approved: 2 } })
   })
 
+  it("tells the people that the note mentions", async () => {
+    const { page, source } = await openApp("/runs/1041")
+    await approveAll(page)
+    await page.getByRole("button", { name: "Submit review" }).click()
+
+    await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Nice work, @dais")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).click()
+    await page.getByRole("button", { name: "Approve run" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/runs")
+    expect(await source.listConversations("1041")).toContainEqual(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({
+            text: "Nice work, @Daisy Phillips",
+            mentions: [expect.objectContaining({ id: "daisy" })]
+          })
+        ]
+      })
+    )
+  })
+
   it("puts a decision back when the person undoes it", async () => {
     const { page } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
