@@ -8,19 +8,19 @@
   "createdAt": "2026-12-23T15:07:26.867Z",
   "entries": {
     "app-appframe--library-open/default": {
-      "image": "35d69ed5e9bb244de9af69103ef00144e11a9ba8d56573223f71dd58d66695fb",
+      "image": "6f527e0d2438c81832116f4135b4fd3fbd1fbd24dd8ff30c1d8c2b0adf9e5587",
       "violations": {}
     },
     "app-appframe--nothing-found/default": {
-      "image": "d1c2856d0ace830b03146331220b9f705162329df59251578f67cdb910f86844",
+      "image": "9de87e3c5c0cbcaf1efd8db5ac81968a5e0eea325c1d45505942702707766ee7",
       "violations": {}
     },
     "app-appframe--searching/default": {
-      "image": "1094f63066ffef5c8518f286aec5350a310a260f47450e7b3d50509ef5c300f7",
+      "image": "3282f825c7f37e5f8a7d1dd5d41871d1c2a25c5e80d9842f8c3b2212a4519e8d",
       "violations": {}
     },
     "app-appframe--shortcuts/default": {
-      "image": "18597c3e60473963f643844df22efe4391f6a3be5524df644a5b51d9e03ae6c2",
+      "image": "731fcbe2983c6e233871635ac104db3bfd9428a5a3888a992855aad233ed2751",
       "violations": {}
     },
     "app-crashpage--crashed/default": {
@@ -123,6 +123,66 @@
       "image": "ad53b192bd412f2bb5bbcc72b12bf9aabf8dadaa1b6bd1c28d9e1028bb98b980",
       "violations": {}
     },
+    "pages-inbox--conversation-unavailable/default": {
+      "image": "7c616c04f8e6ac6e972c182c91d2a6427517f713a80ec6ff3e3bbe83e27d62bf",
+      "violations": {}
+    },
+    "pages-inbox--crowded/default": {
+      "image": "6fcc68bf87e176acae18dcee7b8cd75ff2265625c8ef603eb102ab5be71e1ea1",
+      "violations": {}
+    },
+    "pages-inbox--empty/default": {
+      "image": "e80ca24501dd0c62aadea8bb644b6975c3d6e8410720b02d08fbe3be1096eac4",
+      "violations": {}
+    },
+    "pages-inbox--finished-review/default": {
+      "image": "c2ab581895dc0d5d94bc0d2f0e2e45910d84be88cd4928470804d918118358a0",
+      "violations": {}
+    },
+    "pages-inbox--loading-a-conversation/default": {
+      "image": "1db2ce1b449c61cd0407cf3e372aba5ba538740c9abf5b0f8aeee1fcd4a79edd",
+      "violations": {}
+    },
+    "pages-inbox--loading/default": {
+      "image": "e1f93a0b5a35e32bd8a507c3912bf37b130a1ea4ef7bab6a6420df91ea07e417",
+      "violations": {}
+    },
+    "pages-inbox--mention/default": {
+      "image": "9037ec0cd27e9bce24250373d7ccc7d2dd3da5375cdc1bd81f3a96c51776cd03",
+      "violations": {}
+    },
+    "pages-inbox--message-gone/default": {
+      "image": "bb8eef754ff1d76035b5b078c4af25e5b803d73f4e4b868f5e688c26963eab55",
+      "violations": {}
+    },
+    "pages-inbox--nothing-chosen/default": {
+      "image": "bb8eef754ff1d76035b5b078c4af25e5b803d73f4e4b868f5e688c26963eab55",
+      "violations": {}
+    },
+    "pages-inbox--nothing-unread/default": {
+      "image": "be52c7a17686ba9831a68180858f6ee16a5570901e2662af3a3e3dbedd2dcda1",
+      "violations": {}
+    },
+    "pages-inbox--only-reviews/default": {
+      "image": "b11e9058d418d796e7bbef790cd5e6eaf2b9da6c09f67adf46045c64d599c3ce",
+      "violations": {}
+    },
+    "pages-inbox--reply/default": {
+      "image": "8f3296bfd226142a471fd9077dad6988a96563aa408199916d82b34b4cf3da89",
+      "violations": {}
+    },
+    "pages-inbox--resolved/default": {
+      "image": "ab34c8756461dfe5b4c649963c386c624d3603ff77efb4774b8bd5a2fdf1adf0",
+      "violations": {}
+    },
+    "pages-inbox--review/default": {
+      "image": "b99312b5d65f599e72deb2b0abed15bc778dc143ca6624d0510d008a0ec9ae0d",
+      "violations": {}
+    },
+    "pages-inbox--unavailable/default": {
+      "image": "0e3fc341877cfc346b8137da4c744b32771faf4a752b58cdf469d129dc638c81",
+      "violations": {}
+    },
     "pages-library--list/default": {
       "image": "8e2761d05390786eb04f27a0e432c001539ff500738956ce76022f71e5c741ba",
       "violations": {}
@@ -183,64 +243,124 @@
       "image": "88b6390ee1c864b1f35f5c8d2eedb6df51c6b0a5783b73b8bdecbb6b554c1d70",
       "violations": {}
     },
+    "pages-run--about-the-run/default": {
+      "image": "8b8659f08a62b0839c2588fef1d596c50c367fe405c1d59089a42dac01bb3fd8",
+      "violations": {}
+    },
     "pages-run--accepted-issue/default": {
-      "image": "0ff188b69aa184069c940663e366a8daf7e7c9c5c39f2ad1e569b9de411c5248",
+      "image": "b133f57a78116e57710e291b23793411f77d093a32a053f322a95e2fe5aeb037",
       "violations": {}
     },
     "pages-run--approved-picture-missing/default": {
-      "image": "154ab8507d7001dcebfd2f0f88e7b85e3faf038bd0486156dc1ab4b0bc8d0539",
+      "image": "3131494ab63e447400e61d40d12213962c458b2d3796940fa57c3e6c09aadf7e",
       "violations": {}
     },
     "pages-run--blocked-stories/default": {
-      "image": "b3e0bab4e93b62dc52417c4a7c662a7737a5f206e3eb1c9083fd52a28c93cc25",
+      "image": "4e5e32f3c7cc625217367b99b90f7cb12aa8c9349f0775fec43fbf151dbd3f9e",
       "violations": {}
     },
-    "pages-run--choosing-another-run/default": {
-      "image": "df002d06af8481781e146e9fc0de04421747112ad01f48422dd514ad0afb8f09",
+    "pages-run--comments-beside-a-picture/default": {
+      "image": "96aa6db9ec684d55489a2f365435b23deba33ddf4112a2c19e6f061db3916d42",
+      "violations": {}
+    },
+    "pages-run--comments-unavailable/default": {
+      "image": "3a72bd69b8370a9f50617d6c8140a61985eff890027e53c3ba9f3e2d8b4e6a46",
+      "violations": {}
+    },
+    "pages-run--comments/default": {
+      "image": "edb47c147f544be6174ad80c65a98ba5df6dd4af29283d4f72cb08ed926f4e46",
+      "violations": {}
+    },
+    "pages-run--conversation-about-an-old-picture/default": {
+      "image": "4a0aacbe0c0b0f6690bac8b43f7c5c1a936f3fe044fe3bb0c48abc221f79afb2",
+      "violations": {}
+    },
+    "pages-run--conversation-about-the-run/default": {
+      "image": "223de2181429f619e0bbea9f29ed3d421c56ab3e22a5b8b886b014331e841dd5",
+      "violations": {}
+    },
+    "pages-run--conversation-beside-a-picture/default": {
+      "image": "318664a1efeb9b28737a8ab7b7b057cb31e478c1ebaa3fd88dd633f5f07674f3",
+      "violations": {}
+    },
+    "pages-run--conversation-on-a-picture/default": {
+      "image": "fd81ec34ad43a24df3251ffe1109ae8a482332607e4d5f99e0b1bed698ad1b4c",
+      "violations": {}
+    },
+    "pages-run--conversation-that-blocks/default": {
+      "image": "95691ba4118eaab9b0fc49ec28432c65ebc9f7cf60c89eddeabdf05752bc2d62",
+      "violations": {}
+    },
+    "pages-run--crowded-comments/default": {
+      "image": "aba8b95b417c4c4b06b3991643b07e6023c612cc5619d5d549842770a50f92a9",
+      "violations": {}
+    },
+    "pages-run--crowded-picture/default": {
+      "image": "d1ec761b4a3241ecdef9920eeb1bf84fa5336c53978fb56e962024a4de4001b5",
+      "violations": {}
+    },
+    "pages-run--crowded/default": {
+      "image": "99c4475c64db56e99be9e6a660ca0fefb4bb39144e6ea2d3ca31092c6ff3eb18",
       "violations": {}
     },
     "pages-run--details-hidden/default": {
-      "image": "5190eabb5ea20587e33dc15a783e23b3d29d72d09d4134fd7c286257bcf0cd08",
+      "image": "01c44e84435a6e80b7e8bc74802fc334d1fb1eb099d76666ddd0cfc709abdfa5",
       "violations": {}
     },
     "pages-run--details-open/default": {
-      "image": "3ec7de4e58b20f8262f8fddda9b772147d5d1e681ccc5808794b4d0617b0c4fd",
+      "image": "c6165c35cc91ff14c13824fa49fc57338648fa17a6863bf9b94a6efb87a1c5ef",
       "violations": {}
     },
     "pages-run--did-not-finish/default": {
-      "image": "e6f63f57215aea765aa71f5eb29db9da9c1270fdd25b94db68a2c793b03be8a0",
+      "image": "25c2cf50139985d48bbc6e56de1cdfc7a9cf1aa263db482ead15e4df6d727742",
+      "violations": {}
+    },
+    "pages-run--everything-approved/default": {
+      "image": "6c255d5aafbbdf610af36d10b6853b558f7bf95b62b0585bfe26e2d2b0e46cdc",
+      "violations": {}
+    },
+    "pages-run--everything-rejected/default": {
+      "image": "630b3792c9f5a74f9041b23d7d9aca55d78d0c30dd4dcf1662590f541c2ab8a0",
       "violations": {}
     },
     "pages-run--failed-story/default": {
-      "image": "3eca9c64aa7f7909a44725806d3dfa5f678d8040d2bb24015692746022ab71ad",
+      "image": "59d998dac5b1467a04014b2994f9fd44f53dc7288dc13a05e2ec41d2b9b44d42",
       "violations": {}
     },
     "pages-run--failed-test/default": {
-      "image": "04088bffbdeffdf9c5ae609f70f8407e126c2b2783806401fddeae9df99e3298",
+      "image": "c4de3096deaaa83cd411be923559f7e3a6d2c4d129b3a6a404ad55015893bbf0",
       "violations": {}
     },
     "pages-run--finished/default": {
-      "image": "954eb4538b0781179c14087544a12f246c78e67fadf832d76b92052e87060ca8",
+      "image": "5c0a917bed0111709ca8d9f9f7e59a36592444dfda3c4ad58e12df193947ed53",
       "violations": {}
     },
     "pages-run--getting-ready/default": {
-      "image": "8e6361c8163bb1f4bb59053bdb0e7ab68ba38a482bd0ed02677edfb4f7548a09",
+      "image": "ce5ca9cec6d1d07cf90f2dfbe9fad56f9b143c0c2c3e3aebbfca3252f11f10a4",
       "violations": {}
     },
     "pages-run--known-failure/default": {
-      "image": "b11b36a5867d8eab8b5cf4f8377de434db8cf295309d4e8631c1c0e5e638fd06",
+      "image": "9a6f8242e230a47405ccf92335c02560e648c974f3e10338ebd8827f67a0f612",
       "violations": {}
     },
     "pages-run--loading-changes/default": {
-      "image": "f11e6ae736a18c23c36defc2b9177592e0f1e7e671bfda49c886a1e2dd2e4ed6",
+      "image": "6bf4c8ded99330f8be90ec1d0f7bd3838437cb07fddc313dce8310e1b8c7d0ea",
+      "violations": {}
+    },
+    "pages-run--loading-comments/default": {
+      "image": "f7d6d16a05f4cfb78ea86a06ecf0a7edae18d56fcc22abe0178a0da9cf4fa78a",
       "violations": {}
     },
     "pages-run--loading-one-change/default": {
-      "image": "cb44009c8eb27da65700cbefa00420d08566e8d4cedfded82d9f633cf76d4872",
+      "image": "d0367e4f456f0c94bc81c41f33d8e7e122cba8b71e2ee0797d1a57e6c171ef34",
+      "violations": {}
+    },
+    "pages-run--long-conversation/default": {
+      "image": "829883ce1c81478a6107c5de452431ae1a0a9c0462821bc09bdac00122e5e996",
       "violations": {}
     },
     "pages-run--many-modes/default": {
-      "image": "d7d940a5b0e4f75d8b667cf5241666c417a742f493f26472e8a7973061eedc18",
+      "image": "2ad98260d04c469f33822d59d197a65f6295052dbb5ba51e32654902b81a57ce",
       "violations": {}
     },
     "pages-run--missing/default": {
@@ -248,67 +368,79 @@
       "violations": {}
     },
     "pages-run--new-accessibility-issues/default": {
-      "image": "62751c461f364d0593dbaeea9b23691e33c32b15b1e2195dd644e0eb62099028",
+      "image": "0d8f7183fb7b047c69c30d615e49fe96f99f6db76e13296701ae703e4b799e68",
       "violations": {}
     },
     "pages-run--new-story/default": {
-      "image": "995d7ee6f3b01bd6c35f3731b49dba2a7596bb1804b2d68b74b5641f7d494751",
+      "image": "2eb9ae3e7ac479dfd4becc38228b5cf23ec205ddd2ae8277fd6797d3f5a934f4",
+      "violations": {}
+    },
+    "pages-run--no-comments-yet/default": {
+      "image": "2b9b8d5da7b0c8c126302dbed8bf6c92decb2a67c9de2e6244747edaea9477ed",
       "violations": {}
     },
     "pages-run--no-issues/default": {
-      "image": "227082d8b013d7cb33a5ff3dc156ddde8a39146c8383884690f268dc831d27e0",
+      "image": "3f42ff17fae1962012bacfa39b50408bd0806fb109732406a647398d9815360e",
       "violations": {}
     },
     "pages-run--nothing-changed/default": {
-      "image": "52be37eb8adbc6d961ee247e49c087f526ee991e4049275ceafd6e7e9333a7a6",
+      "image": "05180c9b5b6742bf5c254ddee4ec923cae441c12e302ecb64db364d471123991",
       "violations": {}
     },
     "pages-run--nothing-matches/default": {
-      "image": "135e3ad43b648eec5f38d0ffd13387491be85d7f92f92f3b806d4c3fe9de222e",
+      "image": "43fc84425a2137db224250562fe81829bf898c6106f7f2f148f2edf735b5940a",
       "violations": {}
     },
     "pages-run--one-change-in-many-screenshots/default": {
-      "image": "25a78cabcfce9c77e049676d0229b4b38944ea1a3718ac8f91d370209233139b",
+      "image": "74aa97e4d7ecd3566fe883b9fe402cb1adf0bfbdf8606845b860e8415fc8152e",
       "violations": {}
     },
     "pages-run--one-change/default": {
-      "image": "e0624648e59eebdcd72201bcc86cdf3a389925bb832ea75b0e2a73767bc3aad9",
+      "image": "63883a8f9b237edd90fb6188b5715a6849d3e5bedee25f59123228e3a1bd9691",
       "violations": {}
     },
     "pages-run--one-known-failure/default": {
-      "image": "a68fc5864905df0e66c407abdd83a6c579b70e3071dfc402280cd27be0a995a8",
+      "image": "561b295f985bfe1837436231be51bc84af385755b4cb0fee50bdf3de02671167",
       "violations": {}
     },
     "pages-run--overview/default": {
-      "image": "386f93d0a23eafdda978cebeb0ac722bc85691ad4abe7ef5368accdb071b34ce",
+      "image": "01faad5301f981188dd1d12ddd513d00f6c36ed41a606bf7e4e2a5d6ba640883",
+      "violations": {}
+    },
+    "pages-run--pointing-at-a-part/default": {
+      "image": "4742a90d2c63b1dadc3791767758bec7aea7271963ece807fac4daf3963f1977",
       "violations": {}
     },
     "pages-run--some-selected/default": {
-      "image": "378c209fe128329b5c45ec6e2ee10d4b0b65c33482c3a7b93e5741a1b9d9afd6",
+      "image": "9edee615041dff910608a193b3905c8bdb07017bfe4201b13d3663960f706d6b",
       "violations": {}
     },
     "pages-run--taking-pictures/default": {
-      "image": "f5e33fc4d7df492cd1e615256d4458d7b8b3cc1ba359eaebe61e6bcb1b2bb3cd",
+      "image": "b02be67caef55aec40dbf116dd7e746e0944ff16fd04667076edb12c1bdca244",
       "violations": {}
     },
     "pages-run--unavailable/default": {
       "image": "06f929e4a6cbf081575dd4693e836dc11fc8035802ccc8b5433ba38dac702487",
       "violations": {}
     },
+    "pages-run--waiting-for-others/default": {
+      "image": "4951936f4c1fb9816e81dbd343efc0345f312c90dff80c344cdfb02b5a9bc903",
+      "violations": {}
+    },
     "pages-run--with-note/default": {
-      "image": "b20b71a1c9c920584a6a6fdefb993b76eebe63beda814e594146528e30090c1a",
+      "image": "3c68869188213747436dc08eef6af07707a7e498ecf1bdfe2435b43da8b28290",
       "violations": {}
     },
     "pages-runs--loading/default": {
-      "image": "073b3f0608fd0c621aabec5c5e9dc544db7043f13fb2b35e5fad632ccc987682",
+      "image": "ff93502c2096e82ba1963749c27586d20b6b22673337ab8eb6d2a76e9db90625",
       "violations": {}
     },
     "pages-runs--many-waiting-expanded/default": {
-      "image": "ab21e22294255e448463ae0eb687161aacd539a18be38f1f79f8effba79b1880",
+      "image": "bd89f90e10fb2174afee443ea15d5642e4cce8398cf231d351c5508100e710fd",
       "violations": {}
     },
     "pages-runs--many-waiting/default": {
-      "image": "a55ca767ae9b19c72b472e91ada70808de6632cb7e2c718944d3e14d44acb599",
+      "image": "41269ea34228d2d252fec751081e6097fa74919d031ef791498463b893e584bf",
       "violations": {}
     },
     "pages-runs--no-runs-yet/default": {
@@ -316,15 +448,19 @@
       "violations": {}
     },
     "pages-runs--nothing-matches/default": {
-      "image": "d0f27e56e5bb70c8bfb820b4b773fbbf013a950ac2490873e90319043c032828",
+      "image": "92c82e1f4bf8b13929a4a6894f7d98436af900228e773fca458c1d34e16d7e40",
       "violations": {}
     },
     "pages-runs--nothing-waiting/default": {
       "image": "d74948271d2c539bb9f6c19fed9ae7ac6c49ab8d8caf51b08839dfc9cc972ba8",
       "violations": {}
     },
+    "pages-runs--oldest-first/default": {
+      "image": "d74ab4f4d812879be40a64c41598e512706bd573ff0acbf07a2997d063242c1b",
+      "violations": {}
+    },
     "pages-runs--reviews-waiting/default": {
-      "image": "befa62192e8c28865944153b3797136a5576edb51aab154bc21c53646701fde5",
+      "image": "cf8dc14fff2f062d435065f279c402c04cedc85940049772e06184f5a216f35d",
       "violations": {}
     },
     "pages-runs--unavailable/default": {
@@ -332,7 +468,7 @@
       "violations": {}
     },
     "pages-settings--loading-project/default": {
-      "image": "9e008b202cc42697bb4d6826b35916e5ecde954dcda72ef0a4a1347da1909558",
+      "image": "f38f3d76ea8a3adbd9795dae5ea66ac015994118fb4577bcd8f74f3e318508d7",
       "violations": {}
     },
     "pages-settings--project-unavailable/default": {
@@ -340,7 +476,7 @@
       "violations": {}
     },
     "pages-settings--project/default": {
-      "image": "b0ac741bf71a43497b2c4a1147fd895b8f275302f9bb8e47a39751cc1f16fd47",
+      "image": "d8756f2b0fe3a45fc25f7afaa9edfe14592e90b51f1904f67dfeabfc9e43d769",
       "violations": {}
     },
     "pages-settings--you/default": {
@@ -372,7 +508,7 @@
       "violations": {}
     },
     "pages-team--reviews-waiting/default": {
-      "image": "c9e8b9940ba75eb1eead5ae13e36344eb024a560545f03470f7ceddd12dbd241",
+      "image": "6bb427b4e35bbc92de35f93b20fd112f97839214f5b8e7b3d9fb322774984201",
       "violations": {}
     },
     "pages-team--unavailable/default": {
@@ -384,15 +520,15 @@
       "violations": {}
     },
     "review-changecard--changed/default": {
-      "image": "24d8ce083124ff8f2063471b4cc9cad3fec3b92cd038b267fcbf76a6c3887984",
+      "image": "3b2d1d3228937fb614a4b0131d99346ce4c26c2bd57a22aee1413887e842ca82",
       "violations": {}
     },
     "review-changecard--failed-test/default": {
-      "image": "6afc09fc078ead33e6cfc9e22b08ad6b8f93f15efd44afb308c6e4420dc5dea9",
+      "image": "35fd4e26e66ebb85c8292cb115ca50ad4fbe9246b6418e43a695a479afc37ec0",
       "violations": {}
     },
     "review-changecard--long-names/default": {
-      "image": "8fc3ba1b9b5bf96f070bed427f4d4837198e5d8a907c9206d191b803ad587041",
+      "image": "994cd5f8f5311e3bfdb67c5864e426c7a4917d6fceece06d18a584fbc2ceecb2",
       "violations": {}
     },
     "review-changecard--many-screenshots/default": {
@@ -404,7 +540,7 @@
       "violations": {}
     },
     "review-changecard--selected/default": {
-      "image": "e9042fb56ab5ac34a3ef7479378ce2c4c1c31b4c782271f387f39c77d1e1ff38",
+      "image": "6e450cc88917e67622d5fd1f57837d1cbeb23145c0f48a4ffe8e46329ac44efe",
       "violations": {}
     },
     "review-modepicker--more-than-fit/default": {
@@ -432,31 +568,51 @@
       "violations": {}
     },
     "review-stylechangerow--added/default": {
-      "image": "6246c7537de4c80589aa8c0cc7490225545aade1c95dd742468cdecfed94eb1e",
+      "image": "6864db3ec8c96695d5a8c13e5cd81691b3440e1ed3aab2650c759a15c0caca52",
       "violations": {}
     },
     "review-stylechangerow--color/default": {
-      "image": "b74370c40f585560a6c16e632af128b89bddaa789f75f3d83f2a4fdfd701efcc",
+      "image": "9e30fa68469be8a9eaaa88573a3737a4773b5ba4d7abbd8a70d9a7f37cdd8fec",
       "violations": {}
     },
     "review-stylechangerow--size/default": {
-      "image": "a506f9eb5b4be4aa65d0f9bd6d217ab60532c8bcde86835cb9b069894d1abd50",
+      "image": "f42fd1e39910f7fb3818552ea7b4003ee5ebe62179511da7cee46aaa1e75bdb3",
+      "violations": {}
+    },
+    "review-submitreviewdialog--approving-many-stories/default": {
+      "image": "5e2bedacd88715ef2b922816717be6491d28d013cf94a43bfb9460cfa415d021",
+      "violations": {}
+    },
+    "review-submitreviewdialog--approving-while-others-wait/default": {
+      "image": "f172be39ecb88b863c88ec2402ca7e356d2dba213fa00ee7df17aa98f7e313d2",
       "violations": {}
     },
     "review-submitreviewdialog--approving/default": {
-      "image": "92e0fbe4941ff994c8a7d0a678c6856b2013e2ae67cb07fa994a4a68a002cd4f",
+      "image": "709cda2475d0c3c7154512025bbe07321b61a06c3f53691a2b8ba17946098e2b",
+      "violations": {}
+    },
+    "review-submitreviewdialog--comments-unavailable/default": {
+      "image": "ddf7df6b95d45488b2854a3096d4f55c59b1b7c754ee341f95bb1a33337e8f45",
+      "violations": {}
+    },
+    "review-submitreviewdialog--held-by-a-comment/default": {
+      "image": "7b382950369d844b1386830e6855ff2b617e13ee076cc0aba3d4438fb95d1a57",
+      "violations": {}
+    },
+    "review-submitreviewdialog--held-by-several-comments/default": {
+      "image": "aa1e57a223c01dc202c939a07cbea618595ea3932209c21c4150bd6b3ee18f7a",
       "violations": {}
     },
     "review-submitreviewdialog--not-sent/default": {
-      "image": "9b02181c3d3efbb4c25fb85185a99a9faecf7ed6ac24587f862d124f551da30c",
+      "image": "3670304609db1d65c7161738cca126db2ce3369dfe892b5277a6f17769e2e248",
       "violations": {}
     },
     "review-submitreviewdialog--note-missing/default": {
-      "image": "9d1757d473506f38574f57b2b3d09bc5b421cac8013cce61063a09b08cdd5294",
+      "image": "f7e6b2d27a745115a9dc937ea8e77527a60892337730385715c4fe0dc7cb17a8",
       "violations": {}
     },
     "review-submitreviewdialog--requesting-changes/default": {
-      "image": "eb3ed2ac17a1579b7719086d1d77f67b865c310e947938b4b9e00a696f6712c2",
+      "image": "06ae66331624dc83ca3845b9807be94330333378e68063a54f4d6be9cb716fa3",
       "violations": {}
     },
     "review-teststab--already-failing/default": {
@@ -488,11 +644,11 @@
       "violations": {}
     },
     "runs-featuredrun--long-title-without-author/default": {
-      "image": "b0694a5cf8dfcf6cc6aff98617f3e9fa012068553993c795130bd519de9bc210",
+      "image": "9853b9ee6b6312dfd6185e9ae3f83a9cc3ff9a446752fbad01f80f85ad505957",
       "violations": {}
     },
     "runs-featuredrun--not-started/default": {
-      "image": "b5a70ea5a3e9e843cffaef4d67a7c4e14db2aa3c635e510320f133781024742b",
+      "image": "5317dc82ba610558e66e1cba6d876ac3edb646cf84aa44e9151752e635a40ee2",
       "violations": {}
     },
     "runs-startrundialog--not-available-yet/default": {
@@ -504,15 +660,175 @@
       "violations": {}
     },
     "runs-waitingrun--long-title/default": {
-      "image": "9ef270386aa9076a451290c42b8564987cf94cb45361e95b43fd1edc7e973ef2",
+      "image": "040ef9b8c68e6efd517974653d7daa76ba8831f3014c568cb96c636764528d19",
       "violations": {}
     },
     "runs-waitingrun--screenshots/default": {
-      "image": "e6b5b1b4d7e6f6a99fad24b2570084222e244653b232c297f6f2dc85ce7b7295",
+      "image": "4a13ec9529ac935a8de580d5c33c2422dec692797d45886305a77c961193928f",
       "violations": {}
     },
     "runs-waitingrun--stories/default": {
-      "image": "cb33eef5f9243c5763c85a4024d256981eaebf02a5aad1f3ae472e6d1c596be8",
+      "image": "af5861ed36c3f97b62a3614c50de1a3f842fc5f8f6f370935c37955307be0ec3",
+      "violations": {}
+    },
+    "shared-avatarstack--answers/default": {
+      "image": "59269e5b476efdfd2d76fb3ce3775564621e5544f0a37f2a0c66eced64e1e035",
+      "violations": {}
+    },
+    "shared-avatarstack--few-people/default": {
+      "image": "a38839049ef4b9315ac161bd8c86a8d19242b0187c440026effb7bd45875949b",
+      "violations": {}
+    },
+    "shared-avatarstack--many-people/default": {
+      "image": "6674804d289b71b36e63b41c27c29a5b690f46a04b67971785393e00d99fdd03",
+      "violations": {}
+    },
+    "shared-commentbox--blocking/default": {
+      "image": "ee8526017d3a44ba487753ed05f0a6212710c6c1f6688ddd02b805246ea0b470",
+      "violations": {}
+    },
+    "shared-commentbox--calm/default": {
+      "image": "6ec83c8128f315738b3dd659ecf77ef3e2e7b22fb7b509724306a027d416a664",
+      "violations": {}
+    },
+    "shared-commentbox--editing/default": {
+      "image": "2e92da94e553dff62ab2d09c69062df5448954e39e74b110098e75b64dc27ae1",
+      "violations": {}
+    },
+    "shared-commentbox--empty/default": {
+      "image": "d188a5885cff7c9c7e0c8fac4bfaaae1c0cebed012e30268d93c555e1237f8c7",
+      "violations": {}
+    },
+    "shared-commentbox--full-of-pictures/default": {
+      "image": "3ec5c8134bf49de363b1c824dcefe401581876e2aafd0e3a6557d4869aad3534",
+      "violations": {}
+    },
+    "shared-commentbox--invited/default": {
+      "image": "cabbdc2be997b49a952d209813d1afa86959dc89e120b6e32b2693d2579ea859",
+      "violations": {}
+    },
+    "shared-commentbox--large-group/default": {
+      "image": "c32aa9dcb3dea02c3621ae361a5f504ab6b340ee0841b5a51d919119f37fd322",
+      "violations": {}
+    },
+    "shared-commentbox--long-text/default": {
+      "image": "3d0dfba938759cb30cd1153540c7b92cd100937f79f475ef07c38df1a0bbdfdb",
+      "violations": {}
+    },
+    "shared-commentbox--looking-for-people/default": {
+      "image": "38a38f1a6224c1f368a573ffdbdd7a10db43d37877e4468808847397c741aeda",
+      "violations": {}
+    },
+    "shared-commentbox--mentioning/default": {
+      "image": "ee94916da30dcd325a8cd01e9c2d2fb9b19eb566590ddfcc7b364e3cfa926c22",
+      "violations": {}
+    },
+    "shared-commentbox--no-access-yet/default": {
+      "image": "90e5a1fcf2df8784d975452f59a1d0b6b5882118a6939534c2d9ba0ed79b28e2",
+      "violations": {}
+    },
+    "shared-commentbox--nobody-found/default": {
+      "image": "4e01d48cec360d046c034e31f5b34bd257a8f6a83ec7af7da62de0eedba09b24",
+      "violations": {}
+    },
+    "shared-commentbox--not-sent/default": {
+      "image": "7336239729ae2a0d0221fedbbcfd5658bba006c6ee10d77c669fad0cfa41412d",
+      "violations": {}
+    },
+    "shared-commentbox--note-missing/default": {
+      "image": "7b4b5e445c7b1613fa01defd658c12a25ea6cbdc1549a9810871a20f724e44d3",
+      "violations": {}
+    },
+    "shared-commentbox--people-unavailable/default": {
+      "image": "f247a647bad17a022824d8076aa8a4b6e3474aa604be07552882d16ca3da69ac",
+      "violations": {}
+    },
+    "shared-commentbox--sending/default": {
+      "image": "1add5f8a59c4340e20b5334417faafb9ef1320e3eca6c57c0c14f2555c3eae03",
+      "violations": {}
+    },
+    "shared-commentbox--several-without-access/default": {
+      "image": "4cec6adf7a6b3eb5554b0ac279cf41fa02f92a6d952d31ea14c0849cccbb8295",
+      "violations": {}
+    },
+    "shared-commentbox--with-pictures/default": {
+      "image": "29175e3ca0110cf98db34cfdd7f7667f01dbac2ffca1fc0ab1014fce5e8d15fa",
+      "violations": {}
+    },
+    "shared-commentbox--written/default": {
+      "image": "42b26a249299ab385aba4664d5333cb85bf97115eaf19740c7c02d5ee781b18b",
+      "violations": {}
+    },
+    "shared-conversationcard--adding-a-reaction/default": {
+      "image": "494e658292c65f6c00ad77a8283b1064e66e7026de8aa88d708472a7261b179d",
+      "violations": {}
+    },
+    "shared-conversationcard--answered/default": {
+      "image": "c034de40e43c8277d0f6fbbd3629bf65036719e7e72e0a907cfb89f2d2be3878",
+      "violations": {}
+    },
+    "shared-conversationcard--blocking/default": {
+      "image": "27a485b431777d4d94b88ee7f94475e533a4f76250d3c8d6fda2ec84a192720b",
+      "violations": {}
+    },
+    "shared-conversationcard--edited-and-deleted/default": {
+      "image": "c08bdace70afaade954cb4fdffe8548ea6197a49891d6f5b9f33aca6b5a23565",
+      "violations": {}
+    },
+    "shared-conversationcard--editing-yours/default": {
+      "image": "fd58993204e2d4445eb7de5e138aa06c31ef48a09f65a435d2abbee1542bf0d9",
+      "violations": {}
+    },
+    "shared-conversationcard--part-missing/default": {
+      "image": "3ef12d33c52f27d813ccd7208b353838a0f68b27817c505dfb041cffd44f3ca0",
+      "violations": {}
+    },
+    "shared-conversationcard--reaction-not-saved/default": {
+      "image": "6e3c94b012dadbeef05e85248e344a74367d2dc4b9ed85473f6be5cec5e1c670",
+      "violations": {}
+    },
+    "shared-conversationcard--reply-not-sent/default": {
+      "image": "0835eace2878a9fec328878f6e4413dcd384bffb89c9c84360e31cc80a51740b",
+      "violations": {}
+    },
+    "shared-conversationcard--resolved/default": {
+      "image": "bd06dd984f053fcf349fb48047f7dc542065c75a7069b5ee4e9054a1740e6c81",
+      "violations": {}
+    },
+    "shared-conversationcard--sent-by-email/default": {
+      "image": "1516b73b5a3cbb5f6b2be3236628323d656a3ecbd3bea8a24b2880b6e54240be",
+      "violations": {}
+    },
+    "shared-conversationcard--with-picture/default": {
+      "image": "271e9dc827d1843b5144898113a5728de45d617b584a85858617544126377435",
+      "violations": {}
+    },
+    "shared-conversationcard--with-something-new/default": {
+      "image": "295d7beda8a3d5709d0f1eb488ca1dee52fdb02157d63ea5df1ff98d3e482dab",
+      "violations": {}
+    },
+    "shared-emojipicker--all/default": {
+      "image": "bea78ff7e475e9d1f80fc758fb425eea2c95bdd914f2928880ec65a6b14fb917",
+      "violations": {}
+    },
+    "shared-emojipicker--already-chosen/default": {
+      "image": "174ca1283e0aac69f70f24a5edf001fe92ad62ea8387234c429098c51e23c5b3",
+      "violations": {}
+    },
+    "shared-emojipicker--found/default": {
+      "image": "2b6f608d6eaa1a88791327331e4749dc5c2ae8953a390d8f8bef38d663c7ca9d",
+      "violations": {}
+    },
+    "shared-emojipicker--nothing-found/default": {
+      "image": "674ddc9b5bdcf12f60a5ef591e8422f72ccdb85efb65b143aa04a9ee4d8c2f9f",
+      "violations": {}
+    },
+    "shared-emojipicker--often-used/default": {
+      "image": "a36f44404041a56b52a2f2ea84fdeb308ed1dcdd190f912d3ec002d4f8b78d61",
+      "violations": {}
+    },
+    "shared-groupavatar--group/default": {
+      "image": "00dc4ee00e0d367c5c0894e4ae22e29b22f42b8a45e2b22ae1710864e52bdd9f",
       "violations": {}
     },
     "shared-issuecard--contrast/default": {
@@ -531,6 +847,98 @@
       "image": "a3b6f398b4127bfc1e08e3a2f68683e4f00dbcb5351b417f412970b5fb36b32b",
       "violations": {}
     },
+    "shared-loaderror--page/default": {
+      "image": "b04fc0baee555ee7a7d7911632f4358e1f828d55987f863c80e9f389490ceb56",
+      "violations": {}
+    },
+    "shared-loaderror--part-of-a-page/default": {
+      "image": "7ccda23485f0bfc22094d5df640df0312dc29e663d17b2115b1b604c553035f7",
+      "violations": {}
+    },
+    "shared-loaderror--retrying/default": {
+      "image": "fafc2ca37d50dd9df10b137c804f53e38aef48071c8ff20312e7d59fbff37107",
+      "violations": {}
+    },
+    "shared-loaderror--with-a-reason/default": {
+      "image": "a59c78eb74294dd8444b0e3cc607945ee0ed9104f11526ff337e34ef06dcd8ee",
+      "violations": {}
+    },
+    "shared-markedavatar--approved/default": {
+      "image": "4f98058f8bafaee63f667c8343f5cb3364bbd1e1582a00867411a9ec72620c1c",
+      "violations": {}
+    },
+    "shared-markedavatar--blocking/default": {
+      "image": "c817e1cf0cf68adf02929ca9f4b78073f7c80d314888fba6e87bd63c55b8a29a",
+      "violations": {}
+    },
+    "shared-markedavatar--large-answer/default": {
+      "image": "7d2cff8c63a0fc413fa6f0e0986c2b8a4656793df2430d1365f7c20fbc7c9df2",
+      "violations": {}
+    },
+    "shared-markedavatar--mention/default": {
+      "image": "af68ac6ebf7adf233027a50e906fe165c3492d1038780a13412be84f2671214a",
+      "violations": {}
+    },
+    "shared-markedavatar--not-answered-yet/default": {
+      "image": "a4d8dd89c2155436bc1b7ce08d981847f3d575101b81fcaf58e378543f0c9032",
+      "violations": {}
+    },
+    "shared-markedavatar--plain/default": {
+      "image": "a3e459f54ab8c3a08982512ecafca715f357599543f54fed3dd43ed1454fbfd0",
+      "violations": {}
+    },
+    "shared-markedavatar--rejected/default": {
+      "image": "b8385b6204dd78528512945242eddac3f03e12485b268d92119fac685ad957ca",
+      "violations": {}
+    },
+    "shared-markedavatar--reply/default": {
+      "image": "a3366f446b59508f9b8d813c5efae44f5a2ebaccb293c5e6ea42fd5f79c1dd9b",
+      "violations": {}
+    },
+    "shared-markedavatar--resolved/default": {
+      "image": "d306a2a14d10062409cc04f2442adaede387c7be198601307e31339a777da708",
+      "violations": {}
+    },
+    "shared-markedavatar--review/default": {
+      "image": "6da922727a626b4ee59da6f19c48576648c63523bb49912d64bbc1cadd6b0a9b",
+      "violations": {}
+    },
+    "shared-mentiontext--inside-the-comment-box/default": {
+      "image": "04100013c59052d8f65ed8ff5d12d73dae540495d756873f14749e47b44e5500",
+      "violations": {}
+    },
+    "shared-mentiontext--person-card-loading/default": {
+      "image": "0f3b6c6c9d4bc3664c2703c917cf286f58bd5fc4d38779e9d95b3ea027830a1c",
+      "violations": {}
+    },
+    "shared-mentiontext--person-card-unavailable/default": {
+      "image": "297d115998175b094b1508904e73885781f330b8d85061ed3aa68855b969394d",
+      "violations": {}
+    },
+    "shared-mentiontext--person-card/default": {
+      "image": "76de3f802fcad3192c166fdeca412f4a6cba69df426b6f7423bd68df115448df",
+      "violations": {}
+    },
+    "shared-mentiontext--someone/default": {
+      "image": "f19b2069349c891540922b6a2a643d414d6be6b7840a6871451a8c26db804b6f",
+      "violations": {}
+    },
+    "shared-mentiontext--you/default": {
+      "image": "ba84a276559d9f995ed0c5d4630cf01ac948e871df56eff4e09d6d8ff55300ea",
+      "violations": {}
+    },
+    "shared-newconversation--about-a-part/default": {
+      "image": "53da26448abe1268e3f251b91ce718ced4446917db57d1d91eaeb71e2b8ef1c4",
+      "violations": {}
+    },
+    "shared-newconversation--about-a-spot/default": {
+      "image": "7bf94817c36f9972167d95ca5330cb1cf253525cb83df8854648fe13ae42a083",
+      "violations": {}
+    },
+    "shared-newconversation--about-an-area/default": {
+      "image": "4b58f0ff11336c6bb34dd19473a4d000c689eef0cc7dd988fea12803b98a1730",
+      "violations": {}
+    },
     "shared-picturelist--grouped/default": {
       "image": "335ad60e01971c7b9578af1d89d7d6dc97894542bee85ce129418a3a3ae77c46",
       "violations": {}
@@ -539,12 +947,116 @@
       "image": "78e62e6f2be76c339db97607bd12bbc47d16b420fdac66bedad26346cb97ee78",
       "violations": {}
     },
+    "shared-picturespread--one-picture/default": {
+      "image": "30a89dc2f1a1496928991d163b320597dc2d37af3962734a5972355557a6398e",
+      "violations": {}
+    },
+    "shared-picturespread--three-pictures/default": {
+      "image": "413af0bfcc99c248062c19cfcd8243cbf9bac064aecf0ed23b480d75e92b2360",
+      "violations": {}
+    },
+    "shared-pin--blocking/default": {
+      "image": "86cdc184e4c66c29251f905cc971f42abf673c6bfbf05053ff8f78576c558b88",
+      "violations": {}
+    },
+    "shared-pin--one-comment/default": {
+      "image": "5ddd94115aed909a3667506dc0c60058865bb69a140ce1575676c9cdd9b72c4f",
+      "violations": {}
+    },
+    "shared-pin--open/default": {
+      "image": "098a4188615c4ebc487e2ea15e769296482ed947023442aae104f7fbec89ab96",
+      "violations": {}
+    },
+    "shared-pin--part-missing/default": {
+      "image": "f9c19affe224b169fc3fb692fb80f034dd2ee2b1db78653065f38ae14794a72f",
+      "violations": {}
+    },
+    "shared-pin--resolved/default": {
+      "image": "fd943bd68fbfe6c2c390c6ed1ccb87e815a22ceace1615b964a536905b7805ab",
+      "violations": {}
+    },
+    "shared-pin--several/default": {
+      "image": "6e731cc2094da98ff9c1c37195d333a0320bec12581c95497f53bc6d953ca0fe",
+      "violations": {}
+    },
+    "shared-pin--turned/default": {
+      "image": "0eb794c9f564dd431019860fde493df9684a7279a89de9218307d1320985ce8c",
+      "violations": {}
+    },
+    "shared-pin--unread/default": {
+      "image": "c4de467858cfa85d95126f299f906217a104750d69c9aeccefe690788f6d5f59",
+      "violations": {}
+    },
+    "shared-pin--writing/default": {
+      "image": "124a19b28b193f0a80672b1fdffab82bf63c3ff8b81f31f5c63f3f927d3f245e",
+      "violations": {}
+    },
+    "shared-reactions--from-others/default": {
+      "image": "da04d2b059fa430934a87b6422835563efa817b88e8f3112ef3bea755f581c6b",
+      "violations": {}
+    },
+    "shared-reactions--many-kinds/default": {
+      "image": "a4d930c41cd969b19d409ba5f388905dd39f9b4977d3ba1208dbfdc5b5dad3e1",
+      "violations": {}
+    },
+    "shared-reactions--with-yours/default": {
+      "image": "0d41f5e0abe452b8aaff9ced98de290844e0603b9921d97930ef244df1d5ddf2",
+      "violations": {}
+    },
+    "shared-reviewers--adding/default": {
+      "image": "7764b1d1bec9014de8ee80364cd3e59653f6d68bcc95fdd6e86bbb5f6b6ee2f4",
+      "violations": {}
+    },
+    "shared-reviewers--answers/default": {
+      "image": "b9770816b47dbf26210173a7136d9c9c41a5941733e5f0aa0068b78860e53f73",
+      "violations": {}
+    },
+    "shared-reviewers--changing-one/default": {
+      "image": "2124ed91ac15ba6ca5c333e2c54859b564d964c53521e8bffe466e8c3a904c8d",
+      "violations": {}
+    },
+    "shared-reviewers--everyone/default": {
+      "image": "ff8216f30d020336527ed864b73546a227c1fa286047ed1d521835d383ea368c",
+      "violations": {}
+    },
+    "shared-reviewers--looking-for-people/default": {
+      "image": "44da110bf133c98888f89e54232e9697e5f971780fe777c522030a7da528124a",
+      "violations": {}
+    },
+    "shared-reviewers--many-people/default": {
+      "image": "2a88ebdb2aa949823a53bb7d35764918540eb39dff2b1f30d63398f524d94759",
+      "violations": {}
+    },
+    "shared-reviewers--no-answers-yet/default": {
+      "image": "d102b6016ee774874e9570b2cce6863a193152a552fd39dff71fa28eb01c07ae",
+      "violations": {}
+    },
+    "shared-reviewers--nobody-yet/default": {
+      "image": "8c096bdeea4f08eef52ae761bd38c8a38982a14513c1e59bdc360a9103f8c09b",
+      "violations": {}
+    },
+    "shared-reviewers--not-added/default": {
+      "image": "432f9a00f2b3e3d262025e277cd07d6140375ce144ed8bef760c7a2b6d540627",
+      "violations": {}
+    },
+    "shared-reviewers--open/default": {
+      "image": "01edd43e828adcafbde262accd439fe4147f969d4e36b7db98064282bce5482b",
+      "violations": {}
+    },
+    "shared-reviewers--people-unavailable/default": {
+      "image": "a67abb1ecaafd8595523981fc7398ca13b4da4635d046e7ad7a3680a3bfcf321",
+      "violations": {}
+    },
     "shared-stage--approved-picture-missing/default": {
       "image": "1badb14604f7b9c4969eaaa5461fbb514e7c13d8f179527b03358861e641ce55",
       "violations": {}
     },
     "shared-stage--blink/default": {
       "image": "a78338ecbf7d1ece24a662f8af0cdaca675d21495687724c5108fe394eb7230d",
+      "violations": {}
+    },
+    "shared-stage--comments/default": {
+      "image": "378cab81ba80d0fbe2094d83fd650a470efcaac968e341781c62d0baa08d659d",
       "violations": {}
     },
     "shared-stage--difference/default": {
@@ -557,6 +1069,10 @@
     },
     "shared-stage--magnifying/default": {
       "image": "11c84b9afc533892e68a0513ea761712d6b4721f252c943804897b4ca67bd2a2",
+      "violations": {}
+    },
+    "shared-stage--moving-a-comment/default": {
+      "image": "b7f0442f351c6c704592d84b755097eea0c7de3e07a62884fd3dce7ab448aa92",
       "violations": {}
     },
     "shared-stage--no-picture/default": {
@@ -575,6 +1091,10 @@
       "image": "d801dbfa66b4665eb833fa7f6aee9cfd344fade9b09da4e860d9cde3b5d49ad3",
       "violations": {}
     },
+    "shared-stage--pointing-at-a-part/default": {
+      "image": "6ee0e376424ef89c5a27404a0d715f8a5d12f93bf2b312b2b920dec3dd38cf85",
+      "violations": {}
+    },
     "shared-stage--side-by-side/default": {
       "image": "04ad59ae108b0edeebea3d0267102fb8786341291a4db522bc8a876d415c0f92",
       "violations": {}
@@ -585,10 +1105,6 @@
     },
     "shared-stage--wide-picture/default": {
       "image": "1344d7d4d9a925d36c507eb3416488b27652f0e2dfd2b37174aeccef81ccc105",
-      "violations": {}
-    },
-    "shared-stage--writing-comment/default": {
-      "image": "179682c8b8cadf311851caf27027225160973e86fbdf302aba80149e973df134",
       "violations": {}
     },
     "team-invitedialog--no-address/default": {

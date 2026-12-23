@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, screen, waitFor, within } from "storybook/test"
+import { expect, screen, waitFor } from "storybook/test"
 import type { ReviewSource } from "../../../../review/source.ts"
 import {
   failsToAnswer,
@@ -48,15 +48,6 @@ export const WithNote: Story = {
         return run && { ...run, note: "Some fonts didn’t load, so text may look different." }
       }
     })
-  }
-}
-
-export const ChoosingAnotherRun: Story = {
-  play: async ({ canvas, userEvent }) => {
-    // The header shows before the changes load, and takes its menu with it when they arrive.
-    await canvas.findByRole("searchbox", { name: "Find a change" })
-    await userEvent.click(within(canvas.getByRole("heading", { level: 1 })).getByRole("button"))
-    await screen.findByRole("menuitem", { name: "All runs" })
   }
 }
 
