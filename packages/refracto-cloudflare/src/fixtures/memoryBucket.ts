@@ -1,0 +1,41 @@
+import type { R2Bucket } from "../r2Binding.ts"
+
+const MOST_LISTED = 2
+
+/** Stands in for a bucket that is connected to a Worker. It lists two objects at a time. */
+export function memoryBucket(): R2Bucket {
+  const objects = new Map<string, { etag: string; value: Uint8Array }>()
+  let saves = 0
+
+  return {
+    head: async (key) => objects.get(key) ?? null,
+    async get(key, { range } = {}) {
+      const stored = objects.get(key)
+
+      return stored
+        ? { etag: stored.etag, arrayBuffer: async () => new Uint8Array(stored.value.slice(0, range?.length)).buffer }
+        : null
+    },
+    async put(key, value, { onlyIf }) {
+      if (onlyIf && objects.get(key)?.etag !== onlyIf.etagMatches) {
+        return null
+      }
+
+      saves += 1
+      const saved = { etag: String(saves), value }
+      objects.set(key, saved)
+
+      return saved
+    },
+    async list({ prefix, limit, cursor = "" }) {
+      const matching = [...objects.keys()].filter((key) => key.startsWith(prefix) && key > cursor).toSorted()
+      const keys = matching.slice(0, Math.min(limit, MOST_LISTED))
+
+      return {
+        objects: keys.map((key) => ({ key, etag: objects.get(key)!.etag })),
+        truncated: keys.length < matching.length,
+        cursor: keys.at(-1)
+      }
+    }
+  }
+}
