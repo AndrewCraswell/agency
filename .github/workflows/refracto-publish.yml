@@ -38,9 +38,9 @@ jobs:
       - uses: betterapps-hq/pipelines/github/actions/setup@main
         with:
           install: "false"
-      - uses: ./.github/actions/refracto-setup
-        with:
-          folder: packages/refracto-cloudflare
+      - run:
+          pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." --filter
+          "@repo/refracto-cloudflare..."
       # There are none when the change didn't touch the review app.
       - uses: actions/download-artifact@v8
         with:
@@ -72,7 +72,7 @@ jobs:
         if: steps.run.outputs.run-id && env.IS_FORK == 'false'
         uses: actions/download-artifact@v8
         with:
-          name: storybook-packages-refracto
+          name: refracto-storybook-packages-refracto
           path: ${{ env.FOLDER }}/.refracto/storybook
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}

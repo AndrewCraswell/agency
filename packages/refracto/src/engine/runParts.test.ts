@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
-import { joinParts, takePart } from "./runParts.ts"
+import { divideRun, joinParts, takePart } from "./runParts.ts"
 
 const resultFor = (storyId: string) => createResult({ key: `${storyId}/default`, storyId })
 
 function createPart(index: number, count: number, changes: Partial<RunRecord> = {}, plannedKeys: string[] = []) {
   return { part: { index, count }, plannedKeys, run: { ...createRun([]), ...changes } }
 }
+
+it.each([
+  [0, 1],
+  [400, 1],
+  [401, 2],
+  [1200, 3],
+  [100_000, 16]
+])("divides %i captures between %i machines", (captures, machines) => {
+  const parts = divideRun(captures)
+
+  expect(parts.map(({ index }) => index)).toEqual(Array.from({ length: machines }, (_value, position) => position + 1))
+  expect(parts.every(({ count }) => count === machines)).toBe(true)
+})
 
 it("gives every item to exactly one part", () => {
   const parts = [1, 2, 3].map((index) => takePart(["a", "b", "c", "d"], { index, count: 3 }))

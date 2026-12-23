@@ -25,10 +25,16 @@ jobs:
       image: ${{ steps.image.outputs.name }}
     steps:
       # A push can hold any number of commits, so it needs the whole history.
-      - uses: betterapps-hq/pipelines/github/actions/setup@main
+      - uses: actions/checkout@v7
         with:
           fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
-          install: "false"
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # Only to ask which packages changed, so nothing gets installed.
+      - run: npm install --global "$(jq --raw-output .packageManager package.json)"
       # A package takes part when it, or a package it depends on, changed. Changes to the files below can affect all of
       # them.
       - name: Find the packages to review
@@ -40,32 +46,36 @@ jobs:
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           folders=$(git ls-files 'refracto.config.ts' '*/refracto.config.ts' | xargs --no-run-if-empty dirname)
-          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-container .github/workflows/refracto*.yml \
-            .github/actions/refracto-setup; then
+          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-container \
+            .github/workflows/refracto.yml .github/workflows/refracto-review.yml; then
             changed=$(pnpm --filter "...[$BASE]" list --depth -1 --json | jq --raw-output '.[].path')
           else
             changed=$(sed "s|^|$PWD/|" <<< "$folders")
           fi
           list=$(jq --compact-output --null-input --arg root "$PWD/" --arg folders "$folders" --arg changed "$changed" '
             ($changed | split("\n")) as $changed
-            | [$folders | split("\n")[] | select($root + . | IN($changed[])) | { folder: ., id: gsub("/"; "-") }]')
+            | [$folders | split("\n")[] | select($root + . | IN($changed[]))]')
           echo "list=$list" >> "$GITHUB_OUTPUT"
           echo "To review: $list"
 
-      # The image is built once and then stays in the cache until one of the files that it is made from changes.
-      - name: Name the image for screenshots
+      # Every machine downloads the image from the registry. While that doesn't have it, such as in a pull request that
+      # changes the image, it is built here once and stays in the cache.
+      - name: Look for the image in the registry
         id: image
         if: steps.packages.outputs.list != '[]'
-        run: echo "name=$(node packages/refracto-container/src/cli.ts name)" >> "$GITHUB_OUTPUT"
+        run: |
+          if ! node packages/refracto-container/src/cli.ts published; then
+            echo "name=$(node packages/refracto-container/src/cli.ts name)" >> "$GITHUB_OUTPUT"
+          fi
       - id: image-cache
-        if: steps.packages.outputs.list != '[]'
+        if: steps.image.outputs.name
         uses: actions/cache@v6
         with:
           path: capture-image.tar
           key: ${{ steps.image.outputs.name }}
           lookup-only: true
       - name: Build the image for screenshots
-        if: steps.packages.outputs.list != '[]' && steps.image-cache.outputs.cache-hit != 'true'
+        if: steps.image.outputs.name && steps.image-cache.outputs.cache-hit != 'true'
         env:
           IMAGE: ${{ steps.image.outputs.name }}
         run: |
@@ -73,18 +83,22 @@ jobs:
           docker save --output capture-image.tar "$IMAGE"
 
   review:
-    name: ${{ matrix.package.folder }}
+    name: ${{ matrix.folder }}
     needs: prepare
     if: needs.prepare.outputs.packages != '[]'
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.prepare.outputs.packages) }}
+        folder: ${{ fromJSON(needs.prepare.outputs.packages) }}
     uses: ./.github/workflows/refracto-review.yml
     with:
-      folder: ${{ matrix.package.folder }}
-      id: ${{ matrix.package.id }}
-      image: ${{ needs.prepare.outputs.image }}
+      folder: ${{ matrix.folder }}
+      image-cache: ${{ needs.prepare.outputs.image }}
+      # Refracto runs from its source here. It isn't a dependency of its own review app, so its commands need a link.
+      install: |
+        pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." --filter "./$FOLDER..."
+        ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
+        ln -sf ../../packages/refracto-container/src/cli.ts node_modules/.bin/refracto-container
 
   # Make this check required to block merges. It always runs, because GitHub counts a skipped check as passed.
   result:

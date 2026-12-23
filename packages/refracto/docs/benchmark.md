@@ -51,7 +51,7 @@ Every later run was compared with the images from the first one of its size.
 ## Run it again
 
 ```sh
-pnpm --filter @repo/refracto benchmark --workers 8,16,24 --cases off,fresh,reused --rounds 1
+pnpm --filter @better-apps/refracto benchmark --workers 8,16,24 --cases off,fresh,reused --rounds 1
 ```
 
 The first run generates and builds the stories in `benchmark/.generated/`, which git ignores. Close other programs first, and

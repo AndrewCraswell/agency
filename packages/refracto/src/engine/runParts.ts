@@ -7,6 +7,21 @@ export interface RunPart {
   count: number
 }
 
+/**
+ * What one machine captures before another one helps. A second machine has to start, install the project, and hand over
+ * its results, and then a third one joins them. That takes over a minute, and one machine captures several hundred
+ * stories in that time.
+ */
+const CAPTURES_PER_MACHINE = 400
+const MOST_MACHINES = 16
+
+/** Divides a run into the shares that are worth a machine of their own. There is always at least one. */
+export function divideRun(captures: number): RunPart[] {
+  const count = Math.min(Math.max(Math.ceil(captures / CAPTURES_PER_MACHINE), 1), MOST_MACHINES)
+
+  return Array.from({ length: count }, (_value, position) => ({ index: position + 1, count }))
+}
+
 /** Names a run after its start, so that names sort from the oldest to the newest. */
 export function createRunId(startedAt: Date): string {
   return startedAt.toISOString().replaceAll(/[:.]/g, "-")

@@ -4,7 +4,7 @@ The review app shows every screen of the design. Some of it has nothing behind i
 the app shows until then, and what to build.
 
 Nothing here is hidden or made up in the app. An action that isn't built says so in a message, and data that Refracto
-doesn't have is left out or shown as an empty state. The demo project (`pnpm --filter @repo/refracto dev`) has all of it
+doesn't have is left out or shown as an empty state. The demo project (`pnpm --filter @better-apps/refracto dev`) has all of it
 filled in, so each screen can be seen as designed.
 
 In the code, `src/review/notImplemented.ts` lists the actions. `src/review/local/createLocalSource.ts` calls

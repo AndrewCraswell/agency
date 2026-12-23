@@ -1,4 +1,4 @@
-import type { ObjectStore, ObjectVersion } from "@repo/refracto/contracts/objectStore"
+import type { ObjectStore, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 
 /** The most that R2 lists at once. */
 const PAGE_SIZE = 1000

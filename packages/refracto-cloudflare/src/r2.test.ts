@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
-import { testObjectStore } from "@repo/refracto/contract-tests/objectStoreContract"
+import { testObjectStore } from "@better-apps/refracto/contract-tests/objectStoreContract"
 import { expect, it, onTestFinished } from "vitest"
 import { r2 } from "./r2.ts"
 

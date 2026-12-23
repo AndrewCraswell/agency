@@ -13,7 +13,7 @@ This Turborepo includes the following packages and apps:
 - [legislation-ingestion](apps/legislation-ingestion/README.md): source acquisition, workers and indexing
 - [legislation-mcp](apps/legislation-mcp/README.md): standalone authenticated MCP-to-HTTP adapter
 - [@repo/legislation-core](packages/legislation-core/README.md): shared contracts, database schema and primitives
-- [@repo/refracto](packages/refracto/README.md): visual regression testing for Storybook
+- [@better-apps/refracto](packages/refracto/README.md): visual regression testing for Storybook
 - `scoring`: fencing scoring application and supporting tools
 - `@repo/oxlint-config`: shared [oxlint](https://oxc.rs) configuration
 - `@repo/storybook-config`: shared [Storybook](https://storybook.js.org) configuration

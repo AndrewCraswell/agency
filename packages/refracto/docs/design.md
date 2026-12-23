@@ -59,10 +59,10 @@ export default defineConfig({
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
-| `@repo/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@repo/refracto/contracts` and `adapters/` |
-| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@repo/refracto/contracts`, `adapters/`, and `review/` |
+| `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
+| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@better-apps/refracto/contracts`, `adapters/`, and `review/` |
 
-The first six are folders in `@repo/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
+The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
 dependency. Every package stays `private` until the public name is chosen.
 
@@ -470,7 +470,7 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 1. **Find what changed.** A package takes part when it has a `refracto.config.ts`, and it or something it depends on changed.
 2. **Build once.** One machine builds the Storybook and shares it with the others as an artifact.
 3. **Capture on many machines.** Each takes an equal share of the stories: one machine for each 100 stories, up to 16. They
-   all use the same image from `@repo/refracto-container`, which comes from the cache.
+   all use the same image from `@better-apps/refracto-container`, which comes from the cache.
 4. **Join the parts.** `refracto merge` checks that every planned story has exactly one result, because a story that nobody
    captured would otherwise pass. The check fails while something needs a review.
 5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull

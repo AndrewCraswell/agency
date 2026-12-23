@@ -21,15 +21,15 @@ It makes no difference which one each person has. The browser, the fonts, and th
 Any package in the repository can use it. Add two development dependencies to the package's `package.json`:
 
 ```json
-"@repo/refracto": "workspace:*",
-"@repo/refracto-container": "workspace:*"
+"@better-apps/refracto": "workspace:*",
+"@better-apps/refracto-container": "workspace:*"
 ```
 
 Then add a `refracto.config.ts` next to it:
 
 ```ts
-import { defineConfig } from "@repo/refracto"
-import { containerRunner } from "@repo/refracto-container"
+import { defineConfig } from "@better-apps/refracto"
+import { containerRunner } from "@better-apps/refracto-container"
 
 export default defineConfig({
   runner: containerRunner()

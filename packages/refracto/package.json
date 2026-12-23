@@ -1,10 +1,23 @@
 {
-  "name": "@repo/refracto",
+  "name": "@better-apps/refracto",
   "version": "0.0.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Visual regression testing for Storybook.",
+  "keywords": [
+    "storybook",
+    "visual-regression",
+    "visual-testing",
+    "screenshot",
+    "accessibility"
+  ],
+  "homepage": "https://github.com/AndrewCraswell/agency/tree/main/packages/refracto#readme",
+  "bugs": "https://github.com/AndrewCraswell/agency/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndrewCraswell/agency.git",
+    "directory": "packages/refracto"
+  },
   "bin": {
     "refracto": "./src/cli/main.ts"
   },
@@ -20,8 +33,7 @@
     "./review/*": "./src/review/*.ts"
   },
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "engines": {
     "node": ">=24.0.0"
@@ -91,6 +103,26 @@
     "zustand": "~5.1.0"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "bin": {
+      "refracto": "./dist/cli/main.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "./adapters/*": {
+        "types": "./dist/adapters/*.d.ts",
+        "default": "./dist/adapters/*.js"
+      },
+      "./adapters/files": null,
+      "./adapters/githubApi": null,
+      "./adapters/manifests": null,
+      "./contracts/*": {
+        "types": "./dist/contracts/*.d.ts",
+        "default": "./dist/contracts/*.js"
+      }
+    }
   }
 }

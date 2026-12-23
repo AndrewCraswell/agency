@@ -8,9 +8,9 @@ Cloudflare Workers. A team can then review a pull request in the browser, withou
 ## Keep images and runs in R2
 
 ```ts
-import { defineConfig } from "@repo/refracto"
-import { localFiles } from "@repo/refracto/adapters/localFiles"
-import { imagesIn, runsIn } from "@repo/refracto/adapters/objectStorage"
+import { defineConfig } from "@better-apps/refracto"
+import { localFiles } from "@better-apps/refracto/adapters/localFiles"
+import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { r2 } from "@repo/refracto-cloudflare/r2"
 
 const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })

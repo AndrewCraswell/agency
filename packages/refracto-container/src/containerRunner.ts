@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto"
 import { createServer } from "node:net"
 import { availableParallelism } from "node:os"
 import { setTimeout as wait } from "node:timers/promises"
-import { shareBrowsers } from "@repo/refracto/adapters/shareBrowsers"
-import type { CaptureRunner } from "@repo/refracto/contracts/captureRunner"
+import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
+import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
 import { chromium, type Browser } from "playwright"
-import { buildImage, captureImageName, hasImage } from "./captureImage.ts"
 import { checkDrawing } from "./checkDrawing.ts"
 import { findContainerTool, runTool } from "./containerTools.ts"
+import { prepareImage } from "./prepareImage.ts"
 
 const START_LIMIT_MS = 30_000
 const RETRY_AFTER_MS = 50
@@ -64,13 +64,7 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
 
 async function startContainer() {
   const tool = await findContainerTool()
-  const image = await captureImageName()
-
-  if (!(await hasImage(tool, image))) {
-    console.warn("Building the image for screenshots. This happens once, and takes about a minute.")
-    await buildImage(tool, image)
-  }
-
+  const image = await prepareImage(tool)
   const name = `refracto-${randomUUID()}`
   const secret = randomUUID()
   const port = await findFreePort()
@@ -120,7 +114,7 @@ async function connectWhenReady(connect: () => Promise<Browser>, readLog: () => 
 
       if (message.includes("Playwright version mismatch")) {
         throw new Error(
-          "This project's Playwright version doesn't match the one in the image for screenshots. Use the version of `playwright` that `@repo/refracto-container` depends on.",
+          "This project's Playwright version doesn't match the one in the image for screenshots. Use the version of `playwright` that `@better-apps/refracto-container` depends on.",
           { cause: error }
         )
       }
