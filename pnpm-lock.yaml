@@ -14,7 +14,6 @@ catalogs:
       version: 7.0.1-rc
 
 overrides:
-  ai@7.0.94: file:apps/legislation-web/vendor/ai-7.0.94.tgz
   react: 19.2.7
   react-dom: 19.2.7
 
@@ -35,7 +34,7 @@ importers:
         version: 4.1.10
       beachball:
         specifier: ^2.65.5
-        version: 2.65.5
+        version: 2.65.5(typescript@7.0.1-rc)
       knip:
         specifier: ^6.16.1
         version: 6.29.0
@@ -504,13 +503,13 @@ importers:
         version: 5.11.1(@opentelemetry/api@1.9.1)
       '@langfuse/vercel-ai-sdk':
         specifier: ^5.11.0
-        version: 5.11.0(@opentelemetry/api@1.9.1)(ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3))(zod@4.4.3)
+        version: 5.11.0(@opentelemetry/api@1.9.1)(ai@7.0.94(zod@4.4.3))(zod@4.4.3)
       '@mantine/hooks':
         specifier: 9.6.0
         version: 9.6.0(react@19.2.7)
       '@openrouter/ai-sdk-provider':
         specifier: 3.0.0
-        version: 3.0.0(ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3))(zod@4.4.3)
+        version: 3.0.0(ai@7.0.94(zod@4.4.3))(zod@4.4.3)
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
@@ -560,8 +559,8 @@ importers:
         specifier: ^1.21.2
         version: 1.21.2
       ai:
-        specifier: file:vendor/ai-7.0.94.tgz
-        version: file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3)
+        specifier: 7.0.94
+        version: 7.0.94(zod@4.4.3)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -3712,7 +3711,6 @@ packages:
 
   '@langfuse/vercel-ai-sdk@5.11.0':
     resolution: {integrity: sha512-Vst4patsD3tYSwh7ouk1MvLyRFux5Ub8VUuLlWEvEOXeTPXdW/tkoNK+yyPS1l8rUz9+kiMihyZkv1PVIp+yQQ==}
-    version: 5.11.0
     engines: {node: '>=22'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
@@ -4019,7 +4017,6 @@ packages:
 
   '@openrouter/ai-sdk-provider@3.0.0':
     resolution: {integrity: sha512-m9XTSWoODH2RM5OsZpaGiN7QRR8cdP5paBWq699Tu3JVmGPBKT8xF8XwV0ZBVVsjikD/JgWfak4VSsTR4wAVbg==}
-    version: 3.0.0
     engines: {node: '>=22'}
     peerDependencies:
       ai: ^7.0.0
@@ -7878,13 +7875,6 @@ packages:
 
   ai@7.0.94:
     resolution: {integrity: sha512-N70qu4y53SjhA+kHYQCGLNTXLsztV+Rh28l2JDuEzALY5EgNWloYvUDjssL2Pi1Ie2nILcgWShLRgTpU1HxGHg==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
-
-  ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz:
-    resolution: {integrity: sha512-y1yOW8sRliU9J/7Z0FZ/f/ZnHYVTzI3C88UvqioWdV078ulwsXsDdfTEjJWMI4cvgSu1OjoGy3Fn+EaqhI0nJQ==, tarball: file:apps/legislation-web/vendor/ai-7.0.94.tgz}
-    version: 7.0.94
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -13188,7 +13178,7 @@ snapshots:
     dependencies:
       '@ai-sdk/provider': 4.0.11
       '@opentelemetry/api': 1.9.1
-      ai: file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3)
+      ai: 7.0.94(zod@4.4.3)
     transitivePeerDependencies:
       - zod
 
@@ -13210,7 +13200,7 @@ snapshots:
       '@ai-sdk/mcp': 2.0.46(zod@4.4.3)
       '@ai-sdk/provider': 4.0.11
       '@ai-sdk/provider-utils': 5.0.37(zod@4.4.3)
-      ai: file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3)
+      ai: 7.0.94(zod@4.4.3)
       react: 19.2.7
       swr: 2.5.1(react@19.2.7)
       throttleit: 2.1.0
@@ -16321,12 +16311,12 @@ snapshots:
       '@langfuse/core': 5.11.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/api': 1.9.1
 
-  '@langfuse/vercel-ai-sdk@5.11.0(@opentelemetry/api@1.9.1)(ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3))(zod@4.4.3)':
+  '@langfuse/vercel-ai-sdk@5.11.0(@opentelemetry/api@1.9.1)(ai@7.0.94(zod@4.4.3))(zod@4.4.3)':
     dependencies:
       '@ai-sdk/otel': 1.0.94(zod@4.4.3)
       '@langfuse/core': 5.11.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/api': 1.9.1
-      ai: file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3)
+      ai: 7.0.94(zod@4.4.3)
     transitivePeerDependencies:
       - zod
 
@@ -16622,9 +16612,9 @@ snapshots:
 
   '@open-draft/until@2.1.0': {}
 
-  '@openrouter/ai-sdk-provider@3.0.0(ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3))(zod@4.4.3)':
+  '@openrouter/ai-sdk-provider@3.0.0(ai@7.0.94(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      ai: file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3)
+      ai: 7.0.94(zod@4.4.3)
       zod: 4.4.3
 
   '@opentelemetry/api-logs@0.218.0':
@@ -20598,14 +20588,6 @@ snapshots:
       '@ai-sdk/provider': 4.0.11
       '@ai-sdk/provider-utils': 5.0.37(zod@4.4.3)
       zod: 4.4.3
-    optional: true
-
-  ai@file:apps/legislation-web/vendor/ai-7.0.94.tgz(zod@4.4.3):
-    dependencies:
-      '@ai-sdk/gateway': 4.0.76(zod@4.4.3)
-      '@ai-sdk/provider': 4.0.11
-      '@ai-sdk/provider-utils': 5.0.37(zod@4.4.3)
-      zod: 4.4.3
 
   ajv-formats@2.1.1(ajv@8.20.0):
     optionalDependencies:
@@ -20755,7 +20737,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.1.2
 
-  beachball@2.65.5:
+  beachball@2.65.5(typescript@7.0.1-rc):
     dependencies:
       '@vercel/detect-agent': 1.2.3
       cosmiconfig: 9.0.2(typescript@7.0.1-rc)

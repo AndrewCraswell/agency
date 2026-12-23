@@ -5,7 +5,6 @@
     "dockerfilePath": "apps/legislation-mcp/Dockerfile",
     "watchPatterns": [
       "/apps/legislation-mcp/**",
-      "/apps/legislation-web/vendor/ai-7.0.94.tgz",
       "/packages/legislation-core/**",
       "/packages/oxlint-config/**",
       "/packages/typescript-config/**",

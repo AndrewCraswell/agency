@@ -33,11 +33,9 @@ Conventions for authoring React components in this monorepo. Hooks have their ow
 - **Routing is type-safe via [TanStack Router](https://tanstack.com/router)** — register the router type and prefer the
   router's `<Link>` (it validates `to` and preloads on intent).
 - **Forms use [React Hook Form](https://react-hook-form.com)** with Zod through `@hookform/resolvers/zod`.
-- **On Fluent surfaces, use `@1js/fluentui-rhf-inputs`** for controlled fields instead of repeating `Controller`,
-  `Field`, and event wiring.
 - **Use the selected UI system's feedback and dialog primitives.** On Fluent surfaces, use Toasts for transient action
-  feedback, reserve Message Bars for persistent inline status, and use `@1js/fluentui-modal-manager` for implicit or
-  awaitable modals rather than building ad hoc global state for them.
+  feedback, reserve Message Bars for persistent inline status, and use Fluent `Dialog` for modals rather than building
+  ad hoc global state for them.
 
 For component file layout (`{ComponentName}.tsx` / `.styles.ts` / `.utils.ts` / `.test.tsx` / `.stories.tsx`), see
 [conventions.md](conventions.md#files--component-layout).
