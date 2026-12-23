@@ -289,7 +289,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   }
 
   /**
-   * Jumps to the end of every animation that has one, and stops the others. What a component does afterward is then part of
+   * Jumps to the end of every animation that has one, and takes the others off. What a component does afterward is then part of
    * the picture. Timers stop too, or a message would close before its picture is taken.
    */
   function finishAnimations() {
@@ -301,7 +301,8 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
         if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
           animation.finish()
         } else {
-          animation.pause()
+          // Playwright would do this right before the screenshot. By then `drawStory` has already drawn everything again.
+          animation.cancel()
         }
       }
     }
