@@ -26,7 +26,7 @@ export interface LocalSourceOptions {
   configFile: string | null
   blobs: BlobStore
   records: RecordStore
-  /** How many of the newest runs to read. */
+  /** How many of the newest runs to list. An older one still opens from a link to it. */
   mostRuns?: number
   /** Reads what git has checked out now, because that can change while the app is open. */
   readCheckout: (run: RunRecord) => Promise<Checkout>
@@ -42,6 +42,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const findPicture = createPictureFinder(blobs)
   const loadRuns = () => records.listRuns(mostRuns)
+  /** The ID comes from a web address and can become part of a file path. */
+  const findRun = async (id: string) => (/^[\w-]+$/.test(id) ? records.loadRun(id) : null)
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
@@ -70,7 +72,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture)))
     },
     async loadRun(id) {
-      const run = (await loadRuns()).find((candidate) => candidate.id === id)
+      const run = await findRun(id)
 
       return run ? describeRun(run, me, findPicture) : null
     },
@@ -89,7 +91,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return /^[\da-f]{64}$/.test(id) ? readBlob(blobs, id) : null
     },
     async submitReview(runId, submission) {
-      const run = (await loadRuns()).find((candidate) => candidate.id === runId)
+      const run = await findRun(runId)
 
       if (!run) {
         throw new Error("This run isn’t on this computer any more.")
