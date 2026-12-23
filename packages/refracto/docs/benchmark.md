@@ -150,7 +150,7 @@ GitHub's free plan runs 20 jobs at once, for all repositories of an account toge
 |---|---|---|
 | The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
 | The review app's 152 stories in 56 runs on ten machines with five kinds of processors, while comparing the changes above | 8,512 | 8,512, and 18 of them needed a second try |
-| Its 281 stories in 39 runs, after it had grown, with 1, 2, and 4 containers on a machine | 10,959 | 10,954. Four of the others were two stories that open a menu in a panel that is still sliding in. The menu then stays 10 pixels too high. The fifth story's name wasn't recorded |
+| Its 281 stories in 39 runs, after it had grown, with 1, 2, and 4 containers on a machine | 10,959 | 10,954. At least four of the others were menus that opened too early and stayed 10 pixels too high (see [Remaining work](remaining-work.md)). The fifth story's name wasn't recorded |
 | Two stories that load large pictures, each time in a new page | 500 | 500 |
 | The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
 | The review app's stories in three runs on GitHub, each on other machines | 456 | 453, and 8 of them needed a second try. The other 3 showed a message that an earlier version of Refracto had closed too early |
