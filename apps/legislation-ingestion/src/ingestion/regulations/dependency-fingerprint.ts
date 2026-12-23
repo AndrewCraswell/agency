@@ -2,7 +2,7 @@ import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
-import { parseDocument } from "yaml"
+import { parseAllDocuments } from "yaml"
 import { z } from "zod"
 
 const dependencyMap = z.record(z.string(), z.string()).default({})
@@ -42,8 +42,10 @@ function sorted(value: unknown): unknown {
 
 /** Bind the scanner's complete dependency closure, without invalidation from unrelated workspace lock changes. */
 export function regulatoryDependencyFingerprint(lockText: string, importerId: string, roots: readonly string[]) {
-  const document = parseDocument(lockText)
-  invariant(document.errors.length === 0, "shape_dependency_lock_invalid")
+  // pnpm 12 records its own version in a document of its own, before the workspace's.
+  const documents = parseAllDocuments(lockText)
+  const document = documents.at(-1)
+  invariant(document && documents.every(({ errors }) => errors.length === 0), "shape_dependency_lock_invalid")
   const lock = lockSchema.parse(document.toJS())
   const importer = lock.importers[importerId]
   invariant(importer && roots.length > 0 && new Set(roots).size === roots.length, "shape_dependency_roots_invalid")
