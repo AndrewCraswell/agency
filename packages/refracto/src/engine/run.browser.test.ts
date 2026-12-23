@@ -204,7 +204,11 @@ describe("stories that fail", () => {
       content: null,
       isKnown: false
     })
-    expect(outcomeOf(run, "leaves/default")).toMatchObject({ status: "failed", reason: "browser" })
+    expect(outcomeOf(run, "leaves/default")).toMatchObject({
+      status: "failed",
+      reason: "browser",
+      message: "The story left or reloaded its page."
+    })
     expect(summarizeRun(run)).toMatchObject({ passed: false, new: 1, failed: 7 })
   })
 })

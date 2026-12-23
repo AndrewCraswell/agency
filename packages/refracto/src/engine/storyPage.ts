@@ -15,6 +15,9 @@ const NETWORK_LIMIT_MS = 3000
 /** How much longer than the story's own timeout to wait for the page to answer. */
 const RESPONSE_LIMIT_MS = 2000
 
+/** What Playwright says when a page goes elsewhere. The words depend on how far Refracto had got by then. */
+const LEFT_PAGE = /Execution context was destroyed|interrupted by another navigation/
+
 export type StoryCapture =
   | {
       status: "captured"
@@ -69,14 +72,31 @@ export async function openStoryPage(
     currentMode = mode
   }
 
+  /** Opens a story and waits for it to finish. */
+  async function openStory(url: string): Promise<Exclude<StoryReadiness, { status: "left" }>> {
+    try {
+      await page.goto(url, { waitUntil: "commit", timeout: timeoutMs })
+      const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
+
+      if (readiness.status !== "left") {
+        return readiness
+      }
+    } catch (error) {
+      if (!(error instanceof Error && LEFT_PAGE.test(error.message))) {
+        throw error
+      }
+    }
+
+    throw new Error("The story left or reloaded its page.")
+  }
+
   return {
     page,
     async capture(identity, mode) {
       await applyMode(mode)
       await clearStorage()
       requests.reset()
-      await page.goto(storyUrl(siteUrl, identity.storyId, mode), { waitUntil: "commit", timeout: timeoutMs })
-      const readiness = await withLimit(page.evaluate(waitForStory, timeoutMs), timeoutMs + RESPONSE_LIMIT_MS)
+      const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode))
 
       if (readiness.status === "failed") {
         return { ...readiness, ...(await takeLastLook(page)) }

@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { chromium } from "playwright"
+import { describe, expect, it, onTestFinished } from "vitest"
 import { createProject } from "../fixtures/fakeProject.ts"
+import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
 import { summarizeRun } from "./gate.ts"
+import { serveSite } from "./siteServer.ts"
+import { openStoryPage } from "./storyPage.ts"
 
 describe("repeatable pages", () => {
   /** Runs a check inside a story. The story fails, with the values, when they differ. */
@@ -78,4 +82,45 @@ it("remembers which other hosts didn't answer", async () => {
     externalHosts: ["localhost:9"],
     unreachableHosts: ["localhost:9"]
   })
+})
+
+it("says that a story left its page, even when it left before Refracto started to wait", async () => {
+  const site = await serveSite(
+    await createFakeStorybook({ leaves: `location.href = "about:blank"; await pause(60_000)` })
+  )
+  const browser = await chromium.launch()
+  onTestFinished(async () => {
+    await browser.close()
+    await site.close()
+  }, 60_000)
+  const { page, capture } = await openStoryPage({
+    browser,
+    siteUrl: site.url,
+    timeoutMs: 1500,
+    onExternalHost: () => undefined,
+    onUnreachableHost: () => undefined
+  })
+  const evaluate = page.evaluate.bind(page)
+  page.evaluate = async (...args: Parameters<typeof evaluate>) => {
+    await page.waitForURL("about:blank")
+
+    return evaluate(...args)
+  }
+
+  await expect(
+    capture(
+      {
+        storyId: "leaves",
+        title: "Fake",
+        name: "leaves",
+        mode: "default",
+        key: "leaves/default",
+        file: null,
+        hasTest: false
+      },
+      {
+        viewport: { width: 400, height: 300 }
+      }
+    )
+  ).rejects.toThrow("The story left or reloaded its page.")
 })

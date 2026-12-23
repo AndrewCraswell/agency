@@ -9,6 +9,8 @@ import type { Box, FailureReason, Violation, ViolationElement } from "../contrac
 export type StoryReadiness =
   | { status: "ready"; accessibility: { enabled: boolean; strict: boolean } }
   | { status: "failed"; reason: FailureReason; message: string }
+  /** The browser shows another page by now, so there is no story to wait for. */
+  | { status: "left" }
 
 export interface PageFingerprint {
   hash: string
@@ -52,7 +54,7 @@ declare global {
         }
       }
     | undefined
-  var __REFRACTO__: { finished: Promise<StoryFailure | null> } | undefined
+  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string } | undefined
   var axe: {
     configure(spec: Spec): void
     reset(): void
@@ -96,7 +98,7 @@ export function preparePage(startTime: number) {
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
-  globalThis.__REFRACTO__ = { finished }
+  globalThis.__REFRACTO__ = { finished, url: location.href }
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
@@ -141,7 +143,14 @@ export function preparePage(startTime: number) {
 }
 
 /** Waits for the play function to finish, then for fonts and images. */
-export async function waitForStory(timeoutMs: number): Promise<StoryReadiness> {
+export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs: number }): Promise<StoryReadiness> {
+  const refracto = globalThis.__REFRACTO__
+
+  // The address that the page was opened with, because a story may change its own with `history.pushState`.
+  if (refracto?.url !== url) {
+    return { status: "left" }
+  }
+
   const timedOut = new Promise<StoryFailure>((resolve) =>
     setTimeout(
       () =>
@@ -176,7 +185,7 @@ export async function waitForStory(timeoutMs: number): Promise<StoryReadiness> {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   }
 
-  const failure = await Promise.race([globalThis.__REFRACTO__?.finished ?? timedOut, timedOut])
+  const failure = await Promise.race([refracto.finished, timedOut])
 
   if (failure) {
     return failure
