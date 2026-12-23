@@ -156,30 +156,27 @@ function namePreloads(text: string): string | null {
   }
 
   const table = PRELOAD_TABLE.exec(text)
+  const names = table && readNames(table[1]!)
 
-  if (!table) {
+  if (!table || !names) {
     return null
   }
 
-  const names = readNames(table[1]!)
-  const named = text.replace(table[0], "").replaceAll(PRELOAD_LIST, (_whole, numbers: string) =>
-    JSON.stringify(
-      numbers
-        .split(",")
-        .filter(Boolean)
-        .map((number) => names[Number(number)])
-    )
-  )
+  // A list with an unknown number stays as it is, so that it counts as unreadable below.
+  const named = text.replace(table[0], "").replaceAll(PRELOAD_LIST, (whole, list: string) => {
+    const numbers = list.split(",").filter(Boolean).map(Number)
+
+    return numbers.every((number) => number in names) ? JSON.stringify(numbers.map((number) => names[number])) : whole
+  })
 
   return named.includes("__vite__mapDeps") ? null : named
 }
 
-function readNames(json: string): string[] {
+function readNames(json: string): string[] | null {
   try {
-    return z.array(z.string()).parse(JSON.parse(json))
+    return z.array(z.string()).safeParse(JSON.parse(json)).data ?? null
   } catch {
-    // The numbers then stay in the text, which makes the whole build unreadable.
-    return []
+    return null
   }
 }
 

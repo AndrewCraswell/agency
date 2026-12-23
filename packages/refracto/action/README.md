@@ -58,7 +58,9 @@ jobs:
     uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
 ```
 
-The runs on `main` keep the approved pictures, so that pull requests can show them next to the new ones.
+The runs on `main` capture every story and keep the results. A pull request then captures only the stories that load
+something different, and can show the approved pictures next to the new ones. When Refracto can't be sure what a change
+affects, it captures every story and says why.
 
 To block merges, make `refracto / Result` a required check. When one machine did everything and nothing needs a review,
 GitHub shows it as skipped, which counts as passed.

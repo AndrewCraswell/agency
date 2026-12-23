@@ -144,11 +144,37 @@ In this repository, `.github/workflows/refracto.yml` calls the same workflow for
 `refracto.config.ts` when it, or something it depends on, changes. Run it on `main` once after you add a package, so
 that later pull requests can show the approved pictures next to the new ones.
 
+A pull request captures only [the stories that can have changed](#capture-only-what-can-have-changed).
+
 To split a run yourself, give each machine a part with `refracto run --build-dir <folder> --part 1/4`. Then copy every
 machine's `.refracto/parts` folder to one place and run `refracto merge` there. It has the same exit codes.
 
 To review pull requests in the browser, host the review app with
 [`@repo/refracto-cloudflare`](../refracto-cloudflare/README.md).
+
+## Capture only what can have changed
+
+`refracto run --only-changed` compares the finished Storybook with the one from the last run that captured everything.
+It captures the stories that load something different now, and takes over the results of the others. The check on GitHub
+does this in pull requests, with the results of the main branch.
+
+A story is left out only when all of this is true:
+
+- Every file that it loads has the same content as before.
+- The picture from that earlier run is the approved one.
+- It didn't fail, wasn't unstable, and loaded nothing from another website.
+
+Refracto captures every story when it can't be sure, and says why. This happens after a change to something that every
+story loads, to a file from Storybook's `staticDirs` that a story used, to the browser or the container's image, or to
+Refracto itself. A changed lockfile alone isn't a reason, because an updated package shows in the files of the stories
+that use it.
+
+The terminal, the reports, and the review app say which results come from the earlier run. They count as unchanged, and
+never as removed. The earlier results are in `.refracto/cache/captures.json`, which every full run replaces. Delete the
+file to start over.
+
+To split such a run, pass `--only-changed` to `refracto parts` and to each `refracto run --part`. Every machine needs
+the same `captures.json`.
 
 ## Configure it
 

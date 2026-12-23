@@ -77,6 +77,7 @@ interface StorybookBuilder {
   name: string
   builderPackages: readonly string[] // checked against the builder recorded in the finished build
   build(request: { projectDir: string; outputDir: string; run: RunBinary }): Promise<void>
+  fingerprintStories?(buildDir: string): Promise<StoryFingerprints | null> // null means capture everything
 }
 
 /** Turns "run this project binary" into the right command. */
@@ -214,8 +215,7 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 
 | Later adapter or feature | Strain | Expected answer |
 |---|---|---|
-| Affected stories, for any builder | Needs the module graph. Vite's stats file lists each module and what imports it; webpack's and Rspack's formats are unchecked | Add an optional `readModuleGraph` to the builder. No graph means capture everything |
-| Yarn, npm, Bun, Deno | None for running commands. Affected stories also needs lockfile differences | Add an optional method |
+| Yarn, npm, Bun, Deno | None for running commands | |
 | Firefox and WebKit | The launch flags are Chromium-only | Keep one rendering profile per browser, inside the engine |
 | Azure Blob, S3, MinIO | None known. Each one is another `ObjectStore` | |
 | Deleting old images | A blob store can't list or delete | Add optional methods |
@@ -508,7 +508,10 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
 - **One machine does everything for up to 400 pictures.** Starting others takes up to 47 seconds, however many there are. So
   a larger run gets a machine for every 150 pictures, up to 16. `refracto parts` decides this.
 - **Nothing is stored outside of the CI service.** Its cache keeps the installed packages, the approved pictures, and the
-  accessibility results. The main branch never starts from the last two, so nothing outdated stays in them.
+  main branch's results. The main branch never starts from the last two, so nothing outdated stays in them.
+- **A pull request captures only [what can have changed](#capturing-only-what-can-have-changed).** Only the main branch saves
+  its results, so a pull request can't change what another one compares with. When several machines share a run, they all
+  restore the results that the first one found. Otherwise they could divide different stories.
 
 ### Capturing on cloud servers later
 
@@ -582,11 +585,52 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Reports | JSON, JUnit | | SARIF |
 | Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |
 | Checks | Screenshots, play-function failures, accessibility with axe-core | | |
-| Story selection | Every story | | Only affected stories |
+| Story selection | Every story | Only those that can have changed, with Vite | The same with webpack and Rsbuild |
 | Scale-out | One machine, many workers | Many machines sharing one build | |
 
 Cloudflare comes first, and Azure next. The tests use small stand-ins for R2, GitHub, and the sign-in. Those don't prove speed,
 or that the real services answer the same way.
+
+## Capturing only what can have changed
+
+Most changes affect few stories, and capturing takes most of a run's time. But a story that is left out by mistake hides a
+change, and nobody would notice. So Refracto compares what a story loads, and doesn't predict what a change affects.
+
+**What it compares.** The finished Storybook, and not the source. A story is left out when every file that it loads is the
+same as in an earlier build. An updated package, a changed compiler setting, or an edit to the Storybook's configuration all
+show in the finished files, so none of them needs a rule of its own. Following imports from the changed source files, which
+other tools do, misses those, or captures everything after each change to the lockfile.
+
+**How it reads a Vite build.** Vite puts a hash of the content in each file's name, and other files refer to that name. So
+an edit to one story changes the name of its file, then the content of the file that lists all stories, then that one's
+name, and so on. Comparing files directly would find a change in all of them. `fingerprintViteBuild` does this instead:
+
+1. It finds the one file with the list of story files, and takes each story's line out of it.
+2. It follows every file name that a text contains, starting from the page and from each story's line. That includes names
+   that a file would only load later.
+3. It replaces each name by a mark, and hashes the contents together with the way the files refer to each other.
+
+A file that no name leads to counts for every story. When the build doesn't look as expected, for example after an update of
+Vite, there is no fingerprint, and every story is captured. The builder has the method, so another one can be added.
+
+**What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
+a capture turns out:
+
+| What changed | What happens |
+|---|---|
+| The code or settings of Refracto, axe-core, or Playwright | Every story is captured |
+| The browser, the test page, the container's image, or for local browsers the system's version | Every story is captured |
+| A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
+| The mode's viewport, color scheme, or globals | The stories in that mode are captured |
+| The approved picture isn't the one from the full run | That story is captured |
+| The story is new, failed, was unstable, or loaded something from another website | It is captured each time |
+
+**What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
+unchanged, and its violations are compared with the ones that are accepted now. A run that left stories out never replaces
+`captures.json`, so mistakes can't add up: each comparison goes back to real captures.
+
+The [benchmark](benchmark.md#capturing-only-what-can-have-changed) shows how many stories this leaves out for real pull
+requests, and compares each one with a full capture.
 
 ## Accessibility checks
 

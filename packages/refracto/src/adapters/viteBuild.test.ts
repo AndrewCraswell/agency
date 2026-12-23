@@ -115,6 +115,14 @@ it.each<[string, () => Promise<string>]>([
     async () => editFiles(await createFakeViteStorybook(stories), /iframe-/, (script) => `${script};${script}`)
   ],
   [
+    "a list of early files that isn't JSON",
+    async () => editFiles(await createFakeViteStorybook(stories), /iframe-/, (script) => script.replace('["./', "['./"))
+  ],
+  [
+    "an early file that isn't in the list",
+    async () => editFiles(await createFakeViteStorybook(stories), /iframe-/, (script) => script.replace("([1,", "([9,"))
+  ],
+  [
     "another way to load files early",
     async () => editFiles(await createFakeViteStorybook(stories), /iframe-/, (script) => script.replace("m.f||", ""))
   ]
