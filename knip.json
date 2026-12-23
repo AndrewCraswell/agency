@@ -54,13 +54,26 @@
       "ignoreDependencies": ["@repo/oxlint-config"]
     },
     "packages/refracto": {
-      "entry": ["src/engine/comparisonThread.ts!", "src/web/**/*.stories.tsx", ".storybook/{main,preview}.ts{,x}"],
+      "entry": [
+        "refracto.config.ts",
+        "src/engine/comparisonThread.ts!",
+        "src/web/**/*.stories.tsx",
+        ".storybook/{main,preview}.ts{,x}"
+      ],
       "ignoreDependencies": [
         "@repo/oxlint-config",
         "@chromatic-com/storybook",
         "@storybook/addon-a11y",
         "@storybook/addon-vitest"
       ]
+    },
+    "packages/refracto-cloudflare": {
+      "entry": ["src/worker.ts!"],
+      "ignoreDependencies": ["@repo/oxlint-config"]
+    },
+    "packages/refracto-container": {
+      "entry": ["image/server.mjs!"],
+      "ignoreDependencies": ["@repo/oxlint-config"]
     },
     "apps/blog-writer": {
       "entry": [

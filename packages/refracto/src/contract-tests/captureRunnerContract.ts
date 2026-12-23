@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
+import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
 
 /** Checks the promises that every capture runner makes. This starts real browsers. */
 export function testCaptureRunner(name: string, runner: CaptureRunner): void {
   describe(`${name} as a capture runner`, () => {
     it("gives each worker a browser that can open pages, and closes them all", async () => {
-      const session = await runner.open({ browser: "chromium", launchArgs: [] })
+      const session = await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS })
       const browsers = await Promise.all([session.connect(), session.connect(), session.connect()])
       const titles = await Promise.all(
         browsers.map(async (browser, index) => {
@@ -23,7 +24,7 @@ export function testCaptureRunner(name: string, runner: CaptureRunner): void {
     })
 
     it("supplies a working browser after one crashes", async () => {
-      const session = await runner.open({ browser: "chromium", launchArgs: [] })
+      const session = await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS })
       const crashed = await session.connect()
       await crashed.close()
       const replacement = await session.connect()

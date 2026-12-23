@@ -15,6 +15,7 @@ import { createComparisonPool } from "./comparisonPool.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
+import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { serveSite } from "./siteServer.ts"
 import { findStoryBaseline } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
@@ -35,6 +36,8 @@ export interface RunOptions {
   modes: CaptureModes
   /** Uses the runner's own default when not set. */
   workers?: number
+  /** Captures only this share of the stories. The result isn't a whole run, so it isn't saved as one. */
+  part?: RunPart
   timeoutMs: number
   accessibility: boolean
   /** Where to keep accessibility results between runs, or null to check every story again. */
@@ -42,7 +45,8 @@ export interface RunOptions {
   runner: CaptureRunner
   blobs: BlobStore
   records: RecordStore
-  onStart?(plan: { total: number; workers: number }): void
+  /** `keys` names every capture of the whole run, even when this is one part of it. */
+  onStart?(plan: { total: number; workers: number; keys: readonly string[] }): void
   /** Receives each result as it finishes, before the run looks for stories that earlier runs found unstable. */
   onResult?(result: StoryResult): void
   /**
@@ -54,13 +58,15 @@ export interface RunOptions {
 
 /** Captures every story, compares it with its baseline, and saves the run. */
 export async function runStorybook(options: RunOptions): Promise<RunRecord> {
-  const { modes, records, runner } = options
+  const { modes, part, records, runner } = options
   const startedAt = new Date()
-  const plan = planCaptures(await readStories(options.buildDir), modes)
+  const wholePlan = planCaptures(await readStories(options.buildDir), modes)
 
-  if (plan.length === 0) {
+  if (wholePlan.length === 0) {
     throw new Error("This Storybook has no stories to capture.")
   }
+
+  const plan = part ? takePart(wholePlan, part) : wholePlan
 
   const axe = await loadAxe()
   const site = await serveSite(options.buildDir, { [AXE_PATH]: axe.source })
@@ -80,7 +86,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const unreachableHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
-    options.onStart?.({ total: plan.length, workers })
+    options.onStart?.({ total: plan.length, workers, keys: wholePlan.map(({ key }) => key) })
 
     const captured = await runQueue({
       // Workers change viewport less often when each mode's stories are next to each other.
@@ -110,9 +116,12 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const needsEarlierRuns = captured.some(({ outcome }) => isAgreedChange(outcome))
     const results = needsEarlierRuns ? markKnownUnstable(captured, await records.listRuns(EARLIER_RUNS)) : captured
 
+    // Every part knows the whole plan, so one of them can report these for all.
+    const removed = !part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : []
+
     const run: RunRecord = {
       formatVersion: 1,
-      id: startedAt.toISOString().replaceAll(/[:.]/g, "-"),
+      id: createRunId(startedAt),
       project,
       branch,
       commit,
@@ -125,11 +134,14 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       modes,
       externalHosts: [...externalHosts].toSorted(compareText),
       unreachableHosts: [...unreachableHosts].toSorted(compareText),
-      results: [...results, ...findRemovedStories(manifest, plan)].toSorted((a, b) => compareText(a.key, b.key)),
+      results: [...results, ...removed].toSorted((a, b) => compareText(a.key, b.key)),
       review: null
     }
 
-    await records.saveRun(run)
+    if (!part) {
+      await records.saveRun(run)
+    }
+
     await options.onFinish?.(run)
 
     return run

@@ -1,4 +1,4 @@
-import type { Change, Conversation } from "../../review/model.ts"
+import type { AccessibilityOverview, Change, Conversation } from "../../review/model.ts"
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
@@ -89,20 +89,43 @@ export const withKnownFailure: SourceChange = (demo) => ({
   }
 })
 
-/** Has checked the main branch in one week so far. */
-export const withOneWeek: SourceChange = (demo) => ({
-  async loadAccessibility() {
-    const overview = await demo.loadAccessibility()
-
-    return { ...overview, openByWeek: overview.openByWeek.slice(-1) }
-  }
-})
-
 /** Submits a review for every run that waits for one. */
 export const withNothingWaiting: SourceChange = (demo) => ({
   listRuns: async () =>
     (await demo.listRuns()).map((run) => (run.outcome === "review" ? { ...run, outcome: "approved" as const } : run))
 })
+
+/** Replaces one change in every run. */
+export function withChange(id: string, edit: (change: Change) => Partial<Change>): SourceChange {
+  return (demo) => ({
+    async loadRun(runId) {
+      const run = await demo.loadRun(runId)
+
+      return (
+        run && {
+          ...run,
+          changes: run.changes.map((change) => (change.id === id ? { ...change, ...edit(change) } : change))
+        }
+      )
+    }
+  })
+}
+
+/** Replaces part of what the accessibility page shows. */
+export function withAccessibility(
+  edit: (overview: AccessibilityOverview) => Partial<AccessibilityOverview>
+): SourceChange {
+  return (demo) => ({
+    async loadAccessibility() {
+      const overview = await demo.loadAccessibility()
+
+      return { ...overview, ...edit(overview) }
+    }
+  })
+}
+
+/** Has checked the main branch in one week so far. */
+export const withOneWeek = withAccessibility(({ openByWeek }) => ({ openByWeek: openByWeek.slice(-1) }))
 
 /** Changes one conversation of every run that has it. */
 export function withConversation(

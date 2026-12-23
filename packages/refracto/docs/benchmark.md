@@ -63,3 +63,45 @@ keep each run to about a minute by choosing fewer worker counts or rounds.
 | `--workers` | Worker counts, separated by commas |
 | `--rounds` | How many times to repeat each setting. Rounds take turns, so a busy moment doesn't affect only one setting |
 | `--stories` | 320 or fewer |
+
+## The pull request check
+
+Measured on December 23, 2026 on GitHub's standard machines, with the review app's own 152 stories. They are captured in the
+shared Linux image, by two machines with 2 workers each, and with accessibility checks on.
+
+**With nothing changed, the whole check took 5 minutes and 32 seconds.** These steps wait for each other:
+
+| Step | Time | Of that, the work itself |
+|---|---|---|
+| Find what changed, and get the image for screenshots from the cache | 24 s | 1 s. Building the image takes 40 s, but only after it changes |
+| Build the Storybook | 86 s | 19 s |
+| Capture half of the stories, on each of two machines at the same time | 97 and 106 s | 34 and 31 s. When every story was new, 72 s |
+| Join the parts and compare | 64 s | 1 s |
+
+The rest is starting machines, installing packages, and moving files. The image is 174 MB compressed, and Playwright's own image
+with the same browser is about 1 GB. Building it on the computer above took about two minutes.
+
+### The same pixels every time
+
+| What was repeated | Captures | Identical |
+|---|---|---|
+| The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
+| Two stories that load large pictures, each time in a new page | 500 | 500 |
+| The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
+| The review app's stories in three runs on GitHub, each on other machines | 456 | 453, and 8 of them needed a second try. The other 3 showed a message that an earlier version of Refracto had closed too early |
+
+Before Refracto waited for the browser to be idle, 18 to 25 of every 240 captures of those two stories missed a picture.
+
+### What a run costs
+
+GitHub's standard machines are free for public repositories. Cloudflare's prices are from December 2026.
+
+| Item | One run of the review app | Free each month | After that |
+|---|---|---|---|
+| Storage in R2 | 13 MB for the Storybook, 0.2 MB for the run, and about 80 KB for each changed picture | 10 GB, or about 750 runs kept | $0.015 for each GB, and $0.0185 from January 2027 |
+| Writes to R2 | About 440 | 1 million, or about 2,200 runs | $4.50 for each million, or $0.002 a run |
+| Reads from R2 | About 150 to save a run, and a few hundred to review it | 10 million | $0.36 for each million |
+| The dashboard's Worker | A request for each file | 100,000 requests a day | $5 a month. The free plan allows 10 ms of processor time for each request, which may be too little |
+
+Downloads from R2 are free, so looking at pictures costs only the reads. Storage is the only part that keeps growing, and
+almost all of it is old Storybooks.

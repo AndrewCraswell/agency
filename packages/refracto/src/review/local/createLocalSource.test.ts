@@ -100,6 +100,14 @@ describe("showing a saved run", () => {
     expect(run?.preview.map(({ id }) => id)).toEqual(["card--new", "icon--new", "dialog--open"])
   })
 
+  it("finds a run only by its ID, and never by a path to it", async () => {
+    const { source } = await openRun(createRun([createResult()]))
+
+    expect(await source.loadRun("run-1")).toMatchObject({ id: "run-1" })
+    expect(await source.loadRun("../runs/run-1")).toBeNull()
+    expect(await source.loadRun("run-2")).toBeNull()
+  })
+
   it("says that nothing changed when every story matches", async () => {
     const { source } = await openRun(createRun([createResult()]))
 

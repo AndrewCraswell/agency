@@ -1,4 +1,30 @@
-import type { RunRecord } from "./runRecord.ts"
+import type { Box, RunRecord } from "./runRecord.ts"
+
+/** What can need a review in a story, the most urgent first. */
+export type ReviewReason = "failed" | "changed" | "accessibility" | "new" | "removed"
+
+/** Hashes of the pictures that show best what to review. */
+export interface PicturesToReview {
+  /** The approved picture, when there is one to compare with. */
+  before: string | null
+  after: string
+  /** What to look at. */
+  areas: readonly Box[]
+}
+
+export interface StoryToReview {
+  storyId: string
+  title: string
+  name: string
+  /** The most urgent reason first. */
+  reasons: readonly ReviewReason[]
+  /** How much of the picture differs, from 0 to 1, in the mode where it changed the most. */
+  difference: number | null
+  /** Its captures didn't all look the same. */
+  unstable: boolean
+  /** From the mode where the story changed the most. */
+  pictures: PicturesToReview | null
+}
 
 /** The result of a run, ready to show. */
 export interface RunSummary {
@@ -16,6 +42,8 @@ export interface RunSummary {
   unstable: number
   /** Stories with new violations, and stories where the check failed or allows no violations. */
   accessibilityFailures: number
+  /** What keeps the run from passing, the most urgent story and the largest change first. */
+  toReview: readonly StoryToReview[]
 }
 
 /** Writes a finished run in some format. */

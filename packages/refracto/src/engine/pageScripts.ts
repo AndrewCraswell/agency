@@ -54,7 +54,7 @@ declare global {
         }
       }
     | undefined
-  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string } | undefined
+  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string; curtain: CSSStyleSheet } | undefined
   var axe: {
     configure(spec: Spec): void
     reset(): void
@@ -62,7 +62,10 @@ declare global {
   }
 }
 
-/** Runs before any of the page's own scripts. Makes time and randomness repeatable and listens for the story to finish. */
+/**
+ * Runs before any of the page's own scripts. Makes time and randomness repeatable, holds back the pictures, and listens
+ * for the story to finish.
+ */
 export function preparePage(startTime: number) {
   const isStory = window.top === window
 
@@ -81,11 +84,34 @@ export function preparePage(startTime: number) {
     get: (target, key) => (key === "now" ? now : Reflect.get(target, key))
   })
 
-  let seed = 1
-  Math.random = () => {
-    seed = (seed * 16_807) % 2_147_483_647
+  function createRandom() {
+    let seed = 1
 
-    return (seed - 1) / 2_147_483_646
+    return () => {
+      seed = (seed * 16_807) % 2_147_483_647
+
+      return (seed - 1) / 2_147_483_646
+    }
+  }
+
+  // Generated IDs mostly come from `crypto`. It has numbers of its own, so using it doesn't change what a story draws.
+  Math.random = createRandom()
+  const nextRandom = createRandom()
+
+  crypto.getRandomValues = (array) => {
+    if (array) {
+      const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
+      bytes.forEach((_byte, index) => (bytes[index] = nextRandom() * 256))
+    }
+
+    return array
+  }
+  crypto.randomUUID = () => {
+    const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("")
+
+    return `${digits.slice(0, 8)}-${digits.slice(8, 12)}-4${digits.slice(13, 16)}-a${digits.slice(17, 20)}-${digits.slice(20)}`
   }
 
   if (!isStory) {
@@ -97,8 +123,15 @@ export function preparePage(startTime: number) {
   const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
+  // When a page shows one picture at two sizes, Chromium shrinks the copy it already has instead of the original. The
+  // result then depends on which size it drew first. So no picture is drawn until `drawStory` lets it draw them all in
+  // the page's order. Play functions can't tell, because the image keeps its box and stays visible.
+  const curtain = new CSSStyleSheet()
+  curtain.replaceSync("img { object-position: -100000px 0 !important }")
+  document.adoptedStyleSheets.push(curtain)
+
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
-  globalThis.__REFRACTO__ = { finished, url: location.href }
+  globalThis.__REFRACTO__ = { finished, url: location.href, curtain }
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
@@ -142,7 +175,7 @@ export function preparePage(startTime: number) {
   })
 }
 
-/** Waits for the play function to finish, then for fonts and images. */
+/** Waits for the story to render and its play function to finish. */
 export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs: number }): Promise<StoryReadiness> {
   const refracto = globalThis.__REFRACTO__
 
@@ -163,6 +196,45 @@ export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs:
     )
   )
 
+  const failure = await Promise.race([refracto.finished, timedOut])
+
+  if (failure) {
+    return failure
+  }
+
+  const story = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story
+  const parameters = story?.parameters?.a11y
+  const isOff = parameters?.disable === true || parameters?.test === "off" || story?.storyGlobals?.a11y?.manual === true
+
+  return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" } }
+}
+
+/** When a page counts as still. */
+export interface Stillness {
+  /** How long it has to stay the same. */
+  quietMs: number
+  /**
+   * How often to look before giving up on a page that never stops changing, such as one with a clock. This counts looks
+   * instead of time, because a slow computer can need longer to load a page's pictures.
+   */
+  mostLooks: number
+}
+
+/**
+ * Waits until the page has stopped changing and loading files. A story can finish before its component has shown what it
+ * loaded, so its pictures may not even be on the page yet. Returns false if fonts or images are still loading after the
+ * timeout.
+ */
+export async function waitUntilStill(options: Stillness & { timeoutMs: number }): Promise<boolean> {
+  const { quietMs, mostLooks, timeoutMs } = options
+  const mostBusyMs = 1000
+  let changedAt = performance.now()
+  const noteChange = () => {
+    changedAt = performance.now()
+  }
+  const mutations = new MutationObserver(noteChange)
+  const files = new PerformanceObserver(noteChange)
+
   function findImages(root: Document | ShadowRoot): HTMLImageElement[] {
     const nested = [...root.querySelectorAll("*")].flatMap((element) =>
       element.shadowRoot ? findImages(element.shadowRoot) : []
@@ -176,53 +248,117 @@ export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs:
     await Promise.all(
       findImages(document).map((image) => {
         // A lazy image below the fold would otherwise start loading during the screenshot.
-        image.loading = "eager"
+        if (image.loading !== "eager") {
+          image.loading = "eager"
+        }
 
         // A broken image is part of how the story looks, so it doesn't fail the capture.
         return image.decode().catch(() => undefined)
       })
     )
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   }
 
-  const failure = await Promise.race([refracto.finished, timedOut])
+  /** Components also use animations as timers, for example for how long a message stays open. Those change nothing. */
+  function isTimer({ effect }: Animation): boolean {
+    const keyframes = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
+    const styles = keyframes.map(({ offset: _offset, computedOffset: _computed, easing: _easing, ...style }) =>
+      JSON.stringify(style)
+    )
 
-  if (failure) {
-    return failure
+    return new Set(styles).size === 1
   }
 
-  const assetFailure = await Promise.race([loadAssets().then(() => null), timedOut])
-
-  if (assetFailure) {
-    return { ...assetFailure, message: `The story's fonts or images didn't load within ${timeoutMs / 1000} seconds.` }
+  /**
+   * Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. Timers
+   * stop instead, or a message would close before its picture is taken.
+   */
+  function finishAnimations() {
+    for (const animation of document.getAnimations()) {
+      if (isTimer(animation)) {
+        // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
+        animation.playbackRate = 0
+      } else if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+        animation.finish()
+      }
+    }
   }
 
-  const story = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story
-  const parameters = story?.parameters?.a11y
-  const isOff = parameters?.disable === true || parameters?.test === "off" || story?.storyGlobals?.a11y?.manual === true
+  async function nextFrames() {
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }
 
-  return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" } }
+  /** A framework can spend a while on the next version of the page before any of it shows up. */
+  async function untilIdle() {
+    await new Promise((resolve) => requestIdleCallback(resolve, { timeout: mostBusyMs }))
+  }
+
+  async function settle() {
+    for (let look = 1; ; look += 1) {
+      finishAnimations()
+      await loadAssets()
+      await nextFrames()
+      await untilIdle()
+      const unchangedMs = performance.now() - changedAt
+
+      if (unchangedMs >= quietMs || look === mostLooks) {
+        return true
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, quietMs - unchangedMs))
+    }
+  }
+
+  mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
+  files.observe({ type: "resource" })
+
+  try {
+    return await Promise.race([
+      settle(),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs))
+    ])
+  } finally {
+    mutations.disconnect()
+    files.disconnect()
+  }
 }
 
-/** Waits until the page hasn't changed for a while. A list that opens after a short delay counts as a change. */
-export async function waitForQuiet(quietMs: number): Promise<void> {
-  await new Promise<void>((resolve) => {
-    const finish = () => {
-      mutations.disconnect()
-      sizes.disconnect()
-      resolve()
-    }
-    let timer = setTimeout(finish, quietMs)
-    const restart = () => {
-      clearTimeout(timer)
-      timer = setTimeout(finish, quietMs)
-    }
-    const mutations = new MutationObserver(restart)
-    mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
-    // An image or a font can change the layout without changing any element.
-    const sizes = new ResizeObserver(restart)
-    sizes.observe(document.documentElement)
+/**
+ * Draws the pictures that `preparePage` held back, and everything else again. What the browser drew while the page was
+ * changing can differ by one step of color in a few pixels, at the ends of lines and text. The style touches every element
+ * and changes nothing visible.
+ *
+ * Returns false if the story changed in the meantime. Its pictures are then hidden again, unless this is the last attempt.
+ */
+export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
+  const curtain = globalThis.__REFRACTO__?.curtain
+  const style = new CSSStyleSheet()
+  style.replaceSync("* { caret-color: transparent !important }")
+  let didChange = false
+  const observer = new MutationObserver(() => {
+    didChange = true
   })
+  observer.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
+
+  async function nextFrames() {
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }
+
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter((sheet) => sheet !== curtain), style]
+  await nextFrames()
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== style)
+  await nextFrames()
+  const hasChanged = didChange || observer.takeRecords().length > 0
+  observer.disconnect()
+
+  if (hasChanged && curtain && !isLastAttempt) {
+    document.adoptedStyleSheets.push(curtain)
+  }
+
+  return !hasChanged
 }
 
 /** Hashes everything on the page that axe reads, except the pixels. */

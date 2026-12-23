@@ -27,3 +27,10 @@ export const Shortcuts: Story = {
     await screen.findByRole("dialog")
   }
 }
+
+export const NothingFound: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByRole("combobox", { name: "Search" }), "navigation bar")
+    await screen.findByRole("option", { name: "Nothing matches" })
+  }
+}

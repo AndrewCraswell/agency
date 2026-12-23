@@ -17,6 +17,8 @@ import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
 
+type StoryFailure = Extract<StoryCapture, { status: "failed" }>
+
 export interface CaptureWorkerOptions extends HostWatcher {
   session: CaptureSession
   siteUrl: string
@@ -97,14 +99,22 @@ export async function startCaptureWorker(
     { baseline, previous, acceptedViolations, knownFailure }: StoryBaseline
   ): Promise<StoryOutcome> {
     const mode = modes[identity.mode]!
-    const first = await capture(identity, mode)
+    const isKnown = (failure: StoryFailure) => knownFailure !== null && isSameFailure(knownFailure, failure)
+    let first = await capture(identity, mode)
+    let unstable = false
+
+    // On a busy computer, a play function can give up too early. `capture` has already tried again if the browser failed.
+    if (first.status === "failed" && first.reason !== "browser" && !isKnown(first)) {
+      const second = await capture(identity, mode, { settle: true })
+
+      if (second.status === "captured") {
+        unstable = true
+        first = second
+      }
+    }
 
     if (first.status === "failed") {
-      return {
-        ...first,
-        image: first.image && (await writeBlob(blobs, first.image)),
-        isKnown: knownFailure !== null && isSameFailure(knownFailure, first)
-      }
+      return { ...first, image: first.image && (await writeBlob(blobs, first.image)), isKnown: isKnown(first) }
     }
 
     /** Describes a capture. Its story has to be open still, because axe reads the page. */
@@ -115,10 +125,9 @@ export async function startCaptureWorker(
       return { hash, image: taken.image, content: taken.content, accessibility }
     }
     let look = await examine(first)
-    let unstable = false
 
     // Once is enough for an approved image, even from another environment: it has already shown up twice.
-    if (look.hash !== (baseline?.image ?? previous?.image)) {
+    if (!unstable && look.hash !== (baseline?.image ?? previous?.image)) {
       const second = await capture(identity, mode, { settle: true })
 
       if (second.status === "failed") {

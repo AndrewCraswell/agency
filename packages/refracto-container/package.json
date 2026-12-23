@@ -1,0 +1,51 @@
+{
+  "name": "@repo/refracto-container",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Captures Refracto's screenshots in one pinned Linux image, so every computer draws the same pixels.",
+  "bin": {
+    "refracto-container": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/containerRunner.ts"
+  },
+  "files": [
+    "image",
+    "src"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build:image": "node src/cli.ts build",
+    "check:format": "oxfmt --check .",
+    "check:types": "tsc --noEmit",
+    "check:unused": "knip --directory ../.. --workspace packages/refracto-container",
+    "lint": "oxlint --max-warnings=0",
+    "test": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:coverage": "vitest run --project unit --coverage",
+    "verify": "run-s check:types lint check:format check:unused test"
+  },
+  "dependencies": {
+    "@repo/refracto": "workspace:*"
+  },
+  "peerDependencies": {
+    "playwright": "^1.62.0"
+  },
+  "devDependencies": {
+    "@repo/oxlint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "^4.1.10",
+    "oxlint": "^1.72.0",
+    "playwright": "^1.62.0",
+    "typescript": "catalog:",
+    "vitest": "^4.1.10"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

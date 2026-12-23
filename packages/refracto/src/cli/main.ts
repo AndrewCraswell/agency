@@ -2,7 +2,9 @@
 import { Command, CommanderError, InvalidArgumentError, Option } from "commander"
 import colors from "picocolors"
 import type { Decision } from "../contracts/runRecord.ts"
+import type { RunPart } from "../engine/runParts.ts"
 import { decide, type DecideFlags } from "./decide.ts"
+import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
 import { review } from "./review.ts"
 import { run, type RunFlags } from "./runCommand.ts"
@@ -22,8 +24,16 @@ program
   .option("--build-dir <folder>", "use a Storybook that is already built")
   .option("--workers <count>", "how many stories to capture at once", parseCount)
   .option("--no-accessibility", "skip accessibility checks")
+  .option("--part <index/count>", "capture only one share of the stories, such as 2/4", parsePart)
   .action(async (flags: RunFlags) => {
     process.exitCode = await run(flags)
+  })
+
+program
+  .command("merge")
+  .description("join the parts that several machines captured, and report the result as one run")
+  .action(async () => {
+    process.exitCode = await merge()
   })
 
 program
@@ -70,6 +80,16 @@ function addDecisionCommand(name: string, decision: Decision, description: strin
     .action(async (stories: string[], flags: DecideFlags) => {
       process.exitCode = await decide(decision, stories, flags)
     })
+}
+
+function parsePart(value: string): RunPart {
+  const [, index, count] = /^(\d+)\/(\d+)$/.exec(value)?.map(Number) ?? []
+
+  if (!index || !count || index > count) {
+    throw new InvalidArgumentError("Use the part's number and how many there are, such as 2/4.")
+  }
+
+  return { index, count }
 }
 
 function parseCount(value: string): number {

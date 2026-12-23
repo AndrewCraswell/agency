@@ -99,7 +99,7 @@ export const ReplyNotSent: Story = {
   parameters: { source: withNothingSaved },
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByRole("textbox", { name: "Reply" }), "Thanks, that helps")
-    await userEvent.click(canvas.getByRole("button", { name: "Send" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Send (Enter)" }))
     await canvas.findByText("Not sent. Your words are still here.")
   }
 }

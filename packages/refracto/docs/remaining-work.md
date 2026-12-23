@@ -11,16 +11,24 @@ In the code, `src/review/notImplemented.ts` lists the actions. `src/review/local
 `notImplemented()` for each one. To build a feature, replace that call, then remove its name from the list and from this
 page.
 
-## First: small differences that nobody made
+## The hosted dashboard and the pull request check
 
-Capturing the same build again should give the same pictures. With 108 stories of the review app, 1 story came back as
-changed in each of three runs, by 2 or 3 pixels out of about a million. In one run on a busy computer, 2 stories did, one
-of them by 285 pixels. In all of them, the difference was in thumbnails that the browser had made smaller.
+The code is there. These need someone's approval, an account, or another computer.
 
-| To build | Notes |
+| To do | Notes |
 |---|---|
-| Ignore changes smaller than a chosen share | The setting is designed and has no effect yet. The [design](design.md#repeatable-rendering) argues against a tolerance, and this finding is a reason to look at that choice again |
-| Find the cause in the capture | Look at how Chromium scales pictures before hiding the result |
+| Make "Refracto review" a required check | Until then, a failing check doesn't block a merge. This is a setting of the repository. Turn it on once the workflow is on the main branch, because a pull request without the check would wait forever |
+| Create the GitHub App and the key for R2 | The bucket and the Worker are there. The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test of the sign-in and of saving a run |
+| Find out why the run page draws differently in a quick capture | In about a third of the first captures, up to 5 pixels near the row of tabs are one step of color off. The second capture waits for the page to settle and always gives the same picture, so the check passes, but each of these stories takes twice as long |
+| Make the check faster | Capturing takes half a minute of the five and a half. Four jobs that wait for each other each spend about 45 seconds on installing |
+| Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
+| Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
+| Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
+| Let other repositories use the check | The workflow runs this repository's own code and setup. Others need Refracto on npm, the image in a registry, and the workflow in a small public repository that each release fills. It stays a reusable workflow, because a single action can't start several machines. Azure DevOps needs a pipeline template that does the same |
+| Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
+| Pause videos and go back to their start | A story with a playing video gives another picture each time |
+| Show several projects in one dashboard | One Worker shows one project |
+| Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Sign in, comments, and approvals
 
@@ -75,7 +83,7 @@ isn't available.
 | Progress while a run captures | A run appears once it has finished | Save progress as stories finish, and send it to the app |
 | Runs that couldn't finish, and their full log | They aren't listed. The terminal shows the error | Save the run with its error and log |
 | Pull request number and link | Left out | The GitHub Actions adapter |
-| Blocking a merge, and sending the review to the pull request | The exit code of `refracto run` is the only gate | A required check on GitHub first, then Azure DevOps |
+| Blocking a merge, and linking to the review from the pull request, on Azure DevOps | GitHub has a check and a comment. Elsewhere, the exit code of `refracto run` is the only gate | An adapter for Azure Pipelines |
 | Publishing the Storybook | The link opens a copy on this computer, and only for the last run that built one | The publisher in the [design](design.md#publishing-the-storybook) |
 | Hosted browsers and shared pictures | Everything is on one computer | The Playwright Workspaces and Cloudflare R2 adapters |
 

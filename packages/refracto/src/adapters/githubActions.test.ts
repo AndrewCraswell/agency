@@ -1,0 +1,101 @@
+import { readFile, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { createResult, createRun, passedSummary } from "../fixtures/results.ts"
+import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { githubActions } from "./githubActions.ts"
+
+const github = githubActions()
+
+async function readEvent(
+  event: object,
+  names: { GITHUB_EVENT_NAME: string; GITHUB_REF_NAME: string; GITHUB_SHA: string }
+) {
+  const file = path.join(await createTemporaryFolder(), "event.json")
+  await writeFile(file, JSON.stringify(event))
+
+  return github.readChange({ GITHUB_EVENT_PATH: file, ...names })
+}
+
+function readPullRequest(head: { ref: string; label: string; repo: { full_name: string } | null }) {
+  const event = { pull_request: { head: { sha: "abc", ...head }, base: { repo: { full_name: "shop/web" } } } }
+
+  // For a pull request, GitHub checks out a temporary merge commit and gives its ID here.
+  return readEvent(event, { GITHUB_EVENT_NAME: "pull_request", GITHUB_REF_NAME: "7/merge", GITHUB_SHA: "merge" })
+}
+
+describe("readChange", () => {
+  it("names the pull request's own branch and commit", async () => {
+    const repo = { full_name: "shop/web" }
+
+    expect(await readPullRequest({ ref: "buttons", label: "shop:buttons", repo })).toEqual({
+      branch: "buttons",
+      commit: "abc"
+    })
+  })
+
+  it("doesn't take a fork's main branch for the project's", async () => {
+    const fork = { ref: "main", label: "ada:main" }
+    const expected = { branch: "ada:main", commit: "abc" }
+
+    expect(await readPullRequest({ ...fork, repo: { full_name: "ada/web" } })).toEqual(expected)
+    expect(await readPullRequest({ ...fork, repo: null })).toEqual(expected)
+  })
+
+  it("names the change that an earlier workflow tested, and not the main branch that this one runs on", async () => {
+    const readAfter = (origin: object | null) =>
+      readEvent(
+        {
+          repository: { full_name: "shop/web" },
+          workflow_run: { head_branch: "main", head_sha: "abc", head_repository: origin }
+        },
+        { GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF_NAME: "main", GITHUB_SHA: "newest" }
+      )
+    const ownedBy = (login: string) => ({ full_name: `${login}/web`, owner: { login } })
+
+    expect(await readAfter(ownedBy("shop"))).toEqual({ branch: "main", commit: "abc" })
+    expect(await readAfter(ownedBy("ada"))).toEqual({ branch: "ada:main", commit: "abc" })
+    // The fork is gone.
+    expect(await readAfter(null)).toEqual({ branch: "unknown:main", commit: "abc" })
+    // Whatever this is, it isn't the project's own main branch.
+    await expect(readAfter({})).rejects.toThrow("full_name")
+  })
+
+  it("reads a push from the environment", async () => {
+    expect(await github.readChange({ GITHUB_REF_NAME: "main", GITHUB_SHA: "def" })).toEqual({
+      branch: "main",
+      commit: "def"
+    })
+  })
+})
+
+describe("the summary", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it("lists what needs a review, with story names that can't become formatting", async () => {
+    const folder = await createTemporaryFolder()
+    const file = path.join(folder, "summary.md")
+    vi.stubEnv("GITHUB_STEP_SUMMARY", file)
+    vi.stubEnv("GITHUB_OUTPUT", path.join(folder, "output"))
+    const removed = createResult({ title: "Button", name: "`@ada`\n# Big", outcome: { status: "removed" } })
+    const summary = { ...passedSummary, passed: false, total: 2, removed: 1 }
+    await github.reporter.write(createRun([createResult(), removed]), summary, "unused")
+
+    expect(await readFile(path.join(folder, "output"), "utf8")).toBe("run-id=run-1\n")
+    expect(await readFile(file, "utf8")).toBe(
+      [
+        "## Refracto: this change can't merge yet",
+        "",
+        "| Unchanged | Removed |",
+        "| ---: | ---: |",
+        "| 1 | 1 |",
+        "",
+        "### Removed",
+        "",
+        "- `Button / '@ada' # Big (default)`",
+        "",
+        ""
+      ].join("\n")
+    )
+  })
+})
