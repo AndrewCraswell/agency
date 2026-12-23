@@ -34,7 +34,7 @@ export function FailedRun({ run }: FailedRunProps) {
         actions={
           <Button
             appearance="primary"
-            icon={isLoading ? <Spinner size="tiny" /> : <ArrowClockwise20Regular />}
+            icon={isLoading ? <Spinner size="tiny" aria-hidden /> : <ArrowClockwise20Regular />}
             disabledFocusable={isLoading}
             onClick={handleRunAgain}
           >

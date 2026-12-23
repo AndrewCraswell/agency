@@ -18,7 +18,6 @@ export const usePictureFanStyles = makeStyles({
     background,
     overflow: "hidden"
   },
-  place: { position: "absolute" },
   sheet: { boxShadow: tokens.shadow16 },
   badge: {
     position: "absolute",

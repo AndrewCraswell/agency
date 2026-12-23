@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
+import { currentItem } from "../../currentItem.ts"
 
 export const usePictureListItemStyles = makeStyles({
   item: {
@@ -11,20 +12,8 @@ export const usePictureListItemStyles = makeStyles({
     cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }
   },
-  current: {
-    background: tokens.colorBrandBackground2,
-    ":hover": { background: tokens.colorBrandBackground2 },
-    "::before": {
-      content: '""',
-      position: "absolute",
-      left: "0",
-      top: "14px",
-      bottom: "14px",
-      width: "3px",
-      borderRadius: "2px",
-      background: tokens.colorCompoundBrandStroke
-    }
-  },
+  inside: { padding: "6px 10px 6px 24px" },
+  current: currentItem,
   words: { display: "grid", flex: "1", minWidth: "0" },
   currentTitle: { fontWeight: tokens.fontWeightSemibold }
 })

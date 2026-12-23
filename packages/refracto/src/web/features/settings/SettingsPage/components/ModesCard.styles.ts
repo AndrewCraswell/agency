@@ -11,5 +11,5 @@ export const useModesCardStyles = makeStyles({
     [PHONE]: { flexWrap: "wrap", gap: "12px" }
   },
   words: { display: "grid", flex: "1", [PHONE]: { flexBasis: "70%" } },
-  row: { height: "40px" }
+  row: { height: "40px", ":last-child": { borderBottomStyle: "none" } }
 })

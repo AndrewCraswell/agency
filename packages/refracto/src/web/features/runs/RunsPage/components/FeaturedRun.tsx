@@ -11,11 +11,11 @@ import {
 } from "@fluentui/react-components"
 import { ArrowRight20Regular } from "@fluentui/react-icons"
 import type { RunSummary } from "../../../../../review/model.ts"
-import { PictureSheet, sheetOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
-import { leadShot } from "../../../../shared/state/review.ts"
+import { useOpenReview } from "../../../../shared/hooks/useOpenReview.ts"
 import { useFeaturedRunStyles } from "./FeaturedRun.styles.ts"
-import { useOpenReview } from "./useOpenReview.ts"
 
 export interface FeaturedRunProps {
   run: RunSummary
@@ -23,12 +23,11 @@ export interface FeaturedRunProps {
 
 /** Where each picture lies on the card, the clearest one on top. */
 const PLACES = [
-  { left: "69%", top: "55%", width: 364, rotation: 0 },
-  { left: "55%", top: "21%", width: 230, rotation: -5 },
-  { left: "89%", top: "24%", width: 240, rotation: 5 },
-  { left: "94%", top: "84%", width: 214, rotation: -4 }
+  { left: "69%", top: "55%", width: 364, height: 189, rotation: 0 },
+  { left: "55%", top: "21%", width: 230, height: 120, rotation: -5 },
+  { left: "89%", top: "24%", width: 240, height: 125, rotation: 5 },
+  { left: "94%", top: "84%", width: 214, height: 111, rotation: -4 }
 ]
-const PICTURE_SHAPE = 0.52
 const FEWEST_WAITING = 3
 
 /** The review to do first, led by its real pictures. */
@@ -81,30 +80,12 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
             </Button>
           </FluentProvider>
         </div>
-        <div aria-hidden className={classes.pictures}>
-          {shown.slice(0, PLACES.length).map((change, index) => {
-            const { left, top, width, rotation } = PLACES[index]!
-            const shot = leadShot(change)
-            const sheet = shot && sheetOf(shot)
-
-            return (
-              sheet && (
-                <span
-                  key={change.id}
-                  className={classes.place}
-                  style={{
-                    left,
-                    top,
-                    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-                    zIndex: PLACES.length - index
-                  }}
-                >
-                  <PictureSheet {...sheet} width={width} height={width * PICTURE_SHAPE} className={classes.sheet} />
-                </span>
-              )
-            )
-          })}
-        </div>
+        <PictureSpread
+          sheets={sheetsOf(shown)}
+          places={PLACES}
+          className={classes.pictures}
+          sheetClassName={classes.sheet}
+        />
       </Card>
     </FluentProvider>
   )

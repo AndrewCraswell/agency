@@ -1,23 +1,62 @@
 import type {
   AccessibilityOverview,
   Box,
+  CommentPlace,
   ComponentDetails,
   ComponentSummary,
+  Conversation,
+  Mention,
+  Notice,
+  PeopleGroupDetails,
+  PeopleSearch,
+  Picture,
   Project,
   ProjectSettings,
   ReviewSubmission,
   RunDetails,
   RunSummary,
+  SomeoneDetails,
   TeamMember
 } from "./model.ts"
 
-export interface NewComment {
-  changeId: string
-  shotId: string
-  /** Where it points, as shares of the picture's width and height. */
-  x: number
-  y: number
+/** How many pictures a message can have. */
+export const MOST_PICTURES = 6
+
+export interface NewMessage {
   text: string
+  mentions: readonly Mention[]
+  /** Their addresses hold the pictures themselves, as `data:` URLs. */
+  pictures: readonly Picture[]
+}
+
+export interface NewConversation {
+  /** Null to talk about the whole run. */
+  place: CommentPlace | null
+  isBlocking: boolean
+  message: NewMessage
+}
+
+/** What to change about a conversation. Everything else stays as it is. */
+export interface ConversationChange {
+  isResolved?: boolean
+  isBlocking?: boolean
+  isUnread?: boolean
+  place?: CommentPlace
+}
+
+/** What to change about a message. Only its author can change the text or delete it. */
+export interface MessageChange {
+  /** Empty only if the message has a picture. */
+  text?: string
+  mentions?: readonly Mention[]
+  isDeleted?: boolean
+  /** Adds the person's own reaction, or takes it back. */
+  reaction?: { emoji: string; isOn: boolean }
+}
+
+export interface ReviewerChoice {
+  personId: string
+  isOptional: boolean
 }
 
 export interface AreaChoice {
@@ -41,12 +80,32 @@ export interface ReviewSource {
   listTeam(): Promise<readonly TeamMember[]>
   readPicture(id: string): Promise<Uint8Array | null>
 
+  /** What people said about a run, the newest conversation first. */
+  listConversations(runId: string): Promise<readonly Conversation[]>
+  startConversation(runId: string, conversation: NewConversation): Promise<{ conversationId: string }>
+  updateConversation(runId: string, conversationId: string, change: ConversationChange): Promise<void>
+  /** Adds a message, and opens the conversation again if someone had resolved it. */
+  addMessage(runId: string, conversationId: string, message: NewMessage): Promise<void>
+  updateMessage(runId: string, conversationId: string, messageId: string, change: MessageChange): Promise<void>
+
+  /** Finds people and groups by name. Without a text, it finds those who are closest to the project. */
+  findPeople(text: string): Promise<PeopleSearch>
+  loadPerson(id: string): Promise<SomeoneDetails | null>
+  loadGroup(id: string): Promise<PeopleGroupDetails | null>
+
+  /** What reached the person who is looking, the newest first. */
+  listNotices(): Promise<readonly Notice[]>
+  setNoticesUnread(ids: readonly string[], isUnread: boolean): Promise<void>
+
   submitReview(runId: string, submission: ReviewSubmission): Promise<void>
+  /** Takes the person's review back, so that they can send another one. */
+  withdrawReview(runId: string): Promise<void>
   startRun(branch: string): Promise<{ runId: string }>
   runAgain(runId: string): Promise<{ runId: string }>
-  assignReviewer(runId: string, personId: string): Promise<void>
-  addComment(runId: string, comment: NewComment): Promise<void>
-  resolveComment(runId: string, commentId: string): Promise<void>
+  /** Asks someone for a review, or changes whether the run waits for theirs. */
+  setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
+  removeReviewer(runId: string, personId: string): Promise<void>
+  remindReviewer(runId: string, personId: string): Promise<void>
   setFlaky(changeIds: readonly string[], isFlaky: boolean): Promise<void>
   setAreaIgnored(runId: string, choice: AreaChoice): Promise<void>
   invite(email: string): Promise<void>

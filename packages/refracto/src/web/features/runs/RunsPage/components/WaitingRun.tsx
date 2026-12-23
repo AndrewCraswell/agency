@@ -1,12 +1,13 @@
 import { Button, Card, Subtitle1 } from "@fluentui/react-components"
 import type { RunSummary } from "../../../../../review/model.ts"
-import { PictureSheet, sheetOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { inSentence } from "../../../../shared/format.ts"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
-import { describeSize, leadShot } from "../../../../shared/state/review.ts"
+import { useOpenReview } from "../../../../shared/hooks/useOpenReview.ts"
+import { describeSize } from "../../../../shared/state/review.ts"
 import { tintOf } from "../../../../shared/surfaces.ts"
-import { useOpenReview } from "./useOpenReview.ts"
 import { useWaitingRunStyles } from "./WaitingRun.styles.ts"
 
 export interface WaitingRunProps {
@@ -28,30 +29,13 @@ export function WaitingRun({ run }: WaitingRunProps) {
 
   return (
     <Card aria-label={run.title} focusMode="off" className={classes.card} onClick={openRun}>
-      <div aria-hidden className={classes.pictures} style={{ background: tintOf(run.preview[0]?.kind ?? "Actions") }}>
-        {run.preview.slice(0, PLACES.length).map((change, index) => {
-          const { left, top, width, height, rotation } = PLACES[index]!
-          const shot = leadShot(change)
-          const sheet = shot && sheetOf(shot)
-
-          return (
-            sheet && (
-              <span
-                key={change.id}
-                className={classes.place}
-                style={{
-                  left,
-                  top,
-                  transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-                  zIndex: PLACES.length - index
-                }}
-              >
-                <PictureSheet picture={sheet.picture} width={width} height={height} className={classes.sheet} />
-              </span>
-            )
-          )
-        })}
-      </div>
+      <span className={classes.pictures} style={{ background: tintOf(run.preview[0]?.kind ?? "Actions") }}>
+        <PictureSpread
+          sheets={sheetsOf(run.preview).map(({ picture }) => ({ picture }))}
+          places={PLACES}
+          sheetClassName={classes.sheet}
+        />
+      </span>
       <div className={classes.words}>
         <Subtitle1 as="h3" wrap={false} truncate className={classes.title}>
           {run.title}

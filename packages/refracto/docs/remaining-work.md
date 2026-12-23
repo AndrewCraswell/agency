@@ -30,28 +30,42 @@ server and a database, so they arrive with the hosted record store.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Sign in with Microsoft or GitHub, and sign out | The buttons say that it isn't available. The reviewer's name comes from Git | Better Auth with both providers. It connects to Better Apps through `@better-apps/identity-better-auth`, which isn't on npm yet |
-| Comments on a point of a picture, and resolving them | The tool opens and says that it isn't available | `@better-apps/comments`, and an anchor kind for a point on a picture, made with `defineAnchor` from `@better-apps/anchors` |
-| Placing a comment with the keyboard | Only a mouse or a finger can choose the point | Arrow keys that move the point |
-| Reviewers and approvals | A run has one reviewer. Choosing one says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
 | Team page: people, what they look after, review times | An empty state | A list of members, and times measured from saved reviews |
-| Invitations | Not reachable, because the team page is empty | Better Auth's organization features |
 | Component owners | "No owner" everywhere | Read them from `CODEOWNERS`, or let the team choose |
 
-### Not designed yet
+### Comments
 
-The design stops at a single comment and one reviewer for each run. The app shows nothing for the rest, so each of these
-needs a design first.
+Every screen is built: comments on a part, an area, or a whole run, replies, reactions, mentions, resolving, and blocking
+an approval. On this computer, the only comment on a run is the note with its review, and sending another says that it
+isn't available.
 
-| To design | What it builds on |
-|---|---|
-| Replies, so that a comment can become a conversation | `@better-apps/comments` has threads |
-| Editing and deleting a comment, and opening a resolved one again | `@better-apps/comments` |
-| Mentioning someone, and choosing from a list while typing | `@better-apps/mentions` |
-| Comments on a whole run instead of one picture | `@better-apps/comments` |
-| Every open comment of a run in one list, with the pictures they are on | `@better-apps/comments` |
-| Several reviewers, with who approved, who asked for changes, and who is still missing | Refracto's own approvals feature |
-| A comment that has to be resolved before anyone can approve | Both |
-| An inbox for mentions, replies, and reviews that wait, with messages in email or Teams | `@better-apps/mentions` records who was mentioned where |
+| Feature | In the app until then | To build |
+|---|---|---|
+| Saving conversations | "Not sent", and the words stay in the box | `@better-apps/comments` for the threads and `@better-apps/reactions` for the emoji |
+| Which part of a picture a comment is about | Someone can choose a spot or an area. Parts light up only in the demo | Record the name, role, and box of each element during capture |
+| Following a part to the next run, and saying when it is gone | Only in the demo | An anchor kind for parts of a picture, made with `defineAnchor` from `@better-apps/anchors`. It has to keep the old picture |
+| Placing a comment without a mouse | Pressing Enter comments on the middle of the picture | Arrow keys that go from part to part |
+| Pictures in a comment | Only in the demo | Upload them to where the screenshots are kept |
+| Seeing new comments without loading the page again | Not at all | Send changes to the pages that are open |
+
+### Mentions, reviewers, and approvals
+
+| Feature | In the app until then | To build |
+|---|---|---|
+| Finding people and groups | "People didn't load" | A list of members, and the company's directory for everyone else. `@better-apps/mentions` records who was mentioned where |
+| Inviting someone who can't open the project | Not reachable, because nobody can be found | Better Auth's organization features |
+| Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
+| Rules for who has to review what | No way to set them. The team page's button for them is left out | The Settings page has to be approved first |
+| Changing a review after it was submitted | A message says that it isn't available | Keep the baselines from before the review, so that they can come back |
+| Reminding a reviewer | Not reachable, because there is nobody to remind | The same email as below |
+
+### Inbox and email
+
+| Feature | In the app until then | To build |
+|---|---|---|
+| The inbox | It says that it isn't available | One message for each mention, reply, resolved comment, and review that someone asked for |
+| Emails about them | Nothing is sent | Two emails are designed, one for a mention and one for a review. Send them with the hosted record store |
+| Choosing which emails to get | No way to choose. The inbox's button for it is left out | The Settings page has to be approved first |
 
 ## Runs and pull requests
 

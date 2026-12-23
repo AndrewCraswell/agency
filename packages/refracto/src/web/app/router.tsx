@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect, type RouterHistory } from "@tanstack/react-router"
 import { AccessibilityPage } from "../features/accessibility/AccessibilityPage/AccessibilityPage.tsx"
 import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.tsx"
+import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
 import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
 import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
 import { RunPage } from "../features/review/RunPage/RunPage.tsx"
@@ -27,6 +28,8 @@ const inFrame = { getParentRoute: () => frameRoute } as const
 const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
 const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
 const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
+const inboxRoute = createRoute({ ...inFrame, path: "/inbox", component: InboxPage })
+const noticeRoute = createRoute({ ...inFrame, path: "/inbox/$noticeId", component: InboxPage })
 const libraryRoute = createRoute({ ...inFrame, path: "/library", component: LibraryPage })
 const componentRoute = createRoute({ ...inFrame, path: "/library/$componentId", component: ComponentPage })
 const accessibilityRoute = createRoute({ ...inFrame, path: "/accessibility", component: AccessibilityPage })
@@ -42,6 +45,8 @@ const routeTree = rootRoute.addChildren([
     runsRoute,
     runRoute,
     changeRoute,
+    inboxRoute,
+    noticeRoute,
     libraryRoute,
     componentRoute,
     accessibilityRoute,

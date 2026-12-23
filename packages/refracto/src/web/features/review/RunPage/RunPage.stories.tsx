@@ -1,5 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { failsToAnswer, neverAnswers, withBlockedStories, withKnownFailure } from "../../../testing/sources.ts"
+import { expect, screen, waitFor } from "storybook/test"
+import {
+  failsToAnswer,
+  neverAnswers,
+  withApproval,
+  withBlockedStories,
+  withConversation,
+  withKnownFailure
+} from "../../../testing/sources.ts"
 import { RunPage } from "./RunPage.tsx"
 
 const meta = {
@@ -47,6 +55,71 @@ export const NewStory: Story = { parameters: { url: "/runs/1042/avatargroup--sta
 export const ManyModes: Story = { parameters: { url: "/runs/1042/table--default" } }
 
 export const OneChangeInManyScreenshots: Story = { parameters: { url: "/runs/1039/text" } }
+
+export const Comments: Story = { parameters: { url: "/runs/1042?comments=open" } }
+
+export const CommentsBesideAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comments=open" } }
+
+export const ConversationOnAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comment=t2" } }
+
+export const ConversationBesideAPicture: Story = {
+  parameters: { url: "/runs/1042/button--primary?comments=open&comment=t2" }
+}
+
+export const ConversationAboutTheRun: Story = { parameters: { url: "/runs/1042?comments=open&comment=t5" } }
+
+export const ConversationThatBlocks: Story = { parameters: { url: "/runs/1042/dropdown--open?comment=t3" } }
+
+export const ConversationAboutAnOldPicture: Story = {
+  parameters: {
+    url: "/runs/1042/button--primary?comment=t2",
+    source: withConversation("t2", () => ({ isPartMissing: true }))
+  }
+}
+
+export const PointingAtAPart: Story = {
+  parameters: { url: "/runs/1042/checkbox--checked" },
+  play: async ({ canvas, userEvent }) => {
+    const findTool = () => canvas.getByRole("button", { name: "Comment on the picture (C)" })
+    // The tools show before the pictures do.
+    await waitFor(() => expect(findTool()).toBeEnabled())
+    await userEvent.click(findTool())
+    await canvas.findByRole("button", { name: "Done" })
+  }
+}
+
+export const NoCommentsYet: Story = { parameters: { url: "/runs/1041?comments=open" } }
+
+export const LoadingComments: Story = {
+  parameters: { url: "/runs/1042?comments=open", source: () => ({ listConversations: neverAnswers }) }
+}
+
+export const CommentsUnavailable: Story = {
+  parameters: { url: "/runs/1042?comments=open", source: () => ({ listConversations: failsToAnswer }) }
+}
+
+export const AboutTheRun: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Refresh dialog and buttons" }))
+    await screen.findByRole("menu")
+  }
+}
+
+export const Crowded: Story = { parameters: { url: "/runs/1050", isCrowded: true } }
+
+export const CrowdedPicture: Story = { parameters: { url: "/runs/1050/table--default", isCrowded: true } }
+
+export const CrowdedComments: Story = { parameters: { url: "/runs/1050?comments=open", isCrowded: true } }
+
+export const LongConversation: Story = {
+  parameters: { url: "/runs/1050/table--default?comments=open&comment=b1", isCrowded: true }
+}
+
+export const EverythingApproved: Story = { parameters: { url: "/runs/1050?list=approved", isCrowded: true } }
+
+export const EverythingRejected: Story = { parameters: { url: "/runs/1050?list=rejected", isCrowded: true } }
+
+export const WaitingForOthers: Story = { parameters: { url: "/runs/1039", source: withApproval } }
 
 export const Finished: Story = { parameters: { url: "/runs/1038/popover--open" } }
 

@@ -1,6 +1,7 @@
 import type { Page } from "playwright"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withBlockedStories, withKnownFailure } from "../../testing/sources.ts"
 
@@ -19,7 +20,28 @@ async function approveAll(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Approve all" }).click()
 }
 
+/** Every button of the bar that isn't fully inside the picture's area, where a small window would cut it off. */
+const findCutButtons = (page: Page) => () =>
+  page.getByRole("region", { name: "Review", exact: true }).evaluate((bar) => {
+    const area = bar.parentElement!.getBoundingClientRect()
+
+    return [...bar.querySelectorAll("button")]
+      .filter((button) => {
+        const { left, right, bottom } = button.getBoundingClientRect()
+
+        return left < area.left || right > area.right || bottom > area.bottom
+      })
+      .map((button) => button.textContent)
+  })
+
 describe("reviewing a run", () => {
+  it.each([390, 700, 768, 1024, 1280])("keeps every decision in reach in a window of %i pixels", async (width) => {
+    const { page } = await openApp("/runs/1042/dropdown--open", { width })
+    await waitForPictures(page)
+
+    await expect.poll(findCutButtons(page)).toEqual([])
+  })
+
   it("approves everything at once, then sends the review", async () => {
     const { page, source } = await openApp("/runs/1041")
 
@@ -54,6 +76,49 @@ describe("reviewing a run", () => {
 
     await expect.poll(pathOf(page)).toBe("/runs")
     expect(await source.loadRun("1041")).toMatchObject({ outcome: "rejected", counts: { rejected: 1, approved: 2 } })
+  })
+
+  it("tells the people that the note mentions", async () => {
+    const { page, source } = await openApp("/runs/1041")
+    await approveAll(page)
+    await page.getByRole("button", { name: "Submit review" }).click()
+
+    await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Nice work, @dais")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).click()
+    await page.getByRole("button", { name: "Approve run" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/runs")
+    expect(await source.listConversations("1041")).toContainEqual(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({
+            text: "Nice work, @Daisy Phillips",
+            mentions: [expect.objectContaining({ id: "daisy" })]
+          })
+        ]
+      })
+    )
+  })
+
+  it("invites someone from the note once the review is sent, even if the dialog was closed in between", async () => {
+    const invite = vi.fn<ReviewSource["invite"]>().mockResolvedValue()
+    const { page } = await openApp("/runs/1041", { source: { invite } })
+    await approveAll(page)
+    const dialog = page.getByRole("dialog")
+    await page.getByRole("button", { name: "Submit review" }).click()
+    await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Can you check this, @isaac")
+    await page.getByRole("option", { name: /Isaac Fielder/ }).click()
+    await dialog.getByRole("button", { name: "Invite" }).click()
+
+    await dialog.getByRole("button", { name: "Keep reviewing" }).click()
+    await dialog.waitFor({ state: "hidden" })
+    expect(invite).not.toHaveBeenCalled()
+    await page.getByRole("button", { name: "Submit review" }).click()
+    await dialog.getByText("Isaac gets an invite.").waitFor()
+    await dialog.getByRole("button", { name: "Approve run" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/runs")
+    await expect.poll(() => invite.mock.calls).toEqual([["isaac.fielder@contoso.com"]])
   })
 
   it("puts a decision back when the person undoes it", async () => {
@@ -266,13 +331,14 @@ describe("comparing two pictures", () => {
     const picture = stageOf(page).getByRole("img", { name: /after$/ })
     const { width, height } = (await picture.boundingBox())!
     await picture.click({ position: { x: width / 4, y: height / 2 }, force: true })
-    await page.getByRole("textbox", { name: "Comment" }).fill("Check this")
-    await page.getByRole("button", { name: "Add", exact: true }).click()
+    await page.getByRole("textbox", { name: "Comment", exact: true }).fill("Check this")
+    await page.getByRole("button", { name: "Send" }).click()
 
-    await expect.poll(isShown(page.getByRole("complementary").getByText("Check this"))).toBe(true)
-    const comment = (await source.loadRun("1042"))?.comments.find(({ text }) => text === "Check this")
-    expect(comment?.x).toBeCloseTo(0.25, 1)
-    expect(comment?.y).toBeCloseTo(0.5, 1)
+    await expect.poll(isShown(page.getByText("Comment added"))).toBe(true)
+    const conversations = await source.listConversations("1042")
+    const place = conversations.find(({ messages }) => messages[0]?.text === "Check this")?.place
+    expect(place?.x).toBeCloseTo(0.25, 1)
+    expect(place?.y).toBeCloseTo(0.5, 1)
   })
 })
 

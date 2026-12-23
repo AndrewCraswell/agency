@@ -33,13 +33,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
-      "reviewer": null,
       "outcome": "capturing",
       "startedAt": "2026-12-22T22:59:42.000Z",
+      "tookMs": null,
       "note": null,
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": {
         "done": 212,
         "total": 318,
@@ -239,9 +238,9 @@
       "branch": "user/daisy/body-text",
       "pullRequest": { "number": 128991, "url": "https://example.com/pull/128991" },
       "author": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" },
-      "reviewer": null,
       "outcome": "review",
       "startedAt": "2026-12-22T22:53:48.000Z",
+      "tookMs": 40000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -687,7 +686,6 @@
           "owner": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -697,9 +695,9 @@
       "branch": "user/lydia/dialog-buttons",
       "pullRequest": { "number": 128983, "url": "https://example.com/pull/128983" },
       "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-      "reviewer": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" },
       "outcome": "review",
       "startedAt": "2026-12-22T22:45:48.000Z",
+      "tookMs": 42000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -2581,28 +2579,6 @@
           "owner": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" }
         }
       ],
-      "comments": [
-        {
-          "id": "n1",
-          "changeId": "dialog--default",
-          "shotId": "light-d",
-          "x": 0.93,
-          "y": 0.66,
-          "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-          "createdAt": "2026-12-22T22:47:48.000Z",
-          "text": "The blue button is on purpose. Is the longer label OK?"
-        },
-        {
-          "id": "n2",
-          "changeId": "button--primary",
-          "shotId": "light-d",
-          "x": 0.86,
-          "y": 0.3,
-          "author": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
-          "createdAt": "2026-12-22T22:50:48.000Z",
-          "text": "Corners match the new spec now."
-        }
-      ],
       "progress": null,
       "failure": null
     },
@@ -2612,9 +2588,9 @@
       "branch": "user/mona/overlay-focus",
       "pullRequest": { "number": 128971, "url": "https://example.com/pull/128971" },
       "author": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
-      "reviewer": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" },
       "outcome": "review",
       "startedAt": "2026-12-22T21:55:00.000Z",
+      "tookMs": 39000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -2800,7 +2776,6 @@
           "owner": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -2810,13 +2785,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-      "reviewer": null,
       "outcome": "unchanged",
       "startedAt": "2026-12-22T19:55:00.000Z",
+      "tookMs": 36000,
       "note": null,
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -2826,9 +2800,9 @@
       "branch": "user/robert/type-tokens",
       "pullRequest": { "number": 128940, "url": "https://example.com/pull/128940" },
       "author": { "id": "robert", "name": "Robert Tolbert", "email": "robert@contoso.com" },
-      "reviewer": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" },
       "outcome": "review",
       "startedAt": "2026-12-21T21:00:00.000Z",
+      "tookMs": 72000,
       "note": null,
       "unit": "screenshot",
       "changes": [
@@ -4229,7 +4203,6 @@
           "owner": null
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -4239,9 +4212,9 @@
       "branch": "user/daisy/rounder-menus",
       "pullRequest": { "number": 128922, "url": "https://example.com/pull/128922" },
       "author": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" },
-      "reviewer": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
       "outcome": "rejected",
       "startedAt": "2026-12-21T20:00:00.000Z",
+      "tookMs": 44000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -4677,7 +4650,6 @@
           "owner": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -4687,13 +4659,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "robert", "name": "Robert Tolbert", "email": "robert@contoso.com" },
-      "reviewer": null,
       "outcome": "failed",
       "startedAt": "2026-12-21T20:00:00.000Z",
+      "tookMs": 8000,
       "note": "Storybook didn’t build",
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": null,
       "failure": {
         "title": "Storybook didn’t build",
@@ -4712,9 +4683,9 @@
       "branch": "user/kat/toast-text",
       "pullRequest": { "number": 128907, "url": "https://example.com/pull/128907" },
       "author": { "id": "kat", "name": "Kat Larsson", "email": "kat@contoso.com" },
-      "reviewer": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-18T20:00:00.000Z",
+      "tookMs": 41000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -4796,7 +4767,6 @@
           "owner": { "id": "kat", "name": "Kat Larsson", "email": "kat@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -4806,13 +4776,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "robert", "name": "Robert Tolbert", "email": "robert@contoso.com" },
-      "reviewer": null,
       "outcome": "unchanged",
       "startedAt": "2026-12-18T19:40:00.000Z",
+      "tookMs": 37000,
       "note": null,
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -4822,9 +4791,9 @@
       "branch": "user/lydia/tree",
       "pullRequest": { "number": 128880, "url": "https://example.com/pull/128880" },
       "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-      "reviewer": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-18T19:20:00.000Z",
+      "tookMs": 40000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -4943,7 +4912,6 @@
           "owner": null
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -4953,9 +4921,9 @@
       "branch": "user/mona/input-borders",
       "pullRequest": { "number": 128871, "url": "https://example.com/pull/128871" },
       "author": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
-      "reviewer": { "id": "kat", "name": "Kat Larsson", "email": "kat@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-17T19:00:00.000Z",
+      "tookMs": 39000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -5178,7 +5146,6 @@
           "owner": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -5188,9 +5155,9 @@
       "branch": "user/lydia/brand-blue",
       "pullRequest": { "number": 128866, "url": "https://example.com/pull/128866" },
       "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-      "reviewer": { "id": "ada", "name": "Ada Kowalski", "email": "ada@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-17T18:40:00.000Z",
+      "tookMs": 40000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -5585,7 +5552,6 @@
           "owner": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -5595,13 +5561,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" },
-      "reviewer": null,
       "outcome": "unchanged",
       "startedAt": "2026-12-16T18:20:00.000Z",
+      "tookMs": 35000,
       "note": null,
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -5611,9 +5576,9 @@
       "branch": "user/daisy/feedback",
       "pullRequest": { "number": 128852, "url": "https://example.com/pull/128852" },
       "author": { "id": "daisy", "name": "Daisy Phillips", "email": "daisy@contoso.com" },
-      "reviewer": { "id": "robert", "name": "Robert Tolbert", "email": "robert@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-16T18:00:00.000Z",
+      "tookMs": 38000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -5749,7 +5714,6 @@
           "owner": { "id": "robert", "name": "Robert Tolbert", "email": "robert@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -5759,9 +5723,9 @@
       "branch": "user/lydia/button-borders",
       "pullRequest": { "number": 128848, "url": "https://example.com/pull/128848" },
       "author": { "id": "lydia", "name": "Lydia Bauer", "email": "lydia@contoso.com" },
-      "reviewer": { "id": "kat", "name": "Kat Larsson", "email": "kat@contoso.com" },
       "outcome": "approved",
       "startedAt": "2026-12-15T17:40:00.000Z",
+      "tookMs": 39000,
       "note": null,
       "unit": "story",
       "changes": [
@@ -5981,7 +5945,6 @@
           "owner": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" }
         }
       ],
-      "comments": [],
       "progress": null,
       "failure": null
     },
@@ -5991,13 +5954,12 @@
       "branch": "main",
       "pullRequest": null,
       "author": { "id": "kat", "name": "Kat Larsson", "email": "kat@contoso.com" },
-      "reviewer": null,
       "outcome": "unchanged",
       "startedAt": "2026-12-15T17:20:00.000Z",
+      "tookMs": 35000,
       "note": null,
       "unit": "story",
       "changes": [],
-      "comments": [],
       "progress": null,
       "failure": null
     }

@@ -7,7 +7,11 @@ import type { Block, EvidenceTab } from "../../../../../shared/state/review.ts"
 /** Remembers what people look at beside the pictures, and shows the same thing on them. */
 export function useEvidence(change: Change, shot: Shot | null, block: Block | null) {
   const firstTab: EvidenceTab = change.needsDecision ? "visual" : "tests"
-  const start = { changeId: change.id, tab: block?.tab ?? firstTab, activeIssueId: null }
+  const start = {
+    changeId: change.id,
+    tab: block && block.tab !== "comments" ? block.tab : firstTab,
+    activeIssueId: null
+  }
   const [choice, setChoice] = useState<{ changeId: string; tab: EvidenceTab; activeIssueId: string | null }>(start)
 
   // Every change starts at what blocks it, and a story that already fails on main at its error.

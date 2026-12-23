@@ -11,7 +11,7 @@ export type EvidenceTab = "accessibility" | "tests" | "visual"
 export interface Block {
   reason: string
   label: string
-  tab: EvidenceTab
+  tab: EvidenceTab | "comments"
 }
 
 export interface Flag {
@@ -96,6 +96,14 @@ export function findBlock(change: Change, draft: Draft): Block | null {
   }
 
   return null
+}
+
+export function statusOfBlock({ tab }: Block): Status {
+  if (tab === "tests") {
+    return "failed"
+  }
+
+  return tab === "comments" ? "comment" : "warning"
 }
 
 /** The most important thing to know about a change before opening it. */

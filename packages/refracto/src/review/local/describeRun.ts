@@ -4,7 +4,7 @@ import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import type { Person, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
+import type { Person, Reviewer, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
 import {
   describeChange,
   findComparison,
@@ -39,10 +39,12 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     isOnMain: isOnMain(run),
     pullRequest: null,
     author: run.author && describePerson(run.author),
-    // Runs on this computer wait for the person who uses it.
-    reviewer: run.review?.reviewer ? describePerson(run.review.reviewer) : me,
+    // Runs on this computer wait for the person who uses it, and for nobody else.
+    reviewers: [describeReviewer(run, me, outcome)],
+    neededApprovals: 1,
     outcome,
     startedAt: run.startedAt,
+    tookMs: run.captureMs,
     note: describeUnreachableHosts(run) ?? describeEnvironmentChange(run),
     unit: "story",
     counts: {
@@ -67,7 +69,23 @@ export async function describeRun(run: RunRecord, me: Person, findPicture: FindP
     )
   ])
 
-  return { ...summary, changes, comments: [], progress: null, failure: null }
+  return { ...summary, changes, progress: null, failure: null, canChangeReview: run.review !== null }
+}
+
+function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome): Reviewer {
+  return {
+    person: {
+      ...(review?.reviewer ? describePerson(review.reviewer) : me),
+      job: null,
+      group: null,
+      owns: [],
+      canOpenProject: true
+    },
+    state: outcome === "approved" || outcome === "rejected" ? outcome : "waiting",
+    answeredAt: review?.submittedAt ?? null,
+    isOptional: false,
+    reason: null
+  }
 }
 
 interface DecidedStory {

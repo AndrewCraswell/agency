@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { PictureSheet } from "../PictureSheet/PictureSheet.tsx"
+import { PictureSpread } from "../PictureSpread/PictureSpread.tsx"
 import { usePictureFanStyles } from "./PictureFan.styles.ts"
 import { samples, type SampleName } from "./samples.ts"
 
@@ -21,20 +21,11 @@ export function PictureFan({ names, badge }: PictureFanProps) {
 
   return (
     <div aria-hidden className={classes.fan}>
-      {PLACES.map(({ left, top, rotation, width, height }, index) => (
-        <span
-          key={left}
-          className={classes.place}
-          style={{
-            left,
-            top,
-            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-            zIndex: PLACES.length - index
-          }}
-        >
-          <PictureSheet picture={samples[names[index]!]} width={width} height={height} className={classes.sheet} />
-        </span>
-      ))}
+      <PictureSpread
+        sheets={names.map((name) => ({ picture: samples[name] }))}
+        places={PLACES}
+        sheetClassName={classes.sheet}
+      />
       {badge && <span className={classes.badge}>{badge}</span>}
     </div>
   )

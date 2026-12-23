@@ -1,11 +1,36 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn } from "storybook/test"
-import { sampleShot } from "../../../testing/samples.ts"
+import { sampleConversation, sampleShot } from "../../../testing/samples.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
 import { Stage } from "./Stage.tsx"
 
 const button = sampleShot("button--primary")
 const table = sampleShot("table--default")
+const conversation = sampleConversation("t2")
+const comments = {
+  list: [],
+  parts: button.parts,
+  openId: null,
+  isBeside: false,
+  isMoving: false,
+  onOpen: fn(),
+  onMove: fn(),
+  renderConversation: () => null,
+  renderNew: () => null
+}
+/** Conversations in several places, and two of them in the same one. */
+const conversations = [
+  [0.2, 0.3],
+  [0.7, 0.3],
+  [0.72, 0.32],
+  [0.95, 0.8]
+].map(([x = 0, y = 0], index) => ({
+  ...conversation,
+  id: `c${index}`,
+  isBlocking: index === 0,
+  isUnread: index === 3,
+  place: { ...conversation.place!, x, y }
+}))
 
 const meta = {
   title: "Shared/Stage",
@@ -16,7 +41,7 @@ const meta = {
     view: "side",
     outlinesChanges: true,
     onOutlineChanges: fn(),
-    comments: { list: [], onAdd: async () => true, onResolve: fn() },
+    comments,
     onIgnoreArea: fn()
   },
   decorators: [withSpace({ display: "flex", height: 640, width: "100%" })]
@@ -51,6 +76,19 @@ export const PictureMissing: Story = {
 }
 
 export const Loading: Story = { args: { isLoading: true } }
+
+export const Comments: Story = { args: { comments: { ...comments, list: conversations } } }
+
+export const PointingAtAPart: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Comment on the picture (C)" }))
+    await canvas.findByRole("button", { name: "Done" })
+  }
+}
+
+export const MovingAComment: Story = {
+  args: { comments: { ...comments, list: conversations, openId: "c1", isMoving: true } }
+}
 
 export const Magnifying: Story = {
   play: async ({ canvas, userEvent }) => {
