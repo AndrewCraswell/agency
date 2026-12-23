@@ -52,8 +52,7 @@ only the output directory; it does not install the core package's database/token
 isolation must pass built acceptance, including unexpected external imports and native assets.
 
 The Docker build copies only MCP, core and shared lint/type configuration plus root package metadata. The coordinating
-lockfile must include this workspace. Private registry authentication, if required by the build environment, must be
-provided through its existing secure build mechanism; this Dockerfile does not embed a registry token.
+lockfile must include this workspace. Every package is public, so the build needs no registry token.
 
 ```sh
 docker build -f apps/legislation-mcp/Dockerfile -t legislation-mcp:local .

@@ -23,7 +23,7 @@ inputs. [Testing](testing.md) owns parser, Python and guarded database commands.
 The September 17 hearing release used an isolated copy of commit `6e1e604` plus the publication-session field, not the
 concurrently edited worktree. Its API contract gate, 29 focused tests and worker type-check passed before deployment.
 Trigger CLI 4.5.10's bundled Depot 2.80.0 failed with a resource schema-URL conflict. The release succeeded using the
-supported `DEPOT_BINARY_PATH` override with Depot 2.102.7 installed separately from the Microsoft npm feed, and excluding
+supported `DEPOT_BINARY_PATH` override with Depot 2.102.7 installed separately, and excluding
 inherited `OTEL_*` variables from that builder subprocess only. Do not remove runtime telemetry settings or place npm
 credentials in image build arguments. Repository dependencies, registry configuration and credentials were unchanged.
 Candidate `20260917.10` retained all 48 existing tasks and registered eight already-committed tasks without activating

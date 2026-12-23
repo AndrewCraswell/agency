@@ -21,10 +21,8 @@ pnpm --filter legislation-web build
 ```
 
 `dev` starts W's Next.js runtime. M has its own standalone development command and I has its own worker/relay commands.
-For the VPN-constrained AI SDK installation and its local archive checksum, see the
-[vendor installation note](../../vendor/README.md). Use the root frozen-lockfile install with the configured Microsoft
-feed; no public-registry switch or TLS bypass is required. `pnpm test` runs web-owned tests only. For a focused check,
-change into W and run `pnpm exec vitest run <exact-test-file>`.
+Install from the repository root with `pnpm install --frozen-lockfile`. `pnpm test` runs web-owned tests only. For a
+focused check, change into W and run `pnpm exec vitest run <exact-test-file>`.
 See [test ownership and execution](testing.md) for W-local profiles and the single coordinated legislation gate.
 
 The public deployment boundary is the Next.js `src/app/api` Route Handlers. The deleted `legislation-api` Railway service

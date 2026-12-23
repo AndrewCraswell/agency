@@ -36,7 +36,7 @@ or operational runtime.
 
 ## Dependency inputs
 
-Use the approved Python package feed and do not copy user credentials into the build context. The dependency preparer
+Download the packages from PyPI and do not copy user credentials into the build context. The dependency preparer
 accepts only the pinned `textract==1.6.5` wheel and applies the reviewed metadata correction needed by modern pip.
 
 ```powershell

@@ -2,7 +2,6 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /workspace
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/legislation-web/vendor/ai-7.0.94.tgz ./apps/legislation-web/vendor/ai-7.0.94.tgz
 COPY apps/legislation-mcp ./apps/legislation-mcp
 COPY packages/legislation-core ./packages/legislation-core
 COPY packages/typescript-config ./packages/typescript-config

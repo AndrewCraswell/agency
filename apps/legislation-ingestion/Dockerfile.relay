@@ -16,7 +16,6 @@ RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
 WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/legislation-web/vendor/ai-7.0.94.tgz ./apps/legislation-web/vendor/ai-7.0.94.tgz
 COPY packages/legislation-core ./packages/legislation-core
 COPY apps/legislation-ingestion ./apps/legislation-ingestion
 COPY apps/legislation-ingestion/pnpm-workspace.relay.yaml ./pnpm-workspace.yaml
