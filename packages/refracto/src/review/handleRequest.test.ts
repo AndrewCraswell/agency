@@ -37,6 +37,39 @@ describe("answering the review app", () => {
     expect(submitReview).not.toHaveBeenCalled()
   })
 
+  it("changes, adds, and removes review rules", async () => {
+    const source = createDemoSource()
+    const reviewer = { kind: "person", id: "kat" }
+    const rule = { reviewer, condition: "issues", isOptional: false }
+
+    expect(await ask("/api/settings/reviews/rules", { method: "POST", body: rule, source })).toMatchObject({
+      status: 200
+    })
+    const added = (await source.loadReviewSettings()).rules.find(
+      (candidate) => candidate.reviewer.kind === "person" && candidate.reviewer.person.id === "kat"
+    )
+    expect(added).toMatchObject({ condition: "issues", isOptional: false })
+
+    const url = `/api/settings/reviews/rules/${added?.id}`
+    await ask(url, { method: "PATCH", body: { isOptional: true }, source })
+    expect((await source.loadReviewSettings()).rules).toContainEqual({ ...added, isOptional: true })
+
+    await ask(url, { method: "DELETE", source })
+    expect((await source.loadReviewSettings()).rules.map(({ id }) => id)).not.toContain(added?.id)
+  })
+
+  it.each([
+    { path: "/api/settings/email", method: "PUT", body: { topics: ["gossip"], pace: "now" } },
+    { path: "/api/settings/reviews", method: "PATCH", body: { neededApprovals: 0 } },
+    { path: "/api/settings/reviews/rules", method: "POST", body: { reviewer: { kind: "owners", id: "x" } } }
+  ])("refuses settings that don’t exist at $path, and saves nothing", async ({ path, method, body }) => {
+    const source = createDemoSource()
+    const before = [await source.loadEmailSettings(), await source.loadReviewSettings()]
+
+    expect(await ask(path, { method, body, source })).toMatchObject({ status: 400 })
+    expect([await source.loadEmailSettings(), await source.loadReviewSettings()]).toEqual(before)
+  })
+
   it("finds runs, stories to review, and components by any part of their name", async () => {
     expect(await ask("/api/search?text=TABS")).toMatchObject({
       status: 200,

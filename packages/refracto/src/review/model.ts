@@ -68,6 +68,11 @@ export interface Mode {
   storyCount: number
 }
 
+export interface ProjectMode extends Mode {
+  /** A story in this mode. It is the same one for every mode that has it. */
+  picture: Picture | null
+}
+
 export interface ProjectSettings {
   /** The smallest share of a picture that counts as a change, as a percentage. */
   ignoreBelowPercent: number
@@ -89,7 +94,7 @@ export interface Project {
   storyCount: number
   screenshotCount: number
   componentCount: number
-  modes: readonly Mode[]
+  modes: readonly ProjectMode[]
   /** The project's folder on the computer that runs the review server. */
   folder: string
   /** Where the modes are defined, relative to the folder. Null when the project uses the defaults. */
@@ -485,6 +490,50 @@ export interface Notice {
   about: string
   /** What they said, or the run's title. */
   text: string
+}
+
+/** What someone can get an email about. An outcome is the end of the review of their own run. */
+export type EmailTopic = "mention" | "outcome" | "reply" | "resolved" | "review"
+
+/** Every email at once, or one with everything since the last one. */
+export type EmailPace = "daily" | "hourly" | "now"
+
+export interface EmailSettings {
+  topics: readonly EmailTopic[]
+  pace: EmailPace
+}
+
+/** Which runs a rule is for. A look is any change to text or colors, and many is more than 50 stories. */
+export type RuleCondition = "always" | "issues" | "look" | "many" | "new"
+
+/** Whom a rule asks. Owners have a component that changed, and people can be added to a run by hand. */
+export type RuleReviewer =
+  | { kind: "added" }
+  | { kind: "group"; group: PeopleGroupDetails }
+  | { kind: "owners"; people: readonly Person[] }
+  | { kind: "person"; person: Person }
+
+/** Who has to look at a run. Every team has a rule for owners and one for people who are added by hand. */
+export interface ReviewRule {
+  id: string
+  reviewer: RuleReviewer
+  condition: RuleCondition
+  /** The run doesn't wait for their approval. */
+  isOptional: boolean
+}
+
+/** Who can choose the reviewers of a run. */
+export type ReviewerEditors = "author" | "nobody" | "team"
+
+/** Who has to approve again when a run gets new pictures. Changed is only those whose pictures did. */
+export type ApprovalRenewal = "always" | "changed" | "never"
+
+export interface ReviewSettings {
+  /** How many people have to approve a run. */
+  neededApprovals: number
+  reviewerEditors: ReviewerEditors
+  renewal: ApprovalRenewal
+  rules: readonly ReviewRule[]
 }
 
 export interface SearchResults {

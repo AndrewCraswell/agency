@@ -1,5 +1,14 @@
 import { createDemoSource } from "../../../demo/createDemoSource.ts"
-import type { Change, Conversation, PeopleSearch, Person, RunDetails, RunSummary, Shot } from "../../review/model.ts"
+import type {
+  Change,
+  Conversation,
+  PeopleSearch,
+  Person,
+  ReviewRule,
+  RunDetails,
+  RunSummary,
+  Shot
+} from "../../review/model.ts"
 
 /*
  * The demo project's data, for stories of components that get theirs from a page.
@@ -9,6 +18,7 @@ const runs = await source.listRuns()
 const accessibility = await source.loadAccessibility()
 const conversations = await source.listConversations("1042")
 const everyone = await source.findPeople("")
+const { rules } = await source.loadReviewSettings()
 
 export const sampleTeam = await source.listTeam()
 export const sampleComponents = await source.listComponents()
@@ -74,4 +84,12 @@ function find<T>(value: T | null | undefined, name: string): T {
   }
 
   return value
+}
+
+/** A rule that names a group, by the name of the group. */
+export function sampleRule(name: string): ReviewRule {
+  return find(
+    rules.find(({ reviewer }) => reviewer.kind === "group" && reviewer.group.name === name),
+    `rule for ${name}`
+  )
 }

@@ -51,7 +51,11 @@ export function prepareApp() {
       await server.close()
     })
     const preferences = JSON.stringify({ theme })
-    await context.addInitScript((value) => localStorage.setItem("refracto-preferences", value), preferences)
+    // Only on the first page, so that later ones keep what the test chooses.
+    await context.addInitScript((value) => {
+      const key = "refracto-preferences"
+      localStorage.setItem(key, localStorage.getItem(key) ?? value)
+    }, preferences)
     const page = await context.newPage()
     page.setDefaultTimeout(10_000)
     await page.goto(server.url + url)

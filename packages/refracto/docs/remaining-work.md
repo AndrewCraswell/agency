@@ -67,7 +67,7 @@ isn't available.
 | Finding people and groups | "People didn't load" | A list of members, and the company's directory for everyone else. `@better-apps/mentions` records who was mentioned where |
 | Inviting someone who can't open the project | Not reachable, because nobody can be found | Better Auth's organization features |
 | Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
-| Rules for who has to review what | No way to set them. The team page's button for them is left out | The Settings page has to be approved first |
+| Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
 | Changing a review after it was submitted | A message says that it isn't available | Keep the baselines from before the review, so that they can come back |
 | Reminding a reviewer | Not reachable, because there is nobody to remind | The same email as below |
 
@@ -76,8 +76,8 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | The inbox | It says that it isn't available | One message for each mention, reply, resolved comment, and review that someone asked for |
-| Emails about them | Nothing is sent | Two emails are designed, one for a mention and one for a review. Send them with the hosted record store |
-| Choosing which emails to get | No way to choose. The inbox's button for it is left out | The Settings page has to be approved first |
+| Emails about them | Nothing is sent | The Settings page shows how each of them looks. Send them with the hosted record store |
+| Choosing which emails to get | The Settings page says that they aren't available, and the inbox's button for it is left out | Save each person's choice, then send right away, once an hour, or once a day |
 
 ## Runs and pull requests
 

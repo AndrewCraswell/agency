@@ -18,6 +18,16 @@ export function findPerson(id: string): Someone {
   return person
 }
 
+export function findGroup(id: string): PeopleGroupDetails {
+  const group = groups.find((candidate) => candidate.id === id)
+
+  if (!group) {
+    throw new Error("No team has this ID.")
+  }
+
+  return group
+}
+
 export function createDemoPeople(
   components: readonly ComponentReference[]
 ): Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson"> {

@@ -24,6 +24,8 @@ const PAGES = [
   "/accessibility/contrast",
   "/team",
   "/settings",
+  "/settings?tab=notifications",
+  "/settings?tab=reviews",
   "/settings?tab=project",
   "/sign-in",
   "/nowhere"

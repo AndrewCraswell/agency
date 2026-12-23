@@ -5,6 +5,7 @@ import type {
   ComponentDetails,
   ComponentSummary,
   Conversation,
+  EmailSettings,
   Mention,
   Notice,
   PeopleGroupDetails,
@@ -12,7 +13,9 @@ import type {
   Picture,
   Project,
   ProjectSettings,
+  ReviewSettings,
   ReviewSubmission,
+  RuleCondition,
   RunDetails,
   RunSummary,
   SomeoneDetails,
@@ -56,6 +59,15 @@ export interface MessageChange {
 
 export interface ReviewerChoice {
   personId: string
+  isOptional: boolean
+}
+
+/** What to change about reviews. The rules have their own functions, so that two people can edit them at once. */
+export type ReviewSettingsChange = Partial<Omit<ReviewSettings, "rules">>
+
+export interface NewReviewRule {
+  reviewer: { kind: "group" | "person"; id: string }
+  condition: RuleCondition
   isOptional: boolean
 }
 
@@ -110,5 +122,16 @@ export interface ReviewSource {
   setAreaIgnored(runId: string, choice: AreaChoice): Promise<void>
   invite(email: string): Promise<void>
   saveSettings(settings: ProjectSettings): Promise<void>
+
+  /** Which emails the person who is looking gets. */
+  loadEmailSettings(): Promise<EmailSettings>
+  saveEmailSettings(settings: EmailSettings): Promise<void>
+  /** What the whole team agreed on. */
+  loadReviewSettings(): Promise<ReviewSettings>
+  updateReviewSettings(change: ReviewSettingsChange): Promise<void>
+  addReviewRule(rule: NewReviewRule): Promise<void>
+  updateReviewRule(id: string, change: Partial<NewReviewRule>): Promise<void>
+  removeReviewRule(id: string): Promise<void>
+
   signIn(provider: SignInProvider): Promise<void>
 }

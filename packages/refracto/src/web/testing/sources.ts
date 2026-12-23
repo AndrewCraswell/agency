@@ -174,3 +174,15 @@ export const withApproval: SourceChange = (demo) => ({
 export const withNothingUnread: SourceChange = (demo) => ({
   listNotices: async () => (await demo.listNotices()).map((notice) => ({ ...notice, isUnread: false }))
 })
+
+/** Captures every theme on more screens than most projects do. */
+export const withManyModes: SourceChange = (demo) => ({
+  async loadProject() {
+    const project = await demo.loadProject()
+    const copies = [1, 2].flatMap((step) =>
+      project.modes.map((mode) => ({ ...mode, id: `${mode.id}-${step}`, width: mode.width + step * 40 }))
+    )
+
+    return { ...project, modes: [...project.modes, ...copies] }
+  }
+})
