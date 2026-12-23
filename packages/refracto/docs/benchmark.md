@@ -67,25 +67,56 @@ keep each run to about a minute by choosing fewer worker counts or rounds.
 ## The pull request check
 
 Measured on December 23, 2026 on GitHub's standard machines, with the review app's own 152 stories. They are captured in the
-shared Linux image, by two machines with 2 workers each, and with accessibility checks on.
+shared Linux image, with accessibility checks on. This repository is public, so its machines have 4 processors and 16 GB of
+memory. A private repository gets 2 processors and 8 GB, and will be slower.
 
-**With nothing changed, the whole check took 5 minutes and 32 seconds.** These steps wait for each other:
+**With nothing changed, the whole check took 2 minutes and 28 seconds.** Before, one machine built the
+Storybook, two captured it, and a fourth compared the results, which took between 4:44 and 5:32.
 
-| Step | Time | Of that, the work itself |
+| Step | Time |
+|---|---|
+| Find what changed. Only this repository needs it | 19 s |
+| Start the machine and get the code | 9 s |
+| Install the packages and keep them for later runs. Later runs skip this, and unpack them in about 6 s | 28 s |
+| Build the Storybook, while the image for screenshots loads | 16 s |
+| Capture and compare every story | 39 s |
+
+The rest is waiting for GitHub to start machines. That run was before two of the changes below: sharing the network, and
+starting the image early.
+
+### What makes a capture faster
+
+Each change was timed against the way it was before, on the same machine and in turns, because one of GitHub's machines can be 40%
+slower than the next. A change was only kept if all 152 pictures stayed identical.
+
+| Change | Capturing takes | Kept |
 |---|---|---|
-| Find what changed, and get the image for screenshots from the cache | 24 s | 1 s. Building the image takes 40 s, but only after it changes |
-| Build the Storybook | 86 s | 19 s |
-| Capture half of the stories, on each of two machines at the same time | 97 and 106 s | 34 and 31 s. When every story was new, 72 s |
-| Join the parts and compare | 64 s | 1 s |
+| Use an earlier accessibility result when the picture, the page, and the rules are the same | 26% less | Yes, in pull requests |
+| Use every processor thread instead of half | 10% to 22% less | Yes, on build machines. More workers than threads gained nothing |
+| Let the container share the machine's network, so that pages don't pass through Playwright | 4% to 5% less | Yes, on Linux build machines |
+| Start the image once while the Storybook builds | 1 to 4 s less | Yes |
+| Start the browser without a server program in the container | 6% to 8% less, with the network's share included | No. It would be a second way to connect, for about 1 second |
+| Use the image's files without any container | 8% to 11% less, with the network's share included | No, for the same reason. It also needs administrator rights |
+| Podman instead of Docker | 1% less, but loading the image took 10 to 20 s instead of 3 to 6 s | Docker comes first |
+| Browser settings: no frame limit, simpler JavaScript compiling, graphics in one process | Between 2% more and 4% less | No |
+| Take the picture through the browser's own interface | 16 of 152 pictures changed | No |
 
-The rest is starting machines, installing packages, and moving files. The image is 174 MB compressed, and Playwright's own image
-with the same browser is about 1 GB. Building it on the computer above took about two minutes.
+**The container costs little.** After its first start, Docker starts one in 0.1 to 0.3 seconds, Podman in 0.1, and the image's
+files alone in 0.02. The whole capture used about 2 GB of memory, and the program in the container that passes messages on
+used 0.35 GB of it. Nearly all the time goes to the stories. On a fast machine with four at once, each one takes about 0.2 seconds to
+render, 0.16 to stop changing, 0.1 to finish drawing, 0.1 for the picture, and 0.2 for a new accessibility check. The waits
+in between keep the pictures the same, so they stay. The next large step is to capture only the stories that a change can
+affect.
+
+The image is 174 MB compressed, and Playwright's own image with the same browser is about 1 GB. Building it takes 40 seconds
+on GitHub and about two minutes on the computer above.
 
 ### The same pixels every time
 
 | What was repeated | Captures | Identical |
 |---|---|---|
 | The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
+| The review app's 152 stories in 56 runs on ten machines with five kinds of processors, while comparing the changes above | 8,512 | 8,512, and 18 of them needed a second try |
 | Two stories that load large pictures, each time in a new page | 500 | 500 |
 | The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
 | The review app's stories in three runs on GitHub, each on other machines | 456 | 453, and 8 of them needed a second try. The other 3 showed a message that an earlier version of Refracto had closed too early |

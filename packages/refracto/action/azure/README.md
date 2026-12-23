@@ -37,6 +37,6 @@ jobs:
   - template: azure/review.yml@refracto
 ```
 
-To run it in pull requests and block merges, add it as a build validation policy for your main branch. The settings are
-the same as above, but two have other names: `beforeBuild` and `nodeVersion`. When a pipeline checks several projects,
-give each one its own `name`, such as `name: shop`.
+To run it in pull requests and block merges, add it as a build validation policy for your main branch. It has the
+settings of [the workflow for GitHub](../README.md), but two have other names: `beforeBuild` and `nodeVersion`. When a
+pipeline checks several projects, give each one its own `name`, such as `name: shop`.
