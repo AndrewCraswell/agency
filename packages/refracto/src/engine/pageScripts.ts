@@ -119,7 +119,7 @@ export function preparePage(startTime: number) {
   }
 
   // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it pauses
-  // them instead, and `waitUntilStill` finishes them.
+  // them instead.
   const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
@@ -258,14 +258,10 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
     )
   }
 
-  function hasEnd({ effect }: Animation): boolean {
-    return Number.isFinite(effect?.getComputedTiming().endTime)
-  }
-
   /**
-   * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Finishing it
-   * would then show its first frame instead, so this gives those that end their own direction back. Endless ones stay as
-   * they are, because turning them around can move a pixel.
+   * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Playwright
+   * finishes it right before the screenshot, and would then show its first frame instead. So this gives every animation
+   * its own direction back. They stay paused, because finishing them any earlier can change a pixel.
    */
   function restoreDirections() {
     for (const { sheet } of document.head.querySelectorAll("style")) {
@@ -278,13 +274,6 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
         rule.style.animationPlayState === "paused"
       ) {
         rule.style.removeProperty("animation-direction")
-
-        for (const { effect } of document.getAnimations().filter(hasEnd)) {
-          // A direction that a script has set stays, whatever the styles say afterward.
-          effect?.updateTiming({ direction: effect.getTiming().direction })
-        }
-
-        rule.style.setProperty("animation-direction", "reverse", "important")
       }
     }
   }
@@ -304,13 +293,11 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
    * stop instead, or a message would close before its picture is taken.
    */
   function finishAnimations() {
-    restoreDirections()
-
     for (const animation of document.getAnimations()) {
       if (isTimer(animation)) {
         // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
         animation.playbackRate = 0
-      } else if (animation.playState !== "finished" && hasEnd(animation)) {
+      } else if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
         animation.finish()
       }
     }
@@ -345,6 +332,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
   files.observe({ type: "resource" })
+  restoreDirections()
 
   try {
     return await Promise.race([
