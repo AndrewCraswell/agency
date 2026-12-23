@@ -515,91 +515,100 @@ describe("ChatWorkspace", () => {
     expect(navigation.push).not.toHaveBeenCalled()
   })
 
-  it("blocks another homepage submission while researching and awaiting navigation", async () => {
-    const response = Promise.withResolvers<Response>()
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(() => response.promise)
-    vi.stubGlobal("fetch", fetchMock)
-    const user = userEvent.setup()
-    render(<HomepageLanding isAvailable />, { wrapper: ChatProviders })
-    const input = await screen.findByRole("textbox", { name: "Your question" })
-    await user.type(input, "First question")
-    await user.keyboard("{Enter}")
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledOnce())
-    await waitFor(() => expect(input.textContent).toBe(""))
-    await user.type(input, "Do not start another session")
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send question" }).disabled).toBe(true)
-    await user.keyboard("{Enter}")
-    expect(fetchMock).toHaveBeenCalledOnce()
-    await act(async () => response.resolve(streamedAnswer("Completed before navigation")))
-    await waitFor(() =>
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send question" }).disabled).toBe(false)
-    )
-    await user.keyboard("{Enter}")
-    expect(fetchMock).toHaveBeenCalledOnce()
-    expect(navigation.push).toHaveBeenCalledOnce()
-  })
+  it(
+    "blocks another homepage submission while researching and awaiting navigation",
+    { timeout: interactionTestTimeoutMs },
+    async () => {
+      const response = Promise.withResolvers<Response>()
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(() => response.promise)
+      vi.stubGlobal("fetch", fetchMock)
+      const user = userEvent.setup()
+      render(<HomepageLanding isAvailable />, { wrapper: ChatProviders })
+      const input = await screen.findByRole("textbox", { name: "Your question" })
+      await user.type(input, "First question")
+      await user.keyboard("{Enter}")
+      await waitFor(() => expect(navigation.push).toHaveBeenCalledOnce())
+      await waitFor(() => expect(input.textContent).toBe(""))
+      await user.type(input, "Do not start another session")
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send question" }).disabled).toBe(true)
+      await user.keyboard("{Enter}")
+      expect(fetchMock).toHaveBeenCalledOnce()
+      await act(async () => response.resolve(streamedAnswer("Completed before navigation")))
+      await waitFor(() =>
+        expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send question" }).disabled).toBe(false)
+      )
+      await user.keyboard("{Enter}")
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(navigation.push).toHaveBeenCalledOnce()
+    }
+  )
 
-  it("debounces name lookup and sends exact inline references with the first message", async () => {
-    const lookups: z.infer<typeof referenceSearchSchema>[] = []
-    const submissions: z.infer<typeof chatRequestSchema>[] = []
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
-        const body: unknown = JSON.parse(z.string().parse(init?.body))
-        const lookup = referenceSearchSchema.safeParse(body)
+  it(
+    "debounces name lookup and sends exact inline references with the first message",
+    { timeout: interactionTestTimeoutMs },
+    async () => {
+      const lookups: z.infer<typeof referenceSearchSchema>[] = []
+      const submissions: z.infer<typeof chatRequestSchema>[] = []
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+          const body: unknown = JSON.parse(z.string().parse(init?.body))
+          const lookup = referenceSearchSchema.safeParse(body)
 
-        if (lookup.success) {
-          lookups.push(lookup.data)
+          if (lookup.success) {
+            lookups.push(lookup.data)
 
-          return Response.json({ references: lookup.data.query.includes("education") ? [committee] : [person] })
-        }
+            return Response.json({ references: lookup.data.query.includes("education") ? [committee] : [person] })
+          }
 
-        submissions.push(chatRequestSchema.parse(body))
+          submissions.push(chatRequestSchema.parse(body))
 
-        return streamedAnswer("Research context received")
+          return streamedAnswer("Research context received")
+        })
+      )
+      // Type without pauses, so a slow machine can't reach the 300ms debounce between two keystrokes.
+      const user = userEvent.setup({ delay: null })
+      const view = render(<HomepageLanding isAvailable />, { wrapper: ChatProviders })
+      const input = await screen.findByRole("textbox", { name: "Your question" })
+      input.focus()
+      window.getSelection()?.collapse(input.querySelector("p"), 0)
+      await user.type(input, "Ask @Ocasio", { skipClick: true })
+      expect(lookups).toHaveLength(0)
+      await screen.findByRole("option", { name: /Alexandria Ocasio-Cortez/ })
+      expect(lookups).toHaveLength(1)
+      expect(lookups[0]).toMatchObject({ action: "search-references", query: "Ocasio", kind: "mention" })
+      await user.keyboard("{Enter}")
+      await waitFor(() => expect(input.querySelectorAll('[data-type="mention"]')).toHaveLength(1))
+      expect(input.querySelectorAll("p")).toHaveLength(1)
+      expect(submissions).toHaveLength(0)
+      await user.type(input, "about @education")
+      await user.click(await screen.findByRole("option", { name: /House Education and Workforce/ }))
+      await waitFor(() => expect(input.querySelectorAll('[data-type="mention"]')).toHaveLength(2))
+      expect(input.querySelectorAll("p")).toHaveLength(1)
+      await user.click(screen.getByRole("button", { name: "Send question" }))
+      await waitFor(() => expect(submissions).toHaveLength(1))
+      expect(submissions[0]).toMatchObject({
+        sessionKey: lookups[0]?.sessionKey,
+        references: [
+          { resultId: person.resultId, recordId: person.recordId },
+          { resultId: committee.resultId, recordId: committee.recordId }
+        ],
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Ask @Alexandria Ocasio-Cortez about @House Education and Workforce " }]
+          }
+        ]
       })
-    )
-    const user = userEvent.setup()
-    const view = render(<HomepageLanding isAvailable />, { wrapper: ChatProviders })
-    const input = await screen.findByRole("textbox", { name: "Your question" })
-    input.focus()
-    window.getSelection()?.collapse(input.querySelector("p"), 0)
-    await user.type(input, "Ask @Ocasio", { skipClick: true })
-    expect(lookups).toHaveLength(0)
-    await screen.findByRole("option", { name: /Alexandria Ocasio-Cortez/ })
-    expect(lookups).toHaveLength(1)
-    expect(lookups[0]).toMatchObject({ action: "search-references", query: "Ocasio", kind: "mention" })
-    await user.keyboard("{Enter}")
-    await waitFor(() => expect(input.querySelectorAll('[data-type="mention"]')).toHaveLength(1))
-    expect(input.querySelectorAll("p")).toHaveLength(1)
-    expect(submissions).toHaveLength(0)
-    await user.type(input, "about @education")
-    await user.click(await screen.findByRole("option", { name: /House Education and Workforce/ }))
-    await waitFor(() => expect(input.querySelectorAll('[data-type="mention"]')).toHaveLength(2))
-    expect(input.querySelectorAll("p")).toHaveLength(1)
-    await user.click(screen.getByRole("button", { name: "Send question" }))
-    await waitFor(() => expect(submissions).toHaveLength(1))
-    expect(submissions[0]).toMatchObject({
-      sessionKey: lookups[0]?.sessionKey,
-      references: [
-        { resultId: person.resultId, recordId: person.recordId },
-        { resultId: committee.resultId, recordId: committee.recordId }
-      ],
-      messages: [
-        {
-          role: "user",
-          parts: [{ type: "text", text: "Ask @Alexandria Ocasio-Cortez about @House Education and Workforce " }]
-        }
-      ]
-    })
-    expect(navigation.push).toHaveBeenCalledOnce()
-    const conversationId = navigatedConversationId()
-    view.rerender(<ChatWorkspace isAvailable conversationId={conversationId} />)
-    const question = await screen.findByRole("article", { name: "Your question" })
-    await waitFor(() => expect(question.querySelectorAll('[data-type="mention"]')).toHaveLength(2))
-    expect(question.querySelector('[data-id="person:ocasio-cortez"]')?.textContent).toBe("Alexandria Ocasio-Cortez")
-    expect(screen.queryByRole("list", { name: "Submitted references" })).toBeNull()
-  })
+      expect(navigation.push).toHaveBeenCalledOnce()
+      const conversationId = navigatedConversationId()
+      view.rerender(<ChatWorkspace isAvailable conversationId={conversationId} />)
+      const question = await screen.findByRole("article", { name: "Your question" })
+      await waitFor(() => expect(question.querySelectorAll('[data-type="mention"]')).toHaveLength(2))
+      expect(question.querySelector('[data-id="person:ocasio-cortez"]')?.textContent).toBe("Alexandria Ocasio-Cortez")
+      expect(screen.queryByRole("list", { name: "Submitted references" })).toBeNull()
+    }
+  )
 
   it("aborts superseded name searches and ignores their late results", async () => {
     const first = Promise.withResolvers<Response>()

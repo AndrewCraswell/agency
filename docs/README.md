@@ -29,4 +29,4 @@ Outstand product research: [documentation index](../apps/outstand/docs/README.md
 | [hooks.md](hooks.md)             | React hook conventions **and** the full `@mantine/hooks` catalog — read before writing a new hook.                                                          |
 | [database-performance.md](database-performance.md) | Privacy-safe PostgreSQL query statistics and the targeted AI diagnosis workflow. |
 | [database-refresh-policy.md](database-refresh-policy.md) | Complete production-to-staging table policies, privacy boundaries and refresh release gates. |
-| [environments-and-deployments.md](environments-and-deployments.md) | Legislation CI/CD, Railway environments, database refreshes, migration ownership, previews and CDN policy. |
+| [environments-and-deployments.md](environments-and-deployments.md) | Legislation CI/CD, hosting environments, database refreshes, migration ownership, previews and CDN policy. |
