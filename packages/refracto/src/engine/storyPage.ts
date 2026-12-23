@@ -1,8 +1,9 @@
+import { setTimeout as delay } from "node:timers/promises"
 import type { Browser, Page } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { measureContent } from "./measureContent.ts"
-import { preparePage, waitForStory, type StoryReadiness } from "./pageScripts.ts"
+import { preparePage, waitForQuiet, waitForStory, type StoryReadiness } from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 
@@ -11,6 +12,12 @@ const START_TIME = Date.UTC(2026, 0, 1, 12)
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
+
+/** How long a page has to stay the same to count as settled. Longer than the usual delay before a search starts. */
+const QUIET_MS = 500
+
+/** How long to wait for a page to settle. Some never do, such as one that counts seconds. */
+const SETTLE_LIMIT_MS = 3000
 
 /** How much longer than the story's own timeout to wait for the page to answer. */
 const RESPONSE_LIMIT_MS = 2000
@@ -30,7 +37,8 @@ export type StoryCapture =
 /** One browser page that captures stories one after another. */
 export interface StoryPage {
   page: Page
-  capture(identity: StoryIdentity, mode: CaptureMode): Promise<StoryCapture>
+  /** With `settle`, it also waits for changes that a story makes after it has finished, such as a list that opens late. */
+  capture(identity: StoryIdentity, mode: CaptureMode, options?: { settle?: boolean }): Promise<StoryCapture>
   close(): Promise<void>
 }
 
@@ -90,9 +98,22 @@ export async function openStoryPage(
     throw new Error("The story left or reloaded its page.")
   }
 
+  /** Waits until, for a while, the page hasn't changed and hasn't asked for a file. */
+  async function waitUntilSettled() {
+    const limit = delay(SETTLE_LIMIT_MS, true, { ref: false })
+    let count: number
+    let isOver: boolean
+
+    do {
+      count = requests.count()
+      isOver = await Promise.race([page.evaluate(waitForQuiet, QUIET_MS).then(() => false), limit])
+      await requests.settle(NETWORK_LIMIT_MS)
+    } while (!isOver && requests.count() !== count)
+  }
+
   return {
     page,
-    async capture(identity, mode) {
+    async capture(identity, mode, { settle = false } = {}) {
       await applyMode(mode)
       await clearStorage()
       requests.reset()
@@ -103,6 +124,11 @@ export async function openStoryPage(
       }
 
       await requests.settle(NETWORK_LIMIT_MS)
+
+      if (settle) {
+        await waitUntilSettled()
+      }
+
       const image = await takeScreenshot(page, timeoutMs)
 
       const content = await page.evaluate(measureContent)
@@ -156,6 +182,7 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
 
 function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachableHost }: HostWatcher) {
   const pending = new Set<unknown>()
+  let count = 0
   let notify: (() => void) | undefined
 
   const finish = (request: unknown) => {
@@ -174,6 +201,7 @@ function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachab
     }
 
     pending.add(request)
+    count += 1
 
     if (url.origin !== origin) {
       onExternalHost(url.host)
@@ -194,6 +222,7 @@ function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachab
 
   return {
     reset: () => pending.clear(),
+    count: () => count,
     async settle(limitMs: number) {
       if (pending.size === 0) {
         return
