@@ -23,3 +23,5 @@ export const NoIssues: Story = { args: { component: { ...component, issueCount: 
 export const LongName: Story = {
   args: { component: { ...component, name: "NavigationDrawerCollapsibleSectionWithBadge" } }
 }
+
+export const NoPicture: Story = { args: { component: { ...component, picture: null } } }
