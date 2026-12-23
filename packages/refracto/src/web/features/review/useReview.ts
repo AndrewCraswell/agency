@@ -9,6 +9,7 @@ import type {
   Verdict
 } from "../../../review/model.ts"
 import { useGetConversationsQuery, useSetFlakyMutation } from "../../shared/api/reviewApi.ts"
+import type { CommentDraft, Guest } from "../../shared/components/CommentBox/commentDraft.ts"
 import { isHoldingUp } from "../../shared/components/Conversation/Conversation.utils.ts"
 import { keepMentioned } from "../../shared/components/MentionText/MentionText.utils.ts"
 import { useAttempt } from "../../shared/hooks/useAttempt.ts"
@@ -48,6 +49,7 @@ const COMMENT_BLOCK: Block = {
 
 const NO_CONVERSATIONS: readonly Conversation[] = []
 const NO_MENTIONS: readonly Mention[] = []
+const NO_GUESTS: readonly Guest[] = []
 
 export type Review = ReturnType<typeof useReview>
 
@@ -62,7 +64,7 @@ export function useReview(run: RunDetails) {
   const myAnswer = useMyAnswer(run)
   const isLive = run.outcome === "review" && !myAnswer
   const draft = isLive ? saved : EMPTY_DRAFT
-  const { note, mentions = NO_MENTIONS } = draft
+  const { note, mentions = NO_MENTIONS, guests = NO_GUESTS } = draft
 
   function isHeldUp({ id }: Change) {
     return holding.some(({ place }) => place?.changeId === id)
@@ -123,14 +125,15 @@ export function useReview(run: RunDetails) {
     conversationsOf: ({ id }: Change) => conversations.filter(({ place }) => place?.changeId === id),
     note,
     mentions,
+    guests,
     verdictOf: (change: Change) => verdictOf(change, draft),
     isSetAside: (change: Change) => isSetAside(change, draft),
     isWaiting: (change: Change) => isWaiting(change, draft),
     newIssuesOf: (change: Change) => newIssuesOf(change, draft),
     findBlock: findAnyBlock,
     decide,
-    setNote: (text: string, mentioned: readonly Mention[]) =>
-      update(run.id, (current) => ({ ...current, note: text, mentions: mentioned })),
+    setNote: ({ text, ...people }: Pick<CommentDraft, "guests" | "mentions" | "text">) =>
+      update(run.id, (current) => ({ ...current, note: text, ...people })),
     acceptIssue: (change: Change, issue: Issue, reason: string) =>
       update(run.id, (current) => ({
         ...current,

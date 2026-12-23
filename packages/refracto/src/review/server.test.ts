@@ -68,6 +68,20 @@ describe("the review server", () => {
     expect(saveSettings).toHaveBeenCalledOnce()
   })
 
+  it("takes a comment with as many large pictures as it may have", async () => {
+    const { send, origin } = await startServer()
+    const picture = { width: 1600, height: 1600, scale: 1, background: "transparent" }
+    const pictures = Array.from({ length: 6 }, () => ({
+      ...picture,
+      url: `data:image/webp;base64,${"A".repeat(3_000_000)}`
+    }))
+    const body = JSON.stringify({ place: null, isBlocking: false, message: { text: "", mentions: [], pictures } })
+
+    expect(
+      await send("/api/runs/1042/conversations", { method: "POST", body, headers: { ...json, origin } })
+    ).toMatchObject({ status: 200 })
+  })
+
   it("refuses a website that points its own name at this computer", async () => {
     const { send } = await startServer()
 

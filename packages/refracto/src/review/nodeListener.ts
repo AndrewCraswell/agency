@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { handleReviewRequest } from "./handleRequest.ts"
-import type { ReviewSource } from "./source.ts"
+import { MOST_PICTURE_CHARACTERS } from "./schemas.ts"
+import { MOST_PICTURES, type ReviewSource } from "./source.ts"
 
-const MOST_BYTES = 1_000_000
+/** The app sends nothing larger than a comment with all its pictures. The rest is for the words around them. */
+const MOST_BYTES = MOST_PICTURES * MOST_PICTURE_CHARACTERS + 1_000_000
 
 /** Answers the app's own requests, and refuses any that another website could have sent. */
 export async function answerReviewRequest(

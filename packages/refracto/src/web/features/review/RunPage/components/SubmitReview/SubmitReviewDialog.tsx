@@ -19,6 +19,7 @@ import { useGetConversationsQuery, useSubmitReviewMutation } from "../../../../.
 import { AvatarStack } from "../../../../../shared/components/AvatarStack/AvatarStack.tsx"
 import { CommentBox } from "../../../../../shared/components/CommentBox/CommentBox.tsx"
 import { EMPTY_COMMENT } from "../../../../../shared/components/CommentBox/commentDraft.ts"
+import { useInviteGuests } from "../../../../../shared/components/CommentBox/useInviteGuests.ts"
 import { linkToConversation } from "../../../../../shared/components/Conversation/Conversation.utils.ts"
 import { InlineMessage } from "../../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { MarkedAvatar } from "../../../../../shared/components/MarkedAvatar/MarkedAvatar.tsx"
@@ -46,6 +47,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
   const classes = useSubmitReviewDialogStyles()
   const navigate = useNavigate()
   const notify = useNotify()
+  const inviteGuests = useInviteGuests()
   const panel = useCommentsPanel()
   const [, setDecidedList] = useDecidedList()
   const { me } = useMe()
@@ -53,6 +55,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
   const conversations = useGetConversationsQuery(run.id)
   const [submitReview, { isLoading, error }] = useSubmitReviewMutation()
   const [wasTried, setWasTried] = useState(false)
+  const note = { ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests }
   const rejected = run.changes.filter((change) => review.verdictOf(change) === "rejected")
   const approved = run.changes.filter((change) => review.verdictOf(change) === "approved")
   const flaky = run.changes.filter((change) => change.needsDecision && review.isSetAside(change))
@@ -89,6 +92,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
       onOpenChange(false)
       discard(run.id)
       notify(describeResult(run, isRejecting, standing))
+      inviteGuests(note)
       await navigate({ to: "/runs" })
     }
   }
@@ -152,10 +156,10 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
               <CommentBox
                 kind="note"
                 label={noteLabel}
-                draft={{ ...EMPTY_COMMENT, text: review.note, mentions: review.mentions }}
+                draft={note}
                 run={run}
                 isInvalid={showsMissingNote}
-                onChange={({ text, mentions }) => review.setNote(text, mentions)}
+                onChange={({ text, mentions, guests }) => review.setNote({ text, mentions, guests })}
               />
               {showsMissingNote && (
                 <Caption1 role="alert" className={classes.missing}>

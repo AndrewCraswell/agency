@@ -1,8 +1,8 @@
 import { z } from "zod"
+import { MOST_PICTURES } from "./source.ts"
 
 /** Large enough for a screenshot of a whole desktop. */
-const MOST_PICTURE_CHARACTERS = 8_000_000
-const MOST_PICTURES = 6
+export const MOST_PICTURE_CHARACTERS = 8_000_000
 
 const share = z.number().min(0).max(1)
 const boxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
