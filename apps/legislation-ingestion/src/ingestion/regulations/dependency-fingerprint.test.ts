@@ -70,6 +70,21 @@ it("is stable across mapping order and YAML formatting", () => {
   expect(regulatoryDependencyFingerprint(JSON.stringify(lock), "apps/legislation", ["parser"])).toBe(fingerprint(lock))
 })
 
+it("reads the workspace's document when pnpm writes its own version before it", () => {
+  const lock = fixture()
+  const packageManager = {
+    lockfileVersion: "9.0",
+    importers: { ".": { packageManagerDependencies: { pnpm: { specifier: "12.10.1", version: "12.10.1" } } } },
+    packages: { "pnpm@12.10.1": { resolution: { integrity: "pnpm-integrity" } } },
+    snapshots: { "pnpm@12.10.1": {} }
+  }
+  const read = (first: string) =>
+    regulatoryDependencyFingerprint(`---\n${first}\n---\n${stringify(lock)}`, "apps/legislation", ["parser"])
+
+  expect(read(stringify(packageManager))).toBe(fingerprint(lock))
+  expect(() => read("lockfileVersion: '9.0'\nlockfileVersion: '9.0'")).toThrow("shape_dependency_lock_invalid")
+})
+
 it("rejects missing roots, unsupported references, missing snapshots and duplicate YAML keys", () => {
   const lock = fixture()
   expect(() => regulatoryDependencyFingerprint(stringify(lock), "absent", ["parser"])).toThrow(

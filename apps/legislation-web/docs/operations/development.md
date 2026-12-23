@@ -3,7 +3,7 @@
 ## Requirements
 
 - Node.js 24 or newer.
-- pnpm 11.
+- pnpm 12.
 - Docker Desktop or another Docker Compose-compatible runtime for PostgreSQL integration work.
 - The monorepo dependencies installed from the repository root.
 
