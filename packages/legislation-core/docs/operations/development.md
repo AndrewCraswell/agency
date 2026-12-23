@@ -2,7 +2,7 @@
 
 C owns the single PostgreSQL 18/pgvector Compose definition, migration history, schema and database primitives.
 The local database binds only to `127.0.0.1:55432`, with a dedicated Compose project and volume.
-Run from the repository root with Node 24, pnpm 11 and a Compose-compatible Docker runtime:
+Run from the repository root with Node 24, pnpm 12 and a Compose-compatible Docker runtime:
 
 ```powershell
 pnpm --filter @repo/legislation-core db:up

@@ -34,7 +34,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Install pnpm
-        run: npm install --global pnpm@11.9.0
+        run: npm install --global pnpm@12.10.1
       - name: Resolve pnpm store
         id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
