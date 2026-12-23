@@ -116,8 +116,8 @@ about 0.2 seconds to render, 0.16 to stop changing, 0.1 to finish drawing, 0.1 f
 accessibility check. The waits in between keep the pictures the same, so they stay. The next large step is to capture only
 the stories that a change can affect.
 
-The image is 174 MB compressed, and Playwright's own image with the same browser is about 1 GB. Building it takes 40 seconds
-on GitHub and about two minutes on the computer above.
+The published image is a download of 187 MB, and Playwright's own image with the same browser is about 1 GB. Building it takes
+40 seconds on GitHub and about two minutes on the computer above.
 
 ### Doing more at once
 
