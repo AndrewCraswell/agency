@@ -18,7 +18,7 @@ search replication and Trigger.dev orchestration. This app does not host the web
 - `pnpm --filter legislation-ingestion test:python`: Python unittest discovery.
 - `pnpm --filter legislation-ingestion test:coverage`: worker, parsing and tool coverage; Python runs separately.
 
-Use Node 24 or later, pnpm 11 and the Python runtime pinned by the scraper Dockerfiles. Install workspace links before
+Use Node 24 or later, pnpm 12 and the Python runtime pinned by the scraper Dockerfiles. Install workspace links before
 compiling consumers. Migration assets and database setup belong to `@repo/legislation-core`; W releases migrations
 explicitly through `pnpm --filter legislation-web db:migrate`. They are not an importer CLI or startup command. Root
 verification must sequence database suites across apps, not run them concurrently.

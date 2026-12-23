@@ -46,12 +46,16 @@ export async function startCaptureWorker(
   let storyPage: StoryPage = await openPage()
 
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
-  async function capture(identity: StoryIdentity, mode: CaptureMode): Promise<StoryCapture> {
+  async function capture(
+    identity: StoryIdentity,
+    mode: CaptureMode,
+    options?: { settle: boolean }
+  ): Promise<StoryCapture> {
     let problem = ""
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        return await storyPage.capture(identity, mode)
+        return await storyPage.capture(identity, mode, options)
       } catch (error) {
         problem = describeError(error)
         await storyPage.close().catch(() => undefined)
@@ -62,18 +66,11 @@ export async function startCaptureWorker(
     return { status: "failed", reason: "browser", message: problem, image: null, content: null }
   }
 
-  /** Captures a story again and returns its image, or null if the story failed this time. */
-  async function captureAgain(identity: StoryIdentity, mode: CaptureMode) {
-    const second = await capture(identity, mode)
-
-    return second.status === "captured" ? { hash: hashBytes(second.image), image: second.image } : null
-  }
-
   async function check(
-    first: Extract<StoryCapture, { status: "captured" }>,
+    { accessibility }: Extract<StoryCapture, { status: "captured" }>,
     context: { mode: CaptureMode; imageHash: string; accepted: Readonly<Record<string, number>> }
   ): Promise<AccessibilityResult> {
-    if (!checks || context.mode.accessibility === false || !first.accessibility.enabled) {
+    if (!checks || context.mode.accessibility === false || !accessibility.enabled) {
       return { status: "off" }
     }
 
@@ -87,7 +84,7 @@ export async function startCaptureWorker(
       return {
         status: "checked",
         reused,
-        strict: first.accessibility.strict,
+        strict: accessibility.strict,
         violations: markNewViolations(violations, context.accepted)
       }
     } catch (error) {
@@ -110,56 +107,65 @@ export async function startCaptureWorker(
       }
     }
 
-    const imageHash = hashBytes(first.image)
-    const accessibility = await check(first, { mode, imageHash, accepted: acceptedViolations })
+    /** Describes a capture. Its story has to be open still, because axe reads the page. */
+    const examine = async (taken: Extract<StoryCapture, { status: "captured" }>) => {
+      const hash = hashBytes(taken.image)
+      const accessibility = await check(taken, { mode, imageHash: hash, accepted: acceptedViolations })
+
+      return { hash, image: taken.image, content: taken.content, accessibility }
+    }
+    let look = await examine(first)
+    let unstable = false
+
+    // Once is enough for an approved image, even from another environment: it has already shown up twice.
+    if (look.hash !== (baseline?.image ?? previous?.image)) {
+      const second = await capture(identity, mode, { settle: true })
+
+      if (second.status === "failed") {
+        unstable = true
+      } else if (hashBytes(second.image) !== look.hash) {
+        // The first capture may have come too early, so the one that waited for the story to settle counts.
+        unstable = true
+        look = await examine(second)
+      }
+    }
+
     const describe = (visual: VisualResult): StoryOutcome => ({
       status: "captured",
       visual,
-      accessibility,
-      content: first.content
+      accessibility: look.accessibility,
+      content: look.content
     })
 
-    if (baseline?.image === imageHash) {
+    if (baseline?.image === look.hash) {
       // In a fresh clone, this brings the approved image back.
-      await blobs.write(imageHash, first.image)
+      await blobs.write(look.hash, look.image)
 
-      return describe({ status: "unchanged", image: imageHash, unstable: false })
+      return describe({ status: "unchanged", image: look.hash, unstable })
     }
 
+    const compareWith = (storedHash: string) => compareWithStored(options, storedHash, look.hash, look.image)
+
     if (!baseline?.image) {
-      await blobs.write(imageHash, first.image)
-      // An image that was approved in another environment has already shown up twice.
-      const unstable = previous?.image !== imageHash && (await captureAgain(identity, mode))?.hash !== imageHash
+      await blobs.write(look.hash, look.image)
 
       return describe({
         status: "new",
-        image: imageHash,
-        previous: previous && {
-          ...previous,
-          comparison: await compareWithStored(options, previous.image, imageHash, first.image)
-        },
+        image: look.hash,
+        previous: previous && { ...previous, comparison: await compareWith(previous.image) },
         unstable
       })
     }
 
-    const second = await captureAgain(identity, mode)
-
-    if (second?.hash === baseline.image) {
-      await blobs.write(second.hash, second.image)
-
-      return describe({ status: "unchanged", image: second.hash, unstable: true })
-    }
-
-    const comparison = await compareWithStored(options, baseline.image, imageHash, first.image)
-    const unstable = second?.hash !== imageHash
+    const comparison = await compareWith(baseline.image)
 
     if (comparison.status === "same") {
       return describe({ status: "unchanged", image: baseline.image, unstable })
     }
 
-    await blobs.write(imageHash, first.image)
+    await blobs.write(look.hash, look.image)
 
-    return describe({ status: "changed", image: imageHash, baseline: baseline.image, comparison, unstable })
+    return describe({ status: "changed", image: look.hash, baseline: baseline.image, comparison, unstable })
   }
 
   return {
