@@ -242,9 +242,12 @@ describe("deciding in the terminal after a review with a rejection", () => {
   it("saves the approvals that waited once nothing is rejected any more", async () => {
     const { records, run, readImages } = await reviewCardAndIcon()
 
-    await saveDecisions(records, run, [decide("icon", "accepted")], run)
+    expect(run.results.map(({ heldApprovals }) => heldApprovals)).toEqual([["image"], undefined])
+
+    const released = await saveDecisions(records, run, [decide("icon", "accepted")], run)
 
     expect(await readImages()).toEqual({ "card/default": "new", "icon/default": "new" })
+    expect(released.results.map(({ heldApprovals }) => heldApprovals)).toEqual([undefined, undefined])
   })
 
   it("can reject the approved story too, although its baseline never changed", async () => {

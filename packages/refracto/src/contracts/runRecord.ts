@@ -128,6 +128,8 @@ export interface StoryResult extends StoryIdentity {
     /** Set once the baselines say how the story fails now, or that it no longer does. */
     failure?: "accepted"
   }
+  /** What was accepted but isn't in the baselines yet, because the review rejected something else. */
+  heldApprovals?: readonly ("image" | "violations")[]
 }
 
 export interface Author {

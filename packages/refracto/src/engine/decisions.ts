@@ -1,4 +1,4 @@
-import { isEmptyObject, isEqual } from "es-toolkit"
+import { isEmptyObject, isEqual, omit } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Decision, ImageComparison, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
@@ -28,17 +28,19 @@ export function applyDecisions(
   decisions: readonly ReviewDecision[],
   baselines?: BaselineManifest["entries"]
 ): { run: RunRecord; changes: BaselineChange[] } {
-  const results = run.results.map((result) =>
-    decisions
-      .filter(
-        ({ key, part }) =>
-          key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
-      )
-      .reduce<StoryResult>(
-        (current, { part, decision }) => ({ ...current, decisions: { ...current.decisions, [part]: decision } }),
-        result
-      )
-  )
+  const results = run.results.map((result) => {
+    const ownDecisions = decisions.filter(
+      ({ key, part }) =>
+        key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
+    )
+
+    return ownDecisions.length === 0
+      ? result
+      : ownDecisions.reduce<StoryResult>(
+          (current, { part, decision }) => ({ ...current, decisions: { ...current.decisions, [part]: decision } }),
+          withoutHold(result)
+        )
+  })
   const decided = { ...run, results }
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
   const endsWait = holdsBackApprovals(run) && !holdsBackApprovals(decided)
@@ -55,7 +57,7 @@ export function applyDecisions(
     return isEqual(from, to) ? [] : [{ key: result.key, from, to }]
   })
 
-  return { run: decided, changes }
+  return { run: endsWait ? { ...decided, results: results.map(withoutHold) } : decided, changes }
 }
 
 /** Updates the baselines and the saved run together. Returns the updated run. */
@@ -98,8 +100,28 @@ export async function saveReview(
     const current = takenBack.length > 0 ? await updateApproved(records, latest, takenBack) : latest
     const reviewed = { ...applyDecisions(current, decisions).run, review }
 
-    return holdsBackApprovals(reviewed) ? reviewed : updateApproved(records, { ...current, review }, decisions)
+    return holdsBackApprovals(reviewed)
+      ? {
+          ...reviewed,
+          results: reviewed.results.map((result, index) => holdApprovals(result, current.results[index]!))
+        }
+      : updateApproved(records, { ...current, review }, decisions)
   })
+}
+
+/** Marks what a review accepted without changing the baselines. What the terminal accepted before is already in them. */
+function holdApprovals(result: StoryResult, before: StoryResult): StoryResult {
+  const heldApprovals = (["image", "violations"] as const).filter(
+    (part) =>
+      result.decisions[part] === "accepted" &&
+      (before.decisions[part] !== "accepted" || before.heldApprovals?.includes(part))
+  )
+
+  return heldApprovals.length > 0 ? { ...result, heldApprovals } : result
+}
+
+function withoutHold(result: StoryResult): StoryResult {
+  return result.heldApprovals ? omit(result, ["heldApprovals"]) : result
 }
 
 /** Applies decisions to a run and to the baselines. Returns the run, which the caller still has to save. */

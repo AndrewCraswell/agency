@@ -1,21 +1,19 @@
-import type { RunRecord } from "../../contracts/runRecord.ts"
-import { holdsBackApprovals } from "../../engine/decisions.ts"
+import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 
 /** Leaves out the approvals that a rejected story holds back, for views that show what is in the baselines. */
 export function withoutHeldApprovals(run: RunRecord): RunRecord {
-  if (!holdsBackApprovals(run)) {
-    return run
-  }
+  return { ...run, results: run.results.map(withoutHeld) }
+}
+
+function withoutHeld(result: StoryResult): StoryResult {
+  const { decisions, heldApprovals = [] } = result
 
   return {
-    ...run,
-    results: run.results.map((result) => ({
-      ...result,
-      decisions: {
-        ...result.decisions,
-        image: result.decisions.image === "accepted" ? null : result.decisions.image,
-        violations: result.decisions.violations === "accepted" ? null : result.decisions.violations
-      }
-    }))
+    ...result,
+    decisions: {
+      ...decisions,
+      image: heldApprovals.includes("image") ? null : decisions.image,
+      violations: heldApprovals.includes("violations") ? null : decisions.violations
+    }
   }
 }

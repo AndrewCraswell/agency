@@ -250,6 +250,38 @@ describe("submitting a review", () => {
     })
   })
 
+  it.each(["before", "after"])(
+    "shows a picture as approved when someone accepted it in the terminal %s a review with a rejection",
+    async (moment) => {
+      const key = "card--default/default"
+      const run = createRun([createEdit("card--default"), createChange("icon--new")])
+      const { source, records, blobs, readBaselines } = await openRun(run)
+      await records.updateBaselines(run, [{ key, from: null, to: { image: approvedImage, violations: {} } }])
+      await Promise.all([blobs.write(approvedImage, new Uint8Array(24)), blobs.write("new", new Uint8Array(24))])
+      const acceptInTerminal = () => saveDecisions(records, run, [{ key, part: "image", decision: "accepted" }], run)
+
+      if (moment === "before") {
+        await acceptInTerminal()
+      }
+
+      await source.submitReview("run-1", {
+        verdicts: { "card--default": "approved", "icon--new": "rejected" },
+        acceptedIssues: {},
+        note: "The icon is blurry"
+      })
+
+      if (moment === "after") {
+        await acceptInTerminal()
+      }
+
+      expect(await readBaselines()).toEqual({ [key]: { image: "new", violations: {} } })
+      expect(await source.loadComponent("card")).toMatchObject({
+        versions: [{ id: "run-1" }],
+        stories: [{ pictures: { default: { url: "/api/pictures/new" } } }]
+      })
+    }
+  )
+
   it("doesn’t approve a story whose new violations nobody accepted", async () => {
     const withViolation = createChange("card--new", {
       outcome: {
