@@ -6,8 +6,7 @@
   "workspaces": {
     ".": {
       "entry": ["turbo/generators/config.ts"],
-      "ignoreDependencies": ["@vitest/expect"],
-      "ignoreBinaries": ["ado-npm-auth"]
+      "ignoreDependencies": ["@vitest/expect"]
     },
     "apps/scoring": {
       "entry": ["simulator/src/**/*.test.{ts,tsx}"],
