@@ -55,6 +55,11 @@ jobs:
             echo "There is nothing to save."
             exit 0
           fi
+          # The dashboard has the newest runs in memory together, and anyone's pull request can send one. They have about 0.1 MB.
+          if [ "$(find "$FOLDER/.refracto/parts" -name part.json -exec cat {} + | wc -c)" -gt 1000000 ]; then
+            echo "::error::These results are too large for the dashboard."
+            exit 2
+          fi
           # 1 means that the run needs a review, which is what the dashboard is for.
           node packages/refracto/src/cli/main.ts --cwd "$FOLDER" merge || [ $? -eq 1 ]
       - name: Get the Storybook

@@ -2,9 +2,8 @@ import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vitest"
 import { localFolder } from "../adapters/localFolder.ts"
-import type { StoryResult } from "../contracts/runRecord.ts"
 import { hashBytes, writeBlob } from "../engine/blobs.ts"
-import { contrast, createResult, createRun } from "../fixtures/results.ts"
+import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { collectParts, deleteParts, startPart } from "./partFiles.ts"
 
@@ -17,7 +16,8 @@ it("carries the results and only the new images to the machine that joins the pa
   const part = await startPart(dataDir, { index: 1, count: 2 }, machine)
   const drawn = await writeBlob(part.blobs, bytes("new"))
   await writeBlob(part.blobs, bytes("approved"))
-  const run = createRun([createResult()])
+  const outcome = { status: "failed", reason: "play", message: "No button", image: drawn, content: null } as const
+  const run = createRun([createResult({ baseline: { image: approved, violations: {} }, outcome })])
   await part.save(run, ["button--primary/default"])
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
@@ -33,25 +33,13 @@ it("carries the results and only the new images to the machine that joins the pa
   expect(await collectParts(dataDir, other)).toEqual([])
 })
 
-it("refuses a part that approves itself, or that has a link that could run code", async () => {
-  const collect = async (result: StoryResult) => {
-    const dataDir = await createTemporaryFolder()
-    const blobs = localFolder(path.join(dataDir, "images"))
-    const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
-    await part.save(createRun([result]), [])
+it("names the file and the value when it can't use a part", async () => {
+  const dataDir = await createTemporaryFolder()
+  const blobs = localFolder(path.join(dataDir, "images"))
+  const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
+  await part.save({ ...createRun([]), startedAt: "yesterday" }, [])
 
-    return collectParts(dataDir, blobs)
-  }
-  const violation = { ...contrast, helpUrl: "javascript:alert(1)", isNew: true }
-  const outcome = {
-    status: "captured",
-    visual: { status: "unchanged", image: "old", unstable: false },
-    accessibility: { status: "checked", reused: false, strict: false, violations: [violation] },
-    content: null
-  } as const
-
-  await expect(collect(createResult({ outcome }))).rejects.toThrow("helpUrl")
-  await expect(collect(createResult({ decisions: { image: "accepted", violations: null } }))).rejects.toThrow("image")
+  await expect(collectParts(dataDir, blobs)).rejects.toThrow(/part\.json[^]*run\.startedAt/)
 })
 
 it("doesn't let a damaged image take the name of a good one", async () => {

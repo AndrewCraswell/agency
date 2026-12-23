@@ -27,7 +27,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
 | Pause videos and go back to their start | A story with a playing video gives another picture each time |
 | Show several projects in one dashboard | One Worker shows one project |
-| Delete old files from R2 | Nothing does. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
+| Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Sign in, comments, and approvals
 

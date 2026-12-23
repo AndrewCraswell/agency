@@ -7,25 +7,7 @@ import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { writeBlob } from "../engine/blobs.ts"
 import type { FinishedPart, RunPart } from "../engine/runParts.ts"
-
-/** What a part may not hold, because it can come from someone else's fork: approvals, and links that run code. */
-const safePart = z.looseObject({
-  run: z.looseObject({
-    review: z.null(),
-    results: z.array(
-      z.looseObject({
-        decisions: z.strictObject({ image: z.null(), violations: z.null() }),
-        outcome: z.looseObject({
-          accessibility: z
-            .looseObject({
-              violations: z.array(z.looseObject({ helpUrl: z.string().regex(/^(?:https?:\/\/|$)/) })).optional()
-            })
-            .optional()
-        })
-      })
-    )
-  })
-})
+import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
 
@@ -68,16 +50,17 @@ export async function collectParts(dataDir: string, blobs: BlobStore): Promise<F
   // The name comes from the content again, so a damaged image can't take the place of a good one.
   await Promise.all(images.map(async (file) => writeBlob(blobs, await readFile(file))))
 
-  return Promise.all(
-    files
-      .filter((file) => path.basename(file) === PART_FILE)
-      .map(async (file) => {
-        const part: unknown = JSON.parse(await readFile(file, "utf8"))
-        safePart.parse(part)
+  return Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
+}
 
-        return part as FinishedPart
-      })
-  )
+async function readPart(file: string): Promise<FinishedPart> {
+  const part = partSchema.safeParse(JSON.parse(await readFile(file, "utf8")))
+
+  if (!part.success) {
+    throw new Error(`Refracto can't use the results in ${file}.\n${z.prettifyError(part.error)}`)
+  }
+
+  return part.data
 }
 
 export async function deleteParts(dataDir: string): Promise<void> {

@@ -480,8 +480,9 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 
 **Forks.** The first workflow has no secrets, so anyone's pull request can run it. The second has the keys to R2, and GitHub
 always runs it with the code on the main branch. To it, a pull request's results are only data: GitHub says which branch and
-commit they belong to, every run gets a new ID, so none can replace another, and parts that hold approvals or unsafe links are
-refused. A fork's Storybook is code and not data, so it [isn't published](#publishing-the-storybook).
+commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
+refuses approvals, links that run code, and anything it doesn't know. One bad value could otherwise keep the dashboard from
+showing any run. A run of more than 1 MB is refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it [isn't published](#publishing-the-storybook).
 
 **Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
 database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names

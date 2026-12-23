@@ -1,24 +1,25 @@
 import { z } from "zod"
 import type { BaselineChange, BaselineEntry, BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
 
+export const environmentSchema = z.object({
+  id: z.string(),
+  os: z.enum(["windows", "linux", "macos"]),
+  browser: z.enum(["chromium"]),
+  browserVersion: z.string()
+})
+
+export const failureReasonSchema = z.enum(["missing", "render", "play", "timeout", "browser"])
+
+export const baselineEntrySchema = z.object({
+  image: z.string().nullable(),
+  violations: z.record(z.string(), z.number()),
+  failure: z.object({ reason: failureReasonSchema, message: z.string() }).optional()
+})
+
 const manifestSchema = z.object({
-  environment: z.object({
-    id: z.string(),
-    os: z.enum(["windows", "linux", "macos"]),
-    browser: z.enum(["chromium"]),
-    browserVersion: z.string()
-  }),
+  environment: environmentSchema,
   createdAt: z.string(),
-  entries: z.record(
-    z.string(),
-    z.object({
-      image: z.string().nullable(),
-      violations: z.record(z.string(), z.number()),
-      failure: z
-        .object({ reason: z.enum(["missing", "render", "play", "timeout", "browser"]), message: z.string() })
-        .optional()
-    })
-  )
+  entries: z.record(z.string(), baselineEntrySchema)
 })
 
 /** Reads a file of baselines. `source` says where it is, for the person who has to repair it. */
