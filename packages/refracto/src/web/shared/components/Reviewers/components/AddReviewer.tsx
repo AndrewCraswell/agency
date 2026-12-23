@@ -2,7 +2,8 @@ import { Body1, Combobox, Dropdown, Option, Persona, Spinner } from "@fluentui/r
 import { sortBy } from "es-toolkit"
 import { useEffect, useRef, useState } from "react"
 import type { RunDetails, RunSummary, Someone } from "../../../../../review/model.ts"
-import { useFindPeopleQuery, useSetReviewerMutation } from "../../../api/reviewApi.ts"
+import { useSetReviewerMutation } from "../../../api/reviewApi.ts"
+import { usePeopleSearch } from "../../../hooks/usePeopleSearch.ts"
 import { useSave } from "../../../hooks/useSave.ts"
 import { describeSomeone } from "../../MentionText/MentionText.utils.ts"
 import { Quiet } from "../../Quiet/Quiet.tsx"
@@ -26,14 +27,15 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
   const [isOptional, setIsOptional] = useState(true)
   const [setReviewer] = useSetReviewerMutation()
   const text = search.trim()
-  const { currentData, data, isError, isFetching, refetch } = useFindPeopleQuery(text)
-  const found = currentData ?? data
+  const { found, isCurrent, isError, isFetching, refetch } = usePeopleSearch(text)
   const changes = "changes" in run ? run.changes : run.preview
   const ownsSome = ({ owns }: Someone) => changes.some(({ title }) => owns.includes(title))
   const isAsked = ({ id }: Someone) => id === run.author?.id || run.reviewers.some(({ person }) => person.id === id)
   const candidates = sortBy(found?.people.filter((person) => person.canOpenProject && !isAsked(person)) ?? [], [
     (person) => (ownsSome(person) ? 0 : 1)
   ]).slice(0, MOST_PEOPLE)
+
+  const isMissing = !isCurrent && candidates.length === 0
 
   useEffect(() => field.current?.focus(), [])
 
@@ -70,12 +72,12 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
         onChange={({ target }) => setSearch(target.value)}
         onOptionSelect={(_, { optionValue }) => handlePick(optionValue)}
       >
-        {!found && !isError && (
+        {isMissing && !isError && (
           <Option disabled value="" text="Looking for people" checkIcon={null} className={classes.busy}>
             <Spinner size="tiny" label="Looking for people" />
           </Option>
         )}
-        {!found && isError && (
+        {isMissing && isError && (
           <Option value={TRY_AGAIN} text="Try again" checkIcon={null} disabled={isFetching}>
             <span className={classes.problem}>
               <Body1 className={classes.problemText}>People didn’t load</Body1>
@@ -92,7 +94,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
             />
           </Option>
         ))}
-        {found && candidates.length === 0 && (
+        {isCurrent && candidates.length === 0 && (
           <Option disabled value="" text="Nobody">
             {text ? `Nobody is called “${text}”` : "Everyone is already here"}
           </Option>

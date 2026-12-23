@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react"
 import type { Mention, PeopleSearch } from "../../../../review/model.ts"
-import { useFindPeopleQuery } from "../../api/reviewApi.ts"
 import { useMe } from "../../hooks/useMe.ts"
+import { usePeopleSearch } from "../../hooks/usePeopleSearch.ts"
 import {
   findMentionQuery,
   groupCandidates,
@@ -22,12 +22,12 @@ export function useMentionMenu(
   const { me } = useMe()
   const [query, setQuery] = useState<MentionQuery | null>(null)
   const [position, setPosition] = useState(0)
-  const { currentData, data, isError, isFetching, refetch } = useFindPeopleQuery(query?.text ?? "", { skip: !query })
-  // While the next names load, the ones before them stay, so that the list doesn't flicker.
-  const found = currentData ?? data ?? NOBODY
-  const groups = groupCandidates(found, query?.text ?? "", { ...context, meId: me?.id })
+  const search = query?.text ?? ""
+  const { found = NOBODY, isCurrent, isError, isFetching, refetch } = usePeopleSearch(search, { skip: !query })
+  const groups = groupCandidates(found, search, { ...context, meId: me?.id })
   const candidates = groups.flatMap((group) => group.candidates)
-  const hasNobody = currentData !== undefined && candidates.length === 0
+  const hasNobody = isCurrent && candidates.length === 0
+  const isLoading = isFetching && !isCurrent && candidates.length === 0
 
   function pick(candidate: Candidate) {
     if (query) {
@@ -51,7 +51,8 @@ export function useMentionMenu(
     }
 
     if (!active) {
-      return false
+      // Enter sends the comment otherwise, without the person that someone is about to mention.
+      return isLoading && key === "Enter"
     }
 
     if (key === "ArrowDown" || key === "ArrowUp") {
@@ -73,11 +74,11 @@ export function useMentionMenu(
   return {
     // One letter that fits nobody is more likely the start of something else.
     isOpen: query !== null && !(hasNobody && query.text.length < 2),
-    text: query?.text ?? "",
+    text: search,
     groups,
     active: candidates[position],
-    isLoading: isFetching && !currentData && !data,
-    hasFailed: isError && !isFetching && !currentData,
+    isLoading,
+    hasFailed: isError && !isFetching && !isCurrent,
     /** How many people fit, if the list leaves some out. */
     count: found.count > found.people.length ? found.count : null,
     refetch,

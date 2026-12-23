@@ -1,5 +1,7 @@
+import { delay } from "es-toolkit"
 import type { Page } from "playwright"
 import { describe, expect, it } from "vitest"
+import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, prepareApp } from "../../testing/prepareApp.ts"
 import { failsToAnswer } from "../../testing/sources.ts"
@@ -22,6 +24,21 @@ async function findConversation(source: ReviewSource, text: string) {
   const conversations = await source.listConversations("1042")
 
   return conversations.find(({ messages }) => messages.some((message) => message.text.includes(text)))
+}
+
+/** Takes a moment to find the names that start with a text. */
+function withSlowNames(text: string): Partial<ReviewSource> {
+  const demo = createDemoSource()
+
+  return {
+    async findPeople(query) {
+      if (query.startsWith(text)) {
+        await delay(1500)
+      }
+
+      return demo.findPeople(query)
+    }
+  }
 }
 
 /** Clicks the part of the picture that shows, at this share of its width and height. */
@@ -51,6 +68,31 @@ describe("commenting on a picture", () => {
         messages: [{ text: "Is this bigger on purpose, @Daisy Phillips", mentions: [{ id: "daisy" }] }]
       })
     await expect.poll(isShown(page.getByText("Comment added"))).toBe(true)
+  })
+
+  it("mentions the right person when someone types faster than names arrive", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX, { source: withSlowNames("dais") })
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("Too small, @")
+    await page.getByRole("option", { name: /Kat Larsson/ }).waitFor()
+
+    await boxOf(page).pressSequentially("dais")
+    await page.keyboard.press("Enter")
+    await page.keyboard.press("Enter")
+
+    await expect
+      .poll(() => findConversation(source, "Too small"))
+      .toMatchObject({ messages: [{ text: "Too small, @Daisy Phillips", mentions: [{ id: "daisy" }] }] })
+  })
+
+  it("doesn’t send a comment while the names for it are on their way", async () => {
+    const { page, source } = await openApp(ON_A_CHECKBOX, { source: withSlowNames("") })
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("Too small, @dais")
+    await page.keyboard.press("Enter")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).waitFor()
+
+    expect(await findConversation(source, "Too small")).toBeUndefined()
   })
 
   it("works without a mouse", async () => {
