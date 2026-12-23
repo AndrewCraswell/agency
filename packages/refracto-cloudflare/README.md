@@ -3,8 +3,6 @@
 Keeps [Refracto](../refracto/README.md)'s images, runs, and Storybooks in Cloudflare R2, and hosts its review app on
 Cloudflare Workers. A team can then review a pull request in the browser, without running anything themselves.
 
-> The dashboard runs on Cloudflare, but signing in and saving a run have only been tried with small stand-ins so far.
-
 ## Keep images and runs in R2
 
 ```ts
@@ -54,6 +52,7 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     domains: ["refracto.example.com"],
     workersDev: true, // shows the Storybooks
+    placement: { region: "aws:us-east-1" }, // near GitHub
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: true },
     env: {
       BUCKET: bindings.r2({ name: "refracto" }),
@@ -65,6 +64,10 @@ export default defineConfig({
   }
 })
 ```
+
+Keep the `placement`. By default, a Worker runs near the person who opens the page, and some of those places can't
+always reach GitHub: from Seattle, about a third of the requests got no answer, so people couldn't sign in. From
+Virginia, all of them did.
 
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.

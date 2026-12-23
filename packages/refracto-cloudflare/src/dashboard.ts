@@ -18,6 +18,7 @@ const ACCESS_LIFE_MS = 5 * 60_000
 const COMMENT_IMAGES = "/comment/"
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
+const GITHUB_IS_SILENT = "GitHub isn’t answering right now. Try again in a minute."
 
 /** Someone who signed in with GitHub. */
 export interface Reviewer {
@@ -67,10 +68,16 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   const known = new Map<string, { access: Access; checkedAt: number }>()
   const noAccess = `You can’t see ${repository} on GitHub, so you can’t open its reviews.`
 
-  async function readAccess({ token }: Reviewer): Promise<Access> {
+  /** Returns `null` when GitHub doesn't say what this person may do. */
+  async function readAccess({ token }: Reviewer): Promise<Access | null> {
     const response = await fetch(`${githubUrl}/repos/${repository}`, {
       headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "refracto" }
     })
+
+    if (response.status === 429 || response.status >= 500) {
+      return null
+    }
+
     const body = (await response.json().catch(() => null)) as { permissions?: { push?: boolean } } | null
     const access = { canRead: response.ok, canReview: response.ok && body?.permissions?.push === true }
     known.set(token, { access, checkedAt: Date.now() })
@@ -78,7 +85,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     return access
   }
 
-  function readKnownAccess(reviewer: Reviewer): Promise<Access> | Access {
+  function readKnownAccess(reviewer: Reviewer): Promise<Access | null> | Access {
     const earlier = known.get(reviewer.token)
 
     return earlier && Date.now() - earlier.checkedAt < ACCESS_LIFE_MS ? earlier.access : readAccess(reviewer)
@@ -142,9 +149,13 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method === "GET") {
-      return (await readKnownAccess(reviewer)).canRead
-        ? handleReviewRequest(openSource(reviewer), request)
-        : refuse(403, noAccess)
+      const access = await readKnownAccess(reviewer)
+
+      if (!access) {
+        return refuse(503, GITHUB_IS_SILENT)
+      }
+
+      return access.canRead ? handleReviewRequest(openSource(reviewer), request) : refuse(403, noAccess)
     }
 
     if (!isSameSite(request)) {
@@ -152,7 +163,13 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     }
 
     // Someone who just lost their access can't review any more.
-    return (await readAccess(reviewer)).canReview
+    const access = await readAccess(reviewer)
+
+    if (!access) {
+      return refuse(503, GITHUB_IS_SILENT)
+    }
+
+    return access.canReview
       ? handleReviewRequest(openSource(reviewer), request)
       : refuse(403, `Only people who can push to ${repository} can review its changes.`)
   }
@@ -182,7 +199,13 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     }
 
     if (storybook) {
-      return (await readKnownAccess(reviewer)).canRead
+      const access = await readKnownAccess(reviewer)
+
+      if (!access) {
+        return new Response(GITHUB_IS_SILENT, { status: 503 })
+      }
+
+      return access.canRead
         ? openStorybook(storybook.runId, `${storybook.file}${search}`)
         : new Response(noAccess, { status: 403 })
     }
