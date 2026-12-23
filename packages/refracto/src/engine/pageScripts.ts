@@ -118,8 +118,8 @@ export function preparePage(startTime: number) {
     return
   }
 
-  // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it jumps
-  // animations to their end instead.
+  // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it pauses
+  // them instead.
   const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
@@ -285,6 +285,26 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
     )
   }
 
+  /**
+   * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Playwright
+   * finishes it right before the screenshot, and would then show its first frame instead. So this gives every animation
+   * its own direction back. They stay paused, because finishing them any earlier can change a pixel.
+   */
+  function restoreDirections() {
+    for (const { sheet } of document.head.querySelectorAll("style")) {
+      const rule = sheet?.cssRules[0]
+
+      if (
+        rule instanceof CSSStyleRule &&
+        rule.selectorText.startsWith("*") &&
+        rule.style.animationDirection === "reverse" &&
+        rule.style.animationPlayState === "paused"
+      ) {
+        rule.style.removeProperty("animation-direction")
+      }
+    }
+  }
+
   /** Components also use animations as timers, for example for how long a message stays open. Those change nothing. */
   function isTimer({ effect }: Animation): boolean {
     const keyframes = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
@@ -339,6 +359,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
   files.observe({ type: "resource" })
+  restoreDirections()
 
   try {
     return await Promise.race([
