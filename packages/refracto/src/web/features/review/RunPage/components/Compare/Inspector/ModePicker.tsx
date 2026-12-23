@@ -1,0 +1,94 @@
+import { Body1Strong, Button, Caption1, Caption1Strong, mergeClasses } from "@fluentui/react-components"
+import { ChevronDown20Regular } from "@fluentui/react-icons"
+import { useState } from "react"
+import type { Shot } from "../../../../../../../review/model.ts"
+import { PictureSheet, sheetOf } from "../../../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { Quiet } from "../../../../../../shared/components/Quiet/Quiet.tsx"
+import { PLAIN_TINT, tintOf } from "../../../../../../shared/surfaces.ts"
+import { useModePickerStyles } from "./ModePicker.styles.ts"
+
+export interface ModePickerProps {
+  shots: readonly Shot[]
+  kind: string
+  current: Shot
+  onShot: (shot: Shot) => void
+}
+
+const MOST_SHOTS = 6
+
+/** The modes this story is captured in, each with its theme and exact screen size. For a wider change, a few examples. */
+export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
+  const classes = useModePickerStyles()
+  const [showsAll, setShowsAll] = useState(false)
+  const isExamples = Boolean(shots[0]?.example)
+  const isCut = shots.length > MOST_SHOTS && !showsAll && !isExamples
+  const title = isExamples ? "Examples" : "Modes"
+
+  return (
+    <section aria-label={title} className={classes.root}>
+      <div className={classes.heading}>
+        <Body1Strong as="h3" className={classes.title}>
+          {title}
+        </Body1Strong>
+        {isExamples && <Quiet isSmall>{shots[0]?.label}</Quiet>}
+      </div>
+      <div className={classes.grid}>
+        {(isCut ? pickShots(shots, current) : shots).map((shot) => {
+          const isCurrent = shot.id === current.id
+          const [theme = "", size] = shot.label.split(", ")
+          const sheet = sheetOf(shot)
+
+          return (
+            <Button
+              key={shot.id}
+              appearance="transparent"
+              aria-pressed={isCurrent}
+              className={classes.shot}
+              onClick={() => onShot(shot)}
+            >
+              <span
+                className={mergeClasses(classes.desk, isCurrent && classes.currentDesk)}
+                style={{ background: isExamples ? PLAIN_TINT : tintOf(kind) }}
+              >
+                {sheet && (
+                  <PictureSheet
+                    {...sheet}
+                    width={78}
+                    height={44}
+                    className={mergeClasses(classes.sheet, !shot.isChanged && classes.unchanged)}
+                  />
+                )}
+              </span>
+              <span className={classes.words}>
+                <Caption1Strong className={mergeClasses(classes.name, isCurrent && classes.currentName)}>
+                  {shot.example ?? theme}
+                </Caption1Strong>
+                {!isExamples && size && <Caption1 className={classes.size}>{size}</Caption1>}
+                {!shot.isChanged && <Caption1 className={classes.note}>No change</Caption1>}
+              </span>
+            </Button>
+          )
+        })}
+      </div>
+      {isCut && (
+        <Button
+          size="small"
+          appearance="transparent"
+          icon={<ChevronDown20Regular />}
+          iconPosition="after"
+          className={classes.more}
+          onClick={() => setShowsAll(true)}
+        >
+          Show every mode
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/** Keeps the first few, and always the one that is open. */
+function pickShots(shots: readonly Shot[], current: Shot): readonly Shot[] {
+  const first = shots.slice(0, MOST_SHOTS)
+
+  return first.includes(current) ? first : [...first.slice(0, -1), current]
+}

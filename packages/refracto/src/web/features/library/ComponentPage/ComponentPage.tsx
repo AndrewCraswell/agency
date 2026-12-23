@@ -1,0 +1,108 @@
+import { Body1, Button, Subtitle1, Tab, TabList } from "@fluentui/react-components"
+import { DocumentSearch32Regular, History20Regular } from "@fluentui/react-icons"
+import { useDocumentTitle } from "@mantine/hooks"
+import { useNavigate, useParams } from "@tanstack/react-router"
+import { parseAsStringLiteral, useQueryState } from "nuqs"
+import { plural } from "../../../../plural.ts"
+import type { ComponentDetails } from "../../../../review/model.ts"
+import { describeError } from "../../../shared/api/describeError.ts"
+import { useGetComponentQuery } from "../../../shared/api/reviewApi.ts"
+import { DetailHeader } from "../../../shared/components/DetailHeader/DetailHeader.tsx"
+import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
+import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleton.tsx"
+import { StoryMenu } from "../../../shared/components/StoryMenu/StoryMenu.tsx"
+import { Thumbnail } from "../../../shared/components/Thumbnail/Thumbnail.tsx"
+import { useMe } from "../../../shared/hooks/useMe.ts"
+import { useComponentPageStyles } from "./ComponentPage.styles.ts"
+import { ComponentHistory } from "./components/ComponentHistory.tsx"
+import { ComponentIssues } from "./components/ComponentIssues.tsx"
+import { ComponentStories } from "./components/ComponentStories.tsx"
+
+const TABS = ["stories", "history", "accessibility"] as const
+
+/** One component: its stories, its approved versions, and its open issues. */
+export function ComponentPage() {
+  const classes = useComponentPageStyles()
+  const { componentId = "" } = useParams({ strict: false })
+  const navigate = useNavigate()
+  const { isMe } = useMe()
+  const { currentData: component, error, isFetching, refetch } = useGetComponentQuery(componentId)
+  const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("stories"))
+  useDocumentTitle(component ? `${component.name} - Refracto` : "Refracto")
+
+  if (error && !component) {
+    return describeError(error).isMissing ? (
+      <Placeholder
+        isPageTitle
+        icon={<DocumentSearch32Regular />}
+        title="This component doesn’t exist"
+        actions={
+          <Button appearance="primary" onClick={() => navigate({ to: "/library" })}>
+            Back to library
+          </Button>
+        }
+      />
+    ) : (
+      <LoadError subject="This component" error={error} isRetrying={isFetching} onRetry={refetch} />
+    )
+  }
+
+  if (!component) {
+    return (
+      <div className={classes.loading}>
+        <CardsSkeleton label="Loading stories" />
+      </div>
+    )
+  }
+
+  const { name, kind, picture, issueCount, openChange, stories } = component
+  const [story] = stories
+
+  return (
+    <>
+      <DetailHeader
+        hasTabsBelow
+        back={{ to: "/library", label: "Library" }}
+        picture={<Thumbnail picture={picture} kind={kind} width={56} height={44} />}
+        title={
+          <Subtitle1 as="h1" className={classes.title}>
+            {name}
+          </Subtitle1>
+        }
+        facts={<Body1 className={classes.facts}>{describeFacts(component, isMe(component.owner))}</Body1>}
+        actions={
+          <>
+            {openChange && (
+              <Button
+                icon={<History20Regular />}
+                onClick={() => navigate({ to: "/runs/$runId/$changeId", params: openChange })}
+              >
+                Open the review
+              </Button>
+            )}
+            {story && <StoryMenu story={{ storyId: story.id, file: story.file }} name={name} />}
+          </>
+        }
+      />
+      <TabList
+        selectedValue={tab}
+        className={classes.tabs}
+        onTabSelect={(_, { value }) => setTab(value as (typeof TABS)[number])}
+      >
+        <Tab value="stories">Stories</Tab>
+        <Tab value="history">History</Tab>
+        <Tab value="accessibility">{issueCount > 0 ? `Accessibility ${issueCount}` : "Accessibility"}</Tab>
+      </TabList>
+      {tab === "stories" && <ComponentStories key={component.id} component={component} />}
+      {tab === "history" && <ComponentHistory key={component.id} component={component} />}
+      {tab === "accessibility" && <ComponentIssues component={component} />}
+    </>
+  )
+}
+
+function describeFacts({ storyCount, owner }: ComponentDetails, isMine: boolean): string {
+  const ownerName = isMine ? "you" : (owner?.name ?? "nobody")
+
+  return `${plural(storyCount, "story", "stories")}, owned by ${ownerName}`
+}

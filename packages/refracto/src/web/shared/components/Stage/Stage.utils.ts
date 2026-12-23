@@ -1,0 +1,85 @@
+import type { Box } from "../../../../review/model.ts"
+import type { StageMode } from "./Stage.types.ts"
+
+/** Space above a picture for its label, in pixels. */
+const TOP = 60
+const SIDE = 28
+const LABEL_SPACE = 26
+const BAR_SPACE = 64
+/** On phones the bar has two rows. */
+const TALL_BAR_SPACE = 108
+/** Stack the pictures only when that makes them clearly larger. */
+const STACKING_GAIN = 1.08
+const LARGEST_FIT = 3
+const SMALLEST_FIT = 0.05
+/** From this shape on, a whole page would be too small to read. It fills the width instead, and people move along it. */
+const LONG_PAGE_SHAPE = 3
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** Where the pictures go. */
+export interface StageLayout {
+  /** The size of the sheet, large enough for both pictures. */
+  sheet: Size
+  pane: Size
+  /** The pictures are above each other instead of side by side. */
+  isStacked: boolean
+  /** The scale at which a whole sheet fits its pane, or the width of a long page does. */
+  fit: number
+  /** How far down a sheet at that scale starts, in pixels. Negative is further up. */
+  startY: number
+  /** The middle of the free space in a pane. */
+  center: { x: number; y: number }
+}
+
+export function layOut(
+  stage: Size,
+  sheet: Size,
+  mode: StageMode,
+  hasTallBar: boolean,
+  /** Where to start on a long page. */
+  firstArea?: Box
+): StageLayout {
+  const isLong = sheet.height > sheet.width * LONG_PAGE_SHAPE
+  const barSpace = hasTallBar ? TALL_BAR_SPACE : BAR_SPACE
+  const bottom = barSpace + SIDE
+  const half = (stage.height - barSpace) / 2
+  const fitBeside = Math.min((stage.width / 2 - SIDE * 1.5) / sheet.width, (stage.height - TOP - bottom) / sheet.height)
+  const fitStacked = Math.min((stage.width - SIDE * 2) / sheet.width, (half - TOP - LABEL_SPACE) / sheet.height)
+  const isStacked = mode === "side" && !isLong && fitStacked > fitBeside * STACKING_GAIN
+  const pane = {
+    width: mode === "side" && !isStacked ? stage.width / 2 : stage.width,
+    height: isStacked ? half : stage.height
+  }
+  const free = {
+    width: pane.width - SIDE * 1.7,
+    height: isStacked ? pane.height - TOP - LABEL_SPACE : stage.height - TOP - bottom
+  }
+  const fitWidth = free.width / sheet.width
+  const fit = isLong ? Math.min(1, fitWidth) : Math.min(LARGEST_FIT, fitWidth, free.height / sheet.height)
+
+  return {
+    sheet,
+    pane,
+    isStacked,
+    fit: Math.max(SMALLEST_FIT, fit),
+    startY: isLong ? findStart(sheet, fit, free.height, firstArea) : 0,
+    center: { x: pane.width / 2, y: TOP + free.height / 2 }
+  }
+}
+
+/** Starts a long page at its first change, or at the top. */
+function findStart(sheet: Size, scale: number, freeHeight: number, area?: Box): number {
+  const top = Math.max(0, (sheet.height * scale - freeHeight) / 2)
+
+  if (!area) {
+    return top
+  }
+
+  const middle = area[1] + Math.min(area[3], freeHeight / scale) / 2
+
+  return Math.max(-top, Math.min(top, (sheet.height / 2 - middle) * scale))
+}

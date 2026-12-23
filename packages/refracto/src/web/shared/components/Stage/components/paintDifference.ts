@@ -1,0 +1,80 @@
+import type { Box, Picture } from "../../../../../review/model.ts"
+
+export interface DifferenceOptions {
+  before: Picture
+  after: Picture
+  /** The part of the pictures to paint. */
+  frame: Box
+  sensitivity: number
+}
+
+const MARK = [216, 0, 132] as const
+/** The least that a pixel's colors can differ by and still count, at full sensitivity. */
+const LOWEST_LIMIT = 5
+const LIMIT_STEP = 2.3
+/** How much of the original picture shows through behind the marks. */
+const PICTURE_SHARE = 0.26
+
+/** Colors every pixel that differs, and fades the rest of the picture. */
+export async function paintDifference(
+  canvas: HTMLCanvasElement,
+  { before, after, frame, sensitivity }: DifferenceOptions,
+  signal: AbortSignal
+): Promise<void> {
+  const images = await Promise.all([loadImage(before.url), loadImage(after.url)]).catch(() => null)
+  const context = canvas.getContext("2d", { willReadFrequently: true })
+
+  if (!images || !context || signal.aborted) {
+    return
+  }
+
+  const [left, top, width, height] = frame.map((length) => length * after.scale) as [number, number, number, number]
+  canvas.width = width
+  canvas.height = height
+
+  const read = (image: HTMLImageElement) => {
+    context.fillStyle = after.background
+    context.fillRect(0, 0, width, height)
+    context.drawImage(image, -left, -top)
+
+    return context.getImageData(0, 0, width, height)
+  }
+  const paper = readPaper(context, after.background)
+  const { data: old } = read(images[0])
+  const output = read(images[1])
+  const limit = LOWEST_LIMIT + (100 - sensitivity) * LIMIT_STEP
+  const { data } = output
+
+  for (let index = 0; index < data.length; index += 4) {
+    const red = data[index]!
+    const green = data[index + 1]!
+    const blue = data[index + 2]!
+    const difference =
+      Math.abs(old[index]! - red) + Math.abs(old[index + 1]! - green) + Math.abs(old[index + 2]! - blue)
+    const gray = red * 0.3 + green * 0.59 + blue * 0.11
+
+    for (const channel of [0, 1, 2] as const) {
+      data[index + channel] =
+        difference > limit ? MARK[channel] : gray * PICTURE_SHARE + paper[channel] * (1 - PICTURE_SHARE)
+    }
+  }
+
+  context.putImageData(output, 0, 0)
+}
+
+async function loadImage(url: string): Promise<HTMLImageElement> {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+
+  return image
+}
+
+/** Lets the browser turn any CSS color into numbers. */
+function readPaper(context: CanvasRenderingContext2D, color: string): readonly [number, number, number] {
+  context.fillStyle = color
+  context.fillRect(0, 0, 1, 1)
+  const [red = 255, green = 255, blue = 255] = context.getImageData(0, 0, 1, 1).data
+
+  return [red, green, blue]
+}

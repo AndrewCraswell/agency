@@ -1,0 +1,66 @@
+import { Button, Subtitle2 } from "@fluentui/react-components"
+import { PanelRight20Regular } from "@fluentui/react-icons"
+import type { ReactNode } from "react"
+import { Hint } from "../Hint/Hint.tsx"
+import { useCompareLayoutStyles } from "./CompareLayout.styles.ts"
+import type { DetailsPanel } from "./useDetailsPanel.ts"
+
+export interface CompareLayoutProps {
+  title: string
+  subtitle: string
+  /** Everything there is to compare. */
+  list: ReactNode
+  details: ReactNode
+  panel: DetailsPanel
+  /** Right after the title. */
+  choice?: ReactNode
+  /** How to compare the pictures. */
+  views?: ReactNode
+  /** What people do less often. */
+  menu?: ReactNode
+  /** The pictures. */
+  children: ReactNode
+}
+
+/** A list on the left, the pictures in the middle, and what there is to know about them on the right. */
+export function CompareLayout(props: CompareLayoutProps) {
+  const { title, subtitle, list, details, panel, choice, views, menu, children } = props
+  const { measure, isSmall, isOpen, showsList, toggle } = panel
+  const classes = useCompareLayoutStyles()
+
+  return (
+    <div ref={measure} className={isSmall ? classes.smallBody : classes.body}>
+      {showsList && list}
+      <section aria-label={`${title} ${subtitle}`} className={isSmall ? classes.smallCenter : classes.center}>
+        <div data-part="story-header" className={classes.header}>
+          <Subtitle2 as="h2" wrap={false} truncate className={classes.title}>
+            {title}
+            <span className={classes.subtitle}> {subtitle}</span>
+          </Subtitle2>
+          {choice && <span className={classes.secondRow}>{choice}</span>}
+          <span className={classes.space} />
+          {views && <span className={classes.secondRow}>{views}</span>}
+          {menu}
+          <Hint label={isOpen ? "Hide details (I)" : "Show details (I)"}>
+            <Button appearance="subtle" icon={<PanelRight20Regular />} onClick={toggle} />
+          </Hint>
+        </div>
+        {children}
+      </section>
+      {isOpen && (
+        <aside
+          ref={isSmall ? scrollTo : undefined}
+          aria-label="Details"
+          className={isSmall ? classes.smallDetails : classes.details}
+        >
+          {details}
+        </aside>
+      )}
+    </div>
+  )
+}
+
+/** On small screens the details open below the pictures, where nobody would see them appear. */
+function scrollTo(details: HTMLElement | null) {
+  details?.scrollIntoView({ block: "start" })
+}

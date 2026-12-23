@@ -1,0 +1,39 @@
+import { definePreview } from "@repo/storybook-config/preview"
+import { createDemoSource } from "../demo/createDemoSource.ts"
+import type { ReviewSource } from "../src/review/source.ts"
+import { useDrafts } from "../src/web/shared/state/drafts.ts"
+import { preferences } from "../src/web/shared/state/preferences.ts"
+import { StoryApp } from "../src/web/testing/StoryApp.tsx"
+import { network, serve } from "./network.ts"
+
+export default definePreview({
+  parameters: { layout: "fullscreen" },
+  globalTypes: {
+    theme: {
+      description: "Theme",
+      toolbar: { title: "Theme", icon: "contrast", items: ["light", "dark"], dynamicTitle: true }
+    }
+  },
+  initialGlobals: { theme: "light" },
+  async beforeAll() {
+    await network.enable()
+
+    return () => network.disable()
+  },
+  beforeEach({ globals, parameters }) {
+    const demo = createDemoSource()
+    // A story can replace part of the demo project to show a state that the demo isn't in.
+    const change = parameters.source as ((demo: ReviewSource) => Partial<ReviewSource>) | undefined
+    serve({ ...demo, ...change?.(demo) })
+    useDrafts.setState({ drafts: {} })
+    preferences.resetAll()
+    preferences.set("theme", globals.theme === "dark" ? "dark" : "light")
+  },
+  decorators: [
+    (Story, { id, parameters, globals }) => (
+      <StoryApp key={`${id} ${globals.theme}`} url={parameters.url ?? "/runs"}>
+        <Story />
+      </StoryApp>
+    )
+  ]
+})
