@@ -84,6 +84,14 @@ captured it, and a fourth compared the results, which took between 4:44 and 5:32
 The rest is waiting for GitHub to start machines. That run was before two of the changes below: sharing the network, and
 starting the image early.
 
+Later that day the review app had 281 stories. The old way and the new way checked the same ones, both without a difference:
+
+| | Old | New |
+|---|---|---|
+| The whole check | 5:16 | 3:37 |
+| Machines that captured, and how long they took | 3, for 42, 40, and 46 s | 1, for 91 s |
+| Time of all machines together | 7:57 | 2:58 |
+
 ### What makes a capture faster
 
 Each change was timed against the way it was before, on the same machine and in turns, because one of GitHub's machines can
@@ -111,12 +119,38 @@ the stories that a change can affect.
 The image is 174 MB compressed, and Playwright's own image with the same browser is about 1 GB. Building it takes 40 seconds
 on GitHub and about two minutes on the computer above.
 
+### Doing more at once
+
+One machine is busy with one story for each processor thread. So doing more at once on it gains nothing, and only more
+machines help.
+
+| What could be divided | Today | What dividing it further gains |
+|---|---|---|
+| Stories on one machine | One for each thread, four in each browser | Nothing. Six instead of four took as long. A browser for each story saved about 1% |
+| Containers on one machine | One | Nothing. With the same number of workers, two containers took 3% longer and four 6% to 8%, with up to 1 GB more memory |
+| Comparisons | They have threads of their own | Nothing. Refracto recognizes an unchanged picture by its hash, so comparing all 281 took less than a second |
+| Accessibility checks | On the open page, right after the picture | Little. Pull requests reuse most results, which saves more than dividing them |
+| Machines | One for up to 400 pictures, then one for every 150, up to 16 | The most, for a large Storybook |
+
+Starting more machines on GitHub took 29 to 47 seconds in three runs, and that is the same for two as for ten. One machine
+captures about 3 pictures a second. From those two numbers:
+
+| Pictures | One machine | The rule above | Machines |
+|---|---|---|---|
+| 281 | 1:30 | 1:30 | 1 |
+| 429 | 2:17 | 1:33 | 3 |
+| 1,000 | 5:20 | 1:33 | 7 |
+| 2,400 | 12:48 | 1:35 | 16 |
+
+GitHub's free plan runs 20 jobs at once, for all repositories of an account together.
+
 ### The same pixels every time
 
 | What was repeated | Captures | Identical |
 |---|---|---|
 | The whole check five times, on an unchanged branch | 760 | 760, and none needed a second try |
 | The review app's 152 stories in 56 runs on ten machines with five kinds of processors, while comparing the changes above | 8,512 | 8,512, and 18 of them needed a second try |
+| Its 281 stories in 39 runs, after it had grown, with 1, 2, and 4 containers on a machine | 10,959 | 10,954. Four of the others were two stories that open a menu in a panel that is still sliding in. The menu then stays 10 pixels too high. The fifth story's name wasn't recorded |
 | Two stories that load large pictures, each time in a new page | 500 | 500 |
 | The 183 stories of `apps/legislation-web`, twice in each of two runs | 732 | 732 |
 | The review app's stories in three runs on GitHub, each on other machines | 456 | 453, and 8 of them needed a second try. The other 3 showed a message that an earlier version of Refracto had closed too early |
