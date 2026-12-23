@@ -74,6 +74,26 @@ describe("repeatable pages", () => {
     expect(summarizeRun(await project.run(stories))).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
   })
 
+  it("shows how animations end", async () => {
+    const project = await createProject()
+    const show = (style: string) => `
+      root.innerHTML = "<style>@keyframes paint { from { background: red } to { background: lime } }</style><h1 style='${style}'>Here</h1>"`
+    await project.acceptEverything(
+      await project.run({
+        "keeps-the-end": show("background: lime"),
+        backwards: show("background: red"),
+        "goes-back": show("background: blue")
+      })
+    )
+    const run = await project.run({
+      "keeps-the-end": show("background: blue; animation: paint 5s both"),
+      backwards: show("background: blue; animation: paint 5s reverse both"),
+      "goes-back": show("background: blue; animation: paint 5s")
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
   it("waits for what a component shows after its story has finished", async () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1 style='width: 300px; height: 60px; background: red'>Loaded</h1>"`
