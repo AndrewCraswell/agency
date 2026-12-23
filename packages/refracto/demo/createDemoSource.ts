@@ -1,10 +1,14 @@
-import { omit } from "es-toolkit"
+import { omit, orderBy } from "es-toolkit"
+import { plural } from "../src/plural.ts"
 import type {
   Change,
   ComponentDetails,
+  NamedPart,
+  Notice,
   Picture,
   Problem,
   Project,
+  Reviewer,
   ReviewSubmission,
   RunDetails,
   RunSummary,
@@ -13,13 +17,23 @@ import type {
 } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
+import collaboration from "./collaboration.json" with { type: "json" }
+import crowd from "./crowd.json" with { type: "json" }
 import data from "./data.json" with { type: "json" }
 import { createDemoClock } from "./demoClock.ts"
+import { createDemoConversations, type DemoConversation } from "./demoConversations.ts"
+import { createDemoPeople } from "./demoPeople.ts"
+import { createDemoReviewers, NEEDED_APPROVALS } from "./demoReviewers.ts"
 
-type DemoRun = Omit<RunDetails, "changes" | "counts" | "isOnMain" | "preview"> & { changes: readonly DemoChange[] }
+type DemoRun = Omit<
+  RunDetails,
+  "canChangeReview" | "changes" | "counts" | "isOnMain" | "neededApprovals" | "preview" | "reviewers"
+> & { changes: readonly DemoChange[] }
 type DemoChange = Omit<Change, "failsOnMain" | "failure" | "isUncompared" | "needsDecision" | "shots"> & {
-  shots: readonly Omit<Shot, "hasFailed">[]
+  shots: readonly DemoShot[]
 }
+type DemoShot = Omit<Shot, "hasFailed" | "parts">
+type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
   stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]
 }
@@ -28,35 +42,97 @@ const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
 const RUN_IN_REVIEW = "1042"
 const RUN_IN_PROGRESS = "1044"
+/** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
+const DESKTOP = "-d"
+
+export interface DemoOptions {
+  /** Adds a run with many changes, many reviews at once, and a full inbox. */
+  isCrowded?: boolean
+}
 
 /**
  * A made-up project that does everything the review app offers, held in memory. It is for working on the app without a
  * project of your own, and for its stories and tests.
  */
-export function createDemoSource(): ReviewSource {
+export function createDemoSource({ isCrowded = false }: DemoOptions = {}): ReviewSource {
   const { toDemoTime, toNow } = createDemoClock(data.now)
+  const now = () => toDemoTime(new Date())
   const project = structuredClone(data.project) as unknown as Project
-  const runs = structuredClone(data.runs) as unknown as DemoRun[]
+  const runs = structuredClone(
+    isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs
+  ) as unknown as DemoRun[]
+  const reviewers = createDemoReviewers(
+    { ...collaboration.reviewers, ...(isCrowded && crowd.reviewers) } as unknown as Record<string, Reviewer[]>,
+    now
+  )
+  const conversations = createDemoConversations(
+    [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])] as unknown as DemoConversation[],
+    project.me,
+    now
+  )
+  let notices = (isCrowded ? crowd.notices : collaboration.notices) as unknown as readonly DemoNotice[]
+  const parts = collaboration.parts as unknown as Readonly<Record<string, readonly NamedPart[]>>
+  const submitted = new Set<string>()
   const components = data.components as unknown as DemoComponent[]
   const problems = data.problems as unknown as Problem[]
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
 
+  const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
+  const describeShot = (shot: DemoShot, hasFailed: boolean): Shot => ({
+    ...shot,
+    hasFailed,
+    parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
+  })
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
 
   function describe(run: DemoRun): RunDetails {
     const changes = run.changes.map((change) => ({
       ...change,
+      shots: change.shots.map((shot) => describeShot(shot, Boolean(change.test?.failedCount))),
       needsDecision: true,
       failsOnMain: false,
       failure: null,
       isUncompared: false,
-      shots: change.shots.map((shot) => ({ ...shot, hasFailed: Boolean(change.test?.failedCount) })),
       flaky: describeFlaky(change.id)
     }))
 
-    return { ...run, changes, isOnMain: run.branch === MAIN_BRANCH, ...countChanges(changes, run, project) }
+    const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
+
+    return {
+      ...run,
+      changes,
+      isOnMain: run.branch === MAIN_BRANCH,
+      reviewers: reviewers.of(run.id),
+      neededApprovals: NEEDED_APPROVALS,
+      canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
+      ...countChanges(changes, run, project)
+    }
+  }
+
+  function describeNotice({ runId, ...notice }: DemoNotice): Notice[] {
+    const run = findRun(runId)
+    const { counts, title, changes } = describe(run)
+    const conversation = notice.conversationId ? conversations.find(notice.conversationId) : undefined
+
+    if (notice.conversationId && !conversation) {
+      return []
+    }
+
+    const change = changes.find(({ id }) => id === conversation?.place?.changeId)
+    const said = conversation?.messages.findLast(({ author, isDeleted }) => author.id === notice.by.id && !isDeleted)
+    const place = change ? `${change.title} ${change.subtitle}` : "Whole run"
+    const size = plural(counts.changed, run.unit, run.unit === "story" ? "stories" : "screenshots")
+
+    return [
+      {
+        ...notice,
+        run: { id: runId, title },
+        about: conversation ? place : size,
+        text: said?.text ?? title
+      }
+    ]
   }
 
   function findRun(id: string): DemoRun {
@@ -69,6 +145,15 @@ export function createDemoSource(): ReviewSource {
     return run
   }
 
+  /** Decides a run that waited only for someone who isn't needed anymore. */
+  function judgeWaiting(runId: string) {
+    const run = findRun(runId)
+
+    if (run.outcome === "review") {
+      run.outcome = reviewers.judge(runId)
+    }
+  }
+
   function summarizeComponent(component: DemoComponent) {
     return {
       ...omit(component, ["stories", "modes", "versions"]),
@@ -79,7 +164,7 @@ export function createDemoSource(): ReviewSource {
   return {
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () =>
-      toNow(runs.map((run): RunSummary => omit(describe(run), ["changes", "comments", "progress", "failure"]))),
+      toNow(runs.map((run): RunSummary => omit(describe(run), ["changes", "progress", "failure", "canChangeReview"]))),
     async loadRun(id) {
       const run = runs.find((candidate) => candidate.id === id)
 
@@ -95,9 +180,9 @@ export function createDemoSource(): ReviewSource {
 
       const { modes, versions, stories } = component
       const openRun = runs.find(
-        ({ outcome, reviewer, changes }) =>
+        ({ id: runId, outcome, changes }) =>
           outcome === "review" &&
-          reviewer?.id === project.me.id &&
+          myReviewOf(runId)?.state === "waiting" &&
           changes.some(({ title }) => title === component.name)
       )
       const openChange = openRun?.changes.find(({ title }) => title === component.name)
@@ -144,21 +229,41 @@ export function createDemoSource(): ReviewSource {
     async submitReview(runId, submission) {
       const run = findRun(runId)
       run.changes = applySubmission(run.changes, submission)
-      run.outcome = run.changes.some(({ verdict }) => verdict === "rejected") ? "rejected" : "approved"
+      const verdict = run.changes.some((change) => change.verdict === "rejected") ? "rejected" : "approved"
+      reviewers.answer(runId, project.me.id, verdict)
+      submitted.add(runId)
+      run.outcome = reviewers.judge(runId)
+
+      const { note, mentions = [] } = submission
+
+      if (note) {
+        conversations.addReviewNote(runId, verdict, { text: note, mentions, pictures: [] })
+      }
+    },
+    async withdrawReview(runId) {
+      reviewers.answer(runId, project.me.id, null)
+      findRun(runId).outcome = "review"
     },
     startRun: async () => ({ runId: RUN_IN_PROGRESS }),
     runAgain: async () => ({ runId: RUN_IN_PROGRESS }),
-    async assignReviewer(runId, personId) {
-      findRun(runId).reviewer = data.team.find(({ person }) => person.id === personId)?.person ?? null
+    async setReviewer(runId, choice) {
+      await reviewers.setReviewer(runId, choice)
+      judgeWaiting(runId)
     },
-    async addComment(runId, comment) {
-      const run = findRun(runId)
-      const id = crypto.randomUUID()
-      run.comments = [...run.comments, { ...comment, id, author: project.me, createdAt: toDemoTime(new Date()) }]
+    async removeReviewer(runId, personId) {
+      await reviewers.removeReviewer(runId, personId)
+      judgeWaiting(runId)
     },
-    async resolveComment(runId, commentId) {
-      const run = findRun(runId)
-      run.comments = run.comments.filter(({ id }) => id !== commentId)
+    remindReviewer: reviewers.remindReviewer,
+    listConversations: async (runId) => toNow(await conversations.listConversations(runId)),
+    startConversation: conversations.startConversation,
+    updateConversation: conversations.updateConversation,
+    addMessage: conversations.addMessage,
+    updateMessage: conversations.updateMessage,
+    ...createDemoPeople(components),
+    listNotices: async () => toNow(orderBy(notices.flatMap(describeNotice), ["createdAt"], ["desc"])),
+    async setNoticesUnread(ids, isUnread) {
+      notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))
     },
     async setFlaky(changeIds, isFlaky) {
       for (const id of changeIds) {

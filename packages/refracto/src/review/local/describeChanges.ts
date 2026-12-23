@@ -130,7 +130,8 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     hasFailed: result.outcome.status === "failed",
     percent: describePercent(comparison),
     areas,
-    styles: null
+    styles: null,
+    parts: []
   }
 }
 

@@ -5,22 +5,24 @@ import { useState } from "react"
 import { findFrame } from "../../frame.ts"
 import { useKeys } from "../../hooks/useKeys.ts"
 import { useSize } from "../../hooks/useSize.ts"
-import { PHONE_QUERY } from "../../media.ts"
+import { COVERING_QUERY, TIGHT_WIDTH } from "../../media.ts"
 import { BarDivider } from "../FloatingBar/BarDivider.tsx"
 import { FloatingBar } from "../FloatingBar/FloatingBar.tsx"
 import { Placeholder } from "../Placeholder/Placeholder.tsx"
+import { PlacingHint } from "./components/PlacingHint.tsx"
 import { StageBody } from "./components/StageBody.tsx"
 import { StageTools } from "./components/StageTools.tsx"
 import { ViewControls } from "./components/ViewControls.tsx"
 import { moveOntoFrame } from "./moveOntoFrame.ts"
 import { useStageStyles } from "./Stage.styles.ts"
-import type { Spot, StageMode, StageProps, StageTool } from "./Stage.types.ts"
+import type { Spot, StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
 import { layOut } from "./Stage.utils.ts"
 import { useBlink } from "./useBlink.ts"
 import { useZoom, ZOOM_IN, ZOOM_OUT } from "./useZoom.ts"
 
 const CONTROLS = "button, a, [role=tab], [role=radio], [role=slider], [role=listitem]"
 const HALF = 50
+const MIDDLE = 0.5
 const START_SENSITIVITY = 85
 
 /** Two pictures on a light table, with everything it takes to compare them. */
@@ -28,8 +30,9 @@ export function Stage(props: StageProps) {
   const { pictures, view, singleLabel, outlinesChanges, onOutlineChanges, comments, proof, isLoading = false } = props
   const classes = useStageStyles()
   const reducesMotion = useReducedMotion(false, { getInitialValueInEffect: false })
-  const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
+  const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
   const [ref, stageSize] = useSize<HTMLElement>()
+  const hasTallBar = isNarrow || stageSize.width <= TIGHT_WIDTH
   const { after, before } = pictures
   const canCompare = Boolean(after && before)
   const mode: StageMode = canCompare && singleLabel === undefined ? view : "one"
@@ -37,18 +40,39 @@ export function Stage(props: StageProps) {
   const frame = findFrame(mode === "one" ? [after ?? before] : [after, before])
   const onFrame = moveOntoFrame(props, frame)
   const [firstArea] = onFrame.pictures.areas
-  const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, isPhone, firstArea)
+  const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, hasTallBar, firstArea)
   const zoom = useZoom(layout, pictureKey)
   const blink = useBlink(mode === "blink", !reducesMotion)
   const [split, setSplit] = useState(HALF)
   const [mix, setMix] = useState(HALF)
   const [sensitivity, setSensitivity] = useState(START_SENSITIVITY)
-  const [tool, setTool] = useState<StageTool | null>(null)
+  const [chosenTool, setChosenTool] = useState<StageTool | null>(null)
+  const [draftPlace, setDraftPlace] = useState<{ place: StagePlace; pictureKey: string } | null>(null)
   const [isHeld, setIsHeld] = useState(false)
   const [lens, setLens] = useState<Spot | null>(null)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const labels = proof?.labels ?? (["Before", "After"] as const)
   const isReady = !isLoading && stageSize.width > 0
+  const isMoving = comments?.isMoving ?? false
+  const tool = isMoving ? "comment" : chosenTool
+
+  function setTool(next: StageTool | null) {
+    setChosenTool(next)
+
+    if (isMoving) {
+      comments?.onMove(null)
+    }
+  }
+
+  /** Takes a place on the part of the picture that the stage shows. */
+  function handlePlace(place: StagePlace) {
+    if (isMoving) {
+      onFrame.comments?.onMove(place)
+    } else {
+      setDraftPlace({ place, pictureKey })
+      setChosenTool(null)
+    }
+  }
 
   function reportError(url: string | null) {
     setFailedUrl(url)
@@ -70,6 +94,12 @@ export function Stage(props: StageProps) {
       setTool(tool === "magnifier" ? null : "magnifier")
     } else if (key === "c" && comments) {
       setTool(tool === "comment" ? null : "comment")
+    } else if (key === "escape" && tool === "comment") {
+      setTool(null)
+    } else if (key === "enter" && tool === "comment" && event.target === document.body) {
+      // The box opens before the key is up, and Enter would press its first button.
+      event.preventDefault()
+      handlePlace({ x: MIDDLE, y: MIDDLE, area: null, part: null })
     } else if (key === "+" || key === "=") {
       zoom.zoomBy(ZOOM_IN)
     } else if (key === "-") {
@@ -126,7 +156,9 @@ export function Stage(props: StageProps) {
           onPictureError={reportError}
           onSplit={setSplit}
           onLens={setLens}
-          onCommentPlaced={() => setTool(null)}
+          draftPlace={draftPlace?.pictureKey === pictureKey ? draftPlace.place : null}
+          onPlace={handlePlace}
+          onDraftEnd={() => setDraftPlace(null)}
         />
       )}
       {isReady && (
@@ -148,14 +180,14 @@ export function Stage(props: StageProps) {
           outlinesChanges={outlinesChanges}
           outlineLabel={proof ? "Outline the issue (O)" : "Outline changes (O)"}
           canOutline={isLoading || Boolean(proof) || (canCompare && singleLabel === undefined)}
-          canComment={Boolean(comments)}
+          canComment={isLoading || Boolean(comments)}
           onTool={setTool}
           onOutlineChanges={onOutlineChanges}
         />
-        {props.children && (
+        {(tool === "comment" || props.children) && (
           <>
             <BarDivider />
-            {props.children}
+            {tool === "comment" ? <PlacingHint onDone={() => setTool(null)} /> : props.children}
           </>
         )}
       </FloatingBar>

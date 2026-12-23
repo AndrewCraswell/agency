@@ -10,6 +10,7 @@ import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeModes } from "./describeMode.ts"
+import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
@@ -86,6 +87,26 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
     },
     listTeam: async () => notImplemented("team"),
+    async listConversations(runId) {
+      const run = await findRun(runId)
+
+      if (!run?.review) {
+        return []
+      }
+
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+
+      return describeReviewNote(run.review, me, outcome === "rejected" ? "rejected" : "approved")
+    },
+    startConversation: async () => notImplemented("comments"),
+    updateConversation: async () => notImplemented("comments"),
+    addMessage: async () => notImplemented("comments"),
+    updateMessage: async () => notImplemented("comments"),
+    findPeople: async () => notImplemented("people"),
+    loadPerson: async () => notImplemented("people"),
+    loadGroup: async () => notImplemented("people"),
+    listNotices: async () => notImplemented("inbox"),
+    setNoticesUnread: async () => notImplemented("inbox"),
     async readPicture(id) {
       // The ID comes from a web address and becomes part of a file path.
       return /^[\da-f]{64}$/.test(id) ? readBlob(blobs, id) : null
@@ -106,11 +127,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const decisions = await toDecisions(run, submission, findPicture)
       await saveReview(records, run, decisions, review, await readCheckout(run))
     },
+    withdrawReview: async () => notImplemented("changedReviews"),
     startRun: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),
-    assignReviewer: async () => notImplemented("reviewers"),
-    addComment: async () => notImplemented("comments"),
-    resolveComment: async () => notImplemented("comments"),
+    setReviewer: async () => notImplemented("reviewers"),
+    removeReviewer: async () => notImplemented("reviewers"),
+    remindReviewer: async () => notImplemented("reviewers"),
     setFlaky: async () => notImplemented("flakyStories"),
     setAreaIgnored: async () => notImplemented("ignoredAreas"),
     invite: async () => notImplemented("invitations"),

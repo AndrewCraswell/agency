@@ -18,8 +18,34 @@ export function formatDuration(milliseconds: number): string {
   return milliseconds < 1000 ? `${Math.round(milliseconds)}ms` : `${(milliseconds / 1000).toFixed(2)}s`
 }
 
+/** Says how long a whole run took, such as "1 min 12 s". */
+export function formatRunTime(milliseconds: number): string {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000))
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+
+  if (minutes === 0) {
+    return `${seconds} s`
+  }
+
+  return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`
+}
+
 export function formatDate(time: string): string {
   return dayAndMonth.format(new Date(time))
+}
+
+/** Names the day something happened, such as "Today" or "20 Dec". */
+export function formatDay(time: string, now: Date): string {
+  const day = new Date(time).toDateString()
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+
+  if (day === now.toDateString()) {
+    return "Today"
+  }
+
+  return day === yesterday.toDateString() ? "Yesterday" : formatDate(time)
 }
 
 /** Says how long ago something was, and gives the date once that is easier to place. */
@@ -35,14 +61,9 @@ export function formatAge(time: string, now: Date): string {
     return `${Math.floor(elapsed / MINUTE_MS)} min ago`
   }
 
-  if (then.toDateString() === now.toDateString()) {
-    return `${Math.floor(elapsed / HOUR_MS)} hr ago`
-  }
+  const day = formatDay(time, now)
 
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-
-  return then.toDateString() === yesterday.toDateString() ? "Yesterday" : formatDate(time)
+  return day === "Today" ? `${Math.floor(elapsed / HOUR_MS)} hr ago` : day
 }
 
 /** Fits a time from `formatAge` into the middle of a sentence. */

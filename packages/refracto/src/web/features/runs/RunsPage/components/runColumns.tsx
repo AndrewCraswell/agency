@@ -3,7 +3,9 @@ import { Age } from "../../../../shared/components/Age/Age.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { OutcomeBadge } from "../../../../shared/components/OutcomeBadge/OutcomeBadge.tsx"
 import { PersonLabel } from "../../../../shared/components/PersonLabel/PersonLabel.tsx"
+import { countAnswers } from "../../../../shared/components/Reviewers/Reviewers.utils.ts"
 import { RunResult } from "./RunResult.tsx"
+import { RunReviewers } from "./RunReviewers.tsx"
 import { RunTitle } from "./RunTitle.tsx"
 
 export const runColumns: readonly DataTableColumn<RunSummary>[] = [
@@ -36,6 +38,14 @@ export const runColumns: readonly DataTableColumn<RunSummary>[] = [
     isExtra: true,
     compare: (a, b) => (a.author?.name ?? "").localeCompare(b.author?.name ?? ""),
     render: ({ author }) => author && <PersonLabel person={author} />
+  },
+  {
+    id: "reviewers",
+    label: "Reviewers",
+    flex: "0 0 148px",
+    needsWideWindow: true,
+    compare: (a, b) => countAnswers(a) - countAnswers(b),
+    render: (run) => <RunReviewers run={run} />
   },
   {
     id: "started",

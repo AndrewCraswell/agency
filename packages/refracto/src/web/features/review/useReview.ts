@@ -1,7 +1,19 @@
 import { omit, pick } from "es-toolkit"
-import type { Change, Issue, ReviewSubmission, RunDetails, Verdict } from "../../../review/model.ts"
-import { useSetFlakyMutation } from "../../shared/api/reviewApi.ts"
+import type {
+  Change,
+  Conversation,
+  Issue,
+  Mention,
+  ReviewSubmission,
+  RunDetails,
+  Verdict
+} from "../../../review/model.ts"
+import { useGetConversationsQuery, useSetFlakyMutation } from "../../shared/api/reviewApi.ts"
+import type { CommentDraft, Guest } from "../../shared/components/CommentBox/commentDraft.ts"
+import { isHoldingUp } from "../../shared/components/Conversation/Conversation.utils.ts"
+import { keepMentioned } from "../../shared/components/MentionText/MentionText.utils.ts"
 import { useAttempt } from "../../shared/hooks/useAttempt.ts"
+import { useMyAnswer } from "../../shared/hooks/useMyAnswer.ts"
 import { EMPTY_DRAFT, useDrafts } from "../../shared/state/drafts.ts"
 import {
   findBlock,
@@ -10,6 +22,7 @@ import {
   isWaiting,
   newIssuesOf,
   verdictOf,
+  type Block,
   type ReviewGroupId
 } from "../../shared/state/review.ts"
 
@@ -28,6 +41,16 @@ const GROUPS: readonly { id: ReviewGroupId; label: string }[] = [
   { id: "done", label: "Reviewed" }
 ]
 
+const COMMENT_BLOCK: Block = {
+  reason: "A comment has to be resolved first",
+  label: "Blocked by a comment",
+  tab: "comments"
+}
+
+const NO_CONVERSATIONS: readonly Conversation[] = []
+const NO_MENTIONS: readonly Mention[] = []
+const NO_GUESTS: readonly Guest[] = []
+
 export type Review = ReturnType<typeof useReview>
 
 /** What is left, what is blocked, and everything a reviewer can do about it. Nothing is final until they submit. */
@@ -36,11 +59,30 @@ export function useReview(run: RunDetails) {
   const update = useDrafts((store) => store.update)
   const attempt = useAttempt()
   const [setFlaky] = useSetFlakyMutation()
-  const isLive = run.outcome === "review"
+  const { data: conversations = NO_CONVERSATIONS } = useGetConversationsQuery(run.id)
+  const holding = conversations.filter(isHoldingUp)
+  const myAnswer = useMyAnswer(run)
+  const isLive = run.outcome === "review" && !myAnswer
   const draft = isLive ? saved : EMPTY_DRAFT
+  const { note, mentions = NO_MENTIONS, guests = NO_GUESTS } = draft
+
+  function isHeldUp({ id }: Change) {
+    return holding.some(({ place }) => place?.changeId === id)
+  }
+
+  function findGroup(change: Change): ReviewGroupId {
+    const group = groupOf(change, draft)
+
+    return group === "change" && isHeldUp(change) ? "attention" : group
+  }
+
+  function findAnyBlock(change: Change): Block | null {
+    return findBlock(change, draft) ?? (isHeldUp(change) ? COMMENT_BLOCK : null)
+  }
+
   const groups: ReviewGroup[] = GROUPS.map((group) => ({
     ...group,
-    changes: run.changes.filter((change) => groupOf(change, draft) === group.id)
+    changes: run.changes.filter((change) => findGroup(change) === group.id)
   })).filter(({ changes }) => changes.length > 0)
   const open = run.changes.filter((change) => isWaiting(change, draft))
 
@@ -69,20 +111,29 @@ export function useReview(run: RunDetails) {
   }
 
   return {
+    /** Whether this person can still decide. */
     isLive,
+    /** What this person submitted, or null before they did. */
+    myAnswer,
     groups,
     /** Every change in the order people review them. */
     ordered: groups.flatMap(({ changes }) => changes),
     open,
-    ready: open.filter((change) => !findBlock(change, draft)),
-    note: draft.note,
+    ready: open.filter((change) => !findAnyBlock(change)),
+    /** The conversations that someone has to resolve before anyone can approve the run. */
+    holding,
+    conversationsOf: ({ id }: Change) => conversations.filter(({ place }) => place?.changeId === id),
+    note,
+    mentions,
+    guests,
     verdictOf: (change: Change) => verdictOf(change, draft),
     isSetAside: (change: Change) => isSetAside(change, draft),
     isWaiting: (change: Change) => isWaiting(change, draft),
     newIssuesOf: (change: Change) => newIssuesOf(change, draft),
-    findBlock: (change: Change) => findBlock(change, draft),
+    findBlock: findAnyBlock,
     decide,
-    setNote: (note: string) => update(run.id, (current) => ({ ...current, note })),
+    setNote: ({ text, ...people }: Pick<CommentDraft, "guests" | "mentions" | "text">) =>
+      update(run.id, (current) => ({ ...current, note: text, ...people })),
     acceptIssue: (change: Change, issue: Issue, reason: string) =>
       update(run.id, (current) => ({
         ...current,
@@ -93,7 +144,7 @@ export function useReview(run: RunDetails) {
       })),
     markFlaky: (changes: readonly Change[], isFlaky: boolean) =>
       attempt(() => setFlaky({ changeIds: changes.map(({ id }) => id), isFlaky }).unwrap()),
-    toSubmission: (note: string): ReviewSubmission => ({
+    toSubmission: (): ReviewSubmission => ({
       verdicts: Object.fromEntries(
         run.changes.flatMap((change) => {
           const verdict = verdictOf(change, draft)
@@ -102,7 +153,8 @@ export function useReview(run: RunDetails) {
         })
       ),
       acceptedIssues: draft.acceptedIssues,
-      note
+      note: note.trim(),
+      mentions: keepMentioned(note, mentions)
     })
   }
 }

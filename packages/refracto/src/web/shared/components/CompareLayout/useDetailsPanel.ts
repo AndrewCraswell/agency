@@ -12,13 +12,20 @@ const DETAILS_WIDTH = 336
 
 export type DetailsPanel = ReturnType<typeof useDetailsPanel>
 
+/** Something else that takes the place of the details. */
+export interface SideContent {
+  isOpen: boolean
+  close: () => void
+}
+
 /** Decides what fits beside the pictures. The details start hidden when they would crowd them out. */
-export function useDetailsPanel() {
+export function useDetailsPanel(side?: SideContent) {
   const [measure, { width }] = useSize<HTMLDivElement>()
   const [choice, setChoice] = useState<boolean | null>(null)
   const isSmall = width > 0 && width < SMALL
   const isNarrow = width > 0 && width < NARROW
-  const isOpen = choice ?? !isNarrow
+  const isCovered = side?.isOpen ?? false
+  const isOpen = isCovered || (choice ?? !isNarrow)
   const showsList = !isSmall && !(isNarrow && isOpen)
   const taken = isSmall ? 0 : (showsList ? LIST_WIDTH : 0) + (isOpen ? DETAILS_WIDTH : 0)
 
@@ -26,10 +33,17 @@ export function useDetailsPanel() {
     /** Goes on the element around the list, the pictures, and the details. */
     measure,
     isSmall,
+    /** Whether there is anything on the right. */
     isOpen,
     showsList,
     isRoomy: width - taken > ROOMY,
-    open: () => setChoice(true),
-    toggle: () => setChoice(!isOpen)
+    open() {
+      side?.close()
+      setChoice(true)
+    },
+    toggle() {
+      side?.close()
+      setChoice(isCovered || !isOpen)
+    }
   }
 }

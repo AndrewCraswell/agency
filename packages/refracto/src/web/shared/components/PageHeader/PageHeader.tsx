@@ -4,8 +4,8 @@ import { usePageHeaderStyles } from "./PageHeader.styles.ts"
 
 export interface PageHeaderProps {
   title: string
-  /** What the page covers. */
-  scope?: string
+  /** What the page covers. Its line stays free while that loads. Null is for a page that never says it. */
+  scope?: string | null
   actions?: ReactNode
 }
 
@@ -18,7 +18,7 @@ export function PageHeader({ title, scope, actions }: PageHeaderProps) {
         <Title2 as="h1" className={classes.title}>
           {title}
         </Title2>
-        <Body1 className={classes.scope}>{scope}</Body1>
+        {scope !== null && <Body1 className={classes.scope}>{scope}</Body1>}
       </div>
       <div className={classes.actions}>{actions}</div>
     </header>

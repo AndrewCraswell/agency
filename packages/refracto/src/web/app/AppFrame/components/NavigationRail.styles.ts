@@ -22,6 +22,7 @@ export const useNavigationRailStyles = makeStyles({
     justifyContent: "center",
     gap: "4px",
     height: "60px",
+    position: "relative",
     padding: "0",
     width: "100%",
     textAlign: "center",
@@ -40,5 +41,11 @@ export const useNavigationRailStyles = makeStyles({
   },
   label: { fontSize: "11px", lineHeight: "14px", fontWeight: tokens.fontWeightRegular },
   openLabel: { fontWeight: tokens.fontWeightSemibold },
+  count: {
+    position: "absolute",
+    left: "calc(50% + 6px)",
+    top: "6px",
+    boxShadow: `0 0 0 2px ${tokens.colorNeutralBackground1}`
+  },
   space: { flex: "1", [PHONE]: { display: "none" } }
 })

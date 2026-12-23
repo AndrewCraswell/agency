@@ -12,7 +12,8 @@ export const useStageStyles = makeStyles({
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke3}`,
     overflow: "hidden",
-    userSelect: "none"
+    userSelect: "none",
+    containerType: "inline-size"
   },
   loading: { position: "absolute", inset: "0", display: "grid", placeItems: "center" }
 })

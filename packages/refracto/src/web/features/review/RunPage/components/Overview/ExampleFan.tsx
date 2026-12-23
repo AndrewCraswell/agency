@@ -1,6 +1,6 @@
 import type { Shot } from "../../../../../../review/model.ts"
-import { PictureSheet, sheetOf } from "../../../../../shared/components/PictureSheet/PictureSheet.tsx"
-import { useExampleFanStyles } from "./ExampleFan.styles.ts"
+import { sheetOf } from "../../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { PictureSpread } from "../../../../../shared/components/PictureSpread/PictureSpread.tsx"
 
 export interface ExampleFanProps {
   shots: readonly Shot[]
@@ -12,33 +12,16 @@ const PLACES = [
   { left: "73%", top: "42%", width: 170, height: 110, rotation: 4 }
 ]
 
-/** Three examples of a change that many stories share. */
+/** Without others beside it, one picture has all the space. */
+const ALONE = [{ left: "50%", top: "50%", width: 270, height: 160, rotation: 0 }]
+
+/** Up to three examples of something that many stories share. */
 export function ExampleFan({ shots }: ExampleFanProps) {
-  const classes = useExampleFanStyles()
+  const sheets = shots.flatMap((shot) => {
+    const picture = sheetOf(shot)?.picture
 
-  return (
-    <span className={classes.fan}>
-      {shots.slice(0, PLACES.length).map((shot, index) => {
-        const { left, top, width, height, rotation } = PLACES[index]!
-        const sheet = sheetOf(shot)
+    return picture ? [{ picture }] : []
+  })
 
-        return (
-          sheet && (
-            <span
-              key={shot.id}
-              className={classes.place}
-              style={{
-                left,
-                top,
-                transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-                zIndex: PLACES.length - index
-              }}
-            >
-              <PictureSheet picture={sheet.picture} width={width} height={height} />
-            </span>
-          )
-        )
-      })}
-    </span>
-  )
+  return <PictureSpread sheets={sheets} places={sheets.length === 1 ? ALONE : PLACES} />
 }

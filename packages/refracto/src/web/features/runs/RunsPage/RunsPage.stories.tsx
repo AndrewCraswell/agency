@@ -20,6 +20,10 @@ export const ManyWaitingExpanded: Story = {
   parameters: { url: "/runs?waiting=all", source: withManyWaiting }
 }
 
+export const OldestFirst: Story = {
+  parameters: { url: "/runs?waiting=all&order=oldest", isCrowded: true }
+}
+
 export const NothingWaiting: Story = { parameters: { source: withNothingWaiting } }
 
 export const NothingMatches: Story = { parameters: { url: "/runs?filter=navigation%20bar" } }

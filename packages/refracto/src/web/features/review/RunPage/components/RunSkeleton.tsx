@@ -3,14 +3,15 @@ import {
   Checkmark20Filled,
   ChevronLeft20Regular,
   ChevronRight20Regular,
-  DismissCircle20Regular,
-  Send20Regular
+  DismissCircle20Regular
 } from "@fluentui/react-icons"
 import { useGetRunsQuery } from "../../../../shared/api/reviewApi.ts"
 import { CardsSkeleton } from "../../../../shared/components/skeletons/CardsSkeleton.tsx"
 import { ListSkeleton } from "../../../../shared/components/skeletons/ListSkeleton.tsx"
 import { PanelSkeleton } from "../../../../shared/components/skeletons/PanelSkeleton.tsx"
 import { Stage } from "../../../../shared/components/Stage/Stage.tsx"
+import { useCommentsPanel } from "../../useCommentsPanel.ts"
+import { CommentsSkeleton } from "./Comments/CommentsSkeleton.tsx"
 import { ReviewProgress } from "./ReviewProgress.tsx"
 import { RunHeader } from "./RunHeader.tsx"
 import { useRunSkeletonStyles } from "./RunSkeleton.styles.ts"
@@ -28,6 +29,7 @@ export function RunSkeleton({ runId, changeId }: RunSkeletonProps) {
   const classes = useRunSkeletonStyles()
   const { data: runs } = useGetRunsQuery()
   const run = runs?.find(({ id }) => id === runId)
+  const comments = useCommentsPanel()
   const isCompare = changeId !== undefined
   const page = isCompare ? "compare" : "overview"
   const hasChanges = run !== undefined && run.counts.changed > 0
@@ -36,18 +38,7 @@ export function RunSkeleton({ runId, changeId }: RunSkeletonProps) {
     <>
       {run && (
         <>
-          <RunHeader
-            run={run}
-            page={hasChanges ? page : undefined}
-            changeId={changeId ?? run.preview[0]?.id}
-            actions={
-              run.outcome === "review" && (
-                <Button appearance="primary" icon={<Send20Regular />} disabled className={classes.submit}>
-                  Submit review
-                </Button>
-              )
-            }
-          />
+          <RunHeader run={run} page={hasChanges ? page : undefined} changeId={changeId ?? run.preview[0]?.id} />
           {hasChanges && <ReviewProgress run={run} />}
         </>
       )}
@@ -90,13 +81,20 @@ export function RunSkeleton({ runId, changeId }: RunSkeletonProps) {
               </Button>
             </Stage>
           </div>
-          <aside aria-label="Details" className={classes.details}>
-            <PanelSkeleton />
-          </aside>
+          {comments.isOpen ? (
+            <CommentsSkeleton />
+          ) : (
+            <aside aria-label="Details" className={classes.details}>
+              <PanelSkeleton />
+            </aside>
+          )}
         </div>
       ) : (
-        <div className={classes.cards}>
-          <CardsSkeleton label="Loading changes" />
+        <div className={classes.overview}>
+          <div className={classes.cards}>
+            <CardsSkeleton label="Loading changes" />
+          </div>
+          {comments.isOpen && <CommentsSkeleton />}
         </div>
       )}
     </>

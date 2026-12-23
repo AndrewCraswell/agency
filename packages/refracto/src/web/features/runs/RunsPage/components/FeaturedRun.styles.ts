@@ -41,6 +41,8 @@ export const useFeaturedRunStyles = makeStyles({
   pictures: {
     position: "absolute",
     inset: "0",
+    width: "auto",
+    height: "auto",
     overflow: "hidden",
     borderRadius: "inherit",
     // Above the words instead of beside them, smaller, with the clearest picture in the middle.
@@ -54,6 +56,5 @@ export const useFeaturedRunStyles = makeStyles({
       transformOrigin: "0 0"
     }
   },
-  place: { position: "absolute" },
   sheet: { boxShadow: "0 14px 34px rgba(0, 12, 50, .38)" }
 })

@@ -34,7 +34,7 @@ export default definePreview({
     return () => network.disable()
   },
   beforeEach({ globals, parameters }) {
-    const demo = createDemoSource()
+    const demo = createDemoSource({ isCrowded: parameters.isCrowded === true })
     // A story can replace part of the demo project to show a state that the demo isn't in.
     const change = parameters.source as ((demo: ReviewSource) => Partial<ReviewSource>) | undefined
     serve({ ...demo, ...change?.(demo) })

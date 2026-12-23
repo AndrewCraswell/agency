@@ -1,13 +1,16 @@
 /** What the review app offers but Refracto can't do yet. docs/remaining-work.md says what each one needs. */
 export const remainingFeatures = {
+  changedReviews: "Changing a review isn’t available yet",
   comments: "Comments aren’t available yet",
   editorOnTheWeb: "VS Code for the web isn’t available yet",
   flakyStories: "Marking stories as flaky isn’t available yet",
   fullLog: "The full log isn’t available yet",
   ignoredAreas: "Ignoring an area isn’t available yet",
+  inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
+  people: "Finding people isn’t available yet",
   projectSettings: "Changing project settings here isn’t available yet",
-  reviewers: "Choosing a reviewer isn’t available yet",
+  reviewers: "Choosing reviewers isn’t available yet",
   runAgain: "Running again from here isn’t available yet",
   signIn: "Signing in isn’t available yet",
   startRun: "Starting a run from here isn’t available yet",
