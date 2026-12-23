@@ -6,6 +6,7 @@ import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
 import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
 import { chromium, type Browser } from "playwright"
 import { checkDrawing } from "./checkDrawing.ts"
+import { planConnection, type Connection } from "./connection.ts"
 import { findContainerTool, runTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
 
@@ -31,7 +32,7 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
       const container = await startContainer()
 
       try {
-        const connect = () => connectBrowser(container.address, launchArgs)
+        const connect = () => connectBrowser(container, launchArgs)
         // The first browser is needed anyway, and it can only connect once the container is ready.
         let first: Browser | null = await connectWhenReady(connect, container.readLog)
         await checkDrawing(first)
@@ -68,6 +69,7 @@ async function startContainer() {
   const name = `refracto-${randomUUID()}`
   const secret = randomUUID()
   const port = await findFreePort()
+  const connection = planConnection(port)
   const startArgs = [
     "run",
     ...tool.platformArgs,
@@ -75,9 +77,7 @@ async function startContainer() {
     "--rm",
     "--name",
     name,
-    // Only this computer can connect.
-    "--publish",
-    `127.0.0.1:${port}:3000`,
+    ...connection.startArgs,
     "--env",
     `REFRACTO_SECRET=${secret}`,
     image
@@ -90,15 +90,18 @@ async function startContainer() {
 
   return {
     address: `ws://127.0.0.1:${port}/${secret}`,
+    connectOptions: connection.options,
     readLog: async () => (await runTool(tool.command, ["logs", name], { limitMs: STOP_LIMIT_MS })).output.trim(),
     stop: async () => void (await runTool(tool.command, ["kill", name], { limitMs: STOP_LIMIT_MS }))
   }
 }
 
-function connectBrowser(address: string, launchArgs: readonly string[]): Promise<Browser> {
+function connectBrowser(
+  { address, connectOptions }: { address: string; connectOptions: Connection["options"] },
+  launchArgs: readonly string[]
+): Promise<Browser> {
   return chromium.connect(address, {
-    // Pages load the Storybook from this computer's own address, through the same connection.
-    exposeNetwork: "<loopback>",
+    ...connectOptions,
     headers: { "x-playwright-launch-options": JSON.stringify({ args: launchArgs, headless: true }) }
   })
 }

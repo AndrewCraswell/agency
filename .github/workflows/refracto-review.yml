@@ -145,11 +145,10 @@ jobs:
             exit 1
           fi
           # The image for screenshots arrives in the meantime. If it doesn't, the next step tries again and says why.
-          if [ -n "$IMAGE" ]; then
-            docker load --input "$IMAGE" &
-          elif command -v refracto-container > /dev/null; then
-            refracto-container fetch &
-          fi
+          {
+            if [ -n "$IMAGE" ]; then docker load --input "$IMAGE"; fi
+            if command -v refracto-container > /dev/null; then refracto-container fetch; fi
+          } &
           storybook build --disable-telemetry --output-dir .refracto/storybook
           wait
       - name: Divide the stories
@@ -290,7 +289,10 @@ jobs:
         working-directory: ${{ inputs.folder }}/.refracto
         run: |
           mkdir -p cache/accessibility
-          find parts -path '*/cache/accessibility/*' -exec cp -t cache/accessibility {} +
+          # Two machines can have the same result, and one `cp` refuses to write a file twice.
+          for results in parts/*/cache/accessibility; do
+            if [ -d "$results" ]; then cp -r "$results/." cache/accessibility; fi
+          done
       # When a machine failed, this says which stories are missing.
       - name: Compare with the approved images
         working-directory: ${{ inputs.folder }}

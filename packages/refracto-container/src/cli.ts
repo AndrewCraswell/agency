@@ -6,7 +6,7 @@ import { findPublishedImage } from "./publishedImage.ts"
 
 const COMMANDS: Record<string, () => Promise<string>> = {
   name: captureImageName,
-  fetch: async () => prepareImage(await findContainerTool()),
+  fetch: fetchImage,
   build,
   published
 }
@@ -33,6 +33,16 @@ if (command) {
     ].join("\n")
   )
   process.exitCode = 1
+}
+
+async function fetchImage(): Promise<string> {
+  const tool = await findContainerTool()
+  const image = await prepareImage(tool)
+  // The first start of an image took up to 4 seconds on GitHub, and later ones 0.2. When it fails, the run itself says why.
+  const args = ["run", ...tool.platformArgs, "--rm", "--entrypoint", "/usr/local/bin/node", image, "--version"]
+  await runTool(tool.command, args, { limitMs: 30_000 })
+
+  return image
 }
 
 async function published(): Promise<string> {
