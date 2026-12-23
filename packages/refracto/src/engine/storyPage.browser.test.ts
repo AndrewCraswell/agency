@@ -94,7 +94,7 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
   })
 
-  it("stops animations that never end", async () => {
+  it("keeps animations that never end from starting", async () => {
     const project = await createProject()
     const show = (style: string) => `
       root.innerHTML = "<style>@keyframes pulse { 50% { opacity: 0 } }</style><h1 style='${style}'>0</h1>"`

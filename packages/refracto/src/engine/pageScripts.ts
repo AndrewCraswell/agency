@@ -118,8 +118,8 @@ export function preparePage(startTime: number) {
     return
   }
 
-  // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it freezes
-  // them instead, which `waitUntilStill` undoes.
+  // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it pauses
+  // them instead, and `waitUntilStill` finishes them.
   const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
   Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
 
@@ -260,20 +260,20 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   /**
    * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Finishing it
-   * would then show its first frame instead. So this turns that style off, and the animations finish as they are.
+   * would then show its first frame instead, so this gives every animation its own direction back. They stay paused,
+   * because an endless one that has moved can leave a slightly different pixel behind.
    */
-  function unfreezeAnimations() {
+  function restoreDirections() {
     for (const { sheet } of document.head.querySelectorAll("style")) {
       const rule = sheet?.cssRules[0]
 
       if (
-        sheet &&
         rule instanceof CSSStyleRule &&
         rule.selectorText.startsWith("*") &&
         rule.style.animationDirection === "reverse" &&
         rule.style.animationPlayState === "paused"
       ) {
-        sheet.disabled = true
+        rule.style.removeProperty("animation-direction")
       }
     }
   }
@@ -289,21 +289,16 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   }
 
   /**
-   * Jumps to the end of every animation that has one, and takes the others off. What a component does afterward is then part of
-   * the picture. Timers stop too, or a message would close before its picture is taken.
+   * Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. Timers
+   * stop instead, or a message would close before its picture is taken.
    */
   function finishAnimations() {
     for (const animation of document.getAnimations()) {
       if (isTimer(animation)) {
         // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
         animation.playbackRate = 0
-      } else if (animation.playState === "running") {
-        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
-          animation.finish()
-        } else {
-          // Playwright would do this right before the screenshot. By then `drawStory` has already drawn everything again.
-          animation.cancel()
-        }
+      } else if (animation.playState !== "finished" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+        animation.finish()
       }
     }
   }
@@ -337,7 +332,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
   files.observe({ type: "resource" })
-  unfreezeAnimations()
+  restoreDirections()
 
   try {
     return await Promise.race([
