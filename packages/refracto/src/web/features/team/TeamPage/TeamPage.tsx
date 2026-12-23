@@ -1,5 +1,7 @@
-import { PeopleAdd32Regular } from "@fluentui/react-icons"
+import { Button } from "@fluentui/react-components"
+import { PeopleAdd32Regular, PeopleCheckmark20Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
+import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../plural.ts"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { useGetRunsQuery, useGetTeamQuery } from "../../../shared/api/reviewApi.ts"
@@ -17,6 +19,7 @@ import { useTeamPageStyles } from "./TeamPage.styles.ts"
 /** Who reviews what, and what is still waiting for someone. */
 export function TeamPage() {
   const classes = useTeamPageStyles()
+  const navigate = useNavigate()
   const { data: team, error, isFetching, refetch } = useGetTeamQuery()
   const { data: runs = [] } = useGetRunsQuery()
   const waiting = runs.filter(({ outcome }) => outcome === "review")
@@ -49,7 +52,22 @@ export function TeamPage() {
   }
 
   return (
-    <Page title="Team" scope={team && plural(team.length, "person", "people")} actions={<InviteDialog />}>
+    <Page
+      title="Team"
+      scope={team && plural(team.length, "person", "people")}
+      actions={
+        <>
+          <Button
+            appearance="subtle"
+            icon={<PeopleCheckmark20Regular />}
+            onClick={() => navigate({ to: "/settings", search: { tab: "reviews" } })}
+          >
+            Review rules
+          </Button>
+          <InviteDialog />
+        </>
+      }
+    >
       <div className={classes.content}>
         {team ? (
           <>

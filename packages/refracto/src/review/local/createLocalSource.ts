@@ -9,7 +9,7 @@ import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
-import { describeModes } from "./describeMode.ts"
+import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
@@ -55,7 +55,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         storyCount: new Set(results.map(({ storyId }) => storyId)).size,
         screenshotCount: results.length,
         componentCount: new Set(results.map((result) => describeStory(result).id)).size,
-        modes: run ? describeModes(run) : [],
+        modes: run ? await describeProjectModes(run, findPicture) : [],
         folder: path.resolve(projectDir),
         configFile: options.configFile,
         mainRunId: run?.id ?? null,
@@ -133,6 +133,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     setAreaIgnored: async () => notImplemented("ignoredAreas"),
     invite: async () => notImplemented("invitations"),
     saveSettings: async () => notImplemented("projectSettings"),
+    loadEmailSettings: async () => notImplemented("emails"),
+    saveEmailSettings: async () => notImplemented("emails"),
+    loadReviewSettings: async () => notImplemented("reviewRules"),
+    updateReviewSettings: async () => notImplemented("reviewRules"),
+    addReviewRule: async () => notImplemented("reviewRules"),
+    updateReviewRule: async () => notImplemented("reviewRules"),
+    removeReviewRule: async () => notImplemented("reviewRules"),
     signIn: async () => notImplemented("signIn")
   }
 }

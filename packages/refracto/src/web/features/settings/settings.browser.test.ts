@@ -1,0 +1,194 @@
+import type { Page } from "playwright"
+import { describe, expect, it } from "vitest"
+import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { notImplemented } from "../../../review/notImplemented.ts"
+import type { ReviewSource } from "../../../review/source.ts"
+import { isShown, prepareApp } from "../../testing/prepareApp.ts"
+import { failsToAnswer, neverAnswers } from "../../testing/sources.ts"
+
+const openApp = prepareApp()
+
+async function choose(page: Page, label: string, option: string) {
+  await page.getByRole("combobox", { name: label }).click()
+  await page.getByRole("option", { name: option }).click()
+}
+
+const listRules = async (source: ReviewSource, isOptional: boolean) =>
+  (await source.loadReviewSettings()).rules
+    .filter((rule) => rule.isOptional === isOptional)
+    .map(({ reviewer, condition }) => {
+      switch (reviewer.kind) {
+        case "group":
+          return `${reviewer.group.name}: ${condition}`
+        case "person":
+          return `${reviewer.person.name}: ${condition}`
+        default:
+          return reviewer.kind
+      }
+    })
+
+describe("moving between the settings", () => {
+  it("keeps the page in the address, so that Back returns to the last one", async () => {
+    const { page } = await openApp("/settings")
+    const heading = (name: string) => page.getByRole("heading", { level: 2, name })
+    await page.getByRole("link", { name: "Reviews" }).click()
+    await expect.poll(isShown(heading("Who reviews"))).toBe(true)
+
+    await page.goBack()
+    await expect.poll(isShown(heading("Open changes in"))).toBe(true)
+  })
+
+  it("shows the pages as tabs in a small window", async () => {
+    const { page } = await openApp("/settings", { width: 390 })
+    await page.getByRole("tab", { name: "Project" }).click()
+
+    await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Modes" }))).toBe(true)
+  })
+
+  it("is one click away from the inbox and from the team", async () => {
+    const { page, goTo } = await openApp("/inbox")
+    await page.getByRole("button", { name: "Choose what reaches you" }).click()
+    await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Email me when" }))).toBe(true)
+
+    await goTo("/team")
+    await page.getByRole("button", { name: "Review rules" }).click()
+    await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Who reviews" }))).toBe(true)
+  })
+})
+
+describe("someone’s own preferences", () => {
+  it("open a change in the chosen view from then on", async () => {
+    const { page, goTo } = await openApp("/settings")
+    await page.getByRole("radio", { name: "Slider" }).check({ force: true })
+    await goTo("/runs/1042/button--primary")
+
+    await expect.poll(() => page.getByRole("radio", { name: "Slider" }).isChecked()).toBe(true)
+  })
+
+  it("ask for a folder only when the editor is on this computer", async () => {
+    const { page } = await openApp("/settings")
+    const folder = page.getByRole("textbox", { name: "Project folder" })
+    await expect.poll(isShown(folder)).toBe(true)
+
+    await choose(page, "Open code in", "VS Code for the web")
+    await expect.poll(() => folder.count()).toBe(0)
+  })
+})
+
+describe("emails", () => {
+  it("are saved, and shown the way they arrive", async () => {
+    const { page, source } = await openApp("/settings?tab=notifications")
+    await page.getByRole("switch", { name: "Someone answers you" }).click()
+    await expect.poll(isShown(page.getByText("Lydia Bauer answered you"))).toBe(true)
+
+    await choose(page, "Send it", "Once a day, at 9:00")
+    await expect.poll(isShown(page.getByText("Your day on Refracto"))).toBe(true)
+    await expect
+      .poll(() => source.loadEmailSettings())
+      .toEqual({ topics: ["mention", "reply", "review", "outcome"], pace: "daily" })
+  })
+
+  it("can all be turned off", async () => {
+    const { page, source } = await openApp("/settings?tab=notifications")
+
+    for (const name of ["Someone mentions you", "A review waits for you", /^Your run is approved/]) {
+      await page.getByRole("switch", { name }).click()
+    }
+
+    await expect.poll(isShown(page.getByText("No email", { exact: true }))).toBe(true)
+    expect(await page.getByRole("combobox", { name: "Send it" }).isDisabled()).toBe(true)
+    await expect.poll(async () => (await source.loadEmailSettings()).topics).toEqual([])
+  })
+
+  it("go back to what is saved when a change doesn’t arrive", async () => {
+    const { page } = await openApp("/settings?tab=notifications", { source: { saveEmailSettings: failsToAnswer } })
+    const mentions = page.getByRole("switch", { name: "Someone mentions you" })
+    await mentions.click()
+
+    await expect.poll(isShown(page.getByText("The change wasn’t saved"))).toBe(true)
+    await expect.poll(() => mentions.isChecked()).toBe(true)
+  })
+
+  it("say that they aren’t available where nobody can sign in", async () => {
+    const { page } = await openApp("/settings?tab=notifications", {
+      source: { loadEmailSettings: async () => notImplemented("emails") }
+    })
+
+    await expect.poll(isShown(page.getByText("Emails aren’t available yet"))).toBe(true)
+  })
+})
+
+describe("review rules", () => {
+  it("can be added with the keyboard, by typing a name", async () => {
+    const { page, source } = await openApp("/settings?tab=reviews")
+    const add = page.getByRole("button", { name: "Add a rule" })
+    await add.press("Enter")
+    await page.getByRole("combobox", { name: "Who is asked" }).fill("kat larsson")
+    await choose(page, "When", "New accessibility issues")
+    const submit = page.getByRole("button", { name: "Add rule" })
+    await expect.poll(() => submit.getAttribute("aria-disabled")).not.toBe("true")
+    await submit.press("Enter")
+
+    await expect
+      .poll(() => listRules(source, false))
+      .toEqual(["owners", "Accessibility crew: look", "Kat Larsson: issues"])
+    await expect.poll(() => add.evaluate((button) => button === document.activeElement)).toBe(true)
+  })
+
+  it("offer only people who fit the typed name while the next names load", async () => {
+    const demo = createDemoSource()
+    const findPeople: ReviewSource["findPeople"] = (text) => (text ? neverAnswers() : demo.findPeople(text))
+    const { page } = await openApp("/settings?tab=reviews", { source: { findPeople } })
+    await page.getByRole("button", { name: "Add a rule" }).click()
+    const field = page.getByRole("combobox", { name: "Who is asked" })
+    await field.click()
+    await page.getByRole("option", { name: "Kat Larsson" }).waitFor()
+
+    await field.fill("dais")
+
+    await expect.poll(() => page.getByRole("option").allInnerTexts()).toEqual(["Daisy Phillips"])
+  })
+
+  it("can be changed, made optional, and removed", async () => {
+    const { page, source } = await openApp("/settings?tab=reviews")
+    const more = page.getByRole("button", { name: "More for Accessibility crew" })
+    await more.click()
+    await page.getByRole("menuitem", { name: "Change" }).click()
+    await choose(page, "When", "Every run")
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect.poll(() => listRules(source, false)).toEqual(["owners", "Accessibility crew: always"])
+
+    await more.click()
+    await page.getByRole("menuitem", { name: "Make optional" }).click()
+    const optional = page.getByRole("list", { name: "Optional" })
+    await expect.poll(isShown(optional.getByText("Accessibility crew"))).toBe(true)
+    await expect.poll(() => more.evaluate((button) => button === document.activeElement)).toBe(true)
+
+    await more.click()
+    await page.getByRole("menuitem", { name: "Remove" }).click()
+    await expect.poll(() => listRules(source, true)).toEqual(["Elvia Atkins: new", "added"])
+  })
+
+  it("keep the owners, who can only become optional", async () => {
+    const { page } = await openApp("/settings?tab=reviews")
+    await page.getByRole("button", { name: "More for Owners of what changed" }).click()
+
+    await expect.poll(() => page.getByRole("menuitem").allInnerTexts()).toEqual(["Make optional"])
+  })
+
+  it("show the first five of many", async () => {
+    const { page } = await openApp("/settings?tab=reviews", { source: createDemoSource({ isCrowded: true }) })
+    const required = page.getByRole("list", { name: "Required" }).getByRole("listitem")
+    await expect.poll(() => required.count()).toBe(5)
+
+    await page.getByRole("button", { name: "Show 3 more" }).click()
+    await expect.poll(() => required.count()).toBe(8)
+  })
+
+  it("decide how many people a run needs", async () => {
+    const { page, source } = await openApp("/settings?tab=reviews")
+    await page.getByRole("radio", { name: "3 people" }).check({ force: true })
+
+    await expect.poll(async () => (await source.loadReviewSettings()).neededApprovals).toBe(3)
+  })
+})

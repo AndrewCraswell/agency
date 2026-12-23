@@ -5,10 +5,13 @@ import {
   areaSchema,
   conversationChangeSchema,
   conversationSchema,
+  emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
   noticesSchema,
   reviewerSchema,
+  reviewSettingsChangeSchema,
+  ruleSchema,
   settingsSchema,
   submissionSchema
 } from "./schemas.ts"
@@ -25,6 +28,21 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
     return await match([request.method, ...path])
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
+      .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))
+      .with(["PUT", "settings", "email"], async () =>
+        done(source.saveEmailSettings(await readBody(emailSettingsSchema)))
+      )
+      .with(["GET", "settings", "reviews"], async () => Response.json(await source.loadReviewSettings()))
+      .with(["PATCH", "settings", "reviews"], async () =>
+        done(source.updateReviewSettings(await readBody(reviewSettingsChangeSchema)))
+      )
+      .with(["POST", "settings", "reviews", "rules"], async () =>
+        done(source.addReviewRule(await readBody(ruleSchema)))
+      )
+      .with(["PATCH", "settings", "reviews", "rules", P.string], async ([, , , , id]) =>
+        done(source.updateReviewRule(id, await readBody(ruleSchema.partial())))
+      )
+      .with(["DELETE", "settings", "reviews", "rules", P.string], ([, , , , id]) => done(source.removeReviewRule(id)))
       .with(["GET", "search"], async () => Response.json(await search(source, searchParams.get("text") ?? "")))
       .with(["GET", "runs"], async () => Response.json(await source.listRuns()))
       .with(["POST", "runs"], async () => {

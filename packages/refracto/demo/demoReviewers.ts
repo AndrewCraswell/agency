@@ -2,8 +2,6 @@ import type { Reviewer, RunOutcome, Verdict } from "../src/review/model.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { findPerson } from "./demoPeople.ts"
 
-export const NEEDED_APPROVALS = 2
-
 type ReviewerActions = Pick<ReviewSource, "remindReviewer" | "removeReviewer" | "setReviewer">
 
 export interface DemoReviewers extends ReviewerActions {
@@ -17,7 +15,8 @@ export interface DemoReviewers extends ReviewerActions {
 /** Who looks at the demo's runs. `now` gives the time in the demo. */
 export function createDemoReviewers(
   start: Readonly<Record<string, readonly Reviewer[]>>,
-  now: () => string
+  now: () => string,
+  neededApprovals: () => number
 ): DemoReviewers {
   const reviewers = new Map(Object.entries(start))
   const of = (runId: string) => reviewers.get(runId) ?? []
@@ -54,7 +53,7 @@ export function createDemoReviewers(
         return "rejected"
       }
 
-      return approvals >= NEEDED_APPROVALS ? "approved" : "review"
+      return approvals >= neededApprovals() ? "approved" : "review"
     },
     setReviewer: async (runId, { personId, isOptional }) => set(runId, personId, { isOptional }),
     async removeReviewer(runId, personId) {

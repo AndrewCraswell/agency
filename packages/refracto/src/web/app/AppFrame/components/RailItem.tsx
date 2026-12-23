@@ -1,6 +1,7 @@
 import { Caption1, CounterBadge, mergeClasses, NavItem } from "@fluentui/react-components"
 import { useNavigate } from "@tanstack/react-router"
 import type { MouseEvent, ReactElement } from "react"
+import { isPlainClick } from "../../../shared/isPlainClick.ts"
 import { useNavigationRailStyles } from "./NavigationRail.styles.ts"
 
 export interface RailItemProps {
@@ -19,8 +20,7 @@ export function RailItem({ to, page, icon, count = 0, children }: RailItemProps)
   const isOpen = page === to
 
   function handleClick(event: MouseEvent) {
-    // Leave Ctrl+click and the like to the browser, so people can open pages in new tabs.
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    if (isPlainClick(event)) {
       event.preventDefault()
       void navigate({ to })
     }

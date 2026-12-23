@@ -4,11 +4,14 @@ import type {
   ComponentDetails,
   ComponentSummary,
   Conversation,
+  EmailSettings,
   Notice,
   PeopleGroupDetails,
   PeopleSearch,
   Project,
   ProjectSettings,
+  ReviewRule,
+  ReviewSettings,
   ReviewSubmission,
   RunDetails,
   RunSummary,
@@ -22,7 +25,9 @@ import type {
   MessageChange,
   NewConversation,
   NewMessage,
+  NewReviewRule,
   ReviewerChoice,
+  ReviewSettingsChange,
   SignInProvider
 } from "../../../review/source.ts"
 
@@ -32,7 +37,17 @@ const conversationUrl = (runId: string, conversationId: string) => `/runs/${runI
 export const reviewApi = createApi({
   reducerPath: "review",
   baseQuery: fetchBaseQuery({ baseUrl: "/api" }),
-  tagTypes: ["Accessibility", "Components", "Conversations", "Notices", "Project", "Runs", "Team"],
+  tagTypes: [
+    "Accessibility",
+    "Components",
+    "Conversations",
+    "EmailSettings",
+    "Notices",
+    "Project",
+    "ReviewSettings",
+    "Runs",
+    "Team"
+  ],
   refetchOnFocus: true,
   endpoints: (build) => ({
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
@@ -59,6 +74,14 @@ export const reviewApi = createApi({
       providesTags: ["Conversations"]
     }),
     getNotices: build.query<readonly Notice[], void>({ query: () => "/inbox", providesTags: ["Notices"] }),
+    getEmailSettings: build.query<EmailSettings, void>({
+      query: () => "/settings/email",
+      providesTags: ["EmailSettings"]
+    }),
+    getReviewSettings: build.query<ReviewSettings, void>({
+      query: () => "/settings/reviews",
+      providesTags: ["ReviewSettings"]
+    }),
     findPeople: build.query<PeopleSearch, string>({ query: (text) => ({ url: "/people", params: { text } }) }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
@@ -154,6 +177,65 @@ export const reviewApi = createApi({
       query: (body) => ({ url: "/settings", method: "PUT", body }),
       invalidatesTags: ["Project"]
     }),
+    // A setting changes on the page right away, and goes back when it can't be saved. Without that, a second change could
+    // be made to settings that don't have the first one yet.
+    saveEmailSettings: build.mutation<void, EmailSettings>({
+      query: (body) => ({ url: "/settings/email", method: "PUT", body }),
+      invalidatesTags: ["EmailSettings"],
+      onQueryStarted(settings, { dispatch, queryFulfilled }) {
+        const change = dispatch(reviewApi.util.updateQueryData("getEmailSettings", undefined, () => settings))
+        queryFulfilled.catch(change.undo)
+      }
+    }),
+    updateReviewSettings: build.mutation<void, ReviewSettingsChange>({
+      query: (body) => ({ url: "/settings/reviews", method: "PATCH", body }),
+      invalidatesTags: ["ReviewSettings", "Runs"],
+      onQueryStarted(next, { dispatch, queryFulfilled }) {
+        const change = dispatch(
+          reviewApi.util.updateQueryData("getReviewSettings", undefined, (settings) => ({ ...settings, ...next }))
+        )
+        queryFulfilled.catch(change.undo)
+      }
+    }),
+    addReviewRule: build.mutation<void, NewReviewRule>({
+      query: (body) => ({ url: "/settings/reviews/rules", method: "POST", body }),
+      invalidatesTags: ["ReviewSettings"]
+    }),
+    updateReviewRule: build.mutation<void, { id: string; change: Partial<NewReviewRule> }>({
+      query: ({ id, change }) => ({
+        url: `/settings/reviews/rules/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body: change
+      }),
+      invalidatesTags: ["ReviewSettings"],
+      onQueryStarted({ id, change: { isOptional, condition } }, { dispatch, queryFulfilled }) {
+        const change = dispatch(
+          reviewApi.util.updateQueryData("getReviewSettings", undefined, (settings) => ({
+            ...settings,
+            rules: settings.rules.map(
+              (rule): ReviewRule =>
+                rule.id === id
+                  ? { ...rule, isOptional: isOptional ?? rule.isOptional, condition: condition ?? rule.condition }
+                  : rule
+            )
+          }))
+        )
+        queryFulfilled.catch(change.undo)
+      }
+    }),
+    removeReviewRule: build.mutation<void, string>({
+      query: (id) => ({ url: `/settings/reviews/rules/${encodeURIComponent(id)}`, method: "DELETE", body: {} }),
+      invalidatesTags: ["ReviewSettings"],
+      onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const change = dispatch(
+          reviewApi.util.updateQueryData("getReviewSettings", undefined, (settings) => ({
+            ...settings,
+            rules: settings.rules.filter((rule) => rule.id !== id)
+          }))
+        )
+        queryFulfilled.catch(change.undo)
+      }
+    }),
     signIn: build.mutation<void, { provider: SignInProvider }>({
       query: (body) => ({ url: "/sign-in", method: "POST", body }),
       invalidatesTags: ["Project"]
@@ -163,22 +245,27 @@ export const reviewApi = createApi({
 
 export const {
   useAddMessageMutation,
+  useAddReviewRuleMutation,
   useFindPeopleQuery,
   useGetAccessibilityQuery,
   useGetComponentQuery,
   useGetComponentsQuery,
   useGetConversationsQuery,
+  useGetEmailSettingsQuery,
   useGetGroupQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
   useGetProjectQuery,
+  useGetReviewSettingsQuery,
   useGetRunQuery,
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,
   useRemindReviewerMutation,
   useRemoveReviewerMutation,
+  useRemoveReviewRuleMutation,
   useRunAgainMutation,
+  useSaveEmailSettingsMutation,
   useSaveSettingsMutation,
   useSearchQuery,
   useSetAreaIgnoredMutation,
@@ -191,5 +278,7 @@ export const {
   useSubmitReviewMutation,
   useUpdateConversationMutation,
   useUpdateMessageMutation,
+  useUpdateReviewRuleMutation,
+  useUpdateReviewSettingsMutation,
   useWithdrawReviewMutation
 } = reviewApi

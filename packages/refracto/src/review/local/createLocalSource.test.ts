@@ -410,6 +410,8 @@ describe("what a saved run can’t do yet", () => {
 
     await expect(source.listTeam()).rejects.toThrow(NotImplementedError)
     await expect(source.setFlaky(["button--primary"], true)).rejects.toThrow(NotImplementedError)
+    await expect(source.loadEmailSettings()).rejects.toThrow(NotImplementedError)
+    await expect(source.loadReviewSettings()).rejects.toThrow(NotImplementedError)
   })
 
   it("only looks up pictures by their hash", async () => {

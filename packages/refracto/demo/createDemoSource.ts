@@ -1,4 +1,4 @@
-import { omit, orderBy } from "es-toolkit"
+import { omit, orderBy, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import type {
   Change,
@@ -23,7 +23,8 @@ import data from "./data.json" with { type: "json" }
 import { createDemoClock } from "./demoClock.ts"
 import { createDemoConversations, type DemoConversation } from "./demoConversations.ts"
 import { createDemoPeople } from "./demoPeople.ts"
-import { createDemoReviewers, NEEDED_APPROVALS } from "./demoReviewers.ts"
+import { createDemoReviewers } from "./demoReviewers.ts"
+import { createDemoSettings } from "./demoSettings.ts"
 
 type DemoRun = Omit<
   RunDetails,
@@ -61,9 +62,18 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const runs = structuredClone(
     isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs
   ) as unknown as DemoRun[]
+  const components = data.components as unknown as DemoComponent[]
+  const teamSettings = createDemoSettings(
+    uniqBy(
+      components.flatMap(({ owner }) => owner ?? []),
+      ({ id }) => id
+    ),
+    isCrowded
+  )
   const reviewers = createDemoReviewers(
     { ...collaboration.reviewers, ...(isCrowded && crowd.reviewers) } as unknown as Record<string, Reviewer[]>,
-    now
+    now,
+    teamSettings.neededApprovals
   )
   const conversations = createDemoConversations(
     [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])] as unknown as DemoConversation[],
@@ -73,7 +83,6 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   let notices = (isCrowded ? crowd.notices : collaboration.notices) as unknown as readonly DemoNotice[]
   const parts = collaboration.parts as unknown as Readonly<Record<string, readonly NamedPart[]>>
   const submitted = new Set<string>()
-  const components = data.components as unknown as DemoComponent[]
   const problems = data.problems as unknown as Problem[]
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
@@ -105,7 +114,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       changes,
       isOnMain: run.branch === MAIN_BRANCH,
       reviewers: reviewers.of(run.id),
-      neededApprovals: NEEDED_APPROVALS,
+      neededApprovals: teamSettings.neededApprovals(),
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
       ...countChanges(changes, run, project)
     }
@@ -294,6 +303,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async saveSettings(next) {
       settings = next
     },
+    ...teamSettings.actions,
     signIn: async () => notImplemented("signIn")
   }
 }

@@ -190,7 +190,7 @@ function findApprovedImage(result: StoryResult): string | null {
     : (baseline?.image ?? outcome.visual.image)
 }
 
-async function findApprovedPicture(
+export async function findApprovedPicture(
   run: RunRecord,
   result: StoryResult,
   findPicture: FindPicture

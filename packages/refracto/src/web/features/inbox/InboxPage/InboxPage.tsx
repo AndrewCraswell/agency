@@ -11,6 +11,7 @@ import { Page } from "../../../shared/components/Page/Page.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { useSave } from "../../../shared/hooks/useSave.ts"
 import { NARROW_QUERY } from "../inboxMedia.ts"
+import { InboxSettingsButton } from "./components/InboxSettingsButton.tsx"
 import { InboxSkeleton } from "./components/InboxSkeleton.tsx"
 import { NoticeDetails } from "./components/NoticeDetails.tsx"
 import { NoticeList } from "./components/NoticeList.tsx"
@@ -42,7 +43,7 @@ export function InboxPage() {
     const { isNotImplemented, message } = describeError(error)
 
     return (
-      <Page title="Inbox" scope={null}>
+      <Page title="Inbox" scope={null} actions={!isNotImplemented && <InboxSettingsButton />}>
         {isNotImplemented ? (
           <Placeholder icon={<MailInbox32Regular />} title={message}>
             It needs people to sign in first.
@@ -62,7 +63,7 @@ export function InboxPage() {
 
   if (!notices) {
     return (
-      <Page title="Inbox" scope={null}>
+      <Page title="Inbox" scope={null} actions={<InboxSettingsButton />}>
         <InboxSkeleton />
       </Page>
     )
@@ -70,7 +71,7 @@ export function InboxPage() {
 
   if (notices.length === 0) {
     return (
-      <Page title="Inbox" scope={null}>
+      <Page title="Inbox" scope={null} actions={<InboxSettingsButton />}>
         <Placeholder
           icon={<MailInboxCheckmark28Regular />}
           title="You’re all caught up"
@@ -103,18 +104,21 @@ export function InboxPage() {
       title="Inbox"
       scope={null}
       actions={
-        unreadIds.length > 0 && (
-          <Button
-            icon={<MailCheckmark20Regular />}
-            onClick={() =>
-              save("Your messages weren’t marked as read", () =>
-                setNoticesUnread({ ids: unreadIds, isUnread: false }).unwrap()
-              )
-            }
-          >
-            Mark all as read
-          </Button>
-        )
+        <>
+          {unreadIds.length > 0 && (
+            <Button
+              icon={<MailCheckmark20Regular />}
+              onClick={() =>
+                save("Your messages weren’t marked as read", () =>
+                  setNoticesUnread({ ids: unreadIds, isUnread: false }).unwrap()
+                )
+              }
+            >
+              Mark all as read
+            </Button>
+          )}
+          <InboxSettingsButton />
+        </>
       }
     >
       <div className={classes.body}>
