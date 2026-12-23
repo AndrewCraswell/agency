@@ -4,7 +4,7 @@ import { z } from "zod"
 import type { BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { isMissing, withFileLock, writeFileSafely } from "./files.ts"
+import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
 
 const manifestSchema = z.object({
   environment: z.object({
@@ -61,6 +61,11 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
     return run
   }
 
+  async function writeRun(run: RunRecord): Promise<void> {
+    await writeFileSafely(runFile(run.id), `${JSON.stringify(run, null, 2)}\n`)
+    known.delete(run.id)
+  }
+
   const listRunIds = async () => (await listFolder(runs)).toSorted().toReversed()
 
   async function readManifest(file: string): Promise<BaselineManifest | null> {
@@ -90,8 +95,21 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
   return {
     name: "local files",
-    async saveRun(run) {
-      await writeFileSafely(runFile(run.id), `${JSON.stringify(run, null, 2)}\n`)
+    saveRun: writeRun,
+    async updateRun(id, change) {
+      const file = runFile(id)
+
+      // A lock would create the run's folder.
+      if (!(await fileExists(file))) {
+        throw new Error("This run isn’t on this computer any more.")
+      }
+
+      return withFileLock(file, async () => {
+        const changed = await change(JSON.parse(await readFile(file, "utf8")) as RunRecord)
+        await writeRun(changed)
+
+        return changed
+      })
     },
     async loadRun(id) {
       const latest = id ?? (await listRunIds())[0]

@@ -209,6 +209,7 @@ describe("deciding in the terminal after a review with a rejection", () => {
         })
       )
     )
+    await records.saveRun(run)
     await records.updateBaselines(
       run,
       run.results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
@@ -254,6 +255,21 @@ describe("deciding in the terminal after a review with a rejection", () => {
     expect(await readImages()).toEqual({ "card/default": "old", "icon/default": "old" })
   })
 
+  it("keeps what was decided elsewhere since this run was read", async () => {
+    const { records, run } = await reviewCardAndIcon()
+
+    await Promise.all([
+      saveDecisions(records, run, [decide("card", "rejected")], run),
+      saveDecisions(records, run, [decide("icon", "accepted")], run)
+    ])
+
+    const saved = await records.loadRun()
+    expect(saved?.results.map(({ storyId, decisions }) => [storyId, decisions.image])).toEqual([
+      ["card", "rejected"],
+      ["icon", "accepted"]
+    ])
+  })
+
   it("refuses an approval when another run has changed the baseline since", async () => {
     const { records, run, readImages } = await reviewCardAndIcon()
     await records.updateBaselines(run, [
@@ -280,6 +296,8 @@ describe("reviewing a run where a story already fails on main", () => {
       createResult({ baseline: null, outcome: { status: "captured", visual: added, accessibility, content: null } }),
       createResult({ key: "broken/default", storyId: "broken", outcome: { ...failed, isKnown } })
     ])
+
+    await records.saveRun(run)
 
     const reviewed = await saveReview(records, run, [accept("image")], review, run)
 

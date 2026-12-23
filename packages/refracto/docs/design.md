@@ -120,6 +120,7 @@ interface BlobStore {
 interface RecordStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
+  updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord> // starts from the latest save
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
@@ -172,6 +173,7 @@ A contract enters the code with its first adapter, so `SitePublisher` and `CiPro
 | Change | Why |
 |---|---|
 | `RecordStore` gained `findPreviousBaselines`, which returns every other environment's baselines, newest first. `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the earlier baselines, and only the store knows what it holds. It returns all of them because a review can be half finished when the next upgrade arrives |
+| `RecordStore` gained `updateRun`, and `updateBaselines` no longer loses anything when two updates overlap | Someone can review in the terminal and in the app at the same time, and each save used to replace the other one |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |

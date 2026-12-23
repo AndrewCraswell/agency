@@ -68,6 +68,28 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.listRuns(5)).map(({ title }) => title)).toEqual([null, "Reviewed", null])
     })
 
+    it("starts each change to a run from what the one before it saved", async () => {
+      const store = await createStore()
+      await store.saveRun({ ...createRun("2026-01-01"), title: "" })
+      const add = (letter: string) =>
+        store.updateRun("2026-01-01", async (run) => ({ ...run, title: `${run.title}${letter}` }))
+      const changed = await Promise.all(["a", "b", "c", "d", "e"].map(add))
+
+      expect([...((await store.loadRun("2026-01-01"))?.title ?? "")].toSorted()).toEqual(["a", "b", "c", "d", "e"])
+      expect(changed.map(({ title }) => title?.length).toSorted()).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it("keeps a run as it was when a change fails, and refuses to change one that doesn't exist", async () => {
+      const store = await createStore()
+      const run = createRun("2026-01-01")
+      await store.saveRun(run)
+
+      await expect(store.updateRun(run.id, () => Promise.reject(new Error("Not now")))).rejects.toThrow("Not now")
+      await expect(store.updateRun("2026-01-02", async (missing) => missing)).rejects.toBeInstanceOf(Error)
+      expect(await store.listRuns(5)).toEqual([run])
+      expect((await store.updateRun(run.id, async (saved) => ({ ...saved, title: "Later" }))).title).toBe("Later")
+    })
+
     it("adds, replaces, and removes baselines", async () => {
       const store = await createStore()
       await store.updateBaselines(scope, [

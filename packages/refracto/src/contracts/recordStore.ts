@@ -5,6 +5,11 @@ import type { RunRecord } from "./runRecord.ts"
 export interface RecordStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
+  /**
+   * Changes a saved run and returns the result. When two changes overlap, the second one starts from what the first one
+   * saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.
+   */
+  updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord>
   /** Without an ID, returns the latest run. */
   loadRun(id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */

@@ -3,7 +3,7 @@ import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author } from "../../contracts/runRecord.ts"
 import { readBlob } from "../../engine/blobs.ts"
-import { saveDecisions, saveReview, type Checkout } from "../../engine/decisions.ts"
+import { saveReview, type Checkout } from "../../engine/decisions.ts"
 import type { Person, SavedStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
@@ -100,15 +100,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         reasons: submission.acceptedIssues
       }
       const decisions = await toDecisions(run, submission, findPicture)
-      const checkout = await readCheckout()
-      // The terminal puts an accepted story in the baselines straight away, so rejecting it now takes it out again.
-      const takenBack = decisions.filter(
-        ({ key, part, decision }) =>
-          decision === "rejected" &&
-          run.results.some((result) => result.key === key && result.decisions[part] === "accepted")
-      )
-      const current = takenBack.length > 0 ? await saveDecisions(records, run, takenBack, checkout) : run
-      await saveReview(records, current, decisions, review, checkout)
+      await saveReview(records, run, decisions, review, await readCheckout())
     },
     startRun: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),

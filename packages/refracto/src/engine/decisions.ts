@@ -70,14 +70,9 @@ export async function saveDecisions(
   }
 
   checkBranch(run, checkout)
-  const { project, branch, commit, environment } = run
-  const scope = { project, branch, commit, environment }
-  const approved = await records.loadBaselines(scope)
-  const { run: decided, changes } = applyDecisions(run, decisions, approved?.entries ?? {})
-  await records.updateBaselines(scope, changes)
-  await records.saveRun(decided)
 
-  return decided
+  // Someone else may have decided on other stories since this run was read.
+  return records.updateRun(run.id, (latest) => updateApproved(records, latest, decisions))
 }
 
 /**
@@ -91,16 +86,35 @@ export async function saveReview(
   review: RunReview,
   checkout: Checkout
 ): Promise<RunRecord> {
-  const reviewed = { ...applyDecisions(run, decisions).run, review }
-
-  if (!holdsBackApprovals(reviewed)) {
-    return saveDecisions(records, { ...run, review }, decisions, checkout)
-  }
-
   checkBranch(run, checkout)
-  await records.saveRun(reviewed)
 
-  return reviewed
+  return records.updateRun(run.id, async (latest) => {
+    // The terminal puts an accepted story in the baselines straight away, so rejecting it now takes it out again.
+    const takenBack = decisions.filter(
+      ({ key, part, decision }) =>
+        decision === "rejected" &&
+        latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
+    )
+    const current = takenBack.length > 0 ? await updateApproved(records, latest, takenBack) : latest
+    const reviewed = { ...applyDecisions(current, decisions).run, review }
+
+    return holdsBackApprovals(reviewed) ? reviewed : updateApproved(records, { ...current, review }, decisions)
+  })
+}
+
+/** Applies decisions to a run and to the baselines. Returns the run, which the caller still has to save. */
+async function updateApproved(
+  records: RecordStore,
+  run: RunRecord,
+  decisions: readonly ReviewDecision[]
+): Promise<RunRecord> {
+  const { project, branch, commit, environment } = run
+  const scope = { project, branch, commit, environment }
+  const approved = await records.loadBaselines(scope)
+  const { run: decided, changes } = applyDecisions(run, decisions, approved?.entries ?? {})
+  await records.updateBaselines(scope, changes)
+
+  return decided
 }
 
 /** Whether a submitted review rejected something, so that its approvals aren't in the baselines. */
