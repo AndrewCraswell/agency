@@ -42,7 +42,6 @@ export function githubActions(): CiProvider {
         ? JSON.parse(await readFile(environment.GITHUB_EVENT_PATH, "utf8"))
         : null
       const pullRequest = pullRequestEvent.safeParse(event)
-      const workflowRun = workflowRunEvent.safeParse(event)
 
       // A fork's own `main` isn't the project's main branch, so a fork's branches keep the owner's name.
       if (pullRequest.success) {
@@ -52,9 +51,11 @@ export function githubActions(): CiProvider {
         return { branch: isFork ? head.label : head.ref, commit: head.sha }
       }
 
-      if (workflowRun.success) {
-        const { head_branch: branch, head_sha: commit, head_repository: origin } = workflowRun.data.workflow_run
-        const isFork = origin?.full_name !== workflowRun.data.repository.full_name
+      // This fails if the event can't be read. The environment names the main branch here, which a fork must not pass for.
+      if (environment.GITHUB_EVENT_NAME === "workflow_run") {
+        const { repository: own, workflow_run: run } = workflowRunEvent.parse(event)
+        const { head_branch: branch, head_sha: commit, head_repository: origin } = run
+        const isFork = origin?.full_name !== own.full_name
 
         return { branch: isFork ? `${origin?.owner.login ?? "unknown"}:${branch}` : branch, commit }
       }

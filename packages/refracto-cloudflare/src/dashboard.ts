@@ -1,4 +1,4 @@
-import { githubBaselines } from "@repo/refracto/adapters/githubBaselines"
+import { githubBaselines, isForkBranch } from "@repo/refracto/adapters/githubBaselines"
 import { imagesIn, runsIn } from "@repo/refracto/adapters/objectStorage"
 import type { BlobStore } from "@repo/refracto/contracts/blobStore"
 import type { ObjectStore } from "@repo/refracto/contracts/objectStore"
@@ -99,6 +99,19 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     })
   }
 
+  /** Every Storybook is on the same address, where code in one can read the others. So a fork's Storybook never opens. */
+  async function openStorybook(runId: string, page: string): Promise<Response> {
+    const run = await runs.loadRun(runId)
+
+    if (!run) {
+      return new Response("There is no run at this address.", { status: 404 })
+    }
+
+    return isForkBranch(run.branch)
+      ? new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
+      : Response.redirect(await storybooks.letIn(runId, page), 302)
+  }
+
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method === "GET") {
       return (await readKnownAccess(reviewer)).canRead
@@ -133,7 +146,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
     if (storybook) {
       return (await readKnownAccess(reviewer)).canRead
-        ? Response.redirect(await storybooks.letIn(storybook.runId, `${storybook.file}${search}`), 302)
+        ? openStorybook(storybook.runId, `${storybook.file}${search}`)
         : new Response(noAccess, { status: 403 })
     }
 

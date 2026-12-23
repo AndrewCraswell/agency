@@ -118,8 +118,13 @@ export function githubBaselines(options: GithubBaselinesOptions): BaselineStore 
   }
 }
 
+/** A fork's branch has its owner's name in front, such as `ada:main`. Git allows no colon in a branch's own name. */
+export function isForkBranch(branch: string): boolean {
+  return branch.includes(":")
+}
+
 function checkBranch(branch: string, mainBranch: string): void {
-  if (branch.includes(":")) {
+  if (isForkBranch(branch)) {
     throw new Error(
       "This pull request comes from a fork, so Refracto can’t commit the approval to it. Accept the changes on your computer, and push them to the fork."
     )

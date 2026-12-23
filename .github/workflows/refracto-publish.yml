@@ -2,7 +2,8 @@ name: Refracto publish
 
 # Saves each finished run of the review app and its Storybook in Cloudflare R2, and links to both from the pull request. This
 # also runs for pull requests from forks, and it has secrets. That is safe because GitHub always takes this file and the code from the
-# main branch. What the pull request captured is only data here, and `refracto merge` checks it.
+# main branch. What the pull request captured is only data here, and `refracto merge` checks it. The Storybook of a fork stays out,
+# because its code could read the other Storybooks on the same address.
 on:
   workflow_run:
     workflows: [Refracto]
@@ -25,6 +26,7 @@ jobs:
     env:
       R2_ACCOUNT_ID: ${{ vars.REFRACTO_R2_ACCOUNT_ID }}
       R2_BUCKET: ${{ vars.REFRACTO_R2_BUCKET }}
+      IS_FORK: ${{ github.event.workflow_run.head_repository.full_name != github.repository }}
     permissions:
       actions: read
       contents: read
@@ -56,7 +58,7 @@ jobs:
           # 1 means that the run needs a review, which is what the dashboard is for.
           node packages/refracto/src/cli/main.ts --cwd "$FOLDER" merge || [ $? -eq 1 ]
       - name: Get the Storybook
-        if: steps.run.outputs.run-id
+        if: steps.run.outputs.run-id && env.IS_FORK == 'false'
         uses: actions/download-artifact@v8
         with:
           name: storybook-packages-refracto
@@ -64,7 +66,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - name: Save the Storybook
-        if: steps.run.outputs.run-id
+        if: steps.run.outputs.run-id && env.IS_FORK == 'false'
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
@@ -85,4 +87,6 @@ jobs:
               --field context="$1" --field description="$2" --field target_url="$3"
           }
           link "Refracto dashboard" "Open the review" "$ADDRESS/runs/$RUN_ID"
-          link "Refracto Storybook" "Open the Storybook of this commit" "$ADDRESS/storybooks/$RUN_ID/"
+          if [ "$IS_FORK" = false ]; then
+            link "Refracto Storybook" "Open the Storybook of this commit" "$ADDRESS/storybooks/$RUN_ID/"
+          fi

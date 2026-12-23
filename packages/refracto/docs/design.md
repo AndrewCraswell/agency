@@ -414,13 +414,17 @@ is no second product to set up, no other tool in CI, and the same people get in.
 | Cost | Storage, and a Worker call for each file | Requests to static files are free |
 | Link lifetime | As long as the user keeps the files | The latest 100 builds of each branch, in the 100 most recently used branches (500 on paid plans) |
 
-- **Another address than the dashboard's.** Anyone's pull request can put code in a Storybook. On the dashboard's address, that
-  code could approve changes as the person who opens it. The Worker refuses to start when both addresses are the same.
+- **Another address than the dashboard's.** A Storybook is code. On the dashboard's address, it could approve changes as the
+  person who opens it. The Worker refuses to start when both addresses are the same.
+- **Only people who can push to the repository can put code on that address.** All runs share it, so a script in one Storybook
+  can read every other one that the same browser may open. The pass doesn't prevent that. So the Storybook of a pull request
+  from a fork isn't saved, and the dashboard doesn't open one. Its pictures and results can be reviewed as usual. GitHub says
+  whether a run comes from a fork, and nothing in the run itself can change that. An address for each run would lift this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
   lasts 7.5 hours.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
-- **Links inside a build are left out.** The build can come from a fork, and a link could point to any file on the CI machine.
+- **Links inside a build are left out.** A link could point to any file on the CI machine.
 
 ### If a team wants public links or branch addresses
 
@@ -477,7 +481,7 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 **Forks.** The first workflow has no secrets, so anyone's pull request can run it. The second has the keys to R2, and GitHub
 always runs it with the code on the main branch. To it, a pull request's results are only data: GitHub says which branch and
 commit they belong to, every run gets a new ID, so none can replace another, and parts that hold approvals or unsafe links are
-refused.
+refused. A fork's Storybook is code and not data, so it [isn't published](#publishing-the-storybook).
 
 **Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
 database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names

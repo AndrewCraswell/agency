@@ -38,15 +38,18 @@ export interface StorybookSite {
 }
 
 /**
- * Shows the Storybook of each run. Anyone's pull request can put code in one, so it has an address of its own, where that
- * code can't use the reviewer's session. The dashboard decides who gets in, and gives them a signed pass for one run.
+ * Shows the Storybook of each run. They have an address of their own, where their code can't use the reviewer's session. The
+ * dashboard decides who gets in, and gives them a signed pass for one run.
+ *
+ * The pass keeps people out, but not code: all runs share this address, so a script in one Storybook can read every other one
+ * that the same browser has a pass for. Only let someone into Storybooks whose authors can push to the repository.
  */
 export function storybookSite(options: StorybookSiteOptions): StorybookSite {
   const { objects, project, dashboardUrl, siteUrl, secret } = options
 
   if (new URL(dashboardUrl).host === new URL(siteUrl).host) {
     throw new Error(
-      "Storybooks need another address than the dashboard, because anyone's pull request can put code in them."
+      "Storybooks need another address than the dashboard, because their code could use the reviewer's session there."
     )
   }
 

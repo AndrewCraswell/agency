@@ -118,7 +118,9 @@ async function openDashboard() {
     })
   }
 
-  return { approve, commits: github.commits, send, loadRun: () => runsIn(objects, "shop").loadRun(run.id) }
+  const { loadRun, saveRun } = runsIn(objects, "shop")
+
+  return { approve, commits: github.commits, send, saveRun, loadRun: () => loadRun(run.id) }
 }
 
 it("asks everyone to sign in first", async () => {
@@ -142,14 +144,26 @@ it("shows runs and pictures to people who can see the repository", async () => {
 })
 
 it("lets people who can see the repository into a run's Storybook", async () => {
-  const { send } = await openDashboard()
+  const { saveRun, send } = await openDashboard()
   const page = "/storybooks/2026-01-07T12-00-00-000Z/?path=/story/button--primary"
+  await saveRun({ ...run, id: "2026-01-07T12-00-00-000Z" })
 
   expect((await send(page)).headers.get("location")).toBe("https://github.com/login")
   expect((await send(page, "bob")).headers.get("location")).toBe(
     "https://storybooks.example.com/2026-01-07T12-00-00-000Z/?path=/story/button--primary"
   )
   expect((await send(page, "eve")).status).toBe(403)
+})
+
+it("never opens the Storybook of a fork, whose code could read the other Storybooks", async () => {
+  const { saveRun, send } = await openDashboard()
+  await saveRun({ ...run, id: "2026-01-08T12-00-00-000Z", branch: "eve:feature/buttons" })
+  const page = await send("/storybooks/2026-01-08T12-00-00-000Z/", "ada")
+
+  expect([page.status, page.headers.get("location")]).toEqual([403, null])
+  expect((await send("/api/runs/2026-01-08T12-00-00-000Z", "ada")).status).toBe(200)
+  // Nobody knows where the Storybook of an unknown run is from.
+  expect((await send("/storybooks/2026-01-09T12-00-00-000Z/", "ada")).status).toBe(404)
 })
 
 it("commits an approval to the pull request's branch in the reviewer's name", async () => {

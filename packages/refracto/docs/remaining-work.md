@@ -22,6 +22,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Find out why some stories of the run page draw differently now and then | In each of three runs on GitHub, two or three of the 152 stories needed a second try. The one that was looked at had 3 pixels that were one step of color off. The check passes, but lists these stories as unstable |
 | Make the check faster | Capturing takes half a minute of the five and a half. Four jobs that wait for each other each spend about 45 seconds on installing |
 | Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
+| Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
 | Share the finished image through a registry | Each computer builds it now, in about two minutes, and CI keeps it in its cache |
 | Try the image with Podman and Apple's tool | It has only run with Docker on GitHub, and with WSL on Windows |
 | Pause videos and go back to their start | A story with a playing video gives another picture each time |

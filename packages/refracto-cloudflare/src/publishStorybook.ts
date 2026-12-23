@@ -39,7 +39,7 @@ export async function publishStorybook(objects: ObjectStore, storybook: BuiltSto
 }
 
 /**
- * The build can come from someone else's fork. A link in it could point to any file on this computer, so links stay out.
+ * A link in the build could point to any file on this computer, so links stay out.
  * Node's own `recursive` option follows them.
  */
 async function listFiles(directory: string): Promise<string[]> {

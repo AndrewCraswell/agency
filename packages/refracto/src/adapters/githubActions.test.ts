@@ -7,7 +7,10 @@ import { githubActions } from "./githubActions.ts"
 
 const github = githubActions()
 
-async function readEvent(event: object, names: { GITHUB_REF_NAME: string; GITHUB_SHA: string }) {
+async function readEvent(
+  event: object,
+  names: { GITHUB_EVENT_NAME: string; GITHUB_REF_NAME: string; GITHUB_SHA: string }
+) {
   const file = path.join(await createTemporaryFolder(), "event.json")
   await writeFile(file, JSON.stringify(event))
 
@@ -18,7 +21,7 @@ function readPullRequest(head: { ref: string; label: string; repo: { full_name: 
   const event = { pull_request: { head: { sha: "abc", ...head }, base: { repo: { full_name: "shop/web" } } } }
 
   // For a pull request, GitHub checks out a temporary merge commit and gives its ID here.
-  return readEvent(event, { GITHUB_REF_NAME: "7/merge", GITHUB_SHA: "merge" })
+  return readEvent(event, { GITHUB_EVENT_NAME: "pull_request", GITHUB_REF_NAME: "7/merge", GITHUB_SHA: "merge" })
 }
 
 describe("readChange", () => {
@@ -40,21 +43,22 @@ describe("readChange", () => {
   })
 
   it("names the change that an earlier workflow tested, and not the main branch that this one runs on", async () => {
-    const readAfter = (owner: string) =>
+    const readAfter = (origin: object | null) =>
       readEvent(
         {
           repository: { full_name: "shop/web" },
-          workflow_run: {
-            head_branch: "main",
-            head_sha: "abc",
-            head_repository: { full_name: `${owner}/web`, owner: { login: owner } }
-          }
+          workflow_run: { head_branch: "main", head_sha: "abc", head_repository: origin }
         },
-        { GITHUB_REF_NAME: "main", GITHUB_SHA: "newest" }
+        { GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF_NAME: "main", GITHUB_SHA: "newest" }
       )
+    const ownedBy = (login: string) => ({ full_name: `${login}/web`, owner: { login } })
 
-    expect(await readAfter("shop")).toEqual({ branch: "main", commit: "abc" })
-    expect(await readAfter("ada")).toEqual({ branch: "ada:main", commit: "abc" })
+    expect(await readAfter(ownedBy("shop"))).toEqual({ branch: "main", commit: "abc" })
+    expect(await readAfter(ownedBy("ada"))).toEqual({ branch: "ada:main", commit: "abc" })
+    // The fork is gone.
+    expect(await readAfter(null)).toEqual({ branch: "unknown:main", commit: "abc" })
+    // Whatever this is, it isn't the project's own main branch.
+    await expect(readAfter({})).rejects.toThrow("full_name")
   })
 
   it("reads a push from the environment", async () => {

@@ -75,11 +75,14 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 - Whoever can push to the repository can review. An approval is a commit with the reviewer's own access, so GitHub
   checks it again, and the rules for protected branches apply.
 - Nobody can approve changes on the main branch, or on a fork. For a fork, accept the changes on your computer.
+- Nobody can open the Storybook of a pull request from a fork. All Storybooks share one address, so its code could read
+  the others. Its pictures and results are in the dashboard.
 
 ## Save the runs of pull requests
 
 `.github/workflows/refracto-publish.yml` saves each finished run with its Storybook, and links to both from the pull
-request. It does nothing until these are set in the repository on GitHub:
+request. For a pull request from a fork, it leaves out the Storybook. It does nothing until these are set in the
+repository on GitHub:
 
 | Kind      | Name                                                               |
 | --------- | ------------------------------------------------------------------ |
