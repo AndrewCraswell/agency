@@ -3,9 +3,11 @@ import { fileExists, writeFileSafely } from "../adapters/files.ts"
 import { summarizeRun } from "../engine/gate.ts"
 import { runStorybook } from "../engine/run.ts"
 import { checkBuilder } from "../engine/storybookBuild.ts"
+import { plural } from "../plural.ts"
 import { loadConfig } from "./config.ts"
-import { formatSeconds, plural, print, printRun } from "./output.ts"
+import { formatSeconds, print, printRun } from "./output.ts"
 import { createRunBinary, readGitDetails } from "./processes.ts"
+import { forgetStorybook, saveStorybookRun } from "./savedStorybook.ts"
 
 const DATA_DIR = ".refracto"
 
@@ -29,6 +31,7 @@ export async function run(flags: RunFlags): Promise<number> {
 
   if (!flags.buildDir) {
     print("Building the Storybook.")
+    await forgetStorybook(buildDir)
     const startedAt = performance.now()
     await config.builder.build({
       projectDir,
@@ -62,6 +65,11 @@ export async function run(flags: RunFlags): Promise<number> {
     onResult: progress.advance,
     async onFinish(record) {
       progress.stop()
+
+      if (!flags.buildDir) {
+        await saveStorybookRun(buildDir, record.id)
+      }
+
       print(`Captured in ${formatSeconds(record.captureMs)} on ${record.environment.id}.`)
 
       const summary = summarizeRun(record)

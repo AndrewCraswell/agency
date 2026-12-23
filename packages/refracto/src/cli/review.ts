@@ -1,14 +1,17 @@
-import { spawn } from "node:child_process"
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { cancel, confirm, intro, isCancel, log, outro, select } from "@clack/prompts"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { readBlob } from "../engine/blobs.ts"
-import { findPreviousComparison } from "../engine/decisions.ts"
+import { checkBranch, findPreviousComparison, saveDecisions } from "../engine/decisions.ts"
+import { describeEnvironmentChange } from "../engine/environmentChange.ts"
 import { needsReview, summarizeRun, type ReviewPart } from "../engine/gate.ts"
+import { plural } from "../plural.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
-import { loadLatestRun, saveDecisions } from "./decide.ts"
-import { describeComparison, describeEnvironmentChange, describeViolation, plural, storyLabel } from "./output.ts"
+import { loadLatestRun } from "./decide.ts"
+import { openExternally } from "./openExternally.ts"
+import { describeComparison, describeViolation, storyLabel } from "./output.ts"
+import { readGitDetails } from "./processes.ts"
 
 type Answer = "accepted" | "rejected" | "open" | "skip" | "stop"
 
@@ -25,6 +28,11 @@ export async function review(): Promise<number> {
     ({ result, part }) => part === "image" && findPreviousComparison(result)?.status === "same"
   )
   const individual = steps.filter((step) => !matching.includes(step))
+  const readCheckout = () => readGitDetails(process.cwd())
+
+  if (steps.length > 0) {
+    checkBranch(run, await readCheckout())
+  }
 
   intro(steps.length === 0 ? "Nothing to review" : `${plural(steps.length, "decision")} to make`)
   const environmentChange = describeEnvironmentChange(run)
@@ -43,7 +51,8 @@ export async function review(): Promise<number> {
     }
 
     if (answer !== "skip") {
-      run = await saveDecisions(config, run, [{ key: step.result.key, part: step.part, decision: answer }])
+      const decision = { key: step.result.key, part: step.part, decision: answer }
+      run = await saveDecisions(config.records, run, [decision], await readCheckout())
     }
   }
 
@@ -56,9 +65,10 @@ export async function review(): Promise<number> {
 
     if (accepted === true) {
       run = await saveDecisions(
-        config,
+        config.records,
         run,
-        matching.map(({ result }) => ({ key: result.key, part: "image", decision: "accepted" }))
+        matching.map(({ result }) => ({ key: result.key, part: "image", decision: "accepted" })),
+        await readCheckout()
       )
     }
   }
@@ -140,7 +150,9 @@ async function askAbout(
       return answer
     }
 
-    images.forEach(openFile)
+    for (const file of images) {
+      openExternally(file, () => log.warn(`No image viewer opened. The file is ${file}.`))
+    }
   }
 }
 
@@ -169,9 +181,11 @@ function describeStep(result: StoryResult, part: ReviewPart): string[] {
     return [`${describeComparison(visual.comparison)}.`, ...note]
   }
 
+  const note = visual.unstable ? ["Two captures of this story disagreed, so this image may be the wrong one."] : []
+
   return visual.status === "new" && visual.previous
-    ? [`Compared with the previous environment: ${describeComparison(visual.previous.comparison)}.`]
-    : ["This story is new."]
+    ? [`Compared with the previous environment: ${describeComparison(visual.previous.comparison)}.`, ...note]
+    : ["This story is new.", ...note]
 }
 
 /** Copies a story's images into the run folder under readable names. */
@@ -208,11 +222,4 @@ async function exportImages(config: ResolvedConfig, run: RunRecord, result: Stor
   )
 
   return files.filter((file) => file !== null)
-}
-
-function openFile(file: string): void {
-  const openers: Partial<Record<NodeJS.Platform, string>> = { darwin: "open", win32: "explorer.exe" }
-  const child = spawn(openers[process.platform] ?? "xdg-open", [file], { detached: true, stdio: "ignore" })
-  child.once("error", () => log.warn(`No image viewer opened. The file is ${file}.`))
-  child.unref()
 }

@@ -1,0 +1,134 @@
+import { orderBy } from "es-toolkit"
+import type { Author, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
+import { hasNewFailure } from "../../engine/gate.ts"
+import { isOnMain } from "../../engine/mainBranch.ts"
+import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
+import type { Person, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
+import {
+  describeChange,
+  findComparison,
+  findVerdict,
+  listChangedStories,
+  listKnownFailures
+} from "./describeChanges.ts"
+import { describeStory } from "./describeStory.ts"
+import { findContent } from "./frameContent.ts"
+import type { FindPicture } from "./pictures.ts"
+
+const PREVIEW_SIZE = 4
+
+export function describePerson({ name, email }: Author): Person {
+  return { id: email || name, name, email: email || null }
+}
+
+/** Describes a run for a list. It reads only the pictures that a list shows. */
+export async function summarizeForReview(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunSummary> {
+  const stories = listChangedStories(run).map((results) => ({ results, verdict: findVerdict(run, results) }))
+  const count = (verdict: Verdict | null) => stories.filter((story) => story.verdict === verdict).length
+  const outcome = findOutcome(
+    run,
+    stories.map(({ verdict }) => verdict)
+  )
+  const preview = pickPreview(stories)
+
+  return {
+    id: run.id,
+    title: run.title ?? `Run on ${run.branch}`,
+    branch: run.branch,
+    isOnMain: isOnMain(run),
+    pullRequest: null,
+    author: run.author && describePerson(run.author),
+    // Runs on this computer wait for the person who uses it.
+    reviewer: run.review?.reviewer ? describePerson(run.review.reviewer) : me,
+    outcome,
+    startedAt: run.startedAt,
+    note: describeUnreachableHosts(run) ?? describeEnvironmentChange(run),
+    unit: "story",
+    counts: {
+      changed: stories.length,
+      approved: count("approved"),
+      rejected: count("rejected"),
+      open: count(null),
+      decided: stories.length - count(null),
+      total: new Set(run.results.map(({ storyId }) => storyId)).size
+    },
+    preview: await Promise.all(preview.map(({ results }) => describeChange(run, results, findPicture)))
+  }
+}
+
+export async function describeRun(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunDetails> {
+  const [summary, changes] = await Promise.all([
+    summarizeForReview(run, me, findPicture),
+    Promise.all(
+      [...listChangedStories(run), ...listKnownFailures(run)].map((results) =>
+        describeChange(run, results, findPicture)
+      )
+    )
+  ])
+
+  return { ...summary, changes, comments: [], progress: null, failure: null }
+}
+
+interface DecidedStory {
+  results: readonly StoryResult[]
+  verdict: Verdict | null
+}
+
+/**
+ * Picks the stories that show best what a run changed: the ones without a decision, one for each component before a
+ * second one of the same, and the largest change first. A story that failed isn't finished, so it comes last.
+ */
+function pickPreview(stories: readonly DecidedStory[]): DecidedStory[] {
+  const largestFirst = orderBy(stories, [({ results }) => measureChange(results)], ["desc"])
+  const seen = new Set<string>()
+  const ranked = largestFirst.map((story) => {
+    const { id } = describeStory(story.results[0]!)
+    const isRepeat = seen.has(id)
+    seen.add(id)
+
+    return {
+      story,
+      isDecided: story.verdict !== null,
+      hasFailed: story.results.some(hasNewFailure),
+      isRepeat
+    }
+  })
+
+  return orderBy(ranked, ["isDecided", "hasFailed", "isRepeat"], ["asc", "asc", "asc"])
+    .slice(0, PREVIEW_SIZE)
+    .map(({ story }) => story)
+}
+
+/** How many pixels changed in the mode that changed the most. In a new story, everything it draws counts. */
+function measureChange(results: readonly StoryResult[]): number {
+  return Math.max(
+    ...results.map((result) => {
+      const comparison = findComparison(result)
+      const [, , width, height] = findContent(result) ?? [0, 0, 0, 0]
+
+      if (comparison?.status === "same") {
+        return 0
+      }
+
+      return comparison?.status === "different" ? comparison.differentPixels : width * height
+    })
+  )
+}
+
+function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): RunOutcome {
+  if (verdicts.length === 0) {
+    return "unchanged"
+  }
+
+  if (verdicts.includes(null)) {
+    return "review"
+  }
+
+  // Without a submitted review, someone can still change a decision made in the terminal.
+  if (verdicts.includes("rejected")) {
+    return run.review ? "rejected" : "review"
+  }
+
+  return "approved"
+}

@@ -1,12 +1,47 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
 import { expect, it, vi } from "vitest"
+import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
-import { createRunProject, newStory, upgradedRun } from "../fixtures/runProject.ts"
+import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
+import { runCommand } from "./processes.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 30_000 })
 
+/** Creates a project with this run, in a git repository that has the branch checked out. */
+async function createRepository(run: RunRecord, branch = run.branch) {
+  const project = await createRunProject(run)
+  await runCommand("git", ["init", `--initial-branch=${branch}`], project.directory)
+  const runFile = path.join(project.directory, ".refracto", "runs", run.id, "run.json")
+
+  return { ...project, readRun: async (): Promise<unknown> => JSON.parse(await readFile(runFile, "utf8")) }
+}
+
+function changedStory(storyId: string, comparison: ImageComparison): StoryResult {
+  return createResult({
+    key: `${storyId}/default`,
+    storyId,
+    outcome: {
+      status: "captured",
+      content: null,
+      visual: { status: "changed", image: `image-of-${storyId}`, baseline: "old", comparison, unstable: false },
+      accessibility: { status: "off" }
+    }
+  })
+}
+
+function failedStory(storyId: string): StoryResult {
+  return createResult({
+    key: `${storyId}/default`,
+    storyId,
+    baseline: null,
+    outcome: { status: "failed", reason: "play", message: "No button.", image: null, content: null }
+  })
+}
+
 it("accepts images and violations separately", async () => {
-  const project = await createRunProject(createRun([newStory("button"), newStory("card")]))
+  const project = await createRepository(createRun([newStory("button"), newStory("card")]))
   const images = await project.refracto("accept", "button")
 
   expect(images.code).toBe(0)
@@ -23,21 +58,15 @@ it("accepts images and violations separately", async () => {
 
 it("leaves out only the stories that look different when accepting everything after a browser upgrade", async () => {
   const run = upgradedRun()
-  const changed = createResult({
-    key: "changed/default",
-    outcome: {
-      status: "captured",
-      visual: {
-        status: "changed",
-        image: "new",
-        baseline: "old",
-        comparison: { status: "unavailable" },
-        unstable: false
-      },
-      accessibility: { status: "off" }
-    }
+  const changed = changedStory("changed", {
+    status: "different",
+    differentPixels: 9,
+    totalPixels: 100,
+    sizeChanged: false,
+    areas: [],
+    diffImage: "diff"
   })
-  const project = await createRunProject({
+  const project = await createRepository({
     ...run,
     results: [...run.results, newStory("added"), newStory("missing-image", { status: "unavailable" }), changed]
   })
@@ -49,16 +78,102 @@ it("leaves out only the stories that look different when accepting everything af
   expect(output).toContain("1 story couldn't be compared")
   expect(await project.readBaselines()).toMatchObject({
     "added/default": { image: "image-of-added" },
-    "changed/default": { image: "new" },
+    "changed/default": { image: "image-of-changed" },
     "same/default": { image: "image-of-same" }
   })
   expect(Object.keys((await project.readBaselines()) ?? {})).toHaveLength(3)
+})
+
+it("accepts a changed story without its approved image only when someone names it", async () => {
+  const uncompared = changedStory("uncompared", { status: "unavailable" })
+  const project = await createRepository(createRun([uncompared, newStory("added")]))
+  await project.saveBaselines({ "uncompared/default": uncompared.baseline! })
+  const everything = await project.refracto("accept", "--all")
+
+  expect(everything.output).toContain("Accepted 1 image.")
+  expect(everything.output).toContain("1 story couldn't be compared")
+  expect(everything.output).toContain("run Refracto on a version without the change, such as main")
+  expect(everything.output).toContain("accept them by name")
+  expect(await project.readBaselines()).toMatchObject({ "uncompared/default": { image: "old" } })
+
+  await project.refracto("accept", "uncompared")
+
+  expect(await project.readBaselines()).toMatchObject({ "uncompared/default": { image: "image-of-uncompared" } })
+})
+
+it("accepts a new story whose two captures disagreed only when someone names it", async () => {
+  const project = await createRepository(createRun([newStory("added"), unstable(newStory("moving"))]))
+  const everything = await project.refracto("accept", "--all")
+
+  expect(everything.output).toContain("Accepted 1 image.")
+  expect(everything.output).toContain("1 new story is unstable")
+  expect(everything.output).toContain("accept them by name")
+  expect(Object.keys((await project.readBaselines()) ?? {})).toEqual(["added/default"])
+
+  await project.refracto("accept", "moving")
+
+  expect(await project.readBaselines()).toMatchObject({ "moving/default": { image: "image-of-moving" } })
+})
+
+it("records the failures on main, and takes fixed stories off the list", async () => {
+  const known = { reason: "render", message: "No theme." } as const
+  const fixed = createResult({
+    key: "fixed/default",
+    storyId: "fixed",
+    baseline: { image: "old", violations: {}, failure: known }
+  })
+  const project = await createRepository(createRun([failedStory("dialog"), failedStory("menu"), fixed]))
+  await project.saveBaselines({ "fixed/default": fixed.baseline! })
+  const failure = { reason: "play", message: "No button." }
+  const one = await project.refracto("accept", "--failures", "dialog")
+
+  expect(one.output).toContain("Recorded 1 failure.")
+  expect(await project.readBaselines()).toEqual({
+    "dialog/default": { image: null, violations: {}, failure },
+    "fixed/default": fixed.baseline
+  })
+
+  const all = await project.refracto("accept", "--failures", "--all")
+
+  expect(all.output).toContain("Recorded 2 failures.")
+  expect(all.output).toContain("1 story no longer fails")
+  expect(all.code).toBe(0)
+  expect(await project.readBaselines()).toEqual({
+    "dialog/default": { image: null, violations: {}, failure },
+    "fixed/default": { image: "old", violations: {} },
+    "menu/default": { image: null, violations: {}, failure }
+  })
+})
+
+it("doesn't let a branch record its own failures", async () => {
+  const run = { ...createRun([failedStory("dialog")]), branch: "feature/dialogs" }
+  const project = await createRepository(run)
+  const { code, output } = await project.refracto("accept", "--failures", "--all")
+
+  expect(output).toContain("Only failures on the main branch can be recorded")
+  expect(output).toContain("feature/dialogs")
+  expect(code).toBe(2)
+  expect(await project.readBaselines()).toBeUndefined()
+  expect(await project.readRun()).toEqual(run)
+})
+
+it.each(["accept", "reject"])("doesn't %s stories from a branch that isn't checked out", async (command) => {
+  const run = { ...createRun([newStory("button")]), branch: "feature/buttons" }
+  const project = await createRepository(run, "main")
+  const { code, output } = await project.refracto(command, "button")
+
+  expect(output).toContain("This run is from the branch feature/buttons, but main is checked out.")
+  expect(output).toContain("Switch to feature/buttons")
+  expect(code).toBe(2)
+  expect(await project.readBaselines()).toBeUndefined()
+  expect(await project.readRun()).toEqual(run)
 })
 
 it.each([
   ["no story and no --all", ["accept"], "Name the stories"],
   ["a story that isn't in the run", ["reject", "typo"], "no story named typo"],
   ["an unknown option", ["run", "--fast"], "unknown option"],
+  ["failures and violations at once", ["accept", "--all", "--failures", "--violations"], "cannot be used with"],
   ["a worker count that isn't a number", ["run", "--workers", "many"], "whole number"],
   ["a review without a terminal", ["review"], "interactive terminal"]
 ])("exits with 2 for %s", async (_name, args, message) => {

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { Command, CommanderError, InvalidArgumentError } from "commander"
+import { Command, CommanderError, InvalidArgumentError, Option } from "commander"
 import colors from "picocolors"
 import type { Decision } from "../contracts/runRecord.ts"
 import { decide, type DecideFlags } from "./decide.ts"
+import { openApp, type OpenFlags } from "./openApp.ts"
 import { review } from "./review.ts"
 import { run, type RunFlags } from "./runCommand.ts"
 
@@ -26,13 +27,27 @@ program
   })
 
 program
+  .command("open")
+  .description("review runs in the browser")
+  .option("--port <number>", "port for the review app", parseCount, 6116)
+  .option("--no-browser", "print the address without opening it")
+  .action(async (flags: OpenFlags) => {
+    await openApp(flags)
+  })
+
+program
   .command("review")
-  .description("go through the latest run and accept or reject each result")
+  .description("go through the latest run in the terminal and accept or reject each result")
   .action(async () => {
     process.exitCode = await review()
   })
 
-addDecisionCommand("accept", "accepted", "accept images from the latest run as the new baselines")
+addDecisionCommand("accept", "accepted", "accept images from the latest run as the new baselines").addOption(
+  new Option(
+    "--failures",
+    "record how stories already fail on main, so that they don't block other branches"
+  ).conflicts("violations")
+)
 addDecisionCommand("reject", "rejected", "reject images from the latest run")
 
 try {
@@ -46,7 +61,7 @@ try {
 }
 
 function addDecisionCommand(name: string, decision: Decision, description: string) {
-  program
+  return program
     .command(name)
     .description(description)
     .argument("[stories...]", "story IDs, such as button--primary, or button--primary/dark for one mode")

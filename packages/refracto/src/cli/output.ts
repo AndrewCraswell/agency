@@ -1,18 +1,19 @@
 import path from "node:path"
 import colors from "picocolors"
 import type { RunSummary } from "../contracts/reporter.ts"
-import type { ImageComparison, RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
-import { hasFailedAccessibility, hasNewViolations } from "../engine/gate.ts"
+import type { ImageComparison, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import { describeEnvironmentChange } from "../engine/environmentChange.ts"
+import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, hasNewViolations } from "../engine/gate.ts"
+import { isRecordOutdated } from "../engine/knownFailures.ts"
+import { isOnMain } from "../engine/mainBranch.ts"
+import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
+import { plural } from "../plural.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
 
 export function print(text = ""): void {
   process.stdout.write(`${text}\n`)
-}
-
-export function plural(count: number, singular: string, many = `${singular}s`): string {
-  return `${count.toLocaleString("en-US")} ${count === 1 ? singular : many}`
 }
 
 export function formatSeconds(ms: number): string {
@@ -39,47 +40,38 @@ export function describeComparison(comparison: ImageComparison): string {
   return `${plural(differentPixels, "pixel")} differ (${share})${sizeChanged ? ", and the size changed" : ""}`
 }
 
+/**
+ * Says how to get the approved images of changed stories back, or returns null when none is missing. It doesn't help
+ * after a browser upgrade, because the new version can't draw the old images.
+ */
+export function describeMissingImages(results: readonly StoryResult[]): string | null {
+  const isMissing = results.some(
+    ({ outcome }) =>
+      outcome.status === "captured" &&
+      outcome.visual.status === "changed" &&
+      outcome.visual.comparison.status === "unavailable"
+  )
+
+  return isMissing
+    ? "To get a missing approved image back, run Refracto on a version without the change, such as main. Then run it here again."
+    : null
+}
+
+/** Says how Refracto knows that a new or changed story is unstable, or returns null when it isn't. */
+function describeUnstable(visual: Exclude<VisualResult, { status: "unchanged" }>): string | null {
+  if (!visual.unstable) {
+    return null
+  }
+
+  return visual.status === "changed" && visual.unstableInRun
+    ? "Unstable: two captures of it disagreed in an earlier run"
+    : "Unstable: two captures of it disagreed"
+}
+
 export function describeViolation({ rule, impact, help, helpUrl, elements }: Violation): string {
   const targets = elements.map(({ target }) => `  ${target}`)
 
   return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
-}
-
-/** Explains why stories that were approved before need review again after the browser or system changed. */
-export function describeEnvironmentChange({ environment, results }: RunRecord): string | null {
-  const compared = results.flatMap(({ outcome }) =>
-    outcome.status === "captured" && outcome.visual.status === "new" && outcome.visual.previous
-      ? [outcome.visual.previous]
-      : []
-  )
-
-  if (compared.length === 0) {
-    return null
-  }
-
-  const count = (status: ImageComparison["status"]) =>
-    compared.filter(({ comparison }) => comparison.status === status).length
-  const versions = new Set(compared.map((previous) => previous.environment.browserVersion))
-  versions.delete(environment.browserVersion)
-  const sentences = [
-    versions.size === 0
-      ? "The approved images come from an environment that draws pages differently, for example with other fonts."
-      : `Chromium changed from ${[...versions].join(" and ")} to ${environment.browserVersion}.`,
-    `${plural(count("same"), "story looks", "stories look")} the same as before.`,
-    `${plural(count("different"), "story looks", "stories look")} different.`
-  ]
-
-  if (count("unavailable") > 0) {
-    sentences.push(describeUnavailable(count("unavailable")))
-  }
-
-  return sentences.join(" ")
-}
-
-export function describeUnavailable(count: number): string {
-  return `${plural(count, "story", "stories")} couldn't be compared, because the approved ${
-    count === 1 ? "image isn't" : "images aren't"
-  } on this machine.`
 }
 
 export function printRun(run: RunRecord, summary: RunSummary, reportFiles: readonly string[]): void {
@@ -92,28 +84,32 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     print(`\n${environmentChange}`)
   }
 
-  printList(
-    colors.red("Failed"),
-    run.results.flatMap((result) =>
+  const describeFailures = (results: readonly StoryResult[]) =>
+    results.flatMap((result) =>
       result.outcome.status === "failed" ? [`${storyLabel(result)}\n    ${firstLines(result.outcome.message)}`] : []
     )
-  )
+
+  printList(colors.red("Failed"), describeFailures(run.results.filter(hasNewFailure)))
   printList(
     colors.yellow("Changed"),
     captured.flatMap(({ result, visual }) =>
       visual.status === "changed"
         ? [
-            `${storyLabel(result)}\n    ${describeComparison(visual.comparison)}${
-              visual.unstable ? ". Unstable: two captures of it disagreed" : ""
-            }`
+            `${storyLabel(result)}\n    ${[describeComparison(visual.comparison), describeUnstable(visual)]
+              .filter((text) => text !== null)
+              .join(". ")}`
           ]
         : []
     )
   )
-  printList(
-    colors.cyan("New"),
-    captured.flatMap(({ result, visual }) => (visual.status === "new" ? [storyLabel(result)] : []))
+  const added = captured.flatMap(({ result, visual }) =>
+    visual.status === "new" ? [{ label: storyLabel(result), note: describeUnstable(visual) }] : []
   )
+  // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
+  printList(colors.cyan("New"), [
+    ...added.flatMap(({ label, note }) => (note ? [`${label}\n    ${note}`] : [])),
+    ...added.flatMap(({ label, note }) => (note ? [] : [label]))
+  ])
   printList(
     colors.yellow("Removed"),
     run.results.flatMap((result) => (result.outcome.status === "removed" ? [storyLabel(result)] : []))
@@ -143,12 +139,15 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     )
   )
 
+  printList(colors.dim("Already failing on main"), describeFailures(run.results.filter(hasKnownFailure)))
+
   const counts = [
     [summary.unchanged, "unchanged"],
     [summary.changed, "changed"],
     [summary.new, "new"],
     [summary.removed, "removed"],
-    [summary.failed, "failed"]
+    [summary.failed, "failed"],
+    [summary.knownFailures, "already failing on main"]
   ] as const
   const outcome = counts
     .filter(([count]) => count > 0)
@@ -157,7 +156,17 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
 
   print(`\n${plural(summary.total, "result")}: ${outcome}.`)
 
-  if (run.externalHosts.length > 0) {
+  const missingImages = describeMissingImages(run.results)
+
+  if (missingImages) {
+    print(missingImages)
+  }
+
+  const unreachable = describeUnreachableHosts(run)
+
+  if (unreachable) {
+    print(colors.yellow(unreachable))
+  } else if (run.externalHosts.length > 0) {
     print(
       `Stories loaded files from other hosts, which can make captures unrepeatable: ${run.externalHosts.join(", ")}.`
     )
@@ -173,6 +182,18 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     print(`\nRun ${colors.bold("refracto review")} to go through the results.`)
   } else {
     print("\nFix the stories that failed, then run Refracto again.")
+  }
+
+  const outdated = isOnMain(run) ? run.results.filter(isRecordOutdated) : []
+
+  if (outdated.length > 0) {
+    print(
+      `Run ${colors.bold("refracto accept --failures --all")} to ${
+        outdated.some(({ outcome }) => outcome.status === "failed")
+          ? "record what fails on main, so that it doesn't block other branches."
+          : "take the stories that no longer fail on main off the list."
+      }`
+    )
   }
 }
 

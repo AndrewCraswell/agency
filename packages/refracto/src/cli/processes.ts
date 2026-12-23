@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import type { PackageManager } from "../contracts/packageManager.ts"
+import type { Author } from "../contracts/runRecord.ts"
 import type { RunBinary } from "../contracts/storybookBuilder.ts"
 
 const OUTPUT_LIMIT = 8000
@@ -50,14 +51,48 @@ function quoteForWindows(text: string): string {
   return `"${text}"`
 }
 
-/** Reads the branch and commit that a run belongs to. */
-export async function readGitDetails(projectDir: string): Promise<{ branch: string; commit: string }> {
-  const read = async (...args: string[]) => {
-    const { code, output } = await runCommand("git", args, projectDir)
+export interface GitDetails {
+  branch: string
+  commit: string
+  /** The first line of the commit message. */
+  title: string | null
+  author: Author | null
+}
 
-    return code === 0 ? output.trim() : ""
+/** Reads the branch and commit that a run belongs to. Starting git is slow, so this uses as few commands as it can. */
+export async function readGitDetails(projectDir: string): Promise<GitDetails> {
+  const [branch, commit] = await Promise.all([
+    readGit(projectDir, "branch", "--show-current"),
+    readGit(projectDir, "rev-list", "--max-count=1", "--header", "HEAD")
+  ])
+
+  return { branch: branch || "unknown", ...parseCommit(commit) }
+}
+
+/** Reads the name and email that git puts on this person's commits. */
+export async function readGitUser(projectDir: string): Promise<Author | null> {
+  const [name, email] = await Promise.all([
+    readGit(projectDir, "config", "user.name"),
+    readGit(projectDir, "config", "user.email")
+  ])
+
+  return name ? { name, email } : null
+}
+
+/** Reads what `git rev-list --header` prints: the commit's ID, its headers, an empty line, the message and a zero byte. */
+export function parseCommit(details: string): Omit<GitDetails, "branch"> {
+  const [headers = "", ...message] = details.replace("\0", "").split("\n\n")
+  const author = /^author (?<name>.*) <(?<email>.*)>/m.exec(headers)?.groups
+
+  return {
+    commit: headers.split("\n")[0] || "unknown",
+    title: message.join("\n\n").trim().split("\n")[0] || null,
+    author: author?.name ? { name: author.name, email: author.email ?? "" } : null
   }
-  const [branch, commit] = await Promise.all([read("branch", "--show-current"), read("rev-parse", "HEAD")])
+}
 
-  return { branch: branch || "unknown", commit: commit || "unknown" }
+async function readGit(projectDir: string, ...args: string[]): Promise<string> {
+  const { code, output } = await runCommand("git", args, projectDir)
+
+  return code === 0 ? output.trim() : ""
 }

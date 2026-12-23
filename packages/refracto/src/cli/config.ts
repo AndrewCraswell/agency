@@ -12,7 +12,11 @@ import { pnpm } from "../adapters/pnpm.ts"
 import { vite } from "../adapters/vite.ts"
 import type { RefractoConfig } from "../config.ts"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> & Pick<RefractoConfig, "workers">
+export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> &
+  Pick<RefractoConfig, "workers"> & {
+    /** Relative to the project, or null when it has none. */
+    configFile: string | null
+  }
 
 const adapter = <T extends { name: string }>() =>
   z.custom<T>((value) => typeof value === "object" && value !== null && "name" in value, "Expected an adapter object.")
@@ -67,6 +71,7 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
   const config = parsed.data
 
   return {
+    configFile: found && path.relative(projectDir, found.filepath),
     project: config.project ?? (await readPackageName(projectDir)),
     modes: config.modes ?? { default: { viewport: { width: 1280, height: 800 } } },
     accessibility: config.accessibility ?? true,
