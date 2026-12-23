@@ -7,7 +7,7 @@ export const useStyleChangeRowStyles = makeStyles({
     gridTemplateColumns: "20px 1fr",
     gap: "0 12px",
     padding: "10px 0",
-    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`
+    ":not(:last-child)": { borderBottom: `1px solid ${tokens.colorNeutralStroke3}` }
   },
   icon: { display: "flex", color: tokens.colorNeutralForeground3 },
   words: { display: "grid", gap: "2px" },

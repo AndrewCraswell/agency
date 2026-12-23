@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { Box, Comment, Picture } from "../../../../review/model.ts"
+import type { Box, CommentPlace, Conversation, NamedPart, Picture } from "../../../../review/model.ts"
 import type { CompareView } from "../../state/preferences.ts"
 import type { Evidence } from "../Rings/Rings.tsx"
 
@@ -30,10 +30,25 @@ export interface StagePictures {
   areas: readonly Box[]
 }
 
+/** A place that someone can talk about. The stage doesn't know which picture of which change it shows. */
+export type StagePlace = Pick<CommentPlace, "area" | "part" | "x" | "y">
+
 export interface StageComments {
-  list: readonly Comment[]
-  onAdd: (spot: Spot, text: string) => Promise<boolean>
-  onResolve: (id: string) => void
+  /** The conversations on this picture. */
+  list: readonly Conversation[]
+  /** What people can point at, with its name. */
+  parts: readonly NamedPart[]
+  openId: string | null
+  /** The words show beside the picture, so a pin only chooses its conversation. */
+  isBeside: boolean
+  /** The next click gives a pin that is already there a new place. */
+  isMoving: boolean
+  onOpen: (id: string | null) => void
+  /** Called with null when someone changes their mind. */
+  onMove: (place: StagePlace | null) => void
+  renderConversation: (id: string, onClose: () => void) => ReactNode
+  /** Shows where to write about a place. */
+  renderNew: (place: StagePlace, onClose: () => void) => ReactNode
 }
 
 /** An issue and its fix, in place of before and after. */

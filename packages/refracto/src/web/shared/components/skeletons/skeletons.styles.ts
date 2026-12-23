@@ -6,7 +6,7 @@ export const useSkeletonStyles = makeStyles({
     alignItems: "center",
     gap: "20px",
     height: "68px",
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
+    ":not(:last-child)": { borderBottom: `1px solid ${tokens.colorNeutralStroke2}` }
   },
   rowPicture: { width: "84px", height: "44px" },
   rowTitle: { display: "grid", gap: "8px", flex: "3" },

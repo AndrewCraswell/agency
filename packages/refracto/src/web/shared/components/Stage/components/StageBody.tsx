@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import type { Box, Picture } from "../../../../../review/model.ts"
 import { Placeholder } from "../../Placeholder/Placeholder.tsx"
 import { Rings } from "../../Rings/Rings.tsx"
-import type { Spot, StageMode, StageProps, StageTool } from "../Stage.types.ts"
+import type { Spot, StageMode, StagePlace, StageProps, StageTool } from "../Stage.types.ts"
 import type { StageLayout } from "../Stage.utils.ts"
 import type { Zoom } from "../useZoom.ts"
 import { ChangedAreas } from "./ChangedAreas.tsx"
@@ -39,7 +39,10 @@ export interface StageBodyProps extends StageProps {
   retry: ReactNode
   onSplit: (split: number) => void
   onLens: (spot: Spot | null) => void
-  onCommentPlaced: () => void
+  /** Where someone is writing a new comment. */
+  draftPlace: StagePlace | null
+  onPlace: (place: StagePlace) => void
+  onDraftEnd: () => void
 }
 
 type PaneKind = "after" | "before" | "both"
@@ -112,8 +115,12 @@ export function StageBody(props: StageBodyProps) {
           comments={comments}
           sheet={sheet}
           scale={scale}
+          sheetEnd={layout.center.x + (sheet.width * scale) / 2 + zoom.x}
+          paneWidth={pane.width}
           isPlacing={tool === "comment"}
-          onPlaced={props.onCommentPlaced}
+          draftPlace={props.draftPlace}
+          onPlace={props.onPlace}
+          onDraftEnd={props.onDraftEnd}
         />
       )}
       {extra}

@@ -12,8 +12,7 @@ export const useWaitingRunStyles = makeStyles({
     cursor: "pointer",
     [PHONE]: { gridTemplateColumns: "104px minmax(0, 1fr)" }
   },
-  pictures: { position: "relative", overflow: "hidden", height: "100%" },
-  place: { position: "absolute" },
+  pictures: { overflow: "hidden", height: "100%" },
   sheet: { boxShadow: tokens.shadow8 },
   words: {
     display: "flex",
@@ -23,7 +22,7 @@ export const useWaitingRunStyles = makeStyles({
     padding: "14px 16px 14px 20px",
     [PHONE]: { padding: "14px" }
   },
-  title: { display: "block", margin: "0", fontSize: "18px", lineHeight: "24px" },
+  title: { display: "block", margin: "0", fontSize: "16px", lineHeight: "22px" },
   space: { flex: "1" },
   end: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }
 })

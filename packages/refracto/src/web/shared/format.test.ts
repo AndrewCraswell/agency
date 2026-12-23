@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest"
-import { formatAge, formatPercent } from "./format.ts"
+import { formatAge, formatDay, formatPercent } from "./format.ts"
 
 describe("how much changed", () => {
   it("never rounds a real change down to nothing", () => {
     expect(formatPercent(0)).toBe("0.00%")
     expect(formatPercent(0.0004)).toBe("<0.01%")
     expect(formatPercent(6.428)).toBe("6.43%")
+  })
+})
+
+describe("which day", () => {
+  const now = new Date("2026-03-12T10:30:00")
+
+  it.each([
+    ["2026-03-12T00:10:00", "Today"],
+    ["2026-03-11T23:50:00", "Yesterday"],
+    ["2026-03-09T12:00:00", "9 Mar"]
+  ])("calls %s %s", (time, expected) => {
+    expect(formatDay(new Date(time).toISOString(), now)).toBe(expected)
   })
 })
 

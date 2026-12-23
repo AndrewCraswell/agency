@@ -10,6 +10,7 @@ import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeModes } from "./describeMode.ts"
+import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
@@ -26,7 +27,7 @@ export interface LocalSourceOptions {
   configFile: string | null
   blobs: BlobStore
   records: RecordStore
-  /** How many of the newest runs to read. */
+  /** How many of the newest runs to list. An older one still opens from a link to it. */
   mostRuns?: number
   /** Reads what git has checked out now, because that can change while the app is open. */
   readCheckout: (run: RunRecord) => Promise<Checkout>
@@ -42,6 +43,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const findPicture = createPictureFinder(blobs)
   const loadRuns = () => records.listRuns(mostRuns)
+  /** The ID comes from a web address and can become part of a file path. */
+  const findRun = async (id: string) => (/^[\w-]+$/.test(id) ? records.loadRun(id) : null)
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
@@ -70,7 +73,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture)))
     },
     async loadRun(id) {
-      const run = (await loadRuns()).find((candidate) => candidate.id === id)
+      const run = await findRun(id)
 
       return run ? describeRun(run, me, findPicture) : null
     },
@@ -84,12 +87,32 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
     },
     listTeam: async () => notImplemented("team"),
+    async listConversations(runId) {
+      const run = await findRun(runId)
+
+      if (!run?.review) {
+        return []
+      }
+
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+
+      return describeReviewNote(run.review, me, outcome === "rejected" ? "rejected" : "approved")
+    },
+    startConversation: async () => notImplemented("comments"),
+    updateConversation: async () => notImplemented("comments"),
+    addMessage: async () => notImplemented("comments"),
+    updateMessage: async () => notImplemented("comments"),
+    findPeople: async () => notImplemented("people"),
+    loadPerson: async () => notImplemented("people"),
+    loadGroup: async () => notImplemented("people"),
+    listNotices: async () => notImplemented("inbox"),
+    setNoticesUnread: async () => notImplemented("inbox"),
     async readPicture(id) {
       // The ID comes from a web address and becomes part of a file path.
       return /^[\da-f]{64}$/.test(id) ? readBlob(blobs, id) : null
     },
     async submitReview(runId, submission) {
-      const run = (await loadRuns()).find((candidate) => candidate.id === runId)
+      const run = await findRun(runId)
 
       if (!run) {
         throw new Error("This run isn’t on this computer any more.")
@@ -104,11 +127,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const decisions = await toDecisions(run, submission, findPicture)
       await saveReview(records, run, decisions, review, await readCheckout(run))
     },
+    withdrawReview: async () => notImplemented("changedReviews"),
     startRun: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),
-    assignReviewer: async () => notImplemented("reviewers"),
-    addComment: async () => notImplemented("comments"),
-    resolveComment: async () => notImplemented("comments"),
+    setReviewer: async () => notImplemented("reviewers"),
+    removeReviewer: async () => notImplemented("reviewers"),
+    remindReviewer: async () => notImplemented("reviewers"),
     setFlaky: async () => notImplemented("flakyStories"),
     setAreaIgnored: async () => notImplemented("ignoredAreas"),
     invite: async () => notImplemented("invitations"),

@@ -6,22 +6,20 @@ export const useRunHeaderStyles = makeStyles({
   facts: {
     display: "flex",
     alignItems: "center",
-    gap: "16px",
+    gap: "8px",
     minWidth: "0",
+    height: "20px",
+    marginTop: "2px",
     paddingLeft: "8px",
-    color: tokens.colorNeutralForeground2,
-    overflow: "hidden",
-    [PHONE]: { flexWrap: "wrap", gap: "2px 12px" }
+    color: tokens.colorNeutralForeground2
   },
-  fact: { flex: "none" },
-  tabs: { flex: "none", [PHONE]: { flex: "1 0 auto", "& .fui-Tab__icon": { display: "none" } } },
-  author: { display: "flex", alignItems: "center", gap: "6px", flex: "none", whiteSpace: "nowrap" },
-  branch: {
+  tabs: { flex: "none" },
+  people: {
     display: "flex",
     alignItems: "center",
-    gap: "4px",
-    minWidth: "0",
-    "@media (max-width: 1240px)": { display: "none" }
-  },
-  branchName: { display: "block" }
+    gap: "8px",
+    flex: "none",
+    marginLeft: "12px",
+    [PHONE]: { flex: "1", justifyContent: "end", marginLeft: "0" }
+  }
 })

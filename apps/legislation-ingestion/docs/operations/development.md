@@ -4,7 +4,7 @@ I owns provider acquisition, canonical import persistence, document/OCR processi
 index replication, Trigger orchestration and the approved-source document relay. It does not host HTTP product APIs,
 chat or MCP. Applications consume C, never another application's source.
 
-Use Node 24, pnpm 11 and the Python runtime pinned by the scraper Dockerfiles. Commands from the repository root:
+Use Node 24, pnpm 12 and the Python runtime pinned by the scraper Dockerfiles. Commands from the repository root:
 
 ```powershell
 pnpm --filter legislation-ingestion cli --help

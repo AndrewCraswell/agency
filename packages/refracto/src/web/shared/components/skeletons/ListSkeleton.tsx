@@ -3,16 +3,19 @@ import { SkeletonLine } from "./SkeletonLine.tsx"
 import { useSkeletonStyles } from "./skeletons.styles.ts"
 import { fadeOut, pickWidth, range } from "./skeletons.utils.ts"
 
-const COUNT = 9
+export interface ListSkeletonProps {
+  label?: string
+  count?: number
+}
 
-/** Stands in for the list beside a comparison. */
-export function ListSkeleton() {
+/** Stands in for a list of pictures with their names. */
+export function ListSkeleton({ label = "Loading stories", count = 9 }: ListSkeletonProps) {
   const classes = useSkeletonStyles()
 
   return (
-    <Skeleton aria-label="Loading stories" className={classes.list}>
-      {range(COUNT).map((index) => (
-        <span key={index} className={classes.listItem} style={{ opacity: fadeOut(index, COUNT) }}>
+    <Skeleton aria-label={label} className={classes.list}>
+      {range(count).map((index) => (
+        <span key={index} className={classes.listItem} style={{ opacity: fadeOut(index, count) }}>
           <SkeletonItem className={classes.listPicture} />
           <span className={classes.listText}>
             <SkeletonLine width={pickWidth([72, 58, 80, 64], index)} />

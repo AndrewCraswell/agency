@@ -2,12 +2,14 @@ import { useNavigate } from "@tanstack/react-router"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
+import type { CommentsPanel } from "../../../useCommentsPanel.ts"
 import type { Review } from "../../../useReview.ts"
 
 export interface CompareActionsOptions {
   run: RunDetails
   change: Change
   review: Review
+  comments: CommentsPanel
   /** A picture didn't load, so nobody can approve what it shows. */
   isBroken: boolean
   /** Called when nothing is left to decide. */
@@ -15,7 +17,7 @@ export interface CompareActionsOptions {
 }
 
 /** Decides on the change that is open, and moves through the run. */
-export function useCompareActions({ run, change, review, isBroken, onFinished }: CompareActionsOptions) {
+export function useCompareActions({ run, change, review, comments, isBroken, onFinished }: CompareActionsOptions) {
   const navigate = useNavigate()
   const notify = useNotify()
   const [advances] = useSetting("advances")
@@ -30,7 +32,7 @@ export function useCompareActions({ run, change, review, isBroken, onFinished }:
     review.verdictOf(change) === null
 
   const open = ({ id: changeId }: Change) =>
-    navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId } })
+    navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId }, search: comments.search })
 
   function move(step: number) {
     void open(ordered[(position + step + ordered.length) % ordered.length] ?? change)

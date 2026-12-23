@@ -1,0 +1,56 @@
+import { Body1Strong, Button } from "@fluentui/react-components"
+import { sumBy } from "es-toolkit"
+import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
+import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
+import { formatNumber } from "../../../../../shared/format.ts"
+import { joinNames } from "../../../../../shared/names.ts"
+import { groupByComponent, MOST_SINGLE_CHANGES } from "../../../changeGroups.ts"
+import { ComponentPictures } from "../ComponentPictures.tsx"
+import { useDecisionRowStyles } from "./DecisionRow.styles.ts"
+
+export interface DecisionRowProps {
+  run: RunDetails
+  decision: Verdict | "flaky"
+  changes: readonly Change[]
+  /** Shows each of them, when there are too many for one line. */
+  onShowAll?: () => void
+}
+
+const STATUS: Record<DecisionRowProps["decision"], Status> = { approved: "passed", rejected: "failed", flaky: "flaky" }
+const MOST_PICTURES = 4
+
+/** How many changes got one decision, with one picture for each component. */
+export function DecisionRow({ run, decision, changes, onShowAll }: DecisionRowProps) {
+  const classes = useDecisionRowStyles()
+  const components = groupByComponent(changes)
+  const isLong = changes.length > MOST_SINGLE_CHANGES
+  // The page behind the dialog already says how many there are.
+  const isEverything = changes.length === run.changes.length && changes.length > 1
+
+  if (changes.length === 0) {
+    return null
+  }
+
+  return (
+    <div className={classes.row}>
+      <StatusIcon status={STATUS[decision]} />
+      <span className={classes.words}>
+        <Body1Strong>
+          {isEverything ? "All" : formatNumber(sumBy(changes, ({ size }) => size))} {decision}
+        </Body1Strong>
+        <Quiet isSmall isTruncated>
+          {joinNames(components.map(({ title }) => title))}
+        </Quiet>
+      </span>
+      <span className={classes.pictures}>
+        <ComponentPictures changes={changes} width={56} height={42} most={isLong ? MOST_PICTURES - 1 : MOST_PICTURES} />
+      </span>
+      {isLong && onShowAll && (
+        <Button size="small" onClick={onShowAll}>
+          See all
+        </Button>
+      )}
+    </div>
+  )
+}

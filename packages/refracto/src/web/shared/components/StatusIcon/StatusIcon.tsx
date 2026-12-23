@@ -3,6 +3,7 @@ import {
   AddCircle20Filled,
   CheckmarkCircle20Filled,
   CircleHalfFill20Filled,
+  CommentError20Filled,
   DismissCircle20Filled,
   ErrorCircle20Filled,
   PulseRegular,
@@ -12,13 +13,14 @@ import {
   type FluentIconsProps
 } from "@fluentui/react-icons"
 
-export type Status = "error" | "failed" | "flaky" | "new" | "passed" | "removed" | "review" | "warning"
+export type Status = "comment" | "error" | "failed" | "flaky" | "new" | "passed" | "removed" | "review" | "warning"
 
 export interface StatusIconProps extends FluentIconsProps {
   status: Status
 }
 
 const LOOKS: Record<Status, { icon: FluentIcon; color: string; fontSize?: number }> = {
+  comment: { icon: CommentError20Filled, color: tokens.colorStatusWarningForeground3 },
   error: { icon: ErrorCircle20Filled, color: tokens.colorStatusWarningForeground3 },
   failed: { icon: DismissCircle20Filled, color: tokens.colorStatusDangerForeground1 },
   flaky: { icon: PulseRegular, color: tokens.colorNeutralForeground3, fontSize: 20 },

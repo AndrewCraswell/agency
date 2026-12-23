@@ -1,0 +1,68 @@
+import { z } from "zod"
+import { MOST_PICTURES } from "./source.ts"
+
+/** Large enough for a screenshot of a whole desktop. */
+export const MOST_PICTURE_CHARACTERS = 8_000_000
+
+const share = z.number().min(0).max(1)
+const boxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
+const mentionSchema = z.object({ id: z.string(), name: z.string(), memberCount: z.int().nullable() })
+const pictureSchema = z.object({
+  url: z.string().startsWith("data:image/").max(MOST_PICTURE_CHARACTERS),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  scale: z.number().positive(),
+  background: z.string()
+})
+const placeSchema = z.object({
+  changeId: z.string(),
+  shotId: z.string(),
+  x: share,
+  y: share,
+  area: boxSchema.nullable(),
+  part: z.string().nullable()
+})
+
+export const submissionSchema = z.object({
+  verdicts: z.record(z.string(), z.enum(["approved", "rejected"])),
+  acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),
+  note: z.string(),
+  mentions: z.array(mentionSchema).optional()
+})
+export const areaSchema = z.object({
+  changeId: z.string(),
+  shotId: z.string(),
+  area: boxSchema,
+  isIgnored: z.boolean()
+})
+export const settingsSchema = z.object({
+  ignoreBelowPercent: z.number().min(0),
+  flakyAfterRuns: z.int().positive().nullable(),
+  blocksNewIssues: z.boolean()
+})
+export const messageSchema = z
+  .object({
+    text: z.string().trim(),
+    mentions: z.array(mentionSchema),
+    pictures: z.array(pictureSchema).max(MOST_PICTURES)
+  })
+  .refine(({ text, pictures }) => text || pictures.length > 0, "Write something, or add a picture.")
+export const conversationSchema = z.object({
+  place: placeSchema.nullable(),
+  isBlocking: z.boolean(),
+  message: messageSchema
+})
+export const conversationChangeSchema = z.object({
+  isResolved: z.boolean().optional(),
+  isBlocking: z.boolean().optional(),
+  isUnread: z.boolean().optional(),
+  place: placeSchema.optional()
+})
+export const messageChangeSchema = z.object({
+  text: z.string().trim().optional(),
+  mentions: z.array(mentionSchema).optional(),
+  isDeleted: z.boolean().optional(),
+  reaction: z.object({ emoji: z.string().min(1), isOn: z.boolean() }).optional()
+})
+export const reviewerSchema = z.object({ isOptional: z.boolean() })
+export const noticesSchema = z.object({ ids: z.array(z.string()), isUnread: z.boolean() })

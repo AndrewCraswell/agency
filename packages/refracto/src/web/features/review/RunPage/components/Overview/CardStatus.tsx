@@ -2,7 +2,7 @@ import { Body1, Subtitle2 } from "@fluentui/react-components"
 import type { Change } from "../../../../../../review/model.ts"
 import { StatusIcon } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { formatNumber } from "../../../../../shared/format.ts"
-import { describeFlag, isOpenIssue } from "../../../../../shared/state/review.ts"
+import { describeFlag, isOpenIssue, type Flag } from "../../../../../shared/state/review.ts"
 import type { Review } from "../../../useReview.ts"
 import { useCardStatusStyles } from "./CardStatus.styles.ts"
 
@@ -15,9 +15,11 @@ export interface CardStatusProps {
 export function CardStatus({ change, review }: CardStatusProps) {
   const classes = useCardStatusStyles()
   const verdict = review.verdictOf(change)
+  const block = review.findBlock(change)
   const hasIssues = change.issues.some(isOpenIssue)
   // Once someone accepts every new issue, the card stops pointing at them.
-  const flag = hasIssues && !review.findBlock(change) ? null : describeFlag(change)
+  const ownFlag = hasIssues && !block ? null : describeFlag(change)
+  const flag: Flag | null = block?.tab === "comments" ? { status: "comment", label: "Comment to resolve" } : ownFlag
 
   if (verdict) {
     return (

@@ -1,7 +1,6 @@
 import type { Change, RunDetails, Shot } from "../../../../../../../review/model.ts"
 import { InlineMessage } from "../../../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import type { Review } from "../../../../useReview.ts"
-import { ChangeComments } from "./ChangeComments.tsx"
 import { useInspectorStyles } from "./Inspector.styles.ts"
 import { ShotDetails } from "./ShotDetails.tsx"
 import { SimilarChanges } from "./SimilarChanges.tsx"
@@ -34,7 +33,6 @@ export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTab
         </InlineMessage>
       )}
       <SimilarChanges run={run} change={change} review={review} onOpenChange={onOpenChange} />
-      <ChangeComments comments={run.comments.filter(({ changeId }) => changeId === change.id)} />
       <ShotDetails shot={shot} owner={change.owner} capturedAt={run.startedAt} />
     </div>
   )

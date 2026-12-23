@@ -3,9 +3,9 @@ import { makeStyles, tokens } from "@fluentui/react-components"
 const line = `1px solid ${tokens.colorNeutralStroke3}`
 
 export const useRunSkeletonStyles = makeStyles({
-  cards: { flex: "1", padding: "32px" },
-  submit: { flex: "none", whiteSpace: "nowrap" },
-  compare: { display: "flex", flex: "1", minHeight: "0" },
+  overview: { display: "flex", flex: "1", minHeight: "0", position: "relative" },
+  cards: { flex: "1", minWidth: "0", padding: "32px" },
+  compare: { display: "flex", flex: "1", minHeight: "0", position: "relative" },
   list: { width: "268px", flex: "none", borderRight: line, "@media (max-width: 760px)": { display: "none" } },
   center: {
     display: "flex",

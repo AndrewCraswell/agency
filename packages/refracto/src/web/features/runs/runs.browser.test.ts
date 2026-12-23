@@ -20,6 +20,18 @@ it("shows three reviews first, and every other one after a click", async () => {
   await expect.poll(countReviews).toBe(3)
 })
 
+it("puts the oldest of all reviews first when someone asks for that", async () => {
+  const { page } = await openApp("/runs?waiting=all", { source: createDemoSource({ isCrowded: true }) })
+  const waiting = page.getByRole("region", { name: "Waiting for you" })
+  const firstTitle = () => waiting.getByRole("heading", { level: 3 }).first().textContent()
+  await expect.poll(firstTitle).toBe("Rename danger badge")
+
+  await waiting.getByRole("combobox", { name: "Order" }).click()
+  await page.getByRole("option", { name: "Oldest first" }).click()
+
+  await expect.poll(firstTitle).toBe("Larger control text")
+})
+
 it("doesn’t offer to show more when three reviews are all there are", async () => {
   const { page } = await openApp("/runs")
   const waiting = page.getByRole("region", { name: "Waiting for you" })

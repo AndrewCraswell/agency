@@ -1,5 +1,5 @@
 import { createDemoSource } from "../../../demo/createDemoSource.ts"
-import type { Change, RunDetails, RunSummary, Shot } from "../../review/model.ts"
+import type { Change, Conversation, PeopleSearch, Person, RunDetails, RunSummary, Shot } from "../../review/model.ts"
 
 /*
  * The demo project's data, for stories of components that get theirs from a page.
@@ -7,15 +7,19 @@ import type { Change, RunDetails, RunSummary, Shot } from "../../review/model.ts
 const source = createDemoSource()
 const runs = await source.listRuns()
 const accessibility = await source.loadAccessibility()
+const conversations = await source.listConversations("1042")
+const everyone = await source.findPeople("")
 
 export const sampleTeam = await source.listTeam()
 export const sampleComponents = await source.listComponents()
 export const reviewRun = await findRun("1042")
+/** 156 changes, with many reviewers. */
+export const crowdedRun = await findRun("1050", createDemoSource({ isCrowded: true }))
 /** Six changes that many screenshots share. */
 export const wideRun = await findRun("1039")
 
-async function findRun(id: string): Promise<RunDetails> {
-  return find(await source.loadRun(id), `run ${id}`)
+async function findRun(id: string, from = source): Promise<RunDetails> {
+  return find(await from.loadRun(id), `run ${id}`)
 }
 
 export function sampleRun(id: string): RunSummary {
@@ -34,6 +38,25 @@ export function sampleChange(id: string): Change {
 
 export function sampleShot(id: string): Shot {
   return find(sampleChange(id).shots[0], `picture of ${id}`)
+}
+
+/** One of the conversations about `reviewRun`. */
+export function sampleConversation(id: string): Conversation {
+  return find(
+    conversations.find((conversation) => conversation.id === id),
+    `conversation ${id}`
+  )
+}
+
+export function samplePerson(id: string): Person {
+  return find(
+    everyone.people.find((person) => person.id === id),
+    `person ${id}`
+  )
+}
+
+export function sampleSearch(text: string): Promise<PeopleSearch> {
+  return source.findPeople(text)
 }
 
 export function sampleProblem(id: string) {

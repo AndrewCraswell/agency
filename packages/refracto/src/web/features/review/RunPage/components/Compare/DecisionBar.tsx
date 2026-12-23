@@ -10,7 +10,7 @@ import type { Change, RunDetails, Verdict } from "../../../../../../review/model
 import { ConfirmDialog } from "../../../../../shared/components/ConfirmDialog/ConfirmDialog.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
 import { StatusIcon } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
-import type { EvidenceTab, Flag } from "../../../../../shared/state/review.ts"
+import { statusOfBlock, type Block, type Flag } from "../../../../../shared/state/review.ts"
 import type { Review } from "../../../useReview.ts"
 import { useDecisionBarStyles } from "./DecisionBar.styles.ts"
 
@@ -26,7 +26,7 @@ export interface DecisionBarProps {
   onMove: (step: number) => void
   onDecide: (verdict: Verdict) => void
   onToggleFlaky: () => void
-  onShowBlock: (tab: EvidenceTab) => void
+  onShowBlock: (tab: Block["tab"]) => void
 }
 
 /** Approve or reject, and go on to the next change. */
@@ -78,7 +78,7 @@ export function DecisionBar(props: DecisionBarProps) {
               <Button
                 appearance="subtle"
                 aria-label={block.label}
-                icon={<StatusIcon status={block.tab === "tests" ? "failed" : "warning"} />}
+                icon={<StatusIcon status={statusOfBlock(block)} />}
                 onClick={() => onShowBlock(block.tab)}
               />
             </Tooltip>
