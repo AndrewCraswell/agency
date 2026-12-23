@@ -70,8 +70,8 @@ Measured on December 23, 2026 on GitHub's standard machines, with the review app
 shared Linux image, with accessibility checks on. This repository is public, so its machines have 4 processors and 16 GB of
 memory. A private repository gets 2 processors and 8 GB, and will be slower.
 
-**With nothing changed, the whole check took 2 minutes and 28 seconds.** Before, one machine built the
-Storybook, two captured it, and a fourth compared the results, which took between 4:44 and 5:32.
+**With nothing changed, the whole check took 2 minutes and 28 seconds.** Before, one machine built the Storybook, two
+captured it, and a fourth compared the results, which took between 4:44 and 5:32.
 
 | Step | Time |
 |---|---|
@@ -86,27 +86,27 @@ starting the image early.
 
 ### What makes a capture faster
 
-Each change was timed against the way it was before, on the same machine and in turns, because one of GitHub's machines can be 40%
-slower than the next. A change was only kept if all 152 pictures stayed identical.
+Each change was timed against the way it was before, on the same machine and in turns, because one of GitHub's machines can
+be 40% slower than the next. A change was only kept if all 152 pictures stayed identical.
 
 | Change | Capturing takes | Kept |
 |---|---|---|
 | Use an earlier accessibility result when the picture, the page, and the rules are the same | 26% less | Yes, in pull requests |
 | Use every processor thread instead of half | 10% to 22% less | Yes, on build machines. More workers than threads gained nothing |
 | Let the container share the machine's network, so that pages don't pass through Playwright | 4% to 5% less | Yes, on Linux build machines |
-| Start the image once while the Storybook builds | 1 to 4 s less | Yes |
+| Start the image once while the Storybook builds | 1 to 3 s less. A first start took 1 to 4 s, and later ones 0.1 to 0.3 | Yes |
 | Start the browser without a server program in the container | 6% to 8% less, with the network's share included | No. It would be a second way to connect, for about 1 second |
 | Use the image's files without any container | 8% to 11% less, with the network's share included | No, for the same reason. It also needs administrator rights |
 | Podman instead of Docker | 1% less, but loading the image took 10 to 20 s instead of 3 to 6 s | Docker comes first |
 | Browser settings: no frame limit, simpler JavaScript compiling, graphics in one process | Between 2% more and 4% less | No |
 | Take the picture through the browser's own interface | 16 of 152 pictures changed | No |
 
-**The container costs little.** After its first start, Docker starts one in 0.1 to 0.3 seconds, Podman in 0.1, and the image's
-files alone in 0.02. The whole capture used about 2 GB of memory, and the program in the container that passes messages on
-used 0.35 GB of it. Nearly all the time goes to the stories. On a fast machine with four at once, each one takes about 0.2 seconds to
-render, 0.16 to stop changing, 0.1 to finish drawing, 0.1 for the picture, and 0.2 for a new accessibility check. The waits
-in between keep the pictures the same, so they stay. The next large step is to capture only the stories that a change can
-affect.
+**The container costs little.** After its first start, Docker starts one in 0.1 to 0.3 seconds, Podman in 0.1, and the
+image's files alone in 0.02. The whole capture used about 2 GB of memory, and the program in the container that passes
+messages on used 0.35 GB of it. Nearly all the time goes to the stories. On a fast machine with four at once, each one takes
+about 0.2 seconds to render, 0.16 to stop changing, 0.1 to finish drawing, 0.1 for the picture, and 0.2 for a new
+accessibility check. The waits in between keep the pictures the same, so they stay. The next large step is to capture only
+the stories that a change can affect.
 
 The image is 174 MB compressed, and Playwright's own image with the same browser is about 1 GB. Building it takes 40 seconds
 on GitHub and about two minutes on the computer above.

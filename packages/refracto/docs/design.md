@@ -501,8 +501,8 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
   `.github/workflows/refracto-review.yml`, and this repository uses the same file. It needs nothing from here: only GitHub's
   own actions, and the `refracto` command that the project installs.
 - **Each release copies it** to a small public repository and tags it with the package's version, as Chromatic does with
-  `chromaui/action`. `packages/refracto/action/publishAction.ts` does this. A change to the workflow alone also needs a change
-  file for `@better-apps/refracto`, or no release picks it up.
+  `chromaui/action`. `packages/refracto/action/publishAction.ts` does this. A change to the workflow alone also needs a
+  change file for `@better-apps/refracto`, or no release picks it up.
 - **One machine does everything for up to 400 captures.** Starting a second one takes longer than it saves. `refracto parts`
   decides how many machines a run gets, up to 16.
 - **Nothing is stored outside of the CI service.** Its cache keeps the installed packages, the approved pictures, and the
@@ -514,22 +514,23 @@ Today the build machine captures, which costs a self-hoster nothing extra. Hoste
 cloud, are the second option. They aren't built. The parts below are chosen so that they fit in without changing how anyone
 calls the check.
 
-- **`refracto parts` is where they plug in.** With a runner for cloud browsers, it answers with one part. The build machine then
-  only builds the Storybook and compares.
-- **They run the same image.** The browser, fonts, and libraries are then the same files as on GitHub, and each run still draws
-  the test page first, because the processor can differ. Cloudflare Containers run images for `linux/amd64`, which this one is.
-  Nobody has tried it there yet. Cloudflare doesn't list GitHub's registry as a source, so a release has to push the image to
-  Cloudflare's registry too.
-- **Speed comes from not starting anything.** Cloudflare says that a container often takes 1 to 3 seconds to start, and depends on
-  the size of the image. A few that stay running with a browser open answer at once. Services that start in milliseconds
-  restore a snapshot of a running machine's memory, which Cloudflare's documentation doesn't offer for containers. With servers of our own,
-  Firecracker does that.
-- **The price is small.** Cloudflare's largest container has 4 processors and 12 GB of memory, and costs about $0.007 a minute at
-  full use (December 2026). One run of the review app needs about half a minute.
-- **Pages should come from next to the browser.** Passing each file through the engine's machine costs 5% even on one computer.
+- **`refracto parts` is where they plug in.** With a runner for cloud browsers, it answers with one part. The build machine
+  then only builds the Storybook and compares.
+- **They run the same image.** The browser, fonts, and libraries are then the same files as on GitHub, and each run still
+  draws the test page first, because the processor can differ. Cloudflare Containers run images for `linux/amd64`, which
+  this one is. Nobody has tried it there yet. Cloudflare doesn't list GitHub's registry as a source, so a release has to
+  push the image to Cloudflare's registry too.
+- **Speed comes from not starting anything.** Cloudflare says that a container often takes 1 to 3 seconds to start, and
+  depends on the size of the image. A few that stay running with a browser open answer at once. Services that start in
+  milliseconds restore a snapshot of a running machine's memory, which Cloudflare's documentation doesn't offer for
+  containers. With servers of our own, Firecracker does that.
+- **The price is small.** Cloudflare's largest container has 4 processors and 12 GB of memory, and costs about $0.007 a
+  minute at full use (December 2026). One run of the review app needs about half a minute.
+- **Pages should come from next to the browser.** Passing each file through the engine's machine costs 5% even on one
+  computer.
 - **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
-  same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for macOS
-  on Apple's hardware, and approved pictures of their own. The baselines already keep each environment apart.
+  same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for
+  macOS on Apple's hardware, and approved pictures of their own. The baselines already keep each environment apart.
 
 ## The hosted dashboard
 
