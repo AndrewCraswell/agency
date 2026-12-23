@@ -21,6 +21,8 @@ const added = { key: "button/default", from: null, to: { image: "one", violation
 /** Stands in for GitHub: keeps the files of each branch in memory, and refuses a change to an outdated file. */
 async function startFakeGithub() {
   const branches = new Map<string, Map<string, string>>()
+  /** Every content that was ever committed. Git keeps the old ones too. */
+  const blobs = new Map<string, string>()
   const commits: string[] = []
   const shaOf = (content: string) => createHash("sha1").update(content).digest("hex")
   const server = createServer(async (request, response) => {
@@ -33,8 +35,8 @@ async function startFakeGithub() {
     if (headers.authorization !== "Bearer token-of-ada") {
       send(401, { message: "Bad credentials" })
     } else if (path.startsWith("git/blobs/")) {
-      const contents = [...branches.values()].flatMap((files) => [...files.values()])
-      send(200, contents.find((content) => shaOf(content) === path.slice("git/blobs/".length)) ?? "")
+      const content = blobs.get(path.slice("git/blobs/".length))
+      send(content === undefined ? 404 : 200, content ?? { message: "Not Found" })
     } else if (method === "PUT") {
       const body = (await json(request)) as Record<string, string>
       const files = branches.get(body.branch!) ?? new Map<string, string>()
@@ -43,7 +45,9 @@ async function startFakeGithub() {
       if (current === undefined ? body.sha : shaOf(current) !== body.sha) {
         send(body.sha ? 409 : 422, { message: "The file has changed" })
       } else {
-        branches.set(body.branch!, files.set(path, Buffer.from(body.content!, "base64").toString()))
+        const content = Buffer.from(body.content!, "base64").toString()
+        blobs.set(shaOf(content), content)
+        branches.set(body.branch!, files.set(path, content))
         commits.push(`${body.branch}: ${body.message}`)
         send(200, {})
       }

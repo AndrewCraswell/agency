@@ -24,21 +24,25 @@ jobs:
       packages: ${{ steps.packages.outputs.list }}
       image: ${{ steps.image.outputs.name }}
     steps:
-      # GitHub tests a pull request as a temporary merge commit. Its first parent is the branch it merges into.
+      # A push can hold any number of commits, so it needs the whole history.
       - uses: betterapps-hq/pipelines/github/actions/setup@main
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
           install: "false"
       # A package takes part when it, or a package it depends on, changed. Changes to the files below can affect all of
       # them.
       - name: Find the packages to review
         id: packages
         shell: bash
+        env:
+          # What to compare with. GitHub tests a pull request as a temporary merge commit, whose first parent is the
+          # branch that it merges into.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           folders=$(git ls-files 'refracto.config.ts' '*/refracto.config.ts' | xargs --no-run-if-empty dirname)
-          if git diff --quiet HEAD^1 HEAD -- pnpm-lock.yaml packages/refracto-container .github/workflows/refracto*.yml \
+          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-container .github/workflows/refracto*.yml \
             .github/actions/refracto-setup; then
-            changed=$(pnpm --filter "...[HEAD^1]" list --depth -1 --json | jq --raw-output '.[].path')
+            changed=$(pnpm --filter "...[$BASE]" list --depth -1 --json | jq --raw-output '.[].path')
           else
             changed=$(sed "s|^|$PWD/|" <<< "$folders")
           fi

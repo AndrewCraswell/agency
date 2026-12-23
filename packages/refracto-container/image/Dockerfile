@@ -24,8 +24,9 @@ COPY downloads.sha256 collect.sh /build/
 RUN sh /build/collect.sh fetch
 COPY --from=node /usr/local/bin/node /rootfs/usr/local/bin/node
 RUN sh /build/collect.sh libraries
-COPY fonts.conf /rootfs/etc/fonts/fonts.conf
-COPY server.mjs /rootfs/app/server.mjs
+# Files from Windows arrive with other permissions than files from Linux.
+COPY --chmod=644 fonts.conf /rootfs/etc/fonts/fonts.conf
+COPY --chmod=644 server.mjs /rootfs/app/server.mjs
 COPY contents.sha256 /build/
 RUN sh /build/collect.sh check
 
