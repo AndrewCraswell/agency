@@ -74,35 +74,6 @@ These settings go under `with:`. All of them are optional.
 
 To check several projects, add a job for each one with its own `folder`.
 
-## Azure Pipelines
-
-Nobody has run this template on Azure yet. Its syntax was checked, and it runs the same commands as the workflow for
-GitHub.
-
-Connect Azure to GitHub with a
-[service connection](https://learn.microsoft.com/azure/devops/pipelines/library/service-endpoints), here named `github`.
-Then add `azure-pipelines.yml`:
-
-```yaml
-trigger:
-  - main
-
-resources:
-  repositories:
-    - repository: refracto
-      type: github
-      name: betterapps-hq/refracto-action
-      ref: refs/tags/v0
-      endpoint: github
-
-jobs:
-  - template: azure/review.yml@refracto
-```
-
-To run it in pull requests and block merges, add it as a build validation policy for your main branch. The settings are
-the same as above, but two have other names: `beforeBuild` and `nodeVersion`. When a pipeline checks several projects,
-give each one its own `name`, such as `name: shop`.
-
 ## Approve a change
 
 Check out the branch and run `pnpm exec refracto run`, then `pnpm exec refracto open`. Commit the changed files in

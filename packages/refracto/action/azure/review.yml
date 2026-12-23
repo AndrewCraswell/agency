@@ -1,5 +1,7 @@
-# Checks a project's Storybook against its approved pictures. The README shows how to use it. It works like the workflow for
-# GitHub Actions: one machine does everything, and Storybooks with many stories get up to 16.
+# Not in use, and never run on Azure. See the README in this folder.
+#
+# Checks a project's Storybook against its approved pictures, like the workflow for GitHub Actions: one machine does
+# everything, and Storybooks with many stories get up to 16.
 parameters:
   # The project's folder, which has `.storybook` and `refracto.config.ts` in it.
   - name: folder

@@ -173,6 +173,16 @@ jobs:
             refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json',
             inputs.folder)) }}
           restore-keys: refracto-images-${{ steps.project.outputs.id }}-
+      # Refracto uses a result again only when the story's picture and page, and the rules, are exactly the same. The main
+      # branch checks everything, so its results never depend on older ones.
+      - &get-checks
+        name: Get the accessibility results
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/cache/accessibility
+          key: &checks-key refracto-checks-${{ steps.project.outputs.id }}-${{ github.sha }}
+          restore-keys: refracto-checks-${{ steps.project.outputs.id }}-
       # From here on, this machine is only needed if it can do everything alone.
       - name: Capture the stories
         if: steps.parts.outputs.parts == '["1/1"]'
@@ -197,6 +207,12 @@ jobs:
         with: &images-to-keep
           path: ${{ inputs.folder }}/.refracto/images
           key: *images-key
+      - name: Keep the accessibility results for pull requests
+        if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: &checks-to-keep
+          path: ${{ inputs.folder }}/.refracto/cache/accessibility
+          key: *checks-key
 
   capture-part:
     name: Capture ${{ matrix.part }}
@@ -222,6 +238,7 @@ jobs:
           name: refracto-storybook-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/storybook
       - *get-images
+      - *get-checks
       - name: Capture the stories
         working-directory: ${{ inputs.folder }}
         env:
@@ -235,7 +252,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: refracto-part-${{ strategy.job-index }}-of-${{ needs.capture.outputs.id }}
-          path: ${{ inputs.folder }}/.refracto/parts
+          path: |
+            ${{ inputs.folder }}/.refracto/parts
+            ${{ inputs.folder }}/.refracto/cache/accessibility
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
@@ -265,6 +284,13 @@ jobs:
         with:
           pattern: refracto-part-*-of-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/parts
+      # Comparing deletes the parts, so this comes first. There are no results when accessibility checks are off.
+      - name: Join the accessibility results
+        if: github.event_name == 'push'
+        working-directory: ${{ inputs.folder }}/.refracto
+        run: |
+          mkdir -p cache/accessibility
+          find parts -path '*/cache/accessibility/*' -exec cp -t cache/accessibility {} +
       # When a machine failed, this says which stories are missing.
       - name: Compare with the approved images
         working-directory: ${{ inputs.folder }}
@@ -273,3 +299,7 @@ jobs:
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
         with: *images-to-keep
+      - name: Keep the accessibility results for pull requests
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: *checks-to-keep
