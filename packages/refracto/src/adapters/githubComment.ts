@@ -89,17 +89,20 @@ function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: 
   const rest = toReview.length - MOST_STORIES
   const rows = toReview.slice(0, MOST_STORIES).map((story) => {
     const { storyId, title, name, difference } = story
-    const link = `<a href="${address}/${encodeURIComponent(storyId)}"><b>${toText(title)}</b> ${toText(name)}</a>`
+    // The title starts with the component's group, which the dashboard doesn't show here either.
+    const component = title.split("/").at(-1)?.trim() || title
+    const link = `<a href="${address}/${encodeURIComponent(storyId)}"><b>${toText(component)}</b></a>`
     const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20))
+    const share = difference === null ? [] : [formatShare(difference)]
 
-    return `| ${[link, ...tags].join(" ")} | ${difference === null ? "" : formatShare(difference)} |`
+    return `| ${link} ${toText(name)} | ${[...tags, ...share].join(" ")} |`
   })
 
   return [
     MARK,
     heading(dashboardUrl, `${toReview.length} of ${plural(total, "story", "stories")} to review`),
     "",
-    "| Story | Difference |",
+    "| Story | Result |",
     "| :--- | ---: |",
     ...rows,
     ...(rest > 0 ? [`| <a href="${address}">${rest} more</a> | |`] : []),

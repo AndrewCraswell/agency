@@ -93,7 +93,7 @@ it("tags what is unusual about a story, and links to it", async () => {
   const { comments, report } = await startFakeGithub("shop:buttons")
   const results = ["a", "a", "b", "c"].map((storyId) => createResult({ storyId }))
   await report({ ...ownRun, id: "run-1", results }, [
-    story("Card", "Large", { reasons: ["changed", "accessibility"], difference: 0.25 }),
+    story("Surfaces/Card", "Large", { reasons: ["changed", "accessibility"], difference: 0.25 }),
     story("Card", "Small", { reasons: ["changed"], difference: 0.001 }),
     story("Menu", "Open", { unstable: true })
   ])
@@ -104,11 +104,11 @@ it("tags what is unusual about a story, and links to it", async () => {
 
   expect(lines[1]).toContain("3 of 3 stories to review")
   expect(rows).toEqual([
-    "| Card Large [Accessibility] | 25.00% |",
+    "| Card Large | [Accessibility] 25.00% |",
     "| Card Small | 0.10% |",
-    "| Menu Open [New] [Flaky] |  |"
+    "| Menu Open | [New] [Flaky] |"
   ])
-  expect(comments[0]?.body).toContain('href="https://refracto.example.com/runs/run-1/card--large"')
+  expect(comments[0]?.body).toContain('href="https://refracto.example.com/runs/run-1/surfaces%2Fcard--large"')
 })
 
 it("keeps a long list short, and links to the rest", async () => {
@@ -127,7 +127,7 @@ it("shows a story's name as plain text, whatever it contains", async () => {
   const name = "@ada | <img src=x> [a](http://b) `**#7**`\n"
   await report(ownRun, [story("Größe", `${name}${"x".repeat(100)}`)])
   const row = comments[0]!.body.split("\n").find((line) => line.startsWith("| <a"))!
-  const [, shown = ""] = /<\/b> (.*?)<\/a>/.exec(row) ?? []
+  const [, shown = ""] = /<\/a> (.*?) \|/.exec(row) ?? []
 
   expect(row).toContain("<b>Größe</b>")
   expect(shown).toMatch(/^[a-z\d &#;]+$/i)
