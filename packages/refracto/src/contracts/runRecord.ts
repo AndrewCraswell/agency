@@ -117,6 +117,11 @@ export type Decision = "accepted" | "rejected"
 
 export interface StoryResult extends StoryIdentity {
   durationMs: number
+  /**
+   * The commit whose run captured this story, when this run didn't. Nothing that the story loads has changed since, so
+   * the result is from that run.
+   */
+  unchangedSince?: string
   /** The baseline this result was compared with. */
   baseline: BaselineEntry | null
   /** The number of failing elements for each rule that was accepted before this run, here or in another environment. */

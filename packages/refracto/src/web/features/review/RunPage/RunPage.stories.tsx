@@ -8,7 +8,8 @@ import {
   withBlockedStories,
   withChange,
   withConversation,
-  withKnownFailure
+  withKnownFailure,
+  withStoriesNotCaptured
 } from "../../../testing/sources.ts"
 import { RunPage } from "./RunPage.tsx"
 
@@ -48,6 +49,15 @@ export const WithNote: Story = {
         return run && { ...run, note: "Some fonts didn’t load, so text may look different." }
       }
     })
+  }
+}
+
+export const NotCaptured: Story = {
+  parameters: { source: withStoriesNotCaptured },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "9 stories not captured" }))
+    const list = await canvas.findByText("With a very long account name", { exact: false })
+    list.scrollIntoView()
   }
 }
 
@@ -186,6 +196,14 @@ export const WaitingForOthers: Story = { parameters: { url: "/runs/1039", source
 export const Finished: Story = { parameters: { url: "/runs/1038/popover--open" } }
 
 export const NothingChanged: Story = { parameters: { url: "/runs/1040" } }
+
+export const NothingChangedAndNotCaptured: Story = {
+  parameters: { url: "/runs/1040", source: withStoriesNotCaptured },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "9 stories not captured" }))
+    await canvas.findByText(/commit 7de85d5/)
+  }
+}
 
 export const TakingPictures: Story = { parameters: { url: "/runs/1044" } }
 

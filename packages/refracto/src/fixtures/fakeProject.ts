@@ -3,12 +3,14 @@ import { afterAll } from "vitest"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
+import { vite } from "../adapters/vite.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import { applyDecisions } from "../engine/decisions.ts"
 import { needsReview } from "../engine/gate.ts"
 import { runStorybook, type RunOptions } from "../engine/run.ts"
+import type { SavedCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
 import { createTemporaryFolder } from "./temporaryFolder.ts"
 
@@ -40,12 +42,17 @@ export async function createProject() {
   return {
     records,
     imagesDir: path.join(directory, "images"),
+    /** `build` is a finished Storybook, or the stories to put in one. */
     async run(
-      stories: Record<string, string>,
+      build: string | Record<string, string>,
       {
         onClose,
         ...options
-      }: Partial<Pick<RunOptions, "modes" | "part" | "timeoutMs" | "onFinish" | "onStart">> & { onClose?(): void } = {}
+      }: Partial<
+        Pick<RunOptions, "modes" | "onlyChangedSince" | "part" | "timeoutMs" | "onFinish" | "onResult" | "onStart">
+      > & {
+        onClose?(): void
+      } = {}
     ) {
       return runStorybook({
         project: "fake",
@@ -53,17 +60,29 @@ export async function createProject() {
         commit: "abc",
         title: null,
         author: null,
-        buildDir: await createFakeStorybook(stories),
+        buildDir: typeof build === "string" ? build : await createFakeStorybook(build),
         modes: desktop,
         workers: 2,
         timeoutMs: 10_000,
         accessibility: true,
         accessibilityCacheDir: path.join(directory, "cache"),
+        fingerprintStories: vite().fingerprintStories,
         runner: watchClosing(sharedBrowser, onClose),
         blobs: localFolder(path.join(directory, "images")),
         records,
         ...options
       })
+    },
+    /** Captures every story, and returns the run together with what it keeps for later ones. */
+    async runInFull(build: string): Promise<{ run: RunRecord; captures: SavedCaptures }> {
+      let kept: SavedCaptures | null = null
+      const run = await this.run(build, { onFinish: async (_run, captures) => void (kept = captures) })
+
+      if (!kept) {
+        throw new Error("This run kept nothing for later ones.")
+      }
+
+      return { run, captures: kept }
     },
     async acceptEverything(run: RunRecord) {
       const { changes } = applyDecisions(

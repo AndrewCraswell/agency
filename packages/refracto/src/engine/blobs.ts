@@ -1,9 +1,5 @@
-import { createHash } from "node:crypto"
 import type { BlobStore } from "../contracts/blobStore.ts"
-
-export function hashBytes(bytes: Uint8Array | string): string {
-  return createHash("sha256").update(bytes).digest("hex")
-}
+import { hashBytes } from "../hash.ts"
 
 /** Reads a blob and checks it still matches its hash, so a damaged image never reaches a comparison. */
 export async function readBlob(store: BlobStore, hash: string): Promise<Uint8Array | null> {

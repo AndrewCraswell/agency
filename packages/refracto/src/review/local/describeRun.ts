@@ -12,6 +12,7 @@ import {
   listChangedStories,
   listKnownFailures
 } from "./describeChanges.ts"
+import { describeNotCaptured } from "./describeNotCaptured.ts"
 import { describeStory } from "./describeStory.ts"
 import { findContent } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
@@ -69,7 +70,14 @@ export async function describeRun(run: RunRecord, me: Person, findPicture: FindP
     )
   ])
 
-  return { ...summary, changes, progress: null, failure: null, canChangeReview: run.review !== null }
+  return {
+    ...summary,
+    changes,
+    notCaptured: describeNotCaptured(run),
+    progress: null,
+    failure: null,
+    canChangeReview: run.review !== null
+  }
 }
 
 function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome): Reviewer {

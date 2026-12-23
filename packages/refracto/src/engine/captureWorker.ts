@@ -9,8 +9,9 @@ import type {
   StoryResult,
   VisualResult
 } from "../contracts/runRecord.ts"
+import { hashBytes } from "../hash.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type ViolationCache } from "./accessibility.ts"
-import { hashBytes, readBlob, writeBlob } from "./blobs.ts"
+import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import { isSameFailure } from "./knownFailures.ts"
 import type { QueueWorker } from "./queue.ts"
@@ -19,7 +20,7 @@ import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } fr
 
 type StoryFailure = Extract<StoryCapture, { status: "failed" }>
 
-export interface CaptureWorkerOptions extends HostWatcher {
+export interface CaptureWorkerOptions extends Pick<HostWatcher, "onUnreachableHost"> {
   session: CaptureSession
   siteUrl: string
   modes: CaptureModes
@@ -29,6 +30,8 @@ export interface CaptureWorkerOptions extends HostWatcher {
   blobs: BlobStore
   comparisons: ComparisonPool
   findBaseline(key: string): StoryBaseline
+  /** Called when the story with this key asks another host for a file. */
+  onExternalHost(host: string, key: string): void
   onResult?(result: StoryResult): void
 }
 
@@ -37,12 +40,13 @@ export async function startCaptureWorker(
   options: CaptureWorkerOptions
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
   const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
+  let currentKey = ""
   const openPage = async () =>
     openStoryPage({
       browser: await session.connect(),
       siteUrl,
       timeoutMs,
-      onExternalHost: options.onExternalHost,
+      onExternalHost: (host) => options.onExternalHost(host, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
   let storyPage: StoryPage = await openPage()
@@ -180,6 +184,7 @@ export async function startCaptureWorker(
   return {
     async run(identity: StoryIdentity): Promise<StoryResult> {
       const startedAt = performance.now()
+      currentKey = identity.key
       const known = options.findBaseline(identity.key)
       const outcome = await captureOutcome(identity, known)
       const result: StoryResult = {

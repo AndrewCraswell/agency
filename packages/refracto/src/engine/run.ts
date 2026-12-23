@@ -7,18 +7,27 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
 import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
+import { identifySettings, readVersion } from "./captureSettings.ts"
 import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
-import { serveSite } from "./siteServer.ts"
+import { readSiteFile, serveSite } from "./siteServer.ts"
 import { findStoryBaseline } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
+import {
+  saveCaptures,
+  selectStories,
+  takeOverResult,
+  type SavedCaptures,
+  type StorySelection
+} from "./storySelection.ts"
 
 const BROWSER: BrowserName = "chromium"
 
@@ -38,6 +47,13 @@ export interface RunOptions {
   workers?: number
   /** Captures only this share of the stories. The result isn't a whole run, so it isn't saved as one. */
   part?: RunPart
+  /**
+   * Captures only the stories that can look different from what this run captured, and takes over the results of the
+   * others. Null when there is none, which captures every story. So does leaving it out.
+   */
+  onlyChangedSince?: SavedCaptures | null
+  /** The builder's own way to tell which stories changed, if it has one. */
+  fingerprintStories?: StorybookBuilder["fingerprintStories"]
   timeoutMs: number
   accessibility: boolean
   /** Where to keep accessibility results between runs, or null to check every story again. */
@@ -45,20 +61,30 @@ export interface RunOptions {
   runner: CaptureRunner
   blobs: BlobStore
   records: RecordStore
-  /** `keys` names every capture of the whole run, even when this is one part of it. */
-  onStart?(plan: { total: number; workers: number; keys: readonly string[] }): void
+  onStart?(plan: RunPlan): void
   /** Receives each result as it finishes, before the run looks for stories that earlier runs found unstable. */
   onResult?(result: StoryResult): void
   /**
    * Receives the saved run before the browsers close. Chromium closes with low-priority threads, so when other programs
-   * use the whole processor, that can take longer than the captures.
+   * use the whole processor, that can take longer than the captures. `captures` is what later runs can start from, or
+   * null if this run didn't capture every story.
    */
-  onFinish?(run: RunRecord): Promise<void>
+  onFinish?(run: RunRecord, captures: SavedCaptures | null): Promise<void>
 }
 
-/** Captures every story, compares it with its baseline, and saves the run. */
+export interface RunPlan {
+  /** How many captures this machine takes. */
+  total: number
+  workers: number
+  /** Every story and mode of the whole run, even when this is one part of it. */
+  keys: readonly string[]
+  /** Why `onlyChangedSince` left out nothing, to follow the word "because". */
+  reason: string | null
+}
+
+/** Captures the stories, compares each one with its baseline, and saves the run. */
 export async function runStorybook(options: RunOptions): Promise<RunRecord> {
-  const { modes, part, records, runner } = options
+  const { modes, onlyChangedSince: since, part, records, runner } = options
   const startedAt = new Date()
   const wholePlan = planCaptures(await readStories(options.buildDir), modes)
 
@@ -66,9 +92,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     throw new Error("This Storybook has no stories to capture.")
   }
 
-  const plan = part ? takePart(wholePlan, part) : wholePlan
-
-  const axe = await loadAxe()
+  const [axe, settings, fingerprints] = await Promise.all([
+    loadAxe(),
+    identifySettings(options),
+    options.fingerprintStories?.(options.buildDir) ?? null
+  ])
   const site = await serveSite(options.buildDir, { [AXE_PATH]: axe.source })
   const comparisons = createComparisonPool()
   let session: CaptureSession | undefined
@@ -80,13 +108,34 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const { project, branch, commit } = options
     const scope: BaselineScope = { project, branch, commit, environment }
     const manifest = await records.loadBaselines(scope)
+    const conditions = { settings, environment, rendererId: openSession.rendererId ?? null }
+    const selection: StorySelection =
+      since === undefined
+        ? { toCapture: wholePlan, unaffected: [], reason: null }
+        : await selectStories({
+            plan: wholePlan,
+            modes,
+            since,
+            conditions,
+            fingerprints,
+            manifest,
+            readFile: (file) => readSiteFile(options.buildDir, file)
+          })
+    const plan = part ? takePart(selection.toCapture, part) : selection.toCapture
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
+    const findBaseline = (key: string) => findStoryBaseline(key, manifest, earlier)
     const externalHosts = new Set<string>()
+    const online = new Set<string>()
     const unreachableHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
-    options.onStart?.({ total: plan.length, workers, keys: wholePlan.map(({ key }) => key) })
+    options.onStart?.({
+      total: plan.length,
+      workers,
+      keys: wholePlan.map(({ key }) => key),
+      reason: selection.reason
+    })
 
     const captured = await runQueue({
       // Workers change viewport less often when each mode's stories are next to each other.
@@ -106,8 +155,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             : null,
           blobs: options.blobs,
           comparisons,
-          findBaseline: (key) => findStoryBaseline(key, manifest, earlier),
-          onExternalHost: (host) => externalHosts.add(host),
+          findBaseline,
+          onExternalHost(host, key) {
+            externalHosts.add(host)
+            online.add(key)
+          },
           onUnreachableHost: (host) => unreachableHosts.add(host),
           onResult: options.onResult
         })
@@ -117,7 +169,13 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const results = needsEarlierRuns ? markKnownUnstable(captured, await records.listRuns(EARLIER_RUNS)) : captured
 
     // Every part knows the whole plan, so one of them can report these for all.
-    const removed = !part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : []
+    const others =
+      !part || part.index === 1
+        ? [
+            ...selection.unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
+            ...findRemovedStories(manifest, wholePlan)
+          ]
+        : []
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -134,7 +192,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       modes,
       externalHosts: [...externalHosts].toSorted(compareText),
       unreachableHosts: [...unreachableHosts].toSorted(compareText),
-      results: [...results, ...removed].toSorted((a, b) => compareText(a.key, b.key)),
+      results: [...results, ...others].toSorted((a, b) => compareText(a.key, b.key)),
       review: null
     }
 
@@ -142,7 +200,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       await records.saveRun(run)
     }
 
-    await options.onFinish?.(run)
+    const captures =
+      selection.unaffected.length === 0
+        ? saveCaptures({ run, conditions, fingerprints, requestedFiles: await site.readRequestedFiles(), online })
+        : null
+    await options.onFinish?.(run, captures)
 
     return run
   } finally {
@@ -177,10 +239,7 @@ function findRemovedStories(manifest: BaselineManifest | null, plan: readonly St
 
 async function loadAxe(): Promise<{ version: string; source: Uint8Array }> {
   const directory = path.dirname(createRequire(import.meta.url).resolve("axe-core/package.json"))
-  const [source, manifest] = await Promise.all([
-    readFile(path.join(directory, "axe.min.js")),
-    readFile(path.join(directory, "package.json"), "utf8")
-  ])
+  const [source, version] = await Promise.all([readFile(path.join(directory, "axe.min.js")), readVersion("axe-core")])
 
-  return { source, version: (JSON.parse(manifest) as { version: string }).version }
+  return { source, version }
 }

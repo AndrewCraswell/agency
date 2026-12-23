@@ -7,6 +7,7 @@ import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { writeBlob } from "../engine/blobs.ts"
 import type { FinishedPart, RunPart } from "../engine/runParts.ts"
+import type { SavedCaptures } from "../engine/storySelection.ts"
 import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
@@ -35,10 +36,10 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 
   return {
     blobs: copyingBlobs,
-    save: (run: RunRecord, plannedKeys: readonly string[]) =>
+    save: (run: RunRecord, plannedKeys: readonly string[], captures: SavedCaptures | null) =>
       writeFileSafely(
         path.join(directory, PART_FILE),
-        `${JSON.stringify({ part, plannedKeys, run } satisfies FinishedPart)}\n`
+        `${JSON.stringify({ part, plannedKeys, run, captures } satisfies FinishedPart)}\n`
       )
   }
 }

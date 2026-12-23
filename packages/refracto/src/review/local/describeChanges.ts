@@ -127,6 +127,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     after: after && { ...after, content },
     isBeforeMissing: images.before !== null && before === null,
     isChanged: comparison?.status !== "same",
+    isFromEarlierRun: result.unchangedSince !== undefined,
     hasFailed: result.outcome.status === "failed",
     percent: describePercent(comparison),
     areas,

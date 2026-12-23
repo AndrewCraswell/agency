@@ -3,7 +3,9 @@ import { createServer } from "node:net"
 import { countWorkers } from "@better-apps/refracto/adapters/countWorkers"
 import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
 import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
+import { hashCode } from "@better-apps/refracto/hash"
 import { chromium, type Browser } from "playwright"
+import { captureImageName } from "./captureImage.ts"
 import { checkDrawing } from "./checkDrawing.ts"
 import { planConnection, type Connection } from "./connection.ts"
 import { findContainerTool, runTool } from "./containerTools.ts"
@@ -43,6 +45,7 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
 
         return {
           os: "linux",
+          rendererId: `${await captureImageName()} ${await hashCode(import.meta.dirname)}`,
           connect: browsers.connect,
           async close() {
             await first?.close()

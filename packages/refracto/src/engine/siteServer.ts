@@ -5,7 +5,17 @@ import { contentTypeOf } from "./contentTypes.ts"
 
 export interface SiteServer {
   url: string
+  /** Returns every file of the build that a page has asked for, by path. Null for one that isn't there. */
+  readRequestedFiles(): Promise<Map<string, Uint8Array | null>>
   close(): Promise<void>
+}
+
+/** Reads a file of the build the way the server does. Returns null when there is none, or when it is somewhere else. */
+export async function readSiteFile(buildDir: string, file: string): Promise<Uint8Array | null> {
+  const root = path.resolve(buildDir)
+  const fullPath = path.join(root, file === "" || file.endsWith("/") ? `${file}index.html` : file)
+
+  return fullPath.startsWith(root + path.sep) ? readFile(fullPath).catch(() => null) : null
 }
 
 /**
@@ -16,28 +26,20 @@ export async function serveSite(
   buildDir: string,
   extraFiles: Readonly<Record<string, Uint8Array>> = {}
 ): Promise<SiteServer> {
-  const root = path.resolve(buildDir)
   const files = new Map<string, Promise<Uint8Array | null>>()
 
-  function load(pathname: string): Promise<Uint8Array | null> {
-    const file = path.join(root, pathname.endsWith("/") ? `${pathname}index.html` : pathname)
+  function find(pathname: string): Uint8Array | Promise<Uint8Array | null> {
+    const extraFile = extraFiles[pathname]
 
-    if (!file.startsWith(root + path.sep)) {
-      return Promise.resolve(null)
+    if (extraFile) {
+      return extraFile
     }
 
-    return readFile(file).catch(() => null)
-  }
-
-  function find(pathname: string): Promise<Uint8Array | null> {
-    const known = files.get(pathname) ?? load(pathname)
-    files.set(pathname, known)
+    const file = pathname.slice(1)
+    const known = files.get(file) ?? readSiteFile(buildDir, file)
+    files.set(file, known)
 
     return known
-  }
-
-  for (const [pathname, bytes] of Object.entries(extraFiles)) {
-    files.set(pathname, Promise.resolve(bytes))
   }
 
   const server = createServer(async (request, response) => {
@@ -70,6 +72,8 @@ export async function serveSite(
 
   return {
     url: `http://127.0.0.1:${address.port}`,
+    readRequestedFiles: async () =>
+      new Map(await Promise.all([...files].map(async ([file, bytes]) => [file, await bytes] as const))),
     async close() {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
       server.closeAllConnections()

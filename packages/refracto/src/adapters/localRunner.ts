@@ -1,5 +1,7 @@
+import { release, version } from "node:os"
 import { chromium, type Browser } from "playwright"
 import type { CaptureRunner, OperatingSystem } from "../contracts/captureRunner.ts"
+import { hashCode } from "../hash.ts"
 import { countWorkers } from "./countWorkers.ts"
 import { shareBrowsers } from "./shareBrowsers.ts"
 
@@ -23,7 +25,14 @@ export function localRunner(options: { workersPerBrowser?: number } = {}): Captu
         throw new Error(`Refracto can't capture stories on ${process.platform}. Use Windows, macOS, or Linux.`)
       }
 
-      return { os, ...shareBrowsers({ workersPerBrowser, launch: () => launchChromium(launchArgs) }) }
+      // GitHub says which version of its machines this is. A new one can bring other fonts.
+      const system = [version(), release(), process.arch, process.env.ImageVersion ?? ""]
+
+      return {
+        os,
+        rendererId: [...system, await hashCode(import.meta.dirname)].join(" "),
+        ...shareBrowsers({ workersPerBrowser, launch: () => launchChromium(launchArgs) })
+      }
     }
   }
 }

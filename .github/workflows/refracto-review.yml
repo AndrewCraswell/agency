@@ -43,9 +43,13 @@ jobs:
     outputs:
       id: ${{ steps.project.outputs.id }}
       parts: ${{ steps.parts.outputs.parts }}
+      results: ${{ steps.results.outputs.cache-matched-key }}
     env: &env
       FOLDER: ${{ inputs.folder }}
       INSTALL: ${{ inputs.install }}
+      # A pull request captures the stories that load something else than they did on the main branch, and takes over the
+      # results of the others. The main branch captures everything, so its results never depend on older ones.
+      ONLY_CHANGED: ${{ github.event_name == 'pull_request' && '--only-changed' || '' }}
     steps:
       # Refracto reads the commit's title and author, which the second level of history has.
       - &checkout
@@ -156,10 +160,20 @@ jobs:
           } &
           storybook build --disable-telemetry --output-dir .refracto/storybook
           wait
+      # Holds what the main branch captured, and its accessibility results, which Refracto uses again when a story's
+      # picture and page, and the rules, are exactly the same.
+      - name: Get the main branch's results
+        id: results
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/cache
+          key: &results-key refracto-results-${{ steps.project.outputs.id }}-${{ github.sha }}
+          restore-keys: refracto-results-${{ steps.project.outputs.id }}-
       - name: Divide the stories
         id: parts
         working-directory: ${{ inputs.folder }}
-        run: echo "parts=$(refracto parts --build-dir .refracto/storybook)" >> "$GITHUB_OUTPUT"
+        run: echo "parts=$(refracto parts --build-dir .refracto/storybook $ONLY_CHANGED)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: refracto-storybook-${{ steps.project.outputs.id }}
@@ -177,21 +191,11 @@ jobs:
             refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json',
             inputs.folder)) }}
           restore-keys: refracto-images-${{ steps.project.outputs.id }}-
-      # Refracto uses a result again only when the story's picture and page, and the rules, are exactly the same. The main
-      # branch checks everything, so its results never depend on older ones.
-      - &get-checks
-        name: Get the accessibility results
-        if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ inputs.folder }}/.refracto/cache/accessibility
-          key: &checks-key refracto-checks-${{ steps.project.outputs.id }}-${{ github.sha }}
-          restore-keys: refracto-checks-${{ steps.project.outputs.id }}-
       # From here on, this machine is only needed if it can do everything alone.
       - name: Capture the stories
         if: steps.parts.outputs.parts == '["1/1"]'
         working-directory: ${{ inputs.folder }}
-        run: refracto run --build-dir .refracto/storybook --part 1/1
+        run: refracto run --build-dir .refracto/storybook --part 1/1 $ONLY_CHANGED
       # Anyone can download it to review the pictures on their own computer. A dashboard gets the run from here, too.
       - uses: actions/upload-artifact@v7
         if: steps.parts.outputs.parts == '["1/1"]'
@@ -211,12 +215,12 @@ jobs:
         with: &images-to-keep
           path: ${{ inputs.folder }}/.refracto/images
           key: *images-key
-      - name: Keep the accessibility results for pull requests
+      - name: Keep the results for pull requests
         if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
         uses: actions/cache/save@v6
-        with: &checks-to-keep
-          path: ${{ inputs.folder }}/.refracto/cache/accessibility
-          key: *checks-key
+        with: &results-to-keep
+          path: ${{ inputs.folder }}/.refracto/cache
+          key: *results-key
 
   capture-part:
     name: Capture ${{ matrix.part }}
@@ -243,7 +247,14 @@ jobs:
           name: refracto-storybook-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/storybook
       - *get-images
-      - *get-checks
+      # Every machine needs the same results as the first one, or they would divide different stories.
+      - name: Get the main branch's results
+        if: needs.capture.outputs.results != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/cache
+          key: ${{ needs.capture.outputs.results }}
+          fail-on-cache-miss: true
       - name: Capture the stories
         working-directory: ${{ inputs.folder }}
         env:
@@ -252,7 +263,7 @@ jobs:
           if [ -e "$GITHUB_WORKSPACE/capture-image.tar" ]; then
             docker load --input "$GITHUB_WORKSPACE/capture-image.tar"
           fi
-          refracto run --build-dir .refracto/storybook --part "$PART"
+          refracto run --build-dir .refracto/storybook --part "$PART" $ONLY_CHANGED
       # The project's ID comes last, so that a search for one never finds another that starts the same.
       - uses: actions/upload-artifact@v7
         with:
@@ -308,7 +319,7 @@ jobs:
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
         with: *images-to-keep
-      - name: Keep the accessibility results for pull requests
+      - name: Keep the results for pull requests
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
-        with: *checks-to-keep
+        with: *results-to-keep

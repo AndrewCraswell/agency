@@ -1,7 +1,10 @@
 import { readdir, rm } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
+import type { RunRecord } from "../contracts/runRecord.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
+import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { summarizeRun } from "./gate.ts"
+import type { RunPlan } from "./run.ts"
 import { joinParts } from "./runParts.ts"
 
 /**
@@ -12,6 +15,12 @@ const showInTurn = (...looks: string[]) => `
   const turn = Number(window.name)
   window.name = String(turn + 1)
   root.innerHTML = "<h1>" + ${JSON.stringify(looks)}[turn] + "</h1>"`
+
+function imageOf(run: RunRecord, key: string): string | null {
+  const outcome = outcomeOf(run, key)
+
+  return outcome?.status === "captured" ? outcome.visual.image : null
+}
 
 describe("comparing with baselines", () => {
   it("passes an unchanged second run, then reports what changed, appeared, and went away", async () => {
@@ -196,7 +205,7 @@ it("captures a run in parts that join into the same result", async () => {
         { part, onStart: ({ keys }) => void (plannedKeys = keys) }
       )
 
-      return { part, plannedKeys, run }
+      return { part, plannedKeys, run, captures: null }
     })
   )
   const describeResults = ({ results }: typeof whole) =>
@@ -205,6 +214,102 @@ it("captures a run in parts that join into the same result", async () => {
   expect(parts.map(({ run }) => run.results.length)).toEqual([2, 1, 1, 0])
   expect(describeResults(joinParts(parts))).toEqual(describeResults(whole))
   expect(await project.records.listRuns(10)).toHaveLength(savedRuns)
+})
+
+describe("capturing only what can have changed", () => {
+  const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
+  const stories = {
+    button: heading("Button"),
+    card: heading("Card"),
+    // It asks for a file that isn't part of the build, and another story asks another website.
+    logo: `await fetch("/logo.svg"); ${heading("Logo")}`,
+    online: `await fetch("http://localhost:9/font").catch(() => null); ${heading("Online")}`
+  }
+  const files = { "logo.svg": "<svg/>", "unused.svg": "<svg/>" }
+  const describeResults = (results: RunRecord["results"]) =>
+    results.map(({ key, outcome, unchangedSince }) => ({ key, outcome, unchangedSince }))
+
+  async function createApprovedProject() {
+    const project = await createProject()
+    const { run, captures } = await project.runInFull(await createFakeViteStorybook(stories, { files }))
+    await project.acceptEverything(run)
+
+    return { project, captures }
+  }
+
+  it("leaves out the stories that load the same files, and reports them all", async () => {
+    const { project, captures } = await createApprovedProject()
+    const build = await createFakeViteStorybook(
+      { ...stories, card: heading("Bigger card") },
+      { files: { ...files, "unused.svg": "<svg><path/></svg>" } }
+    )
+    const whole = await project.run(build)
+    const captured: string[] = []
+    const run = await project.run(build, {
+      onlyChangedSince: captures,
+      onResult: ({ storyId }) => captured.push(storyId)
+    })
+    const [button, card, logo, online] = describeResults(run.results)
+
+    expect(captured.toSorted()).toEqual(["card", "online"])
+    expect([button, card, logo, online].map((result) => result?.unchangedSince)).toEqual([
+      "abc",
+      undefined,
+      "abc",
+      undefined
+    ])
+    // Capturing everything gives the same results.
+    expect(summarizeRun(run)).toEqual({ ...summarizeRun(whole), notCaptured: 2 })
+    expect([button, logo].map((result) => result?.outcome)).toMatchObject(
+      ["button/default", "logo/default"].map((key) => ({ visual: { image: imageOf(whole, key) } }))
+    )
+  })
+
+  it("captures everything after a change to a file that a story asked for", async () => {
+    const { project, captures } = await createApprovedProject()
+    let plan: RunPlan | undefined
+    const run = await project.run(
+      await createFakeViteStorybook(stories, { files: { ...files, "logo.svg": "<svg><path/></svg>" } }),
+      { onlyChangedSince: captures, onStart: (started) => void (plan = started) }
+    )
+
+    expect(plan).toMatchObject({ total: 4, reason: expect.stringContaining("logo.svg changed") })
+    expect(summarizeRun(run)).toMatchObject({ notCaptured: 0, unchanged: 4 })
+  })
+
+  it("divides only what is left between machines, and joins it into a whole run", async () => {
+    const { project, captures } = await createApprovedProject()
+    const build = await createFakeViteStorybook({ ...stories, card: heading("Bigger card") }, { files })
+    const parts = await Promise.all(
+      [1, 2].map(async (index) => {
+        const part = { index, count: 2 }
+        let plannedKeys: readonly string[] = []
+        const run = await project.run(build, {
+          onlyChangedSince: captures,
+          part,
+          onStart: ({ keys }) => void (plannedKeys = keys)
+        })
+
+        return { part, plannedKeys, run, captures: null }
+      })
+    )
+
+    expect(parts.map(({ run }) => run.results.filter(({ unchangedSince }) => !unchangedSince).length)).toEqual([1, 1])
+    expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
+  })
+
+  it("finishes without a capture when nothing changed", async () => {
+    const { project } = await createApprovedProject()
+    const { online: _online, ...others } = stories
+    const build = await createFakeViteStorybook(others, { files })
+    const { captures } = await project.runInFull(build)
+
+    expect(summarizeRun(await project.run(build, { onlyChangedSince: captures }))).toMatchObject({
+      total: 4,
+      notCaptured: 3,
+      removed: 1
+    })
+  })
 })
 
 it("hands over the finished run before it waits for the browsers to close", async () => {

@@ -6,7 +6,7 @@ import { divideRun, joinParts, takePart } from "./runParts.ts"
 const resultFor = (storyId: string) => createResult({ key: `${storyId}/default`, storyId })
 
 function createPart(index: number, count: number, changes: Partial<RunRecord> = {}, plannedKeys: string[] = []) {
-  return { part: { index, count }, plannedKeys, run: { ...createRun([]), ...changes } }
+  return { part: { index, count }, plannedKeys, run: { ...createRun([]), ...changes }, captures: null }
 }
 
 it.each([

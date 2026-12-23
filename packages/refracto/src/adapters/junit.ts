@@ -1,6 +1,7 @@
 import path from "node:path"
 import type { Reporter } from "../contracts/reporter.ts"
 import type { AccessibilityResult, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import { nameCommit } from "../unchangedResults.ts"
 import { writeFileSafely } from "./files.ts"
 
 interface TestCase {
@@ -56,6 +57,10 @@ function toVisualTest(result: StoryResult): TestCase {
 
   const { visual } = outcome
 
+  if (result.unchangedSince !== undefined) {
+    return { ...test, ...describeSkipped(result.unchangedSince) }
+  }
+
   if (visual.status === "unchanged") {
     return {
       ...test,
@@ -101,7 +106,24 @@ function toAccessibilityTests(result: StoryResult): TestCase[] {
     return []
   }
 
-  return [{ ...describeTest(result), seconds: 0, ...describeAccessibility(result.outcome.accessibility) }]
+  const { unchangedSince, outcome } = result
+  const check = describeAccessibility(outcome.accessibility)
+
+  return [
+    {
+      ...describeTest(result),
+      seconds: 0,
+      ...(unchangedSince !== undefined && check.outcome === "passed" ? describeSkipped(unchangedSince) : check)
+    }
+  ]
+}
+
+function describeSkipped(commit: string): Pick<TestCase, "outcome" | "message" | "details"> {
+  return {
+    outcome: "skipped",
+    message: `The story wasn't captured, because nothing that it loads has changed since ${nameCommit(commit)}.`,
+    details: ""
+  }
 }
 
 function describeAccessibility(accessibility: AccessibilityResult): Pick<TestCase, "outcome" | "message" | "details"> {
