@@ -28,26 +28,21 @@ export function applyDecisions(
   decisions: readonly ReviewDecision[],
   baselines?: BaselineManifest["entries"]
 ): { run: RunRecord; changes: BaselineChange[] } {
-  const results = run.results.map((result) => {
-    const ownDecisions = decisions.filter(
-      ({ key, part }) =>
-        key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
-    )
-
-    return ownDecisions.length === 0
-      ? result
-      : ownDecisions.reduce<StoryResult>(
-          (current, { part, decision }) => ({ ...current, decisions: { ...current.decisions, [part]: decision } }),
-          withoutHold(result)
-        )
-  })
-  const decided = { ...run, results }
+  const decided = run.results.map((result) =>
+    decisions
+      .filter(
+        ({ key, part }) =>
+          key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
+      )
+      .reduce(decidePart, result)
+  )
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
-  const endsWait = holdsBackApprovals(run) && !holdsBackApprovals(decided)
+  const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: decided })
+  const results = endsWait ? decided.map((result) => setHeld(result, [])) : decided
   const changes = run.results.flatMap((result, index) => {
     const next = results[index]!
 
-    if (next === result && !(endsWait && Object.values(result.decisions).includes("accepted"))) {
+    if (next === result) {
       return []
     }
 
@@ -57,7 +52,30 @@ export function applyDecisions(
     return isEqual(from, to) ? [] : [{ key: result.key, from, to }]
   })
 
-  return { run: endsWait ? { ...decided, results: results.map(withoutHold) } : decided, changes }
+  return { run: { ...run, results }, changes }
+}
+
+/** Records one decision. An approval that a review held back for the same part no longer waits. */
+function decidePart(result: StoryResult, { part, decision }: ReviewDecision): StoryResult {
+  const stillHeld = result.heldApprovals?.filter((held) => held !== part) ?? []
+
+  return setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
+}
+
+function setHeld(result: StoryResult, heldApprovals: NonNullable<StoryResult["heldApprovals"]>): StoryResult {
+  if (heldApprovals.length > 0) {
+    return { ...result, heldApprovals }
+  }
+
+  return result.heldApprovals ? omit(result, ["heldApprovals"]) : result
+}
+
+/** Leaves out the approvals that a review holds back, so that only what is in the baselines counts as approved. */
+export function withoutHeldApprovals(result: StoryResult): StoryResult {
+  const { decisions, heldApprovals = [] } = result
+  const waiting = Object.fromEntries(heldApprovals.map((part) => [part, null]))
+
+  return setHeld({ ...result, decisions: { ...decisions, ...waiting } }, [])
 }
 
 /** Updates the baselines and the saved run together. Returns the updated run. */
@@ -117,11 +135,7 @@ function holdApprovals(result: StoryResult, before: StoryResult): StoryResult {
       (before.decisions[part] !== "accepted" || before.heldApprovals?.includes(part))
   )
 
-  return heldApprovals.length > 0 ? { ...result, heldApprovals } : result
-}
-
-function withoutHold(result: StoryResult): StoryResult {
-  return result.heldApprovals ? omit(result, ["heldApprovals"]) : result
+  return setHeld(result, heldApprovals)
 }
 
 /** Applies decisions to a run and to the baselines. Returns the run, which the caller still has to save. */
@@ -198,12 +212,13 @@ export function findPreviousComparison({ outcome }: StoryResult): ImageCompariso
  * For anything else, another run changed the baseline, and the store refuses the change.
  */
 function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): BaselineEntry | null {
+  const released = setHeld(result, [])
   const choices = [null, "accepted"] as const
   const recorded = [{}, { failure: "accepted" }] as const
   const isOwn = choices.some((image) =>
     choices.some((violations) =>
       recorded.some((failure) =>
-        isEqual(approvedEntry({ ...result, decisions: { image, violations, ...failure } }), current)
+        isEqual(approvedEntry({ ...released, decisions: { image, violations, ...failure } }), current)
       )
     )
   )
@@ -212,7 +227,8 @@ function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): 
 }
 
 /** Works out the baseline that follows from a result's decisions so far. */
-function approvedEntry({ acceptedViolations, baseline, decisions, outcome }: StoryResult): BaselineEntry | null {
+function approvedEntry(result: StoryResult): BaselineEntry | null {
+  const { acceptedViolations, baseline, decisions, outcome } = withoutHeldApprovals(result)
   const isDecided = Object.values(decisions).includes("accepted")
 
   if (!isDecided) {

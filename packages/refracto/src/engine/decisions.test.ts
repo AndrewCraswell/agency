@@ -250,6 +250,47 @@ describe("deciding in the terminal after a review with a rejection", () => {
     expect(released.results.map(({ heldApprovals }) => heldApprovals)).toEqual([undefined, undefined])
   })
 
+  it("saves only the part that was decided when a review holds back both", async () => {
+    const folder = await createTemporaryFolder()
+    const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+    const accessibility: AccessibilityResult = {
+      status: "checked",
+      reused: false,
+      strict: false,
+      violations: [{ ...contrast, isNew: true }]
+    }
+    const run = createRun(
+      ["card", "icon"].map((storyId) =>
+        createResult({
+          key: `${storyId}/default`,
+          storyId,
+          baseline: null,
+          outcome: { status: "captured", visual: added, accessibility, content: null }
+        })
+      )
+    )
+    const violations = (decision: ReviewDecision["decision"]) =>
+      ({ ...decide("card", decision), part: "violations" }) as const
+    const readCard = async () => (await records.loadBaselines(run))?.entries["card/default"]
+    await records.saveRun(run)
+    await saveReview(
+      records,
+      run,
+      [decide("card", "accepted"), violations("accepted"), decide("icon", "rejected")],
+      review,
+      run
+    )
+
+    await saveDecisions(records, run, [decide("card", "rejected")], run)
+    expect(await readCard()).toBeUndefined()
+
+    await saveDecisions(records, run, [decide("card", "accepted")], run)
+    expect(await readCard()).toEqual({ image: "new", violations: {} })
+
+    await saveDecisions(records, run, [violations("accepted")], run)
+    expect(await readCard()).toEqual({ image: "new", violations: { "color-contrast": 2 } })
+  })
+
   it("can reject the approved story too, although its baseline never changed", async () => {
     const { records, run, readImages } = await reviewCardAndIcon()
 

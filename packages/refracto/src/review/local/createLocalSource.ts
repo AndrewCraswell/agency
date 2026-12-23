@@ -3,7 +3,7 @@ import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author } from "../../contracts/runRecord.ts"
 import { readBlob } from "../../engine/blobs.ts"
-import { saveReview, type Checkout } from "../../engine/decisions.ts"
+import { saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
 import type { Person, SavedStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
@@ -15,7 +15,6 @@ import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
-import { withoutHeldApprovals } from "./withoutHeldApprovals.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MOST_RUNS = 200
@@ -41,7 +40,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const findPicture = createPictureFinder(blobs)
   const loadRuns = () => records.listRuns(MOST_RUNS)
-  const loadApprovedState = async () => (await loadRuns()).map(withoutHeldApprovals)
+  const loadApprovedState = async () =>
+    (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
   return {
     async loadProject() {
