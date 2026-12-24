@@ -1,10 +1,12 @@
 import { groupBy } from "es-toolkit"
 import type { Box, FailureReason, ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { TestRecord } from "../../contracts/testRecord.ts"
 import { findPreviousComparison } from "../../engine/decisions.ts"
 import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, needsReview } from "../../engine/gate.ts"
-import type { Change, Picture, Shot, StoryFailure, TestResult, Verdict } from "../model.ts"
+import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, Verdict } from "../model.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
+import { describePasses } from "./describePasses.ts"
 import { describeStory } from "./describeStory.ts"
 import { findContent, frameContent } from "./frameContent.ts"
 import { isUncompared } from "./isUncompared.ts"
@@ -69,6 +71,7 @@ export async function describeChange(
     size: 1,
     spread: null,
     issues: describeIssues(results),
+    passedChecks: describePasses(run, results),
     needsDecision: changes.length > 0,
     failsOnMain,
     failure: describeFailure(failures),
@@ -204,14 +207,52 @@ function describeFailure(failures: readonly StoryResult[]): StoryFailure | null 
   return null
 }
 
+/** Describes the test in the first mode that it failed in, or else in the first one that has its steps. */
 function describeTest(results: readonly StoryResult[], failures: readonly StoryResult[]): TestResult | null {
-  for (const { outcome } of failures) {
+  for (const { file, outcome } of failures) {
     if (outcome.status === "failed" && outcome.reason === "play") {
-      return { failedCount: 1, steps: [], message: { title: TEST_FAILURE_TITLE, details: outcome.message } }
+      return {
+        failedCount: 1,
+        steps: [],
+        message: { title: TEST_FAILURE_TITLE, details: outcome.message },
+        details: describeRecord(outcome.test, file)
+      }
     }
   }
 
-  return failures.length === 0 && results.some(({ hasTest }) => hasTest)
-    ? { failedCount: 0, steps: [], message: null }
-    : null
+  const tested = results.filter(({ hasTest }) => hasTest)
+
+  if (failures.length > 0 || tested.length === 0) {
+    return null
+  }
+
+  const [record] = tested.flatMap(({ outcome }) =>
+    outcome.status === "captured" && outcome.test ? [outcome.test] : []
+  )
+
+  return { failedCount: 0, steps: [], message: null, details: describeRecord(record, null) }
+}
+
+function describeRecord(test: TestRecord | undefined, file: string | null): TestDetails | null {
+  if (!test) {
+    return null
+  }
+
+  const { durationMs, failure, leftOut = 0, renderMs, steps } = test
+  const render = { label: "Render", status: "passed", durationMs: renderMs, depth: 0 } as const
+
+  return {
+    steps: [
+      ...(renderMs === null ? [] : [render]),
+      ...steps.map(({ name, depth = 0, status, durationMs: stepMs }) => ({
+        label: name,
+        status,
+        durationMs: stepMs,
+        depth
+      }))
+    ],
+    durationMs: durationMs + (renderMs ?? 0),
+    leftOutCount: leftOut,
+    failure: failure ? { ...failure, file } : null
+  }
 }

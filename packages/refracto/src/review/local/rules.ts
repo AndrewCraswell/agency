@@ -79,6 +79,88 @@ const RULES: Readonly<Record<string, RuleWords>> = {
   listitem: { title: "List item is outside a list" }
 }
 
+/** What is right when nothing breaks a rule, for the rules that most stories pass. Any other rule keeps axe's own words. */
+const PASSED: Readonly<Record<string, string>> = {
+  "color-contrast": "Text stands out from its background",
+  "color-contrast-enhanced": "Text stands out strongly from its background",
+  "target-size": "Controls are easy to tap",
+  "avoid-inline-spacing": "Text spacing can be changed",
+  "scrollable-region-focusable": "Scrolling works with a keyboard",
+  "link-in-text-block": "Links look different from text",
+  tabindex: "Focus moves in the order of the page",
+  "focus-order-semantics": "Focus only stops on controls",
+  "aria-hidden-focus": "Focus skips hidden content",
+  "nested-interactive": "Controls aren’t inside each other",
+
+  "empty-heading": "Headings have text",
+  "heading-order": "Heading levels are in order",
+  "page-has-heading-one": "There is a main heading",
+  "empty-table-header": "Table headers have text",
+  "th-has-data-cells": "Table headers belong to cells",
+  "td-headers-attr": "Table cells name their own headers",
+  list: "Lists only have list items in them",
+  listitem: "List items are in a list",
+  "definition-list": "Description lists have the right contents",
+  dlitem: "Descriptions are in a description list",
+
+  "button-name": "Buttons have a name",
+  "input-button-name": "Input buttons have a name",
+  "link-name": "Links have a name",
+  "select-name": "Select fields have a name",
+  "summary-name": "Summaries have a name",
+  "aria-command-name": "Custom buttons and links have a name",
+  "aria-dialog-name": "Dialogs have a name",
+  "aria-input-field-name": "Custom inputs have a name",
+  "aria-meter-name": "Meters have a name",
+  "aria-progressbar-name": "Progress bars have a name",
+  "aria-tab-name": "Tabs have a name",
+  "aria-toggle-field-name": "Custom toggles have a name",
+  "aria-tooltip-name": "Tooltips have a name",
+  "aria-treeitem-name": "Tree items have a name",
+  "frame-title": "Frames have a name",
+  label: "Inputs have a label",
+  "label-title-only": "Input labels are visible",
+  "form-field-multiple-labels": "Inputs have one label each",
+  "autocomplete-valid": "Autocomplete values exist",
+  "image-alt": "Pictures have a description",
+  "image-redundant-alt": "Picture descriptions don’t repeat the text",
+  "input-image-alt": "Image buttons have a name",
+  "object-alt": "Objects have a description",
+  "role-img-alt": "Drawings have a description",
+  "svg-img-alt": "Icons have a description",
+
+  "aria-allowed-attr": "ARIA attributes fit the element’s role",
+  "aria-allowed-role": "Roles fit their elements",
+  "aria-conditional-attr": "ARIA attributes fit how elements are used",
+  "aria-deprecated-role": "No role is out of date",
+  "aria-hidden-body": "The page isn’t hidden from screen readers",
+  "aria-prohibited-attr": "No ARIA attribute is out of place",
+  "aria-required-attr": "Roles have the ARIA attributes they need",
+  "aria-required-children": "Roles have the right contents",
+  "aria-required-parent": "Roles are inside the right group",
+  "aria-roles": "Roles exist",
+  "aria-valid-attr": "ARIA attributes exist",
+  "aria-valid-attr-value": "ARIA attributes have valid values",
+  "duplicate-id-aria": "IDs used for labels are unique",
+  "presentation-role-conflict": "Decorative elements stay out of the way",
+
+  "landmark-unique": "Page areas have different names",
+  "landmark-one-main": "There is a main area",
+  "landmark-banner-is-top-level": "The banner isn’t inside another area",
+  "landmark-complementary-is-top-level": "Side content isn’t inside another area",
+  "landmark-contentinfo-is-top-level": "The footer isn’t inside another area",
+  "landmark-main-is-top-level": "The main area isn’t inside another one",
+  "landmark-no-duplicate-banner": "There is only one banner",
+  "landmark-no-duplicate-contentinfo": "There is only one footer",
+  "landmark-no-duplicate-main": "There is only one main area",
+  region: "All content is inside an area"
+}
+
+/** Says what is right about a story that passes a rule. */
+export function describePassedRule({ rule, help }: Pick<Violation, "rule" | "help">): string {
+  return PASSED[rule] ?? help
+}
+
 /** Says what is wrong in the app's own words. Axe's name for a rule can be a long sentence. */
 export function describeRule({ rule, help }: Pick<Violation, "rule" | "help">): Required<RuleWords> {
   const words: RuleWords = RULES[rule] ?? { title: help }

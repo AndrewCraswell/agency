@@ -60,6 +60,7 @@ export async function run(flags: RunFlags): Promise<number> {
   await runStorybook({
     project: config.project,
     ...git,
+    projectDir,
     buildDir,
     modes: config.modes,
     workers: flags.workers ?? config.workers,
