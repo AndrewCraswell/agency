@@ -54,6 +54,7 @@ const run: RunRecord = {
 /** Stands in for GitHub. Ada can push to the repository, Bob can only see it, and Eve can't see it. */
 async function startFakeGithub() {
   const commits: { branch: string; author: string; content: string }[] = []
+  const trouble = { status: 0 }
   const server = createServer(async (request, response) => {
     const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
     const send = (status: number, body: object) => response.writeHead(status).end(JSON.stringify(body))
@@ -64,6 +65,8 @@ async function startFakeGithub() {
       const { branch, content } = (await json(request)) as { branch: string; content: string }
       commits.push({ branch, author: person, content: Buffer.from(content, "base64").toString() })
       send(200, {})
+    } else if (trouble.status) {
+      send(trouble.status, { message: "Try again later" })
     } else if (request.url === "/repos/ada/shop") {
       send(200, { permissions: { push: person === "ada" } })
     } else {
@@ -73,7 +76,7 @@ async function startFakeGithub() {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   onTestFinished(() => void server.close())
 
-  return { commits, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
+  return { commits, trouble, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
 }
 
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
@@ -120,7 +123,7 @@ async function openDashboard() {
 
   const { loadRun, saveRun } = runsIn(objects, "shop")
 
-  return { approve, commits: github.commits, send, saveRun, loadRun: () => loadRun(run.id) }
+  return { approve, commits: github.commits, trouble: github.trouble, send, saveRun, loadRun: () => loadRun(run.id) }
 }
 
 it("asks everyone to sign in first", async () => {
@@ -154,6 +157,22 @@ it("shows runs and pictures to people who can see the repository", async () => {
   expect(new Uint8Array(await (await send(`/api/pictures/${image}`, "bob")).arrayBuffer())).toEqual(picture)
   expect((await send("/api/runs", "eve")).status).toBe(403)
   expect((await send("/runs", "bob")).headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
+})
+
+it.each([429, 502])("doesn't lock anyone out when GitHub answers with %i", async (status) => {
+  const { send, trouble } = await openDashboard()
+  const review = { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: "{}" }
+  trouble.status = status
+  const refused = await send("/api/runs", "bob")
+
+  expect(refused.status).toBe(503)
+  expect(await refused.json()).toEqual({ message: "GitHub isn’t answering right now. Try again in a minute." })
+  expect((await send("/storybooks/2026-01-07T12-00-00-000Z/", "bob")).status).toBe(503)
+  expect((await send(`/api/runs/${run.id}/review`, "ada", review)).status).toBe(503)
+
+  trouble.status = 0
+
+  expect((await send("/api/runs", "bob")).status).toBe(200)
 })
 
 it("lets people who can see the repository into a run's Storybook", async () => {

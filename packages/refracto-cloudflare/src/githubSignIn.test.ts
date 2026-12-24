@@ -86,7 +86,67 @@ it("sends people to GitHub, and remembers them when they come back", async () =>
 
 it("doesn't sign anyone in who didn't start here", async () => {
   const { keepCookies, toRequest } = openBrowser()
-  keepCookies(await signIn.finish(toRequest("/auth/callback/github?code=one-time&state=made-up")))
+  const back = keepCookies(await signIn.finish(toRequest("/auth/callback/github?code=one-time&state=made-up")))
 
   expect(await signIn.findReviewer(toRequest("/runs"))).toBeNull()
+  expect(await readProblem(back)).toContain("<h1>You’re not signed in yet</h1>")
+})
+
+/** Follows the way to the page that explains what went wrong. */
+async function readProblem(back: Response): Promise<string> {
+  return (await signIn.finish(openBrowser().toRequest(back.headers.get("location")!))).text()
+}
+
+/** Signs in up to the moment that someone comes back from GitHub. */
+async function comeBack(page: string, answer = "code=one-time") {
+  const browser = openBrowser()
+  const start = browser.keepCookies(await signIn.start(browser.toRequest(page)))
+  const state = encodeURIComponent(new URL(start.headers.get("location")!).searchParams.get("state")!)
+  const back = await signIn.finish(browser.toRequest(`/auth/callback/github?${answer}&state=${state}`))
+
+  return { ...browser, back: browser.keepCookies(back) }
+}
+
+it("explains when GitHub doesn't answer, and leads back to the same page", async () => {
+  vi.stubGlobal("fetch", async () => new Response("Too many requests", { status: 429 }))
+  const { back, toRequest } = await comeBack("/runs/7?view=split&zoom=2")
+  const problem = await readProblem(back)
+
+  expect(await signIn.findReviewer(toRequest("/runs/7"))).toBeNull()
+  expect(problem).toContain("<h1>GitHub isn’t answering</h1>")
+  expect(problem).toContain('<a href="https://refracto.example.com/runs/7?view=split&amp;zoom=2">Try again</a>')
+})
+
+it("explains when someone cancels on GitHub", async () => {
+  const { back } = await comeBack("/runs/7", "error=access_denied")
+
+  expect(await readProblem(back)).toContain("<h1>You’re not signed in yet</h1>")
+})
+
+it.each(["https://evil.example", "//evil.example", String.raw`/\evil.example`, "javascript:alert(1)"])(
+  "never leads from the problem page to %s",
+  async (page) => {
+    const url = `${ADDRESS}/auth/problem?error=invalid_code&page=${encodeURIComponent(page)}`
+
+    expect(await (await signIn.finish(new Request(url))).text()).toContain(`<a href="${ADDRESS}">Try again</a>`)
+  }
+)
+
+it.each(["/.//evil.example", "//evil.example"])("stays on the dashboard when a link asks for %s", async (page) => {
+  const problem = await signIn.finish(new Request(`${ADDRESS}/auth/problem?page=${encodeURIComponent(page)}`))
+  const [, tryAgain = ""] = /<a href="([^"]*)"/.exec(await problem.text()) ?? []
+
+  expect(new URL(tryAgain, ADDRESS).origin).toBe(ADDRESS)
+
+  const { back } = await comeBack(`${ADDRESS}${page}`)
+
+  expect(new URL(back.headers.get("location")!, ADDRESS).origin).toBe(ADDRESS)
+})
+
+it("shows nothing on the problem page that a link could add", async () => {
+  const page = encodeURIComponent('/runs?"><script>alert(1)</script>')
+  const response = await signIn.finish(new Request(`${ADDRESS}/auth/problem?error=<b>&page=${page}`))
+
+  expect(await response.text()).not.toMatch(/<script|<b>/)
+  expect(response.headers.get("content-security-policy")).toContain("default-src 'none'")
 })
