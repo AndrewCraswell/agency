@@ -11,17 +11,13 @@ import {
   MenuTrigger,
   Subtitle1
 } from "@fluentui/react-components"
-import {
-  BookOpen20Regular,
-  BranchFork20Regular,
-  BranchRequest20Regular,
-  ChevronDown20Regular
-} from "@fluentui/react-icons"
+import { BranchFork20Regular, BranchRequest20Regular, ChevronDown20Regular } from "@fluentui/react-icons"
 import { useNavigate } from "@tanstack/react-router"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { useGetRunsQuery } from "../../../../shared/api/reviewApi.ts"
 import { OutcomeIcon } from "../../../../shared/components/OutcomeIcon/OutcomeIcon.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
+import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { formatRunTime, inSentence } from "../../../../shared/format.ts"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
@@ -93,7 +89,7 @@ export function RunMenu({ run }: RunMenuProps) {
             >
               Copy branch name
             </MenuItem>
-            <MenuItem icon={<BookOpen20Regular />} onClick={() => openStorybook()}>
+            <MenuItem icon={<StorybookLogo />} onClick={() => openStorybook()}>
               Open its Storybook
             </MenuItem>
             {others.length > 0 && (

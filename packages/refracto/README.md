@@ -63,6 +63,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | `refracto run`              | Builds the Storybook, captures every story, and compares it with its baseline       |
 | `refracto open`             | Opens the review app in the browser                                                 |
+| `refracto follow`           | Saves a run for a hosted dashboard while a GitHub workflow captures it              |
 | `refracto status`           | Says how the latest run stands, for people or, with `--json`, for scripts           |
 | `refracto review`           | Goes through the latest run in the terminal                                         |
 | `refracto accept <stories>` | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
@@ -149,7 +150,7 @@ decisions and your note with the run. Rejecting a story that was already accepte
 
 **Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one on your
 computer. In other runs, including those with `--build-dir`, it is turned off. The hosted dashboard has the Storybook of
-every run.
+every run, and opens it while pictures are still being taken.
 
 You can't approve a changed story in the app when its approved picture isn't on this computer, for example in a fresh
 clone. To get the picture back, run Refracto on a version without the change, such as `main`, then run it on your branch
@@ -261,6 +262,7 @@ export default defineConfig({
 | `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                            |
 | `stabilizers`                                                          | All of the built-in ones                                  | [What Refracto holds still](#choose-what-refracto-holds-still)                                         |
 | `project`                                                              | The name in `package.json`                                | The project name in reports                                                                            |
+| `storybooks`                                                           | None                                                      | Where [`refracto follow`](action/README.md#a-dashboard-for-your-team) saves the Storybook of each run  |
 | `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>` |
 
 ## Accessibility

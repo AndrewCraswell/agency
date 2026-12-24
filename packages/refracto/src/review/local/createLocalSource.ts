@@ -2,9 +2,10 @@ import path from "node:path"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
+import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunStorybook } from "../model.ts"
+import type { Person, RunDetails, RunStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
@@ -12,6 +13,7 @@ import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
+import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { createPictureFinder } from "./pictures.ts"
@@ -19,6 +21,8 @@ import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
+/** More than a team captures at the same time. */
+const MOST_STARTED_RUNS = 20
 
 export interface LocalSourceOptions {
   project: string
@@ -34,7 +38,7 @@ export interface LocalSourceOptions {
   /** The person who uses this computer, from git. */
   me: Author | null
   /** Looks each time, because a Storybook can come or go while the app is open. */
-  findStorybook: (run: RunRecord) => Promise<RunStorybook>
+  findStorybook: (run: Pick<RunRecord, "id" | "branch">) => Promise<RunStorybook>
 }
 
 /** Shows and reviews saved runs. */
@@ -44,9 +48,31 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const findPicture = createPictureFinder(blobs)
   const loadRuns = () => records.listRuns(mostRuns)
   /** The ID comes from a web address and can become part of a file path. */
-  const findRun = async (id: string) => (/^[\w-]+$/.test(id) ? records.loadRun(id) : null)
+  const isRunId = (id: string) => /^[\w-]+$/.test(id)
+  const findRun = async (id: string) => (isRunId(id) ? records.loadRun(id) : null)
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
+
+  async function describeStorybook(
+    run: Pick<RunRecord, "id" | "branch">,
+    startedRun?: StartedRun
+  ): Promise<RunStorybook> {
+    const storybook = await findStorybook(run)
+
+    if (storybook.state !== "missing") {
+      return storybook
+    }
+
+    const started = startedRun ?? (await records.started?.load(run.id))
+
+    return started?.isUploadingStorybook && isRecent(started) ? { state: "uploading" } : storybook
+  }
+
+  async function loadStartedRun(id: string): Promise<RunDetails | null> {
+    const run = isRunId(id) ? await records.started?.load(id) : null
+
+    return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
+  }
 
   return {
     async loadProject() {
@@ -63,23 +89,28 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         folder: path.resolve(projectDir),
         configFile: options.configFile,
         mainRunId: run?.id ?? null,
-        storybook: run ? await findStorybook(run) : { state: "missing" },
+        storybook: run ? await describeStorybook(run) : { state: "missing" },
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
     async listRuns() {
-      const runs = await loadRuns()
+      const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
+      const finished = new Set(runs.map(({ id }) => id))
+      const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
 
-      return Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture)))
+      return [
+        ...capturing.map(describeStartedRun),
+        ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
+      ]
     },
     async loadRun(id) {
       const run = await findRun(id)
 
       if (!run) {
-        return null
+        return loadStartedRun(id)
       }
 
-      const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), findStorybook(run)])
+      const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
 
       return { ...details, storybook }
     },

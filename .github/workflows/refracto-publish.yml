@@ -1,115 +1,38 @@
 name: Refracto publish
 
-# Saves each finished run of the review app and its Storybook in Cloudflare R2, and links to both from the pull request. When
-# there is something to review, it also comments there. When it can't save a run, it says so there.
-#
-# This runs for pull requests from forks too, and it has secrets. That is safe because GitHub always takes this file and the
-# code from the main branch. What the pull request captured is only data here, and `refracto merge` checks it. The Storybook of
-# a fork stays out, because its code could read the other Storybooks on the same address.
+# Saves each run of the review app and its Storybook in Cloudflare R2, for the dashboard. `refracto-dashboard.yml` says why
+# this may have secrets.
 on:
   workflow_run:
     workflows: [Refracto]
-    types: [completed]
+    types: [in_progress, completed]
 
 permissions: {}
 
-env:
-  FOLDER: packages/refracto
-  PROJECT: "@better-apps/refracto"
-
 jobs:
   publish:
-    name: Save the run for the dashboard
+    name: Dashboard
     # Nothing happens until someone sets the dashboard's address in the repository's variables.
-    if:
-      vars.REFRACTO_ADDRESS != '' && contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      # A secret, because GitHub prints variables in the logs, and anyone can read those of a public repository.
-      R2_ACCOUNT_ID: ${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
-      R2_BUCKET: ${{ vars.REFRACTO_R2_BUCKET }}
-      IS_FORK: ${{ github.event.workflow_run.head_repository.full_name != github.repository }}
+    if: vars.REFRACTO_ADDRESS != ''
     permissions:
       actions: read
       contents: read
       pull-requests: write
       statuses: write
-    steps:
-      - uses: betterapps-hq/pipelines/github/actions/setup@main
-        with:
-          install: "false"
-      - run:
-          pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." --filter
-          "@repo/refracto-cloudflare..."
-      # There are none when the change didn't touch the review app.
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: refracto-part-*-of-packages-refracto
-          path: ${{ env.FOLDER }}/.refracto/parts
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Save the run
-        id: run
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
-          # With these two, Refracto comments on the pull request.
-          GITHUB_TOKEN: ${{ github.token }}
-          REFRACTO_ADDRESS: ${{ vars.REFRACTO_ADDRESS }}
-        run: |
-          if [ -z "$(ls "$FOLDER/.refracto/parts" 2> /dev/null)" ]; then
-            echo "There is nothing to save."
-            exit 0
-          fi
-          # The dashboard has the newest runs in memory together, and anyone's pull request can send one. They have about 0.1 MB.
-          if [ "$(find "$FOLDER/.refracto/parts" -name part.json -exec cat {} + | wc -c)" -gt 1000000 ]; then
-            echo "::error::These results are too large for the dashboard."
-            exit 2
-          fi
-          # 1 means that the run needs a review, which is what the dashboard is for.
-          node packages/refracto/src/cli/main.ts --cwd "$FOLDER" merge || [ $? -eq 1 ]
-      - name: Get the Storybook
-        if: steps.run.outputs.run-id && env.IS_FORK == 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: refracto-storybook-packages-refracto
-          path: ${{ env.FOLDER }}/.refracto/storybook
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Save the Storybook
-        if: steps.run.outputs.run-id && env.IS_FORK == 'false'
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
-          RUN_ID: ${{ steps.run.outputs.run-id }}
-        run: >-
-          node packages/refracto-cloudflare/src/cli.ts publish-storybook "$FOLDER/.refracto/storybook" "$PROJECT"
-          "$RUN_ID"
-      - name: Link to the review and the Storybook
-        if: steps.run.outputs.run-id
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
-          ADDRESS: ${{ vars.REFRACTO_ADDRESS }}
-          RUN_ID: ${{ steps.run.outputs.run-id }}
-        run: |
-          link() {
-            gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" --silent --field state=success \
-              --field context="$1" --field description="$2" --field target_url="$3"
-          }
-          link "Refracto dashboard" "Open the review" "$ADDRESS/runs/$RUN_ID"
-          if [ "$IS_FORK" = false ]; then
-            link "Refracto Storybook" "Open the Storybook of this commit" "$ADDRESS/storybooks/$RUN_ID/"
-          fi
-      # The reason can quote the results, which anyone can write. So it stays in the log, and the pull request links there.
-      - name: Say that the run isn't in the dashboard
-        if: failure() && steps.run.outcome == 'failure' && !steps.run.outputs.run-id
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
-          LOG: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" --silent --field state=error \
-            --field context="Refracto dashboard" --field target_url="$LOG" \
-            --field description="Refracto couldn't save this run. Open the log to see why."
+    uses: ./.github/workflows/refracto-dashboard.yml
+    with:
+      address: ${{ vars.REFRACTO_ADDRESS }}
+      folder: packages/refracto
+      # Refracto runs from its source here. It isn't a dependency of its own review app, so its command needs a link.
+      install: |
+        pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." \
+          --filter "@repo/refracto-cloudflare..."
+        ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
+      variables: |
+        R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
+    secrets:
+      # The account's ID is a secret too, because anyone can read the logs of a public repository.
+      variables: |
+        R2_ACCOUNT_ID=${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
+        R2_ACCESS_KEY_ID=${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY=${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}

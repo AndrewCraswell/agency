@@ -1,5 +1,6 @@
-import { readdir, readFile, rm } from "node:fs/promises"
+import { readdir, readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
+import { sum } from "es-toolkit"
 import { z } from "zod"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
@@ -12,7 +13,7 @@ import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
 
-const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
+export const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
 
 /**
  * Prepares a folder for one part of a run. It gets everything that the machine that joins the parts needs: the results,
@@ -62,6 +63,26 @@ async function readPart(file: string): Promise<FinishedPart> {
   }
 
   return part.data
+}
+
+/** Whether every machine's part is there. Each one is in a folder with its number, such as `2-of-3`. */
+export async function hasAllParts(dataDir: string): Promise<boolean> {
+  const files = await listFiles(partsDirectory(dataDir))
+  const folders = files
+    .filter((file) => path.basename(file) === PART_FILE)
+    .map((file) => path.basename(path.dirname(file)))
+
+  return folders.length > 0 && folders.length === Number(folders[0]!.split("-of-")[1])
+}
+
+/** How many bytes of results the parts have, without their images. */
+export async function measureParts(dataDir: string): Promise<number> {
+  const files = await listFiles(partsDirectory(dataDir))
+  const sizes = await Promise.all(
+    files.filter((file) => path.basename(file) === PART_FILE).map(async (file) => (await stat(file)).size)
+  )
+
+  return sum(sizes)
 }
 
 export async function deleteParts(dataDir: string): Promise<void> {

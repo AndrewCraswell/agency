@@ -1,0 +1,41 @@
+import type { StartedRun } from "../../contracts/startedRun.ts"
+import { isOnMain } from "../../engine/mainBranch.ts"
+import type { RunDetails } from "../model.ts"
+import { describePerson } from "./describeRun.ts"
+
+/** Longer than any run takes. A machine that broke down can't say that its run has stopped. */
+const LONGEST_RUN_MS = 2 * 60 * 60_000
+
+export function isRecent({ startedAt }: StartedRun): boolean {
+  return Date.now() - Date.parse(startedAt) < LONGEST_RUN_MS
+}
+
+export function isCapturing(run: StartedRun): boolean {
+  return !run.hasStopped && isRecent(run)
+}
+
+/** Describes a run that has no results yet, or that ended without any. */
+export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook"> {
+  return {
+    id: run.id,
+    title: run.title ?? `Run on ${run.branch}`,
+    branch: run.branch,
+    isOnMain: isOnMain(run),
+    pullRequest: null,
+    author: run.author && describePerson(run.author),
+    reviewers: [],
+    neededApprovals: 1,
+    outcome: isCapturing(run) ? "capturing" : "failed",
+    startedAt: run.startedAt,
+    tookMs: null,
+    note: null,
+    unit: "story",
+    counts: { changed: 0, approved: 0, rejected: 0, open: 0, decided: 0, total: 0 },
+    preview: [],
+    changes: [],
+    notCaptured: null,
+    progress: null,
+    failure: null,
+    canChangeReview: false
+  }
+}

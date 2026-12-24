@@ -7,6 +7,7 @@ const SOURCE = path.join(import.meta.dirname, "..", "..", "..")
 
 /** What the public repository holds, and where each file comes from. GitHub only runs workflows from one folder. */
 export const PUBLIC_FILES: Readonly<Record<string, string>> = {
+  ".github/workflows/dashboard.yml": ".github/workflows/refracto-dashboard.yml",
   ".github/workflows/review.yml": ".github/workflows/refracto-review.yml",
   "README.md": "packages/refracto/action/README.md",
   LICENSE: "packages/refracto/LICENSE"

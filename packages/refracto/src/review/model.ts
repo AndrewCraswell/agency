@@ -82,7 +82,7 @@ export interface ProjectSettings {
 }
 
 /** Where a run's Storybook opens, or why it can't. On your own computer, a newer run replaces the Storybook of older ones. */
-export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" }
+export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" | "uploading" }
 
 export interface Project {
   name: string

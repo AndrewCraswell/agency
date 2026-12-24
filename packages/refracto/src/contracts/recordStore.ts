@@ -1,5 +1,6 @@
 import type { BaselineChange, BaselineManifest, BaselineScope } from "./baselines.ts"
 import type { RunRecord } from "./runRecord.ts"
+import type { StartedRunStore } from "./startedRun.ts"
 
 /** Keeps run records and approved baselines. */
 export interface RecordStore extends RunStore, BaselineStore {}
@@ -17,6 +18,8 @@ export interface RunStore {
   loadRun(id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
   listRuns(limit: number): Promise<readonly RunRecord[]>
+  /** Only a store that several machines use has this. */
+  started?: StartedRunStore
 }
 
 /** Keeps approved baselines. They often live apart from the runs, in git. */

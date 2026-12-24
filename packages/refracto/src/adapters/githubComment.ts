@@ -3,9 +3,9 @@ import type { RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
-import { runAddress, storyAddress } from "../reviewAddress.ts"
+import { runAddress, storyAddress, storybookAddress } from "../reviewAddress.ts"
 import { describeCommentPicture } from "./commentPicture.ts"
-import { checkAnswer, githubApi } from "./githubApi.ts"
+import { checkAnswer, githubApi, type GithubApiOptions } from "./githubApi.ts"
 import { isForkBranch } from "./githubBaselines.ts"
 
 /** Refracto finds its own comment by this line, which GitHub doesn't show. */
@@ -36,25 +36,30 @@ const commentsSchema = z.array(
   })
 )
 
-export interface GithubCommentOptions {
-  repository: string
-  /** Needs to be allowed to write to pull requests. */
-  token: string
+/** What a comment is about, and what it can link to. */
+export interface CommentSubject extends Pick<RunRecord, "id" | "branch" | "commit"> {
   /** The hosted dashboard, such as `https://refracto.example.com`. */
   dashboardUrl: string
-  apiUrl?: string | undefined
+  /** The dashboard can open the run's Storybook. */
+  hasStorybook: boolean
+}
+
+export interface GithubCommentOptions extends GithubApiOptions {
+  /** Leaves out pull requests that don't have a comment yet. */
+  isOnlyUpdate: boolean
 }
 
 /**
- * Links to the review from the run's pull request, if there is something to review. It keeps one comment and changes it
- * with each run, so that pushes don't fill the page, and says so once nothing is left.
+ * Writes on the pull request that the commit is the newest one of. It keeps one comment and changes it every time, so that
+ * pushes don't fill the page. The token needs to be allowed to write to pull requests.
  */
 export async function commentOnPullRequest(
-  run: RunRecord,
-  summary: RunSummary,
-  { repository, token, dashboardUrl, apiUrl }: GithubCommentOptions
+  { branch, commit }: Pick<RunRecord, "branch" | "commit">,
+  text: string,
+  { isOnlyUpdate, ...options }: GithubCommentOptions
 ): Promise<void> {
-  const send = githubApi({ repository, readToken: async () => token, apiUrl })
+  const { repository } = options
+  const send = githubApi(options)
 
   async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const response = await send(path)
@@ -76,41 +81,76 @@ export async function commentOnPullRequest(
   }
 
   const owner = repository.split("/")[0]!
-  const head = isForkBranch(run.branch) ? run.branch : `${owner}:${run.branch}`
+  const head = isForkBranch(branch) ? branch : `${owner}:${branch}`
   const pullRequests = await read(`pulls?state=open&head=${encodeURIComponent(head)}`, pullRequestsSchema)
-  const text = summary.passed ? describeEnd(run, dashboardUrl) : describeReview(run, summary, dashboardUrl)
-  const body = JSON.stringify({ body: text })
+  const body = JSON.stringify({ body: `${MARK}\n${text}` })
 
   // Someone can push again while a run is captured. The newer run then writes the comment.
-  for (const { number } of pullRequests.filter(({ head: { sha } }) => sha === run.commit)) {
+  for (const { number } of pullRequests.filter(({ head: { sha } }) => sha === commit)) {
     const comment = await findComment(number)
 
     if (comment !== null) {
       await checkAnswer(await send(`issues/comments/${comment}`, { method: "PATCH", body }))
-    } else if (!summary.passed) {
+    } else if (!isOnlyUpdate) {
       await checkAnswer(await send(`issues/${number}/comments`, { method: "POST", body }))
     }
   }
 }
 
-function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: string): string {
-  const total = new Set(run.results.map(({ storyId }) => storyId)).size
-  const address = runAddress(dashboardUrl, run.id)
+/** The pictures aren't done yet, but the Storybook can already be opened. */
+export function describeCapturing(subject: CommentSubject): string {
+  return [
+    heading(subject.dashboardUrl, "Taking pictures"),
+    "",
+    ...showButtons([storybookButton(subject)]),
+    describeCommit(subject)
+  ].join("\n")
+}
+
+/** The run ended without results. */
+export function describeStopped(subject: CommentSubject, logUrl: string): string {
+  return [
+    heading(subject.dashboardUrl, "This run didn’t finish"),
+    "",
+    ...showButtons([storybookButton(subject)]),
+    describeCommit(subject, `<a href="${logUrl}">open the log</a>`)
+  ].join("\n")
+}
+
+/** Nothing needs a review. Without results, the change touched nothing that the stories load. */
+export function describeEnd(subject: CommentSubject, hasResults: boolean): string {
+  const { dashboardUrl, id } = subject
+
+  return [
+    heading(dashboardUrl, `Nothing to review ${image(dashboardUrl, "approved", "Approved", 20)}`),
+    "",
+    ...showButtons([storybookButton(subject)]),
+    describeCommit(subject, hasResults ? `<a href="${runAddress(dashboardUrl, id)}">open the run</a>` : null)
+  ].join("\n")
+}
+
+/** Shows what to review: pictures of the most urgent stories, and the names of the others. */
+export function describeReview(
+  subject: CommentSubject,
+  { results }: Pick<RunRecord, "results">,
+  { toReview }: Pick<RunSummary, "toReview">
+): string {
+  const { dashboardUrl, id, branch } = subject
+  const total = new Set(results.map(({ storyId }) => storyId)).size
+  const address = runAddress(dashboardUrl, id)
   const shown = toReview.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURES)
   const listed = toReview.filter((story) => !shown.includes(story))
 
   return [
-    MARK,
     heading(dashboardUrl, `${toReview.length} of ${plural(total, "story", "stories")} to review`),
     "",
     ...(shown.length > 0 ? [showPictures(shown, address, dashboardUrl), ""] : []),
     ...(listed.length > 0 ? [listStories(listed, address, dashboardUrl, shown.length === 0), ""] : []),
-    `<a href="${address}">${image(dashboardUrl, "review", "Open the review", 32)}</a>`,
-    "",
-    ...(isForkBranch(run.branch)
+    ...showButtons([button(dashboardUrl, "review", "Open the review", address), storybookButton(subject)]),
+    ...(isForkBranch(branch)
       ? ["This pull request comes from a fork. Approve its changes on your computer, and push them to the fork.", ""]
       : []),
-    `<sub>Commit ${run.commit.slice(0, 7)}</sub>`
+    describeCommit(subject)
   ].join("\n")
 }
 
@@ -180,19 +220,26 @@ function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
   return tags.filter((tag) => (tag === "flaky" ? unstable : reasons.includes(tag)))
 }
 
-function describeEnd(run: RunRecord, dashboardUrl: string): string {
-  const address = runAddress(dashboardUrl, run.id)
-
-  return [
-    MARK,
-    heading(dashboardUrl, `Nothing left to review ${image(dashboardUrl, "approved", "Approved", 20)}`),
-    "",
-    `<sub>Commit ${run.commit.slice(0, 7)}, <a href="${address}">open the run</a></sub>`
-  ].join("\n")
-}
-
 function heading(dashboardUrl: string, text: string): string {
   return `<h3>${image(dashboardUrl, "logo", "Refracto", 24)} ${text}</h3>`
+}
+
+function describeCommit({ commit }: CommentSubject, link: string | null = null): string {
+  return `<sub>${[`Commit ${commit.slice(0, 7)}`, link].filter((part) => part !== null).join(", ")}</sub>`
+}
+
+function showButtons(buttons: readonly (string | null)[]): string[] {
+  const shown = buttons.filter((each) => each !== null)
+
+  return shown.length > 0 ? [shown.join(" "), ""] : []
+}
+
+function storybookButton({ dashboardUrl, id, hasStorybook }: CommentSubject): string | null {
+  return hasStorybook ? button(dashboardUrl, "storybook", "Open Storybook", storybookAddress(dashboardUrl, id)) : null
+}
+
+function button(dashboardUrl: string, name: string, label: string, address: string): string {
+  return `<a href="${address}">${image(dashboardUrl, name, label, 32)}</a>`
 }
 
 /** The dashboard shows these images to everyone, because GitHub has no sign-in there. */

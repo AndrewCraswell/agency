@@ -10,12 +10,14 @@ import { defineConfig } from "@better-apps/refracto"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { r2 } from "@repo/refracto-cloudflare/r2"
+import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
 
 const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
 
 export default defineConfig({
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") }
+  records: { ...localFiles(), ...runsIn(objects, "shop") },
+  storybooks: storybooksIn(objects, "shop")
 })
 ```
 
@@ -83,12 +85,13 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
 ## Save the runs of pull requests
 
-`.github/workflows/refracto-publish.yml` saves each finished run with its Storybook, and links to both from the pull
-request. When there is something to review, it also comments there with a link and pictures, and keeps that one comment
-up to date. Those pictures open without a sign-in, because GitHub can't show them otherwise. A picture's address
-contains its hash, which is also in the baselines, so in a public repository anyone can see the approved pictures. For a
-pull request from a fork, it leaves out the Storybook. If a run can't be saved, a status on the pull request says so and
-links to the log. It does nothing until these are set in the repository on GitHub:
+`.github/workflows/refracto-publish.yml` saves each run with its Storybook, and links to both from the pull request. It
+starts together with the run, so people can open the Storybook while pictures are still being taken. It keeps one
+comment up to date, which has pictures when there is something to review. Those pictures open without a sign-in, because
+GitHub can't show them otherwise. A picture's address contains its hash, which is also in the baselines, so in a public
+repository anyone can see the approved pictures. For a pull request from a fork, it leaves out the Storybook. If a run
+can't be saved, a status on the pull request says so and links to the log. It does nothing until these are set in the
+repository on GitHub:
 
 | Kind      | Name                                                                                   |
 | --------- | -------------------------------------------------------------------------------------- |

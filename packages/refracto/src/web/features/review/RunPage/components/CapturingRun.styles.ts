@@ -12,7 +12,8 @@ export const useCapturingRunStyles = makeStyles({
     scrollbarWidth: "thin",
     scrollbarColor: `${tokens.colorNeutralStroke1} transparent`
   },
-  progress: { display: "grid", gap: "12px", maxWidth: "560px" },
+  heading: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 40px" },
+  progress: { display: "grid", gap: "12px", flex: "1 1 280px" },
   title: { margin: "0" },
   status: { color: tokens.colorNeutralForeground2 },
   card: { borderRadius: tokens.borderRadiusXLarge, overflow: "hidden" }
