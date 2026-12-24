@@ -4,7 +4,9 @@ import type { Page } from "playwright"
 import type { AccessibilityResult, RuleDetails, Violation } from "../contracts/runRecord.ts"
 import { hashBytes } from "../hash.ts"
 import { compareText } from "./capturePlan.ts"
+import { waitForStabilizers } from "./pageLimits.ts"
 import { fingerprintPage, runAxe, type PageViolation } from "./pageScripts.ts"
+import { withLimit } from "./withLimit.ts"
 
 /** Where the engine's web server offers axe to the page. */
 export const AXE_PATH = "/__refracto/axe.js"
@@ -29,15 +31,19 @@ export interface AxeSource {
   url: string
 }
 
-/** Checks the story that is open on the page. Run this after the screenshot, so it can't affect the image. */
+/**
+ * Checks the story that is open on the page. Run this after the screenshot, so it can't affect the image. Each step has a
+ * limit of its own, so that a late answer can't start the next step while the page already shows another story.
+ */
 export async function checkAccessibility(options: {
   page: Page
   imageHash: string
   axe: AxeSource
   cache: CheckCache | null
+  timeoutMs: number
 }): Promise<CheckedPage & { reused: boolean }> {
-  const { page, imageHash, axe, cache } = options
-  const fingerprint = cache ? await page.evaluate(fingerprintPage) : null
+  const { page, imageHash, axe, cache, timeoutMs } = options
+  const fingerprint = cache ? await waitForStabilizers(page, page.evaluate(fingerprintPage), timeoutMs) : null
   const viewport = page.viewportSize()
   const key =
     fingerprint && !fingerprint.isPartial
@@ -49,8 +55,8 @@ export async function checkAccessibility(options: {
     return { ...known, reused: true }
   }
 
-  await page.addScriptTag({ url: axe.url })
-  const { passes, violations } = await page.evaluate(runAxe)
+  await withLimit(page.addScriptTag({ url: axe.url }), timeoutMs)
+  const { passes, violations } = await waitForStabilizers(page, page.evaluate(runAxe), timeoutMs)
   const checked = { violations: toViolations(violations), passes }
 
   if (key) {

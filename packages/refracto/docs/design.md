@@ -62,7 +62,9 @@ export default defineConfig({
 | `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
 | `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@better-apps/refracto/contracts`, `adapters/`, and `review/` |
 
-The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app. Lint rules enforce the import column, so an adapter can't reach into the
+The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app.
+`engine/stabilizers/` holds what makes a picture [repeatable](#stabilizers), and `story.ts` is the one file that a
+project's stories may import. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
 dependency. `@better-apps/refracto` and `@better-apps/refracto-container` are ready for npm. In the monorepo they run from
 their TypeScript source. Node doesn't do that inside `node_modules`, so the published packages hold JavaScript.
@@ -396,6 +398,56 @@ change, and the comparison fits the width of the page and starts at that change.
 When a story fails, Refracto still takes a picture of what the page showed at that moment. The picture is only there to
 look at. It is never compared, and nobody can approve it.
 
+### Stabilizers
+
+Everything that Refracto does inside the page to make a picture repeatable is a stabilizer: one small object in a file of its
+own. `engine/stabilizers/list.ts` names them all. To add or remove one, change its line there.
+
+```ts
+interface Stabilizer {
+  beforePage?(): void // before any of the page's own scripts
+  whenFinished?(): Promise<void> | void // after the story, and again until the page has stopped changing
+  beforePicture?(): Promise<void> | void
+  isStill?(): boolean // false when the story undid what this holds in place
+  whenChanged?(): void // takes back what beforePicture did
+  beforeAccessibilityCheck?(): Promise<void> | void
+}
+```
+
+The engine keeps the loop around them, and nothing in it knows what a stabilizer does:
+
+```text
+open the story                      beforePage
+wait for Storybook to finish it
+wait until the page is still        whenFinished, in every round
+draw it                             beforePicture, then isStill
+  it changed meanwhile              whenChanged, then wait again
+take the picture
+check accessibility                 beforeAccessibilityCheck
+```
+
+- **Order:** in each moment they run in the order of the list, and each one waits for the one before it. Animations come
+  before fonts, images, and videos, because a component can show more of those once an animation has ended. The redraw comes
+  last, because it draws what all the others have changed.
+- **A project's own** go into the `stabilizers` setting under a new name, and `false` turns a built-in one off. They come after
+  the fixed date, numbers, and IDs, and before the redraw. What they change before the picture doesn't count as a change of
+  the story. An error or a timeout names the stabilizer. Only one in an endless loop has no name, because the page can't answer.
+- **Sent as text:** Playwright sends the functions to the browser, so each one has to work on its own. One that uses
+  something else from the config file fails there, and the error names its stabilizer. The same text goes to every worker and
+  to the container.
+- **Earlier results:** Refracto hashes the code of its own stabilizers, and what a project turned off or added. When that
+  changes, `--only-changed` captures every story, and no earlier accessibility result is reused. The environment stays the
+  same, because the test page doesn't use stabilizers. So the approved pictures still count, and a story that looks different
+  is reported as changed.
+- **What Playwright does itself:** it hides the text cursor and takes off endless animations right before the screenshot, also
+  inside iframes. These two built-in stabilizers only turn that on. A project's own can't change Playwright's settings.
+- **Not a stabilizer:** the language, the time zone, reduced motion, and the launch flags belong to the browser, not to the page.
+  They stay in the rendering profile.
+
+Stories can ask `isRefracto()` whether they are being captured. It looks for something that Refracto leaves in every page, so
+it also works inside an iframe. Its entry, `@better-apps/refracto/story`, is the one that a project's stories import. It imports
+nothing but types, so none of Refracto's other code ends up in their Storybook.
+
 ### Videos
 
 Refracto leaves videos alone until the story and its play function have finished, so a play function can start one and wait
@@ -703,7 +755,7 @@ a capture turns out:
 
 | What changed | What happens |
 |---|---|
-| The code or settings of Refracto, axe-core, or Playwright | Every story is captured |
+| The code or settings of Refracto, its stabilizers, axe-core, or Playwright | Every story is captured |
 | The browser, the test page, or the container's image | Every story is captured |
 | Nothing known, but the browser runs on this computer instead of in the container | Every story is captured, because fonts and display settings can change there without a trace |
 | A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
@@ -759,6 +811,9 @@ last for two reasons. It can't affect the image, and the screenshot has already 
 text doesn't show up as a contrast failure. The styles Playwright adds for the screenshot are removed before axe runs. The
 fixed date, seeded randomness, and reduced motion stay on, and none of them changes the colors, names, or roles that axe checks.
 
+**Time limit.** Reading the page, loading axe, and running it can each take as long as `storyTimeoutMs`. After that, only the
+story's check fails, and its picture still counts. The next story gets a new page if this one is stuck in an endless loop.
+
 **Story settings.** Refracto follows Storybook's own `parameters.a11y`, so teams don't configure rules twice:
 
 | Setting | Effect |
@@ -806,7 +861,8 @@ Two changes cut that without losing coverage:
 - **Skip an unused step.** Axe downloads every stylesheet again for one experimental rule that is off by default. Skipping that
   made axe about 20% faster and found the same violations. It turns back on if a project enables the rule.
 
-Results are kept in `.refracto/cache/`, outside git. The cache is safe to delete, and CI can save it between runs. Two modes
+Results are kept in `.refracto/cache/`, outside git. The cache is safe to delete, and CI can save it between runs. Each list
+of stabilizers has results of its own, because a stabilizer can change what axe finds without a trace in the fingerprint. Two modes
 share a result only when their fingerprints match, so dark mode and mobile are still checked. A project can turn checks off
 for one mode or completely.
 

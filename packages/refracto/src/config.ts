@@ -4,6 +4,7 @@ import type { CaptureRunner } from "./contracts/captureRunner.ts"
 import type { PackageManager } from "./contracts/packageManager.ts"
 import type { RecordStore } from "./contracts/recordStore.ts"
 import type { Reporter } from "./contracts/reporter.ts"
+import type { StabilizerSettings } from "./contracts/stabilizer.ts"
 import type { StorybookBuilder } from "./contracts/storybookBuilder.ts"
 
 export interface RefractoConfig {
@@ -17,6 +18,8 @@ export interface RefractoConfig {
   workers?: number
   /** How long one story may take to finish. Defaults to 30 seconds. */
   storyTimeoutMs?: number
+  /** What keeps every picture of a story the same. Add your own by name, or set a built-in one to `false`. */
+  stabilizers?: StabilizerSettings
   builder?: StorybookBuilder
   packageManager?: PackageManager
   runner?: CaptureRunner
