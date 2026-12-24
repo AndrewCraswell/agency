@@ -38,6 +38,8 @@ export const useModePickerStyles = makeStyles({
     fontWeight: tokens.fontWeightRegular,
     whiteSpace: "nowrap"
   },
+  changed: { color: tokens.colorStatusDangerForeground1 },
+  new: { color: tokens.colorBrandForeground1 },
   note: { color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightRegular },
   more: { marginTop: "10px", marginLeft: "-8px" }
 })

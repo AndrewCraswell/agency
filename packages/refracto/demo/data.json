@@ -1810,19 +1810,16 @@
                 "background": "#ffffff"
               },
               "before": {
-                "url": "/pictures/switch-checked--pad.png",
-                "width": 173,
+                "url": "/pictures/switch-checked.png",
+                "width": 178,
                 "height": 84,
                 "scale": 2,
                 "background": "#ffffff"
               },
-              "isChanged": true,
-              "percent": 2.19,
-              "areas": [[80, 24, 73.2, 36]],
-              "styles": [
-                { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
-                { "property": "Width", "from": "124.8px", "to": "129.2px", "part": "Switch" }
-              ]
+              "isChanged": false,
+              "percent": 0,
+              "areas": [],
+              "styles": []
             },
             {
               "id": "dark-d",

@@ -1,6 +1,7 @@
 import { Button, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components"
 import { ChevronDown20Regular } from "@fluentui/react-icons"
 import type { Shot } from "../../../../../../review/model.ts"
+import { describeShot } from "../../../../../shared/modes.ts"
 import { useModeMenuStyles } from "./ModeMenu.styles.ts"
 
 export interface ModeMenuProps {
@@ -32,9 +33,9 @@ export function ModeMenu({ shots, current, onShot }: ModeMenuProps) {
       </MenuTrigger>
       <MenuPopover>
         <MenuList>
-          {shots.map(({ id, example, label, isChanged }) => (
-            <MenuItemRadio key={id} name="mode" value={id} secondaryContent={isChanged ? undefined : "No change"}>
-              {example ?? label}
+          {shots.map((shot) => (
+            <MenuItemRadio key={shot.id} name="mode" value={shot.id} secondaryContent={describeShot(shot)}>
+              {shot.example ?? shot.label}
             </MenuItemRadio>
           ))}
         </MenuList>

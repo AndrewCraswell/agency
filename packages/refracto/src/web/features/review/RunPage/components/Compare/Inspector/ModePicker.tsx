@@ -4,6 +4,7 @@ import { useState } from "react"
 import type { Shot } from "../../../../../../../review/model.ts"
 import { PictureSheet, sheetOf } from "../../../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { Quiet } from "../../../../../../shared/components/Quiet/Quiet.tsx"
+import { describeShot, splitMode } from "../../../../../../shared/modes.ts"
 import { PLAIN_TINT, tintOf } from "../../../../../../shared/surfaces.ts"
 import { useModePickerStyles } from "./ModePicker.styles.ts"
 
@@ -35,7 +36,7 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
       <div className={classes.grid}>
         {(isCut ? pickShots(shots, current) : shots).map((shot) => {
           const isCurrent = shot.id === current.id
-          const [theme = "", size] = shot.label.split(", ")
+          const { theme, size } = splitMode(shot)
           const sheet = sheetOf(shot)
 
           return (
@@ -64,9 +65,7 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
                   {shot.example ?? theme}
                 </Caption1Strong>
                 {!isExamples && size && <Caption1 className={classes.size}>{size}</Caption1>}
-                {!shot.isChanged && (
-                  <Caption1 className={classes.note}>{shot.isFromEarlierRun ? "Not captured" : "No change"}</Caption1>
-                )}
+                <Note shot={shot} />
               </span>
             </Button>
           )
@@ -85,6 +84,18 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
         </Button>
       )}
     </section>
+  )
+}
+
+/** What happened in this mode. Those with a change stand out from those without. */
+function Note({ shot }: { shot: Shot }) {
+  const classes = useModePickerStyles()
+  const words = describeShot(shot)
+
+  return shot.isChanged ? (
+    <Caption1Strong className={words === "New" ? classes.new : classes.changed}>{words}</Caption1Strong>
+  ) : (
+    <Caption1 className={classes.note}>{words}</Caption1>
   )
 }
 

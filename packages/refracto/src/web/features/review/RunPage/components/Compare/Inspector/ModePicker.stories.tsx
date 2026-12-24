@@ -22,6 +22,10 @@ function modesOf(id: string): ModePickerProps {
 
 export const OneMode: Story = { args: modesOf("checkbox--checked") }
 
+export const ChangedOnlyInDark: Story = { args: modesOf("switch--checked") }
+
+export const NewStory: Story = { args: modesOf("card--elevated") }
+
 export const SomeNotCaptured: Story = {
   args: {
     ...modesOf("dropdown--open"),

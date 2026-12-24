@@ -1,6 +1,5 @@
 import { Tab, TabList } from "@fluentui/react-components"
 import type { Change, RunDetails, Shot } from "../../../../../../../review/model.ts"
-import { formatPercent } from "../../../../../../shared/format.ts"
 import type { EvidenceTab } from "../../../../../../shared/state/review.ts"
 import type { Review } from "../../../../useReview.ts"
 import { AccessibilityTab } from "./AccessibilityTab.tsx"
@@ -32,7 +31,7 @@ export function Inspector(props: InspectorProps) {
     <>
       <ModePicker key={change.id} shots={change.shots} kind={change.kind} current={shot} onShot={onShot} />
       <TabList selectedValue={tab} className={classes.tabs} onTabSelect={(_, { value }) => onTab(value as EvidenceTab)}>
-        <Tab value="visual">{shot.percent === null ? "Visual" : `Visual ${formatPercent(shot.percent)}`}</Tab>
+        <Tab value="visual">Visual</Tab>
         <Tab value="accessibility">{newIssueCount > 0 ? `Accessibility ${newIssueCount}` : "Accessibility"}</Tab>
         <Tab value="tests">Tests</Tab>
       </TabList>

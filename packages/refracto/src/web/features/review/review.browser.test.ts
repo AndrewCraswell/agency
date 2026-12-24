@@ -192,6 +192,18 @@ describe("reviewing a run", () => {
     await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
   })
 
+  it("says which mode changed, in the list and in the details", async () => {
+    const { page } = await openApp("/runs/1042/switch--checked")
+    const modes = page.getByRole("region", { name: "Modes" })
+    const row = (title: string) =>
+      page.getByRole("navigation", { name: "Changes" }).getByRole("listitem").filter({ hasText: title })
+
+    await expect.poll(() => modes.getByRole("button", { pressed: true }).textContent()).toContain("Dark1280 × 8002.34%")
+    expect(await modes.getByRole("button", { pressed: false }).textContent()).toContain("No change")
+    expect(await row("Switch").textContent()).toContain("Dark only")
+    expect(await row("Card").textContent()).toContain("New")
+  })
+
   it("holds back a story with new accessibility issues until someone ignores each one, with a reason", async () => {
     const { page } = await openApp("/runs/1042/button--form")
     await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
