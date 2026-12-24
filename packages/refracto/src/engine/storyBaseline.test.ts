@@ -66,19 +66,16 @@ it("keeps the flaky mark after a browser upgrade, until someone takes it away he
   expect(find(manifest("152", { image: null, violations: {} }), earlier).isFlaky).toBe(false)
 })
 
-it("gives the flaky mark to a mode that was added since, but not to one that has its own baseline", () => {
-  const withDark = (flaky: boolean, own?: BaselineEntry): BaselineManifest => ({
-    ...manifest("152", own),
-    entries: {
-      "button--primary/dark": { image: "dark", violations: {}, ...(flaky && { flaky }) },
-      "button--secondary/dark": { image: "other", violations: {}, flaky: true },
-      ...(own && { [key]: own })
-    }
-  })
+it("counts the flaky mark only where an image was approved, here or in an earlier environment", () => {
+  const marked = { image: null, violations: {}, flaky: true } as const
+  const withDark = {
+    ...manifest("152"),
+    entries: { "button--primary/dark": { image: "dark", violations: {}, flaky: true as const } }
+  }
 
-  expect(find(withDark(true), [])).toMatchObject({ baseline: null, isFlaky: true })
-  expect(find(withDark(false), [withDark(true)]).isFlaky).toBe(false)
-  expect(find(withDark(true, { image: "own", violations: {} }), []).isFlaky).toBe(false)
+  expect(find(manifest("152", marked), []).isFlaky).toBe(false)
+  expect(find(manifest("152", marked), [manifest("151", { image: "approved", violations: {} })]).isFlaky).toBe(true)
+  expect(find(withDark, [])).toMatchObject({ baseline: null, isFlaky: false })
 })
 
 it("finds nothing for a story that no environment has", () => {

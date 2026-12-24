@@ -181,6 +181,18 @@ describe("a flaky story", () => {
     expect(leadShot({ ...removed, flaky: null })?.id).toBe(shot!.id)
   })
 
+  it("asks about a mode that never had an approved picture, also when it fails there", () => {
+    const [shot] = plain.shots
+    const added = { ...shot!, id: "phone", before: null, isNew: true }
+    const appears = { ...wobbly, shots: [shot!, added] }
+    const fails = { ...wobbly, shots: [shot!, { ...added, hasFailed: true }] }
+
+    expect(isWaiting(appears, NO_DECISIONS)).toBe(true)
+    expect(leadShot(appears)?.id).toBe("phone")
+    expect(groupOf(fails, NO_DECISIONS)).toBe("attention")
+    expect(canReject({ change: fails, shot: fails.shots[1]! })).toBe(true)
+  })
+
   it("is set aside once its last new issue is ignored", () => {
     const newIssues = withIssues.issues.filter(isOpenIssue).map(({ id }) => id)
 
