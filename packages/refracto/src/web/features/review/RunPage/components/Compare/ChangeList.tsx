@@ -30,6 +30,8 @@ const MOST_LISTED_CHANGES = 36
 /** Every change in the run, in the order that people review them. */
 export function ChangeList({ run, review, current, selection, actions }: ChangeListProps) {
   const classes = useChangeListStyles()
+  // Where only flaky stories changed, nobody has to decide, but people can still select some of them.
+  const showsFooter = run.counts.changed > 0 || selection.changes.length > 0
 
   function describeChange(change: Change): PictureListEntry {
     const shot = leadShot(change)
@@ -70,9 +72,7 @@ export function ChangeList({ run, review, current, selection, actions }: ChangeL
       mostSingleItems={MOST_SINGLE_CHANGES}
       groups={review.groups.map(describeGroup)}
       end={run.notCaptured && <NotCapturedStories notCaptured={run.notCaptured} />}
-      footer={
-        run.counts.changed > 0 && <ChangeListFooter run={run} review={review} selection={selection} actions={actions} />
-      }
+      footer={showsFooter && <ChangeListFooter run={run} review={review} selection={selection} actions={actions} />}
     />
   )
 }

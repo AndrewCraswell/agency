@@ -532,30 +532,50 @@ describe("a flaky story", () => {
     })
   })
 
-  it("can still be approved when nothing else in the run changed", async () => {
-    const submitReview = vi.fn<ReviewSource["submitReview"]>(async () => undefined)
-    const demo = createDemoSource()
-    const { page } = await openApp("/runs/1041/dialog--focus", {
-      source: {
-        ...demo,
-        submitReview,
-        async loadRun(id) {
-          const run = (await demo.loadRun(id))!
-          const changes = run.changes.slice(0, 1).map((change) => ({ ...change, flaky: { evidence: null } }))
+  describe("in a run where nothing else changed", () => {
+    async function openFlakyRun() {
+      const submitReview = vi.fn<ReviewSource["submitReview"]>(async () => undefined)
+      const demo = createDemoSource()
+      const { page } = await openApp("/runs/1041/dialog--focus", {
+        source: {
+          ...demo,
+          submitReview,
+          async loadRun(id) {
+            const run = (await demo.loadRun(id))!
+            const changes = run.changes.slice(0, 1).map((change) => ({ ...change, flaky: { evidence: null } }))
 
-          return { ...run, changes, outcome: "unchanged", counts: { changed: 0, approved: 0, rejected: 0, open: 0 } }
+            return { ...run, changes, outcome: "unchanged", counts: { changed: 0, approved: 0, rejected: 0, open: 0 } }
+          }
         }
-      }
+      })
+      await waitForPictures(page)
+
+      return { page, submitReview }
+    }
+
+    it("can still be approved", async () => {
+      const { page, submitReview } = await openFlakyRun()
+      expect(await page.getByRole("button", { name: "Approve run" }).count()).toBe(0)
+
+      await approveOf(page).click()
+      await page.getByRole("button", { name: "Approve run" }).click()
+
+      await expect
+        .poll(() => submitReview.mock.lastCall?.[1].verdicts)
+        .toEqual({ "dialog--focus": { "light-d": "approved" } })
     })
-    await waitForPictures(page)
-    expect(await page.getByRole("button", { name: "Approve run" }).count()).toBe(0)
 
-    await approveOf(page).click()
-    await page.getByRole("button", { name: "Approve run" }).click()
+    it("can be selected and approved in every mode", async () => {
+      const { page, submitReview } = await openFlakyRun()
 
-    await expect
-      .poll(() => submitReview.mock.lastCall?.[1].verdicts)
-      .toEqual({ "dialog--focus": { "light-d": "approved" } })
+      await page.getByRole("checkbox", { name: "Select Dialog focus on open" }).click()
+      await page.getByRole("button", { name: "Approve selected" }).click()
+      await page.getByRole("button", { name: "Approve run" }).click()
+
+      await expect
+        .poll(() => submitReview.mock.lastCall?.[1].verdicts)
+        .toEqual({ "dialog--focus": { "light-d": "approved", "light-m": "approved" } })
+    })
   })
 
   it("keeps an approval that was there before the mark, and counts it once", async () => {
