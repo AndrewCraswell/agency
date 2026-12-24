@@ -169,6 +169,9 @@ export interface Shot {
 export type IssueLevel = "Critical" | "Serious" | "Moderate"
 
 /** One accessibility problem in one story. */
+/** Whether an issue is new in a mode, and if so, whether someone ignored it before this review, such as in the terminal. */
+export type IssueState = "ignored" | "known" | "new"
+
 export interface Issue {
   id: string
   number: number
@@ -178,12 +181,11 @@ export interface Issue {
   element: string
   standard: string
   advice: string
-  isNew: boolean
-  /** Set when someone already accepted a new issue, such as in the terminal. */
-  isAccepted?: boolean
+  /** What it is in each of the story's shots that have it, by shot ID. It can be new in one and known in another. */
+  states: Readonly<Record<string, IssueState>>
   /** False when the story allows no issues, or the check itself failed. */
   canAccept: boolean
-  /** Where it is on each of the story's shots, by shot ID. Shots without it aren't there. */
+  /** Where it is on each of those shots, by shot ID. */
   boxes: Readonly<Record<string, readonly Box[]>>
 }
 

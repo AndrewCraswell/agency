@@ -2,6 +2,7 @@ import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "../../engine/gate.ts"
 import type { ReviewSubmission } from "../model.ts"
+import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { describeStory } from "./describeStory.ts"
 import { isUncompared } from "./isUncompared.ts"
@@ -66,7 +67,7 @@ function decide(
 }
 
 function hasOpenIssue(result: StoryResult, accepted: Readonly<Record<string, string>>): boolean {
-  return describeIssues([result]).some(({ id, isNew, isAccepted }) => isNew && !isAccepted && !accepted[id])
+  return describeIssues([result]).some((issue) => isOpenIssue(issue) && !accepted[issue.id])
 }
 
 async function checkApproval(

@@ -10,7 +10,6 @@ import type {
 } from "../../../review/model.ts"
 import {
   countScreenshots,
-  isIn,
   isShotWaiting,
   listScreenshots,
   newIssuesIn,
@@ -152,7 +151,7 @@ export function useReview(run: RunDetails) {
             setReasons(next, story, (reasons) =>
               omit(
                 reasons,
-                story.issues.filter((issue) => isIn(shot, issue)).map(({ id }) => id)
+                story.issues.filter(({ states }) => states[shot.id] === "new").map(({ id }) => id)
               )
             ),
           setVerdicts(current, all, () => null)

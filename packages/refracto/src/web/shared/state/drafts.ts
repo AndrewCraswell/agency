@@ -1,4 +1,3 @@
-import { mapValues } from "es-toolkit"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { Mention, RunSummary } from "../../../review/model.ts"
@@ -37,12 +36,8 @@ export const useDrafts = create<DraftStore>()(
       name: "refracto-drafts",
       partialize: ({ drafts }) => ({ drafts }),
       version: 1,
-      migrate: (saved) => ({ drafts: dropStoryVerdicts((saved as Pick<DraftStore, "drafts">).drafts) })
+      // Drops drafts from before the last change to their shape.
+      migrate: () => ({ drafts: {} })
     }
   )
 )
-
-/** Decisions used to be about whole stories, which says too little about each screenshot. Notes and reasons stay. */
-function dropStoryVerdicts(drafts: DraftStore["drafts"]): DraftStore["drafts"] {
-  return mapValues({ ...drafts }, (draft) => ({ ...draft, verdicts: {} }))
-}

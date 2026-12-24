@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { Change } from "../../../../../../review/model.ts"
-import { isIn, type Screenshot } from "../../../../../../review/verdicts.ts"
+import type { Screenshot } from "../../../../../../review/verdicts.ts"
 import { levels } from "../../../../../shared/components/IssueLevel/levels.tsx"
 import type { Mark } from "../../../../../shared/components/Stage/Stage.types.ts"
 import type { Block, EvidenceTab } from "../../../../../shared/state/review.ts"
@@ -39,11 +39,11 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
   }
 
   const { tab, activeIssueId } = choice
-  const issues = change.issues.filter((issue) => isIn(shot, issue))
+  const issues = change.issues.filter(({ states }) => states[shot.id])
   const marks: Mark[] | undefined =
     tab === "accessibility" && issues.length > 0
       ? issues
-          .filter(({ isNew }) => isNew)
+          .filter(({ states }) => states[shot.id] !== "known")
           .map(({ id, number, level, boxes }) => ({
             number,
             color: levels[level].markColor,

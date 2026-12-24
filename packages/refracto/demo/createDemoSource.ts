@@ -1,8 +1,9 @@
-import { omit, orderBy, partition, uniqBy } from "es-toolkit"
+import { mapValues, omit, orderBy, partition, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import type {
   Change,
   ComponentDetails,
+  Issue,
   NamedPart,
   Notice,
   Picture,
@@ -16,7 +17,7 @@ import type {
 } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
-import { countScreenshots, isIn, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
+import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
 import collaboration from "./collaboration.json" with { type: "json" }
 import crowd from "./crowd.json" with { type: "json" }
 import data from "./data.json" with { type: "json" }
@@ -39,9 +40,12 @@ type DemoRun = Omit<
   | "preview"
   | "reviewers"
 > & { changes: readonly DemoChange[] }
-type DemoChange = Omit<Change, "failsOnMain" | "failure" | "needsDecision" | "shots"> & {
+type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
+  issues: readonly DemoIssue[]
   shots: readonly DemoShot[]
 }
+/** In the demo, an issue is the same in every mode that has it. */
+type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
 type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
 type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
@@ -101,7 +105,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
   const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
     const hasFailed = test?.hasFailed ?? false
-    const undecided = issues.some((issue) => issue.isNew && isIn(shot, issue)) ? "issues" : null
+    const undecided = issues.some(({ isNew, boxes }) => isNew && boxes[shot.id]) ? "issues" : null
 
     return {
       ...shot,
@@ -115,6 +119,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   function describe(run: DemoRun): RunDetails {
     const changes = run.changes.map((change) => ({
       ...change,
+      issues: change.issues.map(describeIssue),
       shots: change.shots.map((shot) => describeShot(shot, change)),
       needsDecision: true,
       failsOnMain: false,
@@ -232,7 +237,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     async loadAccessibility() {
       const run = findRun(RUN_IN_REVIEW)
-      const stopped = run.changes.filter(({ issues }) => issues.some(isOpenIssue))
+      const stopped = describe(run).changes.filter(({ issues }) => issues.some(isOpenIssue))
       const [first] = stopped
       const picture = first?.shots[0]?.after
 
@@ -324,13 +329,19 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   }
 }
 
+function describeIssue({ isNew, isIgnored, ...issue }: DemoIssue): Issue {
+  const newState = isIgnored ? "ignored" : "new"
+
+  return { ...issue, states: mapValues({ ...issue.boxes }, () => (isNew ? newState : "known")) }
+}
+
 function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIssues }: ReviewSubmission): DemoChange[] {
   return changes.map((change) => ({
     ...change,
     shots: change.shots.map((shot) => ({ ...shot, verdict: verdicts[change.id]?.[shot.id] ?? shot.verdict })),
     issues: change.issues.map((issue) => ({
       ...issue,
-      isAccepted: issue.isAccepted || acceptedIssues[change.id]?.[issue.id] !== undefined
+      isIgnored: issue.isIgnored || acceptedIssues[change.id]?.[issue.id] !== undefined
     }))
   }))
 }

@@ -1,14 +1,13 @@
 import type { StoryResult, Violation } from "../../contracts/runRecord.ts"
-import type { Box, Issue, IssueLevel } from "../model.ts"
+import type { Box, Issue, IssueLevel, IssueState } from "../model.ts"
+import { isOpenIssue } from "../verdicts.ts"
 import { describeRule } from "./rules.ts"
 
 interface FoundIssue {
   violation: Violation
-  isNew: boolean
-  /** It is new in at least one mode where nobody has accepted it. */
-  isOpen: boolean
   canAccept: boolean
   targets: ReadonlySet<string>
+  states: Record<string, IssueState>
   boxes: Record<string, readonly Box[]>
 }
 
@@ -27,9 +26,16 @@ export function describeIssues(results: readonly StoryResult[]): Issue[] {
     ...(failedChecks.length > 0 ? [describeFailedCheck(failedChecks)] : [])
   ]
 
-  return issues
-    .toSorted((a, b) => Number(b.isNew) - Number(a.isNew))
-    .map((issue, index) => ({ ...issue, number: index + 1 }))
+  return issues.toSorted((a, b) => rank(a) - rank(b)).map((issue, index) => ({ ...issue, number: index + 1 }))
+}
+
+/** Those to decide on come first, and those that were there before come last. */
+function rank(issue: Pick<Issue, "states">): number {
+  if (isOpenIssue(issue)) {
+    return 0
+  }
+
+  return Object.values(issue.states).includes("ignored") ? 1 : 2
 }
 
 function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundIssue> {
@@ -48,10 +54,9 @@ function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundI
 
       issues.set(rule, {
         violation: known?.violation ?? violation,
-        isNew: violation.isNew || strict || known?.isNew === true,
-        isOpen: strict || (violation.isNew && decisions.violations !== "accepted") || known?.isOpen === true,
         canAccept: !strict,
         targets: new Set([...(known?.targets ?? []), ...elements.map(({ target }) => target)]),
+        states: { ...known?.states, [mode]: describeState(violation, { strict, decisions }) },
         boxes: { ...known?.boxes, [mode]: elements.flatMap(({ box }) => (box ? [box] : [])) }
       })
     }
@@ -60,8 +65,24 @@ function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundI
   return issues
 }
 
+/** A story that allows no issues treats every one of them as new, whatever anyone accepted. */
+function describeState(
+  { isNew }: { isNew: boolean },
+  { strict, decisions }: { strict: boolean; decisions: StoryResult["decisions"] }
+): IssueState {
+  if (strict) {
+    return "new"
+  }
+
+  if (!isNew) {
+    return "known"
+  }
+
+  return decisions.violations === "accepted" ? "ignored" : "new"
+}
+
 function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
-  const { violation, isNew, isOpen, canAccept, targets, boxes } = found
+  const { violation, canAccept, targets, states, boxes } = found
 
   return {
     id: violation.rule,
@@ -71,8 +92,7 @@ function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
     element: [...targets].join(", "),
     standard: describeStandard(violation.tags),
     advice: violation.elements[0]?.message ?? violation.help,
-    isNew,
-    isAccepted: isNew && !isOpen,
+    states,
     canAccept,
     boxes
   }
@@ -105,7 +125,7 @@ function describeFailedCheck(checks: readonly { mode: string; message: string }[
     element: "The whole story",
     standard: "Run Refracto again",
     advice: checks.at(-1)?.message ?? "",
-    isNew: true,
+    states: Object.fromEntries(checks.map(({ mode }) => [mode, "new" as const])),
     canAccept: false,
     boxes: Object.fromEntries(checks.map(({ mode }) => [mode, []]))
   }

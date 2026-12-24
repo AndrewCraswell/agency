@@ -1,6 +1,7 @@
+import { mapValues } from "es-toolkit"
 import { describe, expect, it } from "vitest"
 import type { Change, Shot, Verdict } from "../../../review/model.ts"
-import { listScreenshots, NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
+import { isOpenIssue, listScreenshots, NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
 import { EMPTY_DRAFT } from "./drafts.ts"
 import {
@@ -111,11 +112,14 @@ describe("what holds back an approval", () => {
     expect(findBlock(first(withIssues), NO_DECISIONS)).toMatchObject({ tab: "accessibility" })
   })
 
-  it("is only an issue in the same mode", () => {
+  it("is only an issue that is new in the same mode", () => {
     const [light, dark] = withIssues.shots
     const inDark = {
       ...withIssues,
-      issues: withIssues.issues.map((issue) => ({ ...issue, boxes: { [dark!.id]: [] } }))
+      issues: withIssues.issues.map((issue) => ({
+        ...issue,
+        states: { [light!.id]: "known" as const, [dark!.id]: "new" as const }
+      }))
     }
 
     expect(findBlock({ change: inDark, shot: light! }, NO_DECISIONS)).toBeNull()
@@ -123,14 +127,20 @@ describe("what holds back an approval", () => {
   })
 
   it("ends only after the last new issue is ignored", () => {
-    const [one, two] = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)
+    const [one, two] = withIssues.issues.filter(isOpenIssue).map(({ id }) => id)
 
     expect(findBlock(first(withIssues), ignore([one!]))).not.toBeNull()
     expect(findBlock(first(withIssues), ignore([one!, two!]))).toBeNull()
   })
 
   it("isn’t a new issue that someone already accepted in the terminal", () => {
-    const accepted = { ...withIssues, issues: withIssues.issues.map((issue) => ({ ...issue, isAccepted: true })) }
+    const accepted = {
+      ...withIssues,
+      issues: withIssues.issues.map((issue) => ({
+        ...issue,
+        states: mapValues({ ...issue.states }, () => "ignored" as const)
+      }))
+    }
 
     expect(findBlock(first(accepted), NO_DECISIONS)).toBeNull()
     expect(groupOf(accepted, NO_DECISIONS)).toBe("change")
@@ -147,7 +157,7 @@ describe("what holds back an approval", () => {
 
 describe("a mode where only issues are new", () => {
   const onlyIssues = withShots(withIssues, { isChanged: false, toDecide: "issues" })
-  const newIssues = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)
+  const newIssues = withIssues.issues.filter(isOpenIssue).map(({ id }) => id)
 
   it("is decided once all of them are ignored", () => {
     expect(isWaiting(onlyIssues, ignore(newIssues.slice(1)))).toBe(true)
@@ -172,7 +182,7 @@ describe("a flaky story", () => {
   })
 
   it("is set aside once its last new issue is ignored", () => {
-    const newIssues = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)
+    const newIssues = withIssues.issues.filter(isOpenIssue).map(({ id }) => id)
 
     expect(isSetAside({ ...withIssues, flaky }, NO_DECISIONS)).toBe(false)
     expect(groupOf({ ...withIssues, flaky }, NO_DECISIONS)).toBe("attention")

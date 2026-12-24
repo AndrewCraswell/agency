@@ -1,7 +1,8 @@
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, Body1 } from "@fluentui/react-components"
 import { Checkmark48Regular, EyeOff20Regular } from "@fluentui/react-icons"
+import { partition } from "es-toolkit"
 import type { Issue } from "../../../../../../../review/model.ts"
-import { isIn, type Screenshot } from "../../../../../../../review/verdicts.ts"
+import type { Screenshot } from "../../../../../../../review/verdicts.ts"
 import { Placeholder } from "../../../../../../shared/components/Placeholder/Placeholder.tsx"
 import { Quiet } from "../../../../../../shared/components/Quiet/Quiet.tsx"
 import { useAccessibilityTabStyles } from "./AccessibilityTab.styles.ts"
@@ -23,9 +24,9 @@ export function AccessibilityTab(props: AccessibilityTabProps) {
   const { current, newIssues, activeIssueId, onActiveIssue, onIgnore } = props
   const { panel, accordion } = useInspectorStyles()
   const classes = useAccessibilityTabStyles()
-  const issues = current.change.issues.filter((issue) => isIn(current.shot, issue))
-  const ignored = issues.filter((issue) => issue.isNew && !newIssues.includes(issue))
-  const known = issues.filter(({ isNew }) => !isNew)
+  const issues = current.change.issues.filter(({ states }) => states[current.shot.id])
+  const [known, others] = partition(issues, ({ states }) => states[current.shot.id] === "known")
+  const ignored = others.filter((issue) => !newIssues.includes(issue))
 
   return (
     <div className={panel}>

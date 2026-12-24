@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, screen, waitFor } from "storybook/test"
+import { mapValues } from "es-toolkit"
+import { expect, screen, waitFor, within } from "storybook/test"
 import type { ReviewSource } from "../../../../review/source.ts"
 import {
   failsToAnswer,
@@ -65,8 +66,8 @@ export const OneChange: Story = { parameters: { url: "/runs/1042/button--primary
 export const OneModeDecided: Story = {
   parameters: { url: "/runs/1042/card--elevated" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Approve (A)" }))
-    await canvas.findByRole("img", { name: "Approved" })
+    await userEvent.click(await canvas.findByRole("button", { name: "Approve" }))
+    await within(await canvas.findByRole("region", { name: "Modes" })).findByRole("img", { name: "Approved" })
   }
 }
 
@@ -103,7 +104,7 @@ export const IgnoredIssue: Story = {
   parameters: {
     url: "/runs/1042/button--form",
     source: withChange("button--form", ({ issues }) => ({
-      issues: issues.map((issue) => ({ ...issue, isAccepted: true }))
+      issues: issues.map((issue) => ({ ...issue, states: mapValues({ ...issue.states }, () => "ignored" as const) }))
     }))
   },
   play: async ({ canvas, userEvent }) => {
@@ -127,7 +128,7 @@ export const DetailsOpen: Story = {
   parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Details" }))
-    await canvas.findByText("Chromium")
+    await canvas.findByText(/^Chromium/)
   }
 }
 
@@ -201,6 +202,7 @@ export const CommentsUnavailable: Story = {
 }
 
 export const AboutTheRun: Story = {
+  parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Refresh dialog and buttons" }))
     await screen.findByRole("menu")
@@ -214,10 +216,6 @@ export const CrowdedComments: Story = { parameters: { url: "/runs/1050?comments=
 export const LongConversation: Story = {
   parameters: { url: "/runs/1050/table--default?comments=open&comment=b1", isCrowded: true }
 }
-
-export const EverythingApproved: Story = { parameters: { url: "/runs/1050?list=approved", isCrowded: true } }
-
-export const EverythingRejected: Story = { parameters: { url: "/runs/1050?list=rejected", isCrowded: true } }
 
 export const WaitingForOthers: Story = { parameters: { url: "/runs/1039", source: withApproval } }
 

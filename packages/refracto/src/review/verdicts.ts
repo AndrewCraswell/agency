@@ -21,19 +21,14 @@ export function listScreenshots(changes: readonly Change[]): readonly Screenshot
   return changes.flatMap((change) => change.shots.map((shot) => ({ change, shot })))
 }
 
-/** Whether an issue is new, and nobody had ignored it when this review started. */
-export function isOpenIssue({ isNew, isAccepted }: Issue): boolean {
-  return isNew && !isAccepted
+/** Whether an issue is new in any mode, and nobody had ignored it there when this review started. */
+export function isOpenIssue({ states }: Pick<Issue, "states">): boolean {
+  return Object.values(states).includes("new")
 }
 
-/** New issues that nobody ignores. */
-export function newIssuesOf(change: Change, decisions: Decisions): readonly Issue[] {
-  return change.issues.filter((issue) => isOpenIssue(issue) && !isIgnored(change, issue, decisions))
-}
-
-/** New issues in one mode that nobody ignores. */
+/** Issues that are new in this mode and that nobody ignores. */
 export function newIssuesIn({ change, shot }: Screenshot, decisions: Decisions): readonly Issue[] {
-  return newIssuesOf(change, decisions).filter((issue) => isIn(shot, issue))
+  return change.issues.filter(({ id, states }) => states[shot.id] === "new" && !isIgnored(change, id, decisions))
 }
 
 /**
@@ -48,7 +43,7 @@ export function verdictOfShot({ change, shot }: Screenshot, decisions: Decisions
   const decision = decisions.verdicts[change.id]?.[shot.id]
   const isSettled =
     shot.toDecide === "issues" &&
-    change.issues.some((issue) => isIn(shot, issue) && isIgnored(change, issue, decisions)) &&
+    change.issues.some(({ id, states }) => states[shot.id] === "new" && isIgnored(change, id, decisions)) &&
     newIssuesIn({ change, shot }, decisions).length === 0
 
   return (decision === undefined ? shot.verdict : decision) ?? (isSettled ? "approved" : null)
@@ -97,11 +92,6 @@ export function sizeOf(screenshots: readonly Screenshot[]): number {
   return single.length + sumBy(uniq(examples.map(({ change }) => change)), ({ size }) => size ?? 0)
 }
 
-/** Whether an issue is in this mode. */
-export function isIn({ id }: Pick<Shot, "id">, { boxes }: Issue): boolean {
-  return boxes[id] !== undefined
-}
-
-function isIgnored({ id }: Change, issue: Issue, { acceptedIssues }: Decisions): boolean {
-  return acceptedIssues[id]?.[issue.id] !== undefined
+function isIgnored({ id }: Change, issueId: string, { acceptedIssues }: Decisions): boolean {
+  return acceptedIssues[id]?.[issueId] !== undefined
 }

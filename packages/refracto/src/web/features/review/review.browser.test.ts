@@ -281,7 +281,7 @@ describe("reviewing a run", () => {
     const [issue] = (await createDemoSource().loadRun("1042"))!.changes.find(({ id }) => id === "button--form")!.issues
     const { page } = await openApp("/runs/1041", {
       source: withChange("menu--focus", ({ shots }) => ({
-        issues: [{ ...issue!, isNew: true, isAccepted: false, boxes: { [shots[0]!.id]: [] } }],
+        issues: [{ ...issue!, states: { [shots[0]!.id]: "new" as const }, boxes: { [shots[0]!.id]: [] } }],
         shots: shots.map((shot) => ({ ...shot, isChanged: false, toDecide: "issues" as const }))
       }))(createDemoSource())
     })
