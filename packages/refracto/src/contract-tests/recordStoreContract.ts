@@ -121,6 +121,17 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": entry })
     })
 
+    it("keeps what a story ignores with its baseline", async () => {
+      const store = await createStore()
+      const marked = { ...entry, ignored: { areas: [[10, 20, 30, 40]], image: "without" } } as const
+      await store.updateBaselines(scope, [{ key: "button/default", from: null, to: marked }])
+
+      expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": marked })
+      await expect(store.updateBaselines(scope, [{ key: "button/default", from: entry, to: null }])).rejects.toThrow(
+        "button/default"
+      )
+    })
+
     it("applies no change when one of them is out of date", async () => {
       const store = await createStore()
       await store.updateBaselines(scope, [{ key: "button/default", from: null, to: entry }])

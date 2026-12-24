@@ -16,6 +16,9 @@ export type ReviewDecision =
   /** Records how the story fails now, or that it no longer does. */
   | { key: string; part: "failure"; decision: "accepted" }
 
+/** An approved image, and what it ignores. The two are only ever approved together. */
+type ApprovedPicture = Pick<BaselineEntry, "image" | "ignored">
+
 /** The branch and commit that git has checked out. The baselines are files in it, so an approval lands there. */
 export type Checkout = Pick<RunRecord, "branch" | "commit">
 
@@ -235,21 +238,21 @@ function approvedEntry(result: StoryResult): BaselineEntry | null {
     return baseline
   }
 
-  const image = baseline?.image ?? null
+  const picture = pickPicture(baseline ?? { image: null })
 
   if (outcome.status === "failed") {
-    return { image, violations: acceptedViolations, failure: toRecordedFailure(outcome) }
+    return { ...picture, violations: acceptedViolations, failure: toRecordedFailure(outcome) }
   }
 
   if (outcome.status === "removed") {
-    return decisions.image === "accepted" ? null : withoutFailure(image, acceptedViolations)
+    return decisions.image === "accepted" ? null : withoutFailure(picture, acceptedViolations)
   }
 
-  const { accessibility, visual } = outcome
+  const { accessibility, ignored, visual } = outcome
 
   // Violations accepted before a browser upgrade stay accepted once the story's new image is.
   return withoutFailure(
-    decisions.image === "accepted" ? visual.image : image,
+    decisions.image === "accepted" ? pickPicture({ image: visual.image, ignored }) : picture,
     accessibility.status === "checked" && decisions.violations === "accepted"
       ? countViolations(accessibility.violations)
       : acceptedViolations
@@ -257,6 +260,10 @@ function approvedEntry(result: StoryResult): BaselineEntry | null {
 }
 
 /** The baseline of a story that no longer fails, or null when nothing else was approved. */
-function withoutFailure(image: string | null, violations: BaselineEntry["violations"]): BaselineEntry | null {
-  return image === null && isEmptyObject(violations) ? null : { image, violations }
+function withoutFailure(picture: ApprovedPicture, violations: BaselineEntry["violations"]): BaselineEntry | null {
+  return picture.image === null && isEmptyObject(violations) ? null : { ...picture, violations }
+}
+
+function pickPicture({ image, ignored }: ApprovedPicture): ApprovedPicture {
+  return { image, ...(ignored && { ignored }) }
 }

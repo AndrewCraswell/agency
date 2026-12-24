@@ -100,7 +100,8 @@ isn't available.
 | Large runs grouped by what changed | Every story is listed on its own | The same matching, for the whole run |
 | Marking a story as flaky | A message says that it isn't available. Such stories aren't set aside | Save the mark with the baselines |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
-| Ignoring an area of a picture | A message says that it isn't available | Save the area with the baseline, and leave it out of the comparison |
+| Showing what a story ignores | The pictures show it like everything else. In a fresh clone, a changed story has no picture from before | Draw red stripes over the areas that are saved with the run, on the pictures without those elements, so that the areas are empty. Every run can draw those again |
+| Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
 | Each step of an interaction test, with its time, and what a failed one expected and received | Only whether the whole test passed | Runs already keep this. Show it in the Tests tab and over the picture |
 | Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |

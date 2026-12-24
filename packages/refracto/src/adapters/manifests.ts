@@ -12,6 +12,9 @@ export const failureReasonSchema = z.enum(["missing", "render", "play", "timeout
 
 export const baselineEntrySchema = z.object({
   image: z.string().nullable(),
+  ignored: z
+    .object({ areas: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])), image: z.string() })
+    .optional(),
   violations: z.record(z.string(), z.number()),
   failure: z.object({ reason: failureReasonSchema, message: z.string() }).optional()
 })
@@ -80,11 +83,12 @@ export function formatManifest({ entries, ...details }: BaselineManifest): strin
   return `${header},\n  "entries": {\n${lines.join(",\n")}\n  }\n}\n`
 }
 
-function formatEntry({ image, violations, failure }: BaselineEntry): string {
+function formatEntry({ image, ignored, violations, failure }: BaselineEntry): string {
   const rules = Object.keys(violations).toSorted()
 
   return JSON.stringify({
     image,
+    ignored: ignored && { areas: ignored.areas, image: ignored.image },
     violations: Object.fromEntries(rules.map((rule) => [rule, violations[rule]])),
     failure: failure && { reason: failure.reason, message: failure.message }
   })

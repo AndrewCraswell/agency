@@ -1,5 +1,6 @@
 import type { BaselineEntry, CaptureEnvironment } from "./baselines.ts"
 import type { CaptureModes } from "./captureMode.ts"
+import type { IgnoredElements } from "./ignoredElements.ts"
 import type { TestRecord } from "./testRecord.ts"
 
 /** A rectangle on a screenshot in CSS pixels: left, top, width, and height. */
@@ -105,6 +106,8 @@ export type StoryOutcome =
       accessibility: AccessibilityResult
       /** The part of the image that the story draws on, or null when it draws nothing. The rest of the page is empty. */
       content: Box | null
+      /** Only for a story that marks elements. The areas are places on the image in `visual`. */
+      ignored?: IgnoredElements
       /** Left out when nobody has to look at the story, and in older runs. */
       test?: TestRecord
     }

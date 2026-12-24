@@ -2,6 +2,7 @@ import { once } from "node:events"
 import { availableParallelism } from "node:os"
 import path from "node:path"
 import { Worker } from "node:worker_threads"
+import type { Box } from "../contracts/runRecord.ts"
 import type { ComparisonReply, ComparisonRequest } from "./comparisonThread.ts"
 import type { ImageDifference } from "./imageComparison.ts"
 
@@ -9,7 +10,8 @@ import type { ImageDifference } from "./imageComparison.ts"
 const threadFile = new URL(`comparisonThread${path.extname(import.meta.url)}`, import.meta.url)
 
 export interface ComparisonPool {
-  compare(before: Uint8Array, after: Uint8Array): Promise<ImageDifference>
+  /** Nothing counts as a change inside the ignored areas, which are places in `after`. */
+  compare(before: Uint8Array, after: Uint8Array, ignoredAreas?: readonly Box[]): Promise<ImageDifference>
   close(): Promise<void>
 }
 
@@ -50,12 +52,12 @@ export function createComparisonPool(limit = Math.max(1, Math.floor(availablePar
   }
 
   return {
-    async compare(before, after) {
+    async compare(before, after, ignoredAreas = []) {
       const thread = await take()
 
       try {
         const reply = once(thread, "message")
-        thread.postMessage({ before, after } satisfies ComparisonRequest)
+        thread.postMessage({ before, after, ignoredAreas } satisfies ComparisonRequest)
         const [message] = (await reply) as [ComparisonReply]
 
         if (message.status === "failed") {

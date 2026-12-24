@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Ignore content that changes by itself: nothing in an element with data-refracto-ignore or the class refracto-ignore counts as a change.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

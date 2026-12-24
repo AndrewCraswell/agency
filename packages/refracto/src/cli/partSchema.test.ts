@@ -21,6 +21,7 @@ const element = {
 }
 const violation = { ...contrast, elements: [element, contrast.elements[1]!], isNew: true }
 
+const ignored = { areas: [[10, 20, 30, 40]], image: hashBytes("without") } as const
 const passes = { "button-name": 6 }
 const test: TestRecord = {
   durationMs: 5020,
@@ -45,10 +46,11 @@ const captured = (visual: VisualResult, record = test): StoryOutcome => ({
   visual,
   accessibility: { status: "checked", reused: false, strict: false, violations: [violation], passes },
   content: [0, 0, 10, 10],
+  ignored,
   test: record
 })
 const resultOf = (outcome: StoryOutcome): StoryResult =>
-  createResult({ baseline: { image: baseline, violations: { "color-contrast": 1 } }, outcome })
+  createResult({ baseline: { image: baseline, ignored, violations: { "color-contrast": 1 } }, outcome })
 const unchanged = resultOf(captured({ status: "unchanged", image, unstable: false }))
 const partOf = (run: object) => ({
   part: { index: 1, count: 1 },
@@ -102,6 +104,7 @@ const fullPart = {
         image,
         externalAnswers: ["font"],
         content: null,
+        ignored,
         accessibility: { status: "checked", reused: false, strict: false, violations: [violation] }
       }
     }
@@ -116,6 +119,11 @@ const manyRules = Object.fromEntries(
 const withTest = (changes: Partial<TestRecord>): StoryResult => ({
   ...unchanged,
   outcome: captured({ status: "unchanged", image, unstable: false }, { ...test, ...changes })
+})
+
+const withIgnored = (changes: object) => ({
+  ...unchanged,
+  outcome: { ...unchanged.outcome, ignored: { ...ignored, ...changes } }
 })
 
 it("keeps everything that a run can hold", () => {
@@ -194,6 +202,20 @@ it.each<[string, object, string]>([
   ["a longer value", { results: [withTest({ failure: { ...test.failure!, received: tooLong } })] }, "received"],
   ["a longer stack", { results: [withTest({ failure: { ...test.failure!, stack: [tooLong] } })] }, "stack"],
   ["a line that isn’t one", { results: [withTest({ failure: { ...test.failure!, line: 0.5 } })] }, "line"],
+  ["a file path instead of the image to compare", { results: [withIgnored({ image: "../a" })] }, "name of an image"],
+  [
+    "more ignored areas than Refracto keeps",
+    { results: [withIgnored({ areas: Array(101).fill([0, 0, 1, 1]) })] },
+    "areas"
+  ],
+  ["an ignored area outside the image", { results: [withIgnored({ areas: [[-1, 0, 1, 1]] })] }, "areas"],
+  ["an ignored area that isn’t whole pixels", { results: [withIgnored({ areas: [[0.5, 0, 1, 1]] })] }, "areas"],
+  ["an ignored area without an end", { results: [withIgnored({ areas: [[0, 0, 1, 1e300]] })] }, "areas"],
+  [
+    "a baseline with an ignored area without an end",
+    { results: [{ ...unchanged, baseline: { image, violations: {}, ignored: { image, areas: [[0, 0, 1e300, 1]] } } }] },
+    "areas"
+  ],
   ["more rules than there are", { passedRules: manyRules }, "too many rules"],
   ["a rule with a name that every object has", { passedRules: { constructor: { help: "", tags: [] } } }, "reserved"]
 ])("refuses %s", (_name, changes, problem) => {

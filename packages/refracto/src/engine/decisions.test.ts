@@ -1,7 +1,7 @@
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { localFiles } from "../adapters/localFiles.ts"
-import type { AccessibilityResult, RunRecord, StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
+import type { AccessibilityResult, RunRecord, StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { markNewViolations } from "./accessibility.ts"
@@ -92,6 +92,48 @@ describe("accepting results", () => {
     const { changes } = applyDecisions(createRun([result]), [accept("image")])
 
     expect(changes[0]?.to).toEqual({ image: "new", violations: { "color-contrast": 2 } })
+  })
+
+  describe("of a story that ignores something", () => {
+    const ignoring = (image: string) => ({ areas: [[0, 0, 10, 10]], image }) as const
+    const baseline = { image: "old", ignored: ignoring("old-without"), violations: {} }
+    const decide = (result: Partial<StoryResult>, ...decisions: ReviewDecision[]) =>
+      applyDecisions(createRun([createResult({ baseline, ...result })]), decisions)
+
+    it("approves what the new image ignores together with it", () => {
+      const outcome = { ...captured(changed), ignored: ignoring("new-without") }
+      const { changes, run } = decide({ outcome }, accept("image"))
+
+      expect(changes).toEqual([
+        { key, from: baseline, to: { image: "new", ignored: ignoring("new-without"), violations: {} } }
+      ])
+      // Taking the approval back restores both.
+      expect(applyDecisions(run, [{ key, part: "image", decision: "rejected" }]).changes[0]?.to).toEqual(baseline)
+    })
+
+    it("drops it when the new image ignores nothing", () => {
+      const { changes } = decide({ outcome: captured(changed) }, accept("image"))
+
+      expect(changes[0]?.to).toEqual({ image: "new", violations: {} })
+      expect(changes[0]?.to).not.toHaveProperty("ignored")
+    })
+
+    it("leaves it alone when someone accepts only violations, or records a failure", () => {
+      const outcome = { ...captured(changed), ignored: ignoring("new-without") }
+      const failed: StoryOutcome = {
+        status: "failed",
+        reason: "play",
+        message: "No button.",
+        image: null,
+        content: null
+      }
+
+      expect(decide({ outcome }, accept("violations")).changes[0]?.to).toEqual({
+        ...baseline,
+        violations: { "color-contrast": 2 }
+      })
+      expect(decide({ outcome: failed }, accept("failure")).changes[0]?.to).toMatchObject(baseline)
+    })
   })
 
   it("ignores decisions that nobody can make", () => {
