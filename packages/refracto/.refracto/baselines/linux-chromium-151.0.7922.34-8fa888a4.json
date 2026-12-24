@@ -1099,6 +1099,10 @@
       "image": "124a19b28b193f0a80672b1fdffab82bf63c3ff8b81f31f5c63f3f927d3f245e",
       "violations": {}
     },
+    "shared-placeholder--narrow/default": {
+      "image": "68e0a2bb71289120e7daf28b68346437f98b0ea07d5ef8da00cb449d7d4dd178",
+      "violations": {}
+    },
     "shared-reactions--from-others/default": {
       "image": "da04d2b059fa430934a87b6422835563efa817b88e8f3112ef3bea755f581c6b",
       "violations": {}
