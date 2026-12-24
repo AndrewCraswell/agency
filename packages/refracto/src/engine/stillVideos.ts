@@ -170,13 +170,16 @@ export function prepareVideos(limitMs: number) {
     const controls = `${selector}::-webkit-media-controls`
     const hidden = `${controls} { display: none !important }`
 
-    // The browser fades its controls in and out. Taking them away for a moment ends that.
+    // The browser fades its controls in and out. Taking them away for a moment ends that. It also takes away the rule from
+    // an earlier draw, so `posterRule` reads the position that the story gave the video.
     setRule(id, hidden)
     video.getBoundingClientRect()
 
     if (!poster && !isPlayable) {
       const background = `#e6e6e6 url("${icon}") 50% 50% / min(32px, 50%) min(32px, 50%) no-repeat`
-      setRule(id, `${selector} { background: ${background} !important } ${hidden}`)
+      // The first frame can still arrive, and would cover the gray area.
+      const withoutFrame = "object-position: -100000px 0 !important"
+      setRule(id, `${selector} { background: ${background} !important; ${withoutFrame} } ${hidden}`)
       return
     }
 

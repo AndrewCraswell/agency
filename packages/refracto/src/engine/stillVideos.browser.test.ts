@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { createServer } from "node:http"
+import { createServer, type RequestListener } from "node:http"
 import { PNG } from "pngjs"
 import { expect, it, onTestFinished } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
@@ -29,6 +29,36 @@ const show = (attributes: string) =>
   const video = root.firstChild
   const on = (type) => new Promise((resolve) => video.addEventListener(type, resolve, { once: true }));`
 
+/** Runs a script as soon as Refracto draws the story for its picture, which is the worst moment for a video to change. */
+const whenDrawn = (script: string) =>
+  `const image = root.appendChild(new Image())
+  const look = () => {
+    if (getComputedStyle(image).objectPosition.startsWith("-")) { requestAnimationFrame(look); return }
+    ${script}
+  }
+  requestAnimationFrame(look)`
+
+/** Runs a script once Refracto has drawn the poster of the video. */
+const afterPoster = (script: string) =>
+  `const look = () => {
+    if (!getComputedStyle(video).objectPosition.startsWith("-")) { requestAnimationFrame(look); return }
+    ${script}
+  }
+  requestAnimationFrame(look)`
+
+/** Starts another website, for files that arrive in their own way. Returns its address. */
+async function serve(listener: RequestListener): Promise<string> {
+  const server = createServer(listener)
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  onTestFinished(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const address = server.address()
+
+  return `http://127.0.0.1:${typeof address === "object" ? address?.port : ""}`
+}
+
 /** The color of one point of a picture, near the edge of the video and away from its controls and the play icon. */
 function colorAt(taken: StoryCapture, x = 20, y = 20): number[] {
   const { data, width } = PNG.sync.read(Buffer.from(taken.image ?? []))
@@ -53,9 +83,15 @@ async function openTwice(stories: Record<string, string>) {
 }
 
 it("shows a video's poster, else its first frame, else a gray area with a play icon", async () => {
+  const cornerPoster = `${show(`src='colors.webm' poster=\\"${poster}\\"`)}
+    video.style.objectFit = "none"
+    video.style.objectPosition = "0 0"`
   const captureTwice = await openTwice({
     poster: show(`src='colors.webm' poster=\\"${poster}\\"`),
     "poster-autoplay": `${show(`src='colors.webm' autoplay muted poster=\\"${poster}\\"`)} await on("playing"); await pause(150)`,
+    // The poster fills only the corner, so it has to be drawn at the same place again.
+    "poster-moves-again": `${cornerPoster}; ${afterPoster("video.currentTime = 0.5")}`,
+    "poster-new-file": `${cornerPoster}; ${afterPoster("video.src = 'colors.mp4'")}`,
     "poster-without-video": show(`src='missing.webm' controls poster=\\"${poster}\\"`),
     "broken-poster": show("src='colors.webm' poster='missing.png'"),
     webm: show("src='colors.webm'"),
@@ -70,6 +106,8 @@ it("shows a video's poster, else its first frame, else a gray area with a play i
   const expected = {
     poster: lime,
     "poster-autoplay": lime,
+    "poster-moves-again": lime,
+    "poster-new-file": lime,
     "poster-without-video": lime,
     "broken-poster": red,
     webm: red,
@@ -107,17 +145,7 @@ it("draws a video and its controls the same, whatever the video did before", asy
     paused: play("", `await on("loadeddata"); video.currentTime = 1; await on("seeked")`),
     restarts: play("autoplay", `video.addEventListener("pause", () => video.play()); await on("playing")`),
     "plays-late": play("", `setTimeout(() => video.play(), 40)`),
-    // Waits until Refracto lets the pictures draw, which is the worst moment for a video to move.
-    "plays-while-drawn": play(
-      "",
-      `const image = root.appendChild(new Image())
-        const look = () => {
-          if (getComputedStyle(image).objectPosition.startsWith("-")) { requestAnimationFrame(look); return }
-          video.currentTime = 0.5
-          video.play()
-        }
-        requestAnimationFrame(look)`
-    ),
+    "plays-while-drawn": play("", whenDrawn("video.currentTime = 0.5; video.play()")),
     "comes-late": `setTimeout(() => { ${play("autoplay", "")} }, 40)`,
     "in-shadow": `document.body.style.margin = 0
         root.attachShadow({ mode: "open" }).innerHTML =
@@ -166,20 +194,13 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
   rest.writeUInt32BE(rest.length)
   rest.write("free", 4)
   const video = Buffer.concat([await readFile(new URL("colors.mp4", files)), rest])
-  const server = createServer((_request, response) => {
+  const address = await serve((_request, response) => {
     response.writeHead(200, { "content-type": "video/mp4", "content-length": video.length }).end(video)
   })
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
-  onTestFinished(() => {
-    server.closeAllConnections()
-    server.close()
-  })
-  const address = server.address()
-  const port = typeof address === "object" ? address?.port : undefined
   const { capture } = await openStories(
     {
       first: show("src='colors.mp4'"),
-      long: show(`src='http://127.0.0.1:${port}/' controls muted autoplay`),
+      long: show(`src='${address}' controls muted autoplay`),
       never: `${show("controls")} video.src = URL.createObjectURL(new MediaSource())`
     },
     { files }
@@ -198,6 +219,28 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
   expect(long.ms).toBeLessThan(2500)
   expect(never.color).toEqual(gray)
   expect(never.ms).toBeLessThan(5000)
+})
+
+it("keeps the gray area when the video arrives after all", async () => {
+  const video = await readFile(new URL("colors.webm", files))
+  const waiting: (() => void)[] = []
+  const address = await serve((request, response) => {
+    if (request.url === "/send") {
+      waiting.forEach((send) => send())
+      response.end()
+      return
+    }
+
+    response.writeHead(200, { "content-type": "video/webm", "content-length": video.length }).flushHeaders()
+    waiting.push(() => response.end(video))
+  })
+  const { page, capture } = await openStories({
+    late: `${show(`src='${address}'`)} ${whenDrawn(`fetch("${address}/send", { mode: "no-cors" })`)}`
+  })
+
+  expect(colorAt(await capture("late"))).toEqual(gray)
+  // Otherwise the video came too late to prove anything.
+  expect(await page.evaluate(() => document.querySelector("video")?.readyState)).toBe(4)
 })
 
 it("checks accessibility on the page as it was, without waiting for a video that can't be played", async () => {
