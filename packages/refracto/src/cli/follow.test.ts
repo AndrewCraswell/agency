@@ -74,6 +74,7 @@ async function startFollowing({
   }
 
   const save = vi.fn<StorybookStore["save"]>(saveStorybook)
+  const downloads: string[] = []
   const addArtifact = (name: string) => github.artifacts.push({ name, created_at: NOW })
   const finish = (conclusion: string) => Object.assign(github.run, { status: "completed", conclusion })
   const following = followRun({
@@ -103,11 +104,13 @@ async function startFollowing({
       if (name.startsWith("refracto-part-")) {
         await cp(path.join(captured, "parts"), folder, { recursive: true })
       }
+
+      downloads.push(name)
     }
   })
 
-  async function addResults(result: typeof changed, planned = [result.key], count = 1) {
-    const part = await startPart(captured, { index: 1, count }, localFolder(path.join(captured, "images")))
+  async function addResults(result: typeof changed, planned = [result.key], machine = { index: 1, count: 1 }) {
+    const part = await startPart(captured, machine, localFolder(path.join(captured, "images")))
     // The code of a pull request can say anything about itself.
     await part.save({ ...createRun([result]), id: "other", branch: "main", commit: "other" }, planned, null)
     addArtifact("refracto-part-0-of-shop")
@@ -118,6 +121,7 @@ async function startFollowing({
 
   return {
     ...github,
+    downloads,
     following,
     runs,
     save,
@@ -139,8 +143,13 @@ it("links to the Storybook while pictures are taken, and then to the review, in 
 
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
   expect(save).toHaveBeenCalledWith(ID, ".refracto/storybook")
-  expect(statuses).toEqual(["Refracto dashboard: pending, Taking pictures", "Refracto Storybook: success, Ready"])
-  expect(links).toEqual([`${DASHBOARD}/runs/${ID}`, `${DASHBOARD}/storybooks/${ID}/`])
+  await expect
+    .poll(() => statuses)
+    .toEqual({ "Refracto dashboard": "pending, Taking pictures", "Refracto Storybook": "success, Ready" })
+  expect(links).toEqual({
+    "Refracto dashboard": `${DASHBOARD}/runs/${ID}`,
+    "Refracto Storybook": `${DASHBOARD}/storybooks/${ID}/`
+  })
   expect(await runs.started.load(ID)).toMatchObject({
     project: "shop",
     branch: "buttons",
@@ -156,7 +165,10 @@ it("links to the Storybook while pictures are taken, and then to the review, in 
   expect(comments).toHaveLength(1)
   expect(comments[0]?.body).toContain("1 of 1 story to review")
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
-  expect(statuses.slice(2)).toEqual(["Refracto dashboard: pending, Waiting for a review"])
+  expect(statuses).toEqual({
+    "Refracto dashboard": "pending, Waiting for a review",
+    "Refracto Storybook": "success, Ready"
+  })
   expect(await runs.loadRun(ID)).toMatchObject({ branch: "buttons", commit: "new", results: [{ key: changed.key }] })
 })
 
@@ -179,7 +191,7 @@ it("says so when no story changed", async () => {
   expect(comments).toHaveLength(1)
   expect(comments[0]?.body).toContain("Nothing to review")
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
-  expect(statuses.at(-1)).toBe("Refracto dashboard: success, Nothing to review")
+  expect(statuses["Refracto dashboard"]).toBe("success, Nothing to review")
 })
 
 it("shows the review without waiting for a slow Storybook, and adds the link later", async () => {
@@ -192,7 +204,7 @@ it("shows the review without waiting for a slow Storybook, and adds the link lat
   await expect.poll(() => comments[0]?.body).toContain("to review")
 
   expect(comments[0]?.body).not.toContain("storybook")
-  expect(statuses.at(-1)).toBe("Refracto dashboard: pending, Waiting for a review")
+  await expect.poll(() => statuses).toEqual({ "Refracto dashboard": "pending, Waiting for a review" })
   expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: true })
 
   upload.resolve()
@@ -209,11 +221,9 @@ it("still shows the review when the Storybook can't be uploaded", async () => {
     saveStorybook: () => Promise.reject(new Error("R2 is busy."))
   })
   addStorybook()
-  await expect
-    .poll(() => statuses.at(-1))
-    .toBe("Refracto Storybook: error, The upload failed. Open the log to see why.")
+  await expect.poll(() => statuses["Refracto Storybook"]).toBe("error, The upload failed. Open the log to see why.")
 
-  expect(links.at(-1)).toBe(LOG)
+  expect(links["Refracto Storybook"]).toBe(LOG)
   expect(comments).toEqual([])
 
   await finishWith(changed)
@@ -235,31 +245,29 @@ it("shows the review as soon as the results are there, although the other workfl
 })
 
 it("waits for the other machines when several share the stories", async () => {
-  const { addResults, addStorybook, finish, following, runs, statuses } = await startFollowing()
+  const { addResults, addStorybook, downloads, finish, following, runs } = await startFollowing()
+  const other = { ...changed, key: "card/default", storyId: "card" }
+  const planned = [changed.key, other.key]
   addStorybook()
-  await addResults(changed, [changed.key, "card/default"], 2)
-  await new Promise((resolve) => {
-    setTimeout(resolve, 200)
-  })
-
-  expect(statuses.at(-1)).not.toContain("save")
-
+  await addResults(changed, planned, { index: 1, count: 2 })
+  await expect.poll(() => downloads).toContain("refracto-part-*-of-shop")
+  await addResults(other, planned, { index: 2, count: 2 })
   finish("failure")
+  await following
 
-  await expect(following).rejects.toThrow("missing: 2")
-  expect(await runs.loadRun(ID)).toBeNull()
+  expect((await runs.loadRun(ID))?.results).toHaveLength(2)
 })
 
 it("leaves the pull request to the newer push when that one stops the run", async () => {
   const comments = [earlierComment()]
   const { addStorybook, finish, following, runs, statuses } = await startFollowing({ comments, commit: "old" })
   addStorybook()
-  await expect.poll(() => statuses).toHaveLength(2)
+  await expect.poll(() => Object.keys(statuses)).toHaveLength(2)
   finish("cancelled")
   await following
 
   expect(comments).toEqual([earlierComment()])
-  expect(statuses.at(-1)).toBe("Refracto dashboard: error, This run didn’t finish")
+  expect(statuses["Refracto dashboard"]).toBe("error, This run didn’t finish")
   expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
   expect(await runs.loadRun(ID)).toBeNull()
 })
@@ -274,7 +282,7 @@ it("says that a run stopped without results, and links to its log", async () => 
   expect(comments).toHaveLength(1)
   expect(comments[0]?.body).toContain("This run didn’t finish")
   expect(comments[0]?.body).toContain(CAPTURE_LOG)
-  expect(links.at(-1)).toBe(CAPTURE_LOG)
+  expect(links["Refracto dashboard"]).toBe(CAPTURE_LOG)
 })
 
 it.each([
@@ -285,7 +293,7 @@ it.each([
   quiet.finish(conclusion)
   await quiet.following
 
-  expect([quiet.comments, quiet.statuses]).toEqual([[], []])
+  expect([quiet.comments, quiet.statuses]).toEqual([[], {}])
   expect(await quiet.runs.started.load(ID)).toBeNull()
 
   const comments = [earlierComment()]
@@ -303,7 +311,7 @@ it("never publishes the Storybook of a fork", async () => {
     branch: "ada:buttons"
   })
   addStorybook()
-  await expect.poll(() => statuses).toEqual(["Refracto dashboard: pending, Taking pictures"])
+  await expect.poll(() => statuses).toEqual({ "Refracto dashboard": "pending, Taking pictures" })
 
   expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: false })
 
@@ -311,7 +319,7 @@ it("never publishes the Storybook of a fork", async () => {
   await following
 
   expect(save).not.toHaveBeenCalled()
-  expect(statuses).toHaveLength(2)
+  expect(statuses).toEqual({ "Refracto dashboard": "pending, Waiting for a review" })
   expect(comments[0]?.body).toContain("push them to the fork")
   expect(comments[0]?.body).not.toContain("storybook")
 })
@@ -322,8 +330,8 @@ it("reports results that it can't save, and keeps the reason in its own log", as
   await finishWith(changed, [changed.key, "card/default"])
 
   await expect(following).rejects.toThrow("some stories are missing")
-  expect(statuses.at(-1)).toBe("Refracto dashboard: error, Refracto couldn’t save this run. Open the log to see why.")
-  expect(links.at(-1)).toBe(LOG)
+  expect(statuses["Refracto dashboard"]).toBe("error, Refracto couldn’t save this run. Open the log to see why.")
+  expect(links["Refracto dashboard"]).toBe(LOG)
   expect(comments[0]?.body).toContain("This run didn’t finish")
   expect(comments[0]?.body).not.toContain("card")
   expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
@@ -345,10 +353,10 @@ it("goes on where an earlier try stopped, and keeps the run with its reviews", a
 
   expect(save).not.toHaveBeenCalled()
   expect(await runs.loadRun(ID)).toEqual(savedRun)
-  expect(statuses.toSorted()).toEqual([
-    "Refracto Storybook: success, Ready",
-    "Refracto dashboard: pending, Waiting for a review"
-  ])
+  expect(statuses).toEqual({
+    "Refracto dashboard": "pending, Waiting for a review",
+    "Refracto Storybook": "success, Ready"
+  })
   expect(comments).toHaveLength(1)
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
 })
