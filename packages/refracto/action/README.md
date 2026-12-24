@@ -117,6 +117,7 @@ The variables have one `NAME=value` in each line. Your `refracto.config.ts` read
 - **Keep the two workflows apart.** The first one runs the code of a pull request, so never give it a secret. GitHub
   takes the second one from your main branch, and it runs nothing from the pull request.
 - **The Storybook of a fork isn't saved**, because its code could read the others at the same address. Its pictures are.
+  If your dashboard gives each run an address of its own, turn on `takesForks` in the store for `storybooks`.
 - **It uses a second machine while the first one works.** That is free in public repositories.
 
 ## Approve a change

@@ -46,6 +46,7 @@ interface Options {
   /** What an earlier try left behind. */
   hasStorybook?: boolean
   savedRun?: RunRecord
+  takesForks?: boolean
   /** What the bucket refuses to do. The saves of the started run have a number. */
   refused?: "find the run" | "find the Storybook" | "save 1" | "save 2" | "save 3"
 }
@@ -58,6 +59,7 @@ async function startFollowing({
   saveStorybook = () => Promise.resolve(),
   hasStorybook = false,
   savedRun,
+  takesForks,
   refused
 }: Options = {}) {
   const startFolder = process.cwd()
@@ -100,7 +102,7 @@ async function startFollowing({
           }
         }
       },
-      storybooks: { name: "memory", save, has: () => ask("find the Storybook").then(() => hasStorybook) }
+      storybooks: { name: "memory", save, has: () => ask("find the Storybook").then(() => hasStorybook), takesForks }
     },
     run: {
       id: ID,
@@ -339,6 +341,19 @@ it("never publishes the Storybook of a fork", async () => {
   expect(statuses).toEqual({ "Refracto dashboard": "pending, Waiting for a review" })
   expect(comments[0]?.body).toContain("push them to the fork")
   expect(comments[0]?.body).not.toContain("storybook")
+})
+
+it("publishes the Storybook of a fork when each run has an address of its own", async () => {
+  const { addStorybook, comments, finish, following, save } = await startFollowing({
+    branch: "ada:buttons",
+    takesForks: true
+  })
+  addStorybook()
+  await expect.poll(() => comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  finish("cancelled")
+  await following
+
+  expect(save).toHaveBeenCalledOnce()
 })
 
 it("reports results that it can't save, and keeps the reason in its own log", async () => {

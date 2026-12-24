@@ -102,8 +102,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
   let hasStorybook = hadStorybook ?? false
   const watcher = watchGithubRun(run, github)
   const storybookArtifact = `refracto-storybook-${artifactId}`
-  // All Storybooks share one address, where the code of a fork could read the others.
-  const store = isForkBranch(branch) ? undefined : storybooks
+  const store = storybooks?.takesForks === true || !isForkBranch(branch) ? storybooks : undefined
   const started = {
     id,
     project: config.project,

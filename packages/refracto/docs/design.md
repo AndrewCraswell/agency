@@ -544,7 +544,8 @@ is no second product to set up, no other tool in CI, and the same people get in.
 - **Only people who can push to the repository can put code on that address.** All runs share it, so a script in one Storybook
   can read every other one that the same browser may open. The pass doesn't prevent that. So the Storybook of a pull request
   from a fork isn't saved, and the dashboard doesn't open one. Its pictures and results can be reviewed as usual. GitHub says
-  whether a run comes from a fork, and nothing in the run itself can change that. An address for each run would lift this limit.
+  whether a run comes from a fork, and nothing in the run itself can change that.
+  [An address for each run](#storybooks-of-forks) lifts this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
   lasts 7.5 hours.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
@@ -552,6 +553,25 @@ is no second product to set up, no other tool in CI, and the same people get in.
 - **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
 - **Links inside a build are left out.** A link could point to any file on the CI machine.
 - **`preview-stats.json` is left out.** Storybook writes it with `--stats-json`, and it lists the project's source files.
+- **A build can have 500 MB and 20,000 files.** Storage costs money, and anyone's pull request can bring a build.
+
+### Storybooks of forks
+
+With a star in its address, such as `https://*.storybooks.example`, the Worker gives each run a host of its own, named after
+the run's ID. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off until someone sets it
+up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
+
+- **Two settings have to agree.** The Worker's address says how Storybooks are shown, and `takesForks` in the project's config
+  says which ones are saved. If only one of them is on, nobody can open a fork's Storybook.
+- **The addresses are still related.** To a browser, two hosts of the same domain are one site, so it sends one run's cookie
+  when another run's page asks for its files. The answers therefore say that no other host may run them, show them in a
+  frame, or hold on to their window. The cookie's name starts with `__Host-`, so that no other host can replace it.
+- **The dashboard has to be on another domain.** A Storybook could otherwise set cookies for it. The Worker refuses to start
+  when the dashboard is below the same address, but it can't know every case: `refracto.example.com` and
+  `*.storybooks.example.com` share a domain too.
+- **A fork's page can show anything**, such as a false sign-in. Only people whom the dashboard lets in can open it, but in a
+  public repository that is everyone with a GitHub account. GitHub asks a maintainer before it runs the workflow of someone
+  who is new to the repository.
 
 ### If a team wants public links or branch addresses
 
