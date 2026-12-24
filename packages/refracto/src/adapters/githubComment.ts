@@ -3,6 +3,7 @@ import type { RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
+import { runAddress, storyAddress } from "../reviewAddress.ts"
 import { describeCommentPicture } from "./commentPicture.ts"
 import { checkAnswer, githubApi } from "./githubApi.ts"
 import { isForkBranch } from "./githubBaselines.ts"
@@ -94,7 +95,7 @@ export async function commentOnPullRequest(
 
 function describeReview(run: RunRecord, { toReview }: RunSummary, dashboardUrl: string): string {
   const total = new Set(run.results.map(({ storyId }) => storyId)).size
-  const address = `${dashboardUrl}/runs/${run.id}`
+  const address = runAddress(dashboardUrl, run.id)
   const shown = toReview.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURES)
   const listed = toReview.filter((story) => !shown.includes(story))
 
@@ -120,7 +121,7 @@ function showPictures(stories: readonly StoryToReview[], address: string, dashbo
     const show = (hash: string, label: string) => {
       const source = `${dashboardUrl}${describeCommentPicture(hash, areas)}`
 
-      return `<a href="${addressOf(story, address)}"><img src="${source}" width="360" alt="${label}"></a>`
+      return `<a href="${storyAddress(address, story.storyId)}"><img src="${source}" width="360" alt="${label}"></a>`
     }
 
     return [
@@ -166,16 +167,11 @@ function listStories(
 function describeStory(story: StoryToReview, address: string, dashboardUrl: string): string {
   // The title starts with the component's group, which the dashboard doesn't show here either.
   const component = story.title.split("/").at(-1)?.trim() || story.title
-  const link = `<a href="${addressOf(story, address)}"><b>${toText(story.name)}</b></a>`
+  const link = `<a href="${storyAddress(address, story.storyId)}"><b>${toText(story.name)}</b></a>`
   const tags = listTags(story).map((tag) => image(dashboardUrl, tag, TAGS[tag], 20, "right"))
   const share = story.difference === null ? "" : formatShare(story.difference)
 
   return `<tr><td>${toText(component)} ${link}</td><td>${tags.join("")}${share}</td></tr>`
-}
-
-/** Opens the story in the review, where it can be approved. */
-function addressOf({ storyId }: StoryToReview, address: string): string {
-  return `${address}/${encodeURIComponent(storyId)}`
 }
 
 function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
@@ -185,7 +181,7 @@ function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
 }
 
 function describeEnd(run: RunRecord, dashboardUrl: string): string {
-  const address = `${dashboardUrl}/runs/${run.id}`
+  const address = runAddress(dashboardUrl, run.id)
 
   return [
     MARK,

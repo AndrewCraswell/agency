@@ -24,6 +24,22 @@ export async function writeFileSafely(file: string, content: Uint8Array | string
   }
 }
 
+/** Writes a file whose content never changes, unless it is already there. */
+export async function writeFileOnce(file: string, content: Uint8Array): Promise<void> {
+  if (await fileExists(file)) {
+    return
+  }
+
+  try {
+    await writeFileSafely(file, content)
+  } catch (error) {
+    // Windows refuses the second of two writes to the same file. The first one has the same bytes.
+    if (!(await fileExists(file))) {
+      throw error
+    }
+  }
+}
+
 /**
  * Reads and rewrites a file while no other process does the same. Like git's own locks, one that is left behind after a
  * crash has to be deleted by hand, because Refracto can't tell for certain that nobody uses it.

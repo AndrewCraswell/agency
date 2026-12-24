@@ -707,6 +707,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto run` | Build, capture, compare, and report |
 | `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
 | `refracto open` | Review runs in the browser |
+| `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
 | `refracto review` | Step through changes in the terminal and accept or reject each one |
 | `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
 

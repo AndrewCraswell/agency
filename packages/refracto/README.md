@@ -63,6 +63,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | `refracto run`              | Builds the Storybook, captures every story, and compares it with its baseline       |
 | `refracto open`             | Opens the review app in the browser                                                 |
+| `refracto status`           | Says how the latest run stands, for people or, with `--json`, for scripts           |
 | `refracto review`           | Goes through the latest run in the terminal                                         |
 | `refracto accept <stories>` | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
 | `refracto reject <stories>` | Rejects images without asking                                                       |
@@ -82,6 +83,54 @@ are unstable.
 
 Baselines are part of the branch you have checked out. If a run is from another branch, Refracto saves no decision and
 tells you which branch to switch to.
+
+## See how the latest run stands
+
+`refracto status` lists the stories of the latest run that failed or have new accessibility violations, and counts the
+changed, new, and removed ones. The last line says how many stories are left to review. It counts them like the review
+app does: a story counts once, however many modes it has, and decisions in the app count once you submit the review.
+
+`refracto status --json` prints one JSON object for scripts and AI agents:
+
+```json
+{
+  "branch": "bigger-buttons",
+  "passed": false,
+  "left": 1,
+  "stories": [
+    {
+      "id": "button--primary",
+      "mode": "dark",
+      "status": "changed",
+      "share": 0.0643,
+      "review": null,
+      "before": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/before.png",
+      "after": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/after.png"
+    }
+  ]
+}
+```
+
+| Field     | What it says                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `branch`  | The branch of the run, or `unknown` when none was checked out                                                                |
+| `passed`  | Whether nothing blocks the merge. `stories` is then empty                                                                    |
+| `left`    | How many stories still need a decision or a fix. Rejected stories don't count                                                |
+| `stories` | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something             |
+| `id`      | The story's ID, which `refracto accept` and `refracto reject` take                                                           |
+| `mode`    | The mode, as named in the config                                                                                             |
+| `status`  | The most urgent of `failed`, `changed`, `accessibility`, `new`, and `removed`. After someone rejected the story, `rejected`  |
+| `share`   | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                        |
+| `review`  | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                 |
+| `before`  | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one |
+| `after`   | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                   |
+
+An entry has one `status`, even when the story changed and also has new violations. The next one shows once the first is
+settled.
+
+`before` and `after` are PNG files, and their paths start from the project's folder. The command ends with 0 when the
+run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints nothing on standard output, and says
+why on standard error.
 
 ## Review in the browser
 
