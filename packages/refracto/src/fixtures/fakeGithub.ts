@@ -13,9 +13,10 @@ export interface FakeComment {
 
 /** Stands in for GitHub, with one pull request in `shop/web` whose newest commit is `new`, and one busy workflow run. */
 export async function startFakeGithub(label: string, comments: FakeComment[] = []) {
-  /** What the pull request says about each commit, as "name: state, description". */
-  const statuses: string[] = []
-  const links: string[] = []
+  /** The newest state of each check by its name, such as "pending, Taking pictures". */
+  const statuses: Record<string, string> = {}
+  /** Where the details of each check lead. */
+  const links: Record<string, string> = {}
   const run = { status: "in_progress", conclusion: null as string | null, run_attempt: 1 }
   const artifacts: { name: string; created_at: string }[] = []
   /** Answers these requests with an error. */
@@ -50,8 +51,8 @@ export async function startFakeGithub(label: string, comments: FakeComment[] = [
       send(201, {})
     } else if (route.startsWith("POST statuses/")) {
       const status = (await json(request)) as Record<"context" | "description" | "state" | "target_url", string>
-      statuses.push(`${status.context}: ${status.state}, ${status.description}`)
-      links.push(status.target_url)
+      statuses[status.context] = `${status.state}, ${status.description}`
+      links[status.context] = status.target_url
       send(201, {})
     } else if (route === "GET actions/runs/5") {
       send(200, run)
