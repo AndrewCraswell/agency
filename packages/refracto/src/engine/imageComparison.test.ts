@@ -1,7 +1,7 @@
 import { PNG } from "pngjs"
 import { describe, expect, it, onTestFinished } from "vitest"
 import { createComparisonPool } from "./comparisonPool.ts"
-import { compareImages } from "./imageComparison.ts"
+import { compareImages, findSizeWithoutGrowth } from "./imageComparison.ts"
 
 function createImage(width: number, height: number, options: { dots?: number; compression?: number } = {}): Uint8Array {
   const image = new PNG({ width, height })
@@ -171,5 +171,41 @@ describe("ignored areas", () => {
     await expect(pool.compare(white, createDots(100, 100, [[5, 5]]), [[0, 0, 10, 10]])).resolves.toEqual({
       status: "same"
     })
+  })
+})
+
+describe("finding the size of a page without its ignored elements", () => {
+  const window = { width: 10, height: 10 }
+
+  /** Draws a page that is white, apart from a dot. */
+  function drawPage(width: number, height: number, [x, y]: readonly [number, number]): Uint8Array {
+    const page = PNG.sync.read(Buffer.from(createImage(width, height)))
+    page.data[(y * width + x) * 4] = 0
+
+    return PNG.sync.write(page)
+  }
+
+  it("leaves out what an ignored element adds at the end, and keeps the space that follows it", () => {
+    // The page would end 4 pixels after the dot.
+    expect(findSizeWithoutGrowth(drawPage(10, 40, [5, 19]), { right: 10, bottom: 36 }, window)).toEqual({
+      width: 10,
+      height: 24
+    })
+    expect(findSizeWithoutGrowth(drawPage(40, 10, [19, 5]), { right: 36, bottom: 10 }, window)).toEqual({
+      width: 24,
+      height: 10
+    })
+  })
+
+  it("never makes a page smaller than its window", () => {
+    expect(findSizeWithoutGrowth(drawPage(10, 40, [5, 2]), { right: 10, bottom: 40 }, window)).toEqual(window)
+  })
+
+  it("keeps a page that something else makes larger", () => {
+    // The dot comes after the ignored element.
+    expect(findSizeWithoutGrowth(drawPage(10, 40, [5, 38]), { right: 10, bottom: 30 }, window)).toBeNull()
+    // So does a lot of empty space.
+    expect(findSizeWithoutGrowth(drawPage(10, 40, [5, 19]), { right: 10, bottom: 20 }, window)).toBeNull()
+    expect(findSizeWithoutGrowth(drawPage(10, 10, [5, 5]), { right: 10, bottom: 10 }, window)).toBeNull()
   })
 })

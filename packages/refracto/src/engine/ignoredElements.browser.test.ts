@@ -1,7 +1,7 @@
 import { chromium, type Browser, type Page } from "playwright"
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest"
 import { captureWithoutIgnored } from "./ignoredElements.ts"
-import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS } from "./renderingProfile.ts"
+import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS, SCREENSHOT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 
 let browser: Browser
@@ -34,7 +34,7 @@ const shadow = (content: string, slotted = "") =>
   `<div><template shadowrootmode="open"><style>b { display: block }</style>${content}</template>${slotted}</div>`
 
 const capture = (page: Page, selector?: string) =>
-  captureWithoutIgnored(page, () => takeScreenshot(page, 10_000), selector)
+  captureWithoutIgnored(page, (clip) => page.screenshot({ ...SCREENSHOT_OPTIONS, clip }), selector)
 
 async function find(html: string, selector?: string) {
   return (await capture(await open(html), selector))?.areas ?? []
@@ -209,6 +209,15 @@ describe("hiding marked elements", () => {
 
   it.each<[string, (time: string) => string]>([
     ["an element", (time) => `<p>At <span data-refracto-ignore style="box-shadow: 0 2px 8px black">${time}</span></p>`],
+    [
+      "an element that insists on its opacity",
+      (time) => `<p>At <span data-refracto-ignore style="opacity: 1 !important; transition: all 5s">${time}</span></p>`
+    ],
+    [
+      "an element in one without a box that insists on its opacity",
+      (time) =>
+        `<style>#time { opacity: 1 !important }</style><p>At <span ${NO_BOX}><u id="time">${time}<br>UTC</u></span></p>`
+    ],
     ["an element in a shadow root", (time) => shadow(`<i class="refracto-ignore">${time}</i>`)],
     ["text in an element without a box", (time) => `<p>At <span ${NO_BOX}>${time}</span></p>`],
     ["an element in one without a box", (time) => `<p>At <span ${NO_BOX}><i>${time}</i> <b>UTC</b></span></p>`],
@@ -253,5 +262,60 @@ describe("hiding marked elements", () => {
     expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)
     expect(Buffer.compare(early!.hidden, late!.hidden)).toBe(0)
     expect(Buffer.compare(early!.hidden, await takeScreenshot(await openPage(rest), 10_000))).toBe(0)
+  })
+})
+
+describe("a marked element that makes the page larger", () => {
+  const PAGE = `<style>body { padding: 16px; font: 16px/20px sans-serif } p { margin: 0 }</style>`
+  const text = (lines: number) => "<p>Seattle</p>".repeat(lines)
+  const log = (lines: number) => `<div data-refracto-ignore>${text(lines)}</div>`
+
+  /** Takes the picture that gets compared. A page that marks nothing has only one. */
+  async function draw(html: string): Promise<Uint8Array> {
+    const page = await open(PAGE + html)
+
+    return (await capture(page))?.image ?? (await takeScreenshot(page, 10_000))
+  }
+
+  it.each<[string, (lines: number) => string]>([
+    ["below a page that fits in its window", (lines) => text(3) + log(lines)],
+    ["below a longer page", (lines) => text(30) + log(lines)],
+    [
+      "to the side",
+      (lines) => `${text(3)}<span data-refracto-ignore style="white-space: nowrap">${"Seattle ".repeat(lines)}</span>`
+    ]
+  ])("gives the same file however large it is, %s", async (_name, show) => {
+    const [smallest, ...others] = await Promise.all([1, 5, 40, 90].map((lines) => draw(show(lines))))
+
+    for (const other of others) {
+      expect(Buffer.compare(other, smallest!)).toBe(0)
+    }
+  })
+
+  it("gives the same file as a page that fits in its window without it", async () => {
+    expect(Buffer.compare(await draw(text(3)), await draw(text(3) + log(40)))).toBe(0)
+  })
+
+  it("still counts what it pushes down, and space that the story adds below it", async () => {
+    const [short, long, pushed, spaced] = await Promise.all(
+      [
+        text(30) + log(5),
+        text(30) + log(40),
+        `${text(30)}${log(40)}<p>Tacoma</p>`,
+        `${text(30)}${log(40)}<div style="height: 50px"></div>`
+      ].map(draw)
+    )
+
+    expect(Buffer.compare(short!, long!)).toBe(0)
+    expect(Buffer.compare(long!, pushed!)).not.toBe(0)
+    expect(Buffer.compare(long!, spaced!)).not.toBe(0)
+  })
+
+  it("leaves the page as it was", async () => {
+    const page = await open(PAGE + text(3) + log(40))
+    const before = await takeScreenshot(page, 10_000)
+    await capture(page)
+
+    expect(Buffer.compare(await takeScreenshot(page, 10_000), before)).toBe(0)
   })
 })

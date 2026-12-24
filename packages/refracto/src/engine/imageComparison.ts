@@ -61,6 +61,44 @@ export function compareImages(
   }
 }
 
+/**
+ * Finds how large the picture of a page would be if its ignored elements didn't make the page larger. Returns null when
+ * they don't. They are hidden, so where they end the page, only its background is left, and every line of pixels is the
+ * same as the one before. What follows them still counts, and a page never gets smaller than its window.
+ *
+ * The empty space around a text can't be told apart from the background. So the size is only certain to stay the same while
+ * an ignored element ends the page. When it grows past something else that did, the page still counts as changed.
+ */
+export function findSizeWithoutGrowth(
+  picture: Uint8Array,
+  ignored: { right: number; bottom: number },
+  window: ImageSize
+): ImageSize | null {
+  const { data, width, height } = PNG.sync.read(Buffer.from(picture))
+  const row = width * 4
+  const rows = Array.from({ length: height }, (_, y) => y * row)
+  const isRowRepeated = (y: number) => data.compare(data, (y - 1) * row, y * row, y * row, (y + 1) * row) === 0
+  const isColumnRepeated = (x: number) =>
+    rows.every((start) => data.readUInt32LE(start + x * 4) === data.readUInt32LE(start + (x - 1) * 4))
+  const smaller = {
+    width: Math.max(window.width, width - findGrowth(width, ignored.right, isColumnRepeated)),
+    height: Math.max(window.height, height - findGrowth(height, ignored.bottom, isRowRepeated))
+  }
+
+  return smaller.width < width || smaller.height < height ? smaller : null
+}
+
+/** Finds how far something ignored reaches into the lines at the end that are all the same. */
+function findGrowth(length: number, ignoredEnd: number, isRepeated: (line: number) => boolean): number {
+  let firstSame = length - 1
+
+  while (firstSame > 0 && isRepeated(firstSame)) {
+    firstSame -= 1
+  }
+
+  return Math.max(0, ignoredEnd - firstSame)
+}
+
 /** Copies the part of an area that is inside the image, one row at a time. */
 function copyArea(from: Buffer, to: Buffer, [left, top, areaWidth, areaHeight]: Box, image: ImageSize) {
   const right = Math.min(left + areaWidth, image.width)

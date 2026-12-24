@@ -1,6 +1,7 @@
-import type { Page } from "playwright"
+import type { Page, PageScreenshotOptions } from "playwright"
 import type { Box } from "../contracts/runRecord.ts"
 import { tidyAreas } from "./ignoredAreas.ts"
+import { findSizeWithoutGrowth } from "./imageComparison.ts"
 
 /** Marks an element whose content changes by itself. React writes `data-refracto-ignore={false}` as `"false"`. */
 const IGNORED_ELEMENTS = '[data-refracto-ignore]:not([data-refracto-ignore="false"]), .refracto-ignore'
@@ -10,10 +11,18 @@ declare global {
   var __REFRACTO_SHOW_IGNORED__: (() => void) | undefined
 }
 
+/** What a page says about its marked elements when it hides them. */
+interface HiddenElements {
+  /** The parts of the page that they covered, in fractions of pixels. */
+  areas: Box[]
+  /** Whether the page is larger than its window, and nothing but marked elements may be the reason. */
+  mayGrowPage: boolean
+}
+
 /** The marked elements of one capture. */
 export interface IgnoredCapture {
   areas: readonly Box[]
-  /** The picture without them. */
+  /** The picture without them, and without what they add to the size of the page. */
   image: Uint8Array
 }
 
@@ -23,29 +32,41 @@ export interface IgnoredCapture {
  */
 export async function captureWithoutIgnored(
   page: Page,
-  takePicture: () => Promise<Uint8Array>,
+  takePicture: (clip?: PageScreenshotOptions["clip"]) => Promise<Uint8Array>,
   selector = IGNORED_ELEMENTS
 ): Promise<IgnoredCapture | null> {
-  const areas = tidyAreas(await page.evaluate(hideIgnoredElements, selector))
+  const hidden = await page.evaluate(hideIgnoredElements, selector)
 
-  if (areas.length === 0) {
+  if (hidden.areas.length === 0) {
     return null
   }
 
-  const image = await takePicture()
+  const picture = await takePicture()
+  const window = page.viewportSize()
+  // Decoding a picture takes a while, and most pages don't need it.
+  const size = hidden.mayGrowPage && window && findSizeWithoutGrowth(picture, findEnd(hidden.areas), window)
+  // The browser cuts it off, because another program would write the same pixels to a different file.
+  const image = size ? await takePicture({ x: 0, y: 0, ...size }) : picture
   await page.evaluate(() => globalThis.__REFRACTO_SHOW_IGNORED__?.())
 
-  return { areas, image }
+  return { areas: tidyAreas(hidden.areas), image }
+}
+
+/** Finds where the last of these areas ends, rounded the way that the browser rounds the size of a page. */
+function findEnd(areas: readonly Box[]): { right: number; bottom: number } {
+  return {
+    right: Math.round(Math.max(...areas.map(([left, , width]) => left + width))),
+    bottom: Math.round(Math.max(...areas.map(([, top, , height]) => top + height)))
+  }
 }
 
 /**
- * Makes marked elements invisible without moving anything, and returns the parts of the page that they covered, in
- * fractions of pixels. Leaves out what couldn't be seen anyway. No element changes, so a story that watches its own page
- * doesn't notice.
+ * Makes marked elements invisible without moving anything, and returns the parts of the page that they covered. Leaves
+ * out what couldn't be seen anyway. No element changes, so a story that watches its own page doesn't notice.
  *
  * Playwright sends this function to the browser as text. It can't use anything from outside its own body, except types.
  */
-function hideIgnoredElements(selector: string): Box[] {
+function hideIgnoredElements(selector: string): HiddenElements {
   interface Edges {
     left: number
     top: number
@@ -70,9 +91,16 @@ function hideIgnoredElements(selector: string): Box[] {
 
   type Root = Document | ShadowRoot
 
+  const { scrollWidth, scrollHeight } = document.documentElement
+  const isLarge = scrollWidth > innerWidth || scrollHeight > innerHeight
   const found: Edges[] = []
+  /** Where the text ends that isn't ignored. */
+  const textEnd = { right: -Infinity, bottom: -Infinity }
+  /** The elements that have to disappear. Everything else that is ignored is drawn in one of them, or has no box. */
+  const covering: Element[] = []
   /** The style rules that hide elements, for each root that needs them. */
   const rules = new Map<Root, { selector: string; style: string }[]>()
+  const sheets = new Map<Root, CSSStyleSheet>()
 
   const isUsed = (root: Root): boolean =>
     root.querySelector(selector) !== null ||
@@ -80,7 +108,7 @@ function hideIgnoredElements(selector: string): Box[] {
 
   // Most stories mark nothing, and shouldn't have to wait.
   if (!isUsed(document)) {
-    return []
+    return { areas: [], mayGrowPage: false }
   }
 
   const cut = (edges: Edges, visible: Edges): Edges => ({
@@ -163,16 +191,11 @@ function hideIgnoredElements(selector: string): Box[] {
     return parentNode instanceof ShadowRoot ? `:host > ${place}` : ":root"
   }
 
-  function hide(element: Element, { visibility }: CSSStyleDeclaration, hasBox: boolean) {
+  function hide(element: Element, style: string) {
     const root = element.getRootNode()
 
     if (root instanceof Document || root instanceof ShadowRoot) {
-      addRule(root, {
-        selector: describePlace(element),
-        // Opacity does nothing without a box, so text there needs the other one. Elements inherit that, and one that isn't
-        // visible loses the focus. So those keep their own.
-        style: hasBox ? `opacity: 0 !important; visibility: ${visibility} !important` : "visibility: hidden !important"
-      })
+      addRule(root, { selector: describePlace(element), style })
     }
   }
 
@@ -186,11 +209,20 @@ function hideIgnoredElements(selector: string): Box[] {
 
     // A rule for all marked elements hides the others.
     if (isIgnored && !isHidden && (around.isIgnored || !hasBox)) {
-      hide(element, style, hasBox)
+      // Opacity does nothing without a box, so text there needs the other one. Elements inherit that, and one that isn't
+      // visible loses the focus. So those keep their own.
+      hide(
+        element,
+        hasBox ? `opacity: 0 !important; visibility: ${style.visibility} !important` : "visibility: hidden !important"
+      )
     }
 
     if (hasBox && !element.checkVisibility({ opacityProperty: true })) {
       return
+    }
+
+    if (isIgnored && !isHidden && hasBox) {
+      covering.push(element)
     }
 
     const visible = hasBox ? selectWindow(style, around.windows) : around.windows.flow
@@ -212,6 +244,12 @@ function hideIgnoredElements(selector: string): Box[] {
         for (const line of measureText(node)) {
           add(cut(line, visible))
         }
+      } else if (node instanceof Text && isLarge && !isIgnored && style.visibility === "visible") {
+        for (const line of measureText(node)) {
+          const { right, bottom } = cut(line, inner.windows.flow)
+          textEnd.right = Math.max(textEnd.right, right)
+          textEnd.bottom = Math.max(textEnd.bottom, bottom)
+        }
       }
     }
   }
@@ -229,34 +267,37 @@ function hideIgnoredElements(selector: string): Box[] {
     }
   }
 
-  /** Applies the rules, and returns a function that takes them away again. */
-  function applyRules(): () => void {
-    const sheets = [...rules].map(([root, list]) => ({ root, list, sheet: new CSSStyleSheet() }))
-
-    for (const { root, list, sheet } of sheets) {
+  function applyRules() {
+    for (const [root, list] of rules) {
+      const sheet = sheets.get(root) ?? new CSSStyleSheet()
       sheet.replaceSync(
         list.map((rule) => `${rule.selector} { ${rule.style}; transition: none !important }`).join("\n")
       )
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
-    }
 
-    return () => {
-      // Everything reappears while transitions are still off. Otherwise, it could fade in while axe reads its colors.
-      for (const { sheet } of sheets) {
-        sheet.replaceSync("* { transition: none !important }")
-      }
-
-      for (const element of sheets.flatMap(({ root }) => [...root.querySelectorAll("*")])) {
-        getComputedStyle(element).getPropertyValue("opacity")
-      }
-
-      for (const { root, sheet } of sheets) {
-        root.adoptedStyleSheets = root.adoptedStyleSheets.filter((other) => other !== sheet)
+      if (!sheets.has(root)) {
+        sheets.set(root, sheet)
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
       }
     }
   }
 
-  const { scrollWidth, scrollHeight } = document.documentElement
+  function showAgain() {
+    // Everything reappears while transitions are still off. Otherwise, it could fade in while axe reads its colors.
+    for (const sheet of sheets.values()) {
+      sheet.replaceSync("* { transition: none !important }")
+    }
+
+    for (const element of [...sheets.keys()].flatMap((root) => [...root.querySelectorAll("*")])) {
+      getComputedStyle(element).getPropertyValue("opacity")
+    }
+
+    for (const [root, sheet] of sheets) {
+      root.adoptedStyleSheets = root.adoptedStyleSheets.filter((other) => other !== sheet)
+    }
+
+    globalThis.__REFRACTO_SHOW_IGNORED__ = undefined
+  }
+
   const page: Edges = {
     left: -scrollX,
     top: -scrollY,
@@ -269,12 +310,22 @@ function hideIgnoredElements(selector: string): Box[] {
   visit(document.documentElement, { windows, isIgnored: false, isHidden: false })
 
   if (found.length > 0) {
-    const showAgain = applyRules()
-    globalThis.__REFRACTO_SHOW_IGNORED__ = () => {
-      showAgain()
-      globalThis.__REFRACTO_SHOW_IGNORED__ = undefined
+    applyRules()
+    const stillShown = covering.filter((element) => getComputedStyle(element).opacity !== "0")
+
+    // A story can insist on an opacity with `!important`. It is unlikely to do that with a mask as well.
+    for (const element of stillShown) {
+      hide(element, "mask-image: linear-gradient(transparent, transparent) !important")
     }
+
+    applyRules()
+    globalThis.__REFRACTO_SHOW_IGNORED__ = showAgain
   }
 
-  return found.map(({ left, top, right, bottom }) => [left + scrollX, top + scrollY, right - left, bottom - top])
+  return {
+    areas: found.map(({ left, top, right, bottom }) => [left + scrollX, top + scrollY, right - left, bottom - top]),
+    mayGrowPage:
+      (scrollWidth > innerWidth && found.some(({ right }) => right > textEnd.right)) ||
+      (scrollHeight > innerHeight && found.some(({ bottom }) => bottom > textEnd.bottom))
+  }
 }
