@@ -56,6 +56,24 @@ async function pointAt(page: Page, x: number, y: number) {
   await boxOf(page).waitFor()
 }
 
+/** Keeps the page from getting to its next frame, like a busy computer. Returns a way to let it go on. */
+async function holdFrames(page: Page) {
+  const frames = await page.evaluateHandle(() => {
+    const original = window.requestAnimationFrame
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = (callback) => held.push(callback)
+
+    return {
+      release() {
+        window.requestAnimationFrame = original
+        held.forEach((callback) => callback(performance.now()))
+      }
+    }
+  })
+
+  return () => frames.evaluate(({ release }) => release())
+}
+
 describe("commenting on a picture", () => {
   it("keeps the part, the words, and the people in them", async () => {
     const { page, source } = await openApp(ON_A_CHECKBOX)
@@ -110,6 +128,36 @@ describe("commenting on a picture", () => {
     await expect
       .poll(() => findConversation(source, "is this yours?"))
       .toMatchObject({ messages: [{ mentions: [{ id: "daniel" }] }] })
+  })
+
+  it("keeps the words in order when someone types before the page catches up with the picked name", async () => {
+    const { page } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("@dais")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).waitFor()
+
+    const releaseFrames = await holdFrames(page)
+    await page.keyboard.press("Enter")
+    await page.keyboard.type("is this ")
+    await releaseFrames()
+    await page.keyboard.type("yours?")
+
+    expect(await boxOf(page).inputValue()).toBe("@Daisy Phillips is this yours?")
+  })
+
+  it("goes on after an emoji in the middle of the text", async () => {
+    const { page } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("Nice!")
+    await boxOf(page).press("ArrowLeft")
+
+    await page.getByRole("button", { name: "Add an emoji" }).click()
+    await page.getByRole("button", { name: "All emoji" }).click()
+    await page.getByRole("searchbox", { name: "Find an emoji" }).fill("heart")
+    await page.keyboard.press("Enter")
+    await page.keyboard.type(" work")
+
+    expect(await boxOf(page).inputValue()).toBe("Nice ❤️ work!")
   })
 
   it("doesn’t send a comment while the names for it are on their way", async () => {
