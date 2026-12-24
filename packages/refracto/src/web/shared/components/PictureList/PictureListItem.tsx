@@ -13,15 +13,13 @@ export interface PictureListItemProps {
   isCurrent: boolean
   /** The line above already names it, so that only its subtitle shows. */
   isInside?: boolean
-  /** A few words across from the title, such as "Dark only". */
-  note?: string | null
   /** An icon at the end. */
   status?: ReactNode
   onOpen: () => void
 }
 
 export function PictureListItem(props: PictureListItemProps) {
-  const { picture, kind, title, subtitle, isCurrent, isInside = false, note, status, onOpen } = props
+  const { picture, kind, title, subtitle, isCurrent, isInside = false, status, onOpen } = props
   const classes = usePictureListItemStyles()
 
   return (
@@ -32,16 +30,9 @@ export function PictureListItem(props: PictureListItemProps) {
     >
       <Thumbnail picture={picture} kind={kind} width={isInside ? 48 : 60} height={isInside ? 36 : 46} />
       <span className={classes.words}>
-        <span className={classes.firstLine}>
-          <Body1 wrap={false} truncate className={mergeClasses(classes.title, isCurrent && classes.currentTitle)}>
-            {isInside ? subtitle : title}
-          </Body1>
-          {note && (
-            <Quiet isSmall className={classes.note}>
-              {note}
-            </Quiet>
-          )}
-        </span>
+        <Body1 wrap={false} truncate className={mergeClasses(isCurrent && classes.currentTitle)}>
+          {isInside ? subtitle : title}
+        </Body1>
         {!isInside && (
           <Quiet isSmall isTruncated>
             {subtitle}

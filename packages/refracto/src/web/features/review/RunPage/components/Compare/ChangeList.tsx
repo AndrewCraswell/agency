@@ -6,7 +6,6 @@ import {
 } from "../../../../../shared/components/PictureList/PictureList.tsx"
 import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { capitalize } from "../../../../../shared/format.ts"
-import { describeModes } from "../../../../../shared/modes.ts"
 import { describeFlag, leadShot, statusOfBlock } from "../../../../../shared/state/review.ts"
 import { MOST_SINGLE_CHANGES } from "../../../changeGroups.ts"
 import type { Review, ReviewGroup } from "../../../useReview.ts"
@@ -38,7 +37,6 @@ export function ChangeList({ run, review, current, onOpen }: ChangeListProps) {
       kind: change.kind,
       title: change.title,
       subtitle: change.subtitle,
-      note: describeModes(change),
       isCurrent: change.id === current.id,
       status: status && (
         <span className={classes.status}>

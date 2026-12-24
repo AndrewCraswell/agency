@@ -15,8 +15,5 @@ export const usePictureListItemStyles = makeStyles({
   inside: { padding: "6px 10px 6px 24px" },
   current: currentItem,
   words: { display: "grid", flex: "1", minWidth: "0" },
-  firstLine: { display: "flex", alignItems: "center", gap: "8px", minWidth: "0" },
-  title: { flex: "1", minWidth: "0" },
-  note: { flex: "none", whiteSpace: "nowrap" },
   currentTitle: { fontWeight: tokens.fontWeightSemibold }
 })
