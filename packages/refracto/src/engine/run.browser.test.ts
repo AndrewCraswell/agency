@@ -1,5 +1,5 @@
 import { readdir, rm } from "node:fs/promises"
-import { createServer } from "node:http"
+import { createServer, type RequestListener } from "node:http"
 import type { AddressInfo } from "node:net"
 import { describe, expect, it, onTestFinished } from "vitest"
 import type { RunRecord } from "../contracts/runRecord.ts"
@@ -330,18 +330,40 @@ describe("capturing only what can have changed", () => {
     expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
   })
 
-  it("leaves out a story with a font from another host for as long as the page gets the same one", async () => {
-    let font = "font"
-    let isAllowed = true
-    const host = createServer(({ headers }, response) => {
-      const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
-      response.writeHead(200, { ...access, "cache-control": "no-store" }).end(font)
-    })
+  async function startHost(answer: RequestListener) {
+    const host = createServer(answer)
     await new Promise<void>((resolve) => {
       host.listen(0, "127.0.0.1", resolve)
     })
     onTestFinished(() => void host.close())
-    const address = `http://127.0.0.1:${(host.address() as AddressInfo).port}/font`
+
+    return `http://127.0.0.1:${(host.address() as AddressInfo).port}`
+  }
+
+  it("always captures a story that shows another host a cookie, because the host can choose its answer by that", async () => {
+    const host = await startHost(({ headers }, response) => {
+      const access = { "access-control-allow-origin": headers.origin, "access-control-allow-credentials": "true" }
+      response.writeHead(200, { ...access, "set-cookie": "member=yes" }).end(headers.cookie ?? "no cookie")
+    })
+    const project = await createProject()
+    const ask = (path: string) => `await (await fetch("${host}${path}", { credentials: "include" })).text()`
+    const build = await createFakeViteStorybook({
+      visitor: `root.textContent = await (await fetch("${host}/public")).text()`,
+      member: `${ask("/sign-in")}; root.textContent = ${ask("/name")}`
+    })
+    const { captures } = await project.runInFull(build)
+
+    expect(Object.keys(captures?.stories ?? {})).toEqual(["visitor/default"])
+  })
+
+  it("leaves out a story with a font from another host for as long as the page gets the same one", async () => {
+    let font = "font"
+    let isAllowed = true
+    const host = await startHost(({ headers }, response) => {
+      const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
+      response.writeHead(200, { ...access, "cache-control": "no-store" }).end(font)
+    })
+    const address = `${host}/font`
     const project = await createProject()
     const build = await createFakeViteStorybook({
       button: heading("Button"),
@@ -365,7 +387,7 @@ describe("capturing only what can have changed", () => {
 
   it("leaves out stories that share a font from another host, which the browser loads only once", async () => {
     let requests = 0
-    const host = createServer((_request, response) => {
+    const host = await startHost((_request, response) => {
       requests += 1
       response
         .writeHead(200, {
@@ -375,11 +397,7 @@ describe("capturing only what can have changed", () => {
         })
         .end(BOX_FONT)
     })
-    await new Promise<void>((resolve) => {
-      host.listen(0, "127.0.0.1", resolve)
-    })
-    onTestFinished(() => void host.close())
-    const url = `http://127.0.0.1:${(host.address() as AddressInfo).port}/boxes.ttf`
+    const url = `${host}/boxes.ttf`
     const style = `<style>@font-face { font-family: Boxes; src: url(${url}) } h1 { font-family: Boxes }</style>`
     const names = ["one", "two", "three", "four", "five", "six"]
     const project = await createProject()

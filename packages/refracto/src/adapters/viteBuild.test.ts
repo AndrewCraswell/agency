@@ -85,6 +85,16 @@ it.each<[string, () => Promise<string>]>([
   expect(findSame(before, after)).toEqual([])
 })
 
+it.each(["png", "css"])(
+  "changes a story that shows the name of a .%s file when only that name changes",
+  async (type) => {
+    const withFile = (file: string) =>
+      read(createFakeViteStorybook({ ...stories, card: `draw("${file}")` }, { files: { [`assets/${file}`]: "same" } }))
+
+    expect(findSame(await withFile(`first.${type}`), await withFile(`second.${type}`))).toEqual(["button", "menu"])
+  }
+)
+
 it("changes every story when two files that nothing seems to load change places", async () => {
   const withFiles = (first: string, second: string) =>
     read(createFakeViteStorybook(stories, { files: { "assets/first.json": first, "assets/second.json": second } }))

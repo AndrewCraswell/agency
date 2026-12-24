@@ -608,7 +608,8 @@ name, and so on. Comparing files directly would find a change in all of them. `f
 1. It finds the one file with the list of story files, and takes each story's line out of it.
 2. It follows every file name that a text contains, starting from the page and from each story's line. That includes names
    that a file would only load later.
-3. It replaces each name by a mark, and hashes the contents together with the way the files refer to each other.
+3. It takes the hash out of the names of scripts and styles, and hashes the contents together with the way the files refer to
+   each other. The rest of a name counts, because a story can show it.
 
 A file that no name leads to counts for every story, together with its path. When the build doesn't look as expected, for
 example after an update of Vite, there is no fingerprint, and every story is captured. The builder has the method, so another
@@ -630,7 +631,7 @@ a capture turns out:
 | The approved picture isn't the one from the full run | That story is captured |
 | A file that the story loads from another website | That story is captured. Refracto asks for the file again, the way the browser did, because a website can choose its answer by that. The headers that decide whether a browser may use the file count too |
 | The story is new, failed, or was unstable | It is captured each time |
-| The story asked another website for something that can't be compared, such as a request that sends data or had no answer | It is captured each time |
+| The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key | It is captured each time |
 
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its violations are compared with the ones that are accepted now. A run that left stories out never replaces

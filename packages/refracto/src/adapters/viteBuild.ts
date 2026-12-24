@@ -17,6 +17,12 @@ import { hashBytes } from "../hash.ts"
 const ASSETS_DIR = "assets"
 const TEXT_FILE = /\.(?:css|js|mjs)$/
 
+/**
+ * The hash in the name of a script or a style. Vite also gives those another one when only a file that they load has
+ * changed. Other files keep their whole name, because it only changes with the file, and a story can show it.
+ */
+const NAME_HASH = /-(?=[\w-]{0,7}[A-Z\d_])[\w-]{8}(?=\.\w+$)/
+
 /** The names of files to load early. Vite lists them once for each script, and then refers to them by number. */
 const PRELOAD_TABLE = /__vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=(\[[^\]]*\])\)\)\)=>i\.map\(i=>d\[i\]\)/
 const PRELOAD_LIST = /__vite__mapDeps\(\[([\d,]*)\]\)/g
@@ -60,12 +66,12 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
 
   function readPart(text: string): Part {
     const files: string[] = []
-    // A name that isn't found stays, with the hash in it. At worst, the story is captured without need.
+    // A name that isn't found keeps the hash in it, too. At worst, the story is captured without need.
     const content = text.replaceAll(fileName, (name) => {
       const found = filesByName.get(name)
       files.push(...(found ?? []))
 
-      return found ? "\0" : name
+      return found && TEXT_FILE.test(name) ? name.replace(NAME_HASH, "-\0") : name
     })
 
     return { hash: hashBytes(content), files }

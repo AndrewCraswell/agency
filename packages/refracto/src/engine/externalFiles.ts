@@ -6,8 +6,23 @@ import { hashBytes } from "../hash.ts"
 const ANSWER_LIMIT_MS = 5_000
 const REQUESTS_AT_ONCE = 16
 
-/** What a host can choose its answer by. */
-export const REQUEST_HEADERS = ["accept", "accept-language", "origin", "referer", "user-agent"] as const
+/** What a host can choose its answer by. None of these are secret. */
+export const REQUEST_HEADERS = [
+  "accept",
+  "accept-language",
+  "origin",
+  "referer",
+  "sec-ch-ua",
+  "sec-ch-ua-mobile",
+  "sec-ch-ua-platform",
+  "sec-fetch-dest",
+  "sec-fetch-site",
+  "user-agent"
+] as const
+
+/** What is only about the connection, or about a copy of the file that the browser has already. */
+const UNIMPORTANT_HEADERS =
+  /^(?::.+|accept-encoding|connection|host|if-modified-since|if-none-match|priority|sec-fetch-.+|upgrade-insecure-requests)$/
 
 /** What decides whether a browser may use the file, and what it takes the file for. */
 const RESPONSE_HEADERS = [
@@ -41,7 +56,7 @@ export function createAnswerReader() {
   /** Every different answer that the page got from an address, by hash. Its memory can hold nothing else. */
   const received = new Map<string, Map<string, ExternalAnswer>>()
 
-  /** Returns null when there is no file, or when asking for it again could do something else. */
+  /** Returns null when there is no file, or when asking for it again could do or get something else. */
   return async (request: Request): Promise<ExternalAnswer | null> => {
     const response = await request.response().catch(() => null)
 
@@ -54,13 +69,21 @@ export function createAnswerReader() {
     received.set(url, known)
 
     try {
-      const sent = await request.allHeaders()
-      const asked = Object.fromEntries(REQUEST_HEADERS.flatMap((name) => (sent[name] ? [[name, sent[name]]] : [])))
+      const { asked = [], other = [] } = Object.groupBy(Object.entries(await request.allHeaders()), ([name]) =>
+        REQUEST_HEADERS.some((header) => header === name) ? "asked" : "other"
+      )
+
+      // The host can choose its answer by a cookie or a key, and those may not be kept.
+      if (!other.every(([name]) => UNIMPORTANT_HEADERS.test(name))) {
+        return null
+      }
+
       const headers = new Headers(
         Object.entries(response.headers()).filter(([name]) => RESPONSE_HEADERS.includes(name))
       )
-      const hash = hashAnswer(await response.body(), headers, asked)
-      known.set(hash, { url, request: asked, hash })
+      const sent: ExternalRequest = Object.fromEntries(asked)
+      const hash = hashAnswer(await response.body(), headers, sent)
+      known.set(hash, { url, request: sent, hash })
 
       return known.get(hash)!
     } catch (error) {
