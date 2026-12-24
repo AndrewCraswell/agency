@@ -193,8 +193,8 @@ describe("for scripts", () => {
       before: `${folder}/${name}/before.png`,
       after: `${folder}/${name}/after.png`
     })
-    const wide = { id: "wide", status: "changed", problems: ["changed"], review: null }
-    const dialog = { id: "dialog", mode: "light", status: "failed", problems: ["failed"], share: null, review: null }
+    const wide = { id: "wide", status: ["changed"], rejected: [], review: null }
+    const dialog = { id: "dialog", mode: "light", status: ["failed"], rejected: [], share: null, review: null }
 
     expect(report).toEqual({
       branch: "main",
@@ -212,21 +212,27 @@ describe("for scripts", () => {
     expect(code).toBe(1)
   })
 
-  it("lists every problem of a story, until someone accepts it", async () => {
+  it("lists every problem that nobody accepted, and which ones someone rejected", async () => {
     const both = changed(643, hashes, lowContrast(1))
     const { report } = await readJson(
       createRun([
         story("open", both),
-        story("half", { ...both, decisions: accepted }),
-        story("sent-back", { ...both, decisions: rejected })
+        story("picture-rejected", { ...both, decisions: { image: "rejected", violations: null } }),
+        story("violations-rejected", { ...both, decisions: { image: null, violations: "rejected" } }),
+        story("both-rejected", { ...both, decisions: { image: "rejected", violations: "rejected" } }),
+        story("picture-accepted", { ...both, decisions: { image: "accepted", violations: null } })
       ])
     )
+    const status = ["changed", "accessibility"]
 
     expect(report).toMatchObject({
+      left: 2,
       stories: [
-        { id: "open", status: "changed", problems: ["changed", "accessibility"] },
-        { id: "sent-back", status: "rejected", problems: ["changed", "accessibility"] },
-        { id: "half", status: "accessibility", problems: ["accessibility"] }
+        { id: "open", status, rejected: [] },
+        { id: "picture-rejected", status, rejected: ["changed"] },
+        { id: "violations-rejected", status, rejected: ["accessibility"] },
+        { id: "both-rejected", status, rejected: status },
+        { id: "picture-accepted", status: ["accessibility"], rejected: [] }
       ]
     })
   })
@@ -243,7 +249,7 @@ describe("for scripts", () => {
     expect(report).toMatchObject({
       stories: [
         { id: "wide", before: null, after: `${folder}/wide/light/after.png` },
-        { id: "gone", status: "removed", share: null, before: null, after: null }
+        { id: "gone", status: ["removed"], share: null, before: null, after: null }
       ]
     })
   })
@@ -279,9 +285,9 @@ describe("for scripts", () => {
     expect(counts).toMatchObject({ open: 3, rejected: 1 })
     expect(report).toMatchObject({
       stories: expect.arrayContaining([
-        expect.objectContaining({ id: "wide", status: "rejected" }),
-        expect.objectContaining({ id: "half", mode: "dark", status: "changed" }),
-        expect.objectContaining({ id: "form", status: "accessibility", share: 0 })
+        expect.objectContaining({ id: "wide", status: ["changed"], rejected: ["changed"] }),
+        expect.objectContaining({ id: "half", mode: "dark", status: ["changed"], rejected: [] }),
+        expect.objectContaining({ id: "form", status: ["accessibility"], share: 0 })
       ])
     })
   })

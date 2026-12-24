@@ -27,8 +27,8 @@ export interface StatusFlags {
 interface StoryStatus {
   id: string
   mode: string
-  status: ReviewReason | "rejected"
-  problems: readonly ReviewReason[]
+  status: readonly ReviewReason[]
+  rejected: readonly ReviewReason[]
   share: number | null
   review: string | null
   before: string | null
@@ -82,10 +82,9 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
   // Only the workflow that saves runs for the dashboard has this address.
   const dashboardUrl = process.env.REFRACTO_ADDRESS
   const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
-    const problems = listReasons(result)
-    const [mostUrgent] = problems
+    const status = listReasons(result)
 
-    if (mostUrgent === undefined) {
+    if (status.length === 0) {
       return null
     }
 
@@ -100,8 +99,8 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
     return {
       id: result.storyId,
       mode: result.mode,
-      status: Object.values(result.decisions).includes("rejected") ? "rejected" : mostUrgent,
-      problems,
+      status,
+      rejected: status.filter((reason) => isRejected(result, reason)),
       share: measureShare(result),
       review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
       before,
@@ -112,6 +111,11 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
   const described = await Promise.all(open.flat().map(describe))
 
   return described.filter((story) => story !== null)
+}
+
+/** Whether someone rejected the part that a reason is about. Nobody decides on a failure, so that is never rejected. */
+function isRejected({ decisions }: StoryResult, reason: ReviewReason): boolean {
+  return decisions[reason === "accessibility" ? "violations" : "image"] === "rejected"
 }
 
 /** How much of the picture differs, from 0 to 1. Three digits are enough, and a tiny difference never becomes 0. */
