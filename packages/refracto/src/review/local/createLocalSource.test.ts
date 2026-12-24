@@ -182,7 +182,7 @@ describe("a flaky story", () => {
   const violations = [{ ...contrast, isNew: true }]
   const { visual } = createEdit("card--default").outcome as Extract<StoryResult["outcome"], { status: "captured" }>
 
-  /** Opens a run whose stories still have the baselines that it compared them with. */
+  /** Opens a run whose stories still have the baselines that it compared them with, and whose pictures are all here. */
   async function openWithBaselines(...results: StoryResult[]) {
     const run = createRun(results)
     const project = await openRun(run)
@@ -190,6 +190,7 @@ describe("a flaky story", () => {
       run,
       results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
     )
+    await Promise.all([approvedImage, "new"].map((image) => project.blobs.write(image, new Uint8Array(24))))
 
     return project
   }
@@ -224,6 +225,36 @@ describe("a flaky story", () => {
     })
   })
 
+  it("can be approved like any other, and stays flaky", async () => {
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"))
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    await source.submitReview("run-1", { verdicts: { "card--default": "approved" }, acceptedIssues: {}, note: "" })
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "approved",
+      counts: { changed: 1, approved: 1, open: 0 },
+      changes: [{ verdict: "approved", flaky: { evidence: null } }]
+    })
+    expect(await readBaselines()).toEqual({
+      "card--default/default": { image: "new", violations: {}, flaky: true }
+    })
+  })
+
+  it("sends the run back when someone rejects it", async () => {
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"))
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": "rejected" },
+      acceptedIssues: {},
+      note: "The edge is gone"
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "rejected", changes: [{ verdict: "rejected" }] })
+    expect(await readBaselines()).toMatchObject({ "card--default/default": { image: approvedImage, flaky: true } })
+  })
+
   it("can have its new violations accepted without its picture becoming the baseline", async () => {
     const accessibility = { status: "checked", reused: false, strict: false, violations } as const
     const { source, readBaselines } = await openWithBaselines(
@@ -233,7 +264,7 @@ describe("a flaky story", () => {
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { open: 1 } })
 
     await source.submitReview("run-1", {
-      verdicts: { "card--default": "approved" },
+      verdicts: {},
       acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
       note: ""
     })
@@ -262,7 +293,27 @@ describe("a flaky story", () => {
 
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
     expect(await readBaselines()).toEqual({
-      "card--default/default": { image: approvedImage, violations: {}, flaky: true }
+      "card--default/default": { image: "new", violations: {}, flaky: true }
+    })
+  })
+
+  it("needs a review when a mode without the mark changes, until someone marks that one too", async () => {
+    const { source } = await openWithBaselines(
+      createEdit("card--default", { isFlaky: true }),
+      createEdit("card--default", { key: "card--default/dark", mode: "dark" })
+    )
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { open: 1 },
+      changes: [{ flaky: null }]
+    })
+
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "unchanged",
+      counts: { open: 0 },
+      changes: [{ flaky: { evidence: null } }]
     })
   })
 

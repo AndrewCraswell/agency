@@ -95,7 +95,7 @@ export const Comments: Story = { args: { comments: { ...comments, list: conversa
 export const PointingAtAPart: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Comment on the picture (C)" }))
-    await canvas.findByRole("button", { name: "Done" })
+    await canvas.findByRole("button", { name: "Comment on the picture (C)", pressed: true })
     await pointAtCorner(canvas, userEvent)
   }
 }

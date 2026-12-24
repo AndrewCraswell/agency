@@ -1,16 +1,18 @@
-import { Body1Strong, Button, mergeClasses, Tooltip } from "@fluentui/react-components"
+import { Body1Strong, Button, mergeClasses, ToggleButton } from "@fluentui/react-components"
 import {
   Checkmark20Filled,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
-  DismissCircle20Regular
+  ChevronDown20Regular,
+  ChevronUp20Regular,
+  DismissCircle20Regular,
+  WeatherSnowflake20Filled,
+  WeatherSnowflake20Regular
 } from "@fluentui/react-icons"
 import { plural } from "../../../../../../plural.ts"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { ConfirmDialog } from "../../../../../shared/components/ConfirmDialog/ConfirmDialog.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
 import { StatusIcon } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
-import { statusOfBlock, type Block, type Flag } from "../../../../../shared/state/review.ts"
+import type { Flag } from "../../../../../shared/state/review.ts"
 import type { Review } from "../../../useReview.ts"
 import { useDecisionBarStyles } from "./DecisionBar.styles.ts"
 
@@ -19,70 +21,82 @@ export interface DecisionBarProps {
   change: Change
   review: Review
   isRoomy: boolean
+  /** On a phone, the snowflake alone stands for a flaky story. */
+  isSmall: boolean
   /** Whether people can go to another change from here. */
   showsSteps: boolean
   /** A picture didn't load, so nobody can approve what it shows. */
   isBroken: boolean
+  showsFlaky: boolean
+  /** Why nobody can mark this story as flaky, or null when they can. */
+  flakyProblem: string | null
   onMove: (step: number) => void
   onDecide: (verdict: Verdict) => void
   onToggleFlaky: () => void
-  onShowBlock: (tab: Block["tab"]) => void
 }
 
-/** Approve or reject, and go on to the next change. */
+/** Decide on a change, and go on to the next one. Every button keeps its place, whatever the state of the story. */
 export function DecisionBar(props: DecisionBarProps) {
-  const { run, change, review, isRoomy, showsSteps, isBroken, onMove, onDecide, onToggleFlaky, onShowBlock } = props
+  const { run, change, review, isRoomy, isSmall, showsSteps, isBroken, showsFlaky, flakyProblem } = props
+  const { onMove, onDecide, onToggleFlaky } = props
   const classes = useDecisionBarStyles()
   const verdict = review.verdictOf(change)
-  const isSetAside = review.isSetAside(change)
-  const block = review.findBlock(change)
   const size = isRoomy ? "large" : "medium"
-  const approveHint = block?.reason ?? (isBroken ? "Load both pictures first" : "Approve (A)")
+  const approveProblem = review.findBlock(change)?.reason ?? (isBroken ? "Load both pictures first" : null)
+  const rejectProblem = review.canReject(change) ? null : "The story failed, so there’s no picture to reject"
   const screenshots = plural(change.size, "screenshot")
   const decision = describeDecision(change, verdict)
+  const isFlaky = change.flaky !== null
 
   return (
     <>
       {showsSteps && (
         <>
           <Hint label="Previous (K)">
-            <Button appearance="subtle" icon={<ChevronLeft20Regular />} onClick={() => onMove(-1)} />
+            <Button appearance="subtle" icon={<ChevronUp20Regular />} onClick={() => onMove(-1)} />
           </Hint>
           <Hint label="Next (J)">
-            <Button appearance="subtle" icon={<ChevronRight20Regular />} onClick={() => onMove(1)} />
+            <Button appearance="subtle" icon={<ChevronDown20Regular />} onClick={() => onMove(1)} />
           </Hint>
         </>
       )}
-      {(verdict || isSetAside) && (
-        <>
-          <span className={classes.decision}>
-            <StatusIcon status={decision.status} />
-            <Body1Strong>{decision.label}</Body1Strong>
-          </span>
-          {(verdict ? review.isLive : change.flaky) && (
-            <Button
-              appearance="subtle"
-              size={size}
-              className={classes.action}
-              onClick={() => (verdict ? review.decide([change], null) : onToggleFlaky())}
-            >
-              {verdict ? "Undo" : "Not flaky"}
-            </Button>
-          )}
-        </>
+      {showsFlaky && (
+        <Hint
+          label={flakyProblem ?? (isFlaky ? "Not flaky (F)" : "Mark as flaky (F)")}
+          isDescription={flakyProblem !== null}
+        >
+          <ToggleButton
+            appearance="subtle"
+            size={size}
+            checked={isFlaky}
+            icon={isFlaky ? <WeatherSnowflake20Filled /> : <WeatherSnowflake20Regular />}
+            aria-label="Flaky"
+            disabledFocusable={flakyProblem !== null}
+            className={classes.action}
+            onClick={onToggleFlaky}
+          >
+            {!isSmall && "Flaky"}
+          </ToggleButton>
+        </Hint>
       )}
-      {review.isLive && !verdict && !isSetAside && (
+      {decision && (
+        <span className={classes.decision}>
+          <StatusIcon status={decision.status} />
+          <Body1Strong>{decision.label}</Body1Strong>
+        </span>
+      )}
+      {verdict && review.isLive && (
+        <Button
+          appearance="subtle"
+          size={size}
+          className={classes.action}
+          onClick={() => review.decide([change], null)}
+        >
+          Undo
+        </Button>
+      )}
+      {review.isLive && !verdict && change.needsDecision && (
         <>
-          {block && (
-            <Tooltip content={block.reason} relationship="description">
-              <Button
-                appearance="subtle"
-                aria-label={block.label}
-                icon={<StatusIcon status={statusOfBlock(block)} />}
-                onClick={() => onShowBlock(block.tab)}
-              />
-            </Tooltip>
-          )}
           {run.unit === "screenshot" ? (
             <>
               <ConfirmDialog
@@ -112,25 +126,26 @@ export function DecisionBar(props: DecisionBarProps) {
             </>
           ) : (
             <>
-              <Hint label="Reject (R)">
+              <Hint label={rejectProblem ?? "Reject (R)"} isDescription={rejectProblem !== null}>
                 <Button
                   appearance="subtle"
                   size={size}
-                  icon={<DismissCircle20Regular />}
+                  icon={isRoomy ? <DismissCircle20Regular /> : undefined}
                   aria-label="Reject"
+                  disabledFocusable={rejectProblem !== null}
                   className={classes.action}
                   onClick={() => onDecide("rejected")}
                 >
                   Reject
                 </Button>
               </Hint>
-              <Hint label={approveHint}>
+              <Hint label={approveProblem ?? "Approve (A)"} isDescription={approveProblem !== null}>
                 <Button
                   appearance="primary"
                   size={size}
                   icon={<Checkmark20Filled />}
                   aria-label="Approve"
-                  disabledFocusable={block !== null || isBroken}
+                  disabledFocusable={approveProblem !== null}
                   className={mergeClasses(classes.approve, isRoomy && classes.roomyApprove)}
                   onClick={() => onDecide("approved")}
                 >
@@ -145,14 +160,14 @@ export function DecisionBar(props: DecisionBarProps) {
   )
 }
 
-/** Says what was decided, or why nobody has to. */
-function describeDecision({ needsDecision }: Change, verdict: Verdict | null): Flag {
+/** Says what was decided, or that nobody has to. */
+function describeDecision({ needsDecision }: Change, verdict: Verdict | null): Flag | null {
   if (!needsDecision) {
     return { status: "error", label: "Already failing on main" }
   }
 
   if (!verdict) {
-    return { status: "flaky", label: "Flaky, set aside" }
+    return null
   }
 
   return verdict === "approved" ? { status: "passed", label: "Approved" } : { status: "failed", label: "Rejected" }

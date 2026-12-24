@@ -3,7 +3,7 @@ import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contrac
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Decision, ImageComparison, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
 import { countViolations } from "./accessibility.ts"
-import { hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "./gate.ts"
+import { canReview, hasFailedAccessibility, hasNewFailure, type ReviewPart } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
 import { isOnMain } from "./mainBranch.ts"
 
@@ -43,7 +43,7 @@ export function applyDecisions(
     decisions
       .filter(
         ({ key, part }) =>
-          key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
+          key === result.key && (part === "failure" ? canRecordFailure(result) : canReview(result, part))
       )
       .reduce(decidePart, result)
 

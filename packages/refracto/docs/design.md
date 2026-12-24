@@ -257,7 +257,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
   another mode, that change still needs a review.
 - **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
-  Marking a story is saved straight away, and not with the review, because it isn't an approval.
+  Someone can still approve or reject its picture, and then it counts like any other story. Marking a story is saved straight
+  away, and not with the review, because it isn't an approval.
 - **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
   notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In
   other runs the link is turned off and says why.
@@ -424,8 +425,15 @@ app. The mark is part of the story's baselines, in every mode, so it is reviewed
   interaction test sometimes fails, so leaving failures out would miss the point.
 - **New accessibility violations still need a decision.** They come from what the story contains, and rarely from timing. So
   does the removal of the story, or of one of its modes. The review then opens on that mode.
-- **The approved picture stays the same.** Every run still captures the story and compares it. Someone who changed it on
-  purpose takes the mark away, approves the picture, and marks it again.
+- **The approved picture stays the same until someone approves a new one.** Every run still captures the story and compares
+  it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Accepting only its
+  new violations doesn't approve the picture.
+- **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
+  said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
+  rejected, because there is no picture to decide on.
+- **A new or removed story can't be marked.** The mark belongs to an approved picture, and those stories have none.
+- **A mode that was added later is flaky too,** because the mark is about the story. If another branch approved the mode
+  without the mark, a change in it needs a review until someone marks the story again.
 - **Any branch can add the mark,** unlike a known failure. A person decides it by name, and the pull request shows it.
 - **It outlives a browser upgrade.** Until the story has a baseline in the new environment, the mark from the newest earlier
   one counts.

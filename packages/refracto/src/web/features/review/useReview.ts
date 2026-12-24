@@ -1,4 +1,4 @@
-import { omit, pick } from "es-toolkit"
+import { mapValues, omit, pick } from "es-toolkit"
 import type {
   Change,
   Conversation,
@@ -16,10 +16,10 @@ import { useAttempt } from "../../shared/hooks/useAttempt.ts"
 import { useMyAnswer } from "../../shared/hooks/useMyAnswer.ts"
 import { EMPTY_DRAFT, useDrafts } from "../../shared/state/drafts.ts"
 import {
+  canReject,
   findBlock,
   groupOf,
   isSetAside,
-  isSettledFlaky,
   isWaiting,
   newIssuesOf,
   verdictOf,
@@ -98,7 +98,7 @@ export function useReview(run: RunDetails) {
           verdict,
           saved: change.verdict,
           size: change.size,
-          wasOpen: isWaiting(change, EMPTY_DRAFT)
+          isOptional: isOptional(change)
         }
       ])
     )
@@ -109,6 +109,27 @@ export function useReview(run: RunDetails) {
         ...current,
         verdicts: { ...omit({ ...current.verdicts }, ids), ...before }
       }))
+  }
+
+  async function markFlaky(changes: readonly Change[], isFlaky: boolean) {
+    const isSaved = await attempt(() =>
+      setFlaky({ runId: run.id, storyIds: changes.map(({ id }) => id), isFlaky }).unwrap()
+    )
+
+    if (isSaved) {
+      // The run stops or starts waiting for these stories, so decisions that were already made count differently.
+      update(run.id, (current) => ({
+        ...current,
+        verdicts: mapValues({ ...current.verdicts }, (decision, id) => {
+          const change = changes.find((other) => other.id === id)
+          const flaky = isFlaky ? { evidence: null } : null
+
+          return change ? { ...decision, isOptional: isOptional({ ...change, flaky }) } : decision
+        })
+      }))
+    }
+
+    return isSaved
   }
 
   return {
@@ -132,6 +153,7 @@ export function useReview(run: RunDetails) {
     isWaiting: (change: Change) => isWaiting(change, draft),
     newIssuesOf: (change: Change) => newIssuesOf(change, draft),
     findBlock: findAnyBlock,
+    canReject: (change: Change) => canReject(change, draft),
     decide,
     setNote: ({ text, ...people }: Pick<CommentDraft, "guests" | "mentions" | "text">) =>
       update(run.id, (current) => ({ ...current, note: text, ...people })),
@@ -143,12 +165,11 @@ export function useReview(run: RunDetails) {
           [change.id]: { ...current.acceptedIssues[change.id], [issue.id]: reason }
         }
       })),
-    markFlaky: (changes: readonly Change[], isFlaky: boolean) =>
-      attempt(() => setFlaky({ runId: run.id, storyIds: changes.map(({ id }) => id), isFlaky }).unwrap()),
+    markFlaky,
     toSubmission: (): ReviewSubmission => ({
       verdicts: Object.fromEntries(
         run.changes.flatMap((change) => {
-          const verdict = verdictOf(change, draft) ?? (isSettledFlaky(change, draft) ? "approved" : null)
+          const verdict = verdictOf(change, draft)
 
           return verdict ? [[change.id, verdict]] : []
         })
@@ -158,4 +179,9 @@ export function useReview(run: RunDetails) {
       mentions: keepMentioned(note, mentions)
     })
   }
+}
+
+/** Whether the run doesn't wait for a decision about this change, so that one only counts once it is made. */
+function isOptional(change: Change): boolean {
+  return isSetAside({ ...change, verdict: null }, EMPTY_DRAFT)
 }

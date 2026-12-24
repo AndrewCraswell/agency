@@ -58,6 +58,8 @@ export async function describeChange(
   const knownFailures = results.filter(hasKnownFailure)
   const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
   const failures = failsOnMain ? knownFailures : newFailures
+  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
+  const hasUnmarkedChange = changes.some(({ isFlaky, outcome }) => !isFlaky && outcome.status !== "removed")
   const [shots, uncompared] = await Promise.all([
     Promise.all(results.map((result) => describeShot(run, result, findPicture))),
     Promise.all(results.map((result) => isUncompared(result, findPicture)))
@@ -78,7 +80,7 @@ export async function describeChange(
     failsOnMain,
     failure: describeFailure(failures),
     test: describeTest(results, failures),
-    flaky: results.some(({ isFlaky }) => isFlaky) ? { evidence: null } : null,
+    flaky: results.some(({ isFlaky }) => isFlaky) && !hasUnmarkedChange ? { evidence: null } : null,
     isUnstable: results.some(
       ({ outcome }) =>
         outcome.status === "captured" && outcome.visual.status !== "unchanged" && outcome.visual.unstable === true

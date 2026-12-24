@@ -46,11 +46,14 @@ function withSlowNames(text: string): Partial<ReviewSource> {
   }
 }
 
+/** The comment tool, while the next click on the picture places a comment. */
+const placingOf = (page: Page) => page.getByRole("button", { name: "Comment on the picture (C)", pressed: true })
+
 /** Clicks the part of the picture that shows, at this share of its width and height. */
 async function pointAt(page: Page, x: number, y: number) {
   await page.getByRole("img", { name: /, after$/ }).waitFor()
   await page.keyboard.press("c")
-  await page.getByRole("button", { name: "Done" }).waitFor()
+  await placingOf(page).waitFor()
   const picture = await page.getByRole("region", { name: "Comparison" }).getByRole("presentation").last().boundingBox()
   await page.mouse.click(picture!.x + picture!.width * x, picture!.y + picture!.height * y)
   await boxOf(page).waitFor()
@@ -175,7 +178,7 @@ describe("commenting on a picture", () => {
     await page.getByRole("img", { name: /, after$/ }).waitFor()
 
     await page.keyboard.press("c")
-    await page.getByRole("button", { name: "Done" }).waitFor()
+    await placingOf(page).waitFor()
     await page.keyboard.press("Enter")
     await boxOf(page).fill("The gap looks uneven")
     await page.keyboard.press("Enter")
@@ -183,15 +186,16 @@ describe("commenting on a picture", () => {
     await expect.poll(() => findConversation(source, "uneven")).toMatchObject({ place: { x: 0.5, y: 0.5 } })
   })
 
-  it("stops when someone presses Escape, and brings the decisions back", async () => {
+  it("keeps the decisions in place, and stops when someone presses Escape", async () => {
     const { page } = await openApp(ON_A_CHECKBOX)
     await page.getByRole("img", { name: /, after$/ }).waitFor()
 
     await page.keyboard.press("c")
-    await expect.poll(isShown(page.getByText("Click a part, or drag over an area"))).toBe(true)
+    await placingOf(page).waitFor()
+    expect(await isShown(page.getByRole("button", { name: "Approve", exact: true }))()).toBe(true)
     await page.keyboard.press("Escape")
 
-    await expect.poll(isShown(page.getByRole("button", { name: "Approve", exact: true }))).toBe(true)
+    await expect.poll(() => placingOf(page).count()).toBe(0)
   })
 
   it("keeps what someone types while it reads a picture, and sends both", async () => {

@@ -25,11 +25,10 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
   const { ordered } = review
   const position = ordered.findIndex(({ id }) => id === change.id)
   const name = `${change.title} ${change.subtitle}`
+  const isFlaky = change.flaky !== null
   // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
-  const canBeFlaky =
-    run.unit === "story" &&
-    (change.flaky !== null ||
-      (review.isLive && change.needsDecision && change.status === "changed" && review.verdictOf(change) === null))
+  const showsFlaky = run.unit === "story" && (isFlaky || (review.isLive && change.needsDecision))
+  const flakyProblem = isFlaky ? null : describeFlakyProblem(change)
 
   const open = ({ id: changeId }: Change) =>
     navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId }, search: comments.search })
@@ -63,25 +62,33 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
   }
 
   function decide(verdict: Verdict) {
-    const isBlocked = verdict === "approved" && (isBroken || review.findBlock(change) !== null)
+    const isAllowed = verdict === "approved" ? !isBroken && review.findBlock(change) === null : review.canReject(change)
 
-    if (review.isLive && !review.isSetAside(change) && !isBlocked) {
+    if (review.isLive && change.needsDecision && isAllowed) {
       const undo = review.decide([change], verdict)
       advance(`${verdict === "approved" ? "Approved" : "Rejected"} ${name}`, undo)
     }
   }
 
   async function toggleFlaky() {
-    const wasFlaky = change.flaky !== null
+    const verdict = review.verdictOf(change)
 
-    if (!canBeFlaky || !(await review.markFlaky([change], !wasFlaky))) {
+    if (!showsFlaky || flakyProblem || !(await review.markFlaky([change], !isFlaky))) {
       return
     }
 
-    const undo = () => void review.markFlaky([change], wasFlaky)
+    // Nobody rejects what doesn't block, so a rejection from this review goes away with the mark.
+    const restoreVerdict = !isFlaky && verdict === "rejected" ? review.decide([change], null) : null
+    const undo = () => {
+      restoreVerdict?.()
+      void review.markFlaky([change], isFlaky)
+    }
 
-    if (wasFlaky) {
-      notify({ title: `${name} isn’t flaky`, body: "It needs a review again.", onUndo: undo })
+    if (isFlaky) {
+      const body = verdict ? undefined : "It needs a review again."
+      notify({ title: `${name} isn’t flaky`, body, onUndo: undo })
+    } else if (verdict === "approved") {
+      notify({ title: "Marked as flaky", body: "It won’t block pull requests.", onUndo: undo })
     } else if (review.newIssuesOf(change).length > 0) {
       notify({
         title: "Marked as flaky",
@@ -99,5 +106,14 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
     }
   }
 
-  return { canBeFlaky, open, move, decide, toggleFlaky }
+  return { showsFlaky, flakyProblem, open, move, decide, toggleFlaky }
+}
+
+/** Says why someone can't mark a story, or returns null when they can. The mark needs an approved picture to go with. */
+function describeFlakyProblem({ status }: Change): string | null {
+  if (status === "new") {
+    return "A new story can’t be flaky yet"
+  }
+
+  return status === "removed" ? "A removed story can’t be flaky" : null
 }

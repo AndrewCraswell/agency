@@ -15,9 +15,14 @@ const REASONS: readonly [ReviewReason, (result: StoryResult) => boolean][] = [
 
 /**
  * Whether a person must decide on this part of a result before it can pass. The picture of a flaky story can change at any
- * time, so nobody has to, but its new violations still count.
+ * time, so nobody has to. Once someone did, that counts, and its new violations always do.
  */
 export function needsReview(result: StoryResult, part: ReviewPart): boolean {
+  return canReview(result, part) && !(part === "image" && isPictureExcused(result))
+}
+
+/** Whether there is something to decide in this part of a result, also when nobody has to. */
+export function canReview(result: StoryResult, part: ReviewPart): boolean {
   const { outcome } = result
 
   if (outcome.status === "failed") {
@@ -28,7 +33,12 @@ export function needsReview(result: StoryResult, part: ReviewPart): boolean {
     return part === "image"
   }
 
-  return part === "image" ? outcome.visual.status !== "unchanged" && !result.isFlaky : hasNewViolations(result)
+  return part === "image" ? outcome.visual.status !== "unchanged" : hasNewViolations(result)
+}
+
+/** Whether a story is flaky, and nobody decided on its picture. */
+function isPictureExcused({ isFlaky = false, decisions, outcome }: StoryResult): boolean {
+  return isFlaky && outcome.status === "captured" && decisions.image === null
 }
 
 /** Whether a story failed in a way that the main branch doesn't. Nobody can accept it, so it blocks the merge. */
@@ -41,7 +51,7 @@ export function isSetAside(result: StoryResult): boolean {
   const { isFlaky = false, outcome } = result
 
   if (outcome.status === "captured") {
-    return isFlaky && outcome.visual.status !== "unchanged"
+    return isPictureExcused(result) && outcome.visual.status !== "unchanged"
   }
 
   return isFlaky && outcome.status === "failed" && !hasKnownFailure(result)

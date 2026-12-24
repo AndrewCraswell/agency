@@ -9,8 +9,8 @@ export interface DraftVerdict {
   /** What the run had saved for it, so that lists can count it without loading the whole run. */
   saved: Verdict | null
   size: number
-  /** Whether the run counted it as waiting for a decision. */
-  wasOpen: boolean
+  /** Set when the run doesn't wait for this decision, because the story is flaky. */
+  isOptional?: boolean
 }
 
 export interface Draft {

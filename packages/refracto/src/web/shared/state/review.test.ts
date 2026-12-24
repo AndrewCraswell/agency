@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
 import { EMPTY_DRAFT, type Draft } from "./drafts.ts"
-import { countWithDraft, describeFlag, findBlock, groupOf, isSettledFlaky, isWaiting, leadShot } from "./review.ts"
+import {
+  canReject,
+  countWithDraft,
+  describeFlag,
+  findBlock,
+  groupOf,
+  isSetAside,
+  isWaiting,
+  leadShot
+} from "./review.ts"
 
 const failed = sampleChange("dialog--default")
 const withIssues = sampleChange("button--form")
@@ -55,13 +64,22 @@ it("asks about a flaky story that is gone in one mode, and opens on that mode", 
   expect(leadShot({ ...flaky, flaky: null })?.id).toBe(shot!.id)
 })
 
-it("counts a flaky story as settled once its last new issue is accepted", () => {
+it("sets a flaky story aside once its last new issue is accepted", () => {
   const flaky = { ...withIssues, flaky: { evidence: null } }
   const newIssues = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)
 
-  expect(isSettledFlaky(flaky, EMPTY_DRAFT)).toBe(false)
-  expect(isSettledFlaky(flaky, accept(newIssues))).toBe(true)
-  expect(isSettledFlaky({ ...plain, flaky: { evidence: null } }, EMPTY_DRAFT)).toBe(false)
+  expect(isSetAside(flaky, EMPTY_DRAFT)).toBe(false)
+  expect(isSetAside(flaky, accept(newIssues))).toBe(true)
+})
+
+it("lets people decide on a flaky story, but not on a failure in it", () => {
+  const flaky = { evidence: null }
+
+  expect(findBlock({ ...plain, flaky }, EMPTY_DRAFT)).toBeNull()
+  expect(canReject({ ...plain, flaky }, EMPTY_DRAFT)).toBe(true)
+  expect(findBlock({ ...failed, issues: [], flaky }, EMPTY_DRAFT)).toMatchObject({ tab: "tests" })
+  expect(canReject({ ...failed, issues: [], flaky }, EMPTY_DRAFT)).toBe(false)
+  expect(canReject(failed, EMPTY_DRAFT)).toBe(true)
 })
 
 describe("a changed story whose approved picture isn’t on this computer", () => {
@@ -110,7 +128,7 @@ describe("a story that already fails on main", () => {
   it("keeps no decision that someone made before the failure was recorded", () => {
     const rejected: Draft = {
       ...EMPTY_DRAFT,
-      verdicts: { [known.id]: { verdict: "rejected", saved: null, size: 1, wasOpen: true } }
+      verdicts: { [known.id]: { verdict: "rejected", saved: null, size: 1 } }
     }
 
     expect(groupOf(known, rejected)).toBe("known")
@@ -134,7 +152,7 @@ describe("counting unsent decisions", () => {
   const draftOf = (verdict: Draft["verdicts"][string]): Draft => ({ ...EMPTY_DRAFT, verdicts: { story: verdict } })
 
   it("moves a decided story from open to decided", () => {
-    const next = countWithDraft(run, draftOf({ verdict: "approved", saved: null, size: 1, wasOpen: true }))
+    const next = countWithDraft(run, draftOf({ verdict: "approved", saved: null, size: 1 }))
 
     expect(next).toMatchObject({
       open: counts.open - 1,
@@ -144,7 +162,7 @@ describe("counting unsent decisions", () => {
   })
 
   it("puts a saved decision back in the open ones when someone undoes it", () => {
-    const next = countWithDraft(run, draftOf({ verdict: null, saved: "approved", size: 1, wasOpen: false }))
+    const next = countWithDraft(run, draftOf({ verdict: null, saved: "approved", size: 1 }))
 
     expect(next).toMatchObject({
       open: counts.open + 1,
@@ -153,11 +171,17 @@ describe("counting unsent decisions", () => {
     })
   })
 
+  it("counts a flaky story, which waits for nobody, only while it has a decision", () => {
+    const decided = countWithDraft(run, draftOf({ verdict: "approved", saved: null, size: 1, isOptional: true }))
+    const undone = countWithDraft(run, draftOf({ verdict: null, saved: "approved", size: 1, isOptional: true }))
+
+    expect(decided).toMatchObject({ open: counts.open, decided: counts.decided + 1, changed: counts.changed + 1 })
+    expect(undone).toMatchObject({ open: counts.open, decided: counts.decided - 1, changed: counts.changed - 1 })
+  })
+
   it("leaves a finished run alone", () => {
     const finished = sampleRun("1038")
 
-    expect(countWithDraft(finished, draftOf({ verdict: "approved", saved: null, size: 1, wasOpen: true }))).toEqual(
-      finished.counts
-    )
+    expect(countWithDraft(finished, draftOf({ verdict: "approved", saved: null, size: 1 }))).toEqual(finished.counts)
   })
 })

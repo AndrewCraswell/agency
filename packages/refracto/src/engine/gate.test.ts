@@ -61,6 +61,20 @@ it("sets a flaky story aside when it changes or fails, but still asks about its 
   })
 })
 
+it("counts a flaky story like any other once someone decided on its picture", () => {
+  const flaky = { ...story("changes", changed(20)), isFlaky: true }
+  const decideOn = (image: "accepted" | "rejected") =>
+    summarizeRun(createRun([{ ...flaky, decisions: { image, violations: null } }]))
+
+  expect(decideOn("accepted")).toMatchObject({ passed: true, changed: 1, flaky: 0, toReview: [] })
+  expect(decideOn("rejected")).toMatchObject({
+    passed: false,
+    changed: 1,
+    flaky: 0,
+    toReview: [{ reasons: ["changed"] }]
+  })
+})
+
 it("lists the stories to review, the most urgent and the largest change first", () => {
   const accepted = story("accepted", changed(900))
   const run = createRun([

@@ -1,16 +1,14 @@
-import { useNavigate } from "@tanstack/react-router"
 import { parseAsString, useQueryState } from "nuqs"
 import { useState } from "react"
 import type { Change, RunDetails } from "../../../../../../review/model.ts"
 import { CompareLayout } from "../../../../../shared/components/CompareLayout/CompareLayout.tsx"
 import { useDetailsPanel } from "../../../../../shared/components/CompareLayout/useDetailsPanel.ts"
-import { linkToConversation } from "../../../../../shared/components/Conversation/Conversation.utils.ts"
 import { Stage } from "../../../../../shared/components/Stage/Stage.tsx"
 import { StoryMenu } from "../../../../../shared/components/StoryMenu/StoryMenu.tsx"
 import { ViewSwitch } from "../../../../../shared/components/ViewSwitch/ViewSwitch.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import type { CompareView } from "../../../../../shared/state/preferences.ts"
-import { leadShot, type Block } from "../../../../../shared/state/review.ts"
+import { leadShot } from "../../../../../shared/state/review.ts"
 import { useCommentsPanel } from "../../../useCommentsPanel.ts"
 import { useReview } from "../../../useReview.ts"
 import { CommentsPanel } from "../Comments/CommentsPanel.tsx"
@@ -35,7 +33,6 @@ export interface CompareProps {
 
 /** One change up close, with what changed and what to do about it. */
 export function Compare({ run, change }: CompareProps) {
-  const navigate = useNavigate()
   const review = useReview(run)
   const comments = useCommentsPanel()
   const panel = useDetailsPanel(comments)
@@ -63,22 +60,6 @@ export function Compare({ run, change }: CompareProps) {
   function chooseView(next: CompareView) {
     setView(next)
     setTab("visual")
-  }
-
-  function handleShowBlock(tabOrComments: Block["tab"]) {
-    if (tabOrComments === "comments") {
-      const conversation = review.holding.find(({ place }) => place?.changeId === change.id)
-
-      if (conversation) {
-        void navigate(linkToConversation(run.id, conversation, comments.isOpen))
-      }
-
-      return
-    }
-
-    void setMode(null)
-    setTab(tabOrComments)
-    panel.open()
   }
 
   useCompareKeys({ run, shot, actions, onView: chooseView, onToggleDetails: panel.toggle })
@@ -132,17 +113,7 @@ export function Compare({ run, change }: CompareProps) {
           shot?.before &&
           shot.after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />
         }
-        menu={
-          shot && (
-            <StoryMenu
-              hasShortcuts
-              story={shot}
-              runId={run.id}
-              isFlaky={change.flaky !== null}
-              onToggleFlaky={actions.canBeFlaky ? actions.toggleFlaky : undefined}
-            />
-          )
-        }
+        menu={shot && <StoryMenu hasShortcuts story={shot} runId={run.id} />}
       >
         <Stage
           pictures={{
@@ -166,12 +137,14 @@ export function Compare({ run, change }: CompareProps) {
             change={change}
             review={review}
             isRoomy={panel.isRoomy}
-            showsSteps={panel.isRoomy || panel.isSmall}
+            isSmall={panel.isSmall}
+            showsSteps={panel.showsSteps}
             isBroken={isBroken}
+            showsFlaky={actions.showsFlaky}
+            flakyProblem={actions.flakyProblem}
             onMove={actions.move}
             onDecide={actions.decide}
             onToggleFlaky={actions.toggleFlaky}
-            onShowBlock={handleShowBlock}
           />
         </Stage>
       </CompareLayout>

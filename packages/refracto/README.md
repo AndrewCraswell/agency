@@ -173,14 +173,15 @@ off the list. Failures can only be recorded from a run on `main` or `master`.
 
 Some stories look different now and then, or fail now and then, although nobody changed them. Fix such a story if you
 can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual causes. Until then, open it in the review app
-and choose **Mark as flaky**.
+and choose **Flaky** in the bar over the picture.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
-Its approved picture stays the same. New accessibility violations still need a decision, and so does removing the story
-or one of its modes.
+Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
+back like for any other story. New accessibility violations still need a decision, and so does removing the story or one
+of its modes.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
-the pull request's branch. When the story is fixed, choose **Not flaky** in the same place.
+the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
 
 ## Use it in CI
 

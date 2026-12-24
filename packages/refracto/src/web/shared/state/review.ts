@@ -59,11 +59,6 @@ export function isSetAside(change: Change, draft: Draft): boolean {
   )
 }
 
-/** Whether nothing but a flaky story's new issues needed a decision, and this person accepted them all. */
-export function isSettledFlaky(change: Change, draft: Draft): boolean {
-  return change.flaky !== null && change.issues.some(isOpenIssue) && isSetAside(change, draft)
-}
-
 export function isWaiting(change: Change, draft: Draft): boolean {
   return !verdictOf(change, draft) && !isSetAside(change, draft)
 }
@@ -88,8 +83,13 @@ export function groupOf(change: Change, draft: Draft): ReviewGroupId {
   return needsAttention(change) ? "attention" : "change"
 }
 
+/** Whether there is anything to turn down. A failure in a flaky story doesn't block, and has no picture to reject. */
+export function canReject(change: Change, draft: Draft): boolean {
+  return change.needsDecision && !(change.flaky && hasNewFailure(change) && isSetAside(change, draft))
+}
+
 export function findBlock(change: Change, draft: Draft): Block | null {
-  if (hasNewFailure(change) && !change.flaky) {
+  if (hasNewFailure(change) && (!change.flaky || isSetAside(change, draft))) {
     return change.failure
       ? { reason: "The story failed, so this can’t be approved", label: "Blocked by a failed story", tab: "tests" }
       : { reason: "A test failed, so this can’t be approved", label: "Blocked by a failed test", tab: "tests" }
@@ -170,17 +170,24 @@ export function countWithDraft({ outcome, counts }: RunSummary, draft: Draft): R
 
   const next = { ...counts }
 
-  for (const { verdict, saved, size, wasOpen } of Object.values(draft.verdicts)) {
+  for (const { verdict, saved, size, isOptional = false } of Object.values(draft.verdicts)) {
     if (saved) {
       next[saved] -= size
       next.decided -= 1
-      next.open += 1
     }
 
     if (verdict) {
       next[verdict] += size
       next.decided += 1
-      next.open -= saved || wasOpen ? 1 : 0
+    }
+
+    // A flaky story only counts as changed while someone has decided on it.
+    const added = Number(verdict !== null) - Number(saved !== null)
+
+    if (isOptional) {
+      next.changed += added * size
+    } else {
+      next.open -= added
     }
   }
 

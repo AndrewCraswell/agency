@@ -1,6 +1,6 @@
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
-import { hasFailedAccessibility, hasNewFailure, needsReview } from "../../engine/gate.ts"
+import { canReview, hasFailedAccessibility, hasNewFailure, type ReviewPart } from "../../engine/gate.ts"
 import type { ReviewSubmission } from "../model.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { describeStory } from "./describeStory.ts"
@@ -16,10 +16,11 @@ export async function toDecisions(
   { verdicts, acceptedIssues }: ReviewSubmission,
   findPicture: FindPicture
 ): Promise<ReviewDecision[]> {
+  const resultsOf = (storyId: string) => run.results.filter((result) => result.storyId === storyId)
   const stories = Object.entries(verdicts).map(([storyId, verdict]) => ({
     storyId,
     verdict,
-    results: run.results.filter((result) => result.storyId === storyId)
+    results: resultsOf(storyId)
   }))
 
   await Promise.all(
@@ -28,17 +29,32 @@ export async function toDecisions(
       .map(({ storyId, results }) => checkApproval(storyId, results, acceptedIssues[storyId] ?? {}, findPicture))
   )
 
-  return stories.flatMap(({ verdict, results }) =>
-    results.flatMap((result) =>
-      (["image", "violations"] as const)
-        .filter((part) => needsReview(result, part))
-        .map((part) => ({
-          key: result.key,
-          part,
-          decision: verdict === "approved" ? ("accepted" as const) : ("rejected" as const)
-        }))
-    )
+  // A flaky story whose new issues are all accepted needs no verdict, and its picture isn't approved with them.
+  const settled = Object.entries(acceptedIssues)
+    .filter(([storyId]) => !verdicts[storyId])
+    .map(([storyId, accepted]) => ({ results: resultsOf(storyId), accepted }))
+    .filter(({ results, accepted }) => results.some(({ isFlaky }) => isFlaky) && !hasOpenIssue(results, accepted))
+
+  return [
+    ...stories.flatMap(({ verdict, results }) =>
+      decide(results, ["image", "violations"], verdict === "approved" ? "accepted" : "rejected")
+    ),
+    ...settled.flatMap(({ results }) => decide(results, ["violations"], "accepted"))
+  ]
+}
+
+function decide(
+  results: readonly StoryResult[],
+  parts: readonly ReviewPart[],
+  decision: ReviewDecision["decision"]
+): ReviewDecision[] {
+  return results.flatMap((result) =>
+    parts.filter((part) => canReview(result, part)).map((part) => ({ key: result.key, part, decision }))
   )
+}
+
+function hasOpenIssue(results: readonly StoryResult[], accepted: Readonly<Record<string, string>>): boolean {
+  return describeIssues(results).some(({ id, isNew, isAccepted }) => isNew && !isAccepted && !accepted[id])
 }
 
 async function checkApproval(
@@ -59,7 +75,7 @@ async function checkApproval(
     throw new Error(`${label} failed, so it can’t be approved.`)
   }
 
-  if (describeIssues(results).some(({ id, isNew, isAccepted }) => isNew && !isAccepted && !accepted[id])) {
+  if (hasOpenIssue(results, accepted)) {
     throw new Error(`${label} has a new accessibility issue. Accept it with a reason, or reject the story.`)
   }
 

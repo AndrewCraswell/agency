@@ -75,7 +75,7 @@ function findStatus(change: Change, review: Review): Status | null {
     return verdict === "approved" ? "passed" : "failed"
   }
 
-  const block = review.findBlock(change)
+  const block = review.isSetAside(change) ? null : review.findBlock(change)
 
   return block && statusOfBlock(block)
 }

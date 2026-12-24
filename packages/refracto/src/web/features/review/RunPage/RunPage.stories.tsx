@@ -126,6 +126,8 @@ export const DetailsHidden: Story = {
   }
 }
 
+export const MarkedAsFlaky: Story = { parameters: { url: "/runs/1042/toast--success" } }
+
 export const OneChangeInManyScreenshots: Story = { parameters: { url: "/runs/1039/text" } }
 
 export const Comments: Story = { parameters: { url: "/runs/1042?comments=open" } }
@@ -156,7 +158,7 @@ export const PointingAtAPart: Story = {
     // The tools show before the pictures do.
     await waitFor(() => expect(findTool()).toBeEnabled())
     await userEvent.click(findTool())
-    await canvas.findByRole("button", { name: "Done" })
+    await canvas.findByRole("button", { name: "Comment on the picture (C)", pressed: true })
   }
 }
 

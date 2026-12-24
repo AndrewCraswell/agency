@@ -9,7 +9,6 @@ import { COVERING_QUERY, TIGHT_WIDTH } from "../../media.ts"
 import { BarDivider } from "../FloatingBar/BarDivider.tsx"
 import { FloatingBar } from "../FloatingBar/FloatingBar.tsx"
 import { Placeholder } from "../Placeholder/Placeholder.tsx"
-import { PlacingHint } from "./components/PlacingHint.tsx"
 import { StageBody } from "./components/StageBody.tsx"
 import { StageTools } from "./components/StageTools.tsx"
 import { ViewControls } from "./components/ViewControls.tsx"
@@ -184,10 +183,10 @@ export function Stage(props: StageProps) {
           onTool={setTool}
           onOutlineChanges={onOutlineChanges}
         />
-        {(tool === "comment" || props.children) && (
+        {props.children && (
           <>
             <BarDivider />
-            {tool === "comment" ? <PlacingHint onDone={() => setTool(null)} /> : props.children}
+            {props.children}
           </>
         )}
       </FloatingBar>

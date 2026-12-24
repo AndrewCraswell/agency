@@ -1,19 +1,9 @@
-import {
-  Body1Strong,
-  Button,
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-  Tooltip
-} from "@fluentui/react-components"
+import { Body1Strong, Button } from "@fluentui/react-components"
 import {
   Checkmark20Filled,
   Dismiss20Regular,
   DismissCircle20Regular,
-  MoreHorizontal20Regular,
-  Pulse20Regular
+  WeatherSnowflake20Regular
 } from "@fluentui/react-icons"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { BarDivider } from "../../../../../shared/components/FloatingBar/BarDivider.tsx"
@@ -24,6 +14,7 @@ import { useSelectionBarStyles } from "./SelectionBar.styles.ts"
 export interface SelectionBarProps {
   changes: readonly Change[]
   unit: RunDetails["unit"]
+  canReject: boolean
   canApprove: boolean
   onDecide: (verdict: Verdict) => void
   onClear: () => void
@@ -31,7 +22,8 @@ export interface SelectionBarProps {
 }
 
 /** What people can do with everything they selected at once. */
-export function SelectionBar({ changes, unit, canApprove, onDecide, onClear, onMarkFlaky }: SelectionBarProps) {
+export function SelectionBar(props: SelectionBarProps) {
+  const { changes, unit, canReject, canApprove, onDecide, onClear, onMarkFlaky } = props
   const classes = useSelectionBarStyles()
   const canBeFlaky = unit === "story" && changes.every(({ status }) => status !== "new")
 
@@ -42,7 +34,20 @@ export function SelectionBar({ changes, unit, canApprove, onDecide, onClear, onM
         <Button appearance="subtle" size="large" icon={<Dismiss20Regular />} onClick={onClear} />
       </Hint>
       <BarDivider />
-      <Button appearance="subtle" size="large" icon={<DismissCircle20Regular />} onClick={() => onDecide("rejected")}>
+      {canBeFlaky && (
+        <Hint label="Mark as flaky">
+          <Button appearance="subtle" size="large" icon={<WeatherSnowflake20Regular />} onClick={onMarkFlaky}>
+            Flaky
+          </Button>
+        </Hint>
+      )}
+      <Button
+        appearance="subtle"
+        size="large"
+        icon={<DismissCircle20Regular />}
+        disabledFocusable={!canReject}
+        onClick={() => onDecide("rejected")}
+      >
         Reject
       </Button>
       <Button
@@ -55,22 +60,6 @@ export function SelectionBar({ changes, unit, canApprove, onDecide, onClear, onM
       >
         Approve
       </Button>
-      {canBeFlaky && (
-        <Menu positioning="above-end">
-          <MenuTrigger disableButtonEnhancement>
-            <Tooltip content="More for the selection" relationship="label">
-              <Button appearance="subtle" size="large" icon={<MoreHorizontal20Regular />} />
-            </Tooltip>
-          </MenuTrigger>
-          <MenuPopover>
-            <MenuList>
-              <MenuItem icon={<Pulse20Regular />} onClick={onMarkFlaky}>
-                Mark as flaky
-              </MenuItem>
-            </MenuList>
-          </MenuPopover>
-        </Menu>
-      )}
     </FloatingBar>
   )
 }

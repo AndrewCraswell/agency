@@ -130,6 +130,7 @@ export function Overview({ run }: OverviewProps) {
             <SelectionBar
               changes={selected}
               unit={run.unit}
+              canReject={selected.every(review.canReject)}
               canApprove={selected.every((change) => !review.findBlock(change))}
               onDecide={(verdict) => decide(selected, verdict)}
               onClear={() => setSelectedIds([])}
