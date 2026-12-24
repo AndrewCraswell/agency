@@ -2,6 +2,7 @@ import path from "node:path"
 import { expect, it, onTestFinished, vi } from "vitest"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { VisualResult } from "../contracts/runRecord.ts"
+import { createExternalFileLog } from "../engine/externalFiles.ts"
 import { saveCaptures } from "../engine/storySelection.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
@@ -56,7 +57,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
     conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
     fingerprints: { stories: new Map([["button", hashBytes("button")]]), shared: "", covers: () => true },
     requestedFiles: new Map(),
-    online: new Set()
+    externalFiles: createExternalFileLog()
   })
   const mergeOnePart = async () => {
     const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))

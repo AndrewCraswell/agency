@@ -121,9 +121,16 @@ export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
   rendererId: z.string(),
   shared: z.string(),
   requestedFiles: z.record(z.string(), z.string().nullable()),
+  userAgent: z.string().nullable(),
   stories: z.record(
     z.string(),
-    z.strictObject({ fingerprint: z.string(), image, content: box.nullable(), accessibility: finishedCheck })
+    z.strictObject({
+      fingerprint: z.string(),
+      image,
+      externalFiles: z.record(z.url({ protocol: /^https?$/ }), z.string()),
+      content: box.nullable(),
+      accessibility: finishedCheck
+    })
   )
 })
 

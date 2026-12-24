@@ -3,6 +3,7 @@ import path from "node:path"
 import { expect, it, vi } from "vitest"
 import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
+import { createExternalFileLog } from "../engine/externalFiles.ts"
 import { saveCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
@@ -60,7 +61,7 @@ it("counts only the stories that a run with the same flag would capture", async 
     },
     fingerprints: await fingerprintViteBuild(before),
     requestedFiles: new Map(),
-    online: new Set()
+    externalFiles: createExternalFileLog()
   })
   await writeCaptures(path.join(project.directory, ".refracto"), captures!)
 

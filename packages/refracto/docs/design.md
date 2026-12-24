@@ -511,7 +511,7 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
   main branch's results. The main branch never starts from the last two, so nothing outdated stays in them.
 - **A pull request captures only [what can have changed](#capturing-only-what-can-have-changed).** Only the main branch saves
   its results, so a pull request can't change what another one compares with. When several machines share a run, they all
-  restore the results that the first one found. Otherwise they could divide different stories.
+  restore the results that the first one found.
 
 ### Capturing on cloud servers later
 
@@ -623,11 +623,16 @@ a capture turns out:
 | A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
 | The mode's viewport, color scheme, or globals | The stories in that mode are captured |
 | The approved picture isn't the one from the full run | That story is captured |
-| The story is new, failed, was unstable, or loaded something from another website | It is captured each time |
+| A file that the story loads from another website | That story is captured. Refracto asks for the file again, in the browser's name, because some websites send each browser another one |
+| The story is new, failed, or was unstable | It is captured each time |
+| The story asked another website for something that can't be compared, such as a request that sends data or had no answer | It is captured each time |
 
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its violations are compared with the ones that are accepted now. A run that left stories out never replaces
 `captures.json`, so mistakes can't add up: each comparison goes back to real captures.
+
+**With several machines**, each one takes its share of all the stories first, and then decides which of those to leave out.
+So when a website answers one machine and not another, that machine captures more, and no story is lost or captured twice.
 
 The [benchmark](benchmark.md#capturing-only-what-can-have-changed) shows how many stories this leaves out for real pull
 requests, and compares each one with a full capture.

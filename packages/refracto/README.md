@@ -162,7 +162,8 @@ A story is left out only when all of this is true:
 
 - Every file that it loads has the same content as before.
 - The picture from that earlier run is the approved one.
-- It didn't fail, wasn't unstable, and loaded nothing from another website.
+- It didn't fail, and it wasn't unstable.
+- The files that it loads from other websites, such as fonts, are the same. Refracto asks for them again to find out.
 
 Refracto captures every story when it can't be sure, and says why. This happens after a change to something that every
 story loads, to a file from Storybook's `staticDirs` that a story used, to the browser or the container's image, or to
@@ -173,8 +174,8 @@ The terminal, the reports, and the review app say which results come from the ea
 never as removed. The earlier results are in `.refracto/cache/captures.json`, which every full run replaces. Delete the
 file to start over.
 
-To split such a run, pass `--only-changed` to `refracto parts` and to each `refracto run --part`. Every machine needs
-the same `captures.json`.
+To split such a run, pass `--only-changed` to `refracto parts` and to each `refracto run --part`. Each machine needs
+`captures.json`, or it captures its whole share.
 
 ## Configure it
 

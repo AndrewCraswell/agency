@@ -1,6 +1,7 @@
 import type { Browser, Page } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
+import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
 import { measureContent } from "./measureContent.ts"
 import {
   drawStory,
@@ -57,6 +58,8 @@ export interface StoryPage {
 export interface HostWatcher {
   /** Called when a story asks another host for a file. */
   onExternalHost(host: string): void
+  /** Called when the browser has a file that the story asked another host for. */
+  onExternalAnswer(answer: ExternalAnswer): void
   /** Called when a file from another host didn't load. */
   onUnreachableHost(host: string): void
 }
@@ -213,7 +216,9 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
   return url.href
 }
 
-function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachableHost }: HostWatcher) {
+function watchRequests(page: Page, origin: string, hosts: HostWatcher) {
+  const { onExternalAnswer, onExternalHost, onUnreachableHost } = hosts
+  const readAnswer = createAnswerReader()
   const pending = new Set<unknown>()
   let notify: (() => void) | undefined
 
@@ -238,7 +243,19 @@ function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachab
       onExternalHost(url.host)
     }
   })
-  page.on("requestfinished", finish)
+  // Nothing can tell whether a connection that stays open would bring the same again, so it never counts as answered.
+  page.on("websocket", (socket) => onExternalHost(new URL(socket.url()).host))
+  page.on("requestfinished", async (request) => {
+    if (request.url().startsWith("http") && new URL(request.url()).origin !== origin) {
+      const answer = await readAnswer(request)
+
+      if (answer) {
+        onExternalAnswer(answer)
+      }
+    }
+
+    finish(request)
+  })
   page.on("requestfailed", (request) => {
     const { origin: requestOrigin, host, protocol } = new URL(request.url())
     // Leaving a story also stops its requests. That says nothing about the host.

@@ -13,6 +13,7 @@ import { hashBytes } from "../hash.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type ViolationCache } from "./accessibility.ts"
 import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
+import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
@@ -32,6 +33,8 @@ export interface CaptureWorkerOptions extends Pick<HostWatcher, "onUnreachableHo
   findBaseline(key: string): StoryBaseline
   /** Called when the story with this key asks another host for a file. */
   onExternalHost(host: string, key: string): void
+  /** Called with what that host sent. */
+  onExternalAnswer(answer: ExternalAnswer, key: string): void
   onResult?(result: StoryResult): void
 }
 
@@ -47,6 +50,7 @@ export async function startCaptureWorker(
       siteUrl,
       timeoutMs,
       onExternalHost: (host) => options.onExternalHost(host, currentKey),
+      onExternalAnswer: (answer) => options.onExternalAnswer(answer, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
   let storyPage: StoryPage = await openPage()

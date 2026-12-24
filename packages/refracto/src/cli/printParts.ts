@@ -1,5 +1,6 @@
 import { planCaptures } from "../engine/capturePlan.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
+import { readExternalFile } from "../engine/externalFiles.ts"
 import { divideRun } from "../engine/runParts.ts"
 import { readSiteFile } from "../engine/siteServer.ts"
 import { readStories } from "../engine/storybookBuild.ts"
@@ -53,7 +54,8 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     conditions: { settings, environment, rendererId },
     fingerprints,
     manifest,
-    readFile: (file) => readSiteFile(buildDir, file)
+    readFile: (file) => readSiteFile(buildDir, file),
+    readExternalFile
   })
 
   return toCapture.length

@@ -1,6 +1,9 @@
 import { readdir, rm } from "node:fs/promises"
-import { describe, expect, it } from "vitest"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
+import { describe, expect, it, onTestFinished } from "vitest"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { summarizeRun } from "./gate.ts"
@@ -294,8 +297,68 @@ describe("capturing only what can have changed", () => {
       })
     )
 
-    expect(parts.map(({ run }) => run.results.filter(({ unchangedSince }) => !unchangedSince).length)).toEqual([1, 1])
+    // Each machine decides for its own two stories.
+    expect(parts.map(({ run }) => run.results.map(({ unchangedSince }) => unchangedSince ?? "captured"))).toEqual([
+      ["abc", "abc"],
+      ["captured", "captured"]
+    ])
     expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
+  })
+
+  it("leaves out a story with a font from another host for as long as the font is the same", async () => {
+    let font = "font"
+    const host = createServer((_request, response) => {
+      response.writeHead(200, { "access-control-allow-origin": "*", "cache-control": "no-store" }).end(font)
+    })
+    await new Promise<void>((resolve) => {
+      host.listen(0, "127.0.0.1", resolve)
+    })
+    onTestFinished(() => void host.close())
+    const address = `http://127.0.0.1:${(host.address() as AddressInfo).port}/font`
+    const project = await createProject()
+    const build = await createFakeViteStorybook({
+      button: heading("Button"),
+      online: `const text = await (await fetch("${address}")).text(); root.innerHTML = "<h1>" + text + "</h1>"`
+    })
+    const { run, captures } = await project.runInFull(build)
+    await project.acceptEverything(run)
+    const summarize = async () => summarizeRun(await project.run(build, { onlyChangedSince: captures }))
+
+    expect(await summarize()).toMatchObject({ notCaptured: 2, unchanged: 2 })
+
+    font = "another font"
+
+    expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
+  })
+
+  it("leaves out stories that share a font from another host, which the browser loads only once", async () => {
+    let requests = 0
+    const host = createServer((_request, response) => {
+      requests += 1
+      response
+        .writeHead(200, {
+          "access-control-allow-origin": "*",
+          "content-type": "font/ttf",
+          "cache-control": "max-age=3600"
+        })
+        .end(BOX_FONT)
+    })
+    await new Promise<void>((resolve) => {
+      host.listen(0, "127.0.0.1", resolve)
+    })
+    onTestFinished(() => void host.close())
+    const url = `http://127.0.0.1:${(host.address() as AddressInfo).port}/boxes.ttf`
+    const style = `<style>@font-face { font-family: Boxes; src: url(${url}) } h1 { font-family: Boxes }</style>`
+    const names = ["one", "two", "three", "four", "five", "six"]
+    const project = await createProject()
+    const build = await createFakeViteStorybook(
+      Object.fromEntries(names.map((name) => [name, `root.innerHTML = "${style}<h1>${name}</h1>"`]))
+    )
+    const { run, captures } = await project.runInFull(build)
+    await project.acceptEverything(run)
+
+    expect(requests).toBeLessThan(names.length)
+    expect(summarizeRun(await project.run(build, { onlyChangedSince: captures }))).toMatchObject({ notCaptured: 6 })
   })
 
   it("finishes without a capture when nothing changed", async () => {

@@ -14,6 +14,7 @@ import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings, readVersion } from "./captureSettings.ts"
 import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
+import { createExternalFileLog, readExternalFile } from "./externalFiles.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
@@ -109,24 +110,27 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const scope: BaselineScope = { project, branch, commit, environment }
     const manifest = await records.loadBaselines(scope)
     const conditions = { settings, environment, rendererId: openSession.rendererId ?? null }
+    const share = part ? takePart(wholePlan, part) : wholePlan
+    // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
       since === undefined
-        ? { toCapture: wholePlan, unaffected: [], reason: null }
+        ? { toCapture: share, unaffected: [], reason: null }
         : await selectStories({
-            plan: wholePlan,
+            plan: share,
             modes,
             since,
             conditions,
             fingerprints,
             manifest,
-            readFile: (file) => readSiteFile(options.buildDir, file)
+            readFile: (file) => readSiteFile(options.buildDir, file),
+            readExternalFile
           })
-    const plan = part ? takePart(selection.toCapture, part) : selection.toCapture
+    const plan = selection.toCapture
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
     const findBaseline = (key: string) => findStoryBaseline(key, manifest, earlier)
     const externalHosts = new Set<string>()
-    const online = new Set<string>()
+    const externalFiles = createExternalFileLog()
     const unreachableHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
@@ -158,8 +162,9 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
           findBaseline,
           onExternalHost(host, key) {
             externalHosts.add(host)
-            online.add(key)
+            externalFiles.addRequest(key)
           },
+          onExternalAnswer: (answer, key) => externalFiles.addAnswer(key, answer),
           onUnreachableHost: (host) => unreachableHosts.add(host),
           onResult: options.onResult
         })
@@ -168,14 +173,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const needsEarlierRuns = captured.some(({ outcome }) => isAgreedChange(outcome))
     const results = needsEarlierRuns ? markKnownUnstable(captured, await records.listRuns(EARLIER_RUNS)) : captured
 
-    // Every part knows the whole plan, so one of them can report these for all.
-    const others =
-      !part || part.index === 1
-        ? [
-            ...selection.unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
-            ...findRemovedStories(manifest, wholePlan)
-          ]
-        : []
+    const others = [
+      ...selection.unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
+      // Every part knows the whole plan, so one of them can report these for all.
+      ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
+    ]
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -202,7 +204,13 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
 
     const captures =
       selection.unaffected.length === 0
-        ? saveCaptures({ run, conditions, fingerprints, requestedFiles: await site.readRequestedFiles(), online })
+        ? saveCaptures({
+            run,
+            conditions,
+            fingerprints,
+            requestedFiles: await site.readRequestedFiles(),
+            externalFiles
+          })
         : null
     await options.onFinish?.(run, captures)
 

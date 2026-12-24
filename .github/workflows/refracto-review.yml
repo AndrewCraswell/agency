@@ -247,14 +247,13 @@ jobs:
           name: refracto-storybook-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/storybook
       - *get-images
-      # Every machine needs the same results as the first one, or they would divide different stories.
+      # The same ones that the first machine counted with. Without them, this machine captures its whole share.
       - name: Get the main branch's results
         if: needs.capture.outputs.results != ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ inputs.folder }}/.refracto/cache
           key: ${{ needs.capture.outputs.results }}
-          fail-on-cache-miss: true
       - name: Capture the stories
         working-directory: ${{ inputs.folder }}
         env:

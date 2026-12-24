@@ -83,7 +83,7 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
 
   if (captured.length !== planned.size || new Set(captured).size !== planned.size) {
     throw new Error(
-      "The machines didn't capture the same Storybook, so some stories are missing or were captured twice. Build it once, and give every machine that build with `--build-dir`. With `--only-changed`, every machine also needs the same `.refracto/cache/captures.json`."
+      "The machines didn't capture the same Storybook, so some stories are missing or were captured twice. Build it once, and give every machine that build with `--build-dir`."
     )
   }
 
