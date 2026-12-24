@@ -247,9 +247,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A failure that is already on main waits for nobody.** Such a story is listed apart, under "Already failing on main". It
   isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
   another mode, that change still needs a review.
-- **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
-  notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In
-  other runs the link is turned off and says why.
+- **"Open in Storybook" only opens the build of the run on screen.** The hosted dashboard has one for each run. On your own
+  computer, Refracto keeps one Storybook, `.refracto/storybook`, and notes in it which run it was built for. A new build
+  removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
+  says why.
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
   accepted violations the same way.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
@@ -453,6 +454,7 @@ is no second product to set up, no other tool in CI, and the same people get in.
   lasts 7.5 hours.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
+- **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
 - **Links inside a build are left out.** A link could point to any file on the CI machine.
 
 ### If a team wants public links or branch addresses

@@ -25,6 +25,7 @@ export async function openApp({ port, browser }: OpenFlags): Promise<void> {
 
   const projectDir = process.cwd()
   const config = await loadConfig(projectDir)
+  const storybook = serveSavedStorybook(STORYBOOK_DIR)
   const source = createLocalSource({
     project: config.project,
     projectDir,
@@ -33,7 +34,7 @@ export async function openApp({ port, browser }: OpenFlags): Promise<void> {
     records: config.records,
     readCheckout: () => readGitDetails(projectDir),
     me: await readGitUser(projectDir),
-    findStorybook: serveSavedStorybook(STORYBOOK_DIR).find
+    findStorybook: ({ id }) => storybook.find(id)
   })
   const server = await serveReview({ source, appDir: APP_DIR, port })
   print(`Refracto is open at ${server.url}. Press Ctrl+C to stop it.`)

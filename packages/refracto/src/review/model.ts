@@ -81,11 +81,8 @@ export interface ProjectSettings {
   blocksNewIssues: boolean
 }
 
-export interface SavedStorybook {
-  url: string
-  /** The run it was built for. */
-  runId: string
-}
+/** Where a run's Storybook opens, or why it can't. On your own computer, a newer run replaces the Storybook of older ones. */
+export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" }
 
 export interface Project {
   name: string
@@ -101,8 +98,8 @@ export interface Project {
   configFile: string | null
   /** The run that the library and the accessibility page show, or null before the first one. */
   mainRunId: string | null
-  /** The last Storybook that Refracto built, which is the only one it keeps. */
-  storybook: SavedStorybook | null
+  /** The Storybook of that run. */
+  storybook: RunStorybook
   settings: ProjectSettings
 }
 
@@ -364,6 +361,7 @@ export interface RunDetails extends RunSummary {
   notCaptured: NotCaptured | null
   progress: CaptureProgress | null
   failure: RunFailure | null
+  storybook: RunStorybook
   /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */
   canChangeReview: boolean
 }

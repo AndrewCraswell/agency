@@ -7,6 +7,9 @@ const PASS = "refracto-pass"
 /** As long as a session in the dashboard. */
 const PASS_LIFE_SECONDS = 7.5 * 60 * 60
 
+/** The page that every Storybook starts with. It is uploaded last, so a Storybook that has it is complete. */
+export const START_PAGE = "index.html"
+
 /** An address inside a run's Storybook: the run's ID, then the file. */
 const IN_STORYBOOK = /^\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
 
@@ -32,6 +35,8 @@ export interface StorybookSiteOptions {
 }
 
 export interface StorybookSite {
+  /** Whether the run has a complete Storybook. */
+  has(runId: string): Promise<boolean>
   /** The address of a page for someone who may see it. It lets their browser in. */
   letIn(runId: string, page: string): Promise<string>
   answer(request: Request): Promise<Response>
@@ -70,6 +75,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
   }
 
   return {
+    has: (runId) => objects.has(storybookFolder(project, runId) + START_PAGE),
     async letIn(runId, page) {
       const endsAt = Date.now() + PASS_LIFE_SECONDS * 1000
       const signature = await crypto.subtle.sign("HMAC", await key, describePass(runId, endsAt))
@@ -113,7 +119,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
         return Response.redirect(new URL(`/storybooks${url.pathname}${url.search}`, dashboardUrl).href, 302)
       }
 
-      const name = file || "index.html"
+      const name = file || START_PAGE
       const stored = await objects.read(storybookFolder(project, runId) + name)
 
       return stored
