@@ -231,6 +231,26 @@ describe("reviewing a run", () => {
       .toBeLessThan(Math.min(progressTop, zoomTop))
   })
 
+  it.each([390, 700, 1024, 1440])(
+    "keeps the message about a decision away from the bar in a window of %i pixels",
+    async (width) => {
+      const { page } = await openApp("/runs/1042/card--elevated", { width })
+      await waitForPictures(page)
+      await approveOf(page).click()
+      const message = page.locator(".fui-Toast", { hasText: "Approved" })
+      await message.waitFor()
+
+      const bar = (await page.getByRole("region", { name: "Review", exact: true }).boundingBox())!
+      await expect
+        .poll(async () => {
+          const { y, height } = (await message.boundingBox())!
+
+          return y + height
+        })
+        .toBeLessThan(bar.y)
+    }
+  )
+
   it("has nothing to approve in a mode without a change", async () => {
     const { page } = await openApp("/runs/1042/switch--checked?mode=light-d")
     const modes = page.getByRole("region", { name: "Modes" })
