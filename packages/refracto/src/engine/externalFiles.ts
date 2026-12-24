@@ -6,6 +6,12 @@ import { hashBytes } from "../hash.ts"
 const ANSWER_LIMIT_MS = 5_000
 const REQUESTS_AT_ONCE = 16
 
+/**
+ * What a page only draws or runs, so that the same file always does the same. A script that loads something itself can
+ * read everything about the answer, even how long it took, and nothing can tell whether all of that would be the same.
+ */
+const COMPARABLE_TYPES = new Set(["font", "image", "script", "stylesheet"])
+
 /** What a host can choose its answer by. None of these are secret. */
 export const REQUEST_HEADERS = [
   "accept",
@@ -60,7 +66,7 @@ export function createAnswerReader() {
   return async (request: Request): Promise<ExternalAnswer | null> => {
     const response = await request.response().catch(() => null)
 
-    if (response?.status() !== 200 || request.method() !== "GET") {
+    if (response?.status() !== 200 || request.method() !== "GET" || !COMPARABLE_TYPES.has(request.resourceType())) {
       return null
     }
 

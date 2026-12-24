@@ -631,7 +631,7 @@ a capture turns out:
 | The approved picture isn't the one from the full run | That story is captured |
 | A file that the story loads from another website | That story is captured. Refracto asks for the file again, the way the browser did, because a website can choose its answer by that. The headers that decide whether a browser may use the file count too |
 | The story is new, failed, or was unstable | It is captured each time |
-| The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key | It is captured each time |
+| The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key. The same goes for anything that a script loads itself, because it can show everything about the answer | It is captured each time |
 
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its violations are compared with the ones that are accepted now. A run that left stories out never replaces

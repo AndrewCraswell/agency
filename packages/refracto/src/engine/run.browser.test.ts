@@ -219,6 +219,8 @@ it("captures a run in parts that join into the same result", async () => {
   expect(await project.records.listRuns(10)).toHaveLength(savedRuns)
 })
 
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>`
+
 describe("capturing only what can have changed", () => {
   const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
   const stories = {
@@ -340,35 +342,38 @@ describe("capturing only what can have changed", () => {
     return `http://127.0.0.1:${(host.address() as AddressInfo).port}`
   }
 
-  it("always captures a story that shows another host a cookie, because the host can choose its answer by that", async () => {
+  /** Shows a picture from another host, or its text if the browser may not use it. */
+  const showPicture = (address: string, crossOrigin = "anonymous") =>
+    `await new Promise((resolve) => root.append(Object.assign(new Image(), ${JSON.stringify({ crossOrigin, alt: "No picture", src: address })}, { onload: resolve, onerror: resolve })))`
+
+  it("always captures a story whose answer from another host can't be compared", async () => {
     const host = await startHost(({ headers }, response) => {
       const access = { "access-control-allow-origin": headers.origin, "access-control-allow-credentials": "true" }
-      response.writeHead(200, { ...access, "set-cookie": "member=yes" }).end(headers.cookie ?? "no cookie")
+      response.writeHead(200, { ...access, "content-type": "image/svg+xml", "set-cookie": "member=yes" }).end(PICTURE)
     })
     const project = await createProject()
-    const ask = (path: string) => `await (await fetch("${host}${path}", { credentials: "include" })).text()`
-    const build = await createFakeViteStorybook({
-      visitor: `root.textContent = await (await fetch("${host}/public")).text()`,
-      member: `${ask("/sign-in")}; root.textContent = ${ask("/name")}`
-    })
-    const { captures } = await project.runInFull(build)
+    const { captures } = await project.runInFull(
+      await createFakeViteStorybook({
+        visitor: showPicture(`${host}/public`),
+        // The host can choose its answer by a cookie.
+        member: `${showPicture(`${host}/sign-in`, "use-credentials")}; ${showPicture(`${host}/me`, "use-credentials")}`,
+        // A script can show anything about an answer, such as its headers.
+        reader: `root.textContent = (await fetch("${host}/public")).headers.get("content-type")`
+      })
+    )
 
     expect(Object.keys(captures?.stories ?? {})).toEqual(["visitor/default"])
   })
 
-  it("leaves out a story with a font from another host for as long as the page gets the same one", async () => {
-    let font = "font"
+  it("leaves out a story with a picture from another host for as long as the page gets the same one", async () => {
+    let picture = PICTURE
     let isAllowed = true
     const host = await startHost(({ headers }, response) => {
       const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
-      response.writeHead(200, { ...access, "cache-control": "no-store" }).end(font)
+      response.writeHead(200, { ...access, "content-type": "image/svg+xml", "cache-control": "no-store" }).end(picture)
     })
-    const address = `${host}/font`
     const project = await createProject()
-    const build = await createFakeViteStorybook({
-      button: heading("Button"),
-      online: `const text = await fetch("${address}").then((font) => font.text(), () => "none"); root.innerHTML = "<h1>" + text + "</h1>"`
-    })
+    const build = await createFakeViteStorybook({ button: heading("Button"), online: showPicture(`${host}/logo.svg`) })
     const { run, captures } = await project.runInFull(build)
     await project.acceptEverything(run)
     const summarize = async () => summarizeRun(await project.run(build, { onlyChangedSince: captures }))
@@ -380,7 +385,7 @@ describe("capturing only what can have changed", () => {
     expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
 
     isAllowed = true
-    font = "another font"
+    picture = PICTURE.replace("red", "blue")
 
     expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
   })
