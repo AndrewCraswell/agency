@@ -32,19 +32,11 @@ export function WhatChanged({ change: { id, status, failure }, shot }: WhatChang
   }
 
   if (status === "new") {
-    return (
-      <Placeholder isSmall icon={<Camera28Regular />} title="First picture of this story">
-        Approve it to make it the baseline.
-      </Placeholder>
-    )
+    return <Placeholder isSmall icon={<Camera28Regular />} title="First picture of this story" />
   }
 
   if (status === "removed") {
-    return (
-      <Placeholder isSmall icon={<Camera28Regular />} title="This story is gone">
-        Approve it to remove its baseline.
-      </Placeholder>
-    )
+    return <Placeholder isSmall icon={<Camera28Regular />} title="This story is gone" />
   }
 
   if (!shot.isChanged && shot.toDecide === "picture") {
@@ -56,11 +48,7 @@ export function WhatChanged({ change: { id, status, failure }, shot }: WhatChang
   }
 
   if (!shot.isChanged) {
-    return (
-      <Placeholder isSmall icon={<Checkmark48Regular />} title="No change here">
-        This mode looks the same as before.
-      </Placeholder>
-    )
+    return <Placeholder isSmall icon={<Checkmark48Regular />} title="No change here" />
   }
 
   if (shot.isBeforeMissing) {

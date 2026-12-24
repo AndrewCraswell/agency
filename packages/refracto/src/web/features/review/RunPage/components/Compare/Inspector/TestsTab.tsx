@@ -36,9 +36,7 @@ export function TestsTab({ test, failure, isOldFailure = false }: TestsTabProps)
   if (!test) {
     return (
       <div className={classes.root}>
-        <Placeholder isSmall icon={<Checkmark48Regular />} title="No interaction test">
-          This story only takes a picture.
-        </Placeholder>
+        <Placeholder isSmall icon={<Checkmark48Regular />} title="No interaction test" />
       </div>
     )
   }

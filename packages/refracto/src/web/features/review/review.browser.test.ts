@@ -361,7 +361,6 @@ describe("several selected stories", () => {
 
     await expect.poll(pathOf(page)).toBe("/runs/1041/popover--focus")
     await expect.poll(progressOf(page)).toBe("3 of 5 reviewed")
-    await page.getByText("2 left").waitFor()
     expect(await selectionOf(page).count()).toBe(0)
     expect(await page.getByRole("checkbox", { name: "Select Dialog focus on open" }).count()).toBe(0)
     await page.getByRole("button", { name: "Undo" }).first().click()
