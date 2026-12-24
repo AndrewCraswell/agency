@@ -334,6 +334,90 @@ describe("reviewing a run", () => {
   })
 })
 
+describe("several selected stories", () => {
+  const selectionOf = (page: Page) => page.getByRole("region", { name: "Selection" })
+  const select = (page: Page, name: string) => page.getByRole("checkbox", { name: `Select ${name}` }).click()
+
+  it("are approved in every mode that changed, and undone at once", async () => {
+    const { page } = await openApp("/runs/1041/dialog--focus")
+    await waitForPictures(page)
+    await select(page, "Dialog focus on open")
+    await select(page, "Menu first item focused")
+    await selectionOf(page).getByText("2 selected").waitFor()
+    expect(await page.getByRole("button", { name: "Approve all" }).count()).toBe(0)
+
+    await selectionOf(page).getByRole("button", { name: "Approve selected" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/runs/1041/popover--focus")
+    await expect.poll(progressOf(page)).toBe("3 of 5 reviewed")
+    await page.getByText("2 left").waitFor()
+    expect(await selectionOf(page).count()).toBe(0)
+    expect(await page.getByRole("checkbox", { name: "Select Dialog focus on open" }).count()).toBe(0)
+    await page.getByRole("button", { name: "Undo" }).first().click()
+
+    await expect.poll(progressOf(page)).toBe("0 of 5 reviewed")
+  })
+
+  it("can’t be approved while something holds one of them up, and the hint names it", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    await waitForPictures(page)
+    await select(page, "Tabs vertical")
+    await select(page, "Dialog default")
+
+    const approve = selectionOf(page).getByRole("button", { name: "Approve selected" })
+    await expect.poll(() => approve.getAttribute("aria-disabled")).toBe("true")
+    await approve.hover()
+
+    await page.getByText("Dialog default: A test failed, so this can’t be approved").waitFor()
+    await select(page, "Dialog default")
+    await expect.poll(() => approve.getAttribute("aria-disabled")).toBe(null)
+  })
+
+  it("are picked with the space bar, while Enter still opens a story", async () => {
+    const { page } = await openApp("/runs/1041/dialog--focus")
+    await waitForPictures(page)
+    const item = page.getByRole("listitem").filter({ hasText: "Popover" })
+
+    await item.focus()
+    await page.keyboard.press("Space")
+
+    await selectionOf(page).getByText("1 selected").waitFor()
+    expect(pathOf(page)()).toBe("/runs/1041/dialog--focus")
+    await page.keyboard.press("Enter")
+    await expect.poll(pathOf(page)).toBe("/runs/1041/popover--focus")
+    await selectionOf(page).getByRole("button", { name: "Clear selection" }).click()
+    await page.getByRole("button", { name: "Approve all" }).waitFor()
+  })
+
+  it("are marked as flaky together, and nobody waits for them any more", async () => {
+    const { page, source } = await openApp("/runs/1041/dialog--focus")
+    await waitForPictures(page)
+    await select(page, "Dialog focus on open")
+    await select(page, "Menu first item focused")
+
+    await selectionOf(page).getByRole("button", { name: "Mark as flaky" }).click()
+
+    await expect.poll(progressOf(page)).toBe("0 of 2 reviewed")
+    await expect.poll(pathOf(page)).toBe("/runs/1041/popover--focus")
+    await expect.poll(() => selectionOf(page).count()).toBe(0)
+    const run = await source.loadRun("1041")
+    expect(run?.changes.map(({ flaky }) => flaky !== null)).toEqual([true, false, true])
+  })
+
+  it("can be all stories of a component in a long list", async () => {
+    const { page } = await openApp("/runs/1050", { source: createDemoSource({ isCrowded: true }) })
+    await waitForPictures(page)
+    const every = page.getByRole("checkbox", { name: /^Select every / }).first()
+
+    await every.click()
+    await selectionOf(page)
+      .getByText(/^\d+ selected$/)
+      .waitFor()
+
+    expect(await every.isChecked()).toBe(true)
+  })
+})
+
 describe("a story that nobody can approve", () => {
   const openBlocked = (url: string) => openApp(url, { source: withBlockedStories(createDemoSource()) })
 

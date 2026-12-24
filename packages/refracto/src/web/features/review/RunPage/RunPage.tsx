@@ -66,5 +66,5 @@ export function RunPage() {
   const change = run.changes.find(({ id }) => id === changeId)
   const shot = change && (change.shots.find(({ id }) => id === mode) ?? leadShot(change))
 
-  return change && shot ? <Compare run={run} change={change} shot={shot} /> : <OpenFirstChange run={run} />
+  return change && shot ? <Compare key={run.id} run={run} change={change} shot={shot} /> : <OpenFirstChange run={run} />
 }

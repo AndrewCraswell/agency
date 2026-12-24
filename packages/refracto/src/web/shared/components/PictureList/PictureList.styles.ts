@@ -1,4 +1,6 @@
-import { makeStyles, tokens } from "@fluentui/react-components"
+import { listItemClassNames, makeStyles, tokens } from "@fluentui/react-components"
+
+const { root: item, checkmark } = listItemClassNames
 
 export const usePictureListStyles = makeStyles({
   root: {
@@ -16,6 +18,12 @@ export const usePictureListStyles = makeStyles({
     overflowY: "auto",
     scrollbarWidth: "thin",
     scrollbarColor: `${tokens.colorNeutralStroke1} transparent`
+  },
+  /** Until something is selected, a checkbox only shows on the item that someone points at or moves to. */
+  quiet: {
+    [`& .${checkmark}`]: { opacity: 0 },
+    [`& .${item}:hover .${checkmark}, & .${item}:focus-visible .${checkmark}`]: { opacity: 1 },
+    "@media (hover: none)": { [`& .${checkmark}`]: { opacity: 1 } }
   },
   end: { paddingTop: "12px" },
   footer: { padding: "16px", borderTop: `1px solid ${tokens.colorNeutralStroke3}` },

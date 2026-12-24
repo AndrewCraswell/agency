@@ -173,15 +173,16 @@ export function useReview(run: RunDetails) {
     )
   }
 
-  async function markFlaky(story: Change, isFlaky: boolean) {
-    const isSaved = await attempt(() => setFlaky({ runId: run.id, storyIds: [story.id], isFlaky }).unwrap())
+  async function markFlaky(stories: readonly Change[], isFlaky: boolean) {
+    const storyIds = stories.map(({ id }) => id)
+    const isSaved = await attempt(() => setFlaky({ runId: run.id, storyIds, isFlaky }).unwrap())
 
     if (isSaved) {
-      // The run stops or starts waiting for this story, which changes what there is to count.
+      // The run stops or starts waiting for these stories, which changes what there is to count.
       const flaky = isFlaky ? { evidence: null } : null
       update(
         (current) => current,
-        run.changes.map((other) => (other.id === story.id ? { ...other, flaky } : other))
+        run.changes.map((other) => (storyIds.includes(other.id) ? { ...other, flaky } : other))
       )
     }
 
@@ -198,6 +199,10 @@ export function useReview(run: RunDetails) {
     ordered: groups.flatMap(({ changes }) => changes),
     /** Every screenshot that waits for a decision. */
     open,
+    /** Every screenshot that people can still decide on, also where nobody waits for it because its story is flaky. */
+    undecided: screenshots.filter(
+      (screenshot) => screenshot.shot.toDecide !== null && verdictOfShot(screenshot, draft) === null
+    ),
     /** Those of them that nothing holds up. */
     ready: open.filter((screenshot) => !findAnyBlock(screenshot)),
     counts: countScreenshots(run.changes, draft),

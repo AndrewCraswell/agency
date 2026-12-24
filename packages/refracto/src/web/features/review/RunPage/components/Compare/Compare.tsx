@@ -24,6 +24,7 @@ import { NextPictures } from "./NextPictures.tsx"
 import { useCompareActions } from "./useCompareActions.ts"
 import { useCompareKeys } from "./useCompareKeys.ts"
 import { useEvidence } from "./useEvidence.ts"
+import { useSelection } from "./useSelection.ts"
 import { useShotNotes } from "./useShotNotes.tsx"
 
 export interface CompareProps {
@@ -36,6 +37,7 @@ export interface CompareProps {
 export function Compare({ run, change, shot }: CompareProps) {
   const current = { change, shot }
   const review = useReview(run)
+  const selection = useSelection(run, review)
   const comments = useCommentsPanel()
   const panel = useDetailsPanel(comments)
   const [preferredView] = useCompareView()
@@ -86,15 +88,7 @@ export function Compare({ run, change, shot }: CompareProps) {
             <CommentsPanel run={run} changeId={change.id} shotId={shot.id} onMove={({ id }) => notes.startMoving(id)} />
           )
         }
-        list={
-          <ChangeList
-            run={run}
-            review={review}
-            current={change}
-            onOpen={actions.open}
-            onApproveAll={actions.approveAll}
-          />
-        }
+        list={<ChangeList run={run} review={review} current={change} selection={selection} actions={actions} />}
         details={
           <Inspector
             run={run}

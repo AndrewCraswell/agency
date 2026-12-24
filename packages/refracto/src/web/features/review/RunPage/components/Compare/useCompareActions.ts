@@ -1,12 +1,14 @@
 import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../../plural.ts"
 import type { Change, Issue, RunDetails, Verdict } from "../../../../../../review/model.ts"
-import { sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
+import { listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
+import { capitalize } from "../../../../../shared/format.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import { findNext, hasRemovedMode } from "../../../../../shared/state/review.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
 import type { Decided, Review } from "../../../useReview.ts"
+import { describeFlakyProblem } from "./describeFlakyProblem.ts"
 
 export interface CompareActionsOptions {
   run: RunDetails
@@ -19,6 +21,8 @@ export interface CompareActionsOptions {
   /** Called when nothing is left to decide. */
   onFinished: () => void
 }
+
+export type CompareActions = ReturnType<typeof useCompareActions>
 
 /** Decides on the screenshot that is open, and moves through the run. */
 export function useCompareActions({ run, current, review, comments, isBroken, onFinished }: CompareActionsOptions) {
@@ -86,8 +90,8 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
   }
 
-  function approveAll() {
-    advance(`Approved ${plural(sizeOf(review.ready), "screenshot")}`, review.decide(review.ready, "approved"))
+  function decideAll(screenshots: readonly Screenshot[], verdict: Verdict) {
+    advance(`${capitalize(verdict)} ${plural(sizeOf(screenshots), "screenshot")}`, review.decide(screenshots, verdict))
   }
 
   function ignoreIssue(issue: Issue, reason: string) {
@@ -101,23 +105,51 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
   }
 
+  /** Nobody rejects what doesn't block, so rejections from this review go away with the mark. */
+  function takeBackRejections(stories: readonly Change[]): Decided | null {
+    const rejected = listScreenshots(stories).filter((other) => review.verdictOfShot(other) === "rejected")
+
+    return rejected.length > 0 ? review.takeBack(rejected) : null
+  }
+
+  /** Marks several stories, and returns whether that was saved. */
+  async function markFlaky(stories: readonly Change[]): Promise<boolean> {
+    const unmarked = stories.filter(({ flaky }) => flaky === null)
+
+    if (!(await review.markFlaky(unmarked, true))) {
+      return false
+    }
+
+    const restored = takeBackRejections(unmarked)
+    const isMarked = (other: Screenshot) => unmarked.some(({ id }) => id === other.change.id)
+    const stillWaits = (other: Screenshot) => other.shot.isRemoved || review.newIssuesIn(other).length > 0
+    const undo = () => {
+      restored?.undo()
+      void review.markFlaky(unmarked, false)
+    }
+
+    advance(
+      `Marked ${plural(unmarked.length, "story", "stories")} as flaky`,
+      { undo, waiting: review.open.filter((other) => !isMarked(other) || stillWaits(other)) },
+      review.open.some((other) => isMarked(other) && stillWaits(other))
+        ? "Some of them still need a decision."
+        : "They won’t block pull requests."
+    )
+
+    return true
+  }
+
   async function toggleFlaky() {
     const verdict = review.verdictOf(change)
 
-    if (!showsFlaky || flakyProblem || !(await review.markFlaky(change, !isFlaky))) {
+    if (!showsFlaky || flakyProblem || !(await review.markFlaky([change], !isFlaky))) {
       return
     }
 
-    // Nobody rejects what doesn't block, so rejections from this review go away with the mark.
-    const rejected = isFlaky
-      ? []
-      : change.shots
-          .map((other) => ({ change, shot: other }))
-          .filter((other) => review.verdictOfShot(other) === "rejected")
-    const restored = rejected.length > 0 ? review.takeBack(rejected) : null
+    const restored = isFlaky ? null : takeBackRejections([change])
     const undo = () => {
       restored?.undo()
-      void review.markFlaky(change, isFlaky)
+      void review.markFlaky([change], isFlaky)
     }
 
     if (isFlaky) {
@@ -143,14 +175,5 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
   }
 
-  return { showsFlaky, flakyProblem, open, move, decide, approveAll, ignoreIssue, toggleFlaky }
-}
-
-/** Says why someone can't mark a story, or returns null when they can. The mark needs an approved picture to go with. */
-function describeFlakyProblem({ status }: Change): string | null {
-  if (status === "new") {
-    return "A new story can’t be flaky yet"
-  }
-
-  return status === "removed" ? "A removed story can’t be flaky" : null
+  return { showsFlaky, flakyProblem, open, move, decide, decideAll, ignoreIssue, markFlaky, toggleFlaky }
 }

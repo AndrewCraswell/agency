@@ -40,3 +40,29 @@ export const Grouped: Story = {
 }
 
 export const One: Story = { args: { groups: [{ id: "change", label: "Changes", items: items.slice(1, 2) }] } }
+
+const select = (index: number) => ({ isSelected: index < 5, onSelect: fn() })
+const sizes = ["small", "medium", "large", "extra large"]
+
+/** Items with the same title are selected together, and the first title has only some of its items selected. */
+export const SelectedByTitle: Story = {
+  args: {
+    mostSingleItems: 3,
+    groups: [
+      {
+        id: "change",
+        label: "Changes",
+        items: items.slice(0, 3).flatMap((item, position) =>
+          sizes.map((subtitle, index) => ({
+            ...item,
+            id: `${item.id}-${subtitle}`,
+            subtitle,
+            isCurrent: position === 0 && index === 0,
+            picture: items[index]?.picture ?? null,
+            selection: select(position === 0 ? index * 2 : position + 3)
+          }))
+        )
+      }
+    ]
+  }
+}

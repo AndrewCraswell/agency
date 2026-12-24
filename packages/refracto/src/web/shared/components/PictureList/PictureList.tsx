@@ -1,4 +1,4 @@
-import { Caption1Strong, SearchBox } from "@fluentui/react-components"
+import { Caption1Strong, mergeClasses, SearchBox } from "@fluentui/react-components"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Quiet } from "../Quiet/Quiet.tsx"
 import { usePictureListStyles } from "./PictureList.styles.ts"
@@ -45,7 +45,9 @@ export function PictureList(props: PictureListProps) {
       )
     }))
     .filter(({ items }) => items.length > 0)
-  const currentId = groups.flatMap(({ items }) => items).find(({ isCurrent }) => isCurrent)?.id
+  const items = groups.flatMap((group) => group.items)
+  const currentId = items.find(({ isCurrent }) => isCurrent)?.id
+  const isSelecting = items.some(({ selection }) => selection?.isSelected)
 
   useEffect(() => {
     const item = list.current?.querySelector("[aria-current=true]")
@@ -66,7 +68,7 @@ export function PictureList(props: PictureListProps) {
           onChange={(_, { value }) => setSearch(value)}
         />
       </div>
-      <div ref={list} className={classes.list}>
+      <div ref={list} className={mergeClasses(classes.list, !isSelecting && classes.quiet)}>
         {shown.length === 0 && <Quiet className={classes.empty}>Nothing matches</Quiet>}
         {shown.map((group) => {
           const headingId = `${id}${group.id}`

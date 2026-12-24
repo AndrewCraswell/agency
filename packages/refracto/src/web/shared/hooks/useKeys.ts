@@ -1,6 +1,6 @@
 import { useWindowEvent } from "@mantine/hooks"
 
-const BUSY = "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox]"
+const BUSY = "input:not([type=checkbox]), textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox]"
 
 /** Listens for single-key shortcuts, except while someone types or has a dialog or menu open. */
 export function useKeys(onKey: (key: string, event: KeyboardEvent) => void) {

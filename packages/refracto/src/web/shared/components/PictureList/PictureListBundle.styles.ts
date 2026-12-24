@@ -6,6 +6,7 @@ export const usePictureListBundleStyles = makeStyles({
     alignItems: "center",
     gap: "12px",
     padding: "6px 10px",
+    position: "relative",
     borderRadius: tokens.borderRadiusLarge,
     cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }

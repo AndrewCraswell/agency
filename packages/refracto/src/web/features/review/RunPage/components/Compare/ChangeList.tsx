@@ -13,20 +13,22 @@ import { NotCapturedStories } from "../NotCapturedStories.tsx"
 import { useChangeListStyles } from "./ChangeList.styles.ts"
 import { ChangeListFooter } from "./ChangeListFooter.tsx"
 import { DecidedLines } from "./DecidedLines.tsx"
+import type { CompareActions } from "./useCompareActions.ts"
+import type { Selection } from "./useSelection.ts"
 
 export interface ChangeListProps {
   run: RunDetails
   review: Review
   current: Change
-  onOpen: (change: Change) => void
-  onApproveAll: () => void
+  selection: Selection
+  actions: CompareActions
 }
 
 /** With more changes than this, those that have a decision become one line. */
 const MOST_LISTED_CHANGES = 36
 
 /** Every change in the run, in the order that people review them. */
-export function ChangeList({ run, review, current, onOpen, onApproveAll }: ChangeListProps) {
+export function ChangeList({ run, review, current, selection, actions }: ChangeListProps) {
   const classes = useChangeListStyles()
 
   function describeChange(change: Change): PictureListEntry {
@@ -45,7 +47,8 @@ export function ChangeList({ run, review, current, onOpen, onApproveAll }: Chang
           <StatusIcon status={status.status} aria-label={status.label} />
         </span>
       ),
-      onOpen: () => onOpen(change)
+      selection: selection.describe(change),
+      onOpen: () => actions.open(change)
     }
   }
 
@@ -67,7 +70,9 @@ export function ChangeList({ run, review, current, onOpen, onApproveAll }: Chang
       mostSingleItems={MOST_SINGLE_CHANGES}
       groups={review.groups.map(describeGroup)}
       end={run.notCaptured && <NotCapturedStories notCaptured={run.notCaptured} />}
-      footer={run.counts.changed > 0 && <ChangeListFooter run={run} review={review} onApproveAll={onApproveAll} />}
+      footer={
+        run.counts.changed > 0 && <ChangeListFooter run={run} review={review} selection={selection} actions={actions} />
+      }
     />
   )
 }

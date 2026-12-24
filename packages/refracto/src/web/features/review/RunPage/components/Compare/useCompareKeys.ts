@@ -3,12 +3,12 @@ import { views } from "../../../../../shared/components/ViewSwitch/views.tsx"
 import { useKeys } from "../../../../../shared/hooks/useKeys.ts"
 import { useOpenStory } from "../../../../../shared/hooks/useOpenStory.ts"
 import type { CompareView } from "../../../../../shared/state/preferences.ts"
-import type { useCompareActions } from "./useCompareActions.ts"
+import type { CompareActions } from "./useCompareActions.ts"
 
 export interface CompareKeysOptions {
   run: RunDetails
   shot: Shot
-  actions: ReturnType<typeof useCompareActions>
+  actions: CompareActions
   onView: (view: CompareView) => void
   onToggleDetails: () => void
 }

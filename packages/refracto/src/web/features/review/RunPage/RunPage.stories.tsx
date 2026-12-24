@@ -33,6 +33,16 @@ export const ApprovingAll: Story = {
   }
 }
 
+export const SomeSelected: Story = {
+  parameters: { url: "/runs/1042/button--primary" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select Button primary" }))
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Select Card elevated" }))
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Select Tabs vertical" }))
+    await canvas.findByText("3 selected")
+  }
+}
+
 export const NothingMatches: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByRole("searchbox", { name: "Find a change" }), "navigation bar")
