@@ -1,8 +1,7 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import type { OpenIssue, Problem } from "../../../../../review/model.ts"
 import { IssueNote } from "../../../../shared/components/IssueNote/IssueNote.tsx"
 import { Stage } from "../../../../shared/components/Stage/Stage.tsx"
-import { useSetting } from "../../../../shared/hooks/useSetting.ts"
 import type { CompareView } from "../../../../shared/state/preferences.ts"
 
 export interface IssueStageProps {
@@ -14,7 +13,8 @@ export interface IssueStageProps {
 
 /** The story as it is and once it's fixed, with what people get in each. */
 export function IssueStage({ problem, issue, view, children }: IssueStageProps) {
-  const [outlinesChanges, setOutlinesChanges] = useSetting("outlinesChanges")
+  // These outlines show where the problem is, so they start on, whatever someone chose for changes.
+  const [outlinesProblem, setOutlinesProblem] = useState(true)
   const { fix, picture, rings, component, story } = issue
   const isExact = problem.kind === "size"
 
@@ -28,8 +28,8 @@ export function IssueStage({ problem, issue, view, children }: IssueStageProps) 
       label={`${component.name} ${story}`}
       view={view}
       singleLabel={fix ? undefined : "Now"}
-      outlinesChanges={outlinesChanges}
-      onOutlineChanges={setOutlinesChanges}
+      outlinesChanges={outlinesProblem}
+      onOutlineChanges={setOutlinesProblem}
       proof={{
         labels: ["Now", "Fixed"],
         evidence: [

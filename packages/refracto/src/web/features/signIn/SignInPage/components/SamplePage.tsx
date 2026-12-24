@@ -27,12 +27,14 @@ const DAYS = [
   { day: "Sat 16", price: 790 },
   { day: "Sun 17", price: 655 }
 ]
-const FLIGHTS = [
+export const FLIGHTS = [
   { leaves: "10:25", arrives: "14:00", duration: "10 h 35 min", stops: "Direct", price: 648 },
   { leaves: "11:50", arrives: "15:30", duration: "10 h 40 min", stops: "Direct", price: 731 },
   { leaves: "13:05", arrives: "16:35", duration: "10 h 30 min", stops: "Direct", price: 694 },
   { leaves: "14:40", arrives: "20:55", duration: "13 h 15 min", stops: "1 stop", price: 588 },
-  { leaves: "16:20", arrives: "20:05", duration: "10 h 45 min", stops: "Direct", price: 709 }
+  { leaves: "16:20", arrives: "20:05", duration: "10 h 45 min", stops: "Direct", price: 709 },
+  { leaves: "17:45", arrives: "21:20", duration: "10 h 35 min", stops: "Direct", price: 662 },
+  { leaves: "19:10", arrives: "22:50", duration: "10 h 40 min", stops: "Direct", price: 745 }
 ]
 
 /** A made-up page that Refracto could check. Nobody can use it: it is a picture. */

@@ -9,6 +9,7 @@ import { ConversationCard } from "../../../../../shared/components/Conversation/
 import { NewConversation } from "../../../../../shared/components/Conversation/NewConversation.tsx"
 import type { StageComments } from "../../../../../shared/components/Stage/Stage.types.ts"
 import { useAttempt } from "../../../../../shared/hooks/useAttempt.ts"
+import { useMe } from "../../../../../shared/hooks/useMe.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSave } from "../../../../../shared/hooks/useSave.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
@@ -25,6 +26,7 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
   const attempt = useAttempt()
   const save = useSave()
   const notify = useNotify()
+  const { me } = useMe()
   const { data: conversations = [] } = useGetConversationsQuery(run.id)
   const [updateConversation] = useUpdateConversationMutation()
   const [setAreaIgnored] = useSetAreaIgnoredMutation()
@@ -52,6 +54,7 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
   const comments: StageComments = {
     list,
     parts: shot.parts,
+    writer: me?.name ?? "",
     openId: panel.openId,
     isBeside: panel.isOpen,
     isMoving: list.some(({ id }) => id === movingId),

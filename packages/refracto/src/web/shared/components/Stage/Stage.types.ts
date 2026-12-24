@@ -38,6 +38,8 @@ export interface StageComments {
   list: readonly Conversation[]
   /** What people can point at, with its name. */
   parts: readonly NamedPart[]
+  /** The name of the person who can add a comment. Their picture is on the pin that they place. */
+  writer: string
   openId: string | null
   /** The words show beside the picture, so a pin only chooses its conversation. */
   isBeside: boolean

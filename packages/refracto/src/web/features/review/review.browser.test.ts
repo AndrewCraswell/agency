@@ -324,6 +324,49 @@ describe("comparing two pictures", () => {
     await expect.poll(() => countMarked(page)).toBeLessThan(before)
   })
 
+  it("magnifies both pictures at the pointer, also when the wheel makes the lens stronger", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    await waitForPictures(page)
+    await page.getByRole("button", { name: "Magnifier (M)" }).click()
+    const { x, y, width, height } = (await stageOf(page)
+      .getByRole("img", { name: /after$/ })
+      .boundingBox())!
+    await page.mouse.move(x + width / 4, y + height / 2)
+    const lenses = page.locator("[data-custom=magnifier]")
+    const widthInLens = async () => (await lenses.last().locator("img").boundingBox())!.width
+
+    await expect.poll(() => lenses.count()).toBe(2)
+    const before = await widthInLens()
+    expect(before).toBeGreaterThan(width)
+
+    await page.mouse.wheel(0, -200)
+
+    await expect.poll(widthInLens).toBeGreaterThan(before)
+    const lens = (await lenses.last().boundingBox())!
+    const picture = (await lenses.last().locator("img").boundingBox())!
+    // The same quarter of the picture is still in the middle of the lens.
+    expect((lens.x + lens.width / 2 - picture.x) / picture.width).toBeCloseTo(0.25, 1)
+  })
+
+  it("covers a card until its picture is there", async () => {
+    const { page } = await openApp("/runs")
+    const arrival = Promise.withResolvers<void>()
+    await page.route(/\/pictures\//, async (route) => {
+      await arrival.promise
+      await route.continue()
+    })
+    await page.goto(new URL("/runs/1042", page.url()).href)
+    const cover = page.getByRole("main").locator("[data-custom=picture] > img + span").first()
+    await expect.poll(() => cover.count()).toBe(1)
+    const opacity = () => cover.evaluate((element) => getComputedStyle(element).opacity)
+
+    expect(await opacity()).toBe("1")
+
+    arrival.resolve()
+
+    await expect.poll(opacity).toBe("0")
+  })
+
   it("pins a comment to the place someone clicks", async () => {
     const { page, source } = await openApp("/runs/1042/button--primary")
     await waitForPictures(page)

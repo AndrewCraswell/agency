@@ -13,6 +13,7 @@ import { checkAccessibility, markNewViolations, type AxeSource, type ViolationCa
 import { hashBytes, readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import { savePreview } from "./previews.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
@@ -154,9 +155,14 @@ export async function startCaptureWorker(
     }
 
     const compareWith = (storedHash: string) => compareWithStored(options, storedHash, look.hash, look.image)
+    // Approved images got their small copy when they were new, so stories that didn't change cost no time here.
+    const saveLook = async () => {
+      await blobs.write(look.hash, look.image)
+      await savePreview(storyPage.page, blobs, look.hash, look.image)
+    }
 
     if (!baseline?.image) {
-      await blobs.write(look.hash, look.image)
+      await saveLook()
 
       return describe({
         status: "new",
@@ -172,7 +178,7 @@ export async function startCaptureWorker(
       return describe({ status: "unchanged", image: baseline.image, unstable })
     }
 
-    await blobs.write(look.hash, look.image)
+    await saveLook()
 
     return describe({ status: "changed", image: look.hash, baseline: baseline.image, comparison, unstable })
   }

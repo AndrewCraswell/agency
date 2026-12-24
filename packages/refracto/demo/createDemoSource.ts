@@ -235,6 +235,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         components: components.filter(({ id }) => owned.includes(id))
       })),
     readPicture: async () => null,
+    readPreview: async () => null,
     async submitReview(runId, submission) {
       const run = findRun(runId)
       run.changes = applySubmission(run.changes, submission)

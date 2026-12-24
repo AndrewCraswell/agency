@@ -2,6 +2,7 @@ import { mergeClasses } from "@fluentui/react-components"
 import { useState, type PointerEvent } from "react"
 import type { Box, Change, Picture, Shot } from "../../../../review/model.ts"
 import { findCardFrame, placeArea } from "../../frame.ts"
+import { useSetting } from "../../hooks/useSetting.ts"
 import { leadShot } from "../../state/review.ts"
 import { usePictureSheetStyles } from "./PictureSheet.styles.ts"
 import { SheetImage } from "./SheetImage.tsx"
@@ -9,6 +10,7 @@ import { SheetImage } from "./SheetImage.tsx"
 export interface PictureSheetProps {
   picture: Picture
   before?: Picture | null
+  /** What changed. The sheet shows this part of the picture, and outlines it for people who want that. */
   areas?: readonly Box[]
   /** The space it has. The picture keeps its shape inside it. */
   width: number
@@ -25,6 +27,7 @@ export interface PictureSheetProps {
 export function PictureSheet(props: PictureSheetProps) {
   const { picture, before, areas = [], width, height, maxScale = 1, canWipe = false, className } = props
   const classes = usePictureSheetStyles()
+  const [outlinesChanges] = useSetting("outlinesChanges")
   const [wipe, setWipe] = useState<number | null>(null)
   const frame = props.frame ?? findCardFrame([picture, before], areas)
   const [, , frameWidth, frameHeight] = frame
@@ -48,8 +51,9 @@ export function PictureSheet(props: PictureSheetProps) {
       onPointerMove={canWipe && before ? handlePointerMove : undefined}
       onPointerLeave={() => setWipe(null)}
     >
-      <SheetImage picture={picture} frame={frame} />
+      <SheetImage picture={picture} frame={frame} shownWidth={picture.width * scale} />
       {wipe === null &&
+        outlinesChanges &&
         areas.map((area) => <span key={area.join()} className={classes.area} style={placeArea(area, frame)} />)}
       {wipe !== null && before && (
         <>
@@ -57,7 +61,7 @@ export function PictureSheet(props: PictureSheetProps) {
             className={classes.before}
             style={{ background: before.background, clipPath: `inset(0 ${100 - wipe}% 0 0)` }}
           >
-            <SheetImage picture={before} frame={frame} />
+            <SheetImage picture={before} frame={frame} shownWidth={before.width * scale} />
           </span>
           <span className={classes.divider} style={{ left: `calc(${wipe}% - 1px)` }} />
         </>

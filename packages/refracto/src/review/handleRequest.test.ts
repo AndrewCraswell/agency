@@ -18,6 +18,24 @@ describe("answering the review app", () => {
     expect(await ask("/api/runs/1")).toMatchObject({ status: 404 })
   })
 
+  it("sends the small copy of a picture, or the picture itself when there is none", async () => {
+    const picture = new Uint8Array([1])
+    const preview = new Uint8Array([2])
+    const source = {
+      ...createDemoSource(),
+      readPicture: async () => picture,
+      readPreview: async (id: string) => (id === "wide" ? preview : null)
+    }
+    const load = async (id: string) => {
+      const response = await handleReviewRequest(source, new Request(`http://localhost/api/previews/${id}`))
+
+      return [response.headers.get("content-type"), new Uint8Array(await response.arrayBuffer())]
+    }
+
+    expect(await load("wide")).toEqual(["image/webp", preview])
+    expect(await load("old")).toEqual(["image/png", picture])
+  })
+
   it("names the feature when something isn’t built yet", async () => {
     const source = { listTeam: async () => notImplemented("team") }
 

@@ -1,4 +1,5 @@
-import { readdir, rm } from "node:fs/promises"
+import { readdir, readFile, rm } from "node:fs/promises"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
@@ -155,6 +156,24 @@ describe("comparing with baselines", () => {
     await project.run(stories)
 
     expect(await readdir(project.imagesDir, { recursive: true })).toEqual(before)
+  })
+
+  it("saves a small copy of a wide image, and none of a narrow one", async () => {
+    const project = await createProject()
+    await project.run(
+      { page: `root.innerHTML = "<h1>Page</h1>"` },
+      { modes: { wide: { viewport: { width: 1280, height: 720 } }, narrow: { viewport: { width: 640, height: 360 } } } }
+    )
+    const files = (await readdir(project.imagesDir, { recursive: true })).filter((file) => file.includes("."))
+    const previews = files.filter((file) => file.endsWith(".webp"))
+
+    expect(files).toHaveLength(3)
+    expect(previews).toHaveLength(1)
+
+    const preview = await readFile(path.join(project.imagesDir, previews[0]!))
+
+    expect(preview.toString("latin1", 8, 12)).toBe("WEBP")
+    expect(files).toContain(previews[0]!.replace(".webp", ".png"))
   })
 
   it("brings back an approved image that is missing, from whichever capture matches it", async () => {

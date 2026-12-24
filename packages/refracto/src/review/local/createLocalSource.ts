@@ -19,6 +19,7 @@ import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
+const HASH = /^[\da-f]{64}$/
 
 export interface LocalSourceOptions {
   project: string
@@ -109,7 +110,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     setNoticesUnread: async () => notImplemented("inbox"),
     async readPicture(id) {
       // The ID comes from a web address and becomes part of a file path.
-      return /^[\da-f]{64}$/.test(id) ? readBlob(blobs, id) : null
+      return HASH.test(id) ? readBlob(blobs, id) : null
+    },
+    async readPreview(id) {
+      return HASH.test(id) ? ((await blobs.previews?.read(id)) ?? null) : null
     },
     async submitReview(runId, submission) {
       const run = await findRun(runId)

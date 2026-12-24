@@ -29,4 +29,4 @@ export const PartMissing: Story = { args: { conversations: [{ ...plain, isPartMi
 export const Open: Story = { args: { isOpen: true } }
 export const Turned: Story = { args: { isTurned: true } }
 export const Several: Story = { args: { conversations: [open, { ...plain, id: "t0" }, { ...plain, id: "t2" }] } }
-export const Writing: Story = { args: { conversations: [] } }
+export const Writing: Story = { args: { conversations: [], writer: plain.messages[0]!.author.name, isOpen: true } }

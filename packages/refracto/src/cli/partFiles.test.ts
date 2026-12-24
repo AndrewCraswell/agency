@@ -33,6 +33,21 @@ it("carries the results and only the new images to the machine that joins the pa
   expect(await collectParts(dataDir, other)).toEqual([])
 })
 
+it("carries small copies too, but no file that only looks like one", async () => {
+  const dataDir = await createTemporaryFolder()
+  const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
+  const preview = bytes("RIFF....WEBP")
+  await part.blobs.previews?.write(hashBytes("wide"), preview)
+  await part.blobs.previews?.write(hashBytes("page"), bytes("<script>alert(1)</script>"))
+  await part.save(createRun([]), [])
+
+  const other = localFolder(path.join(await createTemporaryFolder(), "images"))
+  await collectParts(dataDir, other)
+
+  expect(await other.previews.read(hashBytes("wide"))).toEqual(Buffer.from(preview))
+  expect(await other.previews.read(hashBytes("page"))).toBeNull()
+})
+
 it("names the file and the value when it can't use a part", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))

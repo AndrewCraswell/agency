@@ -12,6 +12,7 @@ import {
 } from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
+import { withLimit } from "./withLimit.ts"
 
 /** The date that every story sees: noon UTC on January 1, 2026. */
 const START_TIME = Date.UTC(2026, 0, 1, 12)
@@ -180,20 +181,6 @@ async function takeLastLook(page: Page): Promise<{ image: Uint8Array | null; con
     return { image, content: await withLimit(page.evaluate(measureContent), RESPONSE_LIMIT_MS) }
   } catch {
     return { image: null, content: null }
-  }
-}
-
-/** Gives up on a page that is stuck, for example in an endless loop. Such a page can't run its own timeout. */
-async function withLimit<T>(answer: Promise<T>, limitMs: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("The story's page stopped responding.")), limitMs)
-  })
-
-  try {
-    return await Promise.race([answer, limit])
-  } finally {
-    clearTimeout(timer)
   }
 }
 

@@ -91,6 +91,8 @@ export interface ReviewSource {
   loadAccessibility(): Promise<AccessibilityOverview>
   listTeam(): Promise<readonly TeamMember[]>
   readPicture(id: string): Promise<Uint8Array | null>
+  /** Returns null when the picture has no small copy. */
+  readPreview(id: string): Promise<Uint8Array | null>
 
   /** What people said about a run, the newest conversation first. */
   listConversations(runId: string): Promise<readonly Conversation[]>

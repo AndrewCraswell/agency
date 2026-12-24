@@ -18,7 +18,6 @@ export const useStagePaneStyles = makeStyles({
     transitionTimingFunction: tokens.curveDecelerateMid
   },
   magnified: { cursor: "none" },
-  commentable: { cursor: "crosshair" },
   paper: { position: "absolute", inset: "0", overflow: "hidden", borderRadius: "inherit" },
   tags: {
     position: "absolute",

@@ -119,6 +119,7 @@ interface BlobStore {
   name: string
   read(hash: string): Promise<Uint8Array | null>
   write(hash: string, bytes: Uint8Array): Promise<void> // writing the same hash twice is safe
+  previews?: Pick<BlobStore, "read" | "write"> // small copies, under the hash of the image they show
 }
 
 /** Keeps files under names, such as a bucket does. A cloud provider only needs this one. */
@@ -298,6 +299,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Data | Location | In git? |
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
+| Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its accepted violations, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
 
@@ -542,6 +544,14 @@ to connect to it.
 - **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
   database. People who can see the repository can open the dashboard, and people who can push to it can review.
 - **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
+
+## Keeping the review app fast
+
+Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a
+new image also saves a small WebP copy, about 10 KB, which takes a tenth of a second. Lists load the copy. Comparing always loads the PNG,
+because lossless WebP was no smaller and lossy pictures would show differences that aren't there. While the PNG
+loads, the copy stands in for it, and the pictures of the next change load ahead. An image without a copy, such as one
+from an older run, shows its PNG everywhere.
 
 ## Keeping hosted browsers fast
 

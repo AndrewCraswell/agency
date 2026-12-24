@@ -1,5 +1,6 @@
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import { PNG_HEADER_BYTES, readPngSize } from "../../pngSize.ts"
+import { PREVIEW_WIDTH, PREVIEWS } from "../../preview.ts"
 import type { Picture } from "../model.ts"
 
 /** Turns the hash of a stored image into a picture that the app can show. */
@@ -17,6 +18,12 @@ export function createPictureFinder(blobs: BlobStore): FindPicture {
 
     sizes.set(hash, size)
 
-    return { url: `/api/pictures/${hash}`, ...size, scale: 1, background }
+    return {
+      url: `/api/pictures/${hash}`,
+      ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: PREVIEWS + hash }),
+      ...size,
+      scale: 1,
+      background
+    }
   }
 }

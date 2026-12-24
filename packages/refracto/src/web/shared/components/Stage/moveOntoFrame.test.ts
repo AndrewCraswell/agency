@@ -10,6 +10,7 @@ const place = { x: 0.5, y: 0.5, area: [0.4, 0.4, 0.1, 0.1] as Box, part: null }
 const comments: StageComments = {
   list: [{ ...sampleConversation("t1"), place: { ...place, changeId: "", shotId: "" } }],
   parts: [{ name: "Close button", box: [450, 220, 20, 10] }],
+  writer: "Ada",
   openId: null,
   isBeside: false,
   isMoving: false,

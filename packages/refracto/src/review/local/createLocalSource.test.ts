@@ -426,5 +426,6 @@ describe("what a saved run can’t do yet", () => {
     const { source } = await openRun(createRun([createResult()]))
 
     expect(await source.readPicture("../runs/run-1")).toBeNull()
+    expect(await source.readPreview("../runs/run-1")).toBeNull()
   })
 })

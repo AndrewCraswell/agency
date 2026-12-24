@@ -15,9 +15,10 @@ import { StageTools } from "./components/StageTools.tsx"
 import { ViewControls } from "./components/ViewControls.tsx"
 import { moveOntoFrame } from "./moveOntoFrame.ts"
 import { useStageStyles } from "./Stage.styles.ts"
-import type { Spot, StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
+import type { StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
 import { layOut } from "./Stage.utils.ts"
 import { useBlink } from "./useBlink.ts"
+import { useLens } from "./useLens.ts"
 import { useZoom, ZOOM_IN, ZOOM_OUT } from "./useZoom.ts"
 
 const CONTROLS = "button, a, [role=tab], [role=radio], [role=slider], [role=listitem]"
@@ -42,6 +43,7 @@ export function Stage(props: StageProps) {
   const [firstArea] = onFrame.pictures.areas
   const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, hasTallBar, firstArea)
   const zoom = useZoom(layout, pictureKey)
+  const lens = useLens(zoom.scale)
   const blink = useBlink(mode === "blink", !reducesMotion)
   const [split, setSplit] = useState(HALF)
   const [mix, setMix] = useState(HALF)
@@ -49,7 +51,6 @@ export function Stage(props: StageProps) {
   const [chosenTool, setChosenTool] = useState<StageTool | null>(null)
   const [draftPlace, setDraftPlace] = useState<{ place: StagePlace; pictureKey: string } | null>(null)
   const [isHeld, setIsHeld] = useState(false)
-  const [lens, setLens] = useState<Spot | null>(null)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const labels = proof?.labels ?? (["Before", "After"] as const)
   const isReady = !isLoading && stageSize.width > 0
@@ -155,7 +156,6 @@ export function Stage(props: StageProps) {
           retry={<Button onClick={() => reportError(null)}>Try again</Button>}
           onPictureError={reportError}
           onSplit={setSplit}
-          onLens={setLens}
           draftPlace={draftPlace?.pictureKey === pictureKey ? draftPlace.place : null}
           onPlace={handlePlace}
           onDraftEnd={() => setDraftPlace(null)}

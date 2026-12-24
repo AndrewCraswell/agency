@@ -10,6 +10,7 @@ import { CardsSkeleton } from "../../../../shared/components/skeletons/CardsSkel
 import { ListSkeleton } from "../../../../shared/components/skeletons/ListSkeleton.tsx"
 import { PanelSkeleton } from "../../../../shared/components/skeletons/PanelSkeleton.tsx"
 import { Stage } from "../../../../shared/components/Stage/Stage.tsx"
+import { useSetting } from "../../../../shared/hooks/useSetting.ts"
 import { useCommentsPanel } from "../../useCommentsPanel.ts"
 import { CommentsSkeleton } from "./Comments/CommentsSkeleton.tsx"
 import { ReviewProgress } from "./ReviewProgress.tsx"
@@ -30,6 +31,7 @@ export function RunSkeleton({ runId, changeId }: RunSkeletonProps) {
   const { data: runs } = useGetRunsQuery()
   const run = runs?.find(({ id }) => id === runId)
   const comments = useCommentsPanel()
+  const [outlinesChanges] = useSetting("outlinesChanges")
   const isCompare = changeId !== undefined
   const page = isCompare ? "compare" : "overview"
   const hasChanges = run !== undefined && run.counts.changed > 0
@@ -56,7 +58,7 @@ export function RunSkeleton({ runId, changeId }: RunSkeletonProps) {
               pictures={NO_PICTURES}
               label=""
               view="side"
-              outlinesChanges
+              outlinesChanges={outlinesChanges}
               onOutlineChanges={() => undefined}
             >
               <Button appearance="subtle" icon={<ChevronLeft20Regular />} aria-label="Previous" disabled />

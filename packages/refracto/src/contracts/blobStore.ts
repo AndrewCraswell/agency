@@ -8,4 +8,9 @@ export interface BlobStore {
    * stories, to bring back the ones that are missing.
    */
   write(hash: string, bytes: Uint8Array): Promise<void>
+  /** Small WebP copies for lists. Without them, lists show the images themselves. */
+  previews?: PreviewStore
 }
+
+/** Stores the small copy of an image under the hash of that image. */
+export type PreviewStore = Pick<BlobStore, "read" | "write">

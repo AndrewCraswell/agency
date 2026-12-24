@@ -8,6 +8,8 @@ export type { Box }
 
 export interface Picture {
   url: string
+  /** A small copy, for lists. Only wide pictures have one. */
+  previewUrl?: string
   /** Size in CSS pixels. */
   width: number
   height: number

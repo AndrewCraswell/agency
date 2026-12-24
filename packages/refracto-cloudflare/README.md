@@ -20,7 +20,8 @@ export default defineConfig({
 ```
 
 The approved baselines stay in git. The keys come from an R2 API token that can read and write objects in this one
-bucket. Everything a team saves is in two folders: `images/`, which all projects share, and `projects/<project>/`.
+bucket. Everything a team saves is in three folders: `images/` and `previews/`, which all projects share, and
+`projects/<project>/`.
 
 ## Host the dashboard
 

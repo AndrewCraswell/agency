@@ -19,7 +19,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: "light",
   compareView: "side",
   advances: true,
-  outlinesChanges: true,
+  outlinesChanges: false,
   editor: "VS Code",
   folder: null
 }

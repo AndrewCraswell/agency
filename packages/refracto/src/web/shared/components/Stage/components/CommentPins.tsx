@@ -33,7 +33,7 @@ const TURNING_SPACE = 72
 /** Conversations, each on the part of the picture that it is about. */
 export function CommentPins(props: CommentPinsProps) {
   const { comments, sheet, scale, sheetEnd, paneWidth, isPlacing, draftPlace, onPlace, onDraftEnd } = props
-  const { list, parts, openId, isBeside, onOpen, renderConversation, renderNew } = comments
+  const { list, parts, writer, openId, isBeside, onOpen, renderConversation, renderNew } = comments
   const classes = useCommentPinsStyles()
   const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
   const [body, setBody] = useState<HTMLElement | null>(null)
@@ -58,7 +58,7 @@ export function CommentPins(props: CommentPinsProps) {
   return (
     <>
       <span ref={(element) => setBody(element?.closest<HTMLElement>("[data-part=compare]") ?? null)} hidden />
-      {isPlacing && <PlacingSurface parts={parts} sheet={sheet} scale={scale} onPlace={onPlace} />}
+      {isPlacing && <PlacingSurface parts={parts} writer={writer} sheet={sheet} scale={scale} onPlace={onPlace} />}
       {open?.place?.area && <PartBox isDashed box={toPixels(open.place.area, sheet)} scale={scale} />}
       {groupPins(list, shown, openId).map(([first, ...others]) => {
         const { conversation, place } = first
@@ -114,7 +114,7 @@ export function CommentPins(props: CommentPinsProps) {
                 className={classes.draft}
                 style={{ left: draftPlace.x * shown.width, top: draftPlace.y * shown.height - PIN_SIZE }}
               >
-                <Pin conversations={[]} />
+                <Pin isOpen conversations={[]} writer={writer} />
               </span>
             </PopoverTrigger>
             <PopoverSurface aria-label="New comment" className={classes.card}>

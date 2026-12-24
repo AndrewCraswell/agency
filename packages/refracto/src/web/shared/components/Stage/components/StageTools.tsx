@@ -11,8 +11,8 @@ import {
 } from "@fluentui/react-components"
 import {
   Add16Regular,
-  BorderOutside20Regular,
   CommentAdd20Regular,
+  ScanObject20Regular,
   SearchSquare20Regular,
   Subtract16Regular
 } from "@fluentui/react-icons"
@@ -110,7 +110,7 @@ export function StageTools(props: StageToolsProps) {
             name="on"
             value={OUTLINE}
             appearance="subtle"
-            icon={<BorderOutside20Regular />}
+            icon={<ScanObject20Regular />}
           />
         </Hint>
       )}

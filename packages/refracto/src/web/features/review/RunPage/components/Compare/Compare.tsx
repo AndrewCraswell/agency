@@ -22,6 +22,7 @@ import { ChangeList } from "./ChangeList.tsx"
 import { DecisionBar } from "./DecisionBar.tsx"
 import { Inspector } from "./Inspector/Inspector.tsx"
 import { ModeMenu } from "./ModeMenu.tsx"
+import { NextPictures } from "./NextPictures.tsx"
 import { useCompareActions } from "./useCompareActions.ts"
 import { useCompareKeys } from "./useCompareKeys.ts"
 import { useEvidence } from "./useEvidence.ts"
@@ -175,6 +176,7 @@ export function Compare({ run, change }: CompareProps) {
         </Stage>
       </CompareLayout>
       <DecidedDrawer run={run} review={review} />
+      <NextPictures review={review} change={change} />
     </>
   )
 }

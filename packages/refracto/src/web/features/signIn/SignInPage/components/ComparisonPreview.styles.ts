@@ -10,14 +10,34 @@ export const useComparisonPreviewStyles = makeStyles({
     borderRadius: "24px",
     boxShadow: tokens.shadow28,
     overflow: "hidden",
+    cursor: "none",
     "@media (max-width: 1000px)": { display: "none" }
   },
-  lens: {
+  canvas: { position: "absolute", left: "0", top: "0", transformOrigin: "0 0" },
+  lens: { position: "absolute", left: "0", top: "0" },
+  /** The lens glides back once the pointer is gone. */
+  resting: {
+    "@media (prefers-reduced-motion: no-preference)": {
+      transitionProperty: "transform",
+      transitionDuration: tokens.durationUltraSlow,
+      transitionTimingFunction: tokens.curveDecelerateMid
+    }
+  },
+  glass: {
     position: "absolute",
+    inset: "0",
     borderRadius: "50%",
+    background: "#f5f5f5",
     boxShadow: `0 0 0 4px #fff, ${tokens.shadow64}`,
     overflow: "hidden"
   },
-  zoomed: { position: "absolute", transformOrigin: "0 0" },
-  caption: { position: "absolute", boxShadow: tokens.shadow16 }
+  zoomed: { position: "absolute", left: "0", top: "0", transformOrigin: "0 0" },
+  caption: {
+    position: "absolute",
+    left: "50%",
+    bottom: "-20px",
+    transform: "translateX(-50%)",
+    boxShadow: tokens.shadow16,
+    whiteSpace: "nowrap"
+  }
 })

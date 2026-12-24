@@ -10,6 +10,7 @@ import type { FinishedPart, RunPart } from "../engine/runParts.ts"
 import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
+const PREVIEW_FILE = /^([\da-f]{64})\.webp$/
 
 const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
 
@@ -30,6 +31,12 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
       }
 
       await blobs.write(hash, bytes)
+    },
+    previews: {
+      read: async (hash) => (await blobs.previews?.read(hash)) ?? newImages.previews.read(hash),
+      async write(hash, bytes) {
+        await Promise.all([newImages.previews.write(hash, bytes), blobs.previews?.write(hash, bytes)])
+      }
     }
   }
 
@@ -49,8 +56,25 @@ export async function collectParts(dataDir: string, blobs: BlobStore): Promise<F
   const images = files.filter((file) => file.endsWith(".png"))
   // The name comes from the content again, so a damaged image can't take the place of a good one.
   await Promise.all(images.map(async (file) => writeBlob(blobs, await readFile(file))))
+  await Promise.all(files.map((file) => collectPreview(file, blobs)))
 
   return Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
+}
+
+async function collectPreview(file: string, blobs: BlobStore): Promise<void> {
+  const [, hash] = PREVIEW_FILE.exec(path.basename(file)) ?? []
+  const bytes = hash && blobs.previews ? await readFile(file) : null
+
+  if (hash && bytes && isWebp(bytes)) {
+    await blobs.previews?.write(hash, bytes)
+  }
+}
+
+/** The part can come from someone else's fork, so its files don't have to be what their names say. */
+function isWebp(bytes: Uint8Array): boolean {
+  const text = (start: number) => String.fromCharCode(...bytes.subarray(start, start + 4))
+
+  return text(0) === "RIFF" && text(8) === "WEBP"
 }
 
 async function readPart(file: string): Promise<FinishedPart> {
