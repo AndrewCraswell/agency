@@ -164,7 +164,6 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
       await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
     },
-    setAreaIgnored: async () => notImplemented("ignoredAreas"),
     invite: async () => notImplemented("invitations"),
     saveSettings: async () => notImplemented("projectSettings"),
     loadEmailSettings: async () => notImplemented("emails"),

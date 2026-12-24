@@ -1,17 +1,19 @@
 import { Button, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components"
 import { ChevronDown20Regular } from "@fluentui/react-icons"
-import type { Shot } from "../../../../../../review/model.ts"
+import type { Shot, Verdict } from "../../../../../../review/model.ts"
+import { capitalize } from "../../../../../shared/format.ts"
 import { describeShot } from "../../../../../shared/modes.ts"
 import { useModeMenuStyles } from "./ModeMenu.styles.ts"
 
 export interface ModeMenuProps {
   shots: readonly Shot[]
   current: Shot
+  verdictOf: (shot: Shot) => Verdict | null
   onShot: (shot: Shot) => void
 }
 
 /** Picks a mode when the details, which show them all, are hidden. */
-export function ModeMenu({ shots, current, onShot }: ModeMenuProps) {
+export function ModeMenu({ shots, current, verdictOf, onShot }: ModeMenuProps) {
   const classes = useModeMenuStyles()
 
   return (
@@ -34,7 +36,12 @@ export function ModeMenu({ shots, current, onShot }: ModeMenuProps) {
       <MenuPopover>
         <MenuList>
           {shots.map((shot) => (
-            <MenuItemRadio key={shot.id} name="mode" value={shot.id} secondaryContent={describeShot(shot)}>
+            <MenuItemRadio
+              key={shot.id}
+              name="mode"
+              value={shot.id}
+              secondaryContent={capitalize(verdictOf(shot) ?? describeShot(shot))}
+            >
               {shot.example ?? shot.label}
             </MenuItemRadio>
           ))}

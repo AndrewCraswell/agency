@@ -34,7 +34,7 @@ const FEWEST_WAITING = 3
 export function FeaturedRun({ run }: FeaturedRunProps) {
   const classes = useFeaturedRunStyles()
   const ageOf = useAge()
-  const { counts, waiting, openRun, openNext } = useOpenReview(run)
+  const { changed, decided, waiting, openRun } = useOpenReview(run)
   const shown = waiting.length >= FEWEST_WAITING ? waiting : run.preview
 
   return (
@@ -52,12 +52,12 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
             {run.title}
           </Title2>
           <span className={classes.space} />
-          {counts.decided > 0 && (
+          {decided > 0 && (
             <span className={classes.progress}>
-              <Body1>{counts.open} left to review</Body1>
+              <Body1>{changed - decided} left to review</Body1>
               <ProgressBar
-                value={counts.decided}
-                max={counts.decided + counts.open}
+                value={decided}
+                max={changed}
                 aria-hidden
                 thickness="large"
                 className={classes.track}
@@ -73,10 +73,10 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
               className={classes.action}
               onClick={(event) => {
                 event.stopPropagation()
-                void openNext()
+                void openRun()
               }}
             >
-              {counts.decided > 0 ? "Continue review" : "Start review"}
+              {decided > 0 ? "Continue review" : "Start review"}
             </Button>
           </FluentProvider>
         </div>

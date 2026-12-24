@@ -1,6 +1,5 @@
 import type {
   AccessibilityOverview,
-  Box,
   CommentPlace,
   ComponentDetails,
   ComponentSummary,
@@ -71,13 +70,6 @@ export interface NewReviewRule {
   isOptional: boolean
 }
 
-export interface AreaChoice {
-  changeId: string
-  shotId: string
-  area: Box
-  isIgnored: boolean
-}
-
 export type SignInProvider = "github" | "microsoft"
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
@@ -122,7 +114,6 @@ export interface ReviewSource {
   remindReviewer(runId: string, personId: string): Promise<void>
   /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
   setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>
-  setAreaIgnored(runId: string, choice: AreaChoice): Promise<void>
   invite(email: string): Promise<void>
   saveSettings(settings: ProjectSettings): Promise<void>
 

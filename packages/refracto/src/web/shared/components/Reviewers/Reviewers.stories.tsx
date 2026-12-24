@@ -18,8 +18,6 @@ type Story = StoryObj<typeof meta>
 
 export const Answers: Story = {}
 
-export const Everyone: Story = { args: { showsEveryone: true } }
-
 export const NobodyYet: Story = { args: { run: { ...reviewRun, reviewers: [] } } }
 
 export const NoAnswersYet: Story = {

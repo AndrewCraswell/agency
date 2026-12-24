@@ -35,7 +35,7 @@ export function SubmitReview({ run, review, isOpen, onOpenChange }: SubmitReview
     )
   }
 
-  if (!review.isLive || review.ordered.some(review.isWaiting)) {
+  if (!review.isLive || review.open.length > 0) {
     return null
   }
 

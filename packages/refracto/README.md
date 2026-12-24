@@ -87,8 +87,8 @@ tells you which branch to switch to.
 ## See how the latest run stands
 
 `refracto status` lists the stories of the latest run that failed or have new accessibility violations, and counts the
-changed, new, and removed ones. The last line says how many stories are left to review. It counts them like the review
-app does: a story counts once, however many modes it has, and decisions in the app count once you submit the review.
+changed, new, and removed ones. The last line says how many stories are left to review. A story counts once, however
+many modes it has, while the review app counts every screenshot. Decisions in the app count once you submit the review.
 
 `refracto status --json` prints one JSON object for scripts and AI agents:
 
@@ -132,8 +132,8 @@ What is in `rejected` needs a fix in the code. So does `failed`, and `accessibil
 rejected the picture above but hasn't decided on its violations yet, `status` stays the same and `rejected` is
 `["changed"]`.
 
-`left` counts whole stories, like the review app. A story with anything in `rejected` doesn't count, and once a review
-is submitted, neither does one that nobody can accept, such as a failed story.
+`left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
+does one that nobody can accept, such as a failed story.
 
 `before` and `after` are PNG files, and their paths start from the project's folder. The command ends with 0 when the
 run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints nothing on standard output, and says
@@ -142,10 +142,11 @@ why on standard error.
 ## Review in the browser
 
 `refracto open` shows your runs, a library of every component, and the open accessibility issues. In a run, compare the
-pictures side by side, with a slider, or on top of each other. Approve or reject each story, then submit the review.
-Only then do approved pictures become baselines. If you reject any story, none of them do, and Refracto saves your
-decisions and your note with the run. Rejecting a story that was already accepted in the terminal takes that back. Press
-`?` in the app for its keyboard shortcuts.
+pictures side by side, with a slider, or by their difference. Approve or reject each screenshot that changed, then
+submit the review. A story that changed in two modes needs two decisions, and a mode that looks the same needs none.
+Only once you submit do approved pictures become baselines. If you reject any screenshot, none of them do, and Refracto
+saves your decisions and your note with the run. Rejecting one that was already accepted in the terminal takes that
+back. Press `?` in the app for its keyboard shortcuts.
 
 **Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one. In other
 runs, including those with `--build-dir`, it is turned off.

@@ -67,7 +67,6 @@ export interface StageProps {
   /** Show only the newest picture, under this label. */
   singleLabel?: string
   comments?: StageComments
-  onIgnoreArea?: (area: Box) => void
   proof?: StageProof
   isLoading?: boolean
   /** Called when a picture doesn't load, and with null once people try again. */

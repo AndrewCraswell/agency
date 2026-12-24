@@ -239,10 +239,18 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 
 - **One request handler.** `handleReviewRequest` takes a web-standard `Request` and returns a `Response`. The local server,
   the tests, and Storybook all use it, and it could run on Cloudflare Workers.
+- **A run opens at the first screenshot to decide on.** There is no page in between. The list beside the pictures shows
+  what is left, and the run's name opens its branch, browser, and other facts.
+- **Every screenshot that changed gets a decision of its own.** A story that changed in two modes needs two, because a change
+  can be right in one mode and wrong in the other. A mode that looks the same needs none, unless it has a new accessibility
+  issue. Then ignoring that issue, with a reason, is the decision. A story is done once all its screenshots are, and it
+  counts as rejected when one of them is.
+- **The app doesn't claim that changes belong together.** Two pictures can change alike for different reasons, and Refracto
+  only sees the pictures. So it never offers to approve "the same change" elsewhere.
 - **Decisions stay in the browser until they are submitted.** Submitting sends them all at once, and the server refuses an
   approval that the merge gate wouldn't pass.
 - **A review that rejects anything puts nothing new in the baselines.** Its decisions and its note are saved with the run. A
-  story with a new failure counts as rejected, and so does a story that was rejected earlier and that the review leaves out.
+  screenshot with a new failure counts as rejected, and so does one that was rejected earlier and that the review leaves out.
   The terminal saves each decision straight away, and a decision there that takes back the last rejection also puts the
   waiting approvals in the baselines. If the review rejects a story that was accepted in the terminal, its earlier baseline
   comes back, as with `refracto reject <story>`. `decisionOrder.test.ts` checks these rules for every order of decisions.
@@ -257,7 +265,7 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
   another mode, that change still needs a review.
 - **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
-  Someone can still approve or reject its picture, and then it counts like any other story. Marking a story is saved straight
+  Someone can still approve or reject its pictures, and then those count like any others. Marking a story is saved straight
   away, and not with the review, because it isn't an approval.
 - **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
   notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In

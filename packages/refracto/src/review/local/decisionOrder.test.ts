@@ -128,7 +128,7 @@ function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
     take: ({ source }) =>
       source.submitReview(run.id, {
         verdicts: Object.fromEntries(
-          Object.entries(verdicts).map(([story, verdict]) => [`${story}--default`, verdict])
+          Object.entries(verdicts).map(([story, verdict]) => [`${story}--default`, { default: verdict }])
         ),
         acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
         note: "Please check"

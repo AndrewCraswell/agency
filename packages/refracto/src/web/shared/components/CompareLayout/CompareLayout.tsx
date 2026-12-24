@@ -1,7 +1,7 @@
 import { Button, Subtitle2 } from "@fluentui/react-components"
 import { PanelRight20Regular } from "@fluentui/react-icons"
 import { useMediaQuery } from "@mantine/hooks"
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { COVERING_QUERY } from "../../media.ts"
 import { Hint } from "../Hint/Hint.tsx"
 import { useCompareLayoutStyles } from "./CompareLayout.styles.ts"
@@ -33,11 +33,17 @@ export function CompareLayout(props: CompareLayoutProps) {
   const showsDetails = isOpen && !side
   const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
   const classes = useCompareLayoutStyles()
+  const body = useRef<HTMLDivElement>(null)
+
+  // On small screens the list lies below the pictures, which is where people come from.
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [title, subtitle])
 
   return (
     <div ref={measure} data-part="compare" className={classes.root}>
-      <div inert={isNarrow && Boolean(side)} className={isSmall ? classes.smallBody : classes.body}>
-        {showsList && list}
+      <div ref={body} inert={isNarrow && Boolean(side)} className={isSmall ? classes.smallBody : classes.body}>
+        {showsList && <div className={classes.list}>{list}</div>}
         <section aria-label={`${title} ${subtitle}`} className={isSmall ? classes.smallCenter : classes.center}>
           <div data-part="story-header" className={classes.header}>
             <Subtitle2 as="h2" wrap={false} truncate className={classes.title}>
@@ -63,6 +69,7 @@ export function CompareLayout(props: CompareLayoutProps) {
             {details}
           </aside>
         )}
+        {isSmall && <div className={classes.smallList}>{list}</div>}
       </div>
       {side}
     </div>

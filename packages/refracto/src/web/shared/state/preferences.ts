@@ -1,6 +1,6 @@
 import { createPreferences } from "@buildkitgg/react-preferences"
 
-export type CompareView = "blink" | "difference" | "overlay" | "side" | "slider"
+export type CompareView = "difference" | "overlay" | "side" | "slider"
 
 export type Editor = "VS Code" | "VS Code Insiders" | "VS Code for the web"
 

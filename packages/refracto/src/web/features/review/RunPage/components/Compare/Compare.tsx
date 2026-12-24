@@ -1,20 +1,20 @@
 import { parseAsString, useQueryState } from "nuqs"
 import { useState } from "react"
-import type { Change, RunDetails } from "../../../../../../review/model.ts"
+import type { Change, RunDetails, Shot } from "../../../../../../review/model.ts"
 import { CompareLayout } from "../../../../../shared/components/CompareLayout/CompareLayout.tsx"
 import { useDetailsPanel } from "../../../../../shared/components/CompareLayout/useDetailsPanel.ts"
 import { Stage } from "../../../../../shared/components/Stage/Stage.tsx"
 import { StoryMenu } from "../../../../../shared/components/StoryMenu/StoryMenu.tsx"
 import { ViewSwitch } from "../../../../../shared/components/ViewSwitch/ViewSwitch.tsx"
+import { useCompareView } from "../../../../../shared/hooks/useCompareView.ts"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import type { CompareView } from "../../../../../shared/state/preferences.ts"
-import { leadShot } from "../../../../../shared/state/review.ts"
 import { useCommentsPanel } from "../../../useCommentsPanel.ts"
 import { useReview } from "../../../useReview.ts"
 import { CommentsPanel } from "../Comments/CommentsPanel.tsx"
 import { DecidedDrawer } from "../DecidedDrawer/DecidedDrawer.tsx"
-import { ReviewProgress } from "../ReviewProgress.tsx"
 import { RunHeader } from "../RunHeader.tsx"
+import { RunMessages } from "../RunMessages.tsx"
 import { SubmitReview } from "../SubmitReview/SubmitReview.tsx"
 import { ChangeList } from "./ChangeList.tsx"
 import { DecisionBar } from "./DecisionBar.tsx"
@@ -29,33 +29,38 @@ import { useShotNotes } from "./useShotNotes.tsx"
 export interface CompareProps {
   run: RunDetails
   change: Change
+  shot: Shot
 }
 
-/** One change up close, with what changed and what to do about it. */
-export function Compare({ run, change }: CompareProps) {
+/** One screenshot up close, with what changed and what to do about it. */
+export function Compare({ run, change, shot }: CompareProps) {
+  const current = { change, shot }
   const review = useReview(run)
   const comments = useCommentsPanel()
   const panel = useDetailsPanel(comments)
-  const [preferredView] = useSetting("compareView")
+  const [preferredView] = useCompareView()
   const [outlinesChanges, setOutlinesChanges] = useSetting("outlinesChanges")
-  const [mode, setMode] = useQueryState("mode", parseAsString)
+  const [, setMode] = useQueryState("mode", parseAsString)
   const [view, setView] = useState<CompareView>(preferredView)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
-  const shot = change.shots.find(({ id }) => id === mode) ?? leadShot(change)
-  const block = review.findBlock(change)
-  const isBroken = brokenUrl !== null && [shot?.after?.url, shot?.before?.url].includes(brokenUrl)
-  const { tab, setTab, activeIssueId, setActiveIssueId, marks, singleLabel } = useEvidence(change, shot, block)
+  const { after, before } = shot
+  const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
+  const evidence = useEvidence(current, review.findBlock(current))
+  const { marks, singleLabel, setTab } = evidence
   const notes = useShotNotes({ run, change, shot, panel: comments })
   const actions = useCompareActions({
     run,
-    change,
+    current,
     review,
     comments,
     isBroken,
     onFinished: () => setIsSubmitting(true)
   })
+
+  const openMode = ({ id }: Shot) => void setMode(id)
+  const verdictOf = (other: Shot) => review.verdictOfShot({ change, shot: other })
 
   function chooseView(next: CompareView) {
     setView(next)
@@ -67,61 +72,50 @@ export function Compare({ run, change }: CompareProps) {
   return (
     <>
       <RunHeader
+        isInReview
         run={run}
-        page="compare"
-        changeId={change.id}
         actions={<SubmitReview run={run} review={review} isOpen={isSubmitting} onOpenChange={setIsSubmitting} />}
       />
-      <ReviewProgress run={run} />
+      <RunMessages run={run} />
       <CompareLayout
         title={change.title}
-        subtitle={run.unit === "screenshot" && shot?.example ? `in ${shot.example}` : change.subtitle}
+        subtitle={change.size !== null && shot.example ? `in ${shot.example}` : change.subtitle}
         panel={panel}
         side={
           comments.isOpen && (
-            <CommentsPanel
-              run={run}
-              changeId={change.id}
-              shotId={shot?.id}
-              onMove={({ id }) => notes.startMoving?.(id)}
-            />
+            <CommentsPanel run={run} changeId={change.id} shotId={shot.id} onMove={({ id }) => notes.startMoving(id)} />
           )
         }
-        list={<ChangeList run={run} review={review} current={change} onOpen={actions.open} />}
+        list={
+          <ChangeList
+            run={run}
+            review={review}
+            current={change}
+            onOpen={actions.open}
+            onApproveAll={actions.approveAll}
+          />
+        }
         details={
-          shot && (
-            <Inspector
-              run={run}
-              change={change}
-              shot={shot}
-              review={review}
-              tab={tab}
-              activeIssueId={activeIssueId}
-              onTab={setTab}
-              onActiveIssue={setActiveIssueId}
-              onShot={({ id }) => setMode(id)}
-              onOpenChange={actions.open}
-            />
-          )
+          <Inspector
+            run={run}
+            current={current}
+            review={review}
+            evidence={evidence}
+            onShot={openMode}
+            onIgnoreIssue={actions.ignoreIssue}
+          />
         }
         choice={
           (!panel.isOpen || comments.isOpen) &&
-          shot &&
-          change.shots.length > 1 && <ModeMenu shots={change.shots} current={shot} onShot={({ id }) => setMode(id)} />
+          change.shots.length > 1 && (
+            <ModeMenu shots={change.shots} current={shot} verdictOf={verdictOf} onShot={openMode} />
+          )
         }
-        views={
-          shot?.before &&
-          shot.after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />
-        }
-        menu={shot && <StoryMenu hasShortcuts story={shot} runId={run.id} />}
+        views={before && after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />}
+        menu={<StoryMenu hasShortcuts story={shot} runId={run.id} />}
       >
         <Stage
-          pictures={{
-            after: shot?.after ?? null,
-            before: shot?.before ?? null,
-            isBeforeMissing: shot?.isBeforeMissing,
-            areas: shot?.isChanged ? shot.areas : []
-          }}
+          pictures={{ after, before, isBeforeMissing: shot.isBeforeMissing, areas: shot.isChanged ? shot.areas : [] }}
           label={`${change.title} ${change.subtitle}`}
           view={view}
           outlinesChanges={outlinesChanges}
@@ -129,12 +123,10 @@ export function Compare({ run, change }: CompareProps) {
           singleLabel={singleLabel}
           comments={notes.comments}
           onOutlineChanges={setOutlinesChanges}
-          onIgnoreArea={notes.onIgnoreArea}
           onPictureError={setBrokenUrl}
         >
           <DecisionBar
-            run={run}
-            change={change}
+            current={current}
             review={review}
             isRoomy={panel.isRoomy}
             isBroken={isBroken}
@@ -147,7 +139,7 @@ export function Compare({ run, change }: CompareProps) {
         </Stage>
       </CompareLayout>
       <DecidedDrawer run={run} review={review} />
-      <NextPictures review={review} change={change} />
+      <NextPictures review={review} current={current} />
     </>
   )
 }

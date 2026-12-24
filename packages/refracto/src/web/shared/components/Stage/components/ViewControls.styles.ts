@@ -14,6 +14,5 @@ export const useViewControlsStyles = makeStyles({
     boxShadow: tokens.shadow16,
     zIndex: 6
   },
-  blink: { gap: "4px", padding: "4px 6px" },
   slider: { width: "160px" }
 })

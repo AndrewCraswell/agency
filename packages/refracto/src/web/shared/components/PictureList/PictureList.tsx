@@ -23,10 +23,15 @@ export interface PictureListProps {
   groups: readonly PictureListGroup[]
   /** A group with more items than this shows one line for each title. */
   mostSingleItems?: number
+  /** What comes after the last group, until someone searches. */
+  end?: ReactNode
+  /** Stays in sight below the list. */
+  footer?: ReactNode
 }
 
 /** Everything there is to look at, beside the pictures. It keeps the current one in sight. */
-export function PictureList({ label, searchLabel, groups, mostSingleItems = Infinity }: PictureListProps) {
+export function PictureList(props: PictureListProps) {
+  const { label, searchLabel, groups, mostSingleItems = Infinity, end, footer } = props
   const classes = usePictureListStyles()
   const id = useId()
   const list = useRef<HTMLDivElement>(null)
@@ -43,7 +48,11 @@ export function PictureList({ label, searchLabel, groups, mostSingleItems = Infi
   const currentId = groups.flatMap(({ items }) => items).find(({ isCurrent }) => isCurrent)?.id
 
   useEffect(() => {
-    list.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" })
+    const item = list.current?.querySelector("[aria-current=true]")
+
+    if (list.current && item) {
+      scrollInto(list.current, item)
+    }
   }, [currentId])
 
   return (
@@ -77,7 +86,21 @@ export function PictureList({ label, searchLabel, groups, mostSingleItems = Infi
             </div>
           )
         })}
+        {text === "" && end && <div className={classes.end}>{end}</div>}
       </div>
+      {footer && <div className={classes.footer}>{footer}</div>}
     </nav>
   )
+}
+
+/** Brings an item into sight, and leaves the page around the list where it is. */
+function scrollInto(list: HTMLElement, item: Element) {
+  const { top, bottom } = item.getBoundingClientRect()
+  const shown = list.getBoundingClientRect()
+
+  if (top < shown.top) {
+    list.scrollTop -= shown.top - top
+  } else if (bottom > shown.bottom) {
+    list.scrollTop += bottom - shown.bottom
+  }
 }

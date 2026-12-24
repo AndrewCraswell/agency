@@ -1,4 +1,5 @@
-import { orderBy } from "es-toolkit"
+import { capitalize, orderBy } from "es-toolkit"
+import type { CaptureEnvironment } from "../../contracts/baselines.ts"
 import type { Author, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
@@ -9,6 +10,7 @@ import {
   describeChange,
   findComparison,
   findVerdict,
+  isChange,
   listChangedStories,
   listStoriesSetAside
 } from "./describeChanges.ts"
@@ -25,13 +27,10 @@ export function describePerson({ name, email }: Author): Person {
 
 /** Describes a run for a list. It reads only the pictures that a list shows. */
 export async function summarizeForReview(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunSummary> {
-  const stories = listChangedStories(run).map((results) => ({ results, verdict: findVerdict(run, results) }))
-  const count = (verdict: Verdict | null) => stories.filter((story) => story.verdict === verdict).length
-  const outcome = findOutcome(
-    run,
-    stories.map(({ verdict }) => verdict)
-  )
-  const preview = pickPreview(stories)
+  const verdicts = run.results.filter(isChange).map((result) => findVerdict(run, result))
+  const count = (wanted: Verdict | null) => verdicts.filter((verdict) => verdict === wanted).length
+  const outcome = findOutcome(run, verdicts)
+  const preview = pickPreview(run)
 
   return {
     id: run.id,
@@ -46,18 +45,22 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     outcome,
     startedAt: run.startedAt,
     tookMs: run.captureMs,
+    browser: describeBrowser(run.environment),
+    comparedWith: null,
     note: describeUnreachableHosts(run) ?? describeEnvironmentChange(run),
-    unit: "story",
     counts: {
-      changed: stories.length,
+      changed: verdicts.length,
       approved: count("approved"),
       rejected: count("rejected"),
-      open: count(null),
-      decided: stories.length - count(null),
-      total: new Set(run.results.map(({ storyId }) => storyId)).size
+      open: count(null)
     },
-    preview: await Promise.all(preview.map(({ results }) => describeChange(run, results, findPicture)))
+    preview: await Promise.all(preview.map((results) => describeChange(run, results, findPicture)))
   }
+}
+
+/** Leaves out the parts of the version that say nothing to people. */
+function describeBrowser({ browser, browserVersion }: CaptureEnvironment): string {
+  return `${capitalize(browser)} ${browserVersion.split(".")[0]}`
 }
 
 export async function describeRun(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunDetails> {
@@ -96,27 +99,22 @@ function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome
   }
 }
 
-interface DecidedStory {
-  results: readonly StoryResult[]
-  verdict: Verdict | null
-}
-
 /**
  * Picks the stories that show best what a run changed: the ones without a decision, one for each component before a
  * second one of the same, and the largest change first. A story that failed isn't finished, so it comes last.
  */
-function pickPreview(stories: readonly DecidedStory[]): DecidedStory[] {
-  const largestFirst = orderBy(stories, [({ results }) => measureChange(results)], ["desc"])
+function pickPreview(run: RunRecord): StoryResult[][] {
+  const largestFirst = orderBy(listChangedStories(run), [measureChange], ["desc"])
   const seen = new Set<string>()
   const ranked = largestFirst.map((story) => {
-    const { id } = describeStory(story.results[0]!)
+    const { id } = describeStory(story[0]!)
     const isRepeat = seen.has(id)
     seen.add(id)
 
     return {
       story,
-      isDecided: story.verdict !== null,
-      hasFailed: story.results.some(hasNewFailure),
+      isDecided: story.filter(isChange).every((result) => findVerdict(run, result) !== null),
+      hasFailed: story.some(hasNewFailure),
       isRepeat
     }
   })

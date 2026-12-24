@@ -1,4 +1,4 @@
-import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import type { Change, RunDetails } from "../../../../../../review/model.ts"
 import {
   PictureList,
   type PictureListEntry,
@@ -6,10 +6,12 @@ import {
 } from "../../../../../shared/components/PictureList/PictureList.tsx"
 import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { capitalize } from "../../../../../shared/format.ts"
-import { describeFlag, leadShot, statusOfBlock } from "../../../../../shared/state/review.ts"
+import { leadShot, statusOfBlock } from "../../../../../shared/state/review.ts"
 import { MOST_SINGLE_CHANGES } from "../../../changeGroups.ts"
 import type { Review, ReviewGroup } from "../../../useReview.ts"
+import { NotCapturedStories } from "../NotCapturedStories.tsx"
 import { useChangeListStyles } from "./ChangeList.styles.ts"
+import { ChangeListFooter } from "./ChangeListFooter.tsx"
 import { DecidedLines } from "./DecidedLines.tsx"
 
 export interface ChangeListProps {
@@ -17,19 +19,19 @@ export interface ChangeListProps {
   review: Review
   current: Change
   onOpen: (change: Change) => void
+  onApproveAll: () => void
 }
 
 /** With more changes than this, those that have a decision become one line. */
 const MOST_LISTED_CHANGES = 36
 
 /** Every change in the run, in the order that people review them. */
-export function ChangeList({ run, review, current, onOpen }: ChangeListProps) {
+export function ChangeList({ run, review, current, onOpen, onApproveAll }: ChangeListProps) {
   const classes = useChangeListStyles()
 
   function describeChange(change: Change): PictureListEntry {
     const shot = leadShot(change)
-    const status = findStatus(change, review)
-    const verdict = review.verdictOf(change)
+    const status = describeStatus(change, review)
 
     return {
       id: change.id,
@@ -40,7 +42,7 @@ export function ChangeList({ run, review, current, onOpen }: ChangeListProps) {
       isCurrent: change.id === current.id,
       status: status && (
         <span className={classes.status}>
-          <StatusIcon status={status} aria-label={describeStatus(change, verdict, review)} />
+          <StatusIcon status={status.status} aria-label={status.label} />
         </span>
       ),
       onOpen: () => onOpen(change)
@@ -64,22 +66,21 @@ export function ChangeList({ run, review, current, onOpen }: ChangeListProps) {
       searchLabel="Find a change"
       mostSingleItems={MOST_SINGLE_CHANGES}
       groups={review.groups.map(describeGroup)}
+      end={run.notCaptured && <NotCapturedStories notCaptured={run.notCaptured} />}
+      footer={run.counts.changed > 0 && <ChangeListFooter run={run} review={review} onApproveAll={onApproveAll} />}
     />
   )
 }
 
-function findStatus(change: Change, review: Review): Status | null {
+/** What was decided about a story, or what holds it up. Most stories have nothing to say yet. */
+function describeStatus(change: Change, review: Review): { status: Status; label: string } | null {
   const verdict = review.verdictOf(change)
 
   if (verdict) {
-    return verdict === "approved" ? "passed" : "failed"
+    return { status: verdict === "approved" ? "passed" : "failed", label: capitalize(verdict) }
   }
 
-  const block = review.isSetAside(change) ? null : review.findBlock(change)
+  const block = review.findStoryBlock(change)
 
-  return block && statusOfBlock(block)
-}
-
-function describeStatus(change: Change, verdict: Verdict | null, review: Review): string | undefined {
-  return verdict ? capitalize(verdict) : (review.findBlock(change)?.label ?? describeFlag(change)?.label)
+  return block && { status: statusOfBlock(block), label: block.label }
 }

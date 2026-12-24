@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Box, Picture } from "../../review/model.ts"
-import { findCardFrame, findFrame, moveInto, moveOutOf } from "./frame.ts"
+import { findCardFrame, findFrame, moveInto } from "./frame.ts"
 
 function createPicture(width: number, height: number, content?: Box): Picture {
   return { url: "/picture.png", width, height, scale: 1, background: "#fff", content }
@@ -39,10 +39,9 @@ describe("choosing what a card shows", () => {
   })
 })
 
-it("moves a place into the frame and back", () => {
+it("moves a place into the frame", () => {
   const frame: Box = [90, 100, 210, 120]
   const area: Box = [100, 150, 20, 10]
 
   expect(moveInto(frame, area)).toEqual([10, 50, 20, 10])
-  expect(moveOutOf(frame, moveInto(frame, area))).toEqual(area)
 })

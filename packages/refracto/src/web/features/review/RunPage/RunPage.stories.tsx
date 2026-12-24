@@ -23,13 +23,12 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const Overview: Story = {}
+export const JustOpened: Story = {}
 
-export const SomeSelected: Story = {
+export const ApprovingAll: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select Button primary" }))
-    await userEvent.click(canvas.getByRole("checkbox", { name: "Select Tabs vertical" }))
-    await canvas.findByText("2 selected")
+    await userEvent.click(await canvas.findByRole("button", { name: "Approve all" }))
+    await screen.findByRole("dialog", { name: /^Approve \d+ screenshots\?$/ })
   }
 }
 
@@ -62,6 +61,41 @@ export const NotCaptured: Story = {
 }
 
 export const OneChange: Story = { parameters: { url: "/runs/1042/button--primary" } }
+
+export const OneModeDecided: Story = {
+  parameters: { url: "/runs/1042/card--elevated" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Approve (A)" }))
+    await canvas.findByRole("img", { name: "Approved" })
+  }
+}
+
+export const ModeWithoutChange: Story = { parameters: { url: "/runs/1042/switch--checked?mode=light-d" } }
+
+export const NewBaseline: Story = {
+  parameters: {
+    url: "/runs/1042/button--primary",
+    source: withChange("button--primary", ({ shots }) => ({
+      shots: shots.map((shot) => ({ ...shot, isChanged: false, percent: 0, areas: [], styles: null }))
+    }))
+  }
+}
+
+export const OnlyNewIssues: Story = {
+  parameters: {
+    url: "/runs/1042/button--form",
+    source: withChange("button--form", ({ shots }) => ({
+      shots: shots.map((shot) => ({
+        ...shot,
+        isChanged: false,
+        toDecide: "issues" as const,
+        percent: 0,
+        areas: [],
+        styles: null
+      }))
+    }))
+  }
+}
 
 export const NewAccessibilityIssues: Story = { parameters: { url: "/runs/1042/button--form" } }
 
@@ -99,17 +133,13 @@ export const DetailsOpen: Story = {
 
 export const FailedTest: Story = { parameters: { url: "/runs/1042/dialog--default" } }
 
-export const BlockedStories: Story = { parameters: { source: withBlockedStories } }
-
 export const ApprovedPictureMissing: Story = {
   parameters: { url: "/runs/1042/button--primary", source: withBlockedStories }
 }
 
 export const FailedStory: Story = { parameters: { url: "/runs/1042/tabs--vertical", source: withBlockedStories } }
 
-export const KnownFailure: Story = { parameters: { url: "/runs/1041", source: withKnownFailure } }
-
-export const OneKnownFailure: Story = {
+export const KnownFailure: Story = {
   parameters: { url: "/runs/1041/dialog--default", source: withKnownFailure }
 }
 
@@ -177,9 +207,7 @@ export const AboutTheRun: Story = {
   }
 }
 
-export const Crowded: Story = { parameters: { url: "/runs/1050", isCrowded: true } }
-
-export const CrowdedPicture: Story = { parameters: { url: "/runs/1050/table--default", isCrowded: true } }
+export const Crowded: Story = { parameters: { url: "/runs/1050/table--default", isCrowded: true } }
 
 export const CrowdedComments: Story = { parameters: { url: "/runs/1050?comments=open", isCrowded: true } }
 
@@ -222,11 +250,7 @@ export const GettingReady: Story = {
 
 export const DidNotFinish: Story = { parameters: { url: "/runs/1037" } }
 
-export const LoadingChanges: Story = { parameters: { source: () => ({ loadRun: neverAnswers }) } }
-
-export const LoadingOneChange: Story = {
-  parameters: { url: "/runs/1042/button--primary", source: () => ({ loadRun: neverAnswers }) }
-}
+export const Loading: Story = { parameters: { source: () => ({ loadRun: neverAnswers }) } }
 
 export const Unavailable: Story = { parameters: { source: () => ({ loadRun: failsToAnswer }) } }
 

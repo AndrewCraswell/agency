@@ -49,7 +49,7 @@ type PaneKind = "after" | "before" | "both"
 /** The pictures themselves, arranged for one way to compare them. */
 export function StageBody(props: StageBodyProps) {
   const { pictures, label, labels, frame, mode, layout, zoom, tool, lens, split, mix, sensitivity, showsBefore } = props
-  const { marks = [], comments, proof, onIgnoreArea, outlinesChanges, singleLabel } = props
+  const { marks = [], comments, proof, outlinesChanges, singleLabel } = props
   const classes = useStageBodyStyles()
   const { after, before, isBeforeMissing, areas } = pictures
   const [beforeLabel, afterLabel] = labels
@@ -71,7 +71,6 @@ export function StageBody(props: StageBodyProps) {
       onError={() => props.onPictureError?.(picture.url)}
     />
   )
-  const canIgnore = onIgnoreArea && !tool ? onIgnoreArea : undefined
   const showsAreas =
     outlinesChanges &&
     mode !== "one" &&
@@ -80,7 +79,7 @@ export function StageBody(props: StageBodyProps) {
     !showsBefore &&
     !(proof && mode === "side")
 
-  const renderMarks = (kind: PaneKind, at: number, onIgnore?: typeof onIgnoreArea) => (
+  const renderMarks = (kind: PaneKind, at: number) => (
     <>
       {kind !== "before" && showsAreas && (
         <ChangedAreas
@@ -89,7 +88,6 @@ export function StageBody(props: StageBodyProps) {
           scale={at}
           startsAt={mode === "slider" ? split : 0}
           isFixed={Boolean(proof)}
-          onIgnore={onIgnore}
         />
       )}
       {proof && outlinesChanges && (mode === "side" || mode === "one") && (
@@ -117,7 +115,7 @@ export function StageBody(props: StageBodyProps) {
         </>
       }
     >
-      {renderMarks(kind, scale, canIgnore)}
+      {renderMarks(kind, scale)}
       {kind !== "before" && comments && (
         <CommentPins
           key={main.url}
@@ -221,12 +219,6 @@ export function StageBody(props: StageBodyProps) {
       return renderPane(
         "both",
         () => <Difference before={before} after={after} frame={frame} sensitivity={sensitivity} />,
-        null
-      )
-    case "blink":
-      return renderPane(
-        "both",
-        (at) => (showsBefore ? image(at, before, beforeLabel) : image(at, after, afterLabel)),
         null
       )
   }

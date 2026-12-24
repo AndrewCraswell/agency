@@ -17,13 +17,14 @@ interface FoundIssue {
  * because that's also how baselines remember it.
  */
 export function describeIssues(results: readonly StoryResult[]): Issue[] {
-  const failedChecks = results.flatMap(({ outcome }) =>
-    outcome.status === "captured" && outcome.accessibility.status === "failed" ? [outcome.accessibility.message] : []
+  const failedChecks = results.flatMap(({ mode, outcome }) =>
+    outcome.status === "captured" && outcome.accessibility.status === "failed"
+      ? [{ mode, message: outcome.accessibility.message }]
+      : []
   )
-  const failedCheck = failedChecks.at(-1)
   const issues = [
     ...[...findIssues(results).values()].map(describeIssue),
-    ...(failedCheck === undefined ? [] : [describeFailedCheck(failedCheck)])
+    ...(failedChecks.length > 0 ? [describeFailedCheck(failedChecks)] : [])
   ]
 
   return issues
@@ -95,7 +96,7 @@ export function describeStandard(tags: Violation["tags"]): string {
     : "Best practice"
 }
 
-function describeFailedCheck(message: string): Omit<Issue, "number"> {
+function describeFailedCheck(checks: readonly { mode: string; message: string }[]): Omit<Issue, "number"> {
   return {
     id: "check",
     title: "The accessibility check didn’t finish",
@@ -103,9 +104,9 @@ function describeFailedCheck(message: string): Omit<Issue, "number"> {
     level: "Serious",
     element: "The whole story",
     standard: "Run Refracto again",
-    advice: message,
+    advice: checks.at(-1)?.message ?? "",
     isNew: true,
     canAccept: false,
-    boxes: {}
+    boxes: Object.fromEntries(checks.map(({ mode }) => [mode, []]))
   }
 }

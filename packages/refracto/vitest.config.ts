@@ -26,7 +26,9 @@ export default defineConfig({
           name: "browser",
           environment: "node",
           include: ["src/**/*.browser.test.ts"],
-          testTimeout: 60_000
+          testTimeout: 60_000,
+          // As long as Playwright waits in these tests. One second is too short to load a page on a busy computer.
+          expect: { poll: { timeout: 10_000 } }
         }
       }
     ]

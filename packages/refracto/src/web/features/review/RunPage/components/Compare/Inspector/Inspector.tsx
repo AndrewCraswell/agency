@@ -1,7 +1,9 @@
 import { Tab, TabList } from "@fluentui/react-components"
-import type { Change, RunDetails, Shot } from "../../../../../../../review/model.ts"
+import type { Issue, RunDetails, Shot } from "../../../../../../../review/model.ts"
+import type { Screenshot } from "../../../../../../../review/verdicts.ts"
 import type { EvidenceTab } from "../../../../../../shared/state/review.ts"
 import type { Review } from "../../../../useReview.ts"
+import type { Evidence } from "../useEvidence.ts"
 import { AccessibilityTab } from "./AccessibilityTab.tsx"
 import { useInspectorStyles } from "./Inspector.styles.ts"
 import { ModePicker } from "./ModePicker.tsx"
@@ -10,36 +12,48 @@ import { VisualTab } from "./VisualTab.tsx"
 
 export interface InspectorProps {
   run: RunDetails
-  change: Change
-  shot: Shot
+  current: Screenshot
   review: Review
-  tab: EvidenceTab
-  activeIssueId: string | null
-  onTab: (tab: EvidenceTab) => void
-  onActiveIssue: (id: string) => void
+  evidence: Evidence
   onShot: (shot: Shot) => void
-  onOpenChange: (change: Change) => void
+  onIgnoreIssue: (issue: Issue, reason: string) => void
 }
 
 /** What changed, and what the checks found. */
-export function Inspector(props: InspectorProps) {
-  const { run, change, shot, review, tab, activeIssueId, onTab, onActiveIssue, onShot, onOpenChange } = props
+export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssue }: InspectorProps) {
+  const { change, shot } = current
+  const { tab, activeIssueId, setTab, setActiveIssueId } = evidence
   const classes = useInspectorStyles()
-  const newIssueCount = review.newIssuesOf(change).length
+  const newIssues = review.newIssuesIn(current)
 
   return (
     <>
-      <ModePicker key={change.id} shots={change.shots} kind={change.kind} current={shot} onShot={onShot} />
-      <TabList selectedValue={tab} className={classes.tabs} onTabSelect={(_, { value }) => onTab(value as EvidenceTab)}>
+      <ModePicker
+        key={change.id}
+        shots={change.shots}
+        kind={change.kind}
+        current={shot}
+        verdictOf={(other) => review.verdictOfShot({ change, shot: other })}
+        onShot={onShot}
+      />
+      <TabList
+        selectedValue={tab}
+        className={classes.tabs}
+        onTabSelect={(_, { value }) => setTab(value as EvidenceTab)}
+      >
         <Tab value="visual">Visual</Tab>
-        <Tab value="accessibility">{newIssueCount > 0 ? `Accessibility ${newIssueCount}` : "Accessibility"}</Tab>
+        <Tab value="accessibility">{newIssues.length > 0 ? `Accessibility ${newIssues.length}` : "Accessibility"}</Tab>
         <Tab value="tests">Tests</Tab>
       </TabList>
-      {tab === "visual" && (
-        <VisualTab run={run} change={change} shot={shot} review={review} onOpenChange={onOpenChange} />
-      )}
+      {tab === "visual" && <VisualTab run={run} change={change} shot={shot} />}
       {tab === "accessibility" && (
-        <AccessibilityTab change={change} review={review} activeIssueId={activeIssueId} onActiveIssue={onActiveIssue} />
+        <AccessibilityTab
+          current={current}
+          newIssues={newIssues}
+          activeIssueId={activeIssueId}
+          onActiveIssue={setActiveIssueId}
+          onIgnore={review.isLive ? onIgnoreIssue : undefined}
+        />
       )}
       {tab === "tests" && (
         <TestsTab

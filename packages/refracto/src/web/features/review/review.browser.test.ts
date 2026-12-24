@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withBlockedStories, withKnownFailure } from "../../testing/sources.ts"
+import { withBlockedStories, withChange, withKnownFailure } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -17,6 +17,10 @@ const approveOf = (page: Page) => page.getByRole("button", { name: "Approve", ex
 const progressOf = (page: Page) => () =>
   page.getByRole("progressbar", { name: "Reviewed" }).getAttribute("aria-valuetext")
 
+/** The mode of the story that is open. */
+const modeOf = (page: Page) => () => new URL(page.url()).searchParams.get("mode")
+
+/** Approves the rest. When that is everything, the last step opens by itself. */
 async function approveAll(page: Page) {
   await page.getByRole("button", { name: "Approve all" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Approve all" }).click()
@@ -90,7 +94,7 @@ describe("reviewing a run", () => {
     await waitForPictures(page)
     const rejectAt = await bar.getByRole("button", { name: "Reject", exact: true }).boundingBox()
     await approveOf(page).click()
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
     await goTo("/runs/1041/dialog--focus")
     await waitForPictures(page)
 
@@ -102,25 +106,41 @@ describe("reviewing a run", () => {
     expect(await isShown(bar.getByRole("button", { name: "Undo" }))()).toBe(true)
   })
 
+  it("opens at the first screenshot to decide on, and goes back to where someone came from", async () => {
+    const { page } = await openApp("/runs")
+    await page.getByRole("button", { name: "Continue review" }).first().click()
+    await waitForPictures(page)
+
+    expect(pathOf(page)()).toMatch(/^\/runs\/\d+\/[\w-]+$/)
+    expect(modeOf(page)()).toBeTruthy()
+    await page.goBack()
+
+    await expect.poll(pathOf(page)).toBe("/runs")
+  })
+
   it("approves everything at once, then sends the review", async () => {
     const { page, source } = await openApp("/runs/1041")
 
     await approveAll(page)
-    await expect.poll(progressOf(page)).toBe("3 of 3 reviewed")
-    await page.getByRole("button", { name: "Submit review" }).click()
     await page.getByRole("button", { name: "Approve run" }).click()
 
     await expect.poll(pathOf(page)).toBe("/runs")
-    expect(await source.loadRun("1041")).toMatchObject({ outcome: "approved", counts: { approved: 3, open: 0 } })
+    expect(await source.loadRun("1041")).toMatchObject({ outcome: "approved", counts: { approved: 5, open: 0 } })
   })
 
-  it("goes through the changes with the keyboard, and asks for a note before it sends a rejection", async () => {
+  it("goes through the screenshots with the keyboard, and asks for a note before it sends a rejection", async () => {
     const { page, source } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
 
     await page.keyboard.press("r")
+    await expect.poll(modeOf(page)).toBe("light-m")
+    expect(pathOf(page)()).toBe("/runs/1041/dialog--focus")
+    await page.keyboard.press("a")
     await expect.poll(pathOf(page)).toBe("/runs/1041/popover--focus")
+    expect(modeOf(page)()).toBe("light-d")
     await waitForPictures(page)
+    await page.keyboard.press("a")
+    await expect.poll(modeOf(page)).toBe("dark-d")
     await page.keyboard.press("a")
     await expect.poll(pathOf(page)).toBe("/runs/1041/menu--focus")
     await waitForPictures(page)
@@ -135,13 +155,12 @@ describe("reviewing a run", () => {
     await dialog.getByRole("button", { name: "Request changes" }).click()
 
     await expect.poll(pathOf(page)).toBe("/runs")
-    expect(await source.loadRun("1041")).toMatchObject({ outcome: "rejected", counts: { rejected: 1, approved: 2 } })
+    expect(await source.loadRun("1041")).toMatchObject({ outcome: "rejected", counts: { rejected: 1, approved: 4 } })
   })
 
   it("tells the people that the note mentions", async () => {
     const { page, source } = await openApp("/runs/1041")
     await approveAll(page)
-    await page.getByRole("button", { name: "Submit review" }).click()
 
     await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Nice work, @dais")
     await page.getByRole("option", { name: /Daisy Phillips/ }).click()
@@ -165,7 +184,6 @@ describe("reviewing a run", () => {
     const { page } = await openApp("/runs/1041", { source: { invite } })
     await approveAll(page)
     const dialog = page.getByRole("dialog")
-    await page.getByRole("button", { name: "Submit review" }).click()
     await page.getByRole("textbox", { name: "Note (optional)" }).pressSequentially("Can you check this, @isaac")
     await page.getByRole("option", { name: /Isaac Fielder/ }).click()
     await dialog.getByRole("button", { name: "Invite" }).click()
@@ -181,15 +199,49 @@ describe("reviewing a run", () => {
     await expect.poll(() => invite.mock.calls).toEqual([["isaac.fielder@contoso.com"]])
   })
 
-  it("puts a decision back when the person undoes it", async () => {
+  it("puts a decision back when the person undoes it, and shows that screenshot again", async () => {
     const { page } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
 
-    await page.getByRole("button", { name: "Approve", exact: true }).click()
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
+    expect(modeOf(page)()).toBe("light-m")
     await page.getByRole("button", { name: "Undo" }).click()
 
-    await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("0 of 5 reviewed")
+    await expect.poll(modeOf(page)).toBe("light-d")
+  })
+
+  it("shows the message about a decision above the progress and the button for the rest", async () => {
+    const { page } = await openApp("/runs/1041/dialog--focus")
+    await waitForPictures(page)
+    await approveOf(page).click()
+    const undo = page.getByRole("button", { name: "Undo" })
+    await undo.waitFor()
+
+    const { y: footerTop } = (await page.getByRole("progressbar", { name: "Reviewed" }).boundingBox())!
+    await expect
+      .poll(async () => {
+        const { y, height } = (await undo.boundingBox())!
+
+        return y + height
+      })
+      .toBeLessThan(footerTop)
+  })
+
+  it("has nothing to approve in a mode without a change", async () => {
+    const { page } = await openApp("/runs/1042/switch--checked?mode=light-d")
+    const modes = page.getByRole("region", { name: "Modes" })
+    await waitForPictures(page)
+    await expect.poll(() => modes.getByRole("button", { pressed: true }).textContent()).toContain("No change")
+    const progress = await progressOf(page)()
+
+    expect(await page.getByRole("button", { name: /^(Approve|Reject)$/ }).count()).toBe(0)
+    await page.keyboard.press("a")
+    expect(await progressOf(page)()).toBe(progress)
+
+    await modes.getByRole("button", { name: /Dark/ }).click()
+    await expect.poll(isShown(approveOf(page))).toBe(true)
   })
 
   it("says how much each mode changed", async () => {
@@ -219,8 +271,31 @@ describe("reviewing a run", () => {
       await expect.poll(() => ignore.count()).toBe(left - 1)
     }
 
-    await page.getByRole("button", { name: "Approve", exact: true }).click()
-    await expect.poll(pathOf(page)).not.toBe("/runs/1042/button--form")
+    const mode = modeOf(page)()
+    await approveOf(page).click()
+    await expect.poll(modeOf(page)).not.toBe(mode)
+    expect(pathOf(page)()).toBe("/runs/1042/button--form")
+  })
+
+  it("is done with a mode where only an issue is new once someone ignores that issue", async () => {
+    const [issue] = (await createDemoSource().loadRun("1042"))!.changes.find(({ id }) => id === "button--form")!.issues
+    const { page } = await openApp("/runs/1041", {
+      source: withChange("menu--focus", ({ shots }) => ({
+        issues: [{ ...issue!, isNew: true, isAccepted: false, boxes: { [shots[0]!.id]: [] } }],
+        shots: shots.map((shot) => ({ ...shot, isChanged: false, toDecide: "issues" as const }))
+      }))(createDemoSource())
+    })
+    await page.getByRole("list", { name: "Needs attention" }).getByText("Menu").click()
+    await waitForPictures(page)
+    await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
+
+    await page.getByRole("button", { name: "Ignore", exact: true }).click()
+    await page.getByRole("combobox", { name: "Reason" }).click()
+    await page.getByRole("option", { name: "Fix is planned" }).click()
+    await page.getByRole("button", { name: "Ignore issue" }).click()
+
+    await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
+    await expect.poll(pathOf(page)).not.toBe("/runs/1041/menu--focus")
   })
 
   it("keeps the decisions and says why the review can’t be sent", async () => {
@@ -235,7 +310,6 @@ describe("reviewing a run", () => {
     })
 
     await approveAll(page)
-    await page.getByRole("button", { name: "Submit review" }).click()
     await page.getByRole("button", { name: "Approve run" }).click()
 
     const dialog = page.getByRole("dialog")
@@ -244,7 +318,7 @@ describe("reviewing a run", () => {
     const [dialogEnd, reasonEnd] = edges.map((box) => box!.x + box!.width)
     expect(reasonEnd).toBeLessThan(dialogEnd!)
     await page.getByRole("button", { name: "Keep reviewing" }).click()
-    await expect.poll(progressOf(page)).toBe("3 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("5 of 5 reviewed")
   })
 
   it("won’t approve a story whose picture didn’t load", async () => {
@@ -283,12 +357,13 @@ describe("a story that nobody can approve", () => {
 
   it("stays open when someone approves the rest", async () => {
     const { page } = await openBlocked("/runs/1042")
-    const attention = page.getByRole("region", { name: "Needs attention" })
+    const attention = page.getByRole("list", { name: "Needs attention" })
 
     await approveAll(page)
 
-    await expect.poll(isShown(attention.getByText("Can’t compare"))).toBe(true)
-    await expect.poll(isShown(attention.getByText("Didn’t render"))).toBe(true)
+    await expect.poll(isShown(attention.getByRole("img", { name: "Blocked by a missing picture" }))).toBe(true)
+    await expect.poll(isShown(attention.getByRole("img", { name: "Blocked by a failed story" }))).toBe(true)
+    expect(await page.getByRole("list", { name: "Changes" }).count()).toBe(0)
   })
 
   it("keeps the line breaks of the error of a story that didn’t render", async () => {
@@ -318,11 +393,11 @@ describe("a flaky story", () => {
     await waitForPictures(page)
     await expect.poll(() => flakyOf(page).getAttribute("aria-pressed")).toBe("true")
     expect(await namesInBar(page)).toEqual(BUTTONS)
-    expect(await progressOf(page)()).toBe("0 of 2 reviewed")
+    expect(await progressOf(page)()).toBe("0 of 3 reviewed")
     await flakyOf(page).click()
 
     await expect.poll(() => flakyOf(page).getAttribute("aria-pressed")).toBe("false")
-    await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("0 of 5 reviewed")
     expect(await isFlaky()).toEqual([false, false, false])
   })
 
@@ -335,49 +410,52 @@ describe("a flaky story", () => {
     await waitForPictures(page)
 
     await approveOf(page).click()
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("1 of 4 reviewed")
     await goTo("/runs/1041/dialog--focus")
 
     await expect.poll(isShown(stageOf(page).getByText("Approved"))).toBe(true)
     expect(await flakyOf(page).getAttribute("aria-pressed")).toBe("true")
-    await goTo("/runs/1041")
     await approveAll(page)
-    await page.getByRole("button", { name: "Submit review" }).click()
     await page.getByRole("button", { name: "Approve run" }).click()
     await expect.poll(pathOf(page)).toBe("/runs")
     const run = await source.loadRun("1041")
-    expect(run?.changes[0]).toMatchObject({ verdict: "approved", flaky: { evidence: null } })
+    expect(run?.changes[0]).toMatchObject({
+      shots: [{ verdict: "approved" }, { verdict: null }],
+      flaky: { evidence: null }
+    })
   })
 
   it("keeps an approval that was there before the mark, and counts it once", async () => {
     const { page, goTo } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
     await approveOf(page).click()
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toBe("2 of 5 reviewed")
     await goTo("/runs/1041/dialog--focus")
     await stageOf(page).getByText("Approved").waitFor()
 
     await flakyOf(page).click()
 
     await expect.poll(() => flakyOf(page).getAttribute("aria-pressed")).toBe("true")
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("2 of 5 reviewed")
     expect(await isShown(stageOf(page).getByText("Approved"))()).toBe(true)
     await flakyOf(page).click()
     await expect.poll(() => flakyOf(page).getAttribute("aria-pressed")).toBe("false")
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("2 of 5 reviewed")
   })
 
   it("isn’t rejected any more once someone marks it", async () => {
     const { page, goTo } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
     await page.getByRole("button", { name: "Reject", exact: true }).click()
-    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
     await goTo("/runs/1041/dialog--focus")
     await stageOf(page).getByText("Rejected").waitFor()
 
     await flakyOf(page).click()
 
-    await expect.poll(progressOf(page)).toBe("0 of 2 reviewed")
+    await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
   })
 
   it("can’t be one that is new, because it has no baseline to keep the mark in", async () => {
@@ -389,18 +467,6 @@ describe("a flaky story", () => {
     await expect.poll(isShown(page.getByText("A new story can’t be flaky yet"))).toBe(true)
     expect(await namesInBar(page)).toEqual(BUTTONS)
   })
-
-  it("can be marked together with others", async () => {
-    const { page, source } = await openApp("/runs/1041")
-    await page.getByRole("checkbox", { name: "Select Dialog focus on open" }).click()
-    await page.getByRole("checkbox", { name: "Select Menu first item focused" }).click()
-
-    await page.getByRole("region", { name: "Selection" }).getByRole("button", { name: "Mark as flaky" }).click()
-
-    await expect
-      .poll(async () => (await source.loadRun("1041"))?.changes.map(({ flaky }) => flaky !== null))
-      .toEqual([true, false, true])
-  })
 })
 
 describe("a story that already fails on main", () => {
@@ -409,15 +475,13 @@ describe("a story that already fails on main", () => {
 
     return openApp(url, { source: { ...demo, ...withKnownFailure(demo) } })
   }
-  const knownOf = (page: Page) => page.getByRole("region", { name: "Already failing on main" })
+  const knownOf = (page: Page) => page.getByRole("list", { name: "Already failing on main" })
 
   it("is shown apart, and needs no decision before the review is sent", async () => {
     const { page, source } = await openWithFailure("/runs/1041")
 
-    await expect.poll(isShown(knownOf(page).getByText("Test failed"))).toBe(true)
-    expect(await knownOf(page).getByRole("checkbox").count()).toBe(0)
+    await expect.poll(isShown(knownOf(page).getByText("Dialog", { exact: true }))).toBe(true)
     await approveAll(page)
-    await page.getByRole("button", { name: "Submit review" }).click()
     await page.getByRole("button", { name: "Approve run" }).click()
 
     await expect.poll(pathOf(page)).toBe("/runs")
@@ -427,8 +491,7 @@ describe("a story that already fails on main", () => {
   it("can still be looked at when nothing else changed", async () => {
     const { page } = await openWithFailure("/runs/1040")
 
-    await knownOf(page).getByRole("button", { name: "Dialog" }).click()
-
+    await expect.poll(isShown(knownOf(page).getByText("Dialog", { exact: true }))).toBe(true)
     await expect.poll(isShown(page.getByText("Expected “Success”, found “Submit form”"))).toBe(true)
     await expect.poll(isShown(stageOf(page).getByText("Already failing on main"))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve", exact: true }).count()).toBe(0)
@@ -520,7 +583,7 @@ describe("comparing two pictures", () => {
     expect((lens.x + lens.width / 2 - picture.x) / picture.width).toBeCloseTo(0.25, 1)
   })
 
-  it("covers a card until its picture is there", async () => {
+  it("covers a small picture until it is there", async () => {
     const { page } = await openApp("/runs")
     const arrival = Promise.withResolvers<void>()
     await page.route(/\/pictures\//, async (route) => {

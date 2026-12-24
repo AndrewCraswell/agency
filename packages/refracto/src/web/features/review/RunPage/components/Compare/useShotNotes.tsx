@@ -1,39 +1,26 @@
 import { useState } from "react"
-import type { Box, Change, RunDetails, Shot } from "../../../../../../review/model.ts"
-import {
-  useGetConversationsQuery,
-  useSetAreaIgnoredMutation,
-  useUpdateConversationMutation
-} from "../../../../../shared/api/reviewApi.ts"
+import type { Change, RunDetails, Shot } from "../../../../../../review/model.ts"
+import { useGetConversationsQuery, useUpdateConversationMutation } from "../../../../../shared/api/reviewApi.ts"
 import { NewConversation } from "../../../../../shared/components/Conversation/NewConversation.tsx"
 import type { StageComments } from "../../../../../shared/components/Stage/Stage.types.ts"
-import { useAttempt } from "../../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../../shared/hooks/useMe.ts"
-import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSave } from "../../../../../shared/hooks/useSave.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
 
 export interface ShotNotesOptions {
   run: RunDetails
   change: Change
-  shot: Shot | null
+  shot: Shot
   panel: CommentsPanel
 }
 
-/** What people can leave on a picture: comments, and areas for later runs to ignore. */
+/** The comments on a picture, and what people can do with them. */
 export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
-  const attempt = useAttempt()
   const save = useSave()
-  const notify = useNotify()
   const { me } = useMe()
   const { data: conversations = [] } = useGetConversationsQuery(run.id)
   const [updateConversation] = useUpdateConversationMutation()
-  const [setAreaIgnored] = useSetAreaIgnoredMutation()
   const [movingId, setMovingId] = useState<string | null>(null)
-
-  if (!shot) {
-    return {}
-  }
 
   const target = { changeId: change.id, shotId: shot.id }
   const list = conversations.filter(
@@ -75,18 +62,5 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
     )
   }
 
-  async function onIgnoreArea(area: Box) {
-    const setIgnored = (isIgnored: boolean) =>
-      attempt(() => setAreaIgnored({ runId: run.id, choice: { ...target, area, isIgnored } }).unwrap())
-
-    if (await setIgnored(true)) {
-      notify({
-        title: "Area ignored",
-        body: "Later runs won’t compare this part.",
-        onUndo: () => void setIgnored(false)
-      })
-    }
-  }
-
-  return { comments, onIgnoreArea, startMoving }
+  return { comments, startMoving }
 }

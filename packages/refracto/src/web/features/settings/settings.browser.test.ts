@@ -65,6 +65,16 @@ describe("someone’s own preferences", () => {
     await expect.poll(() => page.getByRole("radio", { name: "Slider" }).isChecked()).toBe(true)
   })
 
+  it("falls back to side by side when the saved view no longer exists", async () => {
+    const { page } = await openApp("/settings")
+    await page.evaluate(() =>
+      localStorage.setItem("refracto-preferences", JSON.stringify({ theme: "light", compareView: "blink" }))
+    )
+    await page.reload()
+
+    await expect.poll(() => page.getByRole("radio", { name: "Side by side" }).isChecked()).toBe(true)
+  })
+
   it("ask for a folder only when the editor is on this computer", async () => {
     const { page } = await openApp("/settings")
     const folder = page.getByRole("textbox", { name: "Project folder" })

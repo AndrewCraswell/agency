@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router"
 import type { RunDetails, Shot } from "../../../../../../review/model.ts"
 import { views } from "../../../../../shared/components/ViewSwitch/views.tsx"
 import { useKeys } from "../../../../../shared/hooks/useKeys.ts"
@@ -8,7 +7,7 @@ import type { useCompareActions } from "./useCompareActions.ts"
 
 export interface CompareKeysOptions {
   run: RunDetails
-  shot: Shot | null
+  shot: Shot
   actions: ReturnType<typeof useCompareActions>
   onView: (view: CompareView) => void
   onToggleDetails: () => void
@@ -16,7 +15,6 @@ export interface CompareKeysOptions {
 
 /** The keys that make reviewing quick. The shortcuts dialog lists them all. */
 export function useCompareKeys({ run, shot, actions, onView, onToggleDetails }: CompareKeysOptions) {
-  const navigate = useNavigate()
   const { openEditor, openStorybook } = useOpenStory(run.id)
 
   useKeys((key, event) => {
@@ -32,9 +30,8 @@ export function useCompareKeys({ run, shot, actions, onView, onToggleDetails }: 
       a: () => actions.decide("approved"),
       r: () => actions.decide("rejected"),
       f: () => void actions.toggleFlaky(),
-      s: () => openStorybook(shot?.storyId),
-      v: () => openEditor(shot?.file ?? null),
-      g: () => void navigate({ to: "/runs/$runId", params: { runId: run.id } }),
+      s: () => openStorybook(shot.storyId),
+      v: () => openEditor(shot.file),
       i: onToggleDetails
     }
 

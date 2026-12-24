@@ -40,8 +40,6 @@ export const useCommentBoxStyles = makeStyles({
       borderBottomColor: tokens.colorPaletteRedBorder2
     }
   },
-  line: { display: "flex", alignItems: "center", minWidth: "0" },
-  closedSend: { display: "flex", paddingRight: "4px" },
   problem: { display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" },
   problemText: { flex: "1", color: tokens.colorPaletteRedForeground1 },
   menu: { width: "288px", padding: "4px", boxSizing: "border-box" }

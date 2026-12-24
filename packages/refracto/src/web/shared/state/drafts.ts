@@ -1,30 +1,21 @@
+import { mapValues } from "es-toolkit"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import type { Mention, Verdict } from "../../../review/model.ts"
+import type { Mention, RunSummary } from "../../../review/model.ts"
+import { NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import type { Guest } from "../components/CommentBox/commentDraft.ts"
 
-export interface DraftVerdict {
-  /** Null when the person took back a decision that was already saved. */
-  verdict: Verdict | null
-  /** What the run had saved for it, so that lists can count it without loading the whole run. */
-  saved: Verdict | null
-  size: number
-  /** Set when the run doesn't wait for this decision, because the story is flaky. */
-  isOptional?: boolean
-}
-
-export interface Draft {
-  verdicts: Readonly<Record<string, DraftVerdict>>
-  /** Why each new issue is ignored, by change ID and then issue ID. */
-  acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
+export interface Draft extends Decisions {
   note: string
   /** Everyone who was picked for the note, even if their name is gone from it by now. */
   mentions?: readonly Mention[]
   /** Those of them who can't open the project yet. */
   guests?: readonly Guest[]
+  /** The run's counts with these decisions, so that lists don't have to load the whole run. */
+  counts?: RunSummary["counts"]
 }
 
-export const EMPTY_DRAFT: Draft = { verdicts: {}, acceptedIssues: {}, note: "" }
+export const EMPTY_DRAFT: Draft = { ...NO_DECISIONS, note: "" }
 
 interface DraftStore {
   drafts: Readonly<Record<string, Draft>>
@@ -42,6 +33,16 @@ export const useDrafts = create<DraftStore>()(
       discard: (runId) =>
         set(({ drafts }) => ({ drafts: Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== runId)) }))
     }),
-    { name: "refracto-drafts", partialize: ({ drafts }) => ({ drafts }) }
+    {
+      name: "refracto-drafts",
+      partialize: ({ drafts }) => ({ drafts }),
+      version: 1,
+      migrate: (saved) => ({ drafts: dropStoryVerdicts((saved as Pick<DraftStore, "drafts">).drafts) })
+    }
   )
 )
+
+/** Decisions used to be about whole stories, which says too little about each screenshot. Notes and reasons stay. */
+function dropStoryVerdicts(drafts: DraftStore["drafts"]): DraftStore["drafts"] {
+  return mapValues({ ...drafts }, (draft) => ({ ...draft, verdicts: {} }))
+}

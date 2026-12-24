@@ -25,8 +25,7 @@ const GROUPS: readonly { title: string; shortcuts: readonly (readonly [action: s
       ["Approve", "A"],
       ["Reject", "R"],
       ["Mark flaky", "F"],
-      ["Next, previous", "J", "K"],
-      ["Overview", "G"]
+      ["Next, previous", "J", "K"]
     ]
   },
   {
@@ -36,7 +35,6 @@ const GROUPS: readonly { title: string; shortcuts: readonly (readonly [action: s
       ["Slider", "2"],
       ["Overlay", "3"],
       ["Difference", "4"],
-      ["Blink", "5"],
       ["Hold to see before", "Space"]
     ]
   },

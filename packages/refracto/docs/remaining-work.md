@@ -85,6 +85,7 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Starting a run, and running again | A message says that it isn't available | Start the engine from the server, on this computer or through CI |
+| The branch that a run was compared with | Left out of the run's details | Save the branch of the baselines with the run |
 | Progress while a run captures | A run appears once it has finished | Save progress as stories finish, and send it to the app |
 | Runs that couldn't finish, and their full log | They aren't listed. The terminal shows the error | Save the run with its error and log |
 | Pull request number and link | Left out | The GitHub Actions adapter |
@@ -97,12 +98,11 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Which styles changed, such as "Corner radius 2px to 4px" | "Refracto can't say which styles changed yet" | Record computed styles during capture, and compare them |
-| "Same change elsewhere", and approving those together | Left out | Match the recorded style changes between stories |
-| Large runs grouped by what changed | Every story is listed on its own | The same matching, for the whole run |
+| Large runs grouped by what changed | Every story is listed on its own | Match the recorded style changes between stories. Two that look alike can still have different causes, so the app must not say that they belong together |
 | Marking a story as flaky from the library of the hosted dashboard | A message says to do it in a pull request's review, because the library shows the main branch | Open a pull request with the mark |
 | Marking a story as flaky in the terminal | Only the review app can | A command that saves the mark, like `refracto accept` |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
-| Ignoring an area of a picture | A message says that it isn't available | Save the area with the baseline, and leave it out of the comparison |
+| Ignoring a part of a picture | Not offered. The app has no button for it, because the choice belongs in the code, where a review can see it | A setting in the story that names the part, and leaving that part out of the comparison |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
 | Each step of an interaction test, with its time | Only whether the whole test passed | Read the steps from Storybook during capture |
 | A different set of modes for each story | Every story uses every mode | Read the modes from the story's parameters |

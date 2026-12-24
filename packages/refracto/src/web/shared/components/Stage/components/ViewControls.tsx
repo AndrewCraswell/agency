@@ -1,9 +1,5 @@
-import { Button, Caption1, Card, mergeClasses, Slider } from "@fluentui/react-components"
-import { Pause20Regular, Play20Regular } from "@fluentui/react-icons"
-import { Hint } from "../../Hint/Hint.tsx"
+import { Caption1, Card, Slider } from "@fluentui/react-components"
 import type { StageMode } from "../Stage.types.ts"
-import type { useBlink } from "../useBlink.ts"
-import { PictureTag } from "./PictureTag.tsx"
 import { useViewControlsStyles } from "./ViewControls.styles.ts"
 
 export interface ViewControlsProps {
@@ -11,13 +7,12 @@ export interface ViewControlsProps {
   labels: readonly [before: string, after: string]
   mix: number
   sensitivity: number
-  blink: ReturnType<typeof useBlink>
   onMix: (mix: number) => void
   onSensitivity: (sensitivity: number) => void
 }
 
 /** The one control that some ways to compare need. */
-export function ViewControls({ mode, labels, mix, sensitivity, blink, onMix, onSensitivity }: ViewControlsProps) {
+export function ViewControls({ mode, labels, mix, sensitivity, onMix, onSensitivity }: ViewControlsProps) {
   const classes = useViewControlsStyles()
   const [before, after] = labels
 
@@ -47,21 +42,6 @@ export function ViewControls({ mode, labels, mix, sensitivity, blink, onMix, onS
             className={classes.slider}
             onChange={(_, { value }) => onSensitivity(value)}
           />
-        </Card>
-      )
-    case "blink":
-      return (
-        <Card size="small" className={mergeClasses(classes.panel, classes.blink)}>
-          <PictureTag isActive={blink.showsBefore}>{before}</PictureTag>
-          <PictureTag isActive={!blink.showsBefore}>{after}</PictureTag>
-          <Hint label={blink.isPlaying ? "Pause" : "Play"}>
-            <Button
-              size="small"
-              appearance="subtle"
-              icon={blink.isPlaying ? <Pause20Regular /> : <Play20Regular />}
-              onClick={blink.togglePlaying}
-            />
-          </Hint>
         </Card>
       )
     default:

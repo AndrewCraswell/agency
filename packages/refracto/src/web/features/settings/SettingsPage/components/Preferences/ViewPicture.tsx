@@ -49,14 +49,6 @@ export function ViewPicture({ view, outlinesChanges }: ViewPictureProps) {
             <Difference before={beforePicture} after={afterPicture} frame={frame} sensitivity={SENSITIVITY} />
           </PicturePart>
         ))
-        .with("blink", () => (
-          <>
-            <PicturePart {...before} className={mergeClasses(classes.part, classes.behind)} />
-            <span data-blinks className={classes.layer}>
-              <PicturePart {...after} className={mergeClasses(classes.part, classes.inFront)} />
-            </span>
-          </>
-        ))
         .exhaustive()}
     </span>
   )

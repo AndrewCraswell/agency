@@ -16,7 +16,6 @@ import { moveOntoFrame } from "./moveOntoFrame.ts"
 import { useStageStyles } from "./Stage.styles.ts"
 import type { StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
 import { layOut } from "./Stage.utils.ts"
-import { useBlink } from "./useBlink.ts"
 import { useLens } from "./useLens.ts"
 import { useZoom, ZOOM_IN, ZOOM_OUT } from "./useZoom.ts"
 
@@ -44,7 +43,6 @@ export function Stage(props: StageProps) {
   const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, hasTallBar, firstArea)
   const zoom = useZoom(layout, pictureKey)
   const lens = useLens(zoom.scale)
-  const blink = useBlink(mode === "blink", !reducesMotion)
   const [split, setSplit] = useState(HALF)
   const [mix, setMix] = useState(HALF)
   const [sensitivity, setSensitivity] = useState(START_SENSITIVITY)
@@ -83,12 +81,7 @@ export function Stage(props: StageProps) {
   useKeys((key, event) => {
     if (key === " " && canCompare && !(event.target instanceof Element && event.target.closest(CONTROLS))) {
       event.preventDefault()
-
-      if (mode !== "blink") {
-        setIsHeld(true)
-      } else if (!event.repeat) {
-        blink.swap()
-      }
+      setIsHeld(true)
     } else if (key === "o") {
       onOutlineChanges(!outlinesChanges)
     } else if (key === "m") {
@@ -149,7 +142,7 @@ export function Stage(props: StageProps) {
           split={split}
           mix={mix}
           sensitivity={sensitivity}
-          showsBefore={mode === "blink" ? blink.showsBefore : isHeld}
+          showsBefore={isHeld}
           stageHeight={stageSize.height}
           isAnimated={!reducesMotion}
           failedUrl={failedUrl}
@@ -167,7 +160,6 @@ export function Stage(props: StageProps) {
           labels={labels}
           mix={mix}
           sensitivity={sensitivity}
-          blink={blink}
           onMix={setMix}
           onSensitivity={setSensitivity}
         />

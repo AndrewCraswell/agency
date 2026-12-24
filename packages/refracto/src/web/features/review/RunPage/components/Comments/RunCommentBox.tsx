@@ -31,7 +31,6 @@ export function RunCommentBox({ run, onSent }: RunCommentBoxProps) {
   return (
     <div className={classes.root}>
       <CommentBox
-        isCalm
         canBlock
         label={LABEL}
         placeholder={LABEL}

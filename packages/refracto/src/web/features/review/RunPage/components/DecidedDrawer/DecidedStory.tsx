@@ -2,6 +2,7 @@ import { Body1, Button, mergeClasses } from "@fluentui/react-components"
 import { ArrowCounterclockwise20Regular } from "@fluentui/react-icons"
 import { useNavigate } from "@tanstack/react-router"
 import type { Change } from "../../../../../../review/model.ts"
+import { listScreenshots } from "../../../../../../review/verdicts.ts"
 import { Desk } from "../../../../../shared/components/Desk/Desk.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
 import { MissingPicture } from "../../../../../shared/components/MissingPicture/MissingPicture.tsx"
@@ -47,7 +48,7 @@ export function DecidedStory({ runId, change, review }: DecidedStoryProps) {
             size="small"
             icon={<ArrowCounterclockwise20Regular />}
             className={mergeClasses("undo-story", classes.undo)}
-            onClick={() => review.decide([change], null)}
+            onClick={() => review.takeBack(listScreenshots([change]))}
           />
         </Hint>
       )}

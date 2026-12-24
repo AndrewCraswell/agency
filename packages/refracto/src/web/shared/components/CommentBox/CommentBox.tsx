@@ -38,8 +38,6 @@ export interface CommentBoxProps {
   /** How many lines it has room for. */
   rows?: number
   hasFocus?: boolean
-  /** Starts as one line, and opens when someone uses it. */
-  isCalm?: boolean
   canBlock?: boolean
   /** Words aren't needed, because the comment has a picture that stays. */
   canBeEmpty?: boolean
@@ -54,7 +52,7 @@ export interface CommentBoxProps {
 /** The one place where people write: a comment, an answer, a correction, and the note with a review. */
 export function CommentBox(props: CommentBoxProps) {
   const { label, placeholder, draft, run, conversation, change, kind = "write", rows = 2, status = null } = props
-  const { hasFocus = false, isCalm = false, canBlock = false, canBeEmpty = false, isInvalid = false } = props
+  const { hasFocus = false, canBlock = false, canBeEmpty = false, isInvalid = false } = props
   const { onChange, onSend, onLeave } = props
   const classes = useCommentBoxStyles()
   const menuId = useId()
@@ -62,11 +60,9 @@ export function CommentBox(props: CommentBoxProps) {
   const notify = useNotify()
   const inviteGuests = useInviteGuests()
   const [box, setBox] = useState<HTMLElement | null>(null)
-  const [isUsed, setIsUsed] = useState(false)
   const [isReading, setIsReading] = useState(false)
   const menu = useMentionMenu({ run, conversation, change }, handlePick)
   const isEmpty = isEmptyComment(draft)
-  const isOpen = !isCalm || isUsed || !isEmpty
   const isSending = status === "sending"
   const canSend = (canBeEmpty || !isEmpty) && !isSending && !isReading
   // Reading takes a moment, and people keep writing. This adds to what the box holds by then.
@@ -98,10 +94,7 @@ export function CommentBox(props: CommentBoxProps) {
 
   function handleInsert(added: string) {
     const { text, caret } = insertText(draft.text, field.current?.selectionStart ?? draft.text.length, added)
-    changeText(() => {
-      setIsUsed(true)
-      handleText(text, caret)
-    }, caret)
+    changeText(() => handleText(text, caret), caret)
   }
 
   async function handleFiles(files: readonly File[]) {
@@ -120,21 +113,9 @@ export function CommentBox(props: CommentBoxProps) {
   }
 
   async function handleSend() {
-    if (!canSend || !(await onSend?.())) {
-      return
+    if (canSend && (await onSend?.())) {
+      inviteGuests(draft)
     }
-
-    setIsUsed(false)
-    inviteGuests(draft)
-  }
-
-  function handleLeave() {
-    if (isCalm && isEmpty) {
-      setIsUsed(false)
-      field.current?.blur()
-    }
-
-    onLeave?.()
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -144,13 +125,11 @@ export function CommentBox(props: CommentBoxProps) {
     } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && kind !== "note") {
       event.preventDefault()
       void handleSend()
-    } else if (event.key === "Escape" && (onLeave || isCalm)) {
+    } else if (event.key === "Escape" && onLeave) {
       event.stopPropagation()
-      handleLeave()
+      onLeave()
     }
   }
-
-  const sendButton = <SendButton isOpen={isOpen} isSending={isSending} isDisabled={!canSend} onSend={handleSend} />
 
   return (
     // A press in here must not start a drag on the picture below.
@@ -160,51 +139,42 @@ export function CommentBox(props: CommentBoxProps) {
         data-custom="comment box"
         className={mergeClasses(classes.box, (isInvalid || status === "failed") && classes.invalid)}
       >
-        <div className={classes.line}>
-          <BoxField
-            ref={field}
-            label={label}
-            placeholder={placeholder}
-            draft={draft}
-            rows={rows}
-            isOpen={isOpen}
-            isDisabled={isSending}
-            isInvalid={isInvalid}
-            hasFocus={hasFocus}
-            menuId={menu.isOpen && menu.active ? menuId : undefined}
-            activeId={menu.isOpen && menu.active ? `${menuId}-${menu.active.id}` : undefined}
-            onFocus={() => setIsUsed(true)}
-            onKeyDown={handleKeyDown}
-            onChange={handleText}
-          />
-          {!isOpen && <span className={classes.closedSend}>{sendButton}</span>}
-        </div>
-        {isOpen && (
-          <>
-            <BoxExtras draft={draft} onChange={onChange} />
-            <BoxTools
-              draft={draft}
-              canAddPictures={kind === "write"}
-              canBlock={canBlock}
-              isReading={isReading}
-              onInsert={handleInsert}
-              onFiles={(files) => void handleFiles(files)}
-              onChange={onChange}
-            >
-              {kind === "write" && sendButton}
-              {kind === "edit" && (
-                <>
-                  <Button size="small" appearance="subtle" onClick={onLeave}>
-                    Cancel
-                  </Button>
-                  <Button size="small" appearance="primary" disabledFocusable={!canSend} onClick={handleSend}>
-                    Save
-                  </Button>
-                </>
-              )}
-            </BoxTools>
-          </>
-        )}
+        <BoxField
+          ref={field}
+          label={label}
+          placeholder={placeholder}
+          draft={draft}
+          rows={rows}
+          isDisabled={isSending}
+          isInvalid={isInvalid}
+          hasFocus={hasFocus}
+          menuId={menu.isOpen && menu.active ? menuId : undefined}
+          activeId={menu.isOpen && menu.active ? `${menuId}-${menu.active.id}` : undefined}
+          onKeyDown={handleKeyDown}
+          onChange={handleText}
+        />
+        <BoxExtras draft={draft} onChange={onChange} />
+        <BoxTools
+          draft={draft}
+          canAddPictures={kind === "write"}
+          canBlock={canBlock}
+          isReading={isReading}
+          onInsert={handleInsert}
+          onFiles={(files) => void handleFiles(files)}
+          onChange={onChange}
+        >
+          {kind === "write" && <SendButton isSending={isSending} isDisabled={!canSend} onSend={handleSend} />}
+          {kind === "edit" && (
+            <>
+              <Button size="small" appearance="subtle" onClick={onLeave}>
+                Cancel
+              </Button>
+              <Button size="small" appearance="primary" disabledFocusable={!canSend} onClick={handleSend}>
+                Save
+              </Button>
+            </>
+          )}
+        </BoxTools>
       </div>
       <MentionNotice draft={draft} isSending={isSending} onChange={onChange} />
       {status === "failed" && (

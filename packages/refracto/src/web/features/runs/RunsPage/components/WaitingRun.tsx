@@ -24,7 +24,7 @@ const PLACES = [
 export function WaitingRun({ run }: WaitingRunProps) {
   const classes = useWaitingRunStyles()
   const ageOf = useAge()
-  const { openRun, openNext } = useOpenReview(run)
+  const { openRun } = useOpenReview(run)
   const age = ageOf(run.startedAt)
 
   return (
@@ -47,7 +47,7 @@ export function WaitingRun({ run }: WaitingRunProps) {
           <Button
             onClick={(event) => {
               event.stopPropagation()
-              void openNext()
+              void openRun()
             }}
           >
             Review

@@ -4,10 +4,9 @@ export const usePictureListStyles = makeStyles({
   root: {
     display: "flex",
     flexDirection: "column",
-    width: "268px",
-    flex: "none",
-    minHeight: "0",
-    borderRight: `1px solid ${tokens.colorNeutralStroke3}`
+    flex: "1",
+    minWidth: "0",
+    minHeight: "0"
   },
   search: { padding: "16px 12px 8px 16px" },
   searchBox: { width: "100%" },
@@ -18,6 +17,8 @@ export const usePictureListStyles = makeStyles({
     scrollbarWidth: "thin",
     scrollbarColor: `${tokens.colorNeutralStroke1} transparent`
   },
+  end: { paddingTop: "12px" },
+  footer: { padding: "16px", borderTop: `1px solid ${tokens.colorNeutralStroke3}` },
   empty: { display: "block", padding: "10px" },
   group: { paddingTop: "12px" },
   heading: {

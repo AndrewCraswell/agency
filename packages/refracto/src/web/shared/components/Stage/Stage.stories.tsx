@@ -52,8 +52,7 @@ const meta = {
     view: "side",
     outlinesChanges: true,
     onOutlineChanges: fn(),
-    comments,
-    onIgnoreArea: fn()
+    comments
   },
   decorators: [withSpace({ display: "flex", height: 640, width: "100%" })]
 } satisfies Meta<typeof Stage>
@@ -71,8 +70,6 @@ export const Slider: Story = { args: { view: "slider" } }
 export const Overlay: Story = { args: { view: "overlay" } }
 
 export const Difference: Story = { args: { view: "difference" } }
-
-export const Blink: Story = { args: { view: "blink" } }
 
 export const NothingToCompareWith: Story = { args: { pictures: { ...button, before: null, areas: [] } } }
 

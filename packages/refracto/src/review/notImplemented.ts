@@ -5,7 +5,6 @@ export const remainingFeatures = {
   editorOnTheWeb: "VS Code for the web isn’t available yet",
   emails: "Emails aren’t available yet",
   fullLog: "The full log isn’t available yet",
-  ignoredAreas: "Ignoring an area isn’t available yet",
   inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
   people: "Finding people isn’t available yet",

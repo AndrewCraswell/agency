@@ -79,7 +79,7 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
   return (
     <>
       <DetailHeader
-        back={{ to: "/accessibility", label: "Accessibility" }}
+        back={{ to: "/accessibility", label: "Back to accessibility" }}
         title={
           <span className={classes.name}>
             <Subtitle1 as="h1" wrap={false} truncate className={classes.title}>

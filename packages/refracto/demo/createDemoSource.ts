@@ -1,4 +1,4 @@
-import { omit, orderBy, uniqBy } from "es-toolkit"
+import { omit, orderBy, partition, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import type {
   Change,
@@ -12,11 +12,11 @@ import type {
   ReviewSubmission,
   RunDetails,
   RunSummary,
-  Shot,
-  Verdict
+  Shot
 } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
+import { countScreenshots, isIn, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
 import collaboration from "./collaboration.json" with { type: "json" }
 import crowd from "./crowd.json" with { type: "json" }
 import data from "./data.json" with { type: "json" }
@@ -28,12 +28,21 @@ import { createDemoSettings } from "./demoSettings.ts"
 
 type DemoRun = Omit<
   RunDetails,
-  "canChangeReview" | "changes" | "counts" | "isOnMain" | "neededApprovals" | "notCaptured" | "preview" | "reviewers"
+  | "browser"
+  | "canChangeReview"
+  | "changes"
+  | "comparedWith"
+  | "counts"
+  | "isOnMain"
+  | "neededApprovals"
+  | "notCaptured"
+  | "preview"
+  | "reviewers"
 > & { changes: readonly DemoChange[] }
-type DemoChange = Omit<Change, "failsOnMain" | "failure" | "isUncompared" | "needsDecision" | "shots"> & {
+type DemoChange = Omit<Change, "failsOnMain" | "failure" | "needsDecision" | "shots"> & {
   shots: readonly DemoShot[]
 }
-type DemoShot = Omit<Shot, "hasFailed" | "parts">
+type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
 type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
   stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]
@@ -41,6 +50,7 @@ type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "st
 
 const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
+const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
 const RUN_IN_PROGRESS = "1044"
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
@@ -89,35 +99,47 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   let settings = project.settings
 
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
-  const describeShot = (shot: DemoShot, hasFailed: boolean): Shot => ({
-    ...shot,
-    hasFailed,
-    parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
-  })
+  const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
+    const hasFailed = test?.hasFailed ?? false
+    const undecided = issues.some((issue) => issue.isNew && isIn(shot, issue)) ? "issues" : null
+
+    return {
+      ...shot,
+      hasFailed,
+      toDecide: shot.isChanged || hasFailed ? "picture" : undecided,
+      parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
+    }
+  }
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
 
   function describe(run: DemoRun): RunDetails {
     const changes = run.changes.map((change) => ({
       ...change,
-      shots: change.shots.map((shot) => describeShot(shot, change.test?.hasFailed ?? false)),
+      shots: change.shots.map((shot) => describeShot(shot, change)),
       needsDecision: true,
       failsOnMain: false,
       failure: null,
-      isUncompared: false,
       flaky: describeFlaky(change.id)
     }))
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
+    const isOnMain = run.branch === MAIN_BRANCH
+    const [waiting, others] = partition(changes, (change) =>
+      change.shots.some((shot) => isShotWaiting({ change, shot }, NO_DECISIONS))
+    )
 
     return {
       ...run,
       changes,
       notCaptured: null,
-      isOnMain: run.branch === MAIN_BRANCH,
+      isOnMain,
+      browser: BROWSER,
+      comparedWith: isOnMain ? null : MAIN_BRANCH,
       reviewers: reviewers.of(run.id),
       neededApprovals: teamSettings.neededApprovals(),
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
-      ...countChanges(changes, run, project)
+      counts: countScreenshots(changes, NO_DECISIONS),
+      preview: [...waiting, ...others].slice(0, PREVIEW_SIZE)
     }
   }
 
@@ -133,13 +155,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     const change = changes.find(({ id }) => id === conversation?.place?.changeId)
     const said = conversation?.messages.findLast(({ author, isDeleted }) => author.id === notice.by.id && !isDeleted)
     const place = change ? `${change.title} ${change.subtitle}` : "Whole run"
-    const size = plural(counts.changed, run.unit, run.unit === "story" ? "stories" : "screenshots")
 
     return [
       {
         ...notice,
         run: { id: runId, title },
-        about: conversation ? place : size,
+        about: conversation ? place : plural(counts.changed, "screenshot"),
         text: said?.text ?? title
       }
     ]
@@ -211,7 +232,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     async loadAccessibility() {
       const run = findRun(RUN_IN_REVIEW)
-      const stopped = run.changes.filter(({ issues }) => issues.some(({ isNew }) => isNew))
+      const stopped = run.changes.filter(({ issues }) => issues.some(isOpenIssue))
       const [first] = stopped
       const picture = first?.shots[0]?.after
 
@@ -222,7 +243,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         stopped:
           run.outcome === "review" && first && picture
             ? {
-                count: stopped.flatMap(({ issues }) => issues.filter(({ isNew }) => isNew)).length,
+                count: stopped.flatMap(({ issues }) => issues.filter(isOpenIssue)).length,
                 runId: run.id,
                 runTitle: run.title,
                 changeId: first.id,
@@ -244,7 +265,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async submitReview(runId, submission) {
       const run = findRun(runId)
       run.changes = applySubmission(run.changes, submission)
-      const verdict = run.changes.some((change) => change.verdict === "rejected") ? "rejected" : "approved"
+      const hasRejected = run.changes.some(({ shots }) => shots.some(({ verdict }) => verdict === "rejected"))
+      const verdict = hasRejected ? "rejected" : "approved"
       reviewers.answer(runId, project.me.id, verdict)
       submitted.add(runId)
       run.outcome = reviewers.judge(runId)
@@ -289,22 +311,6 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         }
       }
     },
-    async setAreaIgnored(runId, { changeId, shotId, area, isIgnored }) {
-      const run = findRun(runId)
-      const isSame = (other: readonly number[]) => other.join() === area.join()
-      run.changes = run.changes.map((change) =>
-        change.id === changeId
-          ? {
-              ...change,
-              shots: change.shots.map((shot) =>
-                shot.id === shotId
-                  ? { ...shot, areas: isIgnored ? shot.areas.filter((other) => !isSame(other)) : [...shot.areas, area] }
-                  : shot
-              )
-            }
-          : change
-      )
-    },
     invite: async () => undefined,
     async saveSettings(next) {
       settings = next
@@ -318,36 +324,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   }
 }
 
-/** Counts the way the review server does: a story that is known to change on its own doesn't wait for anyone. */
-function countChanges(
-  changes: readonly Change[],
-  { unit }: DemoRun,
-  { screenshotCount, storyCount }: Project
-): Pick<RunSummary, "counts" | "preview"> {
-  const sum = (list: readonly Change[]) => list.reduce((total, { size }) => total + size, 0)
-  const withVerdict = (verdict: Verdict) => changes.filter((change) => change.verdict === verdict)
-  const open = changes.filter(({ verdict, flaky, issues }) => !verdict && (!flaky || issues.some(({ isNew }) => isNew)))
-
-  return {
-    counts: {
-      changed: sum(changes),
-      approved: sum(withVerdict("approved")),
-      rejected: sum(withVerdict("rejected")),
-      open: open.length,
-      decided: changes.filter(({ verdict }) => verdict).length,
-      total: unit === "screenshot" ? screenshotCount : storyCount
-    },
-    preview: [...open, ...changes.filter((change) => !open.includes(change))].slice(0, PREVIEW_SIZE)
-  }
-}
-
 function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIssues }: ReviewSubmission): DemoChange[] {
   return changes.map((change) => ({
     ...change,
-    verdict: verdicts[change.id] ?? change.verdict,
+    shots: change.shots.map((shot) => ({ ...shot, verdict: verdicts[change.id]?.[shot.id] ?? shot.verdict })),
     issues: change.issues.map((issue) => ({
       ...issue,
-      isNew: issue.isNew && !acceptedIssues[change.id]?.[issue.id]
+      isAccepted: issue.isAccepted || acceptedIssues[change.id]?.[issue.id] !== undefined
     }))
   }))
 }

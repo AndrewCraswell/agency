@@ -142,9 +142,17 @@ export interface Shot {
   before: Picture | null
   /** Set when it has an approved picture that isn't on this computer, so that nobody takes it for a new story. */
   isBeforeMissing?: boolean
+  /** It changed, and that approved picture is the one to compare it with. Nobody can approve what they can't compare. */
+  isUncompared?: boolean
   /** The story no longer exists in this mode. Someone has to confirm that, even when the story is flaky. */
   isRemoved?: boolean
   isChanged: boolean
+  /**
+   * What someone has to look at: its picture, or only the new accessibility issues in it. Null when it looks the same and
+   * has no new issues, or when it fails the way it already does on the main branch.
+   */
+  toDecide: "picture" | "issues" | null
+  verdict: Verdict | null
   /** Set when the run took over an earlier picture, because nothing that the story loads has changed since. */
   isFromEarlierRun?: boolean
   /** The story or its test failed in this mode, so a picture that was never compared isn't a finished one. */
@@ -175,7 +183,7 @@ export interface Issue {
   isAccepted?: boolean
   /** False when the story allows no issues, or the check itself failed. */
   canAccept: boolean
-  /** Where it is on each of the story's shots, by shot ID. */
+  /** Where it is on each of the story's shots, by shot ID. Shots without it aren't there. */
   boxes: Readonly<Record<string, readonly Box[]>>
 }
 
@@ -201,7 +209,7 @@ export interface StoryFailure {
   details: string
 }
 
-/** One thing to decide on: a story in all its modes, or one change that many screenshots share. */
+/** A story in all its modes, each with a screenshot to decide on, or one change that many screenshots share. */
 export interface Change {
   id: string
   /** The component's name, or what changed when many screenshots share it. */
@@ -212,9 +220,8 @@ export interface Change {
   kind: string
   status: "changed" | "new" | "removed"
   shots: readonly Shot[]
-  verdict: Verdict | null
-  /** How many stories or screenshots the decision covers. */
-  size: number
+  /** How many screenshots share the change. Its shots are only examples of them. */
+  size: number | null
   /** Set when many screenshots share the change, such as "14 components". */
   spread: string | null
   issues: readonly Issue[]
@@ -230,8 +237,6 @@ export interface Change {
   flaky: { evidence: string | null } | null
   /** Two pictures of it didn't match each other, in this run or in an earlier one with the same baseline. */
   isUnstable: boolean
-  /** It changed, but its approved picture isn't on this computer. Nobody can approve what they can't compare. */
-  isUncompared: boolean
   owner: Person | null
 }
 
@@ -323,20 +328,19 @@ export interface RunSummary {
   startedAt: string
   /** Null while it is still running. */
   tookMs: number | null
+  /** The browser that took the pictures, such as "Chromium 151". */
+  browser: string
+  /** The branch whose approved pictures it was compared with. */
+  comparedWith: string | null
   /** Something to know before reviewing, or why there is nothing to review. */
   note: string | null
-  /** What `size` and the counts below measure. */
-  unit: "story" | "screenshot"
+  /** Every count is a number of screenshots, because each one needs its own decision. */
   counts: {
-    /** Stories or screenshots that changed. */
+    /** Those that someone has to look at. */
     changed: number
     approved: number
     rejected: number
-    /** Changes that still need a decision, and changes that have one. */
     open: number
-    decided: number
-    /** Everything in the run, with what it took over from an earlier one. */
-    total: number
   }
   /** The few changes that show best what the run is about, those that need a decision first. */
   preview: readonly Change[]
@@ -560,7 +564,8 @@ export interface SearchResults {
 
 /** Everything a reviewer sends when they finish a run. */
 export interface ReviewSubmission {
-  verdicts: Readonly<Record<string, Verdict>>
+  /** What was decided about each screenshot, by change ID and then shot ID. */
+  verdicts: Readonly<Record<string, Readonly<Record<string, Verdict>>>>
   /** Why each new issue was accepted, by change ID and then issue ID. */
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
   note: string

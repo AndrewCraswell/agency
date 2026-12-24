@@ -108,13 +108,17 @@ async function openDashboard() {
       new Request(`${ORIGIN}${path}`, { ...init, headers: { ...init.headers, ...(person && { "x-person": person }) } })
     )
   const approve = async (person: string, { origin = ORIGIN } = {}) => {
-    const detail = (await (await send(`/api/runs/${run.id}`, "ada")).json()) as { changes: { id: string }[] }
+    const detail = (await (await send(`/api/runs/${run.id}`, "ada")).json()) as {
+      changes: { id: string; shots: { id: string }[] }[]
+    }
 
     return send(`/api/runs/${run.id}/review`, person, {
       method: "POST",
       headers: { "content-type": "application/json", origin },
       body: JSON.stringify({
-        verdicts: Object.fromEntries(detail.changes.map(({ id }) => [id, "approved"])),
+        verdicts: Object.fromEntries(
+          detail.changes.map(({ id, shots }) => [id, Object.fromEntries(shots.map((shot) => [shot.id, "approved"]))])
+        ),
         acceptedIssues: {},
         note: ""
       })

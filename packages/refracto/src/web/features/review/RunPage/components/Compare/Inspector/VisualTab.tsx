@@ -1,20 +1,16 @@
 import type { Change, RunDetails, Shot } from "../../../../../../../review/model.ts"
 import { InlineMessage } from "../../../../../../shared/components/InlineMessage/InlineMessage.tsx"
-import type { Review } from "../../../../useReview.ts"
 import { useInspectorStyles } from "./Inspector.styles.ts"
 import { ShotDetails } from "./ShotDetails.tsx"
-import { SimilarChanges } from "./SimilarChanges.tsx"
 import { WhatChanged } from "./WhatChanged.tsx"
 
 export interface VisualTabProps {
   run: RunDetails
   change: Change
   shot: Shot
-  review: Review
-  onOpenChange: (change: Change) => void
 }
 
-export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTabProps) {
+export function VisualTab({ run, change, shot }: VisualTabProps) {
   const classes = useInspectorStyles()
 
   return (
@@ -25,8 +21,7 @@ export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTab
           Two pictures of it didn’t match each other.
         </InlineMessage>
       )}
-      <SimilarChanges run={run} change={change} review={review} onOpenChange={onOpenChange} />
-      <ShotDetails shot={shot} owner={change.owner} capturedAt={run.startedAt} />
+      <ShotDetails shot={shot} owner={change.owner} capturedAt={run.startedAt} browser={run.browser} />
     </div>
   )
 }

@@ -2,7 +2,6 @@ import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
 import {
-  areaSchema,
   conversationChangeSchema,
   conversationSchema,
   emailSettingsSchema,
@@ -81,9 +80,6 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         ["PATCH", "runs", P.string, "conversations", P.string, "messages", P.string],
         async ([, , id, , conversationId, , messageId]) =>
           done(source.updateMessage(id, conversationId, messageId, await readBody(messageChangeSchema)))
-      )
-      .with(["PUT", "runs", P.string, "ignored-areas"], async ([, , id]) =>
-        done(source.setAreaIgnored(id, await readBody(areaSchema)))
       )
       .with(["PUT", "runs", P.string, "flaky-stories"], async ([, , id]) => {
         const { storyIds, isFlaky } = await readBody(z.object({ storyIds: z.array(z.string()), isFlaky: z.boolean() }))

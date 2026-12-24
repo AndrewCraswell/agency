@@ -8,17 +8,16 @@ import {
   WeatherSnowflake20Regular
 } from "@fluentui/react-icons"
 import { plural } from "../../../../../../plural.ts"
-import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import type { Shot, Verdict } from "../../../../../../review/model.ts"
+import type { Screenshot } from "../../../../../../review/verdicts.ts"
 import { ConfirmDialog } from "../../../../../shared/components/ConfirmDialog/ConfirmDialog.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
-import { StatusIcon } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
-import type { Flag } from "../../../../../shared/state/review.ts"
+import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import type { Review } from "../../../useReview.ts"
 import { useDecisionBarStyles } from "./DecisionBar.styles.ts"
 
 export interface DecisionBarProps {
-  run: RunDetails
-  change: Change
+  current: Screenshot
   review: Review
   /** Without room, the bar keeps every button, but only "Approve" keeps its word. */
   isRoomy: boolean
@@ -32,17 +31,21 @@ export interface DecisionBarProps {
   onToggleFlaky: () => void
 }
 
-/** Decide on a change, and go on to the next one. Every button keeps its place, whatever the state of the story. */
+/**
+ * Decide on a screenshot, and go on to the next one. Every button keeps its place, whatever the state of the story. Where a
+ * mode looks the same as before, there is nothing to approve or reject.
+ */
 export function DecisionBar(props: DecisionBarProps) {
-  const { run, change, review, isRoomy, isBroken, showsFlaky, flakyProblem } = props
+  const { current, review, isRoomy, isBroken, showsFlaky, flakyProblem } = props
   const { onMove, onDecide, onToggleFlaky } = props
   const classes = useDecisionBarStyles()
-  const verdict = review.verdictOf(change)
+  const { change, shot } = current
+  const verdict = review.verdictOfShot(current)
   const size = isRoomy ? "large" : "medium"
-  const approveProblem = review.findBlock(change)?.reason ?? (isBroken ? "Load both pictures first" : null)
-  const rejectProblem = review.canReject(change) ? null : "The story failed, so there’s no picture to reject"
-  const screenshots = plural(change.size, "screenshot")
-  const decision = describeDecision(change, verdict)
+  const approveProblem = review.findBlock(current)?.reason ?? (isBroken ? "Load both pictures first" : null)
+  const rejectProblem = review.canReject(current) ? null : "The story failed, so there’s no picture to reject"
+  const screenshots = plural(change.size ?? 1, "screenshot")
+  const decision = describeDecision(shot, verdict)
   const isFlaky = change.flaky !== null
   const rejectAll = (
     <Button appearance="subtle" size={size} icon={<DismissCircle20Regular />} className={classes.action}>
@@ -93,14 +96,14 @@ export function DecisionBar(props: DecisionBarProps) {
           appearance="subtle"
           size={size}
           className={isRoomy ? classes.action : classes.approve}
-          onClick={() => review.decide([change], null)}
+          onClick={() => review.takeBack([current])}
         >
           Undo
         </Button>
       )}
-      {review.isLive && !verdict && change.needsDecision && (
+      {review.isLive && !verdict && shot.toDecide !== null && (
         <>
-          {run.unit === "screenshot" ? (
+          {change.size !== null ? (
             <>
               <ConfirmDialog
                 title={`Reject ${screenshots}?`}
@@ -168,14 +171,17 @@ export function DecisionBar(props: DecisionBarProps) {
 }
 
 /** Says what was decided, or that nobody has to. */
-function describeDecision({ needsDecision }: Change, verdict: Verdict | null): Flag | null {
-  if (!needsDecision) {
-    return { status: "error", label: "Already failing on main" }
+function describeDecision(
+  { toDecide, hasFailed }: Shot,
+  verdict: Verdict | null
+): { status: Status; label: string } | null {
+  if (toDecide === null) {
+    return hasFailed ? { status: "error", label: "Already failing on main" } : null
   }
 
-  if (!verdict) {
-    return null
+  if (verdict === "rejected") {
+    return { status: "failed", label: "Rejected" }
   }
 
-  return verdict === "approved" ? { status: "passed", label: "Approved" } : { status: "failed", label: "Rejected" }
+  return verdict && { status: "passed", label: toDecide === "issues" ? "Issues ignored" : "Approved" }
 }

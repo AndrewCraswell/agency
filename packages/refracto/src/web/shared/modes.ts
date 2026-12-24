@@ -12,9 +12,17 @@ export function splitMode({ label }: Pick<Shot, "label">): Mode {
 
 /** Says in a word what happened in one mode: how much changed, or why there is no number for it. */
 export function describeShot(shot: Shot): string {
-  const { isChanged, isFromEarlierRun, isRemoved, isBeforeMissing, hasFailed, before, percent } = shot
+  const { isChanged, toDecide, isFromEarlierRun, isRemoved, isBeforeMissing, hasFailed, before, percent } = shot
 
-  if (!isChanged) {
+  if (!isChanged && toDecide === "issues") {
+    return "New issue"
+  }
+
+  if (!isChanged && toDecide === "picture" && !hasFailed) {
+    return "New baseline"
+  }
+
+  if (!isChanged && toDecide === null) {
     return isFromEarlierRun ? "Not captured" : "No change"
   }
 

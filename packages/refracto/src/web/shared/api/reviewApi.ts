@@ -20,7 +20,6 @@ import type {
   TeamMember
 } from "../../../review/model.ts"
 import type {
-  AreaChoice,
   ConversationChange,
   MessageChange,
   NewConversation,
@@ -165,10 +164,6 @@ export const reviewApi = createApi({
       query: ({ runId, ...body }) => ({ url: `/runs/${runId}/flaky-stories`, method: "PUT", body }),
       invalidatesTags: ["Components", "Runs"]
     }),
-    setAreaIgnored: build.mutation<void, { runId: string; choice: AreaChoice }>({
-      query: ({ runId, choice }) => ({ url: `/runs/${runId}/ignored-areas`, method: "PUT", body: choice }),
-      invalidatesTags: ["Runs"]
-    }),
     invite: build.mutation<void, { email: string }>({
       query: (body) => ({ url: "/invitations", method: "POST", body }),
       invalidatesTags: ["Team"]
@@ -268,7 +263,6 @@ export const {
   useSaveEmailSettingsMutation,
   useSaveSettingsMutation,
   useSearchQuery,
-  useSetAreaIgnoredMutation,
   useSetFlakyMutation,
   useSetNoticesUnreadMutation,
   useSetReviewerMutation,
