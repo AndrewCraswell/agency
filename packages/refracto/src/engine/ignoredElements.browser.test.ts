@@ -320,6 +320,8 @@ describe("a marked element that makes the page larger", () => {
       `${PAGE}<style>
         @keyframes appear { from { color: red } }
         [data-refracto-ignore] { animation: appear 1ms }
+        /* A text cursor that blinks would be in only one of the two pictures. */
+        input { caret-color: transparent }
       </style>
       ${text(3)}
       <div id="box" style="height: 200px; overflow: auto">${text(3)}${log(20)}</div>
