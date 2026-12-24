@@ -77,7 +77,9 @@ export function useReview(run: RunDetails) {
   const { data: conversations = NO_CONVERSATIONS } = useGetConversationsQuery(run.id)
   const holding = conversations.filter(isHoldingUp)
   const myAnswer = useMyAnswer(run)
-  const isLive = run.outcome === "review" && !myAnswer
+  // A run where only flaky stories changed waits for nobody, but someone can still approve or reject their pictures.
+  const isOptional = run.outcome === "unchanged" && run.changes.some(({ flaky }) => flaky !== null)
+  const isLive = (run.outcome === "review" || isOptional) && !myAnswer
   const draft = isLive ? saved : EMPTY_DRAFT
   const { note, mentions = NO_MENTIONS, guests = NO_GUESTS } = draft
   const screenshots = listScreenshots(run.changes)

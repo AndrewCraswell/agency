@@ -159,7 +159,7 @@ export function findNext(
 
 /** A run's counts, with the decisions that aren't submitted yet. */
 export function countWithDraft({ outcome, counts }: RunSummary, draft: Draft): RunSummary["counts"] {
-  return outcome === "review" ? (draft.counts ?? counts) : counts
+  return outcome === "review" || outcome === "unchanged" ? (draft.counts ?? counts) : counts
 }
 
 /** Says how much a run changed, such as "18 screenshots". */

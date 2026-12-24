@@ -35,7 +35,10 @@ export function SubmitReview({ run, review, isOpen, onOpenChange }: SubmitReview
     )
   }
 
-  if (!review.isLive || review.open.length > 0) {
+  // Where nobody has to decide, there is only something to submit once someone did.
+  const isEmpty = run.outcome === "unchanged" && review.counts.changed === 0
+
+  if (!review.isLive || review.open.length > 0 || isEmpty) {
     return null
   }
 

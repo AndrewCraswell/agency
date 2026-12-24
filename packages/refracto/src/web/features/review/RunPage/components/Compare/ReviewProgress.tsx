@@ -11,6 +11,7 @@ export interface ReviewProgressProps {
 export function ReviewProgress({ run, review }: ReviewProgressProps) {
   const { changed, open } = review.counts
   const decided = changed - open
+  const isGoing = review.isLive && changed > 0
   const finishedColor = run.outcome === "rejected" ? "error" : "success"
 
   return (
@@ -18,7 +19,7 @@ export function ReviewProgress({ run, review }: ReviewProgressProps) {
       thickness="large"
       value={decided}
       max={changed}
-      color={review.isLive ? "brand" : finishedColor}
+      color={isGoing ? "brand" : finishedColor}
       aria-label="Reviewed"
       aria-valuetext={`${decided} of ${changed} reviewed`}
     />
