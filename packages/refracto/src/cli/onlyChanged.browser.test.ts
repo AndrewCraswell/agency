@@ -7,11 +7,21 @@ import { createRunProject } from "../fixtures/runProject.ts"
 const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
 const stories = { button: heading("Button"), card: heading("Card"), menu: heading("Menu") }
 
+/** Stands in for the container, which is always the same. Fonts don't change on this computer during a test. */
+const CONFIG = `import { localRunner } from ${JSON.stringify(new URL("../adapters/localRunner.ts", import.meta.url).href)}
+const runner = localRunner()
+
+export default {
+  runner: { ...runner, open: async (request) => ({ ...(await runner.open(request)), rendererId: "container" }) }
+}
+`
+
 it(
   "captures only what can have changed since the last run that captured everything",
   { timeout: 240_000 },
   async () => {
     const project = await createRunProject()
+    await writeFile(path.join(project.directory, "refracto.config.ts"), CONFIG)
     const capture = async (changes: Partial<typeof stories>, ...flags: string[]) =>
       project.refracto("run", "--build-dir", await createFakeViteStorybook({ ...stories, ...changes }), ...flags)
 
@@ -41,5 +51,20 @@ it(
     // Without the flag, a run captures everything.
     expect((await capture({})).output).toContain("Taking 3 screenshots")
     await access(path.join(project.directory, ".refracto", "cache", "captures.json"))
+  }
+)
+
+it(
+  "captures every story with this computer's own browser, because its fonts can change",
+  { timeout: 120_000 },
+  async () => {
+    const project = await createRunProject()
+    const build = await createFakeViteStorybook(stories)
+    await project.refracto("run", "--build-dir", build)
+    await project.refracto("accept", "--all")
+    const { output } = await project.refracto("run", "--build-dir", build, "--only-changed")
+
+    expect(output).toContain("Capturing every story, because only a container")
+    expect(output).toContain("Taking 3 screenshots")
   }
 )

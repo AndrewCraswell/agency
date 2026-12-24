@@ -158,6 +158,9 @@ To review pull requests in the browser, host the review app with
 It captures the stories that load something different now, and takes over the results of the others. The check on GitHub
 does this in pull requests, with the results of the main branch.
 
+This needs [`@better-apps/refracto-container`](../refracto-container/README.md). On your own computer's browser, a newly
+installed font can change any story, so Refracto captures all of them.
+
 A story is left out only when all of this is true:
 
 - Every file that it loads has the same content as before.

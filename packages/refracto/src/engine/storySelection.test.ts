@@ -155,7 +155,7 @@ describe("selectStories", () => {
     ],
     ["Refracto changed", { conditions: { ...conditions, settings: "others" } }, "settings changed"],
     ["the container's image changed", { conditions: { ...conditions, rendererId: "image-2" } }, "browser"],
-    ["the runner can't say what draws", { conditions: { ...conditions, rendererId: null } }, "browser"],
+    ["the runner can't say what draws", { conditions: { ...conditions, rendererId: null } }, "only a container"],
     [
       "the browser draws differently",
       { conditions: { ...conditions, environment: { ...environment, id: "windows-b" } } },

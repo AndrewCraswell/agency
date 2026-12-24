@@ -625,7 +625,8 @@ a capture turns out:
 | What changed | What happens |
 |---|---|
 | The code or settings of Refracto, axe-core, or Playwright | Every story is captured |
-| The browser, the test page, the container's image, or for local browsers the system's version | Every story is captured |
+| The browser, the test page, or the container's image | Every story is captured |
+| Nothing known, but the browser runs on this computer instead of in the container | Every story is captured, because fonts and display settings can change there without a trace |
 | A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
 | The mode's viewport, color scheme, or globals | The stories in that mode are captured |
 | The approved picture isn't the one from the full run | That story is captured |

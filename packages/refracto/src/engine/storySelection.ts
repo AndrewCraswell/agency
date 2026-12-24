@@ -66,6 +66,10 @@ export async function selectStories(options: {
   const { plan, modes, since, conditions, fingerprints, manifest, readFile, askAgain } = options
   const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
 
+  if (conditions.rendererId === null) {
+    return captureAll("only a container is sure to draw the others the same way as before")
+  }
+
   if (!since) {
     return captureAll("no earlier run has captured them all")
   }

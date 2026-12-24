@@ -28,7 +28,7 @@ const sharedBrowser: CaptureRunner = {
   async open(options) {
     session ??= localBrowser.open(options)
 
-    return { ...(await session), close: async () => undefined }
+    return { ...(await session), rendererId: "this computer during a test", close: async () => undefined }
   }
 }
 
