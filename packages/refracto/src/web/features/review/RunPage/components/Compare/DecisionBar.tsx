@@ -77,17 +77,22 @@ export function DecisionBar(props: DecisionBarProps) {
           </ToggleButton>
         </Hint>
       )}
-      {decision && (
-        <span className={classes.decision}>
-          <StatusIcon status={decision.status} />
-          <Body1Strong>{decision.label}</Body1Strong>
-        </span>
-      )}
+      {decision &&
+        (isRoomy || !verdict ? (
+          <span className={classes.decision}>
+            <StatusIcon status={decision.status} />
+            <Body1Strong>{decision.label}</Body1Strong>
+          </span>
+        ) : (
+          <Hint label={decision.label}>
+            <StatusIcon status={decision.status} aria-label={decision.label} className={classes.result} />
+          </Hint>
+        ))}
       {verdict && review.isLive && (
         <Button
           appearance="subtle"
           size={size}
-          className={classes.action}
+          className={isRoomy ? classes.action : classes.approve}
           onClick={() => review.decide([change], null)}
         >
           Undo

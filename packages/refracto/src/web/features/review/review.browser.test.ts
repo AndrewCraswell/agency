@@ -84,6 +84,24 @@ describe("reviewing a run", () => {
     }
   )
 
+  it("shows only the icon of a decision in a small window, where its button was", async () => {
+    const { page, goTo } = await openApp("/runs/1041/dialog--focus", { width: 1280 })
+    const bar = page.getByRole("region", { name: "Review", exact: true })
+    await waitForPictures(page)
+    const rejectAt = await bar.getByRole("button", { name: "Reject", exact: true }).boundingBox()
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toBe("1 of 3 reviewed")
+    await goTo("/runs/1041/dialog--focus")
+    await waitForPictures(page)
+
+    const result = bar.getByRole("img", { name: "Approved" })
+    await result.hover()
+    await expect.poll(isShown(page.getByRole("tooltip", { name: "Approved" }))).toBe(true)
+    const { x } = (await result.boundingBox())!
+    expect(Math.abs(x - 6 - rejectAt!.x)).toBeLessThan(2)
+    expect(await isShown(bar.getByRole("button", { name: "Undo" }))()).toBe(true)
+  })
+
   it("approves everything at once, then sends the review", async () => {
     const { page, source } = await openApp("/runs/1041")
 
