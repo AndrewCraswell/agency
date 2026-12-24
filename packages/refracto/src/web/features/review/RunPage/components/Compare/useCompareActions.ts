@@ -1,11 +1,11 @@
 import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../../plural.ts"
 import type { Change, Issue, RunDetails, Verdict } from "../../../../../../review/model.ts"
-import { listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
+import { canBeFlaky, listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
 import { capitalize } from "../../../../../shared/format.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
-import { findNext, hasRemovedMode } from "../../../../../shared/state/review.ts"
+import { findNext } from "../../../../../shared/state/review.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
 import type { Decided, Review } from "../../../useReview.ts"
 import { describeFlakyProblem } from "./describeFlakyProblem.ts"
@@ -122,7 +122,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
 
     const restored = takeBackRejections(unmarked)
     const isMarked = (other: Screenshot) => unmarked.some(({ id }) => id === other.change.id)
-    const stillWaits = (other: Screenshot) => other.shot.isRemoved || review.newIssuesIn(other).length > 0
+    const stillWaits = (other: Screenshot) => !canBeFlaky(other.shot) || review.newIssuesIn(other).length > 0
     const undo = () => {
       restored?.undo()
       void review.markFlaky(unmarked, false)
@@ -147,6 +147,10 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
 
     const restored = isFlaky ? null : takeBackRejections([change])
+    const undecided = change.shots.filter(
+      (other) =>
+        other.toDecide !== null && !canBeFlaky(other) && review.verdictOfShot({ change, shot: other }) !== "approved"
+    )
     const undo = () => {
       restored?.undo()
       void review.markFlaky([change], isFlaky)
@@ -163,12 +167,9 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
         body: "Its new accessibility issues still need a decision.",
         onUndo: undo
       })
-    } else if (hasRemovedMode(change)) {
-      notify({
-        title: "Marked as flaky",
-        body: "The mode that was removed still needs a decision.",
-        onUndo: undo
-      })
+    } else if (undecided.length > 0) {
+      const mode = undecided.some(({ isRemoved }) => isRemoved) ? "The mode that was removed" : "The new mode"
+      notify({ title: "Marked as flaky", body: `${mode} still needs a decision.`, onUndo: undo })
     } else {
       const waiting = review.open.filter((other) => other.change.id !== change.id)
       advance(`Marked ${name} as flaky`, { undo, waiting }, "It won’t block pull requests.")

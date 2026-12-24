@@ -11,6 +11,7 @@ import {
   needsReview
 } from "../../engine/gate.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, Verdict } from "../model.ts"
+import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
 import { describePasses } from "./describePasses.ts"
@@ -68,9 +69,11 @@ export async function describeChange(
   const knownFailures = results.filter(hasKnownFailure)
   const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
   const failures = failsOnMain ? knownFailures : newFailures
-  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
-  const hasUnmarkedChange = changes.some(({ isFlaky, outcome }) => !isFlaky && outcome.status !== "removed")
   const shots = await Promise.all(results.map((result) => describeShot(run, result, findPicture)))
+  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
+  const hasUnmarkedChange = results.some(
+    (result, index) => isChange(result) && !result.isFlaky && canBeFlaky(shots[index]!)
+  )
 
   return {
     id: first.storyId,
@@ -152,6 +155,8 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     after: after && { ...after, content },
     isBeforeMissing: images.before !== null && before === null,
     isUncompared: cannotCompare,
+    // A story that failed right after a browser upgrade has no `before`. Its mark still says that it was approved earlier.
+    isNew: images.before === null && !result.isFlaky,
     isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
     toDecide: findSubject(result),

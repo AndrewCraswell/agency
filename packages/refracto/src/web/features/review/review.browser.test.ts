@@ -631,6 +631,21 @@ describe("a flaky story", () => {
     await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
   })
 
+  it("can’t be a new one that failed before it had an approved picture", async () => {
+    const failsFirst = withChange("dialog--focus", ({ shots }) => ({
+      status: "changed",
+      shots: shots.map((shot) => ({ ...shot, before: null, isNew: true, hasFailed: true, toDecide: "picture" }))
+    }))
+    const { page } = await openApp("/runs/1041/dialog--focus", { source: failsFirst(createDemoSource()) })
+    await waitForPictures(page)
+
+    await expect.poll(() => flakyOf(page).getAttribute("aria-disabled")).toBe("true")
+    await page.getByRole("checkbox", { name: "Select Dialog focus on open" }).click()
+
+    const mark = page.getByRole("region", { name: "Selection" }).getByRole("button", { name: "Mark as flaky" })
+    await expect.poll(() => mark.getAttribute("aria-disabled")).toBe("true")
+  })
+
   it("can’t be one that is new, because it has no baseline to keep the mark in", async () => {
     const { page } = await openApp("/runs/1042/menu--nested")
     await waitForPictures(page)

@@ -511,6 +511,49 @@ describe("marking a story as flaky", () => {
     })
   })
 
+  it("refuses a story that has no approved picture, whether it is captured, fails, or is gone", async () => {
+    const failed: StoryOutcome = { status: "failed", reason: "play", message: "No button", image: null, content: null }
+    const outcomes: StoryOutcome[] = [captured(added), failed, { status: "removed" }]
+
+    for (const outcome of outcomes) {
+      const { records, run, mark, readEntries } = await startProject(createResult({ baseline: null, outcome }))
+
+      await expect(mark(true)).rejects.toThrow("button--primary can’t be flaky")
+      expect(summarizeRun((await records.loadRun(run.id))!)).toMatchObject({ passed: false, flaky: 0 })
+      expect((await readEntries()) ?? {}).toEqual({})
+    }
+  })
+
+  it("covers only the modes that have an approved picture, so a new mode that fails still blocks", async () => {
+    const dark = "button--primary/dark"
+    const failure = { status: "failed", reason: "play", message: "No button", image: null, content: null } as const
+    const { mark, readEntries } = await startProject(
+      createResult({ outcome: withoutViolations }),
+      createResult({ key: dark, mode: "dark", baseline: null, outcome: failure })
+    )
+
+    expect(summarizeRun(await mark(true))).toMatchObject({ passed: false, flaky: 1, changed: 0, failed: 1 })
+    expect(await readEntries()).toEqual({ [key]: { image: "old", violations: {}, flaky: true } })
+  })
+
+  it("covers a story whose picture was approved since the run, or before a browser upgrade", async () => {
+    const failed: StoryOutcome = { status: "failed", reason: "play", message: "No button", image: null, content: null }
+    const upgraded = await startProject(createResult({ baseline: null, outcome: failed }))
+    const { environment } = upgraded.run
+    const earlier = { ...environment, id: `${environment.id}-earlier`, browserVersion: "100.0.0.0" }
+    await upgraded.records.updateBaselines({ ...upgraded.run, environment: earlier }, [
+      { key, from: null, to: { image: "old", violations: {} } }
+    ])
+    const approved = await startProject(createResult({ baseline: null, outcome: captured(added) }))
+    await saveDecisions(approved.records, approved.run, [accept("image")], approved.run)
+
+    expect(summarizeRun(await upgraded.mark(true))).toMatchObject({ passed: true, flaky: 1, failed: 0 })
+    await approved.mark(true)
+
+    expect(await upgraded.readEntries()).toEqual({ [key]: { image: null, violations: {}, flaky: true } })
+    expect(await approved.readEntries()).toEqual({ [key]: { image: "new", violations: {}, flaky: true } })
+  })
+
   it("remembers here that a story isn't flaky any more, when the mark is from before a browser upgrade", async () => {
     const acceptedViolations = { "color-contrast": 2 }
     const { records, run, mark, readEntries } = await startProject(

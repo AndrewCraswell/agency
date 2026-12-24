@@ -318,6 +318,51 @@ describe("a flaky story", () => {
     })
   })
 
+  it("can’t be one that failed before it ever had an approved picture", async () => {
+    const { source, readBaselines } = await openWithBaselines({ ...failure, baseline: null })
+
+    await expect(source.setFlaky("run-1", ["dialog--open"], true)).rejects.toThrow("dialog--open can’t be flaky")
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      changes: [{ status: "changed", flaky: null, shots: [{ isNew: true, hasFailed: true }] }]
+    })
+    expect(JSON.stringify(await readBaselines())).not.toContain("flaky")
+  })
+
+  it("waits for nobody when it fails right after a browser upgrade", async () => {
+    const { source } = await openRun(createRun([{ ...failure, baseline: null, isFlaky: true }]))
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "unchanged",
+      counts: { open: 0 },
+      changes: [{ flaky: { evidence: null }, shots: [{ before: null, isNew: false }] }]
+    })
+  })
+
+  it("still needs a decision about a mode that has no approved picture, and stays flaky in the others", async () => {
+    const added = createChange("card--default", { key: "card--default/dark", mode: "dark" })
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"), added)
+    await source.setFlaky("run-1", ["card--default"], true)
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { open: 1 },
+      changes: [{ flaky: { evidence: null } }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { dark: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect(await readBaselines()).toEqual({
+      "card--default/dark": { image: "new", violations: {} },
+      "card--default/default": { image: approvedImage, violations: {}, flaky: true }
+    })
+  })
+
   it("needs a review when a mode without the mark changes, until someone marks that one too", async () => {
     const { source } = await openWithBaselines(
       createEdit("card--default", { isFlaky: true }),
