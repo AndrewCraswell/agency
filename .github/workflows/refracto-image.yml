@@ -42,5 +42,5 @@ jobs:
             echo '```ts'
             printf 'const PUBLISHED_IMAGE: PublishedImage | null = {\n  builtFrom: "%s",\n  address: "%s"\n}\n' "$name" "$digest"
             echo '```'
-            echo "The first time, also make the package public on GitHub. Until then, only you can download it."
+            echo "Everyone can download it, as long as this repository is public."
           } | tee -a "$GITHUB_STEP_SUMMARY"
