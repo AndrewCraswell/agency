@@ -8,6 +8,8 @@ export interface SpreadPlace {
   top: string
   width: number
   height: number
+  /** Shrinks the picture where the spread is narrow. */
+  maxWidth?: string
   /** In degrees. */
   rotation: number
 }
@@ -26,13 +28,14 @@ export function PictureSpread({ sheets, places, className, sheetClassName }: Pic
 
   return (
     <span aria-hidden className={mergeClasses(classes.root, className)}>
-      {places.slice(0, sheets.length).map(({ left, top, width, height, rotation }, index) => (
+      {places.slice(0, sheets.length).map(({ left, top, width, height, maxWidth, rotation }, index) => (
         <span
           key={`${left} ${top}`}
           className={classes.place}
           style={{
             left,
             top,
+            maxWidth,
             transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
             zIndex: places.length - index
           }}
