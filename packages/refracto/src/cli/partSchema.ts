@@ -2,6 +2,7 @@ import { z } from "zod"
 import { baselineEntrySchema, environmentSchema, failureReasonSchema } from "../adapters/manifests.ts"
 import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
+import { MOST_IGNORED_AREAS } from "../engine/ignoredAreas.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
 import { modesSchema } from "./config.ts"
@@ -16,6 +17,10 @@ const name = z.string().refine((value) => !(value in {}), "This name is reserved
 const approval = z.never("A part can't hold approvals.").optional()
 
 const box = z.tuple([z.number(), z.number(), z.number(), z.number()])
+
+/** Refracto finds these itself, on images that are never this large. */
+const pixels = z.int().nonnegative().max(1_000_000)
+const ignored = z.object({ areas: z.array(z.tuple([pixels, pixels, pixels, pixels])).max(MOST_IGNORED_AREAS), image })
 
 const environment = environmentSchema.extend({
   id: z.string().regex(/^[\w.-]+$/, "Expected letters, numbers, dots, dashes, and underscores.")
@@ -133,6 +138,7 @@ const outcome = z.discriminatedUnion("status", [
     visual,
     accessibility,
     content: box.nullable(),
+    ignored: ignored.optional(),
     test: test.optional()
   }),
   z.object({
@@ -158,7 +164,7 @@ const result = z
     hasTest: z.boolean(),
     durationMs: z.number(),
     unchangedSince: z.string().optional(),
-    baseline: baselineEntrySchema.extend({ image: image.nullable() }).nullable(),
+    baseline: baselineEntrySchema.extend({ image: image.nullable(), ignored: ignored.optional() }).nullable(),
     acceptedViolations: z.record(z.string(), z.number()),
     outcome,
     decisions: z.object({ image: z.null(), violations: z.null(), failure: approval }),
@@ -188,6 +194,7 @@ export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.object({
       image,
       externalAnswers: z.array(z.string()),
       content: box.nullable(),
+      ignored: ignored.optional(),
       accessibility: finishedCheck
     })
   )

@@ -3,19 +3,28 @@ import type { CaptureMode, CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureSession } from "../contracts/captureRunner.ts"
 import type {
   AccessibilityResult,
-  ImageComparison,
   StoryIdentity,
   StoryOutcome,
   StoryResult,
   VisualResult
 } from "../contracts/runRecord.ts"
 import type { TestRecord } from "../contracts/testRecord.ts"
-import { hashBytes } from "../hash.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type CheckCache } from "./accessibility.ts"
-import { readBlob, writeBlob } from "./blobs.ts"
+import { writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import {
+  compareLooks,
+  createLook,
+  findShownIgnored,
+  isRepeated,
+  passesWithoutReview,
+  showsLook,
+  writeLook,
+  type Look,
+  type StoredLook
+} from "./looks.ts"
 import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import type { QueueWorker } from "./queue.ts"
@@ -165,64 +174,58 @@ export async function startCaptureWorker(
     }
 
     /** Describes a capture. Its story has to be open still, because axe reads the page. */
-    const examine = async (taken: Extract<StoryCapture, { status: "captured" }>) => {
-      const hash = hashBytes(taken.image)
-      const accessibility = await check(taken, { mode, imageHash: hash, accepted: acceptedViolations })
+    const examine = async (taken: Extract<StoryCapture, { status: "captured" }>, look: Look) => {
+      const context = { mode, imageHash: look.stored.image, accepted: acceptedViolations }
+      const accessibility = await check(taken, context)
 
-      const { image, content } = taken
-
-      return { hash, image, details: { accessibility, content, ...(await describeTest(identity, taken)) } }
+      return { accessibility, content: taken.content, ...(await describeTest(identity, taken)) }
     }
-    let look = await examine(first)
+    const approved: StoredLook | null = baseline?.image
+      ? { image: baseline.image, ignored: baseline.ignored }
+      : previous
+    let look = createLook(first.image, first.ignored)
+    let details = await examine(first, look)
 
-    // Once is enough for an approved image, even from another environment: it has already shown up twice.
-    if (!unstable && look.hash !== (baseline?.image ?? previous?.image)) {
+    // Once is enough for an approved look, even from another environment: it has already shown up twice.
+    if (!unstable && !(approved && (await showsLook(options, approved, look)))) {
       const second = await capture(identity, mode, { settle: true })
 
       if (second.status === "failed") {
         unstable = true
-      } else if (hashBytes(second.image) !== look.hash) {
-        // The first capture may have come too early, so the one that waited for the story to settle counts.
-        unstable = true
-        look = await examine(second)
+      } else {
+        const next = createLook(second.image, second.ignored)
+
+        if (!(await isRepeated(options, look, next))) {
+          // The first capture may have come too early, so the one that waited for the story to settle counts.
+          unstable = true
+          look = next
+          details = await examine(second, next)
+        }
       }
     }
 
-    const describe = (visual: VisualResult): StoryOutcome => ({
-      status: "captured",
-      visual,
-      ...look.details
-    })
+    /** Saves the images that belong to a result. */
+    const describe = async (visual: VisualResult, ignored = look.stored.ignored): Promise<StoryOutcome> => {
+      await writeLook(blobs, look, { image: visual.image, ignored })
 
-    if (baseline?.image === look.hash) {
-      // In a fresh clone, this brings the approved image back.
-      await blobs.write(look.hash, look.image)
-
-      return describe({ status: "unchanged", image: look.hash, unstable })
+      return { status: "captured", visual, ...details, ...(ignored && { ignored }) }
     }
+    const { image } = look.stored
+    const comparison = approved && (await compareLooks(options, approved, look))
 
-    const compareWith = (storedHash: string) => compareWithStored(options, storedHash, look.hash, look.image)
-
-    if (!baseline?.image) {
-      await blobs.write(look.hash, look.image)
-
+    if (!baseline?.image || !approved || !comparison) {
       return describe({
         status: "new",
-        image: look.hash,
-        previous: previous && { ...previous, comparison: await compareWith(previous.image) },
+        image,
+        previous: previous && comparison && { environment: previous.environment, image: previous.image, comparison },
         unstable
       })
     }
 
-    const comparison = await compareWith(baseline.image)
-
-    if (comparison.status === "same") {
-      return describe({ status: "unchanged", image: baseline.image, unstable })
-    }
-
-    await blobs.write(look.hash, look.image)
-
-    return describe({ status: "changed", image: look.hash, baseline: baseline.image, comparison, unstable })
+    // In a fresh clone, describing it brings the approved image back.
+    return passesWithoutReview(comparison)
+      ? describe({ status: "unchanged", image: baseline.image, unstable }, findShownIgnored(approved, look))
+      : describe({ status: "changed", image, baseline: baseline.image, comparison, unstable })
   }
 
   return {
@@ -245,33 +248,6 @@ export async function startCaptureWorker(
     },
     stop: () => storyPage.close().catch(() => undefined)
   }
-}
-
-async function compareWithStored(
-  { blobs, comparisons }: Pick<CaptureWorkerOptions, "blobs" | "comparisons">,
-  storedHash: string,
-  imageHash: string,
-  image: Uint8Array
-): Promise<ImageComparison> {
-  if (storedHash === imageHash) {
-    return { status: "same" }
-  }
-
-  const stored = await readBlob(blobs, storedHash)
-
-  if (!stored) {
-    return { status: "unavailable" }
-  }
-
-  const difference = await comparisons.compare(stored, image)
-
-  if (difference.status === "same") {
-    return difference
-  }
-
-  const { diffPng, ...details } = difference
-
-  return { ...details, diffImage: await writeBlob(blobs, diffPng) }
 }
 
 function describeError(error: unknown): string {

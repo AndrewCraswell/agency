@@ -477,11 +477,17 @@ with the marked elements invisible, and compares that one. People see and approv
 - **Why a second picture:** a run on main starts without the approved pictures and draws them again. It can't do that for a
   picture with a clock in it. So a comparison that only skipped the clock's area would find nothing to compare with, and
   every run on main would ask for a review. The picture without the clock is the same every time.
+- **Not a stabilizer:** those change the page before its picture, and the picture that people approve should show the element.
 - **Moving and growing:** neither picture has the element, so it doesn't matter where it was. Everything keeps its place, so
   whatever the element pushed aside still counts.
 - **Under the element:** its area in the new picture is also left out, along with what is behind it.
 - **Approved before something was marked:** there is only the whole picture then. Refracto compares the whole pictures, and
-  leaves out the element's area in the new one.
+  leaves out the element's area in the new one. A run on main can't draw that whole picture again once the element shows
+  something else, so such a run asks for a review.
+- **Marking more needs no review:** a story also passes when it marks something new, even the whole page. Only the diff of its
+  code shows that. `passesWithoutReview` in `engine/looks.ts` decides this, and nothing else does.
+- **One capture is enough:** a story that differs only in marked elements counts as unchanged, so nobody captures it again.
+  It keeps its approved picture. Two captures that differ only there agree with each other.
 - **Finding the areas:** one box for each line of text, cut off where a scrolling container cuts off the element. Refracto
   looks in open shadow roots, and leaves out what can't be seen. It saves at most 100 areas and joins close ones above that.
   The comparison uses all of them.

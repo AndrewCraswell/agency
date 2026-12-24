@@ -5,7 +5,16 @@ import type { Box } from "../contracts/runRecord.ts"
 import { writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import { compareImages } from "./imageComparison.ts"
-import { compareLooks, createLook, isSameLook, type Look } from "./looks.ts"
+import {
+  compareLooks,
+  createLook,
+  findShownIgnored,
+  isRepeated,
+  isSameLook,
+  passesWithoutReview,
+  showsLook,
+  type Look
+} from "./looks.ts"
 
 type Drawing = readonly (readonly [area: Box, shade: number])[]
 
@@ -112,5 +121,55 @@ describe("comparing looks", () => {
     const changed = drawStory({ clock: [[10, 10, 20, 10], 0], button: [0, 50, 20, 20] })
 
     expect(await compareLooks(createStore(), early.stored, changed)).toEqual({ status: "unavailable" })
+  })
+})
+
+describe("deciding whether a story passes", () => {
+  const clock: Box = [10, 10, 20, 10]
+  const early = drawStory({ clock: [clock, 0] })
+  /** The clock's own background, which shows once the clock is hidden. */
+  const withBackground = (shade: number, areas: Box[] = [clock]) =>
+    createLook(draw([[clock, shade + 100]]), { areas, image: draw([[clock, shade]]) })
+
+  it("takes a second capture for granted only when the first shows the approved look", async () => {
+    const store = createStore()
+    const approved = await store.approve(createLook(early.image, null))
+
+    expect(await showsLook(store, approved, drawStory({ clock: [clock, 200] }))).toBe(true)
+    expect(await showsLook(store, approved, drawStory({ clock: [clock, 200], button: [0, 50, 20, 20] }))).toBe(false)
+    expect(await showsLook(store, approved, createLook(draw([[clock, 200]]), null))).toBe(false)
+  })
+
+  it("agrees with a second capture whatever is in an ignored area, or behind it", async () => {
+    const store = createStore()
+
+    expect(await isRepeated(store, early, drawStory({ clock: [[5, 30, 40, 15], 200] }))).toBe(true)
+    expect(await isRepeated(store, withBackground(50), withBackground(60))).toBe(true)
+    expect(await isRepeated(store, withBackground(50), withBackground(60, [[10, 10, 20, 9]]))).toBe(false)
+    expect(await isRepeated(store, early, createLook(draw([]), null))).toBe(false)
+  })
+
+  it("asks for no review when a story marks more than before, even all of it", async () => {
+    const store = createStore()
+    const approved = await store.approve(early)
+    const all: Box = [0, 0, 100, 100]
+    const allMarked = createLook(draw([[all, 60]]), { areas: [all], image: draw([]) })
+    const comparison = await compareLooks(store, approved, allMarked)
+
+    expect(passesWithoutReview(comparison)).toBe(true)
+    expect(passesWithoutReview({ status: "unavailable" })).toBe(false)
+    // The dashboard then shows what is ignored now.
+    expect(findShownIgnored(approved, allMarked)?.areas).toEqual([all])
+  })
+
+  it("shows the areas that belong to the approved image", () => {
+    const moved = drawStory({ clock: [[5, 30, 40, 15], 200] })
+
+    expect(findShownIgnored(early.stored, moved)).toEqual(early.stored.ignored)
+    expect(findShownIgnored(early.stored, createLook(draw([[[50, 50, 20, 20], 100]]), null))).toEqual(
+      early.stored.ignored
+    )
+    expect(findShownIgnored(early.stored, createLook(early.image, null))).toBeUndefined()
+    expect(findShownIgnored(createLook(early.image, null).stored, moved)).toEqual(moved.stored.ignored)
   })
 })
