@@ -137,13 +137,28 @@ describe("finding marked elements", () => {
     ])
   })
 
-  it("follows text that wraps, line by line", async () => {
+  it.each([
+    ["an element", ""],
+    ["an element without a box", "display: contents"]
+  ])("covers each line of the text in %s", async (_name, style) => {
     const areas = await find(
-      `<p style="margin: 0; width: 100px; font: 20px/30px monospace">Now <span data-refracto-ignore>12:00 12:01</span> UTC</p>`
+      `<p style="margin: 0; font: 20px/30px monospace">Now <span data-refracto-ignore style="${style}">12:00<br>12:01</span> UTC</p>`
     )
 
     expect(areas).toHaveLength(2)
-    expect(areas[0]?.[0]).toBeGreaterThan(areas[1]?.[0] ?? Infinity)
+    // The first line starts after "Now". The second starts at the edge.
+    expect(areas[0]?.[0]).toBeGreaterThan(0)
+    expect(areas[1]?.[0]).toBe(0)
+    expect(areas[1]?.[1]).toBe(areas[0]![1] + 30)
+  })
+
+  it("covers text that a component puts into a marked slot", async () => {
+    const text = `<span style="font: 20px/30px monospace">12:00</span>`
+    const slot = `<div data-refracto-ignore style="display: contents; font: 20px/30px monospace"><slot></slot></div>`
+
+    expect(await find(shadow(slot, "12:00"))).toEqual(await find(shadow(slot, text)))
+    expect(await find(shadow(slot, "12:00"))).toHaveLength(1)
+    expect(await find(shadow(slot, "\n"))).toEqual([])
   })
 
   it("measures from the top of a long page, even when the story has scrolled", async () => {
@@ -163,49 +178,80 @@ describe("finding marked elements", () => {
 })
 
 describe("hiding marked elements", () => {
-  /** Shows a time in several places, all of them marked. The rest of the page never changes. */
-  const showTime = (time: string) =>
-    `<body style="background: linear-gradient(120deg, #fde, #def)">
-    <p>Updated at <span data-refracto-ignore style="background: #ffb; box-shadow: 0 2px 8px black">${time}</span></p>
-    ${shadow(`<style>i { transition: opacity 5s; opacity: 0.9 }</style><i class="refracto-ignore">${time}</i>`)}
-    <div data-refracto-ignore><dialog>${time}</dialog></div>
-    <p>End</p>
-    <script>
-      document.querySelector("dialog").show()
-      window.changes = 0
-      new MutationObserver(() => { window.changes += 1 }).observe(document, {
-        attributes: true, characterData: true, childList: true, subtree: true
-      })
+  const NO_BOX = `data-refracto-ignore style="display: contents"`
+  const MARKED_SLOT = `<div ${NO_BOX}><slot></slot></div>`
+
+  /** Opens dialogs and focuses text fields, then counts everything that a story could notice about its own page. */
+  const WATCH = `<script>
+    const roots = [document]
+    for (const root of roots) {
+      root.querySelector("dialog")?.showModal()
+      root.querySelector("input")?.focus()
+      roots.push(...[...root.querySelectorAll("*")].flatMap(({ shadowRoot }) => shadowRoot ?? []))
+    }
+    window.noticed = 0
+    const notice = () => { window.noticed += 1 }
+    for (const root of roots) {
+      const options = { attributes: true, characterData: true, childList: true, subtree: true }
+      new MutationObserver(notice).observe(root, options)
+      root.addEventListener("focusout", notice)
+    }
+    window.countLeftovers = () =>
+      roots.reduce((total, root) => total + root.adoptedStyleSheets.length + root.getAnimations().length, 0)
     </script>`
 
-  it("gives the same picture whatever they show, and leaves the page exactly as it was", async () => {
-    const pictures = await Promise.all(
-      ["9:41 AM", "11:08 AM"].map(async (time) => {
-        const page = await open(showTime(time))
+  /** Shows content between two lines that it can't move. */
+  const openPage = (content: string) =>
+    open(`<body style="height: 300px; background: linear-gradient(120deg, #fde, #def)">
+      <style>i { transition: all 5s; opacity: 0.9 } dialog::backdrop { background: none }</style>
+      ${place([10, 200, 100, 20], { attributes: "", content: "Before" })}${content}
+      ${place([10, 250, 100, 20], { attributes: "", content: "After" })}${WATCH}`)
+
+  it.each<[string, (time: string) => string]>([
+    ["an element", (time) => `<p>At <span data-refracto-ignore style="box-shadow: 0 2px 8px black">${time}</span></p>`],
+    ["an element in a shadow root", (time) => shadow(`<i class="refracto-ignore">${time}</i>`)],
+    ["text in an element without a box", (time) => `<p>At <span ${NO_BOX}>${time}</span></p>`],
+    ["an element in one without a box", (time) => `<p>At <span ${NO_BOX}><i>${time}</i> <b>UTC</b></span></p>`],
+    ["an element in a marked slot", (time) => shadow(MARKED_SLOT, `<i>${time}</i>`)],
+    ["text in a marked slot", (time) => shadow(MARKED_SLOT, time)],
+    [
+      "an element that two components pass on",
+      (time) => shadow(shadow(MARKED_SLOT, "<slot></slot>"), `<i>${time}</i>`)
+    ],
+    [
+      "the shadow root of an element without a box",
+      (time) => `<div ${NO_BOX}>${shadow(`${time}<i>${time}</i>`)}</div>`
+    ],
+    [
+      "a component that has no box itself",
+      (time) => `<div ${NO_BOX}><template shadowrootmode="open">${time} <i>${time}</i></template></div>`
+    ],
+    ["a text field that has the focus", (time) => `<span ${NO_BOX}>${time}<input value="${time}"></span>`],
+    ["a dialog", (time) => `<div data-refracto-ignore><dialog>${time}</dialog></div>`],
+    [
+      "a dialog in the shadow root of an element",
+      (time) =>
+        `<div data-refracto-ignore>${shadow(`<style>dialog::backdrop { background: none }</style><dialog>${time}</dialog>`)}</div>`
+    ]
+  ])("draws the page without %s, and leaves it exactly as it was", async (_name, show) => {
+    const [early, late] = await Promise.all(
+      ["9:41 AM", "11:08:27 AM"].map(async (time) => {
+        const page = await openPage(show(time))
         const before = await takeScreenshot(page, 10_000)
         const hidden = (await capture(page))!.image
-        const state = await page.evaluate(() => {
-          const root = document.querySelector("div")?.shadowRoot
-          const text = root?.querySelector("i")
 
-          return {
-            changes: Reflect.get(window, "changes"),
-            opacity: text && getComputedStyle(text).opacity,
-            running: root?.getAnimations().length,
-            sheets: document.adoptedStyleSheets.length + (root?.adoptedStyleSheets.length ?? 0)
-          }
-        })
-
-        expect(state).toEqual({ changes: 0, opacity: "0.9", running: 0, sheets: 0 })
+        expect(
+          await page.evaluate(() => [Reflect.get(window, "noticed"), Reflect.get(window, "countLeftovers")()])
+        ).toEqual([0, 0])
         expect(Buffer.compare(await takeScreenshot(page, 10_000), before)).toBe(0)
 
         return { before, hidden }
       })
     )
-    const [first, second] = pictures
+    const rest = show("").includes("At ") ? "<p>At </p>" : ""
 
-    expect(Buffer.compare(first!.before, second!.before)).not.toBe(0)
-    expect(Buffer.compare(first!.hidden, first!.before)).not.toBe(0)
-    expect(Buffer.compare(first!.hidden, second!.hidden)).toBe(0)
+    expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)
+    expect(Buffer.compare(early!.hidden, late!.hidden)).toBe(0)
+    expect(Buffer.compare(early!.hidden, await takeScreenshot(await openPage(rest), 10_000))).toBe(0)
   })
 })

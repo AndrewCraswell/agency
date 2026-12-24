@@ -488,11 +488,16 @@ with the marked elements invisible, and compares that one. People see and approv
   code shows that. `passesWithoutReview` in `engine/looks.ts` decides this, and nothing else does.
 - **One capture is enough:** a story that differs only in marked elements counts as unchanged, so nobody captures it again.
   It keeps its approved picture. Two captures that differ only there agree with each other.
-- **Finding the areas:** one box for each line of text, cut off where a scrolling container cuts off the element. Refracto
-  looks in open shadow roots, and leaves out what can't be seen. It saves at most 100 areas and joins close ones above that.
-  The comparison uses all of them.
-- **Making them invisible:** a style sheet sets their opacity to 0, in the page and in each shadow root that needs it. That
-  changes no layout and no element, so the story doesn't notice. The sheet is gone again before axe runs.
+- **Finding the elements:** Refracto follows the page the way it is drawn: into open shadow roots, and from a slot to what a
+  component puts into it. There is one box for each line of text, cut off where a scrolling container cuts it off. An element
+  with `display: contents` has no box, so its text is measured instead. What can't be seen is left out. A run saves at most
+  100 areas and joins close ones above that. The comparison uses all of them.
+- **Making them invisible:** the same function hides exactly what it found, with a style sheet in each root that needs one.
+  They set opacity to 0, and hide the text of an element without a box. That changes no layout, no element, and no focus, so
+  the story doesn't notice. The sheets are gone again before axe runs.
+- **What it can't do:** content that CSS adds with `::before` or `::after` to an element without a box has no place that a
+  script can measure. If that is all an element shows, nothing is ignored and it still counts as a change. The backdrop of
+  a marked dialog stays in the picture.
 - **What it costs:** one more screenshot for a story that marks something. Other stories only pay for one search of the page.
 
 ## Failures that are already on main
