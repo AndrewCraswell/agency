@@ -17,6 +17,9 @@ export interface ChangeListFooterProps {
   actions: CompareActions
 }
 
+/** What the list adds above and below its footer. */
+const LIST_PADDING = 32
+
 /**
  * How far the review is, and the short way to its end. While stories are selected, this is about them instead. Messages
  * about each decision appear above it.
@@ -26,7 +29,7 @@ export function ChangeListFooter({ run, review, selection, actions }: ChangeList
   const [measure, { height }] = useSize<HTMLDivElement>()
 
   useEffect(() => {
-    useMessageSpace.setState({ taken: height })
+    useMessageSpace.setState({ taken: height + LIST_PADDING })
 
     return () => useMessageSpace.setState({ taken: 0 })
   }, [height])

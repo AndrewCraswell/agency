@@ -213,21 +213,22 @@ describe("reviewing a run", () => {
     await expect.poll(modeOf(page)).toBe("light-d")
   })
 
-  it("shows the message about a decision above the progress and the button for the rest", async () => {
+  it("shows the message about a decision above the progress and the buttons beside it", async () => {
     const { page } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
     await approveOf(page).click()
-    const undo = page.getByRole("button", { name: "Undo" })
-    await undo.waitFor()
+    const message = page.locator(".fui-Toast", { hasText: "Approved" })
+    await message.waitFor()
 
-    const { y: footerTop } = (await page.getByRole("progressbar", { name: "Reviewed" }).boundingBox())!
+    const { y: progressTop } = (await page.getByRole("progressbar", { name: "Reviewed" }).boundingBox())!
+    const { y: zoomTop } = (await page.getByRole("button", { name: "Zoom out" }).boundingBox())!
     await expect
       .poll(async () => {
-        const { y, height } = (await undo.boundingBox())!
+        const { y, height } = (await message.boundingBox())!
 
         return y + height
       })
-      .toBeLessThan(footerTop)
+      .toBeLessThan(Math.min(progressTop, zoomTop))
   })
 
   it("has nothing to approve in a mode without a change", async () => {
