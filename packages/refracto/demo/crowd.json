@@ -556,7 +556,11 @@
               "rule": "button-name",
               "level": "Critical",
               "element": "button.fui-Button",
-              "standard": "WCAG 4.1.2 A",
+              "standard": {
+                "criterion": "4.1.2",
+                "level": "A"
+              },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/button-name",
               "advice": "Add an aria-label such as “Send”.",
               "isNew": true,
               "canAccept": true,
@@ -571,7 +575,11 @@
               "rule": "aria-required-attr",
               "level": "Critical",
               "element": "input.fui-Switch__input",
-              "standard": "WCAG 4.1.2 A",
+              "standard": {
+                "criterion": "4.1.2",
+                "level": "A"
+              },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/aria-required-attr",
               "advice": "Set aria-checked to match the switch.",
               "isNew": true,
               "canAccept": true,
@@ -586,7 +594,11 @@
               "rule": "color-contrast",
               "level": "Serious",
               "element": "button.fui-Button",
-              "standard": "WCAG 1.4.3 AA",
+              "standard": {
+                "criterion": "1.4.3",
+                "level": "AA"
+              },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/color-contrast",
               "advice": "Contrast is 3.79:1 and needs 4.5:1.",
               "isNew": false,
               "canAccept": true,
@@ -4282,41 +4294,57 @@
           "issues": [],
           "test": {
             "hasFailed": true,
-            "steps": [
-              {
-                "label": "Render",
-                "status": "passed",
-                "durationMs": 12
-              },
-              {
-                "label": "Click “Submit form”",
-                "status": "passed",
-                "durationMs": 34
-              },
-              {
-                "label": "Wait for dialog",
-                "status": "passed",
-                "durationMs": 210
-              },
-              {
-                "label": "Expect “Success”",
-                "status": "failed",
-                "durationMs": 5020
-              },
-              {
-                "label": "Check the toast",
-                "status": "skipped",
-                "durationMs": null
-              },
-              {
-                "label": "Reset the form",
-                "status": "skipped",
-                "durationMs": null
-              }
-            ],
             "message": {
-              "title": "Expected “Success”, found “Submit form”",
-              "details": "The heading never changed after the click. Waited 5 seconds in Chromium."
+              "title": "The interaction test failed",
+              "details": "expected “Submit form?” to equal “Success”\nWaited 5,000 ms for the heading to change"
+            },
+            "details": {
+              "durationMs": 5276,
+              "renderMs": 12,
+              "steps": [
+                {
+                  "label": "Click “Submit form”",
+                  "status": "passed",
+                  "durationMs": 34,
+                  "depth": 0
+                },
+                {
+                  "label": "Wait for the dialog",
+                  "status": "passed",
+                  "durationMs": 210,
+                  "depth": 0
+                },
+                {
+                  "label": "Expect “Success”",
+                  "status": "failed",
+                  "durationMs": 5020,
+                  "depth": 0
+                },
+                {
+                  "label": "Check the toast",
+                  "status": "skipped",
+                  "durationMs": null,
+                  "depth": 0
+                },
+                {
+                  "label": "Reset the form",
+                  "status": "skipped",
+                  "durationMs": null,
+                  "depth": 0
+                }
+              ],
+              "leftOutCount": 0,
+              "failure": {
+                "error": "AssertionError",
+                "expected": "heading “Success”",
+                "received": "heading “Submit form?”",
+                "stack": [
+                  "at play (src/components/Dialog/Dialog.stories.tsx:42)",
+                  "at runStep (src/testing/play.ts:88)"
+                ],
+                "file": "src/components/Dialog/Dialog.stories.tsx",
+                "line": 42
+              }
             }
           },
           "flaky": null,
@@ -5750,7 +5778,11 @@
               "rule": "aria-valid-attr-value",
               "level": "Critical",
               "element": "input.fui-Input__input",
-              "standard": "WCAG 4.1.2 A",
+              "standard": {
+                "criterion": "4.1.2",
+                "level": "A"
+              },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/aria-valid-attr-value",
               "advice": "Point aria-describedby at the error message.",
               "isNew": true,
               "canAccept": true,

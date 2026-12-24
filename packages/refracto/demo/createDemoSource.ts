@@ -6,6 +6,7 @@ import type {
   Issue,
   NamedPart,
   Notice,
+  PassedRule,
   Picture,
   Problem,
   Project,
@@ -13,7 +14,8 @@ import type {
   ReviewSubmission,
   RunDetails,
   RunSummary,
-  Shot
+  Shot,
+  TestResult
 } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
@@ -39,20 +41,24 @@ type DemoRun = Omit<
   | "notCaptured"
   | "preview"
   | "reviewers"
+  | "rules"
   | "storybook"
 > & { changes: readonly DemoChange[] }
 type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
   issues: readonly DemoIssue[]
   shots: readonly DemoShot[]
+  test: TestResult | null
 }
 /** In the demo, an issue is the same in every mode that has it. */
 type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
-type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
+type DemoShot = Omit<Shot, "checkOffBy" | "hasFailed" | "parts" | "passedRules" | "test" | "toDecide">
 type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
   stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]
 }
 
+/** What axe checks in every story of the demo. */
+const RULES: Readonly<Record<string, PassedRule & { elementCount: number }>> = data.rules
 const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
 const BROWSER = "Chromium 151"
@@ -106,13 +112,21 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
   const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
     const hasFailed = test?.hasFailed ?? false
-    const undecided = issues.some(({ isNew, boxes }) => isNew && boxes[shot.id]) ? "issues" : null
+    const found = issues.filter(({ boxes }) => boxes[shot.id])
+    const undecided = found.some(({ isNew }) => isNew) ? "issues" : null
+    const passed = omit(
+      RULES,
+      found.map(({ rule }) => rule)
+    )
 
     return {
       ...shot,
       hasFailed,
       toDecide: shot.isChanged || hasFailed ? "picture" : undecided,
-      parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
+      parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : [],
+      test,
+      passedRules: mapValues(passed, ({ elementCount }) => elementCount ?? 0),
+      checkOffBy: null
     }
   }
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
@@ -137,6 +151,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     return {
       ...run,
       changes,
+      rules: RULES,
       notCaptured: null,
       storybook: project.storybook,
       isOnMain,

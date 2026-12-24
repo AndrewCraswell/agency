@@ -46,7 +46,7 @@ export function useOpenStory(runId?: string) {
       const page = storyId ? `?path=/story/${encodeURIComponent(storyId)}` : ""
       window.open(`${storybook.url}/${page}`, "_blank", "noopener")
     },
-    openEditor(file: string | null) {
+    openEditor(file: string | null, line?: number | null) {
       const scheme = EDITOR_SCHEMES[editor]
 
       if (!scheme) {
@@ -60,7 +60,8 @@ export function useOpenStory(runId?: string) {
       }
 
       const path = [folder || project?.folder, file].join("/").replaceAll("\\", "/")
-      window.location.assign(`${scheme}://file/${encodeURI(path.replace(/^\//, ""))}`)
+      const place = `${encodeURI(path.replace(/^\//, ""))}${line ? `:${line}` : ""}`
+      window.location.assign(`${scheme}://file/${place}`)
       notify({ title: `Opening in ${editor}`, body: path, intent: "info" })
     }
   }

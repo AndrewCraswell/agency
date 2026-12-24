@@ -10,10 +10,9 @@ import {
   isSetAside,
   needsReview
 } from "../../engine/gate.ts"
-import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, Verdict } from "../model.ts"
+import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
-import { describePasses } from "./describePasses.ts"
 import { describeStory } from "./describeStory.ts"
 import { findContent, frameContent } from "./frameContent.ts"
 import { isUncompared } from "./isUncompared.ts"
@@ -82,11 +81,9 @@ export async function describeChange(
     size: null,
     spread: null,
     issues: describeIssues(results),
-    passedChecks: describePasses(run, results),
     needsDecision: changes.length > 0 || results.some(isSetAside),
     failsOnMain,
     failure: describeFailure(failures),
-    test: describeTest(results, failures),
     flaky: results.some(({ isFlaky }) => isFlaky) && !hasUnmarkedChange ? { evidence: null } : null,
     isUnstable: results.some(
       ({ outcome }) =>
@@ -161,8 +158,34 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     percent: describePercent(comparison),
     areas,
     styles: null,
-    parts: []
+    parts: [],
+    test: describeTest(result),
+    passedRules: findPassedRules(result),
+    checkOffBy: findCheckOff(run, result)
   }
+}
+
+function findPassedRules({ outcome }: StoryResult): Shot["passedRules"] {
+  return outcome.status === "captured" && outcome.accessibility.status === "checked"
+    ? (outcome.accessibility.passes ?? null)
+    : null
+}
+
+/** A run doesn't say why a check was off. When every story in the mode went without one, the story isn't the reason. */
+function findCheckOff(run: RunRecord, result: StoryResult): Shot["checkOffBy"] {
+  if (!isCheckOff(result)) {
+    return null
+  }
+
+  const isOnForOthers = run.results.some(
+    (other) => other.mode === result.mode && other.outcome.status === "captured" && !isCheckOff(other)
+  )
+
+  return isOnForOthers ? "story" : "project"
+}
+
+function isCheckOff({ outcome }: StoryResult): boolean {
+  return outcome.status === "captured" && outcome.accessibility.status === "off"
 }
 
 /** Finds the hashes of the pictures to compare. Without an approved picture there is no `before`. */
@@ -233,30 +256,24 @@ function describeFailure(failures: readonly StoryResult[]): StoryFailure | null 
   return null
 }
 
-/** Describes the test in the first mode that it failed in, or else in the first one that has its steps. */
-function describeTest(results: readonly StoryResult[], failures: readonly StoryResult[]): TestResult | null {
-  for (const { file, outcome } of failures) {
-    if (outcome.status === "failed" && outcome.reason === "play") {
-      return {
-        hasFailed: true,
-        steps: [],
-        message: { title: TEST_FAILURE_TITLE, details: outcome.message },
-        details: describeRecord(outcome.test, file)
-      }
-    }
+/** Describes the story's test in one mode. Returns null when it has none, or when the story failed before it. */
+function describeTest({ file, hasTest, outcome }: StoryResult): TestResult | null {
+  if (outcome.status === "captured") {
+    return hasTest ? { hasFailed: false, message: null, details: describeRecord(outcome.test, null) } : null
   }
 
-  const tested = results.filter(({ hasTest }) => hasTest)
-
-  if (failures.length > 0 || tested.length === 0) {
+  if (outcome.status === "removed") {
     return null
   }
 
-  const [record] = tested.flatMap(({ outcome }) =>
-    outcome.status === "captured" && outcome.test ? [outcome.test] : []
-  )
+  const details = describeRecord(outcome.test, file)
 
-  return { hasFailed: false, steps: [], message: null, details: describeRecord(record, null) }
+  if (outcome.reason === "play") {
+    return { hasFailed: true, message: { title: TEST_FAILURE_TITLE, details: outcome.message }, details }
+  }
+
+  // The story's own failure already says that it ran out of time. The steps say where.
+  return details && { hasFailed: true, message: null, details }
 }
 
 function describeRecord(test: TestRecord | undefined, file: string | null): TestDetails | null {
@@ -264,21 +281,26 @@ function describeRecord(test: TestRecord | undefined, file: string | null): Test
     return null
   }
 
-  const { durationMs, failure, leftOut = 0, renderMs, steps } = test
-  const render = { label: "Render", status: "passed", durationMs: renderMs, depth: 0 } as const
+  const { durationMs, failure, leftOut = 0, renderMs } = test
 
   return {
-    steps: [
-      ...(renderMs === null ? [] : [render]),
-      ...steps.map(({ name, depth = 0, status, durationMs: stepMs }) => ({
-        label: name,
-        status,
-        durationMs: stepMs,
-        depth
-      }))
-    ],
     durationMs: durationMs + (renderMs ?? 0),
+    renderMs,
+    steps: describeSteps(test),
     leftOutCount: leftOut,
     failure: failure ? { ...failure, file } : null
   }
+}
+
+/** An error can also come from the code between the steps. It gets a step of its own, before those that never ran. */
+function describeSteps({ failure, steps }: TestRecord): TestStep[] {
+  const described = steps.map(({ name, depth = 0, status, durationMs }) => ({ label: name, status, durationMs, depth }))
+
+  if (!failure || described.some(({ status }) => status === "failed")) {
+    return described
+  }
+
+  const [skipped, ran] = partition(described, ({ status }) => status === "skipped")
+
+  return [...ran, { label: "Error outside a step", status: "failed", durationMs: null, depth: 0 }, ...skipped]
 }

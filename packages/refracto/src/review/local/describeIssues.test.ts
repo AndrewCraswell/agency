@@ -43,6 +43,8 @@ describe("listing a story’s issues", () => {
         number: 1,
         title: "Text is too faint",
         element: "h1, p, a",
+        standard: { criterion: "1.4.3", level: "AA" },
+        helpUrl: "https://example.com/color-contrast",
         advice: "Contrast is 2 and needs 4.5.",
         states: { light: "known", dark: "new" },
         boxes: {
@@ -90,7 +92,7 @@ describe("listing a story’s issues", () => {
     const failed = createCheck("dark", { status: "failed", message: "The page crashed" })
 
     expect(describeIssues([failed])).toMatchObject([
-      { states: { dark: "new" }, canAccept: false, advice: "The page crashed" }
+      { states: { dark: "new" }, canAccept: false, element: null, advice: "The page crashed\nRun Refracto again." }
     ])
   })
 })

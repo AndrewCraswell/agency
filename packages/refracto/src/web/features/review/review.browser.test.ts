@@ -285,6 +285,29 @@ describe("reviewing a run", () => {
     expect(await modes.getByRole("button", { pressed: false }).textContent()).toContain("No change")
   })
 
+  it("shows where a test failed, and why", async () => {
+    const { page } = await openApp("/runs/1042/dialog--default")
+    const steps = page.getByRole("list", { name: "Steps" })
+
+    await expect.poll(() => steps.locator("[aria-current=step]").textContent()).toBe("Expect “Success”5.02 s")
+    expect(await steps.getByRole("img", { name: "Passed" }).count()).toBe(3)
+    expect(await steps.getByRole("img", { name: "Skipped" }).count()).toBe(2)
+    await page.getByText("heading “Submit form?”", { exact: true }).waitFor()
+    await page.getByRole("button", { name: "Dialog.stories.tsx:42" }).waitFor()
+    await page.getByText("Can’t be approved until this test passes.").waitFor()
+  })
+
+  it("lists the accessibility checks that a story passes", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    await page.getByRole("tab", { name: "Accessibility" }).click()
+
+    const passed = page.getByRole("list", { name: "Passed" }).getByRole("listitem")
+    await expect
+      .poll(() => passed.first().textContent())
+      .toBe("ARIA attributes existaria-valid-attrWCAG 4.1.2Level A6 elements")
+    expect(await passed.count()).toBe(14)
+  })
+
   it("holds back a story with new accessibility issues until someone ignores each one, with a reason", async () => {
     const { page } = await openApp("/runs/1042/button--form")
     await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
@@ -295,14 +318,20 @@ describe("reviewing a run", () => {
     const ignore = page.getByRole("button", { name: "Ignore", exact: true })
     expect(await page.getByRole("button", { name: /accept/i }).count()).toBe(0)
 
-    for (let left = await ignore.count(); left > 0; left -= 1) {
-      await ignore.first().click()
+    for (const issue of ["Icon button has no name", "Switch is missing its state"]) {
+      // Only the first new issue is open, and ignoring it opens the next one.
+      await page.getByText(issue).waitFor()
+      await ignore.click()
       expect(await page.getByRole("button", { name: "Ignore issue" }).getAttribute("aria-disabled")).toBe("true")
       await page.getByRole("combobox", { name: "Reason" }).click()
       await page.getByRole("option", { name: "Fix is planned" }).click()
       await page.getByRole("button", { name: "Ignore issue" }).click()
-      await expect.poll(() => ignore.count()).toBe(left - 1)
+      await expect.poll(() => page.getByText(issue).count()).toBe(0)
     }
+
+    expect(await ignore.count()).toBe(0)
+    await page.getByRole("button", { name: "Ignored" }).click()
+    expect(await page.getByText("Fix is planned").count()).toBe(2)
 
     const mode = modeOf(page)()
     await approveOf(page).click()
@@ -665,7 +694,7 @@ describe("a story that already fails on main", () => {
     const { page } = await openWithFailure("/runs/1040")
 
     await expect.poll(isShown(knownOf(page).getByText("Dialog", { exact: true }))).toBe(true)
-    await expect.poll(isShown(page.getByText("Expected “Success”, found “Submit form”"))).toBe(true)
+    await expect.poll(isShown(page.getByText("heading “Submit form?”", { exact: true }))).toBe(true)
     await expect.poll(isShown(stageOf(page).getByText("Already failing on main"))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve", exact: true }).count()).toBe(0)
   })

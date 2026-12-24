@@ -136,8 +136,7 @@ describe("a story that already fails on main", () => {
         id: "dialog--open",
         needsDecision: false,
         failsOnMain: true,
-        test: { hasFailed: true },
-        shots: [{ toDecide: null, verdict: null }]
+        shots: [{ toDecide: null, verdict: null, test: { hasFailed: true } }]
       }
     ])
     expect(run?.preview.map(({ id }) => id)).toEqual(["card--new"])
@@ -182,7 +181,12 @@ describe("a story that already fails on main", () => {
     expect(await mixed.readBaselines()).toEqual({ "dialog--open/phone": { image: "new", violations: {} } })
 
     expect((await worse.source.loadRun("run-1"))?.changes).toMatchObject([
-      { needsDecision: true, failsOnMain: false, failure: { details: "No theme." }, test: null }
+      {
+        needsDecision: true,
+        failsOnMain: false,
+        failure: { details: "No theme." },
+        shots: [{ test: { hasFailed: true } }, { test: null }]
+      }
     ])
     await expect(worse.source.submitReview("run-1", approve)).rejects.toThrow(/failed, so it can’t be approved/)
   })
@@ -215,7 +219,7 @@ describe("a flaky story", () => {
       counts: { changed: 0, open: 0 },
       changes: [
         { id: "card--default", needsDecision: true, flaky: { evidence: null }, shots: [{ isUncompared: false }] },
-        { id: "dialog--open", needsDecision: true, flaky: { evidence: null }, test: { hasFailed: true } }
+        { id: "dialog--open", needsDecision: true, flaky: { evidence: null }, shots: [{ test: { hasFailed: true } }] }
       ]
     })
     expect(await readBaselines()).toMatchObject({ "card--default/default": { image: approvedImage, flaky: true } })

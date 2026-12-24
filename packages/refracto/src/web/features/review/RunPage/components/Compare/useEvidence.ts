@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { Change } from "../../../../../../review/model.ts"
+import type { Issue } from "../../../../../../review/model.ts"
 import type { Screenshot } from "../../../../../../review/verdicts.ts"
 import { levels } from "../../../../../shared/components/IssueLevel/levels.tsx"
 import type { Mark } from "../../../../../shared/components/Stage/Stage.types.ts"
@@ -16,8 +16,12 @@ interface Choice {
 
 export type Evidence = ReturnType<typeof useEvidence>
 
-/** Remembers what people look at beside the pictures, and shows the same thing on them. */
-export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
+/**
+ * Remembers what people look at beside the pictures, and shows the same thing on them. The first new issue is open until
+ * someone picks another one.
+ */
+export function useEvidence(current: Screenshot, block: Block | null, newIssues: readonly Issue[]) {
+  const { change, shot } = current
   const blockedTab = block && block.tab !== "comments" ? block.tab : null
   const firstTab: EvidenceTab = change.needsDecision ? "visual" : "tests"
   const start: Choice = {
@@ -38,24 +42,22 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
     setChoice({ ...choice, shotId: shot.id, blockedTab, tab: isBlockedAnew ? blockedTab : choice.tab })
   }
 
-  const { tab, activeIssueId } = choice
-  const issues = change.issues.filter(({ states }) => states[shot.id])
+  const { tab } = choice
+  const activeIssue = newIssues.find(({ id }) => id === choice.activeIssueId) ?? newIssues[0]
   const marks: Mark[] | undefined =
-    tab === "accessibility" && issues.length > 0
-      ? issues
-          .filter(({ states }) => states[shot.id] !== "known")
-          .map(({ id, number, level, boxes }) => ({
-            number,
-            color: levels[level].markColor,
-            isActive: id === activeIssueId,
-            boxes: boxes[shot.id] ?? []
-          }))
+    tab === "accessibility" && newIssues.length > 0
+      ? newIssues.map((issue) => ({
+          number: issue.number,
+          color: levels[issue.level].markColor,
+          isActive: issue === activeIssue,
+          boxes: issue.boxes[shot.id] ?? []
+        }))
       : undefined
-  const failureLabel = tab === "tests" && shot.after && shot.hasFailed ? describeFailedPicture(change) : undefined
+  const failureLabel = tab === "tests" && shot.after && shot.hasFailed ? describeFailedPicture(current) : undefined
 
   return {
     tab,
-    activeIssueId,
+    activeIssueId: activeIssue?.id ?? null,
     marks,
     singleLabel: marks ? "Issues" : failureLabel,
     setTab: (next: EvidenceTab) => setChoice({ ...choice, tab: next }),
@@ -63,10 +65,10 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
   }
 }
 
-function describeFailedPicture({ failure, test }: Change): string | undefined {
-  if (failure) {
-    return "When the story failed"
+function describeFailedPicture({ change, shot }: Screenshot): string | undefined {
+  if (shot.test?.message) {
+    return "When the test failed"
   }
 
-  return test?.hasFailed ? "When the test failed" : undefined
+  return change.failure ? "When the story failed" : undefined
 }

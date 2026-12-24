@@ -1,5 +1,5 @@
 import type { StoryResult, Violation } from "../../contracts/runRecord.ts"
-import type { Box, Issue, IssueLevel, IssueState, PassedCheck } from "../model.ts"
+import type { Box, Issue, IssueLevel, IssueState, Standard } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeRule } from "./rules.ts"
 
@@ -90,7 +90,8 @@ function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
     rule: violation.rule,
     level: describeLevel(violation.impact),
     element: [...targets].join(", "),
-    standard: describeStandard(violation.tags),
+    standard: readStandard(violation.tags),
+    helpUrl: violation.helpUrl || null,
     advice: violation.elements[0]?.message ?? violation.help,
     states,
     canAccept,
@@ -114,7 +115,7 @@ export function describeStandard(tags: Violation["tags"]): string {
 }
 
 /** The same in two parts, such as "1.4.3" and "AA". Both are null for a rule that is only good practice. */
-export function readStandard(tags: Violation["tags"]): Pick<PassedCheck, "criterion" | "level"> {
+export function readStandard(tags: Violation["tags"]): Standard {
   const criterion = tags.find((tag) => /^wcag\d{3,}$/.test(tag))?.slice(4)
   const level = tags.map((tag) => /^wcag\d+(?<level>a{1,3})$/.exec(tag)?.groups?.level).find(Boolean)
 
@@ -132,9 +133,10 @@ function describeFailedCheck(checks: readonly { mode: string; message: string }[
     title: "The accessibility check didn’t finish",
     rule: "axe-core",
     level: "Serious",
-    element: "The whole story",
-    standard: "Run Refracto again",
-    advice: checks.at(-1)?.message ?? "",
+    element: null,
+    standard: null,
+    helpUrl: null,
+    advice: `${checks.at(-1)?.message ?? ""}\nRun Refracto again.`.trim(),
     states: Object.fromEntries(checks.map(({ mode }) => [mode, "new" as const])),
     canAccept: false,
     boxes: Object.fromEntries(checks.map(({ mode }) => [mode, []]))

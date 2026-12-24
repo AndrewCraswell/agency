@@ -104,7 +104,7 @@ isn't available.
 | Showing what a story ignores | The pictures show it like everything else. In a fresh clone, a changed story has no picture from before | Draw red stripes over the areas that are saved with the run, on the pictures without those elements, so that the areas are empty. Every run can draw those again |
 | Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
-| Each step of an interaction test, with its time, and what a failed one expected and received | Only whether the whole test passed | Runs already keep this. Show it in the Tests tab and over the picture |
+| Why a test failed, under the picture | The Tests tab shows it below the steps | Make room for `TestFailureCard` in the picture area |
 | Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |
 | A different set of modes for each story | Every story uses every mode | Read the modes from the story's parameters |
 
@@ -113,7 +113,6 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | The fix as a code change, and "Copy fix" | "Refracto can't suggest one yet". "Copy issue" copies what axe-core found | Suggest an edit for the common rules, starting with names and colors |
-| The checks that passed | Left out | Runs already keep them. List them in the Accessibility tab |
 | The "Fixed" picture beside "Now" | Only "Now" | Apply the edit in the page and capture it again |
 | One edit that fixes many stories | Each story is listed on its own | Find stories that share a color token or a component |
 | What a screen reader says, and playing it | Left out | Read the name and role from the browser's accessibility tree |

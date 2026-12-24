@@ -121,7 +121,8 @@ export const IgnoredIssue: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findAllByText("Ignored")
+    await userEvent.click(await canvas.findByRole("button", { name: /^Ignored/ }))
+    await canvas.findByText("button-name")
   }
 }
 
@@ -132,7 +133,7 @@ export const NoIssues: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findByText("No issues found")
+    await canvas.findByRole("list", { name: "Passed" })
   }
 }
 

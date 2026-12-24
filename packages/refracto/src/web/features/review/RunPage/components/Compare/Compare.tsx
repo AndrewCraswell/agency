@@ -49,7 +49,7 @@ export function Compare({ run, change, shot }: CompareProps) {
 
   const { after, before } = shot
   const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
-  const evidence = useEvidence(current, review.findBlock(current))
+  const evidence = useEvidence(current, review.findBlock(current), review.newIssuesIn(current))
   const { marks, singleLabel, setTab } = evidence
   const notes = useShotNotes({ run, change, shot, panel: comments })
   const actions = useCompareActions({

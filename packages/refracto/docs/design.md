@@ -850,6 +850,10 @@ limits too, and `engine/` and the check of a pull request's parts share them (`T
 look at, the steps and the accessibility rules that passed are left out. In Refracto's own Storybook, with 312 stories, that
 keeps an ordinary run to 4% more than before. A first run, where every story is new, is 89% larger, or 65% when compressed.
 
+**In the review app.** The Tests tab lists the steps of the current mode, because a test can pass in one mode and fail in
+another. When steps are inside each other, those around the failed one failed with it, so only the innermost one stands out.
+When an error comes from code between two steps, the list says "Error outside a step" at that place.
+
 ## Accessibility checks
 
 **Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
@@ -886,7 +890,8 @@ rule goes unnoticed.
 **Rules that pass.** For each story, a run also keeps which rules passed and how many elements each one looked at. Axe can
 report that itself, but then it describes every element, which took a median of 10 ms more per story. Refracto counts them in
 a reporter of its own, which costs nothing that could be measured. The title and WCAG tags of each rule are saved once for the
-whole run. Runs from before this don't say that nothing passed: the review app treats them as unknown.
+whole run. The Accessibility tab lists the rules that passed in the current mode. For a run from before this, it leaves the
+list and the count out, because they aren't known.
 
 **Where violations appear:**
 

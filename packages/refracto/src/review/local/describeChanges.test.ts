@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { FailureReason, StoryResult } from "../../contracts/runRecord.ts"
+import type { AccessibilityResult, FailureReason, StoryResult } from "../../contracts/runRecord.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
 import { newStory, unstable } from "../../fixtures/runProject.ts"
@@ -18,12 +18,15 @@ async function describeFailed(reason: FailureReason) {
 it("doesn’t count a story that crashed while rendering as a failed test", async () => {
   expect(await describeFailed("render")).toMatchObject({
     failure: { label: "Didn’t render", details: "First line\n    at Button.tsx:4" },
-    test: null
+    shots: [{ test: null }]
   })
 })
 
 it("counts a failed interaction test, and doesn’t blame the story", async () => {
-  expect(await describeFailed("play")).toMatchObject({ failure: null, test: { hasFailed: true } })
+  expect(await describeFailed("play")).toMatchObject({
+    failure: null,
+    shots: [{ test: { hasFailed: true } }]
+  })
 })
 
 describe("the steps of an interaction test", () => {
@@ -46,22 +49,21 @@ describe("the steps of an interaction test", () => {
       outcome: { status: "failed", reason: "play", message: "No", image: null, content: null, test }
     })
   const describeTestOf = async (result: StoryResult) =>
-    (await describeChange(createRun([result]), [result], async () => null)).test
+    (await describeChange(createRun([result]), [result], async () => null)).shots[0]?.test
 
-  it("start with the render", async () => {
+  it("come with the time to render, and what the failed one expected", async () => {
     expect(await describeTestOf(failed({ renderMs: 12, durationMs: 40, steps, leftOut: 3, failure }))).toEqual({
       hasFailed: true,
-      steps: [],
       message: { title: "The interaction test failed", details: "No" },
       details: {
         steps: [
-          { label: "Render", status: "passed", durationMs: 12, depth: 0 },
           { label: "Open the dialog", status: "failed", durationMs: 40, depth: 0 },
           { label: "Click “Submit form”", status: "passed", durationMs: 34, depth: 1 },
           { label: "Expect “Success”", status: "failed", durationMs: 5, depth: 1 },
           { label: "Reset the form", status: "skipped", durationMs: null, depth: 0 }
         ],
         durationMs: 52,
+        renderMs: 12,
         leftOutCount: 3,
         failure: { ...failure, file: "src/Button.stories.tsx" }
       }
@@ -73,7 +75,38 @@ describe("the steps of an interaction test", () => {
     expect(await describeTestOf(createResult({ hasTest: true }))).toMatchObject({ hasFailed: false, details: null })
   })
 
-  it("come from the first mode that has them when the test passed", async () => {
+  it("show an error from the code between them, before those that never ran", async () => {
+    const [, passed, , skipped] = steps
+    const test = await describeTestOf(failed({ renderMs: 1, durationMs: 2, steps: [passed, skipped], failure }))
+
+    expect(test?.details?.steps.map(({ label, status }) => [label, status])).toEqual([
+      ["Click “Submit form”", "passed"],
+      ["Error outside a step", "failed"],
+      ["Reset the form", "skipped"]
+    ])
+  })
+
+  it("say where a story ran out of time, without a second message", async () => {
+    const result = createResult({
+      hasTest: true,
+      outcome: {
+        status: "failed",
+        reason: "timeout",
+        message: "It wasn’t ready after 30 seconds.",
+        image: null,
+        content: null,
+        test: { renderMs: 1, durationMs: 2, steps }
+      }
+    })
+    const change = await describeChange(createRun([result]), [result], async () => null)
+
+    expect(change).toMatchObject({
+      failure: { label: "Took too long" },
+      shots: [{ test: { hasFailed: true, message: null, details: { failure: null } } }]
+    })
+  })
+
+  it("are those of each mode", async () => {
     const [, passed] = steps
     const other = createResult({
       hasTest: true,
@@ -85,13 +118,46 @@ describe("the steps of an interaction test", () => {
         test: { renderMs: 1, durationMs: 2, steps: [passed] }
       }
     })
-    const results = [createResult({ hasTest: true }), other]
-    const { test } = await describeChange(createRun(results), results, async () => null)
+    const results = [failed({ renderMs: 1, durationMs: 2, steps, failure }), other, createResult()]
+    const { shots } = await describeChange(createRun(results), results, async () => null)
 
-    expect(test).toMatchObject({
-      hasFailed: false,
-      details: { steps: [{ label: "Render" }, { label: "Click “Submit form”" }], failure: null }
+    expect(shots).toMatchObject([
+      { test: { hasFailed: true } },
+      { test: { hasFailed: false, details: { steps: [{ label: "Click “Submit form”" }], failure: null } } },
+      { test: null }
+    ])
+  })
+})
+
+describe("the accessibility check of a mode", () => {
+  const inMode = (mode: string, accessibility: AccessibilityResult) =>
+    createResult({
+      mode,
+      outcome: {
+        status: "captured",
+        visual: { status: "new", image: "a", previous: null },
+        accessibility,
+        content: null
+      }
     })
+  const checked = { status: "checked", reused: false, strict: false, violations: [] } as const
+  const describeShotsOf = async (results: StoryResult[], others: StoryResult[] = []) =>
+    (await describeChange(createRun([...results, ...others]), results, async () => null)).shots
+
+  it("says which rules passed, or that nobody knows", async () => {
+    const results = [inMode("light", { ...checked, passes: { "button-name": 2 } }), inMode("dark", checked)]
+
+    expect(await describeShotsOf(results)).toMatchObject([
+      { passedRules: { "button-name": 2 }, checkOffBy: null },
+      { passedRules: null, checkOffBy: null }
+    ])
+  })
+
+  it("is off because of the story only when other stories were checked in that mode", async () => {
+    const results = [inMode("light", { status: "off" }), inMode("dark", { status: "off" })]
+    const others = [inMode("light", checked), inMode("dark", { status: "off" })]
+
+    expect(await describeShotsOf(results, others)).toMatchObject([{ checkOffBy: "story" }, { checkOffBy: "project" }])
   })
 })
 

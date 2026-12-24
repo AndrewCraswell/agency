@@ -80,7 +80,6 @@ function blockStory(change: Change): Change {
     case "tabs--vertical":
       return {
         ...change,
-        test: null,
         failure: {
           label: "Didn’t render",
           title: "The story didn’t render",
@@ -93,7 +92,9 @@ function blockStory(change: Change): Change {
           percent: null,
           areas: [],
           styles: null,
-          hasFailed: true
+          hasFailed: true,
+          test: null,
+          passedRules: null
         }))
       }
     default:

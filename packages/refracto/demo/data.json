@@ -905,17 +905,32 @@
           "issues": [],
           "test": {
             "hasFailed": true,
-            "steps": [
-              { "label": "Render", "status": "passed", "durationMs": 12 },
-              { "label": "Click “Submit form”", "status": "passed", "durationMs": 34 },
-              { "label": "Wait for dialog", "status": "passed", "durationMs": 210 },
-              { "label": "Expect “Success”", "status": "failed", "durationMs": 5020 },
-              { "label": "Check the toast", "status": "skipped", "durationMs": null },
-              { "label": "Reset the form", "status": "skipped", "durationMs": null }
-            ],
             "message": {
-              "title": "Expected “Success”, found “Submit form”",
-              "details": "The heading never changed after the click. Waited 5 seconds in Chromium."
+              "title": "The interaction test failed",
+              "details": "expected “Submit form?” to equal “Success”\nWaited 5,000 ms for the heading to change"
+            },
+            "details": {
+              "durationMs": 5276,
+              "renderMs": 12,
+              "steps": [
+                { "label": "Click “Submit form”", "status": "passed", "durationMs": 34, "depth": 0 },
+                { "label": "Wait for the dialog", "status": "passed", "durationMs": 210, "depth": 0 },
+                { "label": "Expect “Success”", "status": "failed", "durationMs": 5020, "depth": 0 },
+                { "label": "Check the toast", "status": "skipped", "durationMs": null, "depth": 0 },
+                { "label": "Reset the form", "status": "skipped", "durationMs": null, "depth": 0 }
+              ],
+              "leftOutCount": 0,
+              "failure": {
+                "error": "AssertionError",
+                "expected": "heading “Success”",
+                "received": "heading “Submit form?”",
+                "stack": [
+                  "at play (src/components/Dialog/Dialog.stories.tsx:42)",
+                  "at runStep (src/testing/play.ts:88)"
+                ],
+                "file": "src/components/Dialog/Dialog.stories.tsx",
+                "line": 42
+              }
             }
           },
           "flaky": null,
@@ -1084,7 +1099,8 @@
               "rule": "button-name",
               "level": "Critical",
               "element": "button.fui-Button",
-              "standard": "WCAG 4.1.2 A",
+              "standard": { "criterion": "4.1.2", "level": "A" },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/button-name",
               "advice": "Add an aria-label such as “Send”.",
               "isNew": true,
               "canAccept": true,
@@ -1102,7 +1118,8 @@
               "rule": "aria-required-attr",
               "level": "Critical",
               "element": "input.fui-Switch__input",
-              "standard": "WCAG 4.1.2 A",
+              "standard": { "criterion": "4.1.2", "level": "A" },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/aria-required-attr",
               "advice": "Set aria-checked to match the switch.",
               "isNew": true,
               "canAccept": true,
@@ -1114,13 +1131,34 @@
               }
             },
             {
-              "id": "color-contrast button.fui-Button",
+              "id": "target-size input.fui-Switch__input",
               "number": 3,
+              "title": "Too small to tap",
+              "rule": "target-size",
+              "level": "Serious",
+              "element": "input.fui-Switch__input",
+              "standard": { "criterion": "2.5.8", "level": "AA" },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/target-size",
+              "advice": "The switch is 20px high and needs 24px.",
+              "isNew": true,
+              "isIgnored": true,
+              "canAccept": true,
+              "boxes": {
+                "light-d": [[108, 44, 129.1875, 36]],
+                "dark-d": [[108, 44, 129.1875, 36]],
+                "light-m": [[108, 44, 105.96875, 56]],
+                "hc-d": [[108, 44, 129.1875, 36]]
+              }
+            },
+            {
+              "id": "color-contrast button.fui-Button",
+              "number": 4,
               "title": "Text is too faint",
               "rule": "color-contrast",
               "level": "Serious",
               "element": "button.fui-Button",
-              "standard": "WCAG 1.4.3 AA",
+              "standard": { "criterion": "1.4.3", "level": "AA" },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/color-contrast",
               "advice": "Contrast is 3.79:1 and needs 4.5:1.",
               "isNew": false,
               "canAccept": true,
@@ -1130,6 +1168,39 @@
                 "light-m": [[241.96875, 56, 96, 32]],
                 "hc-d": [[265.1875, 46, 96, 32]]
               }
+            },
+            {
+              "id": "region form",
+              "number": 5,
+              "title": "Content is outside every area",
+              "rule": "region",
+              "level": "Moderate",
+              "element": "form",
+              "standard": { "criterion": null, "level": null },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/region",
+              "advice": "Put the form inside a main area.",
+              "isNew": false,
+              "canAccept": true,
+              "boxes": {
+                "light-d": [[265.1875, 46, 96, 32]],
+                "dark-d": [[265.1875, 46, 96, 32]],
+                "light-m": [[241.96875, 56, 96, 32]],
+                "hc-d": [[265.1875, 46, 96, 32]]
+              }
+            },
+            {
+              "id": "page-has-heading-one html",
+              "number": 6,
+              "title": "No main heading",
+              "rule": "page-has-heading-one",
+              "level": "Moderate",
+              "element": "html",
+              "standard": { "criterion": null, "level": null },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/page-has-heading-one",
+              "advice": "Add a level 1 heading.",
+              "isNew": false,
+              "canAccept": true,
+              "boxes": { "light-d": [], "dark-d": [], "light-m": [], "hc-d": [] }
             }
           ],
           "test": null,
@@ -1217,7 +1288,8 @@
               "rule": "aria-valid-attr-value",
               "level": "Critical",
               "element": "input.fui-Input__input",
-              "standard": "WCAG 4.1.2 A",
+              "standard": { "criterion": "4.1.2", "level": "A" },
+              "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/aria-valid-attr-value",
               "advice": "Point aria-describedby at the error message.",
               "isNew": true,
               "canAccept": true,
@@ -1572,7 +1644,22 @@
           "size": null,
           "spread": null,
           "issues": [],
-          "test": null,
+          "test": {
+            "hasFailed": false,
+            "message": null,
+            "details": {
+              "durationMs": 351,
+              "renderMs": 14,
+              "steps": [
+                { "label": "Click “Choose a team”", "status": "passed", "durationMs": 38, "depth": 0 },
+                { "label": "Expect “Design” to be visible", "status": "passed", "durationMs": 206, "depth": 0 },
+                { "label": "Press Escape", "status": "passed", "durationMs": 21, "depth": 0 },
+                { "label": "Expect the list to be closed", "status": "passed", "durationMs": 72, "depth": 0 }
+              ],
+              "leftOutCount": 0,
+              "failure": null
+            }
+          },
           "flaky": null,
           "isUnstable": false,
           "owner": { "id": "mona", "name": "Mona Kane", "email": "mona@contoso.com" }
@@ -10299,5 +10386,61 @@
       "components": ["rating-default", "link-default", "infolabel-default", "list-default", "table-default"],
       "minutesPerReview": 19
     }
-  ]
+  ],
+  "rules": {
+    "aria-allowed-attr": {
+      "title": "ARIA attributes fit the element’s role",
+      "criterion": "4.1.2",
+      "level": "A",
+      "elementCount": 6
+    },
+    "aria-hidden-focus": {
+      "title": "Focus skips hidden content",
+      "criterion": "4.1.2",
+      "level": "A",
+      "elementCount": 1
+    },
+    "aria-roles": { "title": "Roles exist", "criterion": "4.1.2", "level": "A", "elementCount": 3 },
+    "aria-valid-attr": { "title": "ARIA attributes exist", "criterion": "4.1.2", "level": "A", "elementCount": 6 },
+    "aria-valid-attr-value": {
+      "title": "ARIA attributes have valid values",
+      "criterion": "4.1.2",
+      "level": "A",
+      "elementCount": 6
+    },
+    "button-name": { "title": "Buttons have a name", "criterion": "4.1.2", "level": "A", "elementCount": 2 },
+    "color-contrast": {
+      "title": "Text stands out from its background",
+      "criterion": "1.4.3",
+      "level": "AA",
+      "elementCount": 5
+    },
+    "duplicate-id-aria": {
+      "title": "IDs used for labels are unique",
+      "criterion": "4.1.2",
+      "level": "A",
+      "elementCount": 2
+    },
+    "label": { "title": "Inputs have a label", "criterion": "4.1.2", "level": "A", "elementCount": 1 },
+    "nested-interactive": {
+      "title": "Controls aren’t inside each other",
+      "criterion": "4.1.2",
+      "level": "A",
+      "elementCount": 2
+    },
+    "presentation-role-conflict": {
+      "title": "Decorative elements stay out of the way",
+      "criterion": null,
+      "level": null,
+      "elementCount": 1
+    },
+    "scrollable-region-focusable": {
+      "title": "Scrolling works with a keyboard",
+      "criterion": "2.1.1",
+      "level": "A",
+      "elementCount": 1
+    },
+    "svg-img-alt": { "title": "Icons have a description", "criterion": "1.1.1", "level": "A", "elementCount": 2 },
+    "tabindex": { "title": "Focus moves in the order of the page", "criterion": null, "level": null, "elementCount": 4 }
+  }
 }
