@@ -5,11 +5,9 @@
   "license": "MIT",
   "type": "module",
   "description": "Keeps Refracto's images and runs in Cloudflare R2, and hosts its dashboard on Cloudflare Workers.",
-  "bin": {
-    "refracto-cloudflare": "./src/cli.ts"
-  },
   "exports": {
-    "./r2": "./src/r2.ts"
+    "./r2": "./src/r2.ts",
+    "./storybooksIn": "./src/storybooksIn.ts"
   },
   "files": [
     "src"

@@ -22,7 +22,7 @@ adapters. A public plugin system comes later.
 5. **Report** to the terminal, JSON, and JUnit, and exit with a code that CI can gate on.
 6. **Review** the changes in the review app or in the terminal. Accepting a change updates the baseline.
 
-For a pull request, a second workflow also publishes the build and links to it.
+For a pull request, a second workflow also publishes the build as soon as it is there, and links to it.
 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
 
@@ -196,7 +196,8 @@ Five boundaries matter most:
 
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
-A contract enters the code when it has two adapters to describe, so `SitePublisher` exists only in this document for now.
+A contract enters the code when it has two adapters to describe, so `SitePublisher` exists only in this document for now. The
+hosted dashboard needs less: `StorybookStore` saves a build under the ID of its run.
 
 ### What changed while building the local path
 
@@ -211,6 +212,7 @@ A contract enters the code when it has two adapters to describe, so `SitePublish
 | `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
 | `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
+| A store that several machines use has `started`, next to its runs | The dashboard shows a run while its pictures are taken. A run without results isn't a `RunRecord`, and keeping it apart means that nothing else has to expect one |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
 ### Checks on the foundation
@@ -276,7 +278,7 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **"Open in Storybook" only opens the build of the run on screen.** The hosted dashboard has one for each run. On your own
   computer, Refracto keeps one Storybook, `.refracto/storybook`, and notes in it which run it was built for. A new build
   removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
-  says why.
+  says why. While the Storybook is on its way, it says "Uploading".
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
   accepted violations the same way.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
@@ -570,8 +572,8 @@ review.
 
 ## Publishing the Storybook
 
-The workflow that saves a run also saves its Storybook in R2, and the dashboard's Worker shows it. An earlier version of this
-design chose Cloudflare Workers Previews. The dashboard now has its own Worker and sign-in, and reusing those is simpler: there
+The workflow that saves a run also saves its Storybook in R2, and the dashboard's Worker shows it. People can open it
+[while pictures are still being taken](#two-workflows-at-the-same-time). An earlier version of this design chose Cloudflare Workers Previews. The dashboard now has its own Worker and sign-in, and reusing those is simpler: there
 is no second product to set up, no other tool in CI, and the same people get in.
 
 | | R2 and the dashboard's Worker (built) | Workers Previews |
@@ -587,13 +589,34 @@ is no second product to set up, no other tool in CI, and the same people get in.
 - **Only people who can push to the repository can put code on that address.** All runs share it, so a script in one Storybook
   can read every other one that the same browser may open. The pass doesn't prevent that. So the Storybook of a pull request
   from a fork isn't saved, and the dashboard doesn't open one. Its pictures and results can be reviewed as usual. GitHub says
-  whether a run comes from a fork, and nothing in the run itself can change that. An address for each run would lift this limit.
+  whether a run comes from a fork, and nothing in the run itself can change that.
+  [An address for each run](#storybooks-of-forks) lifts this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
   lasts 7.5 hours.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
 - **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
 - **Links inside a build are left out.** A link could point to any file on the CI machine.
+- **`preview-stats.json` is left out.** Storybook writes it with `--stats-json`, and it lists the project's source files.
+- **A build can have 500 MB and 20,000 files.** Storage costs money, and anyone's pull request can bring a build.
+
+### Storybooks of forks
+
+With a star in its address, such as `https://*.storybooks.example`, the Worker gives each run a host of its own, named after
+the run's ID. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off until someone sets it
+up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
+
+- **Two settings have to agree.** The Worker's address says how Storybooks are shown, and `takesForks` in the project's config
+  says which ones are saved. If only one of them is on, nobody can open a fork's Storybook.
+- **The addresses are still related.** To a browser, two hosts of the same domain are one site, so it sends one run's cookie
+  when another run's page asks for its files. The answers therefore say that no other host may run them, show them in a
+  frame, or hold on to their window. The cookie's name starts with `__Host-`, so that no other host can replace it.
+- **The dashboard has to be on another domain.** A Storybook could otherwise set cookies for it. The Worker refuses to start
+  when the dashboard is below the same address, but it can't know every case: `refracto.example.com` and
+  `*.storybooks.example.com` share a domain too.
+- **A fork's page can show anything**, such as a false sign-in. Only people whom the dashboard lets in can open it, but in a
+  public repository that is everyone with a GitHub account. GitHub asks a maintainer before it runs the workflow of someone
+  who is new to the repository.
 
 ### If a team wants public links or branch addresses
 
@@ -642,12 +665,12 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
    for each 150 pictures and up to 16.
 4. **Join the parts.** `refracto merge` checks that every planned story has exactly one result, because a story that nobody
    captured would otherwise pass. The check fails while something needs a review.
-5. **Save the run.** A second workflow puts the run, its images, and its Storybook in R2, and links to them from the pull
-   request. When there is something to review, it comments there with a link to the review and the stories to look at, the
-   most urgent first. Each pull request gets one comment, which every later run updates. The first stories show their
-   pictures before and after. The images come from the dashboard, which opens them without a sign-in, because GitHub loads
-   them that way. Anyone who has a picture's address or hash can see it, so in a public repository the approved pictures
-   are public too. If the run can't be saved, a status on the pull request says so and links to the log.
+5. **Save the run.** A second workflow runs at the same time. It puts the Storybook in R2 as soon as it is built, and the
+   run and its images when they are done. It links to both from the pull request, with two statuses and one comment, which
+   every later run updates. The comment first says "Taking pictures". Then it shows the stories to look at, the most urgent
+   first, and the first few with their pictures before and after. The images come from the dashboard, which opens them
+   without a sign-in, because GitHub loads them that way. Anyone who has a picture's address or hash can see it, so in a
+   public repository the approved pictures are public too.
 6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
    commit with the new baselines, which starts the check again.
 
@@ -660,6 +683,38 @@ still be reviewed. The dashboard shows the new field's data once that pull reque
 refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 
+### Two workflows at the same time
+
+GitHub has an event for a workflow that starts when another one has finished, and that was too late for the Storybook: it
+was built after a minute and a half, and could be opened after three to four. A job in the first workflow can't publish
+it either, because that workflow runs the pull request's code, so it must never see the keys.
+
+So the second workflow starts together with the first one, on `workflow_run` with `in_progress`. GitHub takes it from the
+main branch, as before. `refracto follow` waits there for what the first one uploads, and treats it as data. While the first
+machine builds the Storybook, the second one installs Refracto. This changes nothing about the first workflow, and the
+review is there sooner, because everything is installed by the time the pictures are done.
+
+| What happens | What the pull request shows |
+|---|---|
+| The Storybook takes long to upload | The review doesn't wait for it. The button is added to the comment later |
+| The upload fails halfway | "Refracto Storybook" fails and links to the log. The run is reviewed without a Storybook |
+| The Storybook can't be built, or nothing that the stories load has changed | No comment and no status. An older comment says "This run didn't finish" or "Nothing to review" |
+| Someone pushes again | GitHub stops the first workflow. The old commit's status says that its run didn't finish, and only the newest commit writes the comment |
+| No story looks different | "Nothing to review", with "Open Storybook" |
+| The dashboard's bucket doesn't answer, or its key is missing | "Refracto dashboard" fails and links to the log. When the results could still be saved, the comment offers the review |
+| GitHub doesn't answer | Only the second workflow fails, because there is nowhere else to say it |
+| The results can't be saved | The status and the comment say that the run didn't finish, and link to the log. The reason stays in the log, because it can quote what the pull request wrote |
+
+- **After any failure, start the second workflow again.** It goes on with what is missing, and keeps the reviews of a run
+  that is already saved.
+- **It costs a second machine for as long as the first workflow runs.** GitHub doesn't charge for that in public
+  repositories. In a private one, it is $0.006 a minute (December 2026). Starting only when the first one has finished
+  would take a minute of it, but the Storybook would come with the results.
+- **Asking GitHub every 5 seconds is free.** An answer that says "not modified" doesn't count towards the limit of 1,000
+  requests an hour.
+- **Later attempts are saved at the end.** GitHub doesn't document that it announces the start of a run that someone
+  starts again. If it doesn't, the Storybook arrives together with the results.
+
 **Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
 database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names
 the person who approved. It never commits to the main branch, and it can't commit to a fork.
@@ -668,6 +723,9 @@ the person who approved. It never commits to the main branch, and it can't commi
 
 Any repository calls the check with one `uses:` line. [Its README](../action/README.md) shows how.
 
+- **A hosted dashboard is a second line.** `.github/workflows/refracto-dashboard.yml` saves the runs, with the stores in the
+  project's `refracto.config.ts`. It is a workflow of its own, so that the one that runs a pull request's code needs no
+  permission to write and gets no secret.
 - **It is a reusable workflow**, because a single action can't start several machines. The source is
   `.github/workflows/refracto-review.yml`, and this repository uses the same file. It needs nothing from here: only GitHub's
   own actions, and the `refracto` command that the project installs.
@@ -927,6 +985,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto run` | Build, capture, compare, and report |
 | `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
 | `refracto open` | Review runs in the browser |
+| `refracto follow` | Save a run for the dashboard while another GitHub workflow captures it. Only that workflow needs it |
 | `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
 | `refracto review` | Step through changes in the terminal and accept or reject each one |
 | `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |

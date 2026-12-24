@@ -8,7 +8,7 @@ export interface ShotDetailsProps {
   shot: Shot
   owner: Person | null
   capturedAt: string
-  browser: string
+  browser: string | null
 }
 
 /** Facts that people rarely need, one click away. */

@@ -1,20 +1,18 @@
-import { createServer } from "node:http"
-import type { AddressInfo } from "node:net"
-import path from "node:path"
-import { json } from "node:stream/consumers"
-import { afterEach, expect, it, onTestFinished, vi } from "vitest"
+import { expect, it } from "vitest"
 import type { StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { createResult, createRun, passedSummary } from "../fixtures/results.ts"
-import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
-import { githubActions } from "./githubActions.ts"
+import { startFakeGithub, type FakeComment } from "../fixtures/fakeGithub.ts"
+import { createResult, createRun } from "../fixtures/results.ts"
+import {
+  commentOnPullRequest,
+  describeCapturing,
+  describeEnd,
+  describeReview,
+  describeStopped,
+  type CommentSubject
+} from "./githubComment.ts"
 
-interface Comment {
-  id: number
-  user: { login: string } | null
-  body: string
-}
-
+const page = "https://refracto.example.com"
 const ownRun = { branch: "buttons", commit: "new" }
 
 const before = "b".repeat(64)
@@ -40,68 +38,59 @@ function readRows(comment: string): string[] {
     )
 }
 
-/** Stands in for GitHub, with one pull request whose newest commit is `new`. */
-async function startFakeGithub(label: string, comments: Comment[] = []) {
-  const server = createServer(async (request, response) => {
-    const { pathname, searchParams } = new URL(request.url ?? "", "http://localhost")
-    const send = (status: number, body: unknown) => response.writeHead(status).end(JSON.stringify(body))
-    const route = `${request.method} ${pathname.replace("/repos/shop/web/", "")}`
+const subject: CommentSubject = { ...ownRun, id: "run-1", dashboardUrl: page, hasStorybook: true }
 
-    if (request.headers.authorization !== "Bearer token") {
-      send(401, { message: "Bad credentials" })
-    } else if (route === "GET pulls") {
-      send(200, searchParams.get("head") === label ? [{ number: 7, head: { sha: "new" } }] : [])
-    } else if (route === "GET issues/7/comments") {
-      const [size, page] = [Number(searchParams.get("per_page")), Number(searchParams.get("page"))]
-      send(200, comments.slice((page - 1) * size, page * size))
-    } else if (route === "POST issues/7/comments") {
-      const { body } = (await json(request)) as Comment
-      comments.push({ id: comments.length + 1, user: { login: "github-actions[bot]" }, body })
-      send(201, {})
-    } else {
-      const comment = comments.find(({ id }) => route === `PATCH issues/comments/${id}`)
-      Object.assign(comment ?? {}, (await json(request)) as object)
-      send(comment ? 200 : 404, { message: "Not Found" })
-    }
-  })
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
-  onTestFinished(() => void server.close())
-  vi.stubEnv("GITHUB_API_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`)
-  vi.stubEnv("GITHUB_REPOSITORY", "shop/web")
-  vi.stubEnv("GITHUB_STEP_SUMMARY", path.join(await createTemporaryFolder(), "summary.md"))
-  vi.stubEnv("GITHUB_OUTPUT", "")
-  vi.stubEnv("GITHUB_TOKEN", "token")
-  vi.stubEnv("REFRACTO_ADDRESS", "https://refracto.example.com")
+/** Comments on a pull request with the branch `buttons`, whose newest commit is `new`. */
+async function openPullRequest(label: string, earlier: FakeComment[] = []) {
+  const { api, comments } = await startFakeGithub(label, earlier)
+  const write = (text: string, { isOnlyUpdate = false, commit = "new", branch = "buttons" } = {}) =>
+    commentOnPullRequest({ branch, commit }, text, { ...api, isOnlyUpdate })
 
   return {
+    api,
     comments,
-    report: (changes: Partial<RunRecord>, toReview = [story("Button", "Primary")]) =>
-      githubActions().reporter.write(
-        { ...createRun([]), ...changes },
-        { ...passedSummary, passed: toReview.length === 0, toReview },
-        "unused"
-      )
+    write,
+    report: async (changes: Partial<RunRecord>, toReview = [story("Button", "Primary")]) => {
+      const run = { ...createRun([]), ...changes }
+      await write(describeReview({ ...run, dashboardUrl: page, hasStorybook: false }, run, { toReview }), run)
+    }
   }
 }
 
-afterEach(() => vi.unstubAllEnvs())
+it("keeps one comment, from the Storybook to the end of the review", async () => {
+  const { comments, write } = await openPullRequest("shop:buttons")
+  const openStorybook = `<a href="${page}/storybooks/run-1/"><img src="${page}/comment/storybook.svg"`
+  const openReview = `<a href="${page}/runs/run-1"><img src="${page}/comment/review.svg"`
+  await write(describeCapturing(subject))
 
-it("links to the review in one comment, and changes it with every run", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
-  await report({ ...ownRun, id: "run-1" })
-  expect(comments.map(({ body }) => body)).toEqual([expect.stringContaining("https://refracto.example.com/runs/run-1")])
-
-  await report({ ...ownRun, id: "run-2" })
   expect(comments).toHaveLength(1)
-  expect(comments[0]?.body).toContain("https://refracto.example.com/runs/run-2")
+  expect(comments[0]?.body).toMatch(/^<!-- refracto -->\n<h3>.* Taking pictures<\/h3>/)
+  expect(comments[0]?.body).toContain(openStorybook)
 
-  await report({ ...ownRun, id: "run-3" }, [])
+  await write(describeReview(subject, { results: [] }, { toReview: [story("Button", "Primary")] }))
+  const [review = ""] = comments.map(({ body }) => body)
+
   expect(comments).toHaveLength(1)
-  expect(comments[0]?.body).toContain("Nothing left to review")
+  expect(review).toContain("1 of 0 stories to review")
+  expect(review.indexOf(openReview)).toBeGreaterThan(0)
+  expect(review.indexOf(openStorybook)).toBeGreaterThan(review.indexOf(openReview))
+
+  await write(describeEnd(subject, true))
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain("Nothing to review")
+  expect(comments[0]?.body).toContain(openStorybook)
+  expect(comments[0]?.body).toContain(`<sub>Commit new, <a href="${page}/runs/run-1">open the run</a></sub>`)
+
+  await write(describeStopped({ ...subject, hasStorybook: false }, "https://github.com/log"))
+
+  expect(comments[0]?.body).toContain("This run didn’t finish")
+  expect(comments[0]?.body).toContain('<a href="https://github.com/log">open the log</a>')
+  expect(comments[0]?.body).not.toContain("storybook")
 })
 
 it("shows the pictures of the first stories, and links each one to its place in the review", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
+  const { comments, report } = await openPullRequest("shop:buttons")
   const results = ["a", "a", "b", "c", "d", "e"].map((storyId) => createResult({ storyId }))
   await report({ ...ownRun, id: "run-1", results }, [
     story("Surfaces/Card", "Large", {
@@ -115,7 +104,6 @@ it("shows the pictures of the first stories, and links each one to its place in 
     story("Menu", "Tall", { reasons: ["changed"], difference: 0.001, pictures: { before, after, areas: [] } })
   ])
   const { body } = comments[0]!
-  const page = "https://refracto.example.com"
 
   expect(body).toContain("5 of 5 stories to review")
   expect(readRows(body)).toEqual([
@@ -137,7 +125,7 @@ it("shows the pictures of the first stories, and links each one to its place in 
 })
 
 it("never hides a failed story", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
+  const { comments, report } = await openPullRequest("shop:buttons")
   await report(ownRun, [
     story("Form", "Send", { reasons: ["failed"] }),
     story("Menu", "Open", { pictures: { before: null, after, areas: [] } })
@@ -148,7 +136,7 @@ it("never hides a failed story", async () => {
 })
 
 it("keeps a long list short, and links to the rest", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
+  const { comments, report } = await openPullRequest("shop:buttons")
   await report(
     ownRun,
     Array.from({ length: 30 }, (_value, index) => story("Menu", `Item ${index}`))
@@ -160,7 +148,7 @@ it("keeps a long list short, and links to the rest", async () => {
 })
 
 it("shows a story's name as plain text, whatever it contains", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
+  const { comments, report } = await openPullRequest("shop:buttons")
   const name = "@ada | <img src=x> [a](http://b) `**#7**`\n"
   await report(ownRun, [story("Größe", `${name}${"x".repeat(100)}`)])
   const row = comments[0]!.body.split("\n").find((line) => line.startsWith("<tr>"))!
@@ -174,10 +162,10 @@ it("shows a story's name as plain text, whatever it contains", async () => {
 })
 
 it("stays quiet when there is nothing to review, and when a newer commit is there already", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
-  await report(ownRun, [])
-  await report({ ...ownRun, commit: "old" })
-  await report({ ...ownRun, branch: "main" })
+  const { comments, write } = await openPullRequest("shop:buttons")
+  await write("Nothing", { isOnlyUpdate: true })
+  await write("Old", { commit: "old" })
+  await write("Another branch", { branch: "main" })
 
   expect(comments).toEqual([])
 })
@@ -188,7 +176,7 @@ it("finds a fork's pull request, and doesn't take someone else's comment for its
     user: index === 0 ? null : { login: "eve" },
     body: "<!-- refracto -->"
   }))
-  const { comments, report } = await startFakeGithub("ada:buttons", others)
+  const { comments, report } = await openPullRequest("ada:buttons", others)
   await report({ ...ownRun, branch: "ada:buttons" })
   await report({ ...ownRun, branch: "ada:buttons", id: "run-2" })
 
@@ -198,13 +186,13 @@ it("finds a fork's pull request, and doesn't take someone else's comment for its
   expect(comments[100]?.body).toContain("run-2")
 })
 
-it("needs the dashboard's address, and says when GitHub refuses", async () => {
-  const { comments, report } = await startFakeGithub("shop:buttons")
-  vi.stubEnv("REFRACTO_ADDRESS", "")
-  await report(ownRun)
-  expect(comments).toEqual([])
+it("says when GitHub refuses", async () => {
+  const { api } = await openPullRequest("shop:buttons")
+  const comment = commentOnPullRequest(ownRun, "Text", {
+    ...api,
+    readToken: async () => "expired",
+    isOnlyUpdate: false
+  })
 
-  vi.stubEnv("REFRACTO_ADDRESS", "https://refracto.example.com")
-  vi.stubEnv("GITHUB_TOKEN", "expired")
-  await expect(report(ownRun)).rejects.toThrow("401 (Bad credentials)")
+  await expect(comment).rejects.toThrow("401 (Bad credentials)")
 })

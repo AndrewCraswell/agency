@@ -76,6 +76,50 @@ These settings go under `with:`. All of them are optional.
 
 To check several projects, add a job for each one with its own `folder`.
 
+## A dashboard for your team
+
+Nothing above needs a server. If you host Refracto's dashboard, a second workflow saves every run for it and comments on
+the pull request. People can open the Storybook from there as soon as it is built, while pictures are still being taken.
+The same comment then links to the review.
+
+Add `.github/workflows/refracto-dashboard.yml`. It needs the name of the first workflow under `workflows:`:
+
+```yaml
+name: Refracto dashboard
+
+on:
+  workflow_run:
+    workflows: [Refracto]
+    types: [in_progress, completed]
+
+jobs:
+  dashboard:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    uses: betterapps-hq/refracto-action/.github/workflows/dashboard.yml@v0
+    with:
+      address: https://refracto.example.com
+      variables: |
+        BUCKET=refracto
+    secrets:
+      variables: |
+        BUCKET_KEY=${{ secrets.BUCKET_KEY }}
+```
+
+The variables have one `NAME=value` in each line. Your `refracto.config.ts` reads them to open the stores for `blobs`,
+`records`, and `storybooks`, which the dashboard reads too. Without `storybooks`, only the runs are saved.
+
+`folder`, `install`, and `node-version` work as above. Use the same `folder` as in the first workflow.
+
+- **Keep the two workflows apart.** The first one runs the code of a pull request, so never give it a secret. GitHub
+  takes the second one from your main branch, and it runs nothing from the pull request.
+- **The Storybook of a fork isn't saved**, because its code could read the others at the same address. Its pictures are.
+  If your dashboard gives each run an address of its own, turn on `takesForks` in the store for `storybooks`.
+- **It uses a second machine while the first one works.** That is free in public repositories.
+
 ## Approve a change
 
 Check out the branch and run `pnpm exec refracto run`, then `pnpm exec refracto open`. Commit the changed files in

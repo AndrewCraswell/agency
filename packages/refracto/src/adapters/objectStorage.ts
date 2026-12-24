@@ -2,6 +2,7 @@ import type { BlobStore } from "../contracts/blobStore.ts"
 import type { ObjectStore } from "../contracts/objectStore.ts"
 import type { RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 
 /** Where everything is that belongs to one project alone. */
 export function projectFolder(project: string): string {
@@ -39,10 +40,9 @@ function filesIn(
  * Keeps one project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
  * `records: { ...localFiles(), ...runsIn(objects, "shop") }`.
  */
-export function runsIn(objects: ObjectStore, project: string): RunStore {
+export function runsIn(objects: ObjectStore, project: string): RunStore & { started: StartedRunStore } {
   const folder = `${projectFolder(project)}/runs/`
-  /** Stores list names from A to Z, and an ID starts with its date. Turning the digits around puts the newest run first. */
-  const keyFor = (id: string) => `${folder}${id.replaceAll(/\d/g, (digit) => String(9 - Number(digit)))}.json`
+  const keyFor = (id: string) => `${folder}${nameFor(id)}`
   const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as RunRecord
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
@@ -101,6 +101,35 @@ export function runsIn(objects: ObjectStore, project: string): RunStore {
     async loadRun(id) {
       return id === undefined ? ((await listRuns(1))[0] ?? null) : readRun(keyFor(id))
     },
-    listRuns
+    listRuns,
+    started: startedRunsIn(objects, project)
   }
+}
+
+function startedRunsIn(objects: ObjectStore, project: string): StartedRunStore {
+  const folder = `${projectFolder(project)}/started/`
+
+  async function read(key: string): Promise<StartedRun | null> {
+    const stored = await objects.read(key)
+
+    return stored && (JSON.parse(new TextDecoder().decode(stored.bytes)) as StartedRun)
+  }
+
+  return {
+    async save(run) {
+      const content = new TextEncoder().encode(JSON.stringify(run))
+      await objects.write(folder + nameFor(run.id), content, { contentType: "application/json" })
+    },
+    load: (id) => read(folder + nameFor(id)),
+    async list(limit) {
+      const runs = await Promise.all((await objects.list(folder, limit)).map(({ key }) => read(key)))
+
+      return runs.filter((run) => run !== null)
+    }
+  }
+}
+
+/** Stores list names from A to Z, and an ID starts with its date. Turning the digits around puts the newest run first. */
+function nameFor(id: string): string {
+  return `${id.replaceAll(/\d/g, (digit) => String(9 - Number(digit)))}.json`
 }

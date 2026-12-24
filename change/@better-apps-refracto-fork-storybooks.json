@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Publish the Storybooks of forks with `takesForks`, for dashboards that give each run an address of its own.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

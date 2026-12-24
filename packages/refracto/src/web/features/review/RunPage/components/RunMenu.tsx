@@ -12,7 +12,7 @@ import { BranchFork20Regular, ChevronDown20Regular, Link20Regular } from "@fluen
 import { useRouter } from "@tanstack/react-router"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { FactList } from "../../../../shared/components/FactList/FactList.tsx"
-import { StorybookIcon } from "../../../../shared/components/StorybookIcon/StorybookIcon.tsx"
+import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { formatRunTime } from "../../../../shared/format.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
 import { useOpenStory } from "../../../../shared/hooks/useOpenStory.ts"
@@ -67,12 +67,12 @@ export function RunMenu({ run }: RunMenuProps) {
         </MenuTrigger>
         <MenuPopover className={classes.popover}>
           <div className={classes.facts}>
-            <FactList facts={facts.flatMap(({ term, value }) => (value === null ? [] : { term, value }))} />
+            <FactList facts={facts} />
           </div>
           <MenuList>
             <MenuDivider />
             <MenuItem
-              icon={<StorybookIcon />}
+              icon={<StorybookLogo isMuted={storybookProblem !== null} />}
               disabled={storybookProblem !== null}
               subText={storybookProblem ?? undefined}
               onClick={() => openStorybook()}
