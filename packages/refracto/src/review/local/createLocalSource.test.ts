@@ -496,6 +496,14 @@ describe("a changed story whose approved picture is on another computer", () => 
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review" })
   })
 
+  it("can’t be approved either when the picture went missing after the run measured it", async () => {
+    const run = { ...createRun([createEdit("card--default")]), pictureSizes: { [approvedImage]: [640, 480] as const } }
+    const { source, readBaselines } = await openRun(run)
+
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/approved picture isn’t on this computer/)
+    expect(await readBaselines()).toEqual({})
+  })
+
   it("can be approved once the picture is there", async () => {
     const run = createRun([createEdit("card--default")])
     const { source, records, blobs, readBaselines } = await openRun(run)
