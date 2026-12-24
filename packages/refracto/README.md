@@ -101,7 +101,8 @@ app does: a story counts once, however many modes it has, and decisions in the a
     {
       "id": "button--primary",
       "mode": "dark",
-      "status": "changed",
+      "status": ["changed", "accessibility"],
+      "rejected": [],
       "share": 0.0643,
       "review": null,
       "before": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/before.png",
@@ -111,22 +112,28 @@ app does: a story counts once, however many modes it has, and decisions in the a
 }
 ```
 
-| Field     | What it says                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `branch`  | The branch of the run, or `unknown` when none was checked out                                                                |
-| `passed`  | Whether nothing blocks the merge. `stories` is then empty                                                                    |
-| `left`    | How many stories still need a decision or a fix. Rejected stories don't count                                                |
-| `stories` | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something             |
-| `id`      | The story's ID, which `refracto accept` and `refracto reject` take                                                           |
-| `mode`    | The mode, as named in the config                                                                                             |
-| `status`  | The most urgent of `failed`, `changed`, `accessibility`, `new`, and `removed`. After someone rejected the story, `rejected`  |
-| `share`   | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                        |
-| `review`  | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                 |
-| `before`  | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one |
-| `after`   | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                   |
+| Field      | What it says                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`   | The branch of the run, or `unknown` when none was checked out                                                                                   |
+| `passed`   | Whether nothing blocks the merge. `stories` is then empty                                                                                       |
+| `left`     | How many stories still need a decision or a fix                                                                                                 |
+| `stories`  | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                |
+| `id`       | The story's ID, which `refracto accept` and `refracto reject` take                                                                              |
+| `mode`     | The mode, as named in the config                                                                                                                |
+| `status`   | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted ones are left out |
+| `rejected` | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                      |
+| `share`    | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                           |
+| `review`   | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                    |
+| `before`   | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                    |
+| `after`    | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                      |
 
-An entry has one `status`, even when the story changed and also has new violations. The next one shows once the first is
-settled.
+What is in `rejected` needs a fix in the code. So does `failed`, and `accessibility` in a story that
+[fails on every violation](#accessibility). Anything else in `status` still needs a review. For example, when someone
+rejected the picture above but hasn't decided on its violations yet, `status` stays the same and `rejected` is
+`["changed"]`.
+
+`left` counts whole stories, like the review app. A story with anything in `rejected` doesn't count, and once a review
+is submitted, neither does one that nobody can accept, such as a failed story.
 
 `before` and `after` are PNG files, and their paths start from the project's folder. The command ends with 0 when the
 run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints nothing on standard output, and says
