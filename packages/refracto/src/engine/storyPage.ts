@@ -3,6 +3,7 @@ import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
 import { measureContent } from "./measureContent.ts"
+import { describeUnfinished, RESPONSE_LIMIT_MS, waitForStabilizers } from "./pageLimits.ts"
 import {
   drawStory,
   preparePage,
@@ -19,6 +20,7 @@ import { readPathname } from "./siteServer.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { isBuiltIn } from "./stabilizers/list.ts"
 import { recordTest, type RecordedTest } from "./testRecorder.ts"
+import { withLimit } from "./withLimit.ts"
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
@@ -34,9 +36,6 @@ const SETTLE_ROUNDS = 3
 
 /** How often to draw a story that changes again while it is drawn. */
 const DRAW_ATTEMPTS = 3
-
-/** How much longer than the story's own timeout to wait for the page to answer. */
-const RESPONSE_LIMIT_MS = 2000
 
 /** What Playwright says when a page goes elsewhere. The words depend on how far Refracto had got by then. */
 const LEFT_PAGE = /Execution context was destroyed|interrupted by another navigation/
@@ -127,7 +126,7 @@ export async function openStoryPage(
     for (let attempt = 1; attempt <= DRAW_ATTEMPTS; attempt += 1) {
       const isLast = attempt === DRAW_ATTEMPTS
 
-      if ((await withLimit(page.evaluate(drawStory, isLast), timeoutMs)) || isLast) {
+      if ((await waitForStabilizers(page, page.evaluate(drawStory, isLast), timeoutMs)) || isLast) {
         return
       }
 
@@ -187,11 +186,9 @@ export async function openStoryPage(
 }
 
 function describeTimeout(stabilizer: string | null, timeoutMs: number): string {
-  const limit = `within ${timeoutMs / 1000} seconds`
-
   return stabilizer === null || isBuiltIn(stabilizer)
-    ? `The story's fonts, images, or videos didn't load ${limit}.`
-    : `The stabilizer "${stabilizer}" didn't finish ${limit}.`
+    ? `The story's fonts, images, or videos didn't load within ${timeoutMs / 1000} seconds.`
+    : describeUnfinished(stabilizer, timeoutMs)
 }
 
 /** Takes a picture of a story that failed. Its page may be broken too, so there can be nothing to see. */
@@ -206,20 +203,6 @@ async function takeLastLook(
     return { image, content: await withLimit(page.evaluate(measureContent), RESPONSE_LIMIT_MS) }
   } catch {
     return { image: null, content: null }
-  }
-}
-
-/** Gives up on a page that is stuck, for example in an endless loop. Such a page can't run its own timeout. */
-async function withLimit<T>(answer: Promise<T>, limitMs: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("The story's page stopped responding.")), limitMs)
-  })
-
-  try {
-    return await Promise.race([answer, limit])
-  } finally {
-    clearTimeout(timer)
   }
 }
 

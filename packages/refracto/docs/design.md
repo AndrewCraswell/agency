@@ -418,13 +418,14 @@ check accessibility                 beforeAccessibilityCheck
   last, because it draws what all the others have changed.
 - **A project's own** go into the `stabilizers` setting under a new name, and `false` turns a built-in one off. They come after
   the fixed date, numbers, and IDs, and before the redraw. What they change before the picture doesn't count as a change of
-  the story. An error or a timeout names the stabilizer.
+  the story. An error or a timeout names the stabilizer. Only one in an endless loop has no name, because the page can't answer.
 - **Sent as text:** Playwright sends the functions to the browser, so each one has to work on its own. One that uses
   something else from the config file fails there, and the error names its stabilizer. The same text goes to every worker and
   to the container.
 - **Earlier results:** Refracto hashes the code of its own stabilizers, and what a project turned off or added. When that
-  changes, `--only-changed` captures every story, and no earlier accessibility result is reused. The environment stays the same, because the test page doesn't use
-  stabilizers. So the approved pictures still count, and a story that looks different is reported as changed.
+  changes, `--only-changed` captures every story, and no earlier accessibility result is reused. The environment stays the
+  same, because the test page doesn't use stabilizers. So the approved pictures still count, and a story that looks different
+  is reported as changed.
 - **What Playwright does itself:** it hides the text cursor and takes off endless animations right before the screenshot, also
   inside iframes. These two built-in stabilizers only turn that on. A project's own can't change Playwright's settings.
 - **Not a stabilizer:** the language, the time zone, reduced motion, and the launch flags belong to the browser, not to the page.
@@ -761,6 +762,9 @@ keeps an ordinary run to 4% more than before. A first run, where every story is 
 last for two reasons. It can't affect the image, and the screenshot has already finished any CSS animation, so half-faded
 text doesn't show up as a contrast failure. The styles Playwright adds for the screenshot are removed before axe runs. The
 fixed date, seeded randomness, and reduced motion stay on, and none of them changes the colors, names, or roles that axe checks.
+
+**Time limit.** Reading the page, loading axe, and running it can each take as long as `storyTimeoutMs`. After that, only the
+story's check fails, and its picture still counts. The next story gets a new page if this one is stuck in an endless loop.
 
 **Story settings.** Refracto follows Storybook's own `parameters.a11y`, so teams don't configure rules twice:
 

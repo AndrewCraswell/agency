@@ -16,6 +16,7 @@ import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
@@ -63,6 +64,11 @@ export async function startCaptureWorker(
     })
   let storyPage: StoryPage = await openPage()
 
+  async function replacePage() {
+    await storyPage.close().catch(() => undefined)
+    storyPage = await openPage()
+  }
+
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
   async function capture(
     identity: StoryIdentity,
@@ -76,8 +82,7 @@ export async function startCaptureWorker(
         return await storyPage.capture(identity, mode, options)
       } catch (error) {
         problem = describeError(error)
-        await storyPage.close().catch(() => undefined)
-        storyPage = await openPage()
+        await replacePage()
       }
     }
 
@@ -96,6 +101,7 @@ export async function startCaptureWorker(
       const { passes, violations, reused } = await checkAccessibility({
         page: storyPage.page,
         imageHash: context.imageHash,
+        timeoutMs,
         ...checks
       })
 
@@ -107,6 +113,10 @@ export async function startCaptureWorker(
         passes
       }
     } catch (error) {
+      if (await isStuck(storyPage.page)) {
+        await replacePage()
+      }
+
       return { status: "failed", message: describeError(error) }
     }
   }

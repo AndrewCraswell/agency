@@ -1,7 +1,7 @@
 import type { Page } from "playwright"
 import { PNG } from "pngjs"
 import { describe, expect, it } from "vitest"
-import type { StabilizerSettings } from "../../contracts/stabilizer.ts"
+import type { Stabilizer, StabilizerSettings } from "../../contracts/stabilizer.ts"
 import { createProject, outcomeOf } from "../../fixtures/fakeProject.ts"
 import { openStories } from "../../fixtures/openStories.ts"
 import type { StoryCapture } from "../storyPage.ts"
@@ -204,6 +204,50 @@ describe("a project's own stabilizer", () => {
       status: "failed",
       reason: "timeout",
       message: `The stabilizer "map" didn't finish within 1.5 seconds.`
+    })
+  })
+
+  it("is named when it never gets the page ready for its picture", async () => {
+    const { capture } = await openStories(
+      { story: "" },
+      { timeoutMs: 1500, stabilizers: { map: { beforePicture: () => new Promise(() => undefined) } } }
+    )
+
+    await expect(capture("story")).rejects.toThrow(`The stabilizer "map" didn't finish within 1.5 seconds.`)
+  })
+
+  describe("that never finishes before an accessibility check", () => {
+    const waits: Stabilizer = {
+      beforeAccessibilityCheck: () => (document.querySelector("canvas") ? new Promise(() => undefined) : undefined)
+    }
+    const loops: Stabilizer = {
+      beforeAccessibilityCheck() {
+        while (document.querySelector("canvas")) {
+          // The page can't do anything else in the meantime, not even answer.
+        }
+      }
+    }
+    const unfinished = `The stabilizer "map" didn't finish within 3 seconds.`
+
+    it.each([
+      ["when Refracto looks for an earlier result", waits, {}, unfinished],
+      ["when Refracto runs axe right away", waits, { accessibilityCacheDir: null }, unfinished],
+      ["in an endless loop", loops, {}, "The story's page stopped responding."]
+    ])("fails only that check %s", async (_when, map, options, message) => {
+      const project = await createProject()
+      const run = await project.run(
+        { map: `root.innerHTML = "<canvas></canvas>"`, menu: `root.innerHTML = "<h1>Menu</h1>"` },
+        { ...options, stabilizers: { map }, timeoutMs: 3000, workers: 1 }
+      )
+
+      expect(outcomeOf(run, "map/default")).toMatchObject({
+        status: "captured",
+        accessibility: { status: "failed", message }
+      })
+      expect(outcomeOf(run, "menu/default")).toMatchObject({
+        status: "captured",
+        accessibility: { status: "checked" }
+      })
     })
   })
 

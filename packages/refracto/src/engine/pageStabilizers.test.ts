@@ -1,7 +1,8 @@
 import { runInNewContext } from "node:vm"
 import { describe, expect, it } from "vitest"
 import { identifySettings } from "./captureSettings.ts"
-import { prepareStabilizers, writeFunction } from "./pageStabilizers.ts"
+import { prepareStabilizers, writeFunction, type PageStabilizers } from "./pageStabilizers.ts"
+import { listStabilizers } from "./stabilizers/list.ts"
 
 describe("writeFunction", () => {
   const { method, asyncMethod } = {
@@ -38,6 +39,26 @@ describe("prepareStabilizers", () => {
   it("asks Playwright only for what the stabilizers in use need", () => {
     expect(prepareStabilizers({}).screenshot).toEqual({ animations: "disabled", caret: "hide" })
     expect(off().screenshot).toEqual({})
+  })
+
+  it("names a stabilizer only while it runs, also when it fails", async () => {
+    const builtInOff = Object.fromEntries(Object.keys(listStabilizers()).map((name): [string, false] => [name, false]))
+    const { script } = prepareStabilizers({
+      ...builtInOff,
+      clock: {
+        whenFinished: () => Promise.reject(new Error("No clock")),
+        beforePicture: () => new Promise(() => undefined)
+      }
+    })
+    const page: { __REFRACTO_STABILIZERS__?: PageStabilizers } = {}
+    runInNewContext(script, page)
+    const stabilizers = page.__REFRACTO_STABILIZERS__!
+
+    await expect(stabilizers.run("whenFinished")).rejects.toThrow(`The stabilizer "clock" failed: No clock`)
+    expect(stabilizers.current()).toBeNull()
+
+    void stabilizers.run("beforePicture")
+    expect(stabilizers.current()).toBe("clock")
   })
 })
 

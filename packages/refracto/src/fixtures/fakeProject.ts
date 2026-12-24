@@ -52,12 +52,14 @@ export async function createProject() {
       }: Partial<
         Pick<
           RunOptions,
+          | "accessibilityCacheDir"
           | "modes"
           | "onlyChangedSince"
           | "part"
           | "projectDir"
           | "stabilizers"
           | "timeoutMs"
+          | "workers"
           | "onFinish"
           | "onResult"
           | "onStart"

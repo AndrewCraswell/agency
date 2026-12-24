@@ -13,7 +13,7 @@ export interface PageStabilizers {
   run(moment: AwaitedMoment, call?: <T>(start: () => T) => T): Promise<void>
   /** Whether nothing has moved that a stabilizer holds in place. */
   areStill(): boolean
-  /** The name of the one that is running now. */
+  /** The name of the one that is running now, or null when none is. */
   current(): string | null
 }
 
@@ -117,10 +117,10 @@ function startStabilizers(stabilizers: Readonly<Record<string, Stabilizer>>) {
           await call(() => stabilizer[moment]?.())
         } catch (error) {
           throw explain(name, error)
+        } finally {
+          running = null
         }
       }
-
-      running = null
     },
     areStill: () => entries.every(([, stabilizer]) => stabilizer.isStill?.() !== false),
     current: () => running
