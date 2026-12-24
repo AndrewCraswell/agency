@@ -103,7 +103,8 @@ isn't available.
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Ignoring an area of a picture | A message says that it isn't available | Save the area with the baseline, and leave it out of the comparison |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
-| Each step of an interaction test, with its time | Only whether the whole test passed | Read the steps from Storybook during capture |
+| Each step of an interaction test, with its time, and what a failed one expected and received | Only whether the whole test passed | Runs already keep this. Show it in the Tests tab and over the picture |
+| Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |
 | A different set of modes for each story | Every story uses every mode | Read the modes from the story's parameters |
 
 ## Accessibility
@@ -111,6 +112,7 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | The fix as a code change, and "Copy fix" | "Refracto can't suggest one yet". "Copy issue" copies what axe-core found | Suggest an edit for the common rules, starting with names and colors |
+| The checks that passed | Left out | Runs already keep them. List them in the Accessibility tab |
 | The "Fixed" picture beside "Now" | Only "Now" | Apply the edit in the page and capture it again |
 | One edit that fixes many stories | Each story is listed on its own | Find stories that share a color token or a component |
 | What a screen reader says, and playing it | Left out | Read the name and role from the browser's accessibility tree |

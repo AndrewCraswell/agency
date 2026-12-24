@@ -1,5 +1,6 @@
-import { expect, it } from "vitest"
-import type { FailureReason } from "../../contracts/runRecord.ts"
+import { describe, expect, it } from "vitest"
+import type { FailureReason, StoryResult } from "../../contracts/runRecord.ts"
+import type { TestRecord } from "../../contracts/testRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
 import { newStory, unstable } from "../../fixtures/runProject.ts"
 import { describeChange } from "./describeChanges.ts"
@@ -23,6 +24,75 @@ it("doesn’t count a story that crashed while rendering as a failed test", asyn
 
 it("counts a failed interaction test, and doesn’t blame the story", async () => {
   expect(await describeFailed("play")).toMatchObject({ failure: null, test: { failedCount: 1 } })
+})
+
+describe("the steps of an interaction test", () => {
+  const steps = [
+    { name: "Open the dialog", status: "failed", durationMs: 40 },
+    { name: "Click “Submit form”", depth: 1, status: "passed", durationMs: 34 },
+    { name: "Expect “Success”", depth: 1, status: "failed", durationMs: 5 },
+    { name: "Reset the form", status: "skipped", durationMs: null }
+  ] as const
+  const failure = {
+    error: "AssertionError",
+    expected: "Success",
+    received: "Submit form?",
+    stack: ["at play (src/Button.stories.tsx:42)"],
+    line: 42
+  }
+  const failed = (test?: TestRecord) =>
+    createResult({
+      hasTest: true,
+      outcome: { status: "failed", reason: "play", message: "No", image: null, content: null, test }
+    })
+  const describeTestOf = async (result: StoryResult) =>
+    (await describeChange(createRun([result]), [result], async () => null)).test
+
+  it("start with the render", async () => {
+    expect(await describeTestOf(failed({ renderMs: 12, durationMs: 40, steps, leftOut: 3, failure }))).toEqual({
+      failedCount: 1,
+      steps: [],
+      message: { title: "The interaction test failed", details: "No" },
+      details: {
+        steps: [
+          { label: "Render", status: "passed", durationMs: 12, depth: 0 },
+          { label: "Open the dialog", status: "failed", durationMs: 40, depth: 0 },
+          { label: "Click “Submit form”", status: "passed", durationMs: 34, depth: 1 },
+          { label: "Expect “Success”", status: "failed", durationMs: 5, depth: 1 },
+          { label: "Reset the form", status: "skipped", durationMs: null, depth: 0 }
+        ],
+        durationMs: 52,
+        leftOutCount: 3,
+        failure: { ...failure, file: "src/Button.stories.tsx" }
+      }
+    })
+  })
+
+  it("are unknown in a run that doesn’t have them", async () => {
+    expect(await describeTestOf(failed())).toMatchObject({ failedCount: 1, details: null })
+    expect(await describeTestOf(createResult({ hasTest: true }))).toMatchObject({ failedCount: 0, details: null })
+  })
+
+  it("come from the first mode that has them when the test passed", async () => {
+    const [, passed] = steps
+    const other = createResult({
+      hasTest: true,
+      outcome: {
+        status: "captured",
+        visual: { status: "new", image: "a", previous: null },
+        accessibility: { status: "off" },
+        content: null,
+        test: { renderMs: 1, durationMs: 2, steps: [passed] }
+      }
+    })
+    const results = [createResult({ hasTest: true }), other]
+    const { test } = await describeChange(createRun(results), results, async () => null)
+
+    expect(test).toMatchObject({
+      failedCount: 0,
+      details: { steps: [{ label: "Render" }, { label: "Click “Submit form”" }], failure: null }
+    })
+  })
 })
 
 it("warns about a new story only when its two captures disagreed", async () => {

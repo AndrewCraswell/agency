@@ -15,6 +15,7 @@ import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
 import { prepareVideos } from "./stillVideos.ts"
+import { recordTest, type RecordedTest } from "./testRecorder.ts"
 
 /** The date that every story sees: noon UTC on January 1, 2026. */
 const START_TIME = Date.UTC(2026, 0, 1, 12)
@@ -49,6 +50,8 @@ export type StoryCapture =
       image: Uint8Array
       content: Box | null
       accessibility: Extract<StoryReadiness, { status: "ready" }>["accessibility"]
+      /** Null for a story without a test. */
+      test: RecordedTest | null
     }
   | (Extract<StoryReadiness, { status: "failed" }> & { image: Uint8Array | null; content: Box | null })
 
@@ -82,6 +85,7 @@ export async function openStoryPage(
 
   await page.addInitScript(preparePage, START_TIME)
   await page.addInitScript(prepareVideos, VIDEO_LIMIT_MS)
+  await page.addInitScript(recordTest)
 
   // The cache for files stays, because loading Storybook again for every story would take most of the run.
   async function clearStorage() {
@@ -142,7 +146,7 @@ export async function openStoryPage(
       if (readiness.status === "ready" && !(await waitForPage(stillness))) {
         const message = `The story's fonts, images, or videos didn't load within ${timeoutMs / 1000} seconds.`
 
-        return { status: "failed", reason: "timeout", message }
+        return { status: "failed", reason: "timeout", message, test: readiness.test }
       }
 
       if (readiness.status !== "left") {
@@ -163,7 +167,7 @@ export async function openStoryPage(
       await applyMode(mode)
       await clearStorage()
       requests.reset()
-      const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode), settle ? SETTLED : STILL)
+      const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
         return { ...readiness, ...(await takeLastLook(page)) }
@@ -174,7 +178,7 @@ export async function openStoryPage(
 
       const content = await page.evaluate(measureContent)
 
-      return { status: "captured", image, content, accessibility: readiness.accessibility }
+      return { status: "captured", image, content, accessibility: readiness.accessibility, test: readiness.test }
     },
     close: () => context.close()
   }
@@ -206,7 +210,7 @@ async function withLimit<T>(answer: Promise<T>, limitMs: number): Promise<T> {
   }
 }
 
-export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): string {
+export function storyUrl(siteUrl: string, { storyId, hasTest }: StoryIdentity, mode: CaptureMode): string {
   // Refracto runs axe itself, so the accessibility addon's own check is turned off.
   const globals = { ...mode.globals, "a11y.manual": "!true" }
   const url = new URL("iframe.html", siteUrl.endsWith("/") ? siteUrl : `${siteUrl}/`)
@@ -218,6 +222,11 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
       .map(([name, value]) => `${name}:${value}`)
       .join(";")
   )
+
+  if (hasTest) {
+    // Without this, Storybook only reports the steps of a test inside its own window.
+    url.searchParams.set("instrument", "true")
+  }
 
   return url.href
 }

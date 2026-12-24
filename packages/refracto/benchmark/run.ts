@@ -133,6 +133,7 @@ function capture(options: {
     commit: "none",
     title: null,
     author: null,
+    projectDir: path.join(DATA_DIR, "project"),
     buildDir,
     modes: { default: { viewport: { width: 1280, height: 800 } } },
     timeoutMs: 30_000,
