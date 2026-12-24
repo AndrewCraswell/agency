@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "See how the latest run stands with `refracto status`, or with `--json` for scripts and agents.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

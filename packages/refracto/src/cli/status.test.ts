@@ -1,0 +1,260 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+import { stripVTControlCharacters } from "node:util"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { localFolder } from "../adapters/localFolder.ts"
+import type { AccessibilityResult, RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import { writeBlob } from "../engine/blobs.ts"
+import { contrast, createResult, createRun } from "../fixtures/results.ts"
+import { createRunProject } from "../fixtures/runProject.ts"
+import { hashBytes } from "../hash.ts"
+import { summarizeForReview } from "../review/local/describeRun.ts"
+import { status, type StatusFlags } from "./status.ts"
+
+const passed = { status: "checked", reused: false, strict: false, violations: [] } as const
+const accepted = { image: "accepted", violations: null } as const
+const rejected = { image: "rejected", violations: null } as const
+
+/** Runs the command in a project with this run, two hours after the run started. */
+async function readStatus(run: RunRecord, flags: StatusFlags = {}, images: readonly string[] = []) {
+  const project = await createRunProject(run)
+  const blobs = localFolder(path.join(project.directory, ".refracto", "images"))
+  await Promise.all(images.map((image) => writeBlob(blobs, Buffer.from(image))))
+  const startFolder = process.cwd()
+  process.chdir(project.directory)
+  onTestFinished(() => process.chdir(startFolder))
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(run.startedAt) + 2 * 60 * 60 * 1000 })
+  onTestFinished(() => void vi.useRealTimers())
+  const write = vi.spyOn(process.stdout, "write").mockClear().mockReturnValue(true)
+  onTestFinished(() => write.mockRestore())
+  const code = await status(flags)
+  const output = write.mock.calls.map(([text]) => String(text)).join("")
+
+  return {
+    code,
+    // Colors depend on where the tests run.
+    output: stripVTControlCharacters(output),
+    readPicture: (file: string) => readFile(path.join(project.directory, file), "utf8")
+  }
+}
+
+async function readJson(run: RunRecord, images?: readonly string[]) {
+  const { output, ...rest } = await readStatus(run, { json: true }, images)
+  const report: unknown = JSON.parse(output)
+
+  return { ...rest, report }
+}
+
+function story(storyId: string, overrides: Partial<StoryResult> = {}): StoryResult {
+  const mode = overrides.mode ?? "light"
+
+  return createResult({ key: `${storyId}/${mode}`, storyId, title: "Card", name: storyId, mode, ...overrides })
+}
+
+function captured(visual: VisualResult, accessibility: AccessibilityResult = passed): Pick<StoryResult, "outcome"> {
+  return { outcome: { status: "captured", visual, accessibility, content: null } }
+}
+
+function changed(differentPixels = 643, hashes = { image: "new", baseline: "old" }): Pick<StoryResult, "outcome"> {
+  const comparison = { differentPixels, totalPixels: 10_000, sizeChanged: false, areas: [], diffImage: "diff" }
+
+  return captured({ status: "changed", ...hashes, comparison: { status: "different", ...comparison }, unstable: false })
+}
+
+function failed(message: string, { image = null, isKnown = false }: { image?: string | null; isKnown?: boolean } = {}) {
+  return { outcome: { status: "failed", reason: "play", message, image, content: null, isKnown } } as const
+}
+
+function breaksContrast(elementCount: number): Pick<StoryResult, "outcome"> {
+  const violation = { ...contrast, elements: contrast.elements.slice(0, elementCount), isNew: true }
+
+  return captured({ status: "unchanged", image: "old", unstable: false }, { ...passed, violations: [violation] })
+}
+
+const isNew = captured({ status: "new", image: "new", previous: null })
+
+describe("for people", () => {
+  it("lists what is wrong, counts what changed, and says how much is left", async () => {
+    const message = "\u001B[31mexpected 'Submit form?' to equal 'Success'\u001B[39m\n\nReceived:\n  Submit form?"
+    const run = createRun([
+      story("unchanged"),
+      story("dialog", { title: "Dialog", name: "Default", ...failed(message) }),
+      story("form", { title: "Button", name: "In a form", ...breaksContrast(1) }),
+      story("settled", { ...breaksContrast(1), decisions: { image: null, violations: "accepted" } }),
+      story("wide", changed()),
+      story("tall", { ...changed(), decisions: accepted }),
+      story("added", isNew),
+      story("gone", { outcome: { status: "removed" } })
+    ])
+    const { code, output } = await readStatus({ ...run, branch: "user/lydia/dialog-buttons" })
+
+    expect(output).toBe(`
+user/lydia/dialog-buttons  2 hours ago
+
+Failed
+  Dialog/Default
+    expected 'Submit form?' to equal 'Success'
+Accessibility
+  Button/In a form
+    color-contrast on 1 element
+Changed  2 stories
+New  1 story
+Removed  1 story
+
+8 stories: 5 left to review.
+
+Run refracto review to go through them.
+`)
+    expect(code).toBe(1)
+  })
+
+  it("lists a story once, and names the modes only when they differ", async () => {
+    const { output } = await readStatus(
+      createRun([
+        story("everywhere", failed("No button.")),
+        story("everywhere", { mode: "dark", ...failed("No button.") }),
+        story("different", breaksContrast(1)),
+        story("different", { mode: "dark", ...breaksContrast(2) }),
+        story("different", { mode: "small" }),
+        story("wide", changed()),
+        story("wide", { mode: "dark", ...changed() })
+      ])
+    )
+
+    expect(output).toContain("Failed\n  Card/everywhere\n    No button.\nAccessibility")
+    expect(output).toContain(
+      "  Card/different\n    color-contrast on 1 element (light)\n    color-contrast on 2 elements (dark)\nChanged"
+    )
+    expect(output).toContain("Changed  1 story\n")
+    expect(output).toContain("3 stories: 3 left to review.")
+  })
+
+  it("shows only the first 20 of hundreds of failures", async () => {
+    const failures = Array.from({ length: 300 }, (_, index) => story(`story-${index}`, failed("No theme.")))
+    const { output } = await readStatus(createRun(failures))
+
+    expect(output.match(/No theme\./g)).toHaveLength(20)
+    expect(output).toContain("  And 280 more stories.\n\n300 stories: 300 left to review.")
+    // Nobody can accept a failure, so a review has no question to ask.
+    expect(output).toContain("Fix them, then run Refracto again.")
+    expect(output).not.toContain("refracto review")
+  })
+
+  it("has nothing left once everything is approved", async () => {
+    const run = createRun([story("wide", { ...changed(), decisions: accepted }), story("unchanged")])
+    const { code, output } = await readStatus(run)
+
+    expect(output).toBe("\nmain  2 hours ago\n\nChanged  1 story\n\n2 stories: nothing left to review.\n")
+    expect(code).toBe(0)
+  })
+
+  it("doesn't count a rejected story as left, but still fails", async () => {
+    const results = [story("wide", { ...changed(), decisions: rejected }), story("added", isNew)]
+    const both = await readStatus(createRun(results))
+    const onlyRejected = await readStatus(createRun(results.slice(0, 1)))
+
+    expect(both.output).toContain("2 stories: 1 left to review, 1 rejected.\n\nRun refracto review to go through it.")
+    expect(onlyRejected.output).toContain("1 story: 1 rejected.\n\nFix it, then run Refracto again.")
+    expect(onlyRejected.code).toBe(1)
+  })
+
+  it("leaves out failures that main has too", async () => {
+    const { code, output } = await readStatus(createRun([story("known", failed("No button.", { isKnown: true }))]))
+
+    expect(output).toBe("\nmain  2 hours ago\n\n1 story: nothing left to review.\n")
+    expect(code).toBe(0)
+  })
+})
+
+describe("for scripts", () => {
+  const folder = ".refracto/runs/run-1/images"
+  const hashOf = (image: string) => hashBytes(Buffer.from(image))
+  const hashes = { image: hashOf("after"), baseline: hashOf("before") }
+
+  it("lists each mode that needs something, the most urgent first, with pictures that exist", async () => {
+    const run = createRun([
+      story("unchanged"),
+      story("approved", { ...changed(), decisions: accepted }),
+      story("wide", { mode: "dark", ...changed(643, hashes) }),
+      story("wide", changed(1, hashes)),
+      story("dialog", { baseline: null, ...failed("No button.", { image: hashOf("failure") }) })
+    ])
+    const { code, report, readPicture } = await readJson(run, ["before", "after", "failure"])
+    const pictures = (name: string) => ({
+      before: `${folder}/${name}/before.png`,
+      after: `${folder}/${name}/after.png`
+    })
+    const wide = { id: "wide", status: "changed", review: null }
+    const dialog = { id: "dialog", mode: "light", status: "failed", share: null, review: null }
+
+    expect(report).toEqual({
+      branch: "main",
+      passed: false,
+      left: 2,
+      stories: [
+        { ...dialog, ...pictures("dialog/light"), before: null },
+        { ...wide, mode: "dark", share: 0.0643, ...pictures("wide/dark") },
+        { ...wide, mode: "light", share: 0.0001, ...pictures("wide/light") }
+      ]
+    })
+    expect(await readPicture(`${folder}/wide/dark/before.png`)).toBe("before")
+    expect(await readPicture(`${folder}/wide/dark/after.png`)).toBe("after")
+    expect(await readPicture(`${folder}/dialog/light/after.png`)).toBe("failure")
+    expect(code).toBe(1)
+  })
+
+  it("has null for a picture that isn't on this machine", async () => {
+    const { report } = await readJson(
+      createRun([
+        story("wide", changed(643, hashes)),
+        story("gone", { baseline: { image: hashOf("lost"), violations: {} }, outcome: { status: "removed" } })
+      ]),
+      ["after"]
+    )
+
+    expect(report).toMatchObject({
+      stories: [
+        { id: "wide", before: null, after: `${folder}/wide/light/after.png` },
+        { id: "gone", status: "removed", share: null, before: null, after: null }
+      ]
+    })
+  })
+
+  it("links to the dashboard where there is one", async () => {
+    vi.stubEnv("REFRACTO_ADDRESS", "https://refracto.example.com")
+    onTestFinished(() => void vi.unstubAllEnvs())
+    const { report } = await readJson(createRun([story("card--wide", changed())]))
+
+    expect(report).toMatchObject({ stories: [{ review: "https://refracto.example.com/runs/run-1/card--wide" }] })
+  })
+
+  it("has no stories once everything is approved", async () => {
+    const { code, report } = await readJson(createRun([story("wide", { ...changed(), decisions: accepted })]))
+
+    expect(report).toEqual({ branch: "main", passed: true, left: 0, stories: [] })
+    expect(code).toBe(0)
+  })
+
+  it("counts what is left like the review app, and names what was rejected", async () => {
+    const run = createRun([
+      story("dialog", failed("No button.")),
+      story("half", { ...changed(), decisions: accepted }),
+      story("half", { mode: "dark", ...changed() }),
+      story("wide", { ...changed(), decisions: rejected }),
+      story("tall", { ...changed(), decisions: accepted }),
+      story("form", breaksContrast(1))
+    ])
+    const { report } = await readJson(run)
+    const { counts } = await summarizeForReview(run, { id: "ada", name: "Ada", email: null }, async () => null)
+
+    expect(report).toMatchObject({ passed: false, left: 3 })
+    expect(counts).toMatchObject({ open: 3, rejected: 1 })
+    expect(report).toMatchObject({
+      stories: expect.arrayContaining([
+        expect.objectContaining({ id: "wide", status: "rejected" }),
+        expect.objectContaining({ id: "half", mode: "dark", status: "changed" }),
+        expect.objectContaining({ id: "form", status: "accessibility", share: 0 })
+      ])
+    })
+  })
+})

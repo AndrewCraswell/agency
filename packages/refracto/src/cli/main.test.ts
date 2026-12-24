@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vitest"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
@@ -180,6 +180,26 @@ it.each(["accept", "reject"])("doesn't %s stories from a branch that isn't check
   expect(await project.readRun()).toEqual(run)
 })
 
+it("says how the run stands without colors for another program, and ends with the code that fits", async () => {
+  // In a terminal and in CI, the output has colors.
+  vi.stubEnv("CI", "")
+  vi.stubEnv("FORCE_COLOR", "")
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const project = await createRepository(createRun([newStory("button")]))
+  const before = await project.refracto("status")
+  const json = await project.refracto("status", "--json")
+  await Promise.all([project.refracto("accept", "button"), project.refracto("accept", "--violations", "button")])
+
+  expect(before.output).toContain("\n1 story: 1 left to review.\n")
+  expect(before.code).toBe(1)
+  expect(JSON.parse(json.output)).toMatchObject({ left: 1, stories: [{ id: "button" }] })
+  expect(json.code).toBe(1)
+  expect(await project.refracto("status")).toMatchObject({
+    code: 0,
+    output: expect.stringContaining("1 story: nothing left to review.")
+  })
+})
+
 it.each([
   ["no story and no --all", ["accept"], "Name the stories"],
   ["a story that isn't in the run", ["reject", "typo"], "no story named typo"],
@@ -199,5 +219,9 @@ it("exits with 2 when there is no run to decide on, and with 0 for help", async 
   const project = await createRunProject()
 
   expect(await project.refracto("accept", "--all")).toMatchObject({ code: 2 })
+  expect(await project.refracto("status", "--json")).toMatchObject({
+    code: 2,
+    output: expect.stringContaining("Start one with `refracto run`.")
+  })
   expect(await project.refracto("--help")).toMatchObject({ code: 0 })
 })

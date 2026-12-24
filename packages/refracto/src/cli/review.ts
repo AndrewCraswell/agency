@@ -1,14 +1,13 @@
-import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { cancel, confirm, intro, isCancel, log, outro, select } from "@clack/prompts"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { readBlob } from "../engine/blobs.ts"
 import { checkBranch, findPreviousComparison, saveDecisions } from "../engine/decisions.ts"
 import { describeEnvironmentChange } from "../engine/environmentChange.ts"
 import { needsReview, summarizeRun, type ReviewPart } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
+import { exportPicture } from "./exportPicture.ts"
 import { openExternally } from "./openExternally.ts"
 import { describeComparison, describeViolation, storyLabel } from "./output.ts"
 import { readGitDetails } from "./processes.ts"
@@ -85,7 +84,7 @@ interface ReviewStep {
 }
 
 /** Lists what is left to decide. After a browser upgrade, the stories that changed most come first. */
-function listSteps(run: RunRecord): ReviewStep[] {
+export function listSteps(run: RunRecord): ReviewStep[] {
   const results = run.results.some((result) => findPreviousComparison(result))
     ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
     : run.results
@@ -203,23 +202,9 @@ async function exportImages(config: ResolvedConfig, run: RunRecord, result: Stor
     ["after", visual.image],
     ["difference", comparison?.status === "different" ? comparison.diffImage : undefined]
   ] as const
-  const directory = path.join(".refracto", "runs", run.id, "images", result.storyId, result.mode)
-  await mkdir(directory, { recursive: true })
-
   const files = await Promise.all(
-    hashes.map(async ([name, hash]) => {
-      const bytes = hash ? await readBlob(config.blobs, hash) : null
-
-      if (!bytes) {
-        return null
-      }
-
-      const file = path.resolve(directory, `${name}.png`)
-      await writeFile(file, bytes)
-
-      return file
-    })
+    hashes.map(([name, hash]) => (hash ? exportPicture(config.blobs, run, result, name, hash) : null))
   )
 
-  return files.filter((file) => file !== null)
+  return files.filter((file) => file !== null).map((file) => path.resolve(file))
 }

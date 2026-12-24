@@ -38,6 +38,11 @@ export function hasKnownFailure({ decisions, outcome }: StoryResult): boolean {
   return outcome.status === "failed" && (outcome.isKnown === true || decisions.failure === "accepted")
 }
 
+/** Why a result doesn't pass, the most urgent reason first. Empty when it passes. */
+export function listReasons(result: StoryResult): ReviewReason[] {
+  return REASONS.filter(([, applies]) => applies(result)).map(([reason]) => reason)
+}
+
 export function passes(result: StoryResult): boolean {
   return (
     !hasNewFailure(result) &&
