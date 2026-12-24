@@ -33,10 +33,8 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
   findBaseline(key: string): StoryBaseline
   /** Called when the story with this key asks for a file of the Storybook, with its path. */
   onSiteFile(file: string, key: string): void
-  /** Called when the story asks another host for a file. */
-  onExternalHost(host: string, key: string): void
-  /** Called with what that host sent. */
-  onExternalAnswer(answer: ExternalAnswer, key: string): void
+  /** Called when the story asks another host for a file. The result is called with what that host sent. */
+  onExternalRequest(host: string, key: string): (answer: ExternalAnswer) => void
   onResult?(result: StoryResult): void
 }
 
@@ -52,8 +50,7 @@ export async function startCaptureWorker(
       siteUrl,
       timeoutMs,
       onSiteFile: (file) => options.onSiteFile(file, currentKey),
-      onExternalHost: (host) => options.onExternalHost(host, currentKey),
-      onExternalAnswer: (answer) => options.onExternalAnswer(answer, currentKey),
+      onExternalRequest: (host) => options.onExternalRequest(host, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
   let storyPage: StoryPage = await openPage()

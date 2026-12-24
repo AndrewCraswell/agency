@@ -114,7 +114,11 @@ const result = z
   })
   .refine(({ key, storyId, mode }) => key === `${storyId}/${mode}`, "The key belongs to another story.")
 
-const externalUrl = z.url({ protocol: /^https?$/ })
+const externalAnswer = z.strictObject({
+  url: z.url({ protocol: /^https?$/ }),
+  request: z.partialRecord(z.enum(REQUEST_HEADERS), z.string()),
+  hash: z.string()
+})
 
 /** Checks what a run left for later ones. */
 export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
@@ -124,13 +128,13 @@ export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
   rendererId: z.string(),
   shared: z.string(),
   requestedFiles: z.record(z.string(), z.string().nullable()),
-  externalRequests: z.record(externalUrl, z.partialRecord(z.enum(REQUEST_HEADERS), z.string())),
+  externalAnswers: z.record(z.string(), externalAnswer),
   stories: z.record(
     z.string(),
     z.strictObject({
       fingerprint: z.string(),
       image,
-      externalFiles: z.record(externalUrl, z.string()),
+      externalAnswers: z.array(z.string()),
       content: box.nullable(),
       accessibility: finishedCheck
     })

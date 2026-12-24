@@ -1,62 +1,70 @@
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders } from "node:http"
 import type { AddressInfo } from "node:net"
 import { describe, expect, it, onTestFinished } from "vitest"
-import {
-  askAgain,
-  createExternalFileLog,
-  findSameFiles,
-  type ExternalAnswer,
-  type ExternalFiles
-} from "./externalFiles.ts"
+import { askAgain, createExternalFileLog, findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
 
 const FONT = "https://fonts.example/a.woff2"
+const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
+  url: FONT,
+  request: { "user-agent": "Chrome" },
+  hash: "font",
+  ...changes
+})
 
 describe("createExternalFileLog", () => {
-  const answer = (hash = "font"): ExternalAnswer => ({ url: FONT, request: { "user-agent": "Chrome" }, hash })
-
-  /** What the log says about a story that made this many requests and got these answers. */
-  function filesAfter(requests: number, answers: readonly ExternalAnswer[]) {
+  /** What the log says about a story whose requests got these answers. */
+  function answersAfter(...answers: (ExternalAnswer | null)[]) {
     const log = createExternalFileLog()
-    Array.from({ length: requests }, () => log.addRequest("button"))
-    answers.forEach((received) => log.addAnswer("button", received))
+    answers.forEach((answer) => {
+      const report = log.addRequest("button")
 
-    return log.filesOf("button")
+      if (answer) {
+        report(answer)
+      }
+    })
+
+    return log.answersTo("button")?.map((name) => log.answers()[name])
   }
 
-  it("keeps a hash of each file, and what the browser asked for it with", () => {
-    const log = createExternalFileLog()
-    log.addRequest("button")
-    log.addAnswer("button", answer())
+  it("keeps each different answer once", () => {
+    const image = answerWith({ request: { accept: "image/webp" } })
 
-    expect(log.filesOf("button")).toEqual({ [FONT]: "font" })
-    expect(log.requests()).toEqual({ [FONT]: { "user-agent": "Chrome" } })
-    expect(log.filesOf("another")).toEqual({})
-  })
-
-  it("accepts the same file twice", () => {
-    expect(filesAfter(2, [answer(), answer()])).toEqual({ [FONT]: "font" })
+    expect(answersAfter(answerWith(), answerWith(), image)).toEqual([answerWith(), image])
+    expect(answersAfter()).toEqual([])
   })
 
   it("is uncertain when a request had no answer, or when the same address gave two files", () => {
-    expect(filesAfter(2, [answer()])).toBeNull()
-    expect(filesAfter(2, [answer(), answer("another font")])).toBeNull()
+    expect(answersAfter(answerWith(), null)).toBeUndefined()
+    expect(answersAfter(answerWith(), answerWith({ hash: "another font" }))).toBeUndefined()
+  })
+
+  it("gives an answer to the story that asked, even when the next one has started", () => {
+    const log = createExternalFileLog()
+    const report = log.addRequest("button")
+    log.addRequest("card")
+    report(answerWith())
+
+    expect(log.answersTo("button")).toHaveLength(1)
+    expect(log.answersTo("card")).toBeNull()
   })
 })
 
-describe("findSameFiles", () => {
-  it("asks once for each address, and finds the stories whose files are all the same", async () => {
-    const [photo, gone] = ["https://photos.example/1.jpg", "https://photos.example/2.jpg"] as const
-    const stories: ExternalFiles[] = [{ [FONT]: "font" }, { [FONT]: "font", [photo]: "photo" }, { [gone]: "gone" }, {}]
-    const today: Record<string, string> = { [FONT]: "font", [photo]: "another photo" }
-    const asked: string[] = []
-    const areSame = await findSameFiles(stories, async (url) => {
-      asked.push(url)
+describe("findSameAnswers", () => {
+  it("asks once in each way that a story did, and finds the answers that are still the same", async () => {
+    const answers = {
+      font: answerWith(),
+      picture: answerWith({ request: { accept: "image/webp" } }),
+      gone: answerWith({ url: "https://photos.example/1.jpg" })
+    }
+    const asked: ExternalAnswer[] = []
+    const same = await findSameAnswers(["font", "picture", "font", "gone", "unknown"], answers, async (answer) => {
+      asked.push(answer)
 
-      return today[url] ?? null
+      return { [answers.font.url]: answer.request.accept ? "another font" : "font" }[answer.url] ?? null
     })
 
-    expect(asked).toEqual([FONT, photo, gone])
-    expect(stories.map(areSame)).toEqual([true, false, false, true])
+    expect(asked).toEqual(Object.values(answers))
+    expect([...same]).toEqual(["font"])
   })
 })
 
@@ -90,7 +98,7 @@ describe("askAgain", () => {
 
       return {}
     })
-    await askAgain(host, request)
+    await askAgain({ url: host, request })
 
     expect(headers).toMatchObject(request)
   })
@@ -101,7 +109,7 @@ describe("askAgain", () => {
     const hashOf = (headers: OutgoingHttpHeaders, body = "font") => {
       answer = { headers, body }
 
-      return askAgain(host)
+      return askAgain({ url: host, request: {} })
     }
     const allowed = { "access-control-allow-origin": "*", "content-type": "font/ttf" }
     const hash = await hashOf(allowed)
@@ -115,7 +123,7 @@ describe("askAgain", () => {
   it("accepts a host that allows whichever page asks", async () => {
     const host = await startHost(({ headers }) => ({ headers: { "access-control-allow-origin": headers.origin } }))
     const [first, second] = await Promise.all(
-      ["http://127.0.0.1:5001", "http://127.0.0.1:5002"].map((origin) => askAgain(host, { origin }))
+      ["http://127.0.0.1:5001", "http://127.0.0.1:5002"].map((origin) => askAgain({ url: host, request: { origin } }))
     )
 
     expect(first).toEqual(expect.any(String))
@@ -127,9 +135,9 @@ describe("askAgain", () => {
       [302, 404].map((status) => startHost(() => ({ status, headers: { location: "/" } })))
     )
 
-    expect(await askAgain(moved!)).toBeNull()
-    expect(await askAgain(gone!)).toBeNull()
+    expect(await askAgain({ url: moved!, request: {} })).toBeNull()
+    expect(await askAgain({ url: gone!, request: {} })).toBeNull()
     // Nothing listens on port 9.
-    expect(await askAgain("http://127.0.0.1:9/")).toBeNull()
+    expect(await askAgain({ url: "http://127.0.0.1:9/", request: {} })).toBeNull()
   })
 })

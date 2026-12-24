@@ -1,4 +1,4 @@
-import type { Browser, Page } from "playwright"
+import type { Browser, Page, Request } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
@@ -59,10 +59,8 @@ export interface StoryPage {
 export interface RequestWatcher {
   /** Called when a story asks for a file of the Storybook, with its path. */
   onSiteFile(file: string): void
-  /** Called when a story asks another host for a file. */
-  onExternalHost(host: string): void
-  /** Called when the browser has a file that the story asked another host for. */
-  onExternalAnswer(answer: ExternalAnswer): void
+  /** Called when a story asks another host for a file. The result is called when the browser has the file. */
+  onExternalRequest(host: string): (answer: ExternalAnswer) => void
   /** Called when a file from another host didn't load. */
   onUnreachableHost(host: string): void
 }
@@ -220,8 +218,9 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
 }
 
 function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
-  const { onExternalAnswer, onExternalHost, onSiteFile, onUnreachableHost } = watcher
+  const { onExternalRequest, onSiteFile, onUnreachableHost } = watcher
   const readAnswer = createAnswerReader()
+  const external = new WeakMap<Request, (answer: ExternalAnswer) => void>()
   const pending = new Set<unknown>()
   let notify: (() => void) | undefined
 
@@ -245,18 +244,17 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
     if (url.origin === origin) {
       onSiteFile(readPathname(url.pathname)?.slice(1) ?? "")
     } else {
-      onExternalHost(url.host)
+      external.set(request, onExternalRequest(url.host))
     }
   })
   // Nothing can tell whether a connection that stays open would bring the same again, so it never counts as answered.
-  page.on("websocket", (socket) => onExternalHost(new URL(socket.url()).host))
+  page.on("websocket", (socket) => void onExternalRequest(new URL(socket.url()).host))
   page.on("requestfinished", async (request) => {
-    if (request.url().startsWith("http") && new URL(request.url()).origin !== origin) {
-      const answer = await readAnswer(request)
+    const report = external.get(request)
+    const answer = report && (await readAnswer(request))
 
-      if (answer) {
-        onExternalAnswer(answer)
-      }
+    if (answer) {
+      report(answer)
     }
 
     finish(request)

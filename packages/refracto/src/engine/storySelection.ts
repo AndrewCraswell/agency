@@ -4,7 +4,7 @@ import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } 
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { findSameFiles, type ExternalFileLog, type ExternalFiles, type ExternalRequest } from "./externalFiles.ts"
+import { findSameAnswers, type ExternalAnswer, type ExternalAnswers, type ExternalFileLog } from "./externalFiles.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 
 /** Everything but the Storybook that decides how a capture turns out. */
@@ -25,8 +25,8 @@ export interface SavedCaptures {
   shared: string
   /** The files that stories asked for and no fingerprint covers, by path. Null for a file that wasn't there. */
   requestedFiles: Readonly<Record<string, string | null>>
-  /** What the browser asked other hosts for their files with, by address. */
-  externalRequests: Readonly<Record<string, ExternalRequest>>
+  /** What other hosts sent to any of the stories. */
+  externalAnswers: ExternalAnswers
   /** By story and mode. Leaves out the ones that every run has to capture, such as an unstable story. */
   stories: Readonly<Record<string, SavedStory>>
 }
@@ -34,8 +34,8 @@ export interface SavedCaptures {
 export interface SavedStory {
   fingerprint: string
   image: string
-  /** What it loaded from other hosts. */
-  externalFiles: ExternalFiles
+  /** The names of what other hosts sent to it. */
+  externalAnswers: readonly string[]
   content: Box | null
   accessibility: Exclude<AccessibilityResult, { status: "failed" }>
 }
@@ -61,7 +61,7 @@ export async function selectStories(options: {
   manifest: BaselineManifest | null
   readFile(file: string): Promise<Uint8Array | null>
   /** Asks another host for a file the way the browser did, and returns the hash of the answer. Null without a file. */
-  askAgain(url: string, request?: ExternalRequest): Promise<string | null>
+  askAgain(answer: ExternalAnswer): Promise<string | null>
 }): Promise<StorySelection> {
   const { plan, modes, since, conditions, fingerprints, manifest, readFile, askAgain } = options
   const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
@@ -107,10 +107,10 @@ export async function selectStories(options: {
       saved.image === manifest?.entries[key]?.image
     )
   }
-  const filesOf = ({ key }: StoryIdentity) => since.stories[key]!.externalFiles
   const candidates = plan.filter(loadsTheSame)
-  const areSame = await findSameFiles(candidates.map(filesOf), (url) => askAgain(url, since.externalRequests[url]))
-  const unaffected = candidates.filter((story) => areSame(filesOf(story)))
+  const answersTo = ({ key }: StoryIdentity) => since.stories[key]!.externalAnswers
+  const same = await findSameAnswers(candidates.flatMap(answersTo), since.externalAnswers, askAgain)
+  const unaffected = candidates.filter((story) => answersTo(story).every((name) => same.has(name)))
   const left = new Set(unaffected)
   const toCapture = plan.filter((story) => !left.has(story))
 
@@ -156,7 +156,7 @@ export function saveCaptures(options: {
   fingerprints: StoryFingerprints | null
   /** Every file that a story asked for, by path. Null for a file that isn't there. */
   requestedFiles: ReadonlyMap<string, Uint8Array | null>
-  externalFiles: Pick<ExternalFileLog, "filesOf" | "requests">
+  externalFiles: Pick<ExternalFileLog, "answersTo" | "answers">
   /** The keys of stories that asked for a file that nobody expected them to, so their fingerprints aren't complete. */
   surprising: ReadonlySet<string>
 }): SavedCaptures | null {
@@ -169,7 +169,7 @@ export function saveCaptures(options: {
 
   const stories = run.results.flatMap(({ key, storyId, mode, outcome }): [string, SavedStory][] => {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
-    const loaded = externalFiles.filesOf(key)
+    const loaded = externalFiles.answersTo(key)
 
     if (outcome.status !== "captured" || fingerprint === null || !loaded || surprising.has(key)) {
       return []
@@ -179,7 +179,7 @@ export function saveCaptures(options: {
 
     return visual.unstable || accessibility.status === "failed"
       ? []
-      : [[key, { fingerprint, image: visual.image, externalFiles: loaded, content, accessibility }]]
+      : [[key, { fingerprint, image: visual.image, externalAnswers: loaded, content, accessibility }]]
   })
   const files = [...requestedFiles].filter(([file]) => !fingerprints.covers(file))
 
@@ -190,7 +190,7 @@ export function saveCaptures(options: {
     rendererId,
     shared: fingerprints.shared,
     requestedFiles: Object.fromEntries(files.map(([file, bytes]) => [file, hashFile(bytes)])),
-    externalRequests: externalFiles.requests(),
+    externalAnswers: externalFiles.answers(),
     stories: Object.fromEntries(stories)
   }
 }
@@ -208,7 +208,7 @@ export function joinSavedCaptures(parts: readonly (SavedCaptures | null)[]): Sav
     ? {
         ...first,
         requestedFiles: Object.assign({}, ...saved.map(({ requestedFiles }) => requestedFiles)),
-        externalRequests: Object.assign({}, ...saved.map(({ externalRequests }) => externalRequests)),
+        externalAnswers: Object.assign({}, ...saved.map(({ externalAnswers }) => externalAnswers)),
         stories: Object.assign({}, ...saved.map(({ stories }) => stories))
       }
     : null

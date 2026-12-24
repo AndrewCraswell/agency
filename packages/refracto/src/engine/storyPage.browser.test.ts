@@ -284,8 +284,7 @@ async function openPage(stories: Record<string, string>, timeoutMs: number) {
     siteUrl: site.url,
     timeoutMs,
     onSiteFile: () => undefined,
-    onExternalHost: () => undefined,
-    onExternalAnswer: () => undefined,
+    onExternalRequest: () => () => undefined,
     onUnreachableHost: () => undefined
   })
 

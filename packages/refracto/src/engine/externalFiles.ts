@@ -35,25 +35,25 @@ const RESPONSE_HEADERS = [
   "x-frame-options"
 ]
 
-/** A hash of each file that a story loaded from other hosts, by address. */
-export type ExternalFiles = Readonly<Record<string, string>>
-
 /** What the browser asked for a file with. Asking again with the same gets what the browser would get. */
 export type ExternalRequest = Readonly<Partial<Record<(typeof REQUEST_HEADERS)[number], string>>>
 
-/** A file that another host sent. */
+/** What another host sent for one way of asking. */
 export interface ExternalAnswer {
   url: string
   request: ExternalRequest
   hash: string
 }
 
+/** Every different answer, by a name that stands for the address, the request, and what came back. */
+export type ExternalAnswers = Readonly<Record<string, ExternalAnswer>>
+
 /** What Chromium says about a file that it took from its memory. It doesn't show the content then. */
 const FROM_MEMORY = "No data found for resource"
 
 /** Reads what one page gets from other hosts. */
 export function createAnswerReader() {
-  /** Every different answer that the page got from an address, by hash. Its memory can hold nothing else. */
+  /** Every different answer that the page got from an address, by name. Its memory can hold nothing else. */
   const received = new Map<string, Map<string, ExternalAnswer>>()
 
   /** Returns null when there is no file, or when asking for it again could do or get something else. */
@@ -82,16 +82,20 @@ export function createAnswerReader() {
         Object.entries(response.headers()).filter(([name]) => RESPONSE_HEADERS.includes(name))
       )
       const sent: ExternalRequest = Object.fromEntries(asked)
-      const hash = hashAnswer(await response.body(), headers, sent)
-      known.set(hash, { url, request: sent, hash })
+      const answer = { url, request: sent, hash: hashAnswer(await response.body(), headers, sent) }
+      known.set(nameAnswer(answer), answer)
 
-      return known.get(hash)!
+      return answer
     } catch (error) {
       const [only, another] = known.values()
 
       return String(error).includes(FROM_MEMORY) && !another ? (only ?? null) : null
     }
   }
+}
+
+function nameAnswer({ url, request, hash }: ExternalAnswer): string {
+  return hashBytes(JSON.stringify([url, request, hash]))
 }
 
 function hashAnswer(body: Uint8Array, headers: Headers, { origin }: ExternalRequest): string {
@@ -107,47 +111,55 @@ function hashAnswer(body: Uint8Array, headers: Headers, { origin }: ExternalRequ
 
 /** Keeps track of what each story loads from other hosts, where it can change at any time. */
 export function createExternalFileLog() {
-  const requests = new Map<string, number>()
-  const answers = new Map<string, ExternalAnswer[]>()
+  const requests = new Map<string, { answer: ExternalAnswer | null }[]>()
 
   return {
-    addRequest(key: string) {
-      requests.set(key, (requests.get(key) ?? 0) + 1)
-    },
-    addAnswer(key: string, answer: ExternalAnswer) {
-      answers.set(key, [...(answers.get(key) ?? []), answer])
-    },
-    /** Returns null when a request had no answer to compare with, or when the same address gave two answers. */
-    filesOf(key: string): ExternalFiles | null {
-      const received = answers.get(key) ?? []
-      const files = Object.fromEntries(received.map(({ url, hash }) => [url, hash]))
+    /** Notes that a story asks for something. An answer belongs to this request, even if it comes during another story. */
+    addRequest(key: string): (answer: ExternalAnswer) => void {
+      const request: { answer: ExternalAnswer | null } = { answer: null }
+      requests.set(key, [...(requests.get(key) ?? []), request])
 
-      return received.length === (requests.get(key) ?? 0) && received.every(({ url, hash }) => files[url] === hash)
-        ? files
+      return (answer) => void (request.answer = answer)
+    },
+    /** Names a story's answers. Null when a request had none to compare with, or when one address gave two files. */
+    answersTo(key: string): string[] | null {
+      const answers = (requests.get(key) ?? []).map(({ answer }) => answer)
+      const received = answers.filter((answer) => answer !== null)
+      const files = new Map(received.map(({ url, hash }) => [url, hash]))
+
+      return received.length === answers.length && received.every(({ url, hash }) => files.get(url) === hash)
+        ? [...new Set(received.map(nameAnswer))]
         : null
     },
-    /** What the browser asked for each file with, by address. */
-    requests: (): Record<string, ExternalRequest> =>
-      Object.fromEntries([...answers.values()].flat().map(({ url, request }) => [url, request]))
+    answers: (): ExternalAnswers =>
+      Object.fromEntries(
+        [...requests.values()].flat().flatMap(({ answer }) => (answer ? [[nameAnswer(answer), answer]] : []))
+      )
   }
 }
 
 export type ExternalFileLog = ReturnType<typeof createExternalFileLog>
 
-/** Asks other hosts for these files again, and finds out which stories would still get the same ones. */
-export async function findSameFiles(
-  files: readonly ExternalFiles[],
-  readHash: (url: string) => Promise<string | null>
-): Promise<(files: ExternalFiles) => boolean> {
-  const urls = [...new Set(files.flatMap((story) => Object.keys(story)))]
-  const read = limitAsync(readHash, REQUESTS_AT_ONCE)
-  const hashes = new Map(await Promise.all(urls.map(async (url) => [url, await read(url)] as const)))
+/** Asks other hosts for these files again, and returns the names of the answers that are still the same. */
+export async function findSameAnswers(
+  names: readonly string[],
+  answers: ExternalAnswers,
+  ask: (answer: ExternalAnswer) => Promise<string | null>
+): Promise<Set<string>> {
+  const askInTurn = limitAsync(ask, REQUESTS_AT_ONCE)
+  const same = await Promise.all(
+    [...new Set(names)].map(async (name) => {
+      const answer = answers[name]
 
-  return (story) => Object.entries(story).every(([url, hash]) => hashes.get(url) === hash)
+      return answer && (await askInTurn(answer)) === answer.hash ? [name] : []
+    })
+  )
+
+  return new Set(same.flat())
 }
 
 /** Returns the hash that a browser's answer would have. Null when the host doesn't answer with a file in time. */
-export async function askAgain(url: string, request: ExternalRequest = {}): Promise<string | null> {
+export async function askAgain({ url, request }: Pick<ExternalAnswer, "url" | "request">): Promise<string | null> {
   try {
     const response = await fetch(url, {
       headers: request,

@@ -166,11 +166,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
               surprising.add(key)
             }
           },
-          onExternalHost(host, key) {
+          onExternalRequest(host, key) {
             externalHosts.add(host)
-            externalFiles.addRequest(key)
+
+            return externalFiles.addRequest(key)
           },
-          onExternalAnswer: (answer, key) => externalFiles.addAnswer(key, answer),
           onUnreachableHost: (host) => unreachableHosts.add(host),
           onResult: options.onResult
         })
