@@ -15,6 +15,7 @@ import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
@@ -25,6 +26,7 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
   session: CaptureSession
   siteUrl: string
   modes: CaptureModes
+  stabilizers: PreparedStabilizers
   timeoutMs: number
   /** Null when accessibility checks are off for the whole run. */
   accessibility: { axe: AxeSource; cache: ViolationCache | null } | null
@@ -42,12 +44,13 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
 export async function startCaptureWorker(
   options: CaptureWorkerOptions
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
-  const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
+  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs } = options
   let currentKey = ""
   const openPage = async () =>
     openStoryPage({
       browser: await session.connect(),
       siteUrl,
+      stabilizers,
       timeoutMs,
       onSiteFile: (file) => options.onSiteFile(file, currentKey),
       onExternalRequest: (host) => options.onExternalRequest(host, currentKey),

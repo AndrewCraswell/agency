@@ -136,6 +136,7 @@ function capture(options: {
     buildDir,
     modes: { default: { viewport: { width: 1280, height: 800 } } },
     timeoutMs: 30_000,
+    stabilizers: {},
     accessibility: options.accessibilityCacheDir !== null,
     runner: localRunner(),
     blobs: localFolder(path.join(DATA_DIR, "images")),

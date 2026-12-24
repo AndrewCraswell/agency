@@ -7,6 +7,7 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
 import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
@@ -16,6 +17,7 @@ import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
 import { createExternalFileLog, askAgain } from "./externalFiles.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
+import { prepareStabilizers } from "./pageStabilizers.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
@@ -56,6 +58,8 @@ export interface RunOptions {
   /** The builder's own way to tell which stories changed, if it has one. */
   fingerprintStories?: StorybookBuilder["fingerprintStories"]
   timeoutMs: number
+  /** What the project adds to the built-in stabilizers, and which of them it turns off. */
+  stabilizers: StabilizerSettings
   accessibility: boolean
   /** Where to keep accessibility results between runs, or null to check every story again. */
   accessibilityCacheDir: string | null
@@ -98,6 +102,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     identifySettings(options),
     options.fingerprintStories?.(options.buildDir) ?? null
   ])
+  const stabilizers = prepareStabilizers(options.stabilizers)
   const site = await serveSite(options.buildDir, { [AXE_PATH]: axe.source })
   const comparisons = createComparisonPool()
   let session: CaptureSession | undefined
@@ -151,11 +156,15 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
           session: openSession,
           siteUrl: site.url,
           modes,
+          stabilizers,
           timeoutMs: options.timeoutMs,
           accessibility: options.accessibility
             ? {
                 axe: { version: axe.version, url: site.url + AXE_PATH },
-                cache: options.accessibilityCacheDir ? createFileCache(options.accessibilityCacheDir) : null
+                // A stabilizer can change what axe finds without leaving a trace that `fingerprintPage` sees.
+                cache: options.accessibilityCacheDir
+                  ? createFileCache(path.join(options.accessibilityCacheDir, stabilizers.id.slice(0, 8)))
+                  : null
               }
             : null,
           blobs: options.blobs,

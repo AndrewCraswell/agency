@@ -1,6 +1,8 @@
 import { cp } from "node:fs/promises"
 import { chromium } from "playwright"
 import { onTestFinished } from "vitest"
+import type { StabilizerSettings } from "../contracts/stabilizer.ts"
+import { prepareStabilizers } from "../engine/pageStabilizers.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
 import { serveSite } from "../engine/siteServer.ts"
 import { openStoryPage } from "../engine/storyPage.ts"
@@ -9,7 +11,11 @@ import { createFakeStorybook } from "./fakeStorybook.ts"
 /** Opens a page that can capture these stories one by one. They can use the files of a folder. */
 export async function openStories(
   stories: Record<string, string>,
-  { timeoutMs = 10_000, files }: { timeoutMs?: number; files?: URL } = {}
+  {
+    timeoutMs = 10_000,
+    files,
+    stabilizers = {}
+  }: { timeoutMs?: number; files?: URL; stabilizers?: StabilizerSettings } = {}
 ) {
   const build = await createFakeStorybook(stories)
 
@@ -26,6 +32,7 @@ export async function openStories(
   const { page, capture } = await openStoryPage({
     browser,
     siteUrl: site.url,
+    stabilizers: prepareStabilizers(stabilizers),
     timeoutMs,
     onSiteFile: () => undefined,
     onExternalRequest: () => () => undefined,

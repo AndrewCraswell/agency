@@ -40,6 +40,16 @@ it("reads a TypeScript config and keeps the project's own adapters", async () =>
   })
 })
 
+it("keeps a project's own stabilizers, and which built-in ones are off", async () => {
+  const directory = await createProject({
+    "refracto.config.ts": `
+      export default { stabilizers: { videos: false, clock: { beforePicture(): void { document.title = "" } } } }`
+  })
+  const { stabilizers } = await loadConfig(directory)
+
+  expect(stabilizers).toEqual({ videos: false, clock: { beforePicture: expect.any(Function) } })
+})
+
 it.each([
   ["an unknown setting", `{ wokers: 4 }`, "wokers"],
   [
@@ -58,7 +68,19 @@ it.each([
     "mode name"
   ],
   ["no modes at all", `{ modes: {} }`, "at least one mode"],
-  ["an adapter that is only a name", `{ runner: "local" }`, "adapter object"]
+  ["an adapter that is only a name", `{ runner: "local" }`, "adapter object"],
+  [
+    "a stabilizer to turn off that doesn't exist",
+    `{ stabilizers: { vidoes: false } }`,
+    /named "vidoes".* fonts, images, videos,/
+  ],
+  ["a stabilizer with the name of a built-in one", `{ stabilizers: { videos: {} } }`, "another name"],
+  ["an unknown moment of a stabilizer", `{ stabilizers: { clock: { beforeScreenshot() {} } } }`, "beforeScreenshot"],
+  [
+    "a stabilizer that the browser can't run",
+    `{ stabilizers: { clock: { beforePage: (() => {}).bind(null) } } }`,
+    "on its own"
+  ]
 ])("explains %s", async (_name, config, message) => {
   const directory = await createProject({ "refracto.config.mjs": `export default ${config}` })
 

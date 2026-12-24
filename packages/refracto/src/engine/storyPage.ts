@@ -8,22 +8,19 @@ import {
   preparePage,
   waitForStory,
   waitUntilStill,
+  type Rest,
   type Stillness,
   type StoryReadiness
 } from "./pageScripts.ts"
+import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
-import { prepareVideos } from "./stillVideos.ts"
-
-/** The date that every story sees: noon UTC on January 1, 2026. */
-const START_TIME = Date.UTC(2026, 0, 1, 12)
+import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
+import { isBuiltIn } from "./stabilizers/list.ts"
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
-
-/** How long to wait for a video that neither loads nor fails. */
-const VIDEO_LIMIT_MS = 3000
 
 /** How long a page has to stay the same before its picture is taken. One that never does is captured after about a second. */
 const STILL: Stillness = { quietMs: 50, mostLooks: 12 }
@@ -70,9 +67,9 @@ export interface RequestWatcher {
 }
 
 export async function openStoryPage(
-  options: RequestWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
+  options: RequestWatcher & { browser: Browser; siteUrl: string; stabilizers: PreparedStabilizers; timeoutMs: number }
 ): Promise<StoryPage> {
-  const { browser, siteUrl, timeoutMs } = options
+  const { browser, siteUrl, stabilizers, timeoutMs } = options
   const { origin } = new URL(siteUrl)
   const context = await browser.newContext(CONTEXT_OPTIONS)
   const page = await context.newPage()
@@ -80,8 +77,8 @@ export async function openStoryPage(
   const requests = watchRequests(page, origin, options)
   let currentMode: CaptureMode | undefined
 
-  await page.addInitScript(preparePage, START_TIME)
-  await page.addInitScript(prepareVideos, VIDEO_LIMIT_MS)
+  await page.addInitScript(preparePage)
+  await page.addInitScript(stabilizers.script)
 
   // The cache for files stays, because loading Storybook again for every story would take most of the run.
   async function clearStorage() {
@@ -102,14 +99,15 @@ export async function openStoryPage(
   }
 
   /** Waits for requests and for the page itself, because each can set off the other. */
-  async function waitForPage(stillness: Stillness): Promise<boolean> {
+  async function waitForPage(stillness: Stillness): Promise<Rest> {
     for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
       await requests.settle(NETWORK_LIMIT_MS)
 
-      const isStill = page.evaluate(waitUntilStill, { ...stillness, timeoutMs })
+      const still = page.evaluate(waitUntilStill, { ...stillness, timeoutMs })
+      const rest = await withLimit(still, timeoutMs + RESPONSE_LIMIT_MS)
 
-      if (!(await withLimit(isStill, timeoutMs + RESPONSE_LIMIT_MS))) {
-        return false
+      if (!rest.isStill) {
+        return rest
       }
 
       if (!requests.isBusy()) {
@@ -117,7 +115,7 @@ export async function openStoryPage(
       }
     }
 
-    return true
+    return { isStill: true }
   }
 
   /** Draws the story for its screenshot. If it hadn't finished changing after all, waits for it again. */
@@ -139,10 +137,10 @@ export async function openStoryPage(
       await page.goto(url, { waitUntil: "commit", timeout: timeoutMs })
       const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
 
-      if (readiness.status === "ready" && !(await waitForPage(stillness))) {
-        const message = `The story's fonts, images, or videos didn't load within ${timeoutMs / 1000} seconds.`
+      const rest: Rest = readiness.status === "ready" ? await waitForPage(stillness) : { isStill: true }
 
-        return { status: "failed", reason: "timeout", message }
+      if (!rest.isStill) {
+        return { status: "failed", reason: "timeout", message: describeTimeout(rest.waitingFor, timeoutMs) }
       }
 
       if (readiness.status !== "left") {
@@ -166,11 +164,11 @@ export async function openStoryPage(
       const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
-        return { ...readiness, ...(await takeLastLook(page)) }
+        return { ...readiness, ...(await takeLastLook(page, stabilizers.screenshot)) }
       }
 
       await draw()
-      const image = await takeScreenshot(page, timeoutMs)
+      const image = await takeScreenshot(page, timeoutMs, stabilizers.screenshot)
 
       const content = await page.evaluate(measureContent)
 
@@ -180,11 +178,22 @@ export async function openStoryPage(
   }
 }
 
+function describeTimeout(stabilizer: string | null, timeoutMs: number): string {
+  const limit = `within ${timeoutMs / 1000} seconds`
+
+  return stabilizer === null || isBuiltIn(stabilizer)
+    ? `The story's fonts, images, or videos didn't load ${limit}.`
+    : `The stabilizer "${stabilizer}" didn't finish ${limit}.`
+}
+
 /** Takes a picture of a story that failed. Its page may be broken too, so there can be nothing to see. */
-async function takeLastLook(page: Page): Promise<{ image: Uint8Array | null; content: Box | null }> {
+async function takeLastLook(
+  page: Page,
+  settings: ScreenshotSettings
+): Promise<{ image: Uint8Array | null; content: Box | null }> {
   try {
     await withLimit(page.evaluate(drawStory, true), RESPONSE_LIMIT_MS)
-    const image = await takeScreenshot(page, RESPONSE_LIMIT_MS)
+    const image = await takeScreenshot(page, RESPONSE_LIMIT_MS, settings)
 
     return { image, content: await withLimit(page.evaluate(measureContent), RESPONSE_LIMIT_MS) }
   } catch {

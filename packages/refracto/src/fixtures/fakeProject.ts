@@ -49,7 +49,10 @@ export async function createProject() {
         onClose,
         ...options
       }: Partial<
-        Pick<RunOptions, "modes" | "onlyChangedSince" | "part" | "timeoutMs" | "onFinish" | "onResult" | "onStart">
+        Pick<
+          RunOptions,
+          "modes" | "onlyChangedSince" | "part" | "stabilizers" | "timeoutMs" | "onFinish" | "onResult" | "onStart"
+        >
       > & {
         onClose?(): void
       } = {}
@@ -64,6 +67,7 @@ export async function createProject() {
         modes: desktop,
         workers: 2,
         timeoutMs: 10_000,
+        stabilizers: {},
         accessibility: true,
         accessibilityCacheDir: path.join(directory, "cache"),
         fingerprintStories: vite().fingerprintStories,

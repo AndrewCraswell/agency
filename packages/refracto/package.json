@@ -32,6 +32,7 @@
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
     "./hash": "./src/hash.ts",
+    "./isRefracto": "./src/isRefracto.ts",
     "./review/*": "./src/review/*.ts"
   },
   "files": [
@@ -129,6 +130,10 @@
       "./hash": {
         "types": "./dist/hash.d.ts",
         "default": "./dist/hash.js"
+      },
+      "./isRefracto": {
+        "types": "./dist/isRefracto.d.ts",
+        "default": "./dist/isRefracto.js"
       }
     }
   }
