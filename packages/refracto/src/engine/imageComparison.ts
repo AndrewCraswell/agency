@@ -62,41 +62,30 @@ export function compareImages(
 }
 
 /**
- * Finds how large the picture of a page would be if its ignored elements didn't make the page larger. Returns null when
- * they don't. They are hidden, so where they end the page, only its background is left, and every line of pixels is the
- * same as the one before. What follows them still counts, and a page never gets smaller than its window.
- *
- * The empty space around a text can't be told apart from the background. So the size is only certain to stay the same while
- * an ignored element ends the page. When it grows past something else that did, the page still counts as changed.
+ * Whether cutting a picture to a smaller size loses nothing that anyone could see. Beyond that size, every row and every
+ * column of pixels has to be the same as the one before.
  */
-export function findSizeWithoutGrowth(
-  picture: Uint8Array,
-  ignored: { right: number; bottom: number },
-  window: ImageSize
-): ImageSize | null {
+export function isEmptyBeyond(picture: Uint8Array, size: ImageSize): boolean {
   const { data, width, height } = PNG.sync.read(Buffer.from(picture))
   const row = width * 4
   const rows = Array.from({ length: height }, (_, y) => y * row)
   const isRowRepeated = (y: number) => data.compare(data, (y - 1) * row, y * row, y * row, (y + 1) * row) === 0
   const isColumnRepeated = (x: number) =>
     rows.every((start) => data.readUInt32LE(start + x * 4) === data.readUInt32LE(start + (x - 1) * 4))
-  const smaller = {
-    width: Math.max(window.width, width - findGrowth(width, ignored.right, isColumnRepeated)),
-    height: Math.max(window.height, height - findGrowth(height, ignored.bottom, isRowRepeated))
+
+  for (let y = size.height; y < height; y += 1) {
+    if (!isRowRepeated(y)) {
+      return false
+    }
   }
 
-  return smaller.width < width || smaller.height < height ? smaller : null
-}
-
-/** Finds how far something ignored reaches into the lines at the end that are all the same. */
-function findGrowth(length: number, ignoredEnd: number, isRepeated: (line: number) => boolean): number {
-  let firstSame = length - 1
-
-  while (firstSame > 0 && isRepeated(firstSame)) {
-    firstSame -= 1
+  for (let x = size.width; x < width; x += 1) {
+    if (!isColumnRepeated(x)) {
+      return false
+    }
   }
 
-  return Math.max(0, ignoredEnd - firstSame)
+  return true
 }
 
 /** Copies the part of an area that is inside the image, one row at a time. */
