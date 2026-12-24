@@ -338,13 +338,14 @@ Each function runs in the browser on its own, so it can't use imports or anythin
 `isRefracto()` is true while Refracto captures a story, and false in a normal Storybook:
 
 ```tsx
-import { isRefracto } from "@better-apps/refracto/isRefracto"
+import { isRefracto } from "@better-apps/refracto/story"
 
 export const Default = { render: () => <Welcome playIntro={!isRefracto()} /> }
 ```
 
-Use it for something that a stabilizer can't hold still, such as a map that keeps moving. Import it from exactly this
-path. It then adds none of Refracto's other code to your Storybook.
+Use it for something that a stabilizer can't hold still, such as a map that keeps moving. This entry is made for
+stories, so it adds none of Refracto's other code to your Storybook. It also has the types `Stabilizer` and
+`StabilizerSettings`.
 
 ## Work on Refracto
 

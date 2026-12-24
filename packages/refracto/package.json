@@ -32,8 +32,8 @@
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
     "./hash": "./src/hash.ts",
-    "./isRefracto": "./src/isRefracto.ts",
-    "./review/*": "./src/review/*.ts"
+    "./review/*": "./src/review/*.ts",
+    "./story": "./src/story.ts"
   },
   "files": [
     "dist"
@@ -131,9 +131,9 @@
         "types": "./dist/hash.d.ts",
         "default": "./dist/hash.js"
       },
-      "./isRefracto": {
-        "types": "./dist/isRefracto.d.ts",
-        "default": "./dist/isRefracto.js"
+      "./story": {
+        "types": "./dist/story.d.ts",
+        "default": "./dist/story.js"
       }
     }
   }

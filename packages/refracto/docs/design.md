@@ -63,7 +63,7 @@ export default defineConfig({
 | `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@better-apps/refracto/contracts`, `adapters/`, and `review/` |
 
 The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app.
-`engine/stabilizers/` holds what makes a picture [repeatable](#stabilizers), and `isRefracto.ts` is the one file that a
+`engine/stabilizers/` holds what makes a picture [repeatable](#stabilizers), and `story.ts` is the one file that a
 project's stories may import. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
 dependency. `@better-apps/refracto` and `@better-apps/refracto-container` are ready for npm. In the monorepo they run from
@@ -430,7 +430,8 @@ check accessibility                 beforeAccessibilityCheck
   They stay in the rendering profile.
 
 Stories can ask `isRefracto()` whether they are being captured. It looks for something that Refracto leaves in every page, so
-it also works inside an iframe, and it needs no other file.
+it also works inside an iframe. Its entry, `@better-apps/refracto/story`, is the one that a project's stories import. It imports
+nothing but types, so none of Refracto's other code ends up in their Storybook.
 
 ### Videos
 

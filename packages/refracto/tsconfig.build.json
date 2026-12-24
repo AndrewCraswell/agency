@@ -14,7 +14,7 @@
     "src/cli/main.ts",
     "src/contracts/*.ts",
     "src/engine/comparisonThread.ts",
-    "src/isRefracto.ts"
+    "src/story.ts"
   ],
   "exclude": ["src/**/*.test.ts"]
 }

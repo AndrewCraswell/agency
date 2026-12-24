@@ -5,11 +5,11 @@ import { expect, it, onTestFinished } from "vitest"
 import { serveSite } from "./engine/siteServer.ts"
 import { createFakeStorybook } from "./fixtures/fakeStorybook.ts"
 import { openStories } from "./fixtures/openStories.ts"
-import { isRefracto } from "./isRefracto.ts"
+import { isRefracto } from "./story.ts"
 
 /** Stories that import the real file. A module at such an address can't import anything itself, so it has to stand alone. */
 async function createStories(): Promise<Record<string, string>> {
-  const code = stripTypeScriptTypes(await readFile(new URL("isRefracto.ts", import.meta.url), "utf8"))
+  const code = stripTypeScriptTypes(await readFile(new URL("story.ts", import.meta.url), "utf8"))
   const address = JSON.stringify(`data:text/javascript,${encodeURIComponent(code)}`)
   const intro = `
     const { isRefracto } = await import(${address})
