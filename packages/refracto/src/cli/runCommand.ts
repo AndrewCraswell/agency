@@ -60,6 +60,7 @@ export async function run(flags: RunFlags): Promise<number> {
   await runStorybook({
     project: config.project,
     ...git,
+    projectDir,
     buildDir,
     modes: config.modes,
     workers: flags.workers ?? config.workers,
@@ -67,6 +68,7 @@ export async function run(flags: RunFlags): Promise<number> {
     ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR) }),
     fingerprintStories: config.builder.fingerprintStories,
     timeoutMs: config.storyTimeoutMs,
+    stabilizers: config.stabilizers,
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,

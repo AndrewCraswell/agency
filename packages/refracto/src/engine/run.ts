@@ -7,8 +7,9 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
-import { AXE_PATH, createFileCache } from "./accessibility.ts"
+import { AXE_PATH, createFileCache, describeRules } from "./accessibility.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings, readVersion } from "./captureSettings.ts"
@@ -16,8 +17,10 @@ import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
 import { createExternalFileLog, askAgain } from "./externalFiles.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
+import { prepareStabilizers } from "./pageStabilizers.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
+import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
 import { findStoryBaseline } from "./storyBaseline.ts"
@@ -41,6 +44,8 @@ export interface RunOptions {
   commit: string
   title: string | null
   author: Author | null
+  /** The folder that the paths of story files start from. */
+  projectDir: string
   /** The finished Storybook. */
   buildDir: string
   modes: CaptureModes
@@ -56,6 +61,8 @@ export interface RunOptions {
   /** The builder's own way to tell which stories changed, if it has one. */
   fingerprintStories?: StorybookBuilder["fingerprintStories"]
   timeoutMs: number
+  /** What the project adds to the built-in stabilizers, and which of them it turns off. */
+  stabilizers: StabilizerSettings
   accessibility: boolean
   /** Where to keep accessibility results between runs, or null to check every story again. */
   accessibilityCacheDir: string | null
@@ -98,6 +105,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     identifySettings(options),
     options.fingerprintStories?.(options.buildDir) ?? null
   ])
+  const stabilizers = prepareStabilizers(options.stabilizers)
   const site = await serveSite(options.buildDir, { [AXE_PATH]: axe.source })
   const comparisons = createComparisonPool()
   let session: CaptureSession | undefined
@@ -150,12 +158,18 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
         startCaptureWorker({
           session: openSession,
           siteUrl: site.url,
+          buildDir: options.buildDir,
+          projectDir: options.projectDir,
           modes,
+          stabilizers,
           timeoutMs: options.timeoutMs,
           accessibility: options.accessibility
             ? {
                 axe: { version: axe.version, url: site.url + AXE_PATH },
-                cache: options.accessibilityCacheDir ? createFileCache(options.accessibilityCacheDir) : null
+                // A stabilizer can change what axe finds without leaving a trace that `fingerprintPage` sees.
+                cache: options.accessibilityCacheDir
+                  ? createFileCache(path.join(options.accessibilityCacheDir, stabilizers.id.slice(0, 8)))
+                  : null
               }
             : null,
           blobs: options.blobs,
@@ -184,6 +198,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       // Every part knows the whole plan, so one of them can report these for all.
       ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
     ]
+    const allResults = [...results, ...others].map(leaveOutDetails).toSorted((a, b) => compareText(a.key, b.key))
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -200,7 +215,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       modes,
       externalHosts: [...externalHosts].toSorted(compareText),
       unreachableHosts: [...unreachableHosts].toSorted(compareText),
-      results: [...results, ...others].toSorted((a, b) => compareText(a.key, b.key)),
+      results: allResults,
+      passedRules: await describeRules(listPassedRules(allResults)),
       review: null
     }
 

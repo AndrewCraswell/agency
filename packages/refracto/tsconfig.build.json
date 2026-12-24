@@ -13,7 +13,8 @@
     "src/adapters/*.ts",
     "src/cli/main.ts",
     "src/contracts/*.ts",
-    "src/engine/comparisonThread.ts"
+    "src/engine/comparisonThread.ts",
+    "src/story.ts"
   ],
   "exclude": ["src/**/*.test.ts"]
 }

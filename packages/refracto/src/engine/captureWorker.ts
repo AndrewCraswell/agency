@@ -9,25 +9,33 @@ import type {
   StoryResult,
   VisualResult
 } from "../contracts/runRecord.ts"
+import type { TestRecord } from "../contracts/testRecord.ts"
 import { hashBytes } from "../hash.ts"
-import { checkAccessibility, markNewViolations, type AxeSource, type ViolationCache } from "./accessibility.ts"
+import { checkAccessibility, markNewViolations, type AxeSource, type CheckCache } from "./accessibility.ts"
 import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import { isStuck } from "./pageLimits.ts"
+import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { summarizeTest } from "./summarizeTest.ts"
 
 type StoryFailure = Extract<StoryCapture, { status: "failed" }>
 
 export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachableHost"> {
   session: CaptureSession
   siteUrl: string
+  /** Where the served Storybook and the project are, to find the line of a story that failed. */
+  buildDir: string
+  projectDir: string
   modes: CaptureModes
+  stabilizers: PreparedStabilizers
   timeoutMs: number
   /** Null when accessibility checks are off for the whole run. */
-  accessibility: { axe: AxeSource; cache: ViolationCache | null } | null
+  accessibility: { axe: AxeSource; cache: CheckCache | null } | null
   blobs: BlobStore
   comparisons: ComparisonPool
   findBaseline(key: string): StoryBaseline
@@ -42,18 +50,24 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
 export async function startCaptureWorker(
   options: CaptureWorkerOptions
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
-  const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
+  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs } = options
   let currentKey = ""
   const openPage = async () =>
     openStoryPage({
       browser: await session.connect(),
       siteUrl,
+      stabilizers,
       timeoutMs,
       onSiteFile: (file) => options.onSiteFile(file, currentKey),
       onExternalRequest: (host) => options.onExternalRequest(host, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
   let storyPage: StoryPage = await openPage()
+
+  async function replacePage() {
+    await storyPage.close().catch(() => undefined)
+    storyPage = await openPage()
+  }
 
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
   async function capture(
@@ -68,12 +82,11 @@ export async function startCaptureWorker(
         return await storyPage.capture(identity, mode, options)
       } catch (error) {
         problem = describeError(error)
-        await storyPage.close().catch(() => undefined)
-        storyPage = await openPage()
+        await replacePage()
       }
     }
 
-    return { status: "failed", reason: "browser", message: problem, image: null, content: null }
+    return { status: "failed", reason: "browser", message: problem, image: null, content: null, test: null }
   }
 
   async function check(
@@ -85,9 +98,10 @@ export async function startCaptureWorker(
     }
 
     try {
-      const { violations, reused } = await checkAccessibility({
+      const { passes, violations, reused } = await checkAccessibility({
         page: storyPage.page,
         imageHash: context.imageHash,
+        timeoutMs,
         ...checks
       })
 
@@ -95,11 +109,26 @@ export async function startCaptureWorker(
         status: "checked",
         reused,
         strict: accessibility.strict,
-        violations: markNewViolations(violations, context.accepted)
+        violations: markNewViolations(violations, context.accepted),
+        passes
       }
     } catch (error) {
+      if (await isStuck(storyPage.page)) {
+        await replacePage()
+      }
+
       return { status: "failed", message: describeError(error) }
     }
+  }
+
+  async function describeTest(
+    { storyId, file }: StoryIdentity,
+    { status, test }: StoryCapture
+  ): Promise<{ test?: TestRecord }> {
+    const { buildDir, projectDir } = options
+    const hasFailed = status === "failed"
+
+    return test ? { test: await summarizeTest(test, { storyId, file, projectDir, buildDir, hasFailed }) } : {}
   }
 
   async function captureOutcome(
@@ -122,7 +151,17 @@ export async function startCaptureWorker(
     }
 
     if (first.status === "failed") {
-      return { ...first, image: first.image && (await writeBlob(blobs, first.image)), isKnown: isKnown(first) }
+      const { status, reason, message, image, content } = first
+
+      return {
+        status,
+        reason,
+        message,
+        image: image && (await writeBlob(blobs, image)),
+        content,
+        isKnown: isKnown(first),
+        ...(await describeTest(identity, first))
+      }
     }
 
     /** Describes a capture. Its story has to be open still, because axe reads the page. */
@@ -130,7 +169,9 @@ export async function startCaptureWorker(
       const hash = hashBytes(taken.image)
       const accessibility = await check(taken, { mode, imageHash: hash, accepted: acceptedViolations })
 
-      return { hash, image: taken.image, content: taken.content, accessibility }
+      const { image, content } = taken
+
+      return { hash, image, details: { accessibility, content, ...(await describeTest(identity, taken)) } }
     }
     let look = await examine(first)
 
@@ -150,8 +191,7 @@ export async function startCaptureWorker(
     const describe = (visual: VisualResult): StoryOutcome => ({
       status: "captured",
       visual,
-      accessibility: look.accessibility,
-      content: look.content
+      ...look.details
     })
 
     if (baseline?.image === look.hash) {

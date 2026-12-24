@@ -60,7 +60,11 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
   }
 }
 
-export async function describeRun(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunDetails> {
+export async function describeRun(
+  run: RunRecord,
+  me: Person,
+  findPicture: FindPicture
+): Promise<Omit<RunDetails, "storybook">> {
   const [summary, changes] = await Promise.all([
     summarizeForReview(run, me, findPicture),
     Promise.all(

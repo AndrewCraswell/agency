@@ -81,11 +81,8 @@ export interface ProjectSettings {
   blocksNewIssues: boolean
 }
 
-export interface SavedStorybook {
-  url: string
-  /** The run it was built for. */
-  runId: string
-}
+/** Where a run's Storybook opens, or why it can't. On your own computer, a newer run replaces the Storybook of older ones. */
+export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" }
 
 export interface Project {
   name: string
@@ -101,8 +98,8 @@ export interface Project {
   configFile: string | null
   /** The run that the library and the accessibility page show, or null before the first one. */
   mainRunId: string | null
-  /** The last Storybook that Refracto built, which is the only one it keeps. */
-  storybook: SavedStorybook | null
+  /** The Storybook of that run. */
+  storybook: RunStorybook
   settings: ProjectSettings
 }
 
@@ -175,6 +172,18 @@ export interface Issue {
   boxes: Readonly<Record<string, readonly Box[]>>
 }
 
+/** An accessibility rule that nothing in a story breaks. */
+export interface PassedCheck {
+  rule: string
+  title: string
+  /** The WCAG criterion, such as "4.1.2". Null for a rule that is only good practice. */
+  criterion: string | null
+  /** The WCAG level: "A", "AA", or "AAA". */
+  level: string | null
+  /** How many elements the rule looked at, in the mode with the most. */
+  elementCount: number
+}
+
 export interface TestStep {
   label: string
   status: "passed" | "failed" | "skipped"
@@ -186,6 +195,36 @@ export interface TestResult {
   /** Empty when Refracto only knows whether the whole test passed. */
   steps: readonly TestStep[]
   message: { title: string; details: string } | null
+  /** What Refracto wrote down while the test ran. Null when it only knows whether the test passed. */
+  details?: TestDetails | null
+}
+
+export interface TestDetails {
+  /** The whole test, with the render before it. */
+  durationMs: number
+  /** In the order they ran. Two steps can have the same label. */
+  steps: readonly DetailedTestStep[]
+  /** How many steps passed before the first one here, when there were too many to keep. */
+  leftOutCount: number
+  /** What the failed check expected, and where it is. Null when the test passed or ran out of time. */
+  failure: TestFailure | null
+}
+
+export interface DetailedTestStep extends TestStep {
+  /** How many steps it is inside of. */
+  depth: number
+}
+
+export interface TestFailure {
+  /** The kind of error, such as "AssertionError". */
+  error: string
+  expected: string | null
+  received: string | null
+  /** Where the error comes from, the innermost place first. */
+  stack: readonly string[]
+  /** The story's file and the line in it. */
+  file: string | null
+  line: number | null
 }
 
 /** Why Refracto couldn't take a story's picture. A failed interaction test isn't one of these. */
@@ -213,6 +252,8 @@ export interface Change {
   /** Set when many screenshots share the change, such as "14 components". */
   spread: string | null
   issues: readonly Issue[]
+  /** Null when Refracto doesn't know which checks passed, such as in an older run. */
+  passedChecks?: readonly PassedCheck[] | null
   /** False for a story that only fails the way it already does on the main branch, so that nobody has to look at it. */
   needsDecision: boolean
   /** The failure below is already on the main branch, so it doesn't hold back an approval. */
@@ -364,6 +405,7 @@ export interface RunDetails extends RunSummary {
   notCaptured: NotCaptured | null
   progress: CaptureProgress | null
   failure: RunFailure | null
+  storybook: RunStorybook
   /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */
   canChangeReview: boolean
 }
