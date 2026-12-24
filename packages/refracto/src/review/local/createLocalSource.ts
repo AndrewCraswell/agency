@@ -42,10 +42,23 @@ export interface LocalSourceOptions {
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
-  const findPicture = createPictureFinder(blobs)
-  const loadRuns = () => records.listRuns(mostRuns)
-  /** The ID comes from a web address and can become part of a file path. */
-  const findRun = async (id: string) => (/^[\w-]+$/.test(id) ? records.loadRun(id) : null)
+  const { find: findPicture, learnSizes } = createPictureFinder(blobs)
+  const loadRuns = async () => {
+    const runs = await records.listRuns(mostRuns)
+    runs.forEach(learnSizes)
+
+    return runs
+  }
+  const findRun = async (id: string) => {
+    // The ID comes from a web address and can become part of a file path.
+    const run = /^[\w-]+$/.test(id) ? await records.loadRun(id) : null
+
+    if (run) {
+      learnSizes(run)
+    }
+
+    return run
+  }
   const findRunToChange = async (id: string) => {
     const run = await findRun(id)
 

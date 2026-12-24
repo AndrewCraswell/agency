@@ -78,6 +78,14 @@ const failure = createResult({
 const knownFailure = { ...failure, outcome: { ...failure.outcome, isKnown: true } } as StoryResult
 
 describe("showing a saved run", () => {
+  it("uses the picture sizes that were saved with the run", async () => {
+    const run = createRun([createChange("card--new")])
+    const { source } = await openRun({ ...run, pictureSizes: { new: [1280, 800] } })
+    const picture = { width: 1280, height: 800 }
+
+    expect((await source.loadRun("run-1"))?.changes[0]?.shots[0]?.after).toMatchObject(picture)
+  })
+
   it("lists only the stories that someone has to look at", async () => {
     const { source } = await openRun(createRun([createResult(), createChange("card--new"), failure]))
 

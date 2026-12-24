@@ -212,6 +212,8 @@ A contract enters the code when it has two adapters to describe, so `SitePublish
 - Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
   R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
   that the dashboard can learn a picture's size without downloading it.
+- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. So `refracto merge` saves the sizes
+  with the run, and the dashboard only reads the pictures of older runs.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 

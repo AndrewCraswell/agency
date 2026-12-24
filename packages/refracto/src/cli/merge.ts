@@ -1,3 +1,4 @@
+import { measurePictures } from "../engine/measurePictures.ts"
 import { createRunId, joinParts } from "../engine/runParts.ts"
 import { joinSavedCaptures } from "../engine/storySelection.ts"
 import { writeCaptures } from "./capturesFile.ts"
@@ -16,7 +17,7 @@ export async function merge(): Promise<number> {
   // The parts can come from someone else's fork. So the CI service says which change this is, and the new ID can't be the
   // ID of a run that is already saved.
   const run = { ...joinParts(parts), ...(await ci?.readChange(process.env)), id: createRunId(new Date()) }
-  await config.records.saveRun(run)
+  await config.records.saveRun({ ...run, pictureSizes: await measurePictures(run.results, config.blobs) })
   const captures = joinSavedCaptures(parts.map((part) => part.captures))
 
   // On a person's computer, the parts are someone else's, and theirs shouldn't decide what is captured here.

@@ -156,6 +156,9 @@ export interface RunReview {
   reasons: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
+/** The width and height of pictures in pixels, by hash. */
+export type PictureSizes = Readonly<Record<string, readonly [width: number, height: number]>>
+
 export interface RunRecord {
   formatVersion: 1
   id: string
@@ -177,6 +180,8 @@ export interface RunRecord {
   /** The ones among them that a file didn't load from, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
   results: readonly StoryResult[]
+  /** Only in runs that were joined from parts. A review reads the size from the picture itself when it isn't here. */
+  pictureSizes?: PictureSizes
   /** Null until someone submits a review. */
   review: RunReview | null
 }
