@@ -44,6 +44,17 @@ describe("what holds back an approval", () => {
   })
 })
 
+it("asks about a flaky story that is gone in one mode, and opens on that mode", () => {
+  const [shot] = plain.shots
+  const shots = [shot!, { ...shot!, id: "phone", after: null, isRemoved: true }]
+  const flaky = { ...plain, shots, flaky: { evidence: null } }
+
+  expect(isWaiting(flaky, EMPTY_DRAFT)).toBe(true)
+  expect(groupOf(flaky, EMPTY_DRAFT)).toBe("change")
+  expect(leadShot(flaky)?.id).toBe("phone")
+  expect(leadShot({ ...flaky, flaky: null })?.id).toBe(shot!.id)
+})
+
 it("counts a flaky story as settled once its last new issue is accepted", () => {
   const flaky = { ...withIssues, flaky: { evidence: null } }
   const newIssues = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)

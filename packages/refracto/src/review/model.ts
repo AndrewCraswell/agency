@@ -142,6 +142,8 @@ export interface Shot {
   before: Picture | null
   /** Set when it has an approved picture that isn't on this computer, so that nobody takes it for a new story. */
   isBeforeMissing?: boolean
+  /** The story no longer exists in this mode. Someone has to confirm that, even when the story is flaky. */
+  isRemoved?: boolean
   isChanged: boolean
   /** Set when the run took over an earlier picture, because nothing that the story loads has changed since. */
   isFromEarlierRun?: boolean

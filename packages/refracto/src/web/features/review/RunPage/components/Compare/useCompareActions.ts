@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
+import { hasRemovedMode } from "../../../../../shared/state/review.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
 import type { Review } from "../../../useReview.ts"
 
@@ -85,6 +86,12 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
       notify({
         title: "Marked as flaky",
         body: "Its new accessibility issues still need a decision.",
+        onUndo: undo
+      })
+    } else if (hasRemovedMode(change)) {
+      notify({
+        title: "Marked as flaky",
+        body: "The mode that was removed still needs a decision.",
         onUndo: undo
       })
     } else {

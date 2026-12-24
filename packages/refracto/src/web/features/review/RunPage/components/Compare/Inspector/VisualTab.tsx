@@ -25,7 +25,7 @@ export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTab
           Two pictures of it didn’t match each other.
         </InlineMessage>
       )}
-      {change.flaky && (
+      {change.flaky && !shot.isRemoved && (
         <InlineMessage intent="info" title={change.flaky.evidence ? "Flaky." : "Marked as flaky."}>
           {change.flaky.evidence
             ? `It changed on its own in ${change.flaky.evidence}, so it doesn’t block.`

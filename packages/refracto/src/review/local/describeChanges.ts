@@ -131,6 +131,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     before: before && { ...before, content },
     after: after && { ...after, content },
     isBeforeMissing: images.before !== null && before === null,
+    isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
     isFromEarlierRun: result.unchangedSince !== undefined,
     hasFailed: result.outcome.status === "failed",

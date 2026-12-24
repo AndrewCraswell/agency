@@ -423,7 +423,7 @@ app. The mark is part of the story's baselines, in every mode, so it is reviewed
 - **A changed picture or a failure in a flaky story doesn't block the merge.** The most common flaky story is one whose
   interaction test sometimes fails, so leaving failures out would miss the point.
 - **New accessibility violations still need a decision.** They come from what the story contains, and rarely from timing. So
-  does the removal of the story.
+  does the removal of the story, or of one of its modes. The review then opens on that mode.
 - **The approved picture stays the same.** Every run still captures the story and compares it. Someone who changed it on
   purpose takes the mark away, approves the picture, and marks it again.
 - **Any branch can add the mark,** unlike a known failure. A person decides it by name, and the pull request shows it.

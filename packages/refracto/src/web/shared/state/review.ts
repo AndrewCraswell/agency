@@ -40,11 +40,22 @@ export function newIssuesOf({ id, issues }: Change, draft: Draft): readonly Issu
   return issues.filter((issue) => isOpenIssue(issue) && draft.acceptedIssues[id]?.[issue.id] === undefined)
 }
 
-/** A story that already fails on main is set aside. So is one that changes on its own, unless it has a new issue. */
+/** Whether a story is gone in one of its modes, or in all of them. */
+export function hasRemovedMode({ shots }: Change): boolean {
+  return shots.some(({ isRemoved }) => isRemoved)
+}
+
+/**
+ * A story that already fails on main is set aside. So is one that changes on its own, unless it has a new issue or is gone
+ * in one of its modes.
+ */
 export function isSetAside(change: Change, draft: Draft): boolean {
   return (
     !change.needsDecision ||
-    (Boolean(change.flaky) && !verdictOf(change, draft) && newIssuesOf(change, draft).length === 0)
+    (Boolean(change.flaky) &&
+      !verdictOf(change, draft) &&
+      newIssuesOf(change, draft).length === 0 &&
+      !hasRemovedMode(change))
   )
 }
 
@@ -138,20 +149,17 @@ export function describeFlag(change: Change): Flag | null {
 
 /**
  * The mode that stands for a change: the one that nobody can compare, the first one that changed, or else one with a
- * picture to show. A mode that already fails on main isn't what changed.
+ * picture to show. A mode that already fails on main isn't what changed, and a flaky story only waits for the modes that it
+ * is gone in.
  */
-export function leadShot({ shots, isUncompared, failsOnMain }: Change): Shot | null {
+export function leadShot({ shots, flaky, isUncompared, failsOnMain }: Change): Shot | null {
   const withPicture = shots.filter(({ after, before }) => after ?? before)
-  const uncompared = isUncompared && withPicture.find(({ isBeforeMissing, isChanged }) => isBeforeMissing && isChanged)
-
-  if (uncompared) {
-    return uncompared
-  }
-
+  const uncompared = withPicture.find(({ isBeforeMissing, isChanged }) => isUncompared && isBeforeMissing && isChanged)
+  const removed = withPicture.find(({ isRemoved }) => flaky && isRemoved)
   const changed = withPicture.filter(({ isChanged }) => isChanged)
   const isNews = changed.find(({ hasFailed }) => !failsOnMain || !hasFailed)
 
-  return isNews ?? changed[0] ?? withPicture[0] ?? shots[0] ?? null
+  return uncompared ?? removed ?? isNews ?? changed[0] ?? withPicture[0] ?? shots[0] ?? null
 }
 
 /** Updates a run's counts with decisions that aren't submitted yet. */

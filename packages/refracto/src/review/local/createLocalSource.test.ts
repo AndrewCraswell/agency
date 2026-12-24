@@ -244,6 +244,28 @@ describe("a flaky story", () => {
     })
   })
 
+  it("still needs a decision about a mode that was removed, and stays flaky in the others", async () => {
+    const removed = createEdit("card--default", {
+      key: "card--default/phone",
+      mode: "phone",
+      outcome: { status: "removed" }
+    })
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"), removed)
+    await source.setFlaky("run-1", ["card--default"], true)
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { open: 1 },
+      changes: [{ flaky: { evidence: null }, shots: [{ isRemoved: false }, { id: "phone", isRemoved: true }] }]
+    })
+
+    await source.submitReview("run-1", { verdicts: { "card--default": "approved" }, acceptedIssues: {}, note: "" })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect(await readBaselines()).toEqual({
+      "card--default/default": { image: approvedImage, violations: {}, flaky: true }
+    })
+  })
+
   it("has to be in the run", async () => {
     const { source } = await openRun(createRun([createResult()]))
 

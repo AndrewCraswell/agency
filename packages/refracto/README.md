@@ -176,7 +176,8 @@ can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual cause
 and choose **Mark as flaky**.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
-Its approved picture stays the same. New accessibility violations still need a decision, and so does removing the story.
+Its approved picture stays the same. New accessibility violations still need a decision, and so does removing the story
+or one of its modes.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
 the pull request's branch. When the story is fixed, choose **Not flaky** in the same place.
