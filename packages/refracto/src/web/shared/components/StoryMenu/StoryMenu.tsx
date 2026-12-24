@@ -8,9 +8,10 @@ import {
   MenuTrigger,
   Tooltip
 } from "@fluentui/react-components"
-import { Code20Regular, MoreHorizontal20Regular, WeatherSnowflake20Regular } from "@fluentui/react-icons"
+import { MoreHorizontal20Regular, WeatherSnowflake20Regular } from "@fluentui/react-icons"
 import { useOpenStory, type StoryLocation } from "../../hooks/useOpenStory.ts"
-import { StorybookIcon } from "../StorybookIcon/StorybookIcon.tsx"
+import { StorybookLogo } from "../StorybookLogo/StorybookLogo.tsx"
+import { VsCodeLogo } from "../VsCodeLogo/VsCodeLogo.tsx"
 import { useStoryMenuStyles } from "./StoryMenu.styles.ts"
 
 export interface StoryMenuProps {
@@ -47,7 +48,7 @@ export function StoryMenu(props: StoryMenuProps) {
       <MenuPopover>
         <MenuList>
           <MenuItem
-            icon={<StorybookIcon />}
+            icon={<StorybookLogo isMuted={storybookProblem !== null} />}
             secondaryContent={keyFor("S")}
             disabled={storybookProblem !== null}
             subText={storybookProblem ?? undefined}
@@ -55,7 +56,7 @@ export function StoryMenu(props: StoryMenuProps) {
           >
             Open in Storybook
           </MenuItem>
-          <MenuItem icon={<Code20Regular />} secondaryContent={keyFor("V")} onClick={() => openEditor(story.file)}>
+          <MenuItem icon={<VsCodeLogo />} secondaryContent={keyFor("V")} onClick={() => openEditor(story.file)}>
             Open in VS Code
           </MenuItem>
           {onToggleFlaky && <MenuDivider />}

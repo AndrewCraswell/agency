@@ -23,8 +23,8 @@ export function RunPage() {
   const [mode] = useQueryState("mode", parseAsString)
   const navigate = useNavigate()
   const { currentData: run, error, isFetching, refetch } = useGetRunQuery(runId)
-  const isCapturing = run?.outcome === "capturing"
-  useGetRunQuery(runId, { pollingInterval: isCapturing ? PROGRESS_REFRESH_MS : 0, skip: !isCapturing })
+  const isBusy = run?.outcome === "capturing" || run?.storybook.state === "uploading"
+  useGetRunQuery(runId, { pollingInterval: isBusy ? PROGRESS_REFRESH_MS : 0, skip: !isBusy })
   useDocumentTitle(run ? `${run.title} - Refracto` : "Refracto")
 
   if (error && !run) {

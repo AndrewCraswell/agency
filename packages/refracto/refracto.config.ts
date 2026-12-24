@@ -20,8 +20,15 @@ async function openCloud() {
     return {}
   }
 
-  const { r2FromEnvironment } = await import("../refracto-cloudflare/src/r2.ts")
+  const [{ r2FromEnvironment }, { storybooksIn }] = await Promise.all([
+    import("../refracto-cloudflare/src/r2.ts"),
+    import("../refracto-cloudflare/src/storybooksIn.ts")
+  ])
   const objects = r2FromEnvironment(process.env)
 
-  return { blobs: imagesIn(objects), records: { ...localFiles(), ...runsIn(objects, PROJECT) } }
+  return {
+    blobs: imagesIn(objects),
+    records: { ...localFiles(), ...runsIn(objects, PROJECT) },
+    storybooks: storybooksIn(objects, PROJECT, { takesForks: process.env.FORK_STORYBOOKS === "true" })
+  }
 }

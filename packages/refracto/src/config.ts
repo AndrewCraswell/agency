@@ -6,6 +6,7 @@ import type { RecordStore } from "./contracts/recordStore.ts"
 import type { Reporter } from "./contracts/reporter.ts"
 import type { StabilizerSettings } from "./contracts/stabilizer.ts"
 import type { StorybookBuilder } from "./contracts/storybookBuilder.ts"
+import type { StorybookStore } from "./contracts/storybookStore.ts"
 
 export interface RefractoConfig {
   /** Defaults to the name in `package.json`. */
@@ -25,6 +26,8 @@ export interface RefractoConfig {
   runner?: CaptureRunner
   blobs?: BlobStore
   records?: RecordStore
+  /** Where `refracto follow` saves the Storybook of each run. Without it, a dashboard can't open them. */
+  storybooks?: StorybookStore
   reporters?: readonly Reporter[]
 }
 

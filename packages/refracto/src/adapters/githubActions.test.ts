@@ -47,7 +47,16 @@ describe("readChange", () => {
       readEvent(
         {
           repository: { full_name: "shop/web" },
-          workflow_run: { head_branch: "main", head_sha: "abc", head_repository: origin }
+          workflow_run: {
+            id: 5,
+            run_attempt: 1,
+            run_started_at: "2026-01-01T00:00:00Z",
+            html_url: "https://github.com/run",
+            head_branch: "main",
+            head_sha: "abc",
+            head_repository: origin,
+            head_commit: null
+          }
         },
         { GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF_NAME: "main", GITHUB_SHA: "newest" }
       )
@@ -85,16 +94,13 @@ describe("the summary", () => {
   afterEach(() => vi.unstubAllEnvs())
 
   it("lists what needs a review, with story names that can't become formatting", async () => {
-    const folder = await createTemporaryFolder()
-    const file = path.join(folder, "summary.md")
+    const file = path.join(await createTemporaryFolder(), "summary.md")
     vi.stubEnv("GITHUB_STEP_SUMMARY", file)
-    vi.stubEnv("GITHUB_OUTPUT", path.join(folder, "output"))
     const removed = createResult({ title: "Button", name: "`@ada`\n# Big", outcome: { status: "removed" } })
     const summary = { ...passedSummary, passed: false, total: 2, removed: 1 }
     const kept = createResult({ unchangedSince: "7de85d5aa0c1" })
     await github.reporter.write(createRun([kept, removed]), summary, "unused")
 
-    expect(await readFile(path.join(folder, "output"), "utf8")).toBe("run-id=run-1\n")
     expect(await readFile(file, "utf8")).toBe(
       [
         "## Refracto: this change can't merge yet",

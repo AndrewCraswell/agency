@@ -9,7 +9,7 @@ interface Environment {
   BUCKET: R2Bucket
   /** The dashboard's own address, such as `https://refracto.example.com`. */
   ADDRESS: string
-  /** Another address of this Worker, which shows the Storybooks. */
+  /** Another address of this Worker, which shows the Storybooks. With `*.` in front, each run gets its own. */
   STORYBOOK_ADDRESS: string
   /** The project's name in its Refracto config, or in its `package.json`. */
   PROJECT: string
@@ -75,6 +75,5 @@ function connect(environment: Environment): (request: Request) => Promise<Respon
     folder: environment.FOLDER
   })
 
-  return (request) =>
-    new URL(request.url).host === new URL(siteUrl).host ? storybooks.answer(request) : dashboard(request)
+  return (request) => (storybooks.isAt(new URL(request.url)) ? storybooks.answer(request) : dashboard(request))
 }

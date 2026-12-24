@@ -4,6 +4,7 @@ import colors from "picocolors"
 import type { Decision } from "../contracts/runRecord.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { decide, type DecideFlags } from "./decide.ts"
+import { follow } from "./follow.ts"
 import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
 import { printParts, type PartsFlags } from "./printParts.ts"
@@ -47,6 +48,13 @@ program
   .description("join the parts that several machines captured, and report the result as one run")
   .action(async () => {
     process.exitCode = await merge()
+  })
+
+program
+  .command("follow")
+  .description("save a run for the dashboard while another GitHub workflow captures it")
+  .action(async () => {
+    await follow()
   })
 
 program

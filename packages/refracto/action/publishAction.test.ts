@@ -59,11 +59,13 @@ it.concurrent("changes nothing when the version is already there, or in a trial"
   expect(await git(published, "show-ref")).toBe(before)
 })
 
-it("publishes a workflow that uses nothing from this repository", async () => {
-  const workflow = path.join(import.meta.dirname, "../../..", PUBLIC_FILES[".github/workflows/review.yml"]!)
-  const content = await readFile(workflow, "utf8")
-  const used = [...content.matchAll(/^\s*(?:- )?uses: (.+)$/gm)].map(([, action]) => action!)
+it.each(Object.entries(PUBLIC_FILES).filter(([file]) => file.endsWith(".yml")))(
+  "publishes %s without anything that only this repository has",
+  async (_file, source) => {
+    const content = await readFile(path.join(import.meta.dirname, "../../..", source), "utf8")
+    const used = [...content.matchAll(/^\s*(?:- )?uses: (.+)$/gm)].map(([, action]) => action!)
 
-  expect(used).not.toHaveLength(0)
-  expect(used.filter((action) => !/^actions\/[\w-]+(\/[\w-]+)?@v\d+$/.test(action))).toEqual([])
-})
+    expect(used).not.toHaveLength(0)
+    expect(used.filter((action) => !/^actions\/[\w-]+(\/[\w-]+)?@v\d+$/.test(action))).toEqual([])
+  }
+)

@@ -20,11 +20,13 @@ The code is there. These need someone's approval, an account, or another compute
 | Make "Refracto review" a required check | Until then, a failing check doesn't block a merge. This is a setting of the repository. Turn it on once the workflow is on the main branch, because a pull request without the check would wait forever |
 | Create the GitHub App and the key for R2 | The bucket and the Worker are there. The [README](../../refracto-cloudflare/README.md) lists the settings. This is also the first test of the sign-in and of saving a run |
 | Find out why the run page draws differently in a quick capture | In about a third of the first captures, up to 5 pixels near the row of tabs are one step of color off. The second capture waits for the page to settle and always gives the same picture, so the check passes, but each of these stories takes twice as long |
+| See the Storybook open early on GitHub | `refracto follow` has run against copies of real runs. GitHub only starts it from the main branch, so the first pull request after the merge is the real test |
+| Publish the Cloudflare package | The [workflow for a dashboard](../action/README.md#a-dashboard-for-your-team) works in any repository, but the only ready-made store is in `@repo/refracto-cloudflare`, which isn't on npm |
 | Leave out unaffected stories with webpack and Rsbuild | Only Vite's finished files can be read. Each builder needs its own `fingerprintStories`, and every story is captured until then |
 | Link to the dashboard from `refracto status --json` on your own computer | `review` only has an address in the workflow that saves runs for the dashboard, because nothing else knows the address. It could be a setting of the project, for runs that the dashboard has |
 | Compare a pull request with its own last push, too | It only compares with the main branch. A second push captures everything again that the first one changed |
 | Say what a story was captured for | The log only has a reason when every story was captured. For one story, it could name the changed file and the way from the story to it |
-| Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
+| Turn on the Storybooks of forks | The code is there, and off. It needs a domain and a few settings, which the [README](../../refracto-cloudflare/README.md#storybooks-of-forks) lists with their cost |
 | Publish the packages and the workflow | [Everything is ready](design.md#the-check-in-other-repositories), and a project outside this repository has used it from the packed files. The names are decided: `@better-apps/refracto`, `@better-apps/refracto-container`, and `betterapps-hq/refracto-action`. It waits for an npm token and the public repository. Set the variable `REFRACTO_ACTION_REPOSITORY` and the secret `REFRACTO_ACTION_TOKEN`, which may change files and workflows there |
 | Capture on cloud servers | The second option next to the build machine. The [design](design.md#capturing-on-cloud-servers-later) says where it plugs in |
 | Use it on Azure Pipelines | On hold until GitHub has worked well for some time. A [template](../action/azure/README.md) is there, but it has never run |
@@ -85,11 +87,11 @@ isn't available.
 |---|---|---|
 | Starting a run, and running again | A message says that it isn't available | Start the engine from the server, on this computer or through CI |
 | The branch that a run was compared with | Left out of the run's details | Save the branch of the baselines with the run |
-| Progress while a run captures | A run appears once it has finished | Save progress as stories finish, and send it to the app |
-| Runs that couldn't finish, and their full log | They aren't listed. The terminal shows the error | Save the run with its error and log |
+| Progress while a run captures | "Taking pictures" and a bar without numbers. On your own computer, a run appears once it has finished | Save how many stories are done, and the finished pictures, as `StartedRun`. The machines that capture have no keys, so the results have to reach the dashboard another way, such as one artifact for each group of stories |
+| Runs that couldn't finish, and their full log | The dashboard doesn't list them, and their page only says that they didn't finish. The pull request links to the log on GitHub | Save the run with its error and log |
 | Pull request number and link | Left out | The GitHub Actions adapter |
 | Blocking a merge, and linking to the review from the pull request, on Azure DevOps | GitHub has a check and a comment. Elsewhere, the exit code of `refracto run` is the only gate | An adapter for Azure Pipelines |
-| Publishing the Storybook | The link opens a copy on this computer, and only for the last run that built one | The publisher in the [design](design.md#publishing-the-storybook) |
+| Publishing the Storybook without a dashboard | On your own computer, the link opens a copy, and only for the last run that built one | The publisher in the [design](design.md#publishing-the-storybook) |
 | Hosted browsers and shared pictures | Everything is on one computer | The Playwright Workspaces and Cloudflare R2 adapters |
 
 ## Reviewing a change
