@@ -192,21 +192,23 @@ describe("reviewing a run", () => {
     await expect.poll(progressOf(page)).toBe("0 of 3 reviewed")
   })
 
-  it("holds back a story with new accessibility issues until someone accepts each one", async () => {
+  it("holds back a story with new accessibility issues until someone ignores each one, with a reason", async () => {
     const { page } = await openApp("/runs/1042/button--form")
     await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
 
     await page.keyboard.press("a")
     await expect.poll(pathOf(page)).toBe("/runs/1042/button--form")
 
-    const accept = page.getByRole("button", { name: "Accept", exact: true })
+    const ignore = page.getByRole("button", { name: "Ignore", exact: true })
+    expect(await page.getByRole("button", { name: /accept/i }).count()).toBe(0)
 
-    for (let left = await accept.count(); left > 0; left -= 1) {
-      await accept.first().click()
+    for (let left = await ignore.count(); left > 0; left -= 1) {
+      await ignore.first().click()
+      expect(await page.getByRole("button", { name: "Ignore issue" }).getAttribute("aria-disabled")).toBe("true")
       await page.getByRole("combobox", { name: "Reason" }).click()
       await page.getByRole("option", { name: "Fix is planned" }).click()
-      await page.getByRole("button", { name: "Accept issue" }).click()
-      await expect.poll(() => accept.count()).toBe(left - 1)
+      await page.getByRole("button", { name: "Ignore issue" }).click()
+      await expect.poll(() => ignore.count()).toBe(left - 1)
     }
 
     await page.getByRole("button", { name: "Approve", exact: true }).click()
@@ -404,7 +406,7 @@ describe("a story that already fails on main", () => {
   it("is shown apart, and needs no decision before the review is sent", async () => {
     const { page, source } = await openWithFailure("/runs/1041")
 
-    await expect.poll(isShown(knownOf(page).getByText("1 test failed"))).toBe(true)
+    await expect.poll(isShown(knownOf(page).getByText("Test failed"))).toBe(true)
     expect(await knownOf(page).getByRole("checkbox").count()).toBe(0)
     await approveAll(page)
     await page.getByRole("button", { name: "Submit review" }).click()

@@ -37,13 +37,13 @@ export function useDetailsPanel(side?: SideContent) {
     isOpen,
     showsList,
     isRoomy: room > ROOMY,
-    open() {
-      side?.close()
-      setChoice(true)
-    },
+    /** Hides whatever is on the right, or shows the details. */
     toggle() {
-      side?.close()
-      setChoice(isCovered || !isOpen)
+      if (isCovered) {
+        side?.close()
+      }
+
+      setChoice(!isOpen)
     }
   }
 }

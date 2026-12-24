@@ -22,7 +22,7 @@ it("doesn’t count a story that crashed while rendering as a failed test", asyn
 })
 
 it("counts a failed interaction test, and doesn’t blame the story", async () => {
-  expect(await describeFailed("play")).toMatchObject({ failure: null, test: { failedCount: 1 } })
+  expect(await describeFailed("play")).toMatchObject({ failure: null, test: { hasFailed: true } })
 })
 
 it("warns about a new story only when its two captures disagreed", async () => {

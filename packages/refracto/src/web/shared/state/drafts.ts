@@ -15,7 +15,7 @@ export interface DraftVerdict {
 
 export interface Draft {
   verdicts: Readonly<Record<string, DraftVerdict>>
-  /** Why each new issue was accepted, by change ID and then issue ID. */
+  /** Why each new issue is ignored, by change ID and then issue ID. */
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
   note: string
   /** Everyone who was picked for the note, even if their name is gone from it by now. */

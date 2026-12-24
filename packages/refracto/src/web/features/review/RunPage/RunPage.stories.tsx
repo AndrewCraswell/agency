@@ -65,7 +65,7 @@ export const OneChange: Story = { parameters: { url: "/runs/1042/button--primary
 
 export const NewAccessibilityIssues: Story = { parameters: { url: "/runs/1042/button--form" } }
 
-export const AcceptedIssue: Story = {
+export const IgnoredIssue: Story = {
   parameters: {
     url: "/runs/1042/button--form",
     source: withChange("button--form", ({ issues }) => ({
@@ -74,7 +74,7 @@ export const AcceptedIssue: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findAllByText("Accepted")
+    await canvas.findAllByText("Ignored")
   }
 }
 
@@ -120,7 +120,7 @@ export const ManyModes: Story = { parameters: { url: "/runs/1042/table--default"
 export const DetailsHidden: Story = {
   parameters: { url: "/runs/1042/table--default" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Hide details (I)" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Hide panel (I)" }))
     await userEvent.click(await canvas.findByRole("button", { name: /^Light/ }))
     await screen.findByRole("menu")
   }
@@ -133,8 +133,6 @@ export const OneChangeInManyScreenshots: Story = { parameters: { url: "/runs/103
 export const Comments: Story = { parameters: { url: "/runs/1042?comments=open" } }
 
 export const CommentsBesideAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comments=open" } }
-
-export const ConversationOnAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comment=t2" } }
 
 export const ConversationBesideAPicture: Story = {
   parameters: { url: "/runs/1042/button--primary?comments=open&comment=t2" }

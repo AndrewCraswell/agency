@@ -76,7 +76,7 @@ async function checkApproval(
   }
 
   if (hasOpenIssue(results, accepted)) {
-    throw new Error(`${label} has a new accessibility issue. Accept it with a reason, or reject the story.`)
+    throw new Error(`${label} has a new accessibility issue. Ignore it with a reason, or reject the story.`)
   }
 
   if ((await Promise.all(results.map((result) => isUncompared(result, findPicture)))).includes(true)) {

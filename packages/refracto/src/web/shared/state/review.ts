@@ -30,12 +30,12 @@ export function verdictOf({ id, verdict, needsDecision }: Change, draft: Draft):
   return decision ? decision.verdict : verdict
 }
 
-/** Whether an issue is new, and nobody had accepted it when this review started. */
+/** Whether an issue is new, and nobody had ignored it when this review started. */
 export function isOpenIssue({ isNew, isAccepted }: Issue): boolean {
   return isNew && !isAccepted
 }
 
-/** New issues that nobody has accepted. */
+/** New issues that nobody ignores. */
 export function newIssuesOf({ id, issues }: Change, draft: Draft): readonly Issue[] {
   return issues.filter((issue) => isOpenIssue(issue) && draft.acceptedIssues[id]?.[issue.id] === undefined)
 }
@@ -68,7 +68,7 @@ export function needsAttention(change: Change): boolean {
 }
 
 function hasNewFailure({ failure, test, failsOnMain }: Change): boolean {
-  return !failsOnMain && (failure !== null || Boolean(test?.failedCount))
+  return !failsOnMain && (failure !== null || test?.hasFailed === true)
 }
 
 export function groupOf(change: Change, draft: Draft): ReviewGroupId {
@@ -124,12 +124,12 @@ export function statusOfBlock({ tab }: Block): Status {
 
 /** The most important thing to know about a change before opening it. */
 export function describeFlag(change: Change): Flag | null {
-  const { failure, test, issues, status, isUncompared } = change
+  const { failure, issues, status, isUncompared } = change
   const newIssueCount = issues.filter(isOpenIssue).length
 
   // In a story with something else to decide, a failure that is already on main isn't the news.
   if (hasNewFailure(change) || !change.needsDecision) {
-    return { status: "failed", label: failure?.label ?? `${plural(test?.failedCount ?? 1, "test")} failed` }
+    return { status: "failed", label: failure?.label ?? "Test failed" }
   }
 
   if (isUncompared) {

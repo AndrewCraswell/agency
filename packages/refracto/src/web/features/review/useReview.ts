@@ -157,7 +157,7 @@ export function useReview(run: RunDetails) {
     decide,
     setNote: ({ text, ...people }: Pick<CommentDraft, "guests" | "mentions" | "text">) =>
       update(run.id, (current) => ({ ...current, note: text, ...people })),
-    acceptIssue: (change: Change, issue: Issue, reason: string) =>
+    ignoreIssue: (change: Change, issue: Issue, reason: string) =>
       update(run.id, (current) => ({
         ...current,
         acceptedIssues: {

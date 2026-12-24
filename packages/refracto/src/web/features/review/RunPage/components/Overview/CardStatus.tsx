@@ -17,7 +17,7 @@ export function CardStatus({ change, review }: CardStatusProps) {
   const verdict = review.verdictOf(change)
   const block = review.findBlock(change)
   const hasIssues = change.issues.some(isOpenIssue)
-  // Once someone accepts every new issue, the card stops pointing at them.
+  // Once someone ignores every new issue, the card stops pointing at them.
   const ownFlag = hasIssues && !block ? null : describeFlag(change)
   const flag: Flag | null = block?.tab === "comments" ? { status: "comment", label: "Comment to resolve" } : ownFlag
 

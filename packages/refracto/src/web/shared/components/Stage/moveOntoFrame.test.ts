@@ -12,11 +12,9 @@ const comments: StageComments = {
   parts: [{ name: "Close button", box: [450, 220, 20, 10] }],
   writer: "Ada",
   openId: null,
-  isBeside: false,
   isMoving: false,
   onOpen: vi.fn<StageComments["onOpen"]>(),
   onMove: vi.fn<StageComments["onMove"]>(),
-  renderConversation: () => null,
   renderNew: vi.fn<StageComments["renderNew"]>()
 }
 

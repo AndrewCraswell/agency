@@ -27,7 +27,7 @@ export const Failed: Story = { args: { test: sampleChange("dialog--default").tes
 
 export const FailedWithoutSteps: Story = {
   args: {
-    test: { failedCount: 1, steps: [], message: { title: "The interaction test failed", details: longError } }
+    test: { hasFailed: true, steps: [], message: { title: "The interaction test failed", details: longError } }
   }
 }
 
@@ -42,6 +42,6 @@ export const StoryFailed: Story = {
   }
 }
 
-export const PassedWithoutSteps: Story = { args: { test: { failedCount: 0, steps: [], message: null } } }
+export const PassedWithoutSteps: Story = { args: { test: { hasFailed: false, steps: [], message: null } } }
 
 export const NoTest: Story = { args: { test: null } }

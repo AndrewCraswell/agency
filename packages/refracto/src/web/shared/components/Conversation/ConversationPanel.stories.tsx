@@ -4,7 +4,7 @@ import type { Conversation, Message } from "../../../../review/model.ts"
 import { reviewRun, sampleChange, sampleConversation, samplePerson, sampleShot } from "../../../testing/samples.ts"
 import { withNothingSaved } from "../../../testing/sources.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
-import { ConversationCard } from "./ConversationCard.tsx"
+import { ConversationPanel } from "./ConversationPanel.tsx"
 
 const answered = sampleConversation("t2")
 const picture = sampleShot("button--primary").after!
@@ -17,17 +17,17 @@ function changeMessage(conversation: Conversation, index: number, change: Partia
 }
 
 const meta = {
-  title: "Shared/ConversationCard",
-  component: ConversationCard,
+  title: "Shared/ConversationPanel",
+  component: ConversationPanel,
   args: {
     run: reviewRun,
     conversation: answered,
     change: sampleChange("button--primary"),
-    onMove: fn(),
-    onClose: fn()
+    onBack: fn(),
+    onMove: fn()
   },
   decorators: [withSpace({ width: 400, minHeight: 480 })]
-} satisfies Meta<typeof ConversationCard>
+} satisfies Meta<typeof ConversationPanel>
 
 export default meta
 

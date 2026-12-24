@@ -48,7 +48,7 @@ export function CompareLayout(props: CompareLayoutProps) {
             <span className={classes.space} />
             {views && <span className={classes.secondRow}>{views}</span>}
             {menu}
-            <Hint label={showsDetails ? "Hide details (I)" : "Show details (I)"}>
+            <Hint label={isOpen ? "Hide panel (I)" : "Show details (I)"}>
               <Button appearance="subtle" icon={<PanelRight20Regular />} onClick={toggle} />
             </Hint>
           </div>

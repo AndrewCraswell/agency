@@ -23,6 +23,7 @@ function createLargePicture() {
   return { name: "photo.png", mimeType: "image/png", buffer: PNG.sync.write(image) }
 }
 
+const conversationOf = (page: Page) => page.getByRole("complementary", { name: "Conversation" })
 const boxOf = (page: Page) => page.getByRole("textbox", { name: "Comment", exact: true })
 
 async function findConversation(source: ReviewSource, text: string) {
@@ -308,7 +309,7 @@ describe("commenting on a picture", () => {
 describe("a conversation", () => {
   it("opens from its link, and takes an answer and a reaction", async () => {
     const { page, source } = await openApp("/runs/1042/button--primary?comment=t2")
-    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+    const conversation = conversationOf(page)
 
     await conversation.getByRole("textbox", { name: "Reply" }).fill("Thanks, that helps")
     await page.keyboard.press("Enter")
@@ -320,6 +321,29 @@ describe("a conversation", () => {
     await expect
       .poll(async () => (await findConversation(source, "Corners match"))?.messages[0]?.reactions)
       .toContainEqual(expect.objectContaining({ emoji: "👍" }))
+  })
+
+  it("opens in the panel, whether someone presses its pin, picks it from the list, or follows its link", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    const words = conversationOf(page).getByText("Corners match the new spec now.")
+    const pin = page.getByRole("button", { name: /^Comment from .* on Submit form button/ })
+    const close = page.getByRole("button", { name: "Close comments" })
+
+    await pin.click()
+    await expect.poll(isShown(words)).toBe(true)
+    expect(await page.getByRole("dialog").count()).toBe(0)
+    expect(await pin.getAttribute("aria-current")).toBe("true")
+    const link = page.url()
+    await close.click()
+    await expect.poll(() => conversationOf(page).count()).toBe(0)
+
+    await page.getByRole("button", { name: "Comments, 5 open" }).click()
+    await page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now.").click()
+    await expect.poll(isShown(words)).toBe(true)
+    await close.click()
+
+    await page.goto(link)
+    await expect.poll(isShown(words)).toBe(true)
   })
 
   it("opens someone’s card, and keeps it open after a click on their name", async () => {
@@ -349,9 +373,8 @@ describe("a conversation", () => {
 
   it("holds back the approval of its story until someone resolves it", async () => {
     const { page, source } = await openApp("/runs/1042/dropdown--open?comment=t3")
-    const conversation = page.getByRole("dialog", { name: "Dropdown field" })
-    // The open conversation hides the page behind it from screen readers.
-    const approve = page.getByRole("button", { name: "Approve", exact: true, includeHidden: true })
+    const conversation = conversationOf(page)
+    const approve = page.getByRole("button", { name: "Approve", exact: true })
     await conversation.waitFor()
     await expect.poll(() => approve.getAttribute("aria-disabled")).toBe("true")
 
@@ -386,7 +409,7 @@ describe("a conversation", () => {
 
   it("doesn’t save a comment that has neither words nor a picture", async () => {
     const { page } = await openApp("/runs/1042/button--primary?comment=t2")
-    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+    const conversation = conversationOf(page)
     await conversation.getByRole("button", { name: "More for your comment" }).click()
     await page.getByRole("menuitem", { name: "Edit" }).click()
     await conversation.getByRole("textbox", { name: "Edit your comment" }).fill("")
@@ -397,7 +420,7 @@ describe("a conversation", () => {
 
   it("lets people change and delete only their own words", async () => {
     const { page, source } = await openApp("/runs/1042/button--primary?comment=t2")
-    const conversation = page.getByRole("dialog", { name: "Submit form button" })
+    const conversation = conversationOf(page)
     const more = conversation.getByRole("button", { name: "More for your comment" })
     await conversation.waitFor()
     expect(await more.count()).toBe(1)
@@ -441,6 +464,44 @@ describe("the comments beside a run", () => {
 
     await page.getByRole("button", { name: "Close comments" }).press("Enter")
     await expect.poll(findFocused).toBe("Comments, 5 open")
+  })
+
+  describe("the button at the top of the panel", () => {
+    const sideOf = (page: Page) => page.getByRole("complementary")
+    const toggleOf = (page: Page) => page.getByRole("button", { name: /\(I\)$/ })
+
+    it.each([
+      ["a click", (page: Page) => toggleOf(page).click()],
+      ["the I key", (page: Page) => page.keyboard.press("i")]
+    ])("hides the comments with %s, and then shows the details", async (_, toggle) => {
+      const { page } = await openApp("/runs/1042/button--primary?comments=open")
+      await page.getByRole("complementary", { name: "Comments" }).waitFor()
+      await page.getByRole("img", { name: /, after$/ }).waitFor()
+
+      await toggle(page)
+      await expect.poll(() => sideOf(page).count()).toBe(0)
+      await expect.poll(() => toggleOf(page).getAttribute("aria-label")).toBe("Show details (I)")
+
+      await toggle(page)
+      await expect.poll(isShown(page.getByRole("complementary", { name: "Details" }))).toBe(true)
+      expect(await sideOf(page).count()).toBe(1)
+      expect(await toggleOf(page).getAttribute("aria-label")).toBe("Hide panel (I)")
+    })
+
+    it("says that it hides the panel while the comments are open", async () => {
+      const { page } = await openApp("/runs/1042/button--primary?comments=open")
+      await page.getByRole("complementary", { name: "Comments" }).waitFor()
+
+      expect(await toggleOf(page).getAttribute("aria-label")).toBe("Hide panel (I)")
+    })
+
+    it("gives the details back when someone closes the comments themselves", async () => {
+      const { page } = await openApp("/runs/1042/button--primary?comments=open")
+
+      await page.getByRole("button", { name: "Close comments" }).click()
+
+      await expect.poll(isShown(page.getByRole("complementary", { name: "Details" }))).toBe(true)
+    })
   })
 
   it("says when they don’t load, and tries again", async () => {

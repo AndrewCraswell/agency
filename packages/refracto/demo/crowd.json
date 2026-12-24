@@ -4282,7 +4282,7 @@
           "spread": null,
           "issues": [],
           "test": {
-            "failedCount": 1,
+            "hasFailed": true,
             "steps": [
               {
                 "label": "Render",

@@ -5,7 +5,6 @@ import {
   useSetAreaIgnoredMutation,
   useUpdateConversationMutation
 } from "../../../../../shared/api/reviewApi.ts"
-import { ConversationCard } from "../../../../../shared/components/Conversation/ConversationCard.tsx"
 import { NewConversation } from "../../../../../shared/components/Conversation/NewConversation.tsx"
 import type { StageComments } from "../../../../../shared/components/Stage/Stage.types.ts"
 import { useAttempt } from "../../../../../shared/hooks/useAttempt.ts"
@@ -46,7 +45,7 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
     setMovingId(id)
 
     // Its new place is on the picture, so nothing may lie over that.
-    if (!panel.isOpen || panel.isCovering) {
+    if (panel.isCovering) {
       panel.close()
     }
   }
@@ -56,9 +55,8 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
     parts: shot.parts,
     writer: me?.name ?? "",
     openId: panel.openId,
-    isBeside: panel.isOpen,
     isMoving: list.some(({ id }) => id === movingId),
-    onOpen: panel.choose,
+    onOpen: panel.show,
     onMove(place) {
       setMovingId(null)
 
@@ -71,22 +69,6 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
           }).unwrap()
         )
       }
-    },
-    renderConversation(id, onClose) {
-      const conversation = list.find((candidate) => candidate.id === id)
-
-      return (
-        conversation && (
-          <ConversationCard
-            key={id}
-            run={run}
-            conversation={conversation}
-            change={change}
-            onMove={() => startMoving(id)}
-            onClose={onClose}
-          />
-        )
-      )
     },
     renderNew: (place, onClose) => (
       <NewConversation run={run} change={change} place={{ ...target, ...place }} onClose={onClose} />

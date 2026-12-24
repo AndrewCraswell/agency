@@ -185,8 +185,9 @@ export interface TestStep {
   durationMs: number | null
 }
 
+/** A story's one interaction test, which is its play function. */
 export interface TestResult {
-  failedCount: number
+  hasFailed: boolean
   /** Empty when Refracto only knows whether the whole test passed. */
   steps: readonly TestStep[]
   message: { title: string; details: string } | null

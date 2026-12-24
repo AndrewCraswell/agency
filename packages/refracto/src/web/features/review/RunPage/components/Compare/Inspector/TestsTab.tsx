@@ -46,7 +46,7 @@ export function TestsTab({ test, failure, isOldFailure = false }: TestsTabProps)
   const steps: readonly TestStep[] =
     test.steps.length > 0
       ? test.steps
-      : [{ label: "Interaction test", status: test.failedCount > 0 ? "failed" : "passed", durationMs: null }]
+      : [{ label: "Interaction test", status: test.hasFailed ? "failed" : "passed", durationMs: null }]
 
   return (
     <div className={classes.root}>

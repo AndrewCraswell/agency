@@ -905,7 +905,7 @@
           "spread": null,
           "issues": [],
           "test": {
-            "failedCount": 1,
+            "hasFailed": true,
             "steps": [
               { "label": "Render", "status": "passed", "durationMs": 12 },
               { "label": "Click “Submit form”", "status": "passed", "durationMs": 34 },

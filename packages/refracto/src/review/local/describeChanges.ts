@@ -215,11 +215,11 @@ function describeFailure(failures: readonly StoryResult[]): StoryFailure | null 
 function describeTest(results: readonly StoryResult[], failures: readonly StoryResult[]): TestResult | null {
   for (const { outcome } of failures) {
     if (outcome.status === "failed" && outcome.reason === "play") {
-      return { failedCount: 1, steps: [], message: { title: TEST_FAILURE_TITLE, details: outcome.message } }
+      return { hasFailed: true, steps: [], message: { title: TEST_FAILURE_TITLE, details: outcome.message } }
     }
   }
 
   return failures.length === 0 && results.some(({ hasTest }) => hasTest)
-    ? { failedCount: 0, steps: [], message: null }
+    ? { hasFailed: false, steps: [], message: null }
     : null
 }

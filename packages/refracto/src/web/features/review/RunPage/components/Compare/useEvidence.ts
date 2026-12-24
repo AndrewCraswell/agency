@@ -48,5 +48,5 @@ function describeFailedPicture({ failure, test }: Change): string | undefined {
     return "When the story failed"
   }
 
-  return test?.failedCount ? "When the test failed" : undefined
+  return test?.hasFailed ? "When the test failed" : undefined
 }

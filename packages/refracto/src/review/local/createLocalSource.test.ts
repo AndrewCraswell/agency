@@ -132,7 +132,7 @@ describe("a story that already fails on main", () => {
     expect(run).toMatchObject({ outcome: "review", counts: { total: 3, changed: 1, open: 1, rejected: 0 } })
     expect(run?.changes).toMatchObject([
       { id: "card--new", needsDecision: true, failsOnMain: false },
-      { id: "dialog--open", needsDecision: false, failsOnMain: true, verdict: null, test: { failedCount: 1 } }
+      { id: "dialog--open", needsDecision: false, failsOnMain: true, verdict: null, test: { hasFailed: true } }
     ])
     expect(run?.preview.map(({ id }) => id)).toEqual(["card--new"])
   })
@@ -205,7 +205,7 @@ describe("a flaky story", () => {
       counts: { changed: 0, open: 0 },
       changes: [
         { id: "card--default", needsDecision: true, flaky: { evidence: null }, isUncompared: false },
-        { id: "dialog--open", needsDecision: true, flaky: { evidence: null }, test: { failedCount: 1 } }
+        { id: "dialog--open", needsDecision: true, flaky: { evidence: null }, test: { hasFailed: true } }
       ]
     })
     expect(await readBaselines()).toMatchObject({ "card--default/default": { image: approvedImage, flaky: true } })

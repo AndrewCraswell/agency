@@ -5,7 +5,7 @@ import type { Issue } from "../../../../../../../review/model.ts"
 import { levels } from "../../../../../../shared/components/IssueLevel/levels.tsx"
 import { Quiet } from "../../../../../../shared/components/Quiet/Quiet.tsx"
 import { useNotify } from "../../../../../../shared/hooks/useNotify.tsx"
-import { AcceptIssueDialog } from "./AcceptIssueDialog.tsx"
+import { IgnoreIssueDialog } from "./IgnoreIssueDialog.tsx"
 import { useNewIssueCardStyles } from "./NewIssueCard.styles.ts"
 
 export interface NewIssueCardProps {
@@ -13,10 +13,10 @@ export interface NewIssueCardProps {
   /** Whether the picture points at it. */
   isActive: boolean
   onSelect: () => void
-  onAccept?: (reason: string) => void
+  onIgnore?: (reason: string) => void
 }
 
-export function NewIssueCard({ issue, isActive, onSelect, onAccept }: NewIssueCardProps) {
+export function NewIssueCard({ issue, isActive, onSelect, onIgnore }: NewIssueCardProps) {
   const classes = useNewIssueCardStyles()
   const clipboard = useClipboard()
   const notify = useNotify()
@@ -51,7 +51,7 @@ export function NewIssueCard({ issue, isActive, onSelect, onAccept }: NewIssueCa
         >
           Copy fix
         </Button>
-        {onAccept && <AcceptIssueDialog issue={issue} onAccept={onAccept} />}
+        {onIgnore && <IgnoreIssueDialog issue={issue} onIgnore={onIgnore} />}
       </span>
     </Card>
   )

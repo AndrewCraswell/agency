@@ -99,7 +99,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   function describe(run: DemoRun): RunDetails {
     const changes = run.changes.map((change) => ({
       ...change,
-      shots: change.shots.map((shot) => describeShot(shot, Boolean(change.test?.failedCount))),
+      shots: change.shots.map((shot) => describeShot(shot, change.test?.hasFailed ?? false)),
       needsDecision: true,
       failsOnMain: false,
       failure: null,

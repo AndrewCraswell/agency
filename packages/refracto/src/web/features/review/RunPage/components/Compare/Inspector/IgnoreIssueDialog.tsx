@@ -14,29 +14,29 @@ import {
 } from "@fluentui/react-components"
 import { useState } from "react"
 import type { Issue } from "../../../../../../../review/model.ts"
-import { useAcceptIssueDialogStyles } from "./AcceptIssueDialog.styles.ts"
+import { useIgnoreIssueDialogStyles } from "./IgnoreIssueDialog.styles.ts"
 
-export interface AcceptIssueDialogProps {
+export interface IgnoreIssueDialogProps {
   issue: Issue
-  onAccept: (reason: string) => void
+  onIgnore: (reason: string) => void
 }
 
 const REASONS = ["Fix is planned", "Not a real issue", "Only used in Storybook"]
 
-export function AcceptIssueDialog({ issue, onAccept }: AcceptIssueDialogProps) {
-  const classes = useAcceptIssueDialogStyles()
+export function IgnoreIssueDialog({ issue, onIgnore }: IgnoreIssueDialogProps) {
+  const classes = useIgnoreIssueDialogStyles()
   const [reason, setReason] = useState("")
 
   return (
     <Dialog>
       <DialogTrigger disableButtonEnhancement>
         <Button size="small" onClick={(event) => event.stopPropagation()}>
-          Accept
+          Ignore
         </Button>
       </DialogTrigger>
       <DialogSurface className={classes.surface}>
         <DialogBody>
-          <DialogTitle>Accept this issue?</DialogTitle>
+          <DialogTitle>Ignore this issue?</DialogTitle>
           <DialogContent className={classes.content}>
             <Body1>{issue.title}. It will stop blocking this story, and your reason is kept with it.</Body1>
             <Field label="Reason" required>
@@ -57,8 +57,8 @@ export function AcceptIssueDialog({ issue, onAccept }: AcceptIssueDialogProps) {
               <Button>Cancel</Button>
             </DialogTrigger>
             <DialogTrigger disableButtonEnhancement>
-              <Button appearance="primary" disabledFocusable={!reason} onClick={() => reason && onAccept(reason)}>
-                Accept issue
+              <Button appearance="primary" disabledFocusable={!reason} onClick={() => reason && onIgnore(reason)}>
+                Ignore issue
               </Button>
             </DialogTrigger>
           </DialogActions>

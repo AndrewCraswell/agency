@@ -63,7 +63,11 @@ describe("every page", () => {
     { theme: "dark", width: 1440 },
     { theme: "light", width: 768 }
   ] as const)("passes axe-core in a pop-up in $theme at $width pixels", async ({ theme, width }) => {
-    const { page } = await openApp("/runs/1042/button--primary?comment=t2", { theme, width })
+    const { page } = await openApp("/runs/1042/checkbox--checked", { theme, width })
+    await page.getByRole("img", { name: /, after$/ }).waitFor()
+    await page.keyboard.press("c")
+    await page.getByRole("button", { name: "Comment on the picture (C)", pressed: true }).waitFor()
+    await page.keyboard.press("Enter")
     // Once the pop-up has the focus, Fluent hides the page behind it from screen readers.
     await page.locator("#root[aria-hidden=true]").waitFor({ state: "attached" })
 

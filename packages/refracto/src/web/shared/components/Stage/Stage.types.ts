@@ -41,14 +41,11 @@ export interface StageComments {
   /** The name of the person who can add a comment. Their picture is on the pin that they place. */
   writer: string
   openId: string | null
-  /** The words show beside the picture, so a pin only chooses its conversation. */
-  isBeside: boolean
   /** The next click gives a pin that is already there a new place. */
   isMoving: boolean
-  onOpen: (id: string | null) => void
+  onOpen: (id: string) => void
   /** Called with null when someone changes their mind. */
   onMove: (place: StagePlace | null) => void
-  renderConversation: (id: string, onClose: () => void) => ReactNode
   /** Shows where to write about a place. */
   renderNew: (place: StagePlace, onClose: () => void) => ReactNode
 }

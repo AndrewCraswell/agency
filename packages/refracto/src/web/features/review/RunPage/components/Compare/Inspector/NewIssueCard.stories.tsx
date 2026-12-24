@@ -9,7 +9,7 @@ const [issue] = sampleChange("button--form").issues
 const meta = {
   title: "Review/NewIssueCard",
   component: NewIssueCard,
-  args: { issue: issue!, isActive: false, onSelect: fn(), onAccept: fn() },
+  args: { issue: issue!, isActive: false, onSelect: fn(), onIgnore: fn() },
   decorators: [withSpace({ width: 336 })]
 } satisfies Meta<typeof NewIssueCard>
 
@@ -21,4 +21,4 @@ export const CanBeAccepted: Story = {}
 
 export const PointedAt: Story = { args: { isActive: true } }
 
-export const HasToBeFixed: Story = { args: { issue: { ...issue!, canAccept: false }, onAccept: undefined } }
+export const HasToBeFixed: Story = { args: { issue: { ...issue!, canAccept: false }, onIgnore: undefined } }

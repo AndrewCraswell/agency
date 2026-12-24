@@ -12,11 +12,9 @@ const comments = {
   parts: button.parts,
   writer: "Amir Khan",
   openId: null,
-  isBeside: false,
   isMoving: false,
   onOpen: fn(),
   onMove: fn(),
-  renderConversation: () => null,
   renderNew: () => null
 }
 /** Conversations in several places, and two of them in the same one. */

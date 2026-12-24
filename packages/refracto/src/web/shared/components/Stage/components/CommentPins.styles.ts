@@ -11,7 +11,7 @@ export const useCommentPinsStyles = makeStyles({
     padding: "0",
     overflow: "hidden",
     boxSizing: "border-box",
-    // The conversation has its own spacing, and its strips go from edge to edge.
+    // The words have their own spacing.
     borderRadius: tokens.borderRadiusMedium
   }
 })
