@@ -6,7 +6,7 @@ import type { RunPart } from "../engine/runParts.ts"
 import { decide, type DecideFlags } from "./decide.ts"
 import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
-import { printParts } from "./printParts.ts"
+import { printParts, type PartsFlags } from "./printParts.ts"
 import { review } from "./review.ts"
 import { run, type RunFlags } from "./runCommand.ts"
 
@@ -25,6 +25,7 @@ program
   .option("--build-dir <folder>", "use a Storybook that is already built")
   .option("--workers <count>", "how many stories to capture at once", parseCount)
   .option("--no-accessibility", "skip accessibility checks")
+  .option("--only-changed", "capture only the stories that can have changed since the last run that captured them all")
   .option("--part <index/count>", "capture only one share of the stories, such as 2/4", parsePart)
   .action(async (flags: RunFlags) => {
     process.exitCode = await run(flags)
@@ -34,8 +35,10 @@ program
   .command("parts")
   .description("print the parts that several machines can share a run in, as a JSON list for run --part")
   .requiredOption("--build-dir <folder>", "the Storybook, already built")
-  .action(async ({ buildDir }: { buildDir: string }) => {
-    await printParts(buildDir)
+  .option("--no-accessibility", "for runs that skip accessibility checks")
+  .option("--only-changed", "for runs that capture only the stories that can have changed")
+  .action(async (flags: PartsFlags) => {
+    await printParts(flags)
   })
 
 program

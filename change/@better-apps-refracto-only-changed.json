@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture only the stories that can have changed, with `--only-changed` and in pull requests.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

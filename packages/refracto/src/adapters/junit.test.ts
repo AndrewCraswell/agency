@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { expect, it } from "vitest"
 import { testReporter } from "../contract-tests/reporterContract.ts"
-import type { StoryResult } from "../contracts/runRecord.ts"
+import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun, passedSummary } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { junit } from "./junit.ts"
@@ -103,6 +103,27 @@ it("skips a story that already fails on main, and still says why it fails", asyn
   expect(xml).toContain('<testsuite name="Visual" tests="2" failures="1" skipped="1"')
   expect(xml).toMatch(/name="Old .*<skipped message="The story already fails on main\.">No button\.<\/skipped>/)
   expect(xml).toMatch(/name="Fresh .*<failure message="The story didn't finish\.">No button\.<\/failure>/)
+})
+
+it("skips what wasn't captured, but not the violations that count as new today", async () => {
+  const { outcome } = createResult()
+  const accessibility = {
+    status: "checked",
+    reused: true,
+    strict: false,
+    violations: [{ ...contrast, isNew: true }]
+  } as const
+  const xml = await report(
+    createResult({ unchangedSince: "7de85d5aa0c1" }),
+    createResult({
+      unchangedSince: "7de85d5aa0c1",
+      outcome: { ...(outcome as Extract<StoryOutcome, { status: "captured" }>), accessibility }
+    })
+  )
+
+  expect(xml).toContain('<testsuite name="Visual" tests="2" failures="0" skipped="2"')
+  expect(xml).toContain("nothing that it loads has changed since commit 7de85d5.")
+  expect(xml).toContain('<testsuite name="Accessibility" tests="2" failures="1" skipped="1"')
 })
 
 it("escapes markup and drops characters that XML forbids", async () => {

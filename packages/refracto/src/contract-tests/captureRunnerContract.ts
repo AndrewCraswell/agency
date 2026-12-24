@@ -33,5 +33,15 @@ export function testCaptureRunner(name: string, runner: CaptureRunner): void {
 
       expect(isConnected).toBe(true)
     })
+
+    it("identifies what draws in the same way each time", async () => {
+      const sessions = [
+        await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS }),
+        await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS })
+      ] as const
+      await Promise.all(sessions.map((session) => session.close()))
+
+      expect(sessions[0].rendererId).toBe(sessions[1].rendererId)
+    })
   })
 }

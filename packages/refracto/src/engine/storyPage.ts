@@ -1,6 +1,7 @@
-import type { Browser, Page } from "playwright"
+import type { Browser, Page, Request } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
+import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
 import { measureContent } from "./measureContent.ts"
 import {
   drawStory,
@@ -12,6 +13,7 @@ import {
 } from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
+import { readPathname } from "./siteServer.ts"
 import { withLimit } from "./withLimit.ts"
 
 /** The date that every story sees: noon UTC on January 1, 2026. */
@@ -55,15 +57,17 @@ export interface StoryPage {
   close(): Promise<void>
 }
 
-export interface HostWatcher {
-  /** Called when a story asks another host for a file. */
-  onExternalHost(host: string): void
+export interface RequestWatcher {
+  /** Called when a story asks for a file of the Storybook, with its path. */
+  onSiteFile(file: string): void
+  /** Called when a story asks another host for a file. The result is called when the browser has the file. */
+  onExternalRequest(host: string): (answer: ExternalAnswer) => void
   /** Called when a file from another host didn't load. */
   onUnreachableHost(host: string): void
 }
 
 export async function openStoryPage(
-  options: HostWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
+  options: RequestWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
 ): Promise<StoryPage> {
   const { browser, siteUrl, timeoutMs } = options
   const { origin } = new URL(siteUrl)
@@ -200,7 +204,10 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
   return url.href
 }
 
-function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachableHost }: HostWatcher) {
+function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
+  const { onExternalRequest, onSiteFile, onUnreachableHost } = watcher
+  const readAnswer = createAnswerReader()
+  const external = new WeakMap<Request, (answer: ExternalAnswer) => void>()
   const pending = new Set<unknown>()
   let notify: (() => void) | undefined
 
@@ -221,11 +228,24 @@ function watchRequests(page: Page, origin: string, { onExternalHost, onUnreachab
 
     pending.add(request)
 
-    if (url.origin !== origin) {
-      onExternalHost(url.host)
+    if (url.origin === origin) {
+      onSiteFile(readPathname(url.pathname)?.slice(1) ?? "")
+    } else {
+      external.set(request, onExternalRequest(url.host))
     }
   })
-  page.on("requestfinished", finish)
+  // Nothing can tell whether a connection that stays open would bring the same again, so it never counts as answered.
+  page.on("websocket", (socket) => void onExternalRequest(new URL(socket.url()).host))
+  page.on("requestfinished", async (request) => {
+    const report = external.get(request)
+    const answer = report && (await readAnswer(request))
+
+    if (answer) {
+      report(answer)
+    }
+
+    finish(request)
+  })
   page.on("requestfailed", (request) => {
     const { origin: requestOrigin, host, protocol } = new URL(request.url())
     // Leaving a story also stops its requests. That says nothing about the host.

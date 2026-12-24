@@ -27,9 +27,11 @@
     "./adapters/files": null,
     "./adapters/githubApi": null,
     "./adapters/manifests": null,
+    "./adapters/viteBuild": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
+    "./hash": "./src/hash.ts",
     "./review/*": "./src/review/*.ts"
   },
   "files": [
@@ -119,9 +121,14 @@
       "./adapters/files": null,
       "./adapters/githubApi": null,
       "./adapters/manifests": null,
+      "./adapters/viteBuild": null,
       "./contracts/*": {
         "types": "./dist/contracts/*.d.ts",
         "default": "./dist/contracts/*.js"
+      },
+      "./hash": {
+        "types": "./dist/hash.d.ts",
+        "default": "./dist/hash.js"
       }
     }
   }

@@ -64,7 +64,9 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
                   {shot.example ?? theme}
                 </Caption1Strong>
                 {!isExamples && size && <Caption1 className={classes.size}>{size}</Caption1>}
-                {!shot.isChanged && <Caption1 className={classes.note}>No change</Caption1>}
+                {!shot.isChanged && (
+                  <Caption1 className={classes.note}>{shot.isFromEarlierRun ? "Not captured" : "No change"}</Caption1>
+                )}
               </span>
             </Button>
           )

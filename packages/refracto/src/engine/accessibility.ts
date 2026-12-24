@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Page } from "playwright"
 import type { AccessibilityResult, Violation } from "../contracts/runRecord.ts"
-import { hashBytes } from "./blobs.ts"
+import { hashBytes } from "../hash.ts"
 import { compareText } from "./capturePlan.ts"
 import { fingerprintPage, runAxe, type PageViolation } from "./pageScripts.ts"
 

@@ -5,12 +5,13 @@ import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { writeBlob } from "../engine/blobs.ts"
 import type { FinishedPart, RunPart } from "../engine/runParts.ts"
+import type { SavedCaptures } from "../engine/storySelection.ts"
+import { hashBytes } from "../hash.ts"
+import { PNG_HEADER_BYTES } from "../pngSize.ts"
 import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
-const PREVIEW_FILE = /^([\da-f]{64})\.webp$/
 
 const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
 
@@ -42,10 +43,10 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 
   return {
     blobs: copyingBlobs,
-    save: (run: RunRecord, plannedKeys: readonly string[]) =>
+    save: (run: RunRecord, plannedKeys: readonly string[], captures: SavedCaptures | null) =>
       writeFileSafely(
         path.join(directory, PART_FILE),
-        `${JSON.stringify({ part, plannedKeys, run } satisfies FinishedPart)}\n`
+        `${JSON.stringify({ part, plannedKeys, run, captures } satisfies FinishedPart)}\n`
       )
   }
 }
@@ -54,23 +55,42 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 export async function collectParts(dataDir: string, blobs: BlobStore): Promise<FinishedPart[]> {
   const files = await listFiles(partsDirectory(dataDir))
   const images = files.filter((file) => file.endsWith(".png"))
-  // The name comes from the content again, so a damaged image can't take the place of a good one.
-  await Promise.all(images.map(async (file) => writeBlob(blobs, await readFile(file))))
-  await Promise.all(files.map((file) => collectPreview(file, blobs)))
+  await Promise.all(images.map((file) => collectImage(file, blobs)))
 
   return Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
 }
 
-async function collectPreview(file: string, blobs: BlobStore): Promise<void> {
-  const [, hash] = PREVIEW_FILE.exec(path.basename(file)) ?? []
-  const bytes = hash && blobs.previews ? await readFile(file) : null
+/**
+ * The name comes from the content again, so a damaged image can't take the place of a good one. Nothing can check a small
+ * copy like that, and the part can come from a stranger's fork. So a copy only counts for an image that no run had before.
+ */
+async function collectImage(file: string, blobs: BlobStore): Promise<void> {
+  const image = await readFile(file)
+  const hash = hashBytes(image)
 
-  if (hash && bytes && isWebp(bytes)) {
-    await blobs.previews?.write(hash, bytes)
+  if (blobs.previews && !(await blobs.read(hash, PNG_HEADER_BYTES))) {
+    const preview = await readIfThere(path.join(path.dirname(file), `${hash}.webp`))
+
+    if (preview && isWebp(preview)) {
+      await blobs.previews.write(hash, preview)
+    }
+  }
+
+  await blobs.write(hash, image)
+}
+
+async function readIfThere(file: string): Promise<Uint8Array | null> {
+  try {
+    return await readFile(file)
+  } catch (error) {
+    if (isMissing(error)) {
+      return null
+    }
+
+    throw error
   }
 }
 
-/** The part can come from someone else's fork, so its files don't have to be what their names say. */
 function isWebp(bytes: Uint8Array): boolean {
   const text = (start: number) => String.fromCharCode(...bytes.subarray(start, start + 4))
 

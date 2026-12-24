@@ -1,8 +1,14 @@
 import { readdir, readFile, rm } from "node:fs/promises"
+import { createServer, type RequestListener } from "node:http"
+import type { AddressInfo } from "node:net"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
+import type { RunRecord } from "../contracts/runRecord.ts"
+import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
+import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { summarizeRun } from "./gate.ts"
+import type { RunPlan } from "./run.ts"
 import { joinParts } from "./runParts.ts"
 
 /**
@@ -13,6 +19,12 @@ const showInTurn = (...looks: string[]) => `
   const turn = Number(window.name)
   window.name = String(turn + 1)
   root.innerHTML = "<h1>" + ${JSON.stringify(looks)}[turn] + "</h1>"`
+
+function imageOf(run: RunRecord, key: string): string | null {
+  const outcome = outcomeOf(run, key)
+
+  return outcome?.status === "captured" ? outcome.visual.image : null
+}
 
 describe("comparing with baselines", () => {
   it("passes an unchanged second run, then reports what changed, appeared, and went away", async () => {
@@ -215,7 +227,7 @@ it("captures a run in parts that join into the same result", async () => {
         { part, onStart: ({ keys }) => void (plannedKeys = keys) }
       )
 
-      return { part, plannedKeys, run }
+      return { part, plannedKeys, run, captures: null }
     })
   )
   const describeResults = ({ results }: typeof whole) =>
@@ -224,6 +236,217 @@ it("captures a run in parts that join into the same result", async () => {
   expect(parts.map(({ run }) => run.results.length)).toEqual([2, 1, 1, 0])
   expect(describeResults(joinParts(parts))).toEqual(describeResults(whole))
   expect(await project.records.listRuns(10)).toHaveLength(savedRuns)
+})
+
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>`
+
+describe("capturing only what can have changed", () => {
+  const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
+  const stories = {
+    button: heading("Button"),
+    card: heading("Card"),
+    // It asks for a file that isn't part of the build, and another story asks another website.
+    logo: `await fetch("/logo.svg"); ${heading("Logo")}`,
+    online: `await fetch("http://localhost:9/font").catch(() => null); ${heading("Online")}`
+  }
+  const files = { "logo.svg": "<svg/>", "unused.svg": "<svg/>" }
+  const describeResults = (results: RunRecord["results"]) =>
+    results.map(({ key, outcome, unchangedSince }) => ({ key, outcome, unchangedSince }))
+
+  async function createApprovedProject() {
+    const project = await createProject()
+    const { run, captures } = await project.runInFull(await createFakeViteStorybook(stories, { files }))
+    await project.acceptEverything(run)
+
+    return { project, captures }
+  }
+
+  it("leaves out the stories that load the same files, and reports them all", async () => {
+    const { project, captures } = await createApprovedProject()
+    const build = await createFakeViteStorybook(
+      { ...stories, card: heading("Bigger card") },
+      { files: { ...files, "unused.svg": "<svg><path/></svg>" } }
+    )
+    const whole = await project.run(build)
+    const captured: string[] = []
+    const run = await project.run(build, {
+      onlyChangedSince: captures,
+      onResult: ({ storyId }) => captured.push(storyId)
+    })
+    const [button, card, logo, online] = describeResults(run.results)
+
+    expect(captured.toSorted()).toEqual(["card", "online"])
+    expect([button, card, logo, online].map((result) => result?.unchangedSince)).toEqual([
+      "abc",
+      undefined,
+      "abc",
+      undefined
+    ])
+    // Capturing everything gives the same results.
+    expect(summarizeRun(run)).toEqual({ ...summarizeRun(whole), notCaptured: 2 })
+    expect([button, logo].map((result) => result?.outcome)).toMatchObject(
+      ["button/default", "logo/default"].map((key) => ({ visual: { image: imageOf(whole, key) } }))
+    )
+  })
+
+  it("captures everything after a change to a file that a story asked for", async () => {
+    const { project, captures } = await createApprovedProject()
+    let plan: RunPlan | undefined
+    const run = await project.run(
+      await createFakeViteStorybook(stories, { files: { ...files, "logo.svg": "<svg><path/></svg>" } }),
+      { onlyChangedSince: captures, onStart: (started) => void (plan = started) }
+    )
+
+    expect(plan).toMatchObject({ total: 4, reason: expect.stringContaining("logo.svg changed") })
+    expect(summarizeRun(run)).toMatchObject({ notCaptured: 0, unchanged: 4 })
+  })
+
+  it("always captures a story that asks for another story's file in a way that its own files don't show", async () => {
+    const project = await createProject()
+    const show = (address: string) => `root.textContent = await (await fetch(${address})).text()`
+    const createBuild = (text: string) =>
+      createFakeViteStorybook(
+        // Without a hash in its name, the file can change while the scripts stay the same.
+        {
+          button: heading("Button"),
+          owner: show('"/assets/data.json"'),
+          guest: show('"/assets/" + ["data", "json"].join(".")')
+        },
+        { files: { "assets/data.json": text } }
+      )
+    const { run, captures } = await project.runInFull(await createBuild("Before"))
+    await project.acceptEverything(run)
+    const { results } = await project.run(await createBuild("After"), { onlyChangedSince: captures })
+
+    expect(results.map(({ storyId, unchangedSince }) => [storyId, unchangedSince ?? "captured"])).toEqual([
+      ["button", "abc"],
+      ["guest", "captured"],
+      ["owner", "captured"]
+    ])
+    expect(summarizeRun({ ...run, results })).toMatchObject({ unchanged: 1, changed: 2 })
+  })
+
+  it("divides only what is left between machines, and joins it into a whole run", async () => {
+    const { project, captures } = await createApprovedProject()
+    const build = await createFakeViteStorybook({ ...stories, card: heading("Bigger card") }, { files })
+    const parts = await Promise.all(
+      [1, 2].map(async (index) => {
+        const part = { index, count: 2 }
+        let plannedKeys: readonly string[] = []
+        const run = await project.run(build, {
+          onlyChangedSince: captures,
+          part,
+          onStart: ({ keys }) => void (plannedKeys = keys)
+        })
+
+        return { part, plannedKeys, run, captures: null }
+      })
+    )
+
+    // Each machine decides for its own two stories.
+    expect(parts.map(({ run }) => run.results.map(({ unchangedSince }) => unchangedSince ?? "captured"))).toEqual([
+      ["abc", "abc"],
+      ["captured", "captured"]
+    ])
+    expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
+  })
+
+  async function startHost(answer: RequestListener) {
+    const host = createServer(answer)
+    await new Promise<void>((resolve) => {
+      host.listen(0, "127.0.0.1", resolve)
+    })
+    onTestFinished(() => void host.close())
+
+    return `http://127.0.0.1:${(host.address() as AddressInfo).port}`
+  }
+
+  /** Shows a picture from another host, or its text if the browser may not use it. */
+  const showPicture = (address: string, crossOrigin = "anonymous") =>
+    `await new Promise((resolve) => root.append(Object.assign(new Image(), ${JSON.stringify({ crossOrigin, alt: "No picture", src: address })}, { onload: resolve, onerror: resolve })))`
+
+  it("always captures a story whose answer from another host can't be compared", async () => {
+    const host = await startHost(({ headers }, response) => {
+      const access = { "access-control-allow-origin": headers.origin, "access-control-allow-credentials": "true" }
+      response.writeHead(200, { ...access, "content-type": "image/svg+xml", "set-cookie": "member=yes" }).end(PICTURE)
+    })
+    const project = await createProject()
+    const { captures } = await project.runInFull(
+      await createFakeViteStorybook({
+        visitor: showPicture(`${host}/public`),
+        // The host can choose its answer by a cookie.
+        member: `${showPicture(`${host}/sign-in`, "use-credentials")}; ${showPicture(`${host}/me`, "use-credentials")}`,
+        // A script can show anything about an answer, such as its headers.
+        reader: `root.textContent = (await fetch("${host}/public")).headers.get("content-type")`
+      })
+    )
+
+    expect(Object.keys(captures?.stories ?? {})).toEqual(["visitor/default"])
+  })
+
+  it("leaves out a story with a picture from another host for as long as the page gets the same one", async () => {
+    let picture = PICTURE
+    let isAllowed = true
+    const host = await startHost(({ headers }, response) => {
+      const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
+      response.writeHead(200, { ...access, "content-type": "image/svg+xml", "cache-control": "no-store" }).end(picture)
+    })
+    const project = await createProject()
+    const build = await createFakeViteStorybook({ button: heading("Button"), online: showPicture(`${host}/logo.svg`) })
+    const { run, captures } = await project.runInFull(build)
+    await project.acceptEverything(run)
+    const summarize = async () => summarizeRun(await project.run(build, { onlyChangedSince: captures }))
+
+    expect(await summarize()).toMatchObject({ notCaptured: 2, unchanged: 2 })
+
+    isAllowed = false
+
+    expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
+
+    isAllowed = true
+    picture = PICTURE.replace("red", "blue")
+
+    expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
+  })
+
+  it("leaves out stories that share a font from another host, which the browser loads only once", async () => {
+    let requests = 0
+    const host = await startHost((_request, response) => {
+      requests += 1
+      response
+        .writeHead(200, {
+          "access-control-allow-origin": "*",
+          "content-type": "font/ttf",
+          "cache-control": "max-age=3600"
+        })
+        .end(BOX_FONT)
+    })
+    const url = `${host}/boxes.ttf`
+    const style = `<style>@font-face { font-family: Boxes; src: url(${url}) } h1 { font-family: Boxes }</style>`
+    const names = ["one", "two", "three", "four", "five", "six"]
+    const project = await createProject()
+    const build = await createFakeViteStorybook(
+      Object.fromEntries(names.map((name) => [name, `root.innerHTML = "${style}<h1>${name}</h1>"`]))
+    )
+    const { run, captures } = await project.runInFull(build)
+    await project.acceptEverything(run)
+
+    expect(requests).toBeLessThan(names.length)
+    expect(summarizeRun(await project.run(build, { onlyChangedSince: captures }))).toMatchObject({ notCaptured: 6 })
+  })
+
+  it("finishes without a capture when nothing changed", async () => {
+    const { project } = await createApprovedProject()
+    const { online: _online, ...others } = stories
+    const build = await createFakeViteStorybook(others, { files })
+    const { captures } = await project.runInFull(build)
+
+    expect(summarizeRun(await project.run(build, { onlyChangedSince: captures }))).toMatchObject({
+      total: 4,
+      notCaptured: 3,
+      removed: 1
+    })
+  })
 })
 
 it("hands over the finished run before it waits for the browsers to close", async () => {

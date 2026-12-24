@@ -1,5 +1,6 @@
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { compareText } from "./capturePlan.ts"
+import type { SavedCaptures } from "./storySelection.ts"
 
 /** One machine's share of a run that several machines capture together. The first part has index 1. */
 export interface RunPart {
@@ -34,6 +35,8 @@ export interface FinishedPart {
   /** Every capture of the whole run, as this machine planned it. */
   plannedKeys: readonly string[]
   run: RunRecord
+  /** What this machine keeps for later runs, or null when it can't. */
+  captures: SavedCaptures | null
 }
 
 /** Deals the items out in turn, so that each part gets some of every component's stories. */

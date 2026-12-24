@@ -1,10 +1,13 @@
 import path from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vitest"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { VisualResult } from "../contracts/runRecord.ts"
-import { hashBytes } from "../engine/blobs.ts"
+import { createExternalFileLog } from "../engine/externalFiles.ts"
+import { saveCaptures } from "../engine/storySelection.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
+import { hashBytes } from "../hash.ts"
+import { readCaptures } from "./capturesFile.ts"
 import { startPart } from "./partFiles.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
@@ -27,7 +30,7 @@ it("reports the parts as one run, and fails until every part is there", async ()
   const dataDir = path.join(project.directory, ".refracto")
   const savePart = async (index: number, result: typeof button) => {
     const part = await startPart(dataDir, { index, count: 2 }, localFolder(path.join(dataDir, "images")))
-    await part.save(createRun([result]), [button.key, card.key])
+    await part.save(createRun([result]), [button.key, card.key], null)
   }
   await savePart(1, button)
   const incomplete = await project.refracto("merge")
@@ -42,6 +45,47 @@ it("reports the parts as one run, and fails until every part is there", async ()
   expect(complete.code).toBe(1)
   expect(complete.output).toContain("2 results: 1 unchanged, 1 new.")
   expect((await project.loadLatestRun())?.results.map(({ storyId }) => storyId)).toEqual(["button", "card"])
+})
+
+it("keeps what was captured for later runs, but not on a person's computer", async () => {
+  const button = resultFor("button", { status: "unchanged", image, unstable: false })
+  const project = await createRunProject()
+  const dataDir = path.join(project.directory, ".refracto")
+  const run = createRun([button])
+  const captures = saveCaptures({
+    run,
+    conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
+    fingerprints: {
+      stories: new Map([["button", hashBytes("button")]]),
+      shared: "",
+      covers: () => true,
+      expects: () => true
+    },
+    requestedFiles: new Map(),
+    externalFiles: createExternalFileLog(),
+    surprising: new Set()
+  })
+  const mergeOnePart = async () => {
+    const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
+    await part.save(run, [button.key], captures)
+
+    return project.refracto("merge")
+  }
+  vi.stubEnv("GITHUB_ACTIONS", undefined)
+  onTestFinished(() => void vi.unstubAllEnvs())
+
+  expect((await mergeOnePart()).code).toBe(0)
+  expect(await readCaptures(dataDir)).toBeNull()
+
+  vi.stubEnv("GITHUB_ACTIONS", "true")
+  vi.stubEnv("GITHUB_REF_NAME", "main")
+  vi.stubEnv("GITHUB_SHA", "def")
+  vi.stubEnv("GITHUB_EVENT_NAME", "push")
+  vi.stubEnv("GITHUB_STEP_SUMMARY", path.join(project.directory, "summary.md"))
+  vi.stubEnv("GITHUB_OUTPUT", path.join(project.directory, "output"))
+
+  expect((await mergeOnePart()).code).toBe(0)
+  expect(await readCaptures(dataDir)).toEqual(captures)
 })
 
 it.each(["0/4", "5/4", "2", "1/0"])("refuses to capture part %s", async (part) => {

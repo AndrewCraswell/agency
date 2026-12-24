@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { baselineEntrySchema, environmentSchema, failureReasonSchema } from "../adapters/manifests.ts"
+import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
+import type { SavedCaptures } from "../engine/storySelection.ts"
 import { modesSchema } from "./config.ts"
 
 /** The name of an image. It becomes part of a file path. */
@@ -66,14 +68,18 @@ const violation = z.strictObject({
   isNew: z.boolean()
 })
 
-const accessibility = z.discriminatedUnion("status", [
+const finishedCheck = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("checked"),
     reused: z.boolean(),
     strict: z.boolean(),
     violations: z.array(violation)
   }),
-  z.strictObject({ status: z.literal("off") }),
+  z.strictObject({ status: z.literal("off") })
+])
+
+const accessibility = z.discriminatedUnion("status", [
+  finishedCheck,
   z.strictObject({ status: z.literal("failed"), message: z.string() })
 ])
 
@@ -100,12 +106,40 @@ const result = z
     file: z.string().nullable(),
     hasTest: z.boolean(),
     durationMs: z.number(),
+    unchangedSince: z.string().optional(),
     baseline: baselineEntrySchema.strict().extend({ image: image.nullable() }).nullable(),
     acceptedViolations: z.record(z.string(), z.number()),
     outcome,
     decisions: z.strictObject({ image: z.null(), violations: z.null() })
   })
   .refine(({ key, storyId, mode }) => key === `${storyId}/${mode}`, "The key belongs to another story.")
+
+const externalAnswer = z.strictObject({
+  url: z.url({ protocol: /^https?$/ }),
+  request: z.partialRecord(z.enum(REQUEST_HEADERS), z.string()),
+  hash: z.string()
+})
+
+/** Checks what a run left for later ones. */
+export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
+  commit: z.string(),
+  settings: z.string(),
+  environment,
+  rendererId: z.string(),
+  shared: z.string(),
+  requestedFiles: z.record(z.string(), z.string().nullable()),
+  externalAnswers: z.record(z.string(), externalAnswer),
+  stories: z.record(
+    z.string(),
+    z.strictObject({
+      fingerprint: z.string(),
+      image,
+      externalAnswers: z.array(z.string()),
+      content: box.nullable(),
+      accessibility: finishedCheck
+    })
+  )
+})
 
 /**
  * Checks everything in a part of a run, because it can come from someone else's fork, and one bad value could keep the
@@ -131,5 +165,6 @@ export const partSchema: z.ZodType<FinishedPart> = z.strictObject({
     unreachableHosts: z.array(z.string()),
     results: z.array(result),
     review: z.null()
-  })
+  }),
+  captures: savedCapturesSchema.nullable()
 })

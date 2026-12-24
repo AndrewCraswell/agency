@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Load small copies of wide pictures in lists, and make the magnifier show more.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

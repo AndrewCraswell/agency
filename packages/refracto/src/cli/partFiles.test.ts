@@ -2,9 +2,10 @@ import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vitest"
 import { localFolder } from "../adapters/localFolder.ts"
-import { hashBytes, writeBlob } from "../engine/blobs.ts"
+import { writeBlob } from "../engine/blobs.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { hashBytes } from "../hash.ts"
 import { collectParts, deleteParts, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -18,12 +19,32 @@ it("carries the results and only the new images to the machine that joins the pa
   await writeBlob(part.blobs, bytes("approved"))
   const outcome = { status: "failed", reason: "play", message: "No button", image: drawn, content: null } as const
   const run = createRun([createResult({ baseline: { image: approved, violations: {} }, outcome })])
-  await part.save(run, ["button--primary/default"])
+  const captures = {
+    commit: "abc",
+    settings: "settings",
+    environment: run.environment,
+    rendererId: "image-1",
+    shared: hashBytes("shared"),
+    requestedFiles: { "logo.svg": hashBytes("logo"), "missing.svg": null },
+    externalAnswers: {
+      font: { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: hashBytes("font") }
+    },
+    stories: {
+      "button--primary/default": {
+        fingerprint: hashBytes("button"),
+        image: approved,
+        externalAnswers: ["font"],
+        content: null,
+        accessibility: { status: "off" }
+      }
+    }
+  } as const
+  await part.save(run, ["button--primary/default"], captures)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
   const parts = await collectParts(dataDir, other)
 
-  expect(parts).toEqual([{ part: { index: 1, count: 2 }, plannedKeys: ["button--primary/default"], run }])
+  expect(parts).toEqual([{ part: { index: 1, count: 2 }, plannedKeys: ["button--primary/default"], run, captures }])
   expect(await other.read(drawn)).toEqual(Buffer.from("new"))
   expect(await other.read(approved)).toBeNull()
   // The machine that captured keeps its images too.
@@ -33,26 +54,32 @@ it("carries the results and only the new images to the machine that joins the pa
   expect(await collectParts(dataDir, other)).toEqual([])
 })
 
-it("carries small copies too, but no file that only looks like one", async () => {
+it("carries the small copies of new images, but doesn't trust any other", async () => {
   const dataDir = await createTemporaryFolder()
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
   const preview = bytes("RIFF....WEBP")
-  await part.blobs.previews?.write(hashBytes("wide"), preview)
-  await part.blobs.previews?.write(hashBytes("page"), bytes("<script>alert(1)</script>"))
-  await part.save(createRun([]), [])
+  const [added, page, known] = await Promise.all(
+    ["added", "page", "known"].map((image) => writeBlob(part.blobs, bytes(image)))
+  )
+  await part.blobs.previews?.write(added!, preview)
+  await part.blobs.previews?.write(page!, bytes("<script>alert(1)</script>"))
+  await part.blobs.previews?.write(known!, preview)
+  await part.save(createRun([]), [], null)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
+  await writeBlob(other, bytes("known"))
   await collectParts(dataDir, other)
 
-  expect(await other.previews.read(hashBytes("wide"))).toEqual(Buffer.from(preview))
-  expect(await other.previews.read(hashBytes("page"))).toBeNull()
+  expect(await other.previews.read(added!)).toEqual(Buffer.from(preview))
+  expect(await other.previews.read(page!)).toBeNull()
+  expect(await other.previews.read(known!)).toBeNull()
 })
 
 it("names the file and the value when it can't use a part", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
   const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
-  await part.save({ ...createRun([]), startedAt: "yesterday" }, [])
+  await part.save({ ...createRun([]), startedAt: "yesterday" }, [], null)
 
   await expect(collectParts(dataDir, blobs)).rejects.toThrow(/part\.json[^]*run\.startedAt/)
 })
@@ -61,7 +88,7 @@ it("doesn't let a damaged image take the name of a good one", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
   const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
-  await part.save(createRun([]), [])
+  await part.save(createRun([]), [], null)
   const name = hashBytes("good")
   await writeFile(path.join(dataDir, "parts", "1-of-1", `${name}.png`), "damaged")
   await collectParts(dataDir, blobs)

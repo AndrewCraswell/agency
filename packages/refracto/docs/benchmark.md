@@ -113,11 +113,52 @@ be 40% slower than the next. A change was only kept if all 152 pictures stayed i
 image's files alone in 0.02. The whole capture used about 2 GB of memory, and the program in the container that passes
 messages on used 0.35 GB of it. Nearly all the time goes to the stories. On a fast machine with four at once, each one takes
 about 0.2 seconds to render, 0.16 to stop changing, 0.1 to finish drawing, 0.1 for the picture, and 0.2 for a new
-accessibility check. The waits in between keep the pictures the same, so they stay. The next large step is to capture only
-the stories that a change can affect.
+accessibility check. The waits in between keep the pictures the same, so they stay. What's left is to
+[capture fewer stories](#capturing-only-what-can-have-changed).
 
 The published image is a download of 187 MB, and Playwright's own image with the same browser is about 1 GB. Building it takes
 40 seconds on GitHub and about two minutes on the computer above.
+
+### Capturing only what can have changed
+
+A pull request captures only the stories whose finished files are different from those of the main branch, and
+[takes over the results of the others](design.md#capturing-only-what-can-have-changed). This was measured on December 23,
+2026, on real changes to this repository, each compared with the one before it.
+
+**How much it saves depends on the project.** Nearly every change to the review app in these days was to parts that all of
+its stories load, or to Refracto itself.
+
+| | `apps/legislation-web`, 183 stories | The review app, 120 to 308 stories |
+|---|---|---|
+| Changes | 5 merges | 30 commits and merges |
+| Nothing to capture | 4 | 10 |
+| Some stories to capture | 1, with 46 | 4, with 14 to 172 |
+| Every story to capture | 0 | 16 |
+| Captures in total | 46 instead of 915 | 4,481 instead of 6,959 |
+| In this repository, where a change to Refracto's engine captures everything | 412 | 5,789 |
+
+Other repositories use a released version of Refracto, so for them that last row only counts when they update it. Unstable
+stories are captured each time as well, which adds 2 to 5 for `apps/legislation-web`.
+
+**Left-out stories would have looked the same.** To prove it, 13 of these changes were captured twice: once with
+`--only-changed`, and once in full. Then each result that was taken over was compared with the real one, for the exact
+pixels of the picture and the accessibility problems.
+
+| | Changes | Left out | Different |
+|---|---|---|---|
+| `apps/legislation-web` | 3 | 493 of 549 | 0 |
+| The review app | 10 | 1,746 of 2,247 | 0 |
+
+One of the 10 changed what every story loads, so all 120 were captured. In one story, the accessibility problems were the
+same, but React had given the elements other generated IDs. That can happen between any two captures.
+
+**On GitHub**, in the container, with the review app's 311 stories. A run that captured them all on one machine needed 1:42
+for that step.
+
+| Change | Captured | Machines | Capturing took | Result |
+|---|---|---|---|---|
+| A taller row in the settings | 20 | 1 | 10 s | 2 changed |
+| Rounder comment boxes | 122 | 3 | 39 s, or 53 s for all 311 | 61 changed. Capturing all 311 found the same 61 |
 
 ### Doing more at once
 

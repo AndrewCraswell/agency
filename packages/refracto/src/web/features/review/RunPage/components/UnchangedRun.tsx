@@ -4,7 +4,9 @@ import type { RunDetails } from "../../../../../review/model.ts"
 import { PictureFan } from "../../../../shared/components/PictureFan/PictureFan.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { StatusIcon } from "../../../../shared/components/StatusIcon/StatusIcon.tsx"
+import { NotCapturedStories } from "./NotCapturedStories.tsx"
 import { RunHeader } from "./RunHeader.tsx"
+import { useUnchangedRunStyles } from "./UnchangedRun.styles.ts"
 
 export interface UnchangedRunProps {
   run: RunDetails
@@ -12,6 +14,7 @@ export interface UnchangedRunProps {
 
 export function UnchangedRun({ run }: UnchangedRunProps) {
   const navigate = useNavigate()
+  const classes = useUnchangedRunStyles()
 
   return (
     <>
@@ -30,6 +33,11 @@ export function UnchangedRun({ run }: UnchangedRunProps) {
       >
         {run.note ?? "Every story looks the same as on main."}
       </Placeholder>
+      {run.notCaptured && (
+        <div className={classes.notCaptured}>
+          <NotCapturedStories notCaptured={run.notCaptured} />
+        </div>
+      )}
     </>
   )
 }

@@ -9,7 +9,10 @@ const OPERATING_SYSTEMS: Partial<Record<NodeJS.Platform, OperatingSystem>> = {
   win32: "windows"
 }
 
-/** Runs browsers on this machine. */
+/**
+ * Runs browsers on this machine. It has no `rendererId`, because nothing shows all that decides how they draw. Someone can
+ * install a font at any time, for example.
+ */
 export function localRunner(options: { workersPerBrowser?: number } = {}): CaptureRunner {
   const { workersPerBrowser = 4 } = options
 

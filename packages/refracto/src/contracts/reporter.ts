@@ -30,6 +30,8 @@ export interface StoryToReview {
 export interface RunSummary {
   passed: boolean
   total: number
+  /** Results from an earlier run, for stories that can't have changed since. They also count below. */
+  notCaptured: number
   unchanged: number
   changed: number
   new: number

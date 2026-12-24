@@ -4,6 +4,7 @@ import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { checkBuilder } from "../engine/storybookBuild.ts"
 import { plural } from "../plural.ts"
+import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
 import { loadConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
@@ -19,6 +20,7 @@ const CLOSING_NOTICE_MS = 1000
 export interface RunFlags {
   accessibility: boolean
   buildDir?: string
+  onlyChanged?: boolean
   part?: RunPart
   workers?: number
 }
@@ -62,19 +64,30 @@ export async function run(flags: RunFlags): Promise<number> {
     modes: config.modes,
     workers: flags.workers ?? config.workers,
     part: flags.part,
+    ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR) }),
+    fingerprintStories: config.builder.fingerprintStories,
     timeoutMs: config.storyTimeoutMs,
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
     blobs: part?.blobs ?? config.blobs,
     records: config.records,
-    onStart: ({ total, workers, keys }) => {
+    onStart: ({ total, workers, keys, reason }) => {
       plannedKeys = keys
-      print(`Taking ${plural(total, "screenshot")} with ${plural(workers, "worker")}.`)
+
+      if (reason) {
+        print(`Capturing every story, because ${reason}.`)
+      }
+
+      print(
+        total === 0
+          ? "No story can have changed, so there is nothing to capture."
+          : `Taking ${plural(total, "screenshot")} with ${plural(workers, "worker")}.`
+      )
       progress.start(total)
     },
     onResult: progress.advance,
-    async onFinish(record) {
+    async onFinish(record, captures) {
       progress.stop()
 
       if (!flags.buildDir) {
@@ -84,10 +97,14 @@ export async function run(flags: RunFlags): Promise<number> {
       print(`Captured in ${formatSeconds(record.captureMs)} on ${record.environment.id}.`)
 
       if (part) {
-        await part.save(record, plannedKeys)
+        await part.save(record, plannedKeys, captures)
         print(`Saved part ${flags.part?.index} of ${flags.part?.count}. \`refracto merge\` joins the parts.`)
         passed = true
       } else {
+        if (captures) {
+          await writeCaptures(DATA_DIR, captures)
+        }
+
         passed = await reportRun(record, config.reporters, ci)
       }
 
