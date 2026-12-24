@@ -1,0 +1,250 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+import type { GithubApiOptions } from "../adapters/githubApi.ts"
+import { isForkBranch } from "../adapters/githubBaselines.ts"
+import {
+  commentOnPullRequest,
+  describeCapturing,
+  describeEnd,
+  describeReview,
+  describeStopped
+} from "../adapters/githubComment.ts"
+import { readGithubRun, watchGithubRun, type GithubRun } from "../adapters/githubRun.ts"
+import { showStatus, type GithubStatus } from "../adapters/githubStatus.ts"
+import type { RunSummary } from "../contracts/reporter.ts"
+import type { RunRecord } from "../contracts/runRecord.ts"
+import { summarizeRun } from "../engine/gate.ts"
+import { runAddress, storybookAddress } from "../reviewAddress.ts"
+import { findCiProvider } from "./ci.ts"
+import { loadConfig, type ResolvedConfig } from "./config.ts"
+import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
+import { downloadArtifact } from "./downloadArtifact.ts"
+import { saveJoinedRun } from "./merge.ts"
+import { print } from "./output.ts"
+import { measureParts, partsDirectory } from "./partFiles.ts"
+import { reportRun } from "./reportRun.ts"
+
+/** The dashboard has the newest runs in memory together, and anyone's pull request can send one. They have about 0.1 MB. */
+const MOST_BYTES = 1_000_000
+
+export interface FollowOptions {
+  config: ResolvedConfig
+  run: GithubRun
+  github: GithubApiOptions & { pollMs?: number }
+  /** The project's name in the artifacts, which comes from its folder. */
+  artifactId: string
+  dashboardUrl: string
+  /** The page with the log of this workflow. */
+  logUrl: string
+  download?: typeof downloadArtifact
+}
+
+type Stage =
+  | { name: "capturing" }
+  | { name: "finished"; run: RunRecord; summary: RunSummary }
+  | { name: "stopped"; reason: string; logUrl: string }
+
+/** Follows the run that GitHub started this workflow for, with the settings that GitHub puts in the environment. */
+export async function follow(): Promise<void> {
+  const read = (name: string) => {
+    const value = process.env[name]
+
+    if (!value) {
+      throw new Error(
+        `\`refracto follow\` needs ${name}. It runs in a GitHub workflow that starts on \`workflow_run\`.`
+      )
+    }
+
+    return value
+  }
+  const repository = read("GITHUB_REPOSITORY")
+  const token = read("GITHUB_TOKEN")
+  const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd())
+
+  await followRun({
+    config: await loadConfig(process.cwd()),
+    run: readGithubRun(JSON.parse(await readFile(read("GITHUB_EVENT_PATH"), "utf8"))),
+    github: { repository, readToken: async () => token, apiUrl: process.env.GITHUB_API_URL },
+    // The workflow that captures names its artifacts the same way.
+    artifactId: folder.split(path.sep).join("-") || "root",
+    dashboardUrl: read("REFRACTO_ADDRESS"),
+    logUrl: `${read("GITHUB_SERVER_URL")}/${repository}/actions/runs/${read("GITHUB_RUN_ID")}`
+  })
+}
+
+/**
+ * Saves a run for the dashboard while another workflow captures it, and links to it from its pull request: first to the
+ * Storybook, as soon as that is built, and then to the review.
+ *
+ * This process has secrets, and the other workflow may have run anyone's code. So nothing from there runs here. Its files
+ * are only data, and GitHub says which change they belong to.
+ */
+export async function followRun(options: FollowOptions): Promise<void> {
+  const { config, run, github, artifactId, dashboardUrl, logUrl, download = downloadArtifact } = options
+  const { records, storybooks } = config
+  const { id, branch, commit, title, author, startedAt, workflowRun } = run
+  const watcher = watchGithubRun(run, github)
+  const storybookArtifact = `refracto-storybook-${artifactId}`
+  const started = {
+    id,
+    project: config.project,
+    branch,
+    commit,
+    title,
+    author,
+    startedAt,
+    // All Storybooks share one address, where the code of a fork could read the others.
+    isUploadingStorybook: storybooks !== undefined && !isForkBranch(branch),
+    hasStopped: false
+  }
+  let stage: Stage = { name: "capturing" }
+  let hasStorybook = false
+  let lastComment: Promise<void> = Promise.resolve()
+
+  const fetchArtifact = (name: string, folder: string) =>
+    download({ repository: github.repository, workflowRun, name, folder })
+  const show = (status: GithubStatus) => showStatus(commit, status, github)
+
+  /** Writes how things stand now. One comment waits for the other, so that an old one never replaces a newer one. */
+  function comment(): Promise<void> {
+    const next = lastComment
+      .catch(() => undefined)
+      .then(() => {
+        const subject = { id, branch, commit, dashboardUrl, hasStorybook }
+
+        return commentOnPullRequest(run, describeStage(stage, subject), {
+          ...github,
+          isOnlyUpdate: stage.name === "stopped" || (stage.name === "finished" && stage.summary.passed && !hasStorybook)
+        })
+      })
+    lastComment = next
+
+    return next
+  }
+
+  async function showStage(): Promise<void> {
+    await Promise.all([
+      show({ name: "Refracto dashboard", ...describeStatus(stage, runAddress(dashboardUrl, id)) }),
+      // Until the Storybook can be opened, a comment has nothing to offer.
+      stage.name === "capturing" ? null : comment()
+    ])
+  }
+
+  async function publishStorybook(store: NonNullable<typeof storybooks>): Promise<void> {
+    try {
+      await fetchArtifact(storybookArtifact, STORYBOOK_DIR)
+      await store.save(id, STORYBOOK_DIR)
+      hasStorybook = true
+      print("The Storybook can be opened now.")
+    } catch (error) {
+      // The pictures can still be reviewed.
+      warn("The Storybook wasn't uploaded.", error)
+    }
+
+    started.isUploadingStorybook = false
+    await records.started?.save(started)
+    await show({
+      name: "Refracto Storybook",
+      state: hasStorybook ? "success" : "error",
+      description: hasStorybook ? "Ready" : "The upload failed. Open the log to see why.",
+      url: hasStorybook ? storybookAddress(dashboardUrl, id) : logUrl
+    })
+
+    if (hasStorybook) {
+      await comment()
+    }
+  }
+
+  async function saveResults(): Promise<Stage> {
+    await fetchArtifact(`refracto-part-*-of-${artifactId}`, partsDirectory(DATA_DIR))
+
+    if ((await measureParts(DATA_DIR)) > MOST_BYTES) {
+      throw new Error("These results are too large for the dashboard.")
+    }
+
+    const { run: saved } = await saveJoinedRun(config, { id, branch, commit })
+    await reportRun(saved, config.reporters, findCiProvider())
+
+    return { name: "finished", run: saved, summary: summarizeRun(saved) }
+  }
+
+  if (await records.loadRun(id)) {
+    print("This run is already saved.")
+    return
+  }
+
+  if (!(await watcher.waitForArtifact(storybookArtifact))) {
+    // Either nothing that the stories load has changed, or the Storybook couldn't be built. The pull request already says
+    // which, and only a comment about an earlier commit has to change.
+    const subject = { id, branch, commit, dashboardUrl, hasStorybook }
+    const text = (await watcher.waitForEnd()) ? describeEnd(subject, false) : describeStopped(subject, run.url)
+    await commentOnPullRequest(run, text, { ...github, isOnlyUpdate: true })
+    print("There is nothing to save.")
+    return
+  }
+
+  await records.started?.save(started)
+  const [uploading, announcing] = [
+    storybooks && started.isUploadingStorybook ? publishStorybook(storybooks) : Promise.resolve(),
+    showStage()
+  ].map((task) => task.catch((error: unknown) => warn("The pull request doesn't show how far this run is.", error)))
+
+  let failure: unknown = null
+
+  try {
+    await watcher.waitForEnd()
+    // The first machine makes this one, so without it there are no complete results.
+    stage = (await watcher.waitForArtifact(`refracto-part-0-of-${artifactId}`))
+      ? await saveResults()
+      : { name: "stopped", reason: "This run didn’t finish", logUrl: run.url }
+  } catch (error) {
+    // The reason can quote the results, which anyone can write. So it stays in the log, and the pull request links there.
+    stage = { name: "stopped", reason: "Refracto couldn’t save this run. Open the log to see why.", logUrl }
+    failure = error
+  }
+
+  await announcing
+  await showStage().catch((error: unknown) => {
+    failure ??= error
+  })
+  await uploading
+
+  if (stage.name === "stopped") {
+    started.hasStopped = true
+    await records.started?.save(started)
+  }
+
+  if (failure) {
+    throw failure
+  }
+}
+
+function describeStage(stage: Stage, subject: Parameters<typeof describeCapturing>[0]): string {
+  if (stage.name === "capturing") {
+    return describeCapturing(subject)
+  }
+
+  if (stage.name === "stopped") {
+    return describeStopped(subject, stage.logUrl)
+  }
+
+  return stage.summary.passed ? describeEnd(subject, true) : describeReview(subject, stage.run, stage.summary)
+}
+
+function describeStatus(stage: Stage, address: string): Omit<GithubStatus, "name"> {
+  if (stage.name === "capturing") {
+    return { state: "pending", description: "Taking pictures", url: address }
+  }
+
+  if (stage.name === "stopped") {
+    return { state: "error", description: stage.reason, url: stage.logUrl }
+  }
+
+  return stage.summary.passed
+    ? { state: "success", description: "Nothing to review", url: address }
+    : { state: "pending", description: "Waiting for a review", url: address }
+}
+
+function warn(problem: string, error: unknown): void {
+  console.error(`${problem} ${error instanceof Error ? error.message : String(error)}`)
+}

@@ -42,3 +42,28 @@ it("keeps the runs of projects apart, and reads a run again only after it change
   expect((await shop.listRuns(5)).map(({ title }) => title)).toEqual(["Bigger buttons", "Later"])
   expect(read).toHaveBeenCalledOnce()
 })
+
+it("keeps runs that have started apart from the finished ones", async () => {
+  const objects = memoryObjects()
+  const shop = runsIn(objects, "shop")
+  const start = (id: string) => ({
+    id,
+    project: "shop",
+    branch: "buttons",
+    commit: "abc",
+    title: "Bigger buttons",
+    author: null,
+    startedAt: "2026-01-01T00:00:00Z",
+    isUploadingStorybook: true,
+    hasStopped: false
+  })
+  await shop.started.save(start("2026-01-01"))
+  await shop.started.save(start("2026-01-02"))
+  await shop.started.save({ ...start("2026-01-01"), hasStopped: true })
+
+  expect((await shop.started.list(5)).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
+  expect(await shop.started.list(1)).toHaveLength(1)
+  expect(await shop.started.load("2026-01-01")).toEqual({ ...start("2026-01-01"), hasStopped: true })
+  expect(await runsIn(objects, "blog").started.load("2026-01-01")).toBeNull()
+  expect(await shop.listRuns(5)).toEqual([])
+})

@@ -3,6 +3,7 @@ import type { RunDetails } from "../../../../../review/model.ts"
 import { CardGrid } from "../../../../shared/components/CardGrid/CardGrid.tsx"
 import { Desk } from "../../../../shared/components/Desk/Desk.tsx"
 import { PictureSheet } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { StorybookButton } from "../../../../shared/components/StorybookButton/StorybookButton.tsx"
 import { formatNumber } from "../../../../shared/format.ts"
 import { useCapturingRunStyles } from "./CapturingRun.styles.ts"
 import { RunHeader } from "./RunHeader.tsx"
@@ -13,27 +14,30 @@ export interface CapturingRunProps {
 
 export function CapturingRun({ run }: CapturingRunProps) {
   const classes = useCapturingRunStyles()
-  const { progress } = run
+  const { progress, storybook } = run
 
   return (
     <>
       <RunHeader run={run} />
       <div className={classes.content}>
-        <div className={classes.progress}>
-          <Title3 as="h2" className={classes.title}>
-            Taking pictures
-          </Title3>
-          {progress ? (
-            <>
-              <ProgressBar value={progress.done} max={progress.total} thickness="large" aria-label="Captured" />
-              <Body1 className={classes.status}>
-                {formatNumber(progress.done)} of {formatNumber(progress.total)} stories
-                {progress.secondsLeft !== null && `, about ${progress.secondsLeft} seconds left`}
-              </Body1>
-            </>
-          ) : (
-            <ProgressBar thickness="large" aria-label="Captured" />
-          )}
+        <div className={classes.heading}>
+          <div className={classes.progress}>
+            <Title3 as="h2" className={classes.title}>
+              Taking pictures
+            </Title3>
+            {progress ? (
+              <>
+                <ProgressBar value={progress.done} max={progress.total} thickness="large" aria-label="Captured" />
+                <Body1 className={classes.status}>
+                  {formatNumber(progress.done)} of {formatNumber(progress.total)} stories
+                  {progress.secondsLeft !== null && `, about ${progress.secondsLeft} seconds left`}
+                </Body1>
+              </>
+            ) : (
+              <ProgressBar thickness="large" aria-label="Captured" />
+            )}
+          </div>
+          {storybook.state !== "missing" && <StorybookButton runId={run.id} />}
         </div>
         {progress && (
           <CardGrid minWidth={170}>

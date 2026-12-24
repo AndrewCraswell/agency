@@ -1,0 +1,95 @@
+name: Refracto dashboard
+
+# Saves a run of `refracto-review.yml` for a hosted dashboard, and links to it from the pull request. It starts together with
+# that run, on `workflow_run`. So the Storybook can be opened as soon as it is built, while pictures are still being taken.
+# Each release copies this to a public repository (see packages/refracto/action), so nothing here may name a file of this one.
+#
+# This runs for pull requests from forks too, and it has secrets. That is safe because GitHub always takes the workflow and the
+# code from the main branch. What the pull request built and captured is only data here: nothing from it runs, and
+# `refracto follow` checks it before it saves it.
+#
+# The job that calls this has to allow `actions: read`, `contents: read`, `pull-requests: write`, and `statuses: write`.
+on:
+  workflow_call:
+    inputs:
+      address:
+        description: The dashboard's address, such as `https://refracto.example.com`.
+        type: string
+        required: true
+      folder:
+        description: The project's folder. The same as for `refracto-review.yml`.
+        type: string
+        default: .
+      install:
+        description: Commands that install Refracto, run where the lockfile is. By default, `pnpm install` or `npm ci`.
+        type: string
+        default: ""
+      node-version:
+        description: The version of Node. Refracto needs 24 or later.
+        type: string
+        default: "24"
+    secrets:
+      environment:
+        description: What `refracto.config.ts` reads to save runs, such as the keys of a bucket. Lines of `NAME=value`.
+        required: true
+
+jobs:
+  save:
+    name: Save the run
+    # GitHub only promises to say that a run starts for its first attempt. Later ones are saved when they have ended.
+    if: github.event.action == 'in_progress' || github.event.workflow_run.run_attempt > 1
+    runs-on: ubuntu-latest
+    # Longer than the run that it follows.
+    timeout-minutes: 120
+    # When GitHub starts this twice for the same run, the second one finds the run saved.
+    concurrency:
+      group: >-
+        refracto-dashboard-${{ inputs.folder }}-${{ github.event.workflow_run.id }}-${{
+        github.event.workflow_run.run_attempt }}
+    env:
+      FOLDER: ${{ inputs.folder }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+      # The other workflow builds the Storybook in the meantime, so this has time.
+      - name: Install Refracto
+        env:
+          INSTALL: ${{ inputs.install }}
+        run: |
+          # The lockfile is in the project's folder or in one above it.
+          root=$(realpath --relative-to . "$FOLDER")
+          until [ "$root" = . ] || [ -e "$root/pnpm-lock.yaml" ] || [ -e "$root/package-lock.json" ]; do
+            root=$(dirname "$root")
+          done
+          for bin in "$root" "$FOLDER"; do echo "$PWD/$bin/node_modules/.bin" >> "$GITHUB_PATH"; done
+          cd "$root"
+          if [ -e pnpm-lock.yaml ]; then
+            npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
+          fi
+          if [ -n "$INSTALL" ]; then
+            bash -euo pipefail -c "$INSTALL"
+          elif [ -e pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+      - name: Save the run and its Storybook
+        working-directory: ${{ inputs.folder }}
+        env:
+          ENVIRONMENT: ${{ secrets.environment }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REFRACTO_ADDRESS: ${{ inputs.address }}
+        run: |
+          # Only this step gets them, so no package can read them while it is installed. GitHub hides the values in the log.
+          while IFS= read -r line; do
+            if [[ $line == *=?* ]]; then
+              echo "::add-mask::${line#*=}"
+              export "${line?}"
+            fi
+          done <<< "$ENVIRONMENT"
+          refracto follow

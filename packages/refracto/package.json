@@ -26,6 +26,8 @@
     "./adapters/*": "./src/adapters/*.ts",
     "./adapters/files": null,
     "./adapters/githubApi": null,
+    "./adapters/githubRun": null,
+    "./adapters/githubStatus": null,
     "./adapters/manifests": null,
     "./adapters/viteBuild": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
@@ -120,6 +122,8 @@
       },
       "./adapters/files": null,
       "./adapters/githubApi": null,
+      "./adapters/githubRun": null,
+      "./adapters/githubStatus": null,
       "./adapters/manifests": null,
       "./adapters/viteBuild": null,
       "./contracts/*": {

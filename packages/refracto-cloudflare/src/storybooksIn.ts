@@ -1,0 +1,70 @@
+import { readdir, readFile } from "node:fs/promises"
+import path from "node:path"
+import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { StorybookStore } from "@better-apps/refracto/contracts/storybookStore"
+import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
+import { START_PAGE, storybookFolder } from "./storybookSite.ts"
+
+const UPLOADS_AT_ONCE = 32
+
+/**
+ * Keeps the Storybooks of one project in an object store, where `storybookSite` finds them. The dashboard opens a Storybook
+ * once its start page is there, so that page comes last. When an upload fails halfway, the run has no Storybook.
+ */
+export function storybooksIn(objects: ObjectStore, project: string): StorybookStore {
+  return {
+    name: objects.name,
+    async save(runId, buildDir) {
+      const folder = storybookFolder(project, runId)
+      const startPage = path.join(buildDir, START_PAGE)
+      const files = await listFiles(buildDir)
+      const waiting = files.filter((file) => file !== startPage).values()
+
+      if (!files.includes(startPage)) {
+        throw new Error(`There is no Storybook in ${buildDir}, because it has no ${START_PAGE}.`)
+      }
+
+      async function upload(file: string) {
+        // Named as browsers ask for it, for example with `%20` for a space.
+        const { pathname } = new URL(
+          path.relative(buildDir, file).split(path.sep).map(encodeURIComponent).join("/"),
+          "http://a"
+        )
+        await objects.write(folder + pathname.slice(1), await readFile(file), {
+          contentType: contentTypeOf(file),
+          isImmutable: true
+        })
+      }
+
+      async function uploadNext() {
+        for (const file of waiting) {
+          await upload(file)
+        }
+      }
+
+      await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, uploadNext))
+      await upload(startPage)
+    }
+  }
+}
+
+/**
+ * A link in the build could point to any file on this computer, so links stay out.
+ * Node's own `recursive` option follows them.
+ */
+async function listFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files = await Promise.all(
+    entries.map((entry) => {
+      const file = path.join(directory, entry.name)
+
+      if (entry.isDirectory()) {
+        return listFiles(file)
+      }
+
+      return entry.isFile() ? [file] : []
+    })
+  )
+
+  return files.flat()
+}

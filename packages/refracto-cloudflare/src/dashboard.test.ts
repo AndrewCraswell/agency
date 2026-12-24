@@ -125,9 +125,28 @@ async function openDashboard() {
     })
   }
 
-  const { loadRun, saveRun } = runsIn(objects, "shop")
+  const { loadRun, saveRun, started } = runsIn(objects, "shop")
 
-  return { approve, commits: github.commits, trouble: github.trouble, send, saveRun, loadRun: () => loadRun(run.id) }
+  return {
+    approve,
+    commits: github.commits,
+    trouble: github.trouble,
+    send,
+    saveRun,
+    startRun: ({ id, branch = "feature/buttons" }: { id: string; branch?: string }) =>
+      started.save({
+        id,
+        branch,
+        project: "shop",
+        commit: "abc",
+        title: "Bigger buttons",
+        author: null,
+        startedAt: new Date().toISOString(),
+        isUploadingStorybook: false,
+        hasStopped: false
+      }),
+    loadRun: () => loadRun(run.id)
+  }
 }
 
 it("asks everyone to sign in first", async () => {
@@ -202,8 +221,22 @@ it("links every run to its own Storybook, if it has one", async () => {
   expect((await read("/api/project")).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
 })
 
+it("opens the Storybook of a run while its pictures are taken", async () => {
+  const { send, startRun } = await openDashboard()
+  const id = "2026-01-08T12-00-00-1-1Z"
+  await startRun({ id })
+
+  expect(await (await send(`/api/runs/${id}`, "bob")).json()).toMatchObject({
+    outcome: "capturing",
+    storybook: { state: "ready", url: `/storybooks/${id}` }
+  })
+  expect((await send(`/storybooks/${id}/`, "bob")).headers.get("location")).toBe(
+    `https://storybooks.example.com/${id}/`
+  )
+})
+
 it("never opens the Storybook of a fork, whose code could read the other Storybooks", async () => {
-  const { saveRun, send } = await openDashboard()
+  const { saveRun, send, startRun } = await openDashboard()
   await saveRun({ ...run, id: "2026-01-08T12-00-00-000Z", branch: "eve:feature/buttons" })
   const page = await send("/storybooks/2026-01-08T12-00-00-000Z/", "ada")
 
@@ -211,6 +244,8 @@ it("never opens the Storybook of a fork, whose code could read the other Storybo
   expect(await (await send("/api/runs/2026-01-08T12-00-00-000Z", "ada")).json()).toMatchObject({
     storybook: { state: "missing" }
   })
+  await startRun({ id: "2026-01-08T13-00-00-1-1Z", branch: "eve:feature/buttons" })
+  expect((await send("/storybooks/2026-01-08T13-00-00-1-1Z/", "ada")).status).toBe(403)
   // Nobody knows where the Storybook of an unknown run is from.
   expect((await send("/storybooks/2026-01-09T12-00-00-000Z/", "ada")).status).toBe(404)
 })

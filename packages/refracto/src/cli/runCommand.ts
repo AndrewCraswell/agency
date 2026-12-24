@@ -7,7 +7,7 @@ import { plural } from "../plural.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
 import { loadConfig } from "./config.ts"
-import { DATA_DIR } from "./dataDir.ts"
+import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { formatSeconds, print } from "./output.ts"
 import { startPart } from "./partFiles.ts"
 import { createRunBinary, readGitDetails } from "./processes.ts"
@@ -37,7 +37,7 @@ export async function run(flags: RunFlags): Promise<number> {
   const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
   await ignoreLocalData()
 
-  const buildDir = path.resolve(flags.buildDir ?? path.join(DATA_DIR, "storybook"))
+  const buildDir = path.resolve(flags.buildDir ?? STORYBOOK_DIR)
 
   if (!flags.buildDir) {
     print("Building the Storybook.")

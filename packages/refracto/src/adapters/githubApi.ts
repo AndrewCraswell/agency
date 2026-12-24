@@ -11,11 +11,15 @@ export interface GithubApiOptions {
 export function githubApi({ repository, readToken, apiUrl = "https://api.github.com" }: GithubApiOptions) {
   return async (
     path: string,
-    { accept = "application/vnd.github+json", ...init }: RequestInit & { accept?: string } = {}
+    {
+      accept = "application/vnd.github+json",
+      ...init
+    }: RequestInit & { accept?: string; headers?: Record<string, string> } = {}
   ): Promise<Response> =>
     fetch(`${apiUrl}/repos/${repository}/${path}`, {
       ...init,
       headers: {
+        ...init.headers,
         accept,
         authorization: `Bearer ${await readToken()}`,
         "user-agent": "refracto",

@@ -1,0 +1,312 @@
+import { cp } from "node:fs/promises"
+import path from "node:path"
+import { expect, it, onTestFinished, vi } from "vitest"
+import { localFiles } from "../adapters/localFiles.ts"
+import { localFolder } from "../adapters/localFolder.ts"
+import { runsIn } from "../adapters/objectStorage.ts"
+import type { StorybookStore } from "../contracts/storybookStore.ts"
+import { startFakeGithub, type FakeComment } from "../fixtures/fakeGithub.ts"
+import { memoryObjects } from "../fixtures/memoryObjects.ts"
+import { createResult, createRun } from "../fixtures/results.ts"
+import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { hashBytes } from "../hash.ts"
+import { loadConfig } from "./config.ts"
+import { followRun } from "./follow.ts"
+import { startPart } from "./partFiles.ts"
+
+const ID = "2026-01-07T12-00-00-5-1Z"
+const DASHBOARD = "https://refracto.example.com"
+const LOG = "https://github.com/shop/web/actions/runs/6"
+const CAPTURE_LOG = "https://github.com/shop/web/actions/runs/5"
+const NOW = "2026-01-07T12:01:00Z"
+const image = hashBytes("image")
+
+const earlierComment = (): FakeComment => ({
+  id: 1,
+  user: { login: "github-actions[bot]" },
+  body: "<!-- refracto -->\nTaking pictures of an older commit"
+})
+
+const changed = createResult({
+  baseline: null,
+  outcome: {
+    status: "captured",
+    visual: { status: "new", image, previous: null },
+    accessibility: { status: "off" },
+    content: null
+  }
+})
+
+interface Options {
+  branch?: string
+  comments?: FakeComment[]
+  commit?: string
+  saveStorybook?: StorybookStore["save"]
+}
+
+/** Starts to follow a run of a pull request, in a project that keeps its runs in a bucket. */
+async function startFollowing({
+  branch = "buttons",
+  comments = [],
+  commit = "new",
+  saveStorybook = () => Promise.resolve()
+}: Options = {}) {
+  const startFolder = process.cwd()
+  const project = await createTemporaryFolder()
+  const captured = await createTemporaryFolder()
+  process.chdir(project)
+  onTestFinished(() => process.chdir(startFolder))
+  // The command prints its progress, which would only fill the log of the tests.
+  vi.spyOn(process.stdout, "write").mockReturnValue(true)
+  const print = vi.spyOn(console, "error").mockReturnValue()
+  onTestFinished(() => void vi.restoreAllMocks())
+
+  const github = await startFakeGithub(branch.includes(":") ? branch : `shop:${branch}`, comments)
+  const runs = runsIn(memoryObjects(), "shop")
+  const save = vi.fn<StorybookStore["save"]>(saveStorybook)
+  const addArtifact = (name: string) => github.artifacts.push({ name, created_at: NOW })
+  const finish = (conclusion: string) => Object.assign(github.run, { status: "completed", conclusion })
+  const following = followRun({
+    config: {
+      ...(await loadConfig(project)),
+      project: "shop",
+      reporters: [],
+      records: { ...localFiles(), ...runs },
+      storybooks: { name: "memory", save }
+    },
+    run: {
+      id: ID,
+      branch,
+      commit,
+      title: "Bigger buttons",
+      author: null,
+      startedAt: "2026-01-07T12:00:00Z",
+      workflowRun: 5,
+      attempt: 1,
+      url: CAPTURE_LOG
+    },
+    github: { ...github.api, pollMs: 5 },
+    artifactId: "shop",
+    dashboardUrl: DASHBOARD,
+    logUrl: LOG,
+    async download({ name, folder }) {
+      if (name.startsWith("refracto-part-")) {
+        await cp(path.join(captured, "parts"), folder, { recursive: true })
+      }
+    }
+  })
+  // A test looks at the result later, and Node would complain until then.
+  following.catch(() => undefined)
+
+  return {
+    ...github,
+    following,
+    print,
+    runs,
+    save,
+    finish,
+    addStorybook: () => addArtifact("refracto-storybook-shop"),
+    /** Hands over the results as the other workflow does, and ends it. */
+    async finishWith(result: typeof changed, planned = [result.key]) {
+      const part = await startPart(captured, { index: 1, count: 1 }, localFolder(path.join(captured, "images")))
+      // The code of a pull request can say anything about itself.
+      await part.save({ ...createRun([result]), id: "other", branch: "main", commit: "other" }, planned, null)
+      addArtifact("refracto-part-0-of-shop")
+      finish("failure")
+    }
+  }
+}
+
+it("links to the Storybook while pictures are taken, and then to the review, in the same comment", async () => {
+  const { addStorybook, comments, finishWith, following, links, runs, save, statuses } = await startFollowing()
+  addStorybook()
+  await expect.poll(() => comments[0]?.body).toContain("Taking pictures")
+
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  expect(save).toHaveBeenCalledWith(ID, ".refracto/storybook")
+  expect(statuses).toEqual(["Refracto dashboard: pending, Taking pictures", "Refracto Storybook: success, Ready"])
+  expect(links).toEqual([`${DASHBOARD}/runs/${ID}`, `${DASHBOARD}/storybooks/${ID}/`])
+  expect(await runs.started.load(ID)).toMatchObject({
+    project: "shop",
+    branch: "buttons",
+    commit: "new",
+    title: "Bigger buttons",
+    isUploadingStorybook: false,
+    hasStopped: false
+  })
+
+  await finishWith(changed)
+  await following
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain("1 of 1 story to review")
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  expect(statuses.slice(2)).toEqual(["Refracto dashboard: pending, Waiting for a review"])
+  expect(await runs.loadRun(ID)).toMatchObject({ branch: "buttons", commit: "new", results: [{ key: changed.key }] })
+})
+
+it("says so when no story changed", async () => {
+  const { addStorybook, comments, finishWith, following, statuses } = await startFollowing()
+  addStorybook()
+  await finishWith(
+    createResult({
+      baseline: { image, violations: {} },
+      outcome: {
+        status: "captured",
+        visual: { status: "unchanged", image, unstable: false },
+        accessibility: { status: "off" },
+        content: null
+      }
+    })
+  )
+  await following
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain("Nothing to review")
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  expect(statuses.at(-1)).toBe("Refracto dashboard: success, Nothing to review")
+})
+
+it("shows the review without waiting for a slow Storybook, and adds the link later", async () => {
+  const upload = Promise.withResolvers<void>()
+  const { addStorybook, comments, finishWith, following, runs, statuses } = await startFollowing({
+    saveStorybook: () => upload.promise
+  })
+  addStorybook()
+  await finishWith(changed)
+  await expect.poll(() => comments[0]?.body).toContain("to review")
+
+  expect(comments[0]?.body).not.toContain("storybook")
+  expect(statuses.at(-1)).toBe("Refracto dashboard: pending, Waiting for a review")
+  expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: true })
+
+  upload.resolve()
+  await following
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain("to review")
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: false })
+})
+
+it("still shows the review when the Storybook can't be uploaded", async () => {
+  const { addStorybook, comments, finishWith, following, links, print, statuses } = await startFollowing({
+    saveStorybook: () => Promise.reject(new Error("R2 is busy."))
+  })
+  addStorybook()
+  await expect
+    .poll(() => statuses.at(-1))
+    .toBe("Refracto Storybook: error, The upload failed. Open the log to see why.")
+
+  expect(links.at(-1)).toBe(LOG)
+  expect(comments).toEqual([])
+
+  await finishWith(changed)
+  await following
+
+  expect(comments[0]?.body).toContain("to review")
+  expect(comments[0]?.body).not.toContain("storybook")
+  expect(print).toHaveBeenCalledWith("The Storybook wasn't uploaded. R2 is busy.")
+})
+
+it("leaves the pull request to the newer push when that one stops the run", async () => {
+  const comments = [earlierComment()]
+  const { addStorybook, finish, following, runs, statuses } = await startFollowing({ comments, commit: "old" })
+  addStorybook()
+  await expect.poll(() => statuses).toHaveLength(2)
+  finish("cancelled")
+  await following
+
+  expect(comments).toEqual([earlierComment()])
+  expect(statuses.at(-1)).toBe("Refracto dashboard: error, This run didn’t finish")
+  expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
+  expect(await runs.loadRun(ID)).toBeNull()
+})
+
+it("says that a run stopped without results, and links to its log", async () => {
+  const { addStorybook, comments, finish, following, links } = await startFollowing()
+  addStorybook()
+  await expect.poll(() => comments).toHaveLength(1)
+  finish("failure")
+  await following
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain("This run didn’t finish")
+  expect(comments[0]?.body).toContain(CAPTURE_LOG)
+  expect(links.at(-1)).toBe(CAPTURE_LOG)
+})
+
+it.each([
+  { conclusion: "failure", text: "This run didn’t finish" },
+  { conclusion: "success", text: "Nothing to review" }
+])("only changes an older comment when there is no Storybook ($conclusion)", async ({ conclusion, text }) => {
+  const quiet = await startFollowing()
+  quiet.finish(conclusion)
+  await quiet.following
+
+  expect([quiet.comments, quiet.statuses]).toEqual([[], []])
+  expect(await quiet.runs.started.load(ID)).toBeNull()
+
+  const comments = [earlierComment()]
+  const updating = await startFollowing({ comments })
+  updating.finish(conclusion)
+  await updating.following
+
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain(text)
+  expect(comments[0]?.body).not.toContain(`/runs/${ID}`)
+})
+
+it("never publishes the Storybook of a fork", async () => {
+  const { addStorybook, comments, finishWith, following, runs, save, statuses } = await startFollowing({
+    branch: "ada:buttons"
+  })
+  addStorybook()
+  await expect.poll(() => statuses).toEqual(["Refracto dashboard: pending, Taking pictures"])
+
+  expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: false })
+
+  await finishWith(changed)
+  await following
+
+  expect(save).not.toHaveBeenCalled()
+  expect(statuses).toHaveLength(2)
+  expect(comments[0]?.body).toContain("push them to the fork")
+  expect(comments[0]?.body).not.toContain("storybook")
+})
+
+it("reports results that it can't save, and keeps the reason in its own log", async () => {
+  const { addStorybook, comments, finishWith, following, links, runs, statuses } = await startFollowing()
+  addStorybook()
+  await finishWith(changed, [changed.key, "card/default"])
+
+  await expect(following).rejects.toThrow("some stories are missing")
+  expect(statuses.at(-1)).toBe("Refracto dashboard: error, Refracto couldn’t save this run. Open the log to see why.")
+  expect(links.at(-1)).toBe(LOG)
+  expect(comments[0]?.body).toContain("This run didn’t finish")
+  expect(comments[0]?.body).not.toContain("card")
+  expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
+})
+
+it("refuses results that are too large for the dashboard", async () => {
+  const { addStorybook, finishWith, following, runs } = await startFollowing()
+  addStorybook()
+  await finishWith({ ...changed, title: "x".repeat(1_100_000) })
+
+  await expect(following).rejects.toThrow("too large")
+  expect(await runs.loadRun(ID)).toBeNull()
+})
+
+it("doesn't touch a run that is already saved", async () => {
+  const { addStorybook, finishWith, following } = await startFollowing()
+  addStorybook()
+  await finishWith(changed)
+  await following
+  const again = await startFollowing()
+  await again.runs.saveRun({ ...createRun([]), id: ID, title: "Reviewed" })
+  // The first question to GitHub comes after this one, so the run is there in time.
+  again.finish("success")
+  await again.following
+
+  expect((await again.runs.loadRun(ID))?.title).toBe("Reviewed")
+})

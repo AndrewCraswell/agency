@@ -4,8 +4,8 @@ import path from "node:path"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { expect, it, onTestFinished, vi } from "vitest"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
-import { publishStorybook } from "./publishStorybook.ts"
 import { r2Binding } from "./r2Binding.ts"
+import { storybooksIn } from "./storybooksIn.ts"
 import { storybookSite } from "./storybookSite.ts"
 
 const SITE = "https://storybooks.example.com"
@@ -22,12 +22,11 @@ async function openSite() {
   await writeFile(path.join(directory, "assets", "big button.js"), "export {}")
   const objects = r2Binding(memoryBucket())
   const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl: SITE, secret: "secret" })
-  const count = await publishStorybook(objects, { directory, project: "shop", runId: RUN })
+  await storybooksIn(objects, "shop").save(RUN, directory)
   const open = (url: string, cookie = "", headers = {}) =>
     site.answer(new Request(new URL(url, SITE), { headers: { cookie, ...headers } }))
 
   return {
-    count,
     open,
     letIn: site.letIn,
     /** Follows the dashboard's link, and returns the cookie that the browser keeps. */
@@ -51,7 +50,10 @@ it("leaves out links, because they could point to any file on the computer that 
   // Windows lets everyone make this kind of link. Other systems ignore the kind.
   await symlink(elsewhere, path.join(directory, "linked"), "junction")
 
-  expect(await publishStorybook(r2Binding(memoryBucket()), { directory, project: "shop", runId: RUN })).toBe(1)
+  const objects = r2Binding(memoryBucket())
+  await storybooksIn(objects, "shop").save(RUN, directory)
+
+  expect((await objects.list("", 10)).map(({ key }) => key)).toEqual([`projects/shop/storybooks/${RUN}/index.html`])
 })
 
 it("has no Storybook when only a part of it arrived", async () => {
@@ -60,7 +62,7 @@ it("has no Storybook when only a part of it arrived", async () => {
   await writeFile(path.join(directory, "broken.js"), "")
   const objects = r2Binding(memoryBucket())
   const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl: SITE, secret: "secret" })
-  const publish = (store: ObjectStore) => publishStorybook(store, { directory, project: "shop", runId: RUN })
+  const publish = (store: ObjectStore) => storybooksIn(store, "shop").save(RUN, directory)
 
   await expect(publish(objects)).rejects.toThrow("it has no index.html")
 
@@ -79,12 +81,11 @@ it("has no Storybook when only a part of it arrived", async () => {
 })
 
 it("shows a run's Storybook to someone the dashboard let in", async () => {
-  const { count, enter, open } = await openSite()
+  const { enter, open } = await openSite()
   const { cookie, location } = await enter(RUN)
   const page = await open(`/${RUN}/`, cookie)
   const script = await open(`/${RUN}/assets/big button.js`, cookie)
 
-  expect(count).toBe(2)
   // The pass is gone from the address, so that sharing the address shares nothing else.
   expect(location).toBe(`${SITE}/${RUN}/?path=%2Fstory%2Fbutton--primary`)
   expect([page.status, page.headers.get("content-type")]).toEqual([200, "text/html; charset=utf-8"])
