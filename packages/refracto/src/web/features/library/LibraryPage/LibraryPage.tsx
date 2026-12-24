@@ -1,17 +1,16 @@
 import { Button } from "@fluentui/react-components"
-import { BookOpen20Regular, DocumentSearch32Regular } from "@fluentui/react-icons"
+import { DocumentSearch32Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
 import { useNavigate } from "@tanstack/react-router"
 import { uniq } from "es-toolkit"
 import { plural } from "../../../../plural.ts"
 import { useGetComponentsQuery, useGetProjectQuery } from "../../../shared/api/reviewApi.ts"
-import { Hint } from "../../../shared/components/Hint/Hint.tsx"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { PictureFan } from "../../../shared/components/PictureFan/PictureFan.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleton.tsx"
-import { useOpenStory } from "../../../shared/hooks/useOpenStory.ts"
+import { StorybookButton } from "../../../shared/components/StorybookButton/StorybookButton.tsx"
 import { ComponentGroups } from "./components/ComponentGroups.tsx"
 import { ComponentTable } from "./components/ComponentTable.tsx"
 import { LibraryFilters } from "./components/LibraryFilters.tsx"
@@ -22,18 +21,11 @@ import { useLibraryFilters } from "./useLibraryFilters.ts"
 export function LibraryPage() {
   const classes = useLibraryPageStyles()
   const navigate = useNavigate()
-  const { storybookProblem, openStorybook } = useOpenStory()
   const { data: project } = useGetProjectQuery()
   const { data: components, error, isFetching, refetch } = useGetComponentsQuery()
   const filters = useLibraryFilters()
   const shown = components?.filter(filters.includes) ?? []
   useDocumentTitle("Library - Refracto")
-
-  const storybookButton = (
-    <Button icon={<BookOpen20Regular />} disabledFocusable={storybookProblem !== null} onClick={() => openStorybook()}>
-      Open Storybook
-    </Button>
-  )
 
   if (error && !components) {
     return (
@@ -67,15 +59,7 @@ export function LibraryPage() {
       scope={
         project && `${plural(project.componentCount, "component")}, ${plural(project.storyCount, "story", "stories")}`
       }
-      actions={
-        storybookProblem ? (
-          <Hint isDescription label={storybookProblem}>
-            {storybookButton}
-          </Hint>
-        ) : (
-          storybookButton
-        )
-      }
+      actions={<StorybookButton />}
     >
       <div className={classes.content}>
         <LibraryFilters filters={filters} kinds={components && uniq(components.map(({ kind }) => kind))} />

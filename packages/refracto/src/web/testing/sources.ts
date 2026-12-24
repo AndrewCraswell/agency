@@ -53,6 +53,15 @@ export const withStoriesNotCaptured: SourceChange = (demo) => ({
   }
 })
 
+/** The run has its results, and its Storybook is still on the way. */
+export const withUploadingStorybook: SourceChange = (demo) => ({
+  async loadRun(id) {
+    const run = await demo.loadRun(id)
+
+    return run && { ...run, storybook: { state: "uploading" } }
+  }
+})
+
 /** Takes away the approved picture of the primary button, and lets the vertical tabs crash. */
 export const withBlockedStories: SourceChange = (demo) => ({
   async loadRun(id) {

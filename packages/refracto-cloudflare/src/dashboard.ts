@@ -43,7 +43,7 @@ export interface DashboardOptions {
   assets: { fetch(request: Request): Promise<Response> }
   objects: ObjectStore
   signIn: SignIn
-  storybooks: Pick<StorybookSite, "has" | "letIn">
+  storybooks: Pick<StorybookSite, "has" | "isolatesRuns" | "letIn">
   project: string
   /** The owner and the name on GitHub, such as `ada/shop`. */
   repository: string
@@ -93,8 +93,11 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     return earlier && Date.now() - earlier.checkedAt < ACCESS_LIFE_MS ? earlier.access : readAccess(reviewer)
   }
 
-  async function findStorybook({ id, branch }: RunRecord): Promise<RunStorybook> {
-    const isReady = !isForkBranch(branch) && (await storybooks.has(id))
+  /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
+  const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
+
+  async function findStorybook({ id, branch }: Pick<RunRecord, "id" | "branch">): Promise<RunStorybook> {
+    const isReady = canOpenStorybook(branch) && (await storybooks.has(id))
 
     return isReady ? { state: "ready", url: `${STORYBOOKS}/${id}` } : { state: "missing" }
   }
@@ -121,17 +124,16 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     })
   }
 
-  /** Every Storybook is on the same address, where code in one can read the others. So a fork's Storybook never opens. */
   async function openStorybook(runId: string, page: string): Promise<Response> {
-    const run = await runs.loadRun(runId)
+    const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
 
     if (!run) {
       return new Response("There is no run at this address.", { status: 404 })
     }
 
-    return isForkBranch(run.branch)
-      ? new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
-      : Response.redirect(await storybooks.letIn(runId, page), 302)
+    return canOpenStorybook(run.branch)
+      ? Response.redirect(await storybooks.letIn(runId, page), 302)
+      : new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
   }
 
   /**

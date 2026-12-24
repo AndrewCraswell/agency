@@ -4,7 +4,7 @@ import type { CiProvider } from "../contracts/ciProvider.ts"
 import type { Reporter, RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { describeUnchangedResults } from "../unchangedResults.ts"
-import { commentOnPullRequest } from "./githubComment.ts"
+import { readGithubRun } from "./githubRun.ts"
 
 const LIST_LIMIT = 50
 
@@ -21,16 +21,6 @@ const pullRequestEvent = z.object({
       repo: repository.nullable()
     }),
     base: z.object({ repo: repository })
-  })
-})
-
-/** What a workflow gets that starts after another one. It knows more than the code that the other one ran. */
-const workflowRunEvent = z.object({
-  repository,
-  workflow_run: z.object({
-    head_branch: z.string(),
-    head_sha: z.string(),
-    head_repository: repository.extend({ owner: z.object({ login: z.string() }) }).nullable()
   })
 })
 
@@ -55,11 +45,9 @@ export function githubActions(): CiProvider {
 
       // This fails if the event can't be read. The environment names the main branch here, which a fork must not pass for.
       if (environment.GITHUB_EVENT_NAME === "workflow_run") {
-        const { repository: own, workflow_run: run } = workflowRunEvent.parse(event)
-        const { head_branch: branch, head_sha: commit, head_repository: origin } = run
-        const isFork = origin?.full_name !== own.full_name
+        const { branch, commit } = readGithubRun(event)
 
-        return { branch: isFork ? `${origin?.owner.login ?? "unknown"}:${branch}` : branch, commit }
+        return { branch, commit }
       }
 
       return { branch: environment.GITHUB_REF_NAME || "unknown", commit: environment.GITHUB_SHA || "unknown" }
@@ -79,19 +67,6 @@ function jobSummary(): Reporter {
       }
 
       await appendFile(file, describeRun(run, summary))
-
-      // The next steps of the job can then link to the run.
-      if (process.env.GITHUB_OUTPUT) {
-        await appendFile(process.env.GITHUB_OUTPUT, `run-id=${run.id}\n`)
-      }
-
-      const { GITHUB_API_URL: apiUrl, GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token } = process.env
-      const { REFRACTO_ADDRESS: dashboardUrl } = process.env
-
-      // Only the workflow that saves runs for the dashboard has these two.
-      if (dashboardUrl && token && repository) {
-        await commentOnPullRequest(run, summary, { repository, token, dashboardUrl, apiUrl })
-      }
 
       return file
     }

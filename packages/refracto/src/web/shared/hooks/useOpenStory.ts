@@ -13,7 +13,8 @@ const EDITOR_SCHEMES = {
 
 const STORYBOOK_PROBLEMS: Readonly<Record<Exclude<RunStorybook["state"], "ready">, string>> = {
   missing: "There’s no saved Storybook",
-  replaced: "The saved Storybook is from another run"
+  replaced: "The saved Storybook is from another run",
+  uploading: "Uploading"
 }
 
 export type StoryLocation = Pick<Shot, "file" | "storyId">

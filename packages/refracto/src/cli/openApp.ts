@@ -4,13 +4,13 @@ import { fileExists } from "../adapters/files.ts"
 import { createLocalSource } from "../review/local/createLocalSource.ts"
 import { serveReview } from "../review/server.ts"
 import { loadConfig } from "./config.ts"
+import { STORYBOOK_DIR } from "./dataDir.ts"
 import { openExternally } from "./openExternally.ts"
 import { print } from "./output.ts"
 import { readGitDetails, readGitUser } from "./processes.ts"
 import { serveSavedStorybook } from "./savedStorybook.ts"
 
 const APP_DIR = fileURLToPath(new URL("../../dist/web", import.meta.url))
-const STORYBOOK_DIR = path.join(".refracto", "storybook")
 
 export interface OpenFlags {
   port: number

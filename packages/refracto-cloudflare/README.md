@@ -10,12 +10,14 @@ import { defineConfig } from "@better-apps/refracto"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { r2 } from "@repo/refracto-cloudflare/r2"
+import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
 
 const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
 
 export default defineConfig({
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") }
+  records: { ...localFiles(), ...runsIn(objects, "shop") },
+  storybooks: storybooksIn(objects, "shop")
 })
 ```
 
@@ -27,17 +29,17 @@ bucket. Everything a team saves is in three folders: `images/` and `previews/`, 
 
 `src/worker.ts` is the Worker. It needs these connections and settings:
 
-| Name                                          | What it is                                                                                                                                                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BUCKET`                                      | The R2 bucket                                                                                                                                                                                        |
-| `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address to the Worker first, because one Worker answers for two sites. Answer unknown addresses with `index.html`                |
-| `ADDRESS`                                     | The dashboard's own address, such as `https://refracto.example.com`                                                                                                                                  |
-| `STORYBOOK_ADDRESS`                           | Another address of the same Worker, which shows the Storybooks. Use the Worker's own `workers.dev` address here and your own domain for the dashboard, so that browsers treat them as separate sites |
-| `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                  |
-| `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                 |
-| `FOLDER`                                      | The project's folder in the repository                                                                                                                                                               |
-| `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                |
-| `SIGN_IN_SECRET`                              | A long random text that encrypts the cookies. A secret                                                                                                                                               |
+| Name                                          | What it is                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BUCKET`                                      | The R2 bucket                                                                                                                                                                                                                                                    |
+| `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address to the Worker first, because one Worker answers for two sites. Answer unknown addresses with `index.html`                                                                            |
+| `ADDRESS`                                     | The dashboard's own address, such as `https://refracto.example.com`                                                                                                                                                                                              |
+| `STORYBOOK_ADDRESS`                           | Another address of the same Worker, which shows the Storybooks. Use the Worker's own `workers.dev` address here and your own domain for the dashboard, so that browsers treat them as separate sites. With a star, [each run gets its own](#storybooks-of-forks) |
+| `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                                                                              |
+| `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                                                                             |
+| `FOLDER`                                      | The project's folder in the repository                                                                                                                                                                                                                           |
+| `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                                                                            |
+| `SIGN_IN_SECRET`                              | A long random text that encrypts the cookies. A secret                                                                                                                                                                                                           |
 
 Turn on the `nodejs_compat` setting. The Worker is about 480 KB compressed. If a setting is missing, the dashboard's
 page names it.
@@ -79,19 +81,49 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 - Whoever can push to the repository can review. An approval is a commit with the reviewer's own access, so GitHub
   checks it again, and the rules for protected branches apply.
 - Nobody can approve changes on the main branch, or on a fork. For a fork, accept the changes on your computer.
-- Nobody can open the Storybook of a pull request from a fork. All Storybooks share one address, so its code could read
-  the others. Its pictures and results are in the dashboard.
+- Nobody can open the Storybook of a pull request from a fork, unless
+  [each run has an address of its own](#storybooks-of-forks). Its pictures and results are in the dashboard.
 
 ## Save the runs of pull requests
 
-`.github/workflows/refracto-publish.yml` saves each finished run with its Storybook, and links to both from the pull
-request. When there is something to review, it also comments there with a link and pictures, and keeps that one comment
-up to date. Those pictures open without a sign-in, because GitHub can't show them otherwise. A picture's address
-contains its hash, which is also in the baselines, so in a public repository anyone can see the approved pictures. For a
-pull request from a fork, it leaves out the Storybook. If a run can't be saved, a status on the pull request says so and
-links to the log. It does nothing until these are set in the repository on GitHub:
+`.github/workflows/refracto-publish.yml` saves each run with its Storybook, and links to both from the pull request. It
+starts together with the run, so people can open the Storybook while pictures are still being taken. It keeps one
+comment up to date, which has pictures when there is something to review. Those pictures open without a sign-in, because
+GitHub can't show them otherwise. A picture's address contains its hash, which is also in the baselines, so in a public
+repository anyone can see the approved pictures. For a pull request from a fork, it leaves out the Storybook. If a run
+can't be saved, a status on the pull request says so and links to the log. It does nothing until these are set in the
+repository on GitHub:
 
 | Kind      | Name                                                                                   |
 | --------- | -------------------------------------------------------------------------------------- |
 | Variables | `REFRACTO_ADDRESS`, `REFRACTO_R2_BUCKET`                                               |
 | Secrets   | `REFRACTO_R2_ACCOUNT_ID`, `REFRACTO_R2_ACCESS_KEY_ID`, `REFRACTO_R2_SECRET_ACCESS_KEY` |
+
+## Storybooks of forks
+
+All Storybooks share one address, and code in one could read the others. A fork's code can come from anyone, so its
+Storybook is left out. To include it, give each run an address of its own:
+
+1. Get a domain that is only for Storybooks, such as `storybooks.example`, and add it to Cloudflare. A name below the
+   dashboard's own domain isn't safe, because a Storybook could set cookies for the dashboard.
+2. Add a DNS record of the type `AAAA` with the name `*` and the address `100::`, and turn on its proxy. Cloudflare
+   needs a record for every host that a Worker answers, and this one leads nowhere else.
+3. In the Worker's settings, add the route, and turn off `workersDev`, which no longer shows Storybooks:
+
+   ```ts
+   triggers: [triggers.fetch({ pattern: "*.storybooks.example/*", zone: "storybooks.example" })],
+   workersDev: false,
+   ```
+
+4. Set `STORYBOOK_ADDRESS` to `https://*.storybooks.example`, and deploy the Worker. Every run then moves to its own
+   address. The links in pull requests still work, because they go through the dashboard.
+5. Set the variable `REFRACTO_FORK_STORYBOOKS` to `true` in the repository on GitHub. In other projects, pass
+   `{ takesForks: true }` to `storybooksIn`.
+
+| What it costs (December 2026) |                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The domain                    | The yearly price of its ending, such as `.com` or `.dev`                                               |
+| The certificate               | Nothing for `*.storybooks.example`. Cloudflare's free one covers a domain and one level below it       |
+| A deeper address              | [$10 a month](https://www.cloudflare.com/plans/network-cdn.md), such as for `*.storybooks.example.com` |
+| DNS and the route             | Nothing                                                                                                |
+| Requests and storage          | The same as for the other Storybooks. Each file is one request to the Worker and one read from R2      |

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Open the Storybook from the pull request and the dashboard while pictures are still being taken, with `refracto follow`.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

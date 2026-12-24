@@ -3,6 +3,11 @@ export function runAddress(dashboardUrl: string, runId: string): string {
   return `${dashboardUrl}/runs/${runId}`
 }
 
+/** Where the hosted dashboard opens the Storybook of a run. */
+export function storybookAddress(dashboardUrl: string, runId: string): string {
+  return `${dashboardUrl}/storybooks/${runId}/`
+}
+
 /** Where a story opens in the review of a run, so that it can be approved. */
 export function storyAddress(address: string, storyId: string): string {
   return `${address}/${encodeURIComponent(storyId)}`

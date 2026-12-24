@@ -91,7 +91,7 @@ export interface ProjectSettings {
 }
 
 /** Where a run's Storybook opens, or why it can't. On your own computer, a newer run replaces the Storybook of older ones. */
-export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" }
+export type RunStorybook = { state: "ready"; url: string } | { state: "missing" | "replaced" | "uploading" }
 
 export interface Project {
   name: string
@@ -380,8 +380,8 @@ export interface RunSummary {
   startedAt: string
   /** Null while it is still running. */
   tookMs: number | null
-  /** The browser that took the pictures, such as "Chromium 151". */
-  browser: string
+  /** The browser that takes the pictures, such as "Chromium 151". Null until there are results. */
+  browser: string | null
   /** The branch whose approved pictures it was compared with. */
   comparedWith: string | null
   /** Something to know before reviewing, or why there is nothing to review. */

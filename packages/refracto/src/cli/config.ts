@@ -15,8 +15,8 @@ import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> &
-  Pick<RefractoConfig, "workers"> & {
+export type ResolvedConfig = Required<Omit<RefractoConfig, "storybooks" | "workers">> &
+  Pick<RefractoConfig, "storybooks" | "workers"> & {
     /** Relative to the project, or null when it has none. */
     configFile: string | null
   }
@@ -92,6 +92,7 @@ const configSchema = z.strictObject({
   runner: adapter<NonNullable<RefractoConfig["runner"]>>().optional(),
   blobs: adapter<NonNullable<RefractoConfig["blobs"]>>().optional(),
   records: adapter<NonNullable<RefractoConfig["records"]>>().optional(),
+  storybooks: adapter<NonNullable<RefractoConfig["storybooks"]>>().optional(),
   reporters: z.array(adapter<NonNullable<RefractoConfig["reporters"]>[number]>()).optional()
 })
 
@@ -128,6 +129,7 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     runner: config.runner ?? localRunner(),
     blobs: config.blobs ?? localFolder(),
     records: config.records ?? localFiles(),
+    storybooks: config.storybooks,
     reporters: config.reporters ?? [json(), junit()]
   }
 }

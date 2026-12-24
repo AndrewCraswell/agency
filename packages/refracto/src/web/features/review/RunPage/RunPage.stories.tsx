@@ -10,7 +10,8 @@ import {
   withChange,
   withConversation,
   withKnownFailure,
-  withStoriesNotCaptured
+  withStoriesNotCaptured,
+  withUploadingStorybook
 } from "../../../testing/sources.ts"
 import { RunPage } from "./RunPage.tsx"
 
@@ -252,9 +253,17 @@ export const GettingReady: Story = {
       async loadRun(id) {
         const run = await demo.loadRun(id)
 
-        return run && { ...run, progress: null }
+        return run && { ...run, progress: null, storybook: { state: "uploading" } }
       }
     })
+  }
+}
+
+export const StorybookUploading: Story = {
+  parameters: { url: "/runs/1042/button--primary", source: withUploadingStorybook },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "More for this story" }))
+    await screen.findByText("Uploading")
   }
 }
 
