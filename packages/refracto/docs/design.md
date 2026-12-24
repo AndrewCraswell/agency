@@ -318,6 +318,8 @@ environment.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off. An
   animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
+- **Videos:** a video keeps its size and place, and shows its poster. Without one, it shows its first frame. If it can't be
+  played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
   until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
   page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
@@ -379,6 +381,29 @@ change, and the comparison fits the width of the page and starts at that change.
 
 When a story fails, Refracto still takes a picture of what the page showed at that moment. The picture is only there to
 look at. It is never compared, and nobody can approve it.
+
+### Videos
+
+Refracto leaves videos alone until the story and its play function have finished, so a play function can start one and wait
+for its events. Then it stops each video. The accessibility check sees the page without the changes made for the picture.
+
+Chromium plays H.264, VP8, VP9, and AV1 here. It refuses HEVC, MPEG-4 Part 2, and Theora right away, just like a missing or
+broken file. Those videos show the gray area, unless they have a poster. A video that neither loads nor fails gets the gray
+area after 3 seconds.
+
+A video looks different from one capture to the next for more reasons than its time:
+
+| Cause | Answer |
+|---|---|
+| Chromium drops the first frame when it comes too soon after another one | Keep asking the browser for the next frame, so that it tries again |
+| A video that never moved is sometimes blank | Go to its start once, even if it is there already |
+| The loading ring of Chromium's controls keeps turning after a video has loaded | Hide it |
+| The controls fade out while a video plays | Take them away for a moment, which ends the fade |
+| The time bar shows how much of the file has arrived | Draw a plain bar |
+| Some components start a video again when it stops | Ignore `play()` once the story has finished |
+
+The request for a long video never finishes, because Chromium loads only its start. So Refracto doesn't wait for that request,
+only for the first frame.
 
 ## Failures that are already on main
 

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Hold videos still in captures: a video shows its poster, its first frame, or a gray area if it can't be played.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
