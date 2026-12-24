@@ -1,12 +1,13 @@
 import type { BaselineEntry, BaselineManifest, CaptureEnvironment, RecordedFailure } from "../contracts/baselines.ts"
 import { parseKey } from "./capturePlan.ts"
+import type { StoredLook } from "./looks.ts"
 
 /** Everything approved for one story before this run. */
 export interface StoryBaseline {
   /** What is approved in this environment. */
   baseline: BaselineEntry | null
   /** The newest approved image from another environment, when this one has none. */
-  previous: { environment: CaptureEnvironment; image: string } | null
+  previous: (StoredLook & { environment: CaptureEnvironment }) | null
   /** Violations accepted in this environment, or else in the newest one that has the story. */
   acceptedViolations: Readonly<Record<string, number>>
   /** How the story already fails on the main branch, from the same environment as the violations. */
@@ -57,7 +58,9 @@ function findStoryBaseline(
     return entry ? [{ environment, ...entry }] : []
   })
   const newest = baseline ?? earlierEntries[0]
-  const previous = earlierEntries.flatMap(({ environment, image }) => (image ? [{ environment, image }] : []))
+  const previous = earlierEntries.flatMap(({ environment, image, ignored }) =>
+    image ? [{ environment, image, ...(ignored && { ignored }) }] : []
+  )
 
   return {
     baseline,

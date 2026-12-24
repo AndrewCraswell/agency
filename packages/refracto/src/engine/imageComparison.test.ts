@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
 import { createComparisonPool } from "./comparisonPool.ts"
 import { compareImages } from "./imageComparison.ts"
 
@@ -88,4 +88,88 @@ it("never draws so many boxes that they are hard to look at", () => {
   const result = compareImages(white, PNG.sync.write(changed))
 
   expect(result.status === "different" && result.areas.length).toBeLessThanOrEqual(20)
+})
+
+describe("ignored areas", () => {
+  /** Draws a black dot at each of these places. */
+  function createDots(width: number, height: number, dots: readonly (readonly [x: number, y: number])[]): Uint8Array {
+    const image = PNG.sync.read(Buffer.from(createImage(width, height)))
+
+    for (const [x, y] of dots) {
+      image.data.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 3)
+    }
+
+    return PNG.sync.write(image)
+  }
+
+  const white = createImage(100, 100)
+
+  it("treats images that differ only there as the same", () => {
+    const after = createDots(100, 100, [
+      [10, 10],
+      [19, 19],
+      [70, 70]
+    ])
+
+    expect(
+      compareImages(white, after, [
+        [10, 10, 10, 10],
+        [70, 70, 1, 1]
+      ])
+    ).toEqual({ status: "same" })
+  })
+
+  it("counts and outlines only what changed around them", () => {
+    const after = createDots(100, 100, [
+      [10, 10],
+      [9, 10],
+      [20, 19],
+      [60, 60]
+    ])
+
+    expect(compareImages(white, after, [[10, 10, 10, 10]])).toMatchObject({
+      status: "different",
+      differentPixels: 3,
+      totalPixels: 10_000,
+      areas: [
+        [9, 10, 12, 10],
+        [60, 60, 1, 1]
+      ]
+    })
+  })
+
+  it("don't have to fit inside the image", () => {
+    const after = createDots(100, 100, [
+      [99, 99],
+      [0, 50]
+    ])
+
+    expect(
+      compareImages(white, after, [
+        [90, 90, 500, 500],
+        [400, 400, 10, 10]
+      ])
+    ).toMatchObject({ differentPixels: 1, areas: [[0, 50, 1, 1]] })
+  })
+
+  it("can make the image larger, but what they push away still counts", () => {
+    const taller = createDots(100, 120, [])
+
+    expect(compareImages(white, taller, [[0, 90, 100, 30]])).toEqual({ status: "same" })
+    expect(compareImages(white, taller, [[0, 90, 50, 30]])).toMatchObject({
+      status: "different",
+      differentPixels: 1000,
+      sizeChanged: true,
+      areas: [[50, 100, 50, 20]]
+    })
+  })
+
+  it("reach the threads that compare", async () => {
+    const pool = createComparisonPool(1)
+    onTestFinished(() => pool.close())
+
+    await expect(pool.compare(white, createDots(100, 100, [[5, 5]]), [[0, 0, 10, 10]])).resolves.toEqual({
+      status: "same"
+    })
+  })
 })

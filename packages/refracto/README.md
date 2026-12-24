@@ -303,6 +303,22 @@ first frame, or a gray area if it can't be played. Two things can still cause di
 
 To leave a story out, tag it with `!test`.
 
+### Ignore content that changes by itself
+
+Mark an element that shows something else every time, such as the current time or live data:
+
+```tsx
+<span data-refracto-ignore>{lastUpdated}</span>
+```
+
+If a component only takes a class name, use the class `refracto-ignore`.
+
+Nothing in a marked element counts as a change, even when it moves or changes its size. Whatever it pushes aside does
+count. The picture still shows the element, and its tests and accessibility checks still run.
+
+Refracto can't look inside an iframe or a closed shadow root. Mark the iframe, or the element that the shadow root
+belongs to.
+
 ### Choose what Refracto holds still
 
 Refracto uses a list of stabilizers. Each one takes away one reason why a picture could change:

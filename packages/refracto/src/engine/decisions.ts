@@ -16,6 +16,9 @@ export type ReviewDecision =
   /** Records how the story fails now, or that it no longer does. */
   | { key: string; part: "failure"; decision: "accepted" }
 
+/** An approved image, and what it ignores. The two are only ever approved together. */
+type ApprovedPicture = Pick<BaselineEntry, "image" | "ignored">
+
 /** The branch and commit that git has checked out. The baselines are files in it, so an approval lands there. */
 export type Checkout = Pick<RunRecord, "branch" | "commit">
 
@@ -267,7 +270,7 @@ function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): 
   const { acceptedViolations, baseline } = result
   const approved = withoutMark(current)
   // Marking a story that has no baseline here yet writes down the violations that another environment accepted.
-  const isOnlyMarked = isEqual(approved, withoutFailure(null, acceptedViolations)) && baseline === null
+  const isOnlyMarked = isEqual(approved, withoutFailure({ image: null }, acceptedViolations)) && baseline === null
   const released = setHeld(result, [])
   const choices = [null, "accepted"] as const
   const recorded = [{}, { failure: "accepted" }] as const
@@ -327,7 +330,7 @@ function withoutMark(entry: BaselineEntry | null): BaselineEntry | null {
     return null
   }
 
-  return entry.failure ? omit(entry, ["flaky"]) : withoutFailure(entry.image, entry.violations)
+  return entry.failure ? omit(entry, ["flaky"]) : withoutFailure(pickPicture(entry), entry.violations)
 }
 
 /** Works out what is approved after a result's decisions so far. */
@@ -339,21 +342,21 @@ function approvedEntry(result: StoryResult): BaselineEntry | null {
     return withoutMark(baseline)
   }
 
-  const image = baseline?.image ?? null
+  const picture = pickPicture(baseline ?? { image: null })
 
   if (outcome.status === "failed") {
-    return { image, violations: acceptedViolations, failure: toRecordedFailure(outcome) }
+    return { ...picture, violations: acceptedViolations, failure: toRecordedFailure(outcome) }
   }
 
   if (outcome.status === "removed") {
-    return decisions.image === "accepted" ? null : withoutFailure(image, acceptedViolations)
+    return decisions.image === "accepted" ? null : withoutFailure(picture, acceptedViolations)
   }
 
-  const { accessibility, visual } = outcome
+  const { accessibility, ignored, visual } = outcome
 
   // Violations accepted before a browser upgrade stay accepted once the story's new image is.
   return withoutFailure(
-    decisions.image === "accepted" ? visual.image : image,
+    decisions.image === "accepted" ? pickPicture({ image: visual.image, ignored }) : picture,
     accessibility.status === "checked" && decisions.violations === "accepted"
       ? countViolations(accessibility.violations)
       : acceptedViolations
@@ -361,6 +364,10 @@ function approvedEntry(result: StoryResult): BaselineEntry | null {
 }
 
 /** The baseline of a story that no longer fails, or null when nothing else was approved. */
-function withoutFailure(image: string | null, violations: BaselineEntry["violations"]): BaselineEntry | null {
-  return image === null && isEmptyObject(violations) ? null : { image, violations }
+function withoutFailure(picture: ApprovedPicture, violations: BaselineEntry["violations"]): BaselineEntry | null {
+  return picture.image === null && isEmptyObject(violations) ? null : { ...picture, violations }
+}
+
+function pickPicture({ image, ignored }: ApprovedPicture): ApprovedPicture {
+  return { image, ...(ignored && { ignored }) }
 }

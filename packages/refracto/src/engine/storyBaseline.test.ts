@@ -36,6 +36,13 @@ it("still finds the earlier image when only the violations were accepted here", 
   expect(found).toMatchObject({ previous: { image: "approved" }, acceptedViolations: { label: 1 } })
 })
 
+it("finds what the earlier image ignores together with it", () => {
+  const ignored = { areas: [[0, 0, 10, 10]], image: "without" } as const
+  const found = find(manifest("152"), [manifest("151", { image: "approved", ignored, violations: {} })])
+
+  expect(found.previous).toMatchObject({ image: "approved", ignored })
+})
+
 it("ignores other environments once the image is approved here", () => {
   const found = find(manifest("152", { image: "current", violations: {} }), [
     manifest("151", { image: "approved", violations: { "color-contrast": 2 } })

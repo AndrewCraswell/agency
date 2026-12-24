@@ -150,13 +150,16 @@ interface BaselineStore {
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
-// The image hash, the failing elements per rule, how the story already fails on main, and whether it is flaky
+// The image hash, what the story ignores, the failing elements per rule, how the story already fails on main, and
+// whether it is flaky
 type BaselineEntry = {
   image: string | null
+  ignored?: IgnoredElements
   violations: Record<string, number>
   failure?: RecordedFailure
   flaky?: true
 }
+type IgnoredElements = { areas: Box[]; image: string } // where they are, and the hash of the image without them
 type RecordedFailure = { reason: FailureReason; message: string }
 type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
@@ -206,6 +209,7 @@ A contract enters the code when it has two adapters to describe, so `SitePublish
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
 | `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
+| `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
@@ -479,6 +483,40 @@ A video looks different from one capture to the next for more reasons than its t
 
 The request for a long video never finishes, because Chromium loads only its start. So Refracto doesn't wait for that request,
 only for the first frame.
+
+### Ignored elements
+
+A developer marks an element with `data-refracto-ignore` or the class `refracto-ignore`, and nothing in it counts as a change.
+This is only possible in the code. The dashboard shows it, but nobody can ignore anything there.
+
+Refracto takes the picture as always. If the story marks something that can be seen, it takes a second picture right after,
+with the marked elements invisible, and compares that one. People see and approve the first.
+
+- **Why a second picture:** a run on main starts without the approved pictures and draws them again. It can't do that for a
+  picture with a clock in it. So a comparison that only skipped the clock's area would find nothing to compare with, and
+  every run on main would ask for a review. The picture without the clock is the same every time.
+- **Not a stabilizer:** those change the page before its picture, and the picture that people approve should show the element.
+- **Moving and growing:** neither picture has the element, so it doesn't matter where it was. Everything keeps its place, so
+  whatever the element pushed aside still counts.
+- **Under the element:** its area in the new picture is also left out, along with what is behind it.
+- **Approved before something was marked:** there is only the whole picture then. Refracto compares the whole pictures, and
+  leaves out the element's area in the new one. A run on main can't draw that whole picture again once the element shows
+  something else, so such a run asks for a review.
+- **Marking more needs no review:** a story also passes when it marks something new, even the whole page. Only the diff of its
+  code shows that. `passesWithoutReview` in `engine/looks.ts` decides this, and nothing else does.
+- **One capture is enough:** a story that differs only in marked elements counts as unchanged, so nobody captures it again.
+  It keeps its approved picture. Two captures that differ only there agree with each other.
+- **Finding the elements:** Refracto follows the page the way it is drawn: into open shadow roots, and from a slot to what a
+  component puts into it. There is one box for each line of text, cut off where a scrolling container cuts it off. An element
+  with `display: contents` has no box, so its text is measured instead. What can't be seen is left out. A run saves at most
+  100 areas and joins close ones above that. The comparison uses all of them.
+- **Making them invisible:** the same function hides exactly what it found, with a style sheet in each root that needs one.
+  They set opacity to 0, and hide the text of an element without a box. That changes no layout, no element, and no focus, so
+  the story doesn't notice. The sheets are gone again before axe runs.
+- **What it can't do:** content that CSS adds with `::before` or `::after` to an element without a box has no place that a
+  script can measure. If that is all an element shows, nothing is ignored and it still counts as a change. The backdrop of
+  a marked dialog stays in the picture.
+- **What it costs:** one more screenshot for a story that marks something. Other stories only pay for one search of the page.
 
 ## Failures that are already on main
 

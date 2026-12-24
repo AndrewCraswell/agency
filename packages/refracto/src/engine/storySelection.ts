@@ -1,5 +1,6 @@
 import type { BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
+import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { hashBytes } from "../hash.ts"
@@ -38,6 +39,7 @@ export interface SavedStory {
   /** The names of what other hosts sent to it. */
   externalAnswers: readonly string[]
   content: Box | null
+  ignored?: IgnoredElements
   accessibility: Exclude<AccessibilityResult, { status: "failed" }>
 }
 
@@ -131,7 +133,7 @@ export function takeOverResult(
   { commit, stories }: SavedCaptures,
   { baseline, acceptedViolations }: StoryBaseline
 ): StoryResult {
-  const { image, content, accessibility } = stories[identity.key]!
+  const { image, content, ignored, accessibility } = stories[identity.key]!
 
   return {
     ...identity,
@@ -151,7 +153,8 @@ export function takeOverResult(
               violations: markNewViolations(accessibility.violations, acceptedViolations)
             }
           : accessibility,
-      content
+      content,
+      ...(ignored && { ignored })
     },
     decisions: { image: null, violations: null }
   }
@@ -183,7 +186,7 @@ export function saveCaptures(options: {
       return []
     }
 
-    const { visual, content, accessibility } = outcome
+    const { visual, content, ignored, accessibility } = outcome
 
     return visual.unstable || accessibility.status === "failed"
       ? []
@@ -195,6 +198,7 @@ export function saveCaptures(options: {
               image: visual.image,
               externalAnswers: loaded,
               content,
+              ...(ignored && { ignored }),
               accessibility: leaveOutPasses(accessibility)
             }
           ]

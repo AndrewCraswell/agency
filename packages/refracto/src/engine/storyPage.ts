@@ -2,6 +2,7 @@ import type { Browser, Page, Request } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
+import { captureWithoutIgnored, type IgnoredCapture } from "./ignoredElements.ts"
 import { measureContent } from "./measureContent.ts"
 import { describeUnfinished, RESPONSE_LIMIT_MS, waitForStabilizers } from "./pageLimits.ts"
 import {
@@ -45,6 +46,8 @@ export type StoryCapture =
       status: "captured"
       image: Uint8Array
       content: Box | null
+      /** Null for a story that marks nothing. */
+      ignored: IgnoredCapture | null
       accessibility: Extract<StoryReadiness, { status: "ready" }>["accessibility"]
       /** Null for a story without a test. */
       test: RecordedTest | null
@@ -175,11 +178,16 @@ export async function openStoryPage(
       }
 
       await draw()
-      const image = await takeScreenshot(page, timeoutMs, stabilizers.screenshot)
+      const takePicture = () => takeScreenshot(page, timeoutMs, stabilizers.screenshot)
+      const image = await takePicture()
+      // The page answers in this order, so it is measured before anything is hidden.
+      const [content, ignored] = await Promise.all([
+        page.evaluate(measureContent),
+        captureWithoutIgnored(page, takePicture)
+      ])
+      const { accessibility, test } = readiness
 
-      const content = await page.evaluate(measureContent)
-
-      return { status: "captured", image, content, accessibility: readiness.accessibility, test: readiness.test }
+      return { status: "captured", image, content, ignored, accessibility, test }
     },
     close: () => context.close()
   }
