@@ -563,9 +563,12 @@ review is there sooner, because everything is installed by the time the pictures
 | The Storybook can't be built, or nothing that the stories load has changed | No comment and no status. An older comment says "This run didn't finish" or "Nothing to review" |
 | Someone pushes again | GitHub stops the first workflow. The old commit's status says that its run didn't finish, and only the newest commit writes the comment |
 | No story looks different | "Nothing to review", with "Open Storybook" |
-| The dashboard's bucket or GitHub doesn't answer | The second workflow fails. Starting it again goes on with what is missing, and keeps the reviews of a run that is already saved |
+| The dashboard's bucket doesn't answer, or its key is missing | "Refracto dashboard" fails and links to the log. When the results could still be saved, the comment offers the review |
+| GitHub doesn't answer | Only the second workflow fails, because there is nowhere else to say it |
 | The results can't be saved | The status and the comment say that the run didn't finish, and link to the log. The reason stays in the log, because it can quote what the pull request wrote |
 
+- **After any failure, start the second workflow again.** It goes on with what is missing, and keeps the reviews of a run
+  that is already saved.
 - **It costs a second machine for as long as the first workflow runs.** GitHub doesn't charge for that in public
   repositories. In a private one, it is $0.006 a minute (December 2026). Starting only when the first one has finished
   would take a minute of it, but the Storybook would come with the results.
@@ -730,6 +733,35 @@ So when a website answers one machine and not another, that machine captures mor
 The [benchmark](benchmark.md#capturing-only-what-can-have-changed) shows how many stories this leaves out for real pull
 requests, and compares each one with a full capture.
 
+## Steps of an interaction test
+
+A run keeps each step of a story's play function: its name, whether it passed, failed, or was skipped, and how long it took.
+A failed test also has what was expected and received, the error, its stack, and the line in the story's file. The time to
+render the story is kept apart from the test.
+
+**Where the steps come from.** Storybook records every call of a play function for its own Interactions panel, but outside
+that panel only when the address has `instrument=true`. Refracto adds that to stories with a test. It listens inside the
+page and reads the list once, after the picture is taken. In 192 stories with a test, from three Storybooks, the pictures and
+the error messages were the same with and without it, except in two stories whose pictures also vary without it.
+
+Storybook sorts all earlier calls again for every new one, so a test with 400 steps took 15 seconds. Refracto replaces that
+part in the page, and the same test takes under a second.
+
+**Names.** A `step("Open the dialog", …)` keeps its name. Any other call is described from what it does, such as
+"Click “Submit form”" or "Expect “Success”". Queries that only prepare another step are left out.
+
+**The line.** A built Storybook has no line numbers of the source, and source maps would slow down every build. So Refracto
+counts: when the error comes from the second `.toBe("Success")` in the built play function, it is the second one in the
+story's source too. If the two don't have the same number of them, there is no line, rather than a wrong one.
+
+**Skipped steps.** Storybook never hears of a step that didn't run. Refracto reads the names of `step` calls from the play
+function's code, so only steps with a name are listed as skipped.
+
+**Size.** A run keeps the last 200 steps of a test, counts the ones before them, and always keeps the failed ones. Texts have
+limits too, and `engine/` and the check of a pull request's parts share them (`TEST_LIMITS`). In a story that nobody has to
+look at, the steps and the accessibility rules that passed are left out. In Refracto's own Storybook, with 312 stories, that
+keeps an ordinary run to 4% more than before. A first run, where every story is new, is 89% larger, or 65% when compressed.
+
 ## Accessibility checks
 
 **Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
@@ -759,6 +791,11 @@ During capture, Refracto turns off the addon's automatic check so axe doesn't ru
 A violation counts as new when a story fails a rule it didn't fail before, or when more elements fail that rule. Counting
 elements avoids false alarms when markup moves. The gap is that fixing one element while breaking another under the same
 rule goes unnoticed.
+
+**Rules that pass.** For each story, a run also keeps which rules passed and how many elements each one looked at. Axe can
+report that itself, but then it describes every element, which took a median of 10 ms more per story. Refracto counts them in
+a reporter of its own, which costs nothing that could be measured. The title and WCAG tags of each rule are saved once for the
+whole run. Runs from before this don't say that nothing passed: the review app treats them as unknown.
 
 **Where violations appear:**
 

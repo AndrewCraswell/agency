@@ -38,6 +38,7 @@ describe("joinParts", () => {
       captureMs: 2000,
       workers: 4,
       externalHosts: ["b.example", "a.example"],
+      passedRules: { label: { help: "Labels", tags: ["wcag2a"] }, list: { help: "Lists", tags: [] } },
       results: [resultFor("b"), resultFor("d")]
     }
     const late = {
@@ -46,6 +47,7 @@ describe("joinParts", () => {
       captureMs: 1500,
       workers: 2,
       externalHosts: ["a.example"],
+      passedRules: { label: { help: "Labels", tags: ["wcag2a"] }, tabindex: { help: "Order", tags: [] } },
       results: [resultFor("a"), resultFor("c")]
     }
     const joined = joinParts([
@@ -61,6 +63,7 @@ describe("joinParts", () => {
       externalHosts: ["a.example", "b.example"]
     })
     expect(joined.results.map(({ storyId }) => storyId)).toEqual(["a", "b", "c", "d"])
+    expect(Object.keys(joined.passedRules ?? {}).toSorted()).toEqual(["label", "list", "tabindex"])
   })
 
   it.each([

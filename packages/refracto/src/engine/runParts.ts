@@ -99,6 +99,7 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
     workers: runs.reduce((total, { workers }) => total + workers, 0),
     externalHosts: joinHosts((run) => run.externalHosts),
     unreachableHosts: joinHosts((run) => run.unreachableHosts),
-    results
+    results,
+    passedRules: Object.assign({}, ...runs.map(({ passedRules }) => passedRules))
   }
 }
