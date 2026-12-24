@@ -150,7 +150,9 @@ export interface Shot {
   isBeforeMissing?: boolean
   /** It changed, and that approved picture is the one to compare it with. Nobody can approve what they can't compare. */
   isUncompared?: boolean
-  /** The story no longer exists in this mode. Someone has to confirm that, even when the story is flaky. */
+  /** It never had an approved picture, so the mark of a flaky story doesn't cover it. */
+  isNew?: boolean
+  /** The story no longer exists in this mode. */
   isRemoved?: boolean
   isChanged: boolean
   /**

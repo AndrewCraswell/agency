@@ -79,12 +79,12 @@ it("can compare a story in a fresh clone, where only the picture without the ign
   const result = createEdit(clock, laterClock)
 
   expect(await findPictures(result, findExcept("approved"))).toMatchObject({
-    isBeforeMissing: false,
+    hasBefore: true,
     whole: { before: null },
     compared: { before: { url: "approved without clock" } }
   })
   expect(await findPictures(result, findExcept("approved without clock"))).toMatchObject({
-    isBeforeMissing: true,
+    hasBefore: true,
     whole: { before: { url: "approved" } },
     compared: { before: null }
   })

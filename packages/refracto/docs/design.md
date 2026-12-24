@@ -558,7 +558,8 @@ The gap: whoever can commit to a branch can also edit its baselines. A pull requ
 ## Flaky stories
 
 Some stories change or fail now and then, although nobody touched them. Someone can mark such a story as flaky in the review
-app. The mark is part of the story's baselines, in every mode, so it is reviewed, committed and merged like an approval.
+app. The mark is part of the story's baselines, in every mode that has one, so it is reviewed, committed and merged like an
+approval.
 
 - **A changed picture or a failure in a flaky story doesn't block the merge.** The most common flaky story is one whose
   interaction test sometimes fails, so leaving failures out would miss the point.
@@ -570,9 +571,11 @@ app. The mark is part of the story's baselines, in every mode, so it is reviewed
 - **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
   said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
   rejected, because there is no picture to decide on.
-- **A new or removed story can't be marked.** The mark belongs to an approved picture, and those stories have none.
-- **A mode that was added later is flaky too,** because the mark is about the story. If another branch approved the mode
-  without the mark, a change in it needs a review until someone marks the story again.
+- **The mark only covers modes that have an approved picture,** here or from an earlier environment. Without one, a story
+  that never worked would pass. So a new story can't be marked, also when it fails before its picture is taken, and
+  neither can a removed one. The review app and the code that saves the mark both check this.
+- **A mode that was added later needs a decision,** and a failure in it blocks the merge. Once its picture is approved, a
+  change in it needs a review until someone marks the story again.
 - **Any branch can add the mark,** unlike a known failure. A person decides it by name, and the pull request shows it.
 - **It outlives a browser upgrade.** Until the story has a baseline in the new environment, the mark from the newest earlier
   one counts.

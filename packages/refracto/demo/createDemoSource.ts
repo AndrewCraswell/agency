@@ -110,6 +110,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     return {
       ...shot,
+      isNew: shot.before === null,
       hasFailed,
       toDecide: shot.isChanged || hasFailed ? "picture" : undecided,
       parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []

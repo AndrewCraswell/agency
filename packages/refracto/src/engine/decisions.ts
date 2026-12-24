@@ -131,8 +131,8 @@ export async function saveDecisions(
 }
 
 /**
- * Marks stories as flaky in every mode, or takes the mark away. Updates the baselines and the saved run together, and
- * returns the updated run.
+ * Marks stories as flaky in every mode that has an approved image, here or in an earlier environment, or takes the mark
+ * away. Updates the baselines and the saved run together, and returns the updated run.
  */
 export async function saveFlakyMark(
   records: RecordStore,
@@ -141,10 +141,29 @@ export async function saveFlakyMark(
   checkout: Checkout
 ): Promise<RunRecord> {
   checkBranch(run, checkout)
-  const mark = (result: StoryResult) => (storyIds.includes(result.storyId) ? markFlaky(result, isFlaky) : result)
+  const earlier = isFlaky ? await records.findPreviousBaselines(run) : []
 
   return records.updateRun(run.id, (latest) =>
-    updateApproved(records, latest, (current, baselines) => changeResults(current, mark, baselines))
+    updateApproved(records, latest, (current, baselines) => {
+      const approved = [baselines, ...earlier.map(({ entries }) => entries)]
+      // Nobody has to look at a flaky story, so without an approved image one that never worked would pass.
+      const canBeFlaky = ({ key, outcome }: StoryResult) =>
+        outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
+      const marked = current.results.filter(
+        (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
+      )
+      const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
+
+      if (refused) {
+        throw new Error(`The story ${refused} can’t be flaky. It has no approved picture yet, or it was removed.`)
+      }
+
+      return changeResults(
+        current,
+        (result) => (marked.includes(result) ? markFlaky(result, isFlaky) : result),
+        baselines
+      )
+    })
   )
 }
 

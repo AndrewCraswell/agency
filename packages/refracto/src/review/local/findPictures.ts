@@ -12,8 +12,8 @@ export interface ShotPictures {
   compared: Pair<Picture>
   /** Where those elements were, in either picture. */
   ignored: readonly Box[]
-  /** There is an approved picture to compare with, but it isn't on this computer. */
-  isBeforeMissing: boolean
+  /** There is an approved picture to compare with, even when it isn't on this computer. */
+  hasBefore: boolean
 }
 
 export async function findPictures(
@@ -36,7 +36,7 @@ export async function findPictures(
       ? { before: before && (await findCompared(before)), after: after && (await findCompared(after)) }
       : whole
 
-  return { whole, compared, ignored, isBeforeMissing: before !== null && compared.before === null }
+  return { whole, compared, ignored, hasBefore: before !== null }
 }
 
 /**

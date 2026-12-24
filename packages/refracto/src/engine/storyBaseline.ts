@@ -1,5 +1,4 @@
 import type { BaselineEntry, BaselineManifest, CaptureEnvironment, RecordedFailure } from "../contracts/baselines.ts"
-import { parseKey } from "./capturePlan.ts"
 import type { StoredLook } from "./storedLook.ts"
 
 /** Everything approved for one story before this run. */
@@ -13,8 +12,8 @@ export interface StoryBaseline {
   /** How the story already fails on the main branch, from the same environment as the violations. */
   knownFailure: RecordedFailure | null
   /**
-   * Whether someone marked the story as flaky, from the same environment as the violations. The mark is about the whole
-   * story, so a mode that was added since has it too.
+   * Whether someone marked the story as flaky, from the same environment as the violations. The mark only counts together
+   * with an approved image, so that a story which never had one can't pass.
    */
   isFlaky: boolean
 }
@@ -27,29 +26,13 @@ export function createBaselineFinder(
   manifest: BaselineManifest | null,
   earlier: readonly BaselineManifest[]
 ): (key: string) => StoryBaseline {
-  const marks = [...(manifest ? [manifest] : []), ...earlier].map(readMarks)
-  const isMarked = (storyId: string) => marks.find((stories) => stories.has(storyId))?.get(storyId) === true
-
-  return (key) => findStoryBaseline(key, manifest, earlier, isMarked)
-}
-
-/** Which stories an environment has, and whether any of their modes is marked as flaky. */
-function readMarks({ entries }: BaselineManifest): ReadonlyMap<string, boolean> {
-  const marks = new Map<string, boolean>()
-
-  for (const [key, { flaky = false }] of Object.entries(entries)) {
-    const { storyId } = parseKey(key)
-    marks.set(storyId, flaky || marks.get(storyId) === true)
-  }
-
-  return marks
+  return (key) => findStoryBaseline(key, manifest, earlier)
 }
 
 function findStoryBaseline(
   key: string,
   manifest: BaselineManifest | null,
-  earlier: readonly BaselineManifest[],
-  isMarked: (storyId: string) => boolean
+  earlier: readonly BaselineManifest[]
 ): StoryBaseline {
   const baseline = manifest?.entries[key] ?? null
   const earlierEntries = earlier.flatMap(({ environment, entries }) => {
@@ -67,6 +50,6 @@ function findStoryBaseline(
     previous: baseline?.image ? null : (previous[0] ?? null),
     acceptedViolations: newest?.violations ?? {},
     knownFailure: newest?.failure ?? null,
-    isFlaky: newest ? newest.flaky === true : isMarked(parseKey(key).storyId)
+    isFlaky: newest?.flaky === true && Boolean(baseline?.image ?? previous[0])
   }
 }

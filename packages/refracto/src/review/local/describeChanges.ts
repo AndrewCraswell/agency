@@ -11,6 +11,7 @@ import {
   needsReview
 } from "../../engine/gate.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, Verdict } from "../model.ts"
+import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
 import { describePasses } from "./describePasses.ts"
@@ -69,9 +70,11 @@ export async function describeChange(
   const knownFailures = results.filter(hasKnownFailure)
   const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
   const failures = failsOnMain ? knownFailures : newFailures
-  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
-  const hasUnmarkedChange = changes.some(({ isFlaky, outcome }) => !isFlaky && outcome.status !== "removed")
   const shots = await Promise.all(results.map((result) => describeShot(run, result, findPicture)))
+  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
+  const hasUnmarkedChange = results.some(
+    (result, index) => isChange(result) && !result.isFlaky && canBeFlaky(shots[index]!)
+  )
 
   return {
     id: first.storyId,
@@ -129,7 +132,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
   const background = backgroundOf(run, result.mode)
   const comparison = findComparison(result)
   const areas = findChangedAreas(result)
-  const [{ whole, compared, ignored, isBeforeMissing }, cannotCompare] = await Promise.all([
+  const [{ whole, compared, ignored, hasBefore }, cannotCompare] = await Promise.all([
     findPictures(result, (hash) => findPicture(hash, background)),
     isUncompared(result, findPicture)
   ])
@@ -152,8 +155,10 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     before: show(whole.before ?? compared.before),
     after: show(whole.after),
     ...(ignored.length > 0 && { compared: { before: show(compared.before), after: show(compared.after) } }),
-    isBeforeMissing,
+    isBeforeMissing: hasBefore && compared.before === null,
     isUncompared: cannotCompare,
+    // A story that failed right after a browser upgrade has no `before`. Its mark still says that it was approved earlier.
+    isNew: !hasBefore && !result.isFlaky,
     isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
     toDecide: findSubject(result),

@@ -50,12 +50,20 @@ export function verdictOfShot({ change, shot }: Screenshot, decisions: Decisions
 }
 
 /**
+ * Whether the mark of a flaky story covers this mode. The mark belongs to an approved picture, so a mode that is new or
+ * gone needs a decision like in any other story.
+ */
+export function canBeFlaky({ isNew, isRemoved }: Shot): boolean {
+  return !isNew && !isRemoved
+}
+
+/**
  * Whether a run waits for a decision about this screenshot. The picture of a flaky story can change at any time, so nobody
- * has to decide on it. Its new issues still need a decision, and so does a mode that is gone.
+ * has to decide on it. Its new issues still need a decision, and so does a mode that the mark doesn't cover.
  */
 export function isShotWaiting(screenshot: Screenshot, decisions: Decisions): boolean {
   const { change, shot } = screenshot
-  const isExcused = shot.toDecide === "picture" && change.flaky !== null && !shot.isRemoved
+  const isExcused = shot.toDecide === "picture" && change.flaky !== null && canBeFlaky(shot)
 
   return (
     shot.toDecide !== null &&

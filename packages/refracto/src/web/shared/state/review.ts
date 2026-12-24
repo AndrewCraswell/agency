@@ -1,6 +1,7 @@
 import { plural } from "../../../plural.ts"
 import type { Change, RunSummary, Shot, Verdict } from "../../../review/model.ts"
 import {
+  canBeFlaky,
   isOpenIssue,
   isShotWaiting,
   newIssuesIn,
@@ -43,11 +44,6 @@ export function isSetAside(change: Change, decisions: Decisions): boolean {
   return !isWaiting(change, decisions) && verdictOf(change, decisions) === null
 }
 
-/** Whether a story is gone in one of its modes, or in all of them. */
-export function hasRemovedMode({ shots }: Change): boolean {
-  return shots.some(({ isRemoved }) => isRemoved)
-}
-
 export function needsAttention(change: Change): boolean {
   return change.shots.some(hasNewFailure) || change.shots.some(isUncompared) || change.issues.some(isOpenIssue)
 }
@@ -75,7 +71,7 @@ export function groupOf(change: Change, decisions: Decisions): ReviewGroupId {
 
 /** Whether there is anything to turn down. A failure in a flaky story doesn't block, and has no picture to reject. */
 export function canReject({ change, shot }: Screenshot): boolean {
-  return shot.toDecide !== null && !(change.flaky && shot.hasFailed)
+  return shot.toDecide !== null && !(change.flaky && shot.hasFailed && canBeFlaky(shot))
 }
 
 export function findBlock(screenshot: Screenshot, decisions: Decisions): Block | null {
@@ -116,7 +112,7 @@ export function statusOfBlock({ tab }: Block): Status {
 
 /**
  * The mode that stands for a story: the one that nobody can compare, the first one to decide on, or else one with a picture
- * to show. A flaky story only waits for the modes that it is gone in.
+ * to show. A flaky story only waits for the modes that its mark doesn't cover.
  */
 export function leadShot({ shots, flaky }: Change): Shot | null {
   const withPicture = shots.filter(({ after, before }) => after ?? before)
@@ -124,7 +120,7 @@ export function leadShot({ shots, flaky }: Change): Shot | null {
 
   return (
     withPicture.find(isUncompared) ??
-    withPicture.find(({ isRemoved }) => flaky && isRemoved) ??
+    toDecide.find((shot) => flaky && !canBeFlaky(shot)) ??
     toDecide.find(({ isChanged }) => isChanged) ??
     toDecide[0] ??
     withPicture.find(({ isChanged }) => isChanged) ??

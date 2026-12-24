@@ -187,8 +187,8 @@ and choose **Flaky** in the bar over the picture.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
 Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
-back like for any other story. New accessibility violations still need a decision, and so does removing the story or one
-of its modes.
+back like for any other story. New accessibility violations still need a decision, and so does adding a mode, or
+removing the story or one of its modes. A story without an approved picture can't be flaky yet.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
 the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
