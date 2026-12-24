@@ -8,7 +8,7 @@ import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/ca
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
-import { AXE_PATH, createFileCache } from "./accessibility.ts"
+import { AXE_PATH, createFileCache, describeRules } from "./accessibility.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings, readVersion } from "./captureSettings.ts"
@@ -18,6 +18,7 @@ import { createExternalFileLog, askAgain } from "./externalFiles.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
+import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
 import { findStoryBaseline } from "./storyBaseline.ts"
@@ -41,6 +42,8 @@ export interface RunOptions {
   commit: string
   title: string | null
   author: Author | null
+  /** The folder that the paths of story files start from. */
+  projectDir: string
   /** The finished Storybook. */
   buildDir: string
   modes: CaptureModes
@@ -150,6 +153,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
         startCaptureWorker({
           session: openSession,
           siteUrl: site.url,
+          buildDir: options.buildDir,
+          projectDir: options.projectDir,
           modes,
           timeoutMs: options.timeoutMs,
           accessibility: options.accessibility
@@ -184,6 +189,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       // Every part knows the whole plan, so one of them can report these for all.
       ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
     ]
+    const allResults = [...results, ...others].map(leaveOutDetails).toSorted((a, b) => compareText(a.key, b.key))
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -200,7 +206,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       modes,
       externalHosts: [...externalHosts].toSorted(compareText),
       unreachableHosts: [...unreachableHosts].toSorted(compareText),
-      results: [...results, ...others].toSorted((a, b) => compareText(a.key, b.key)),
+      results: allResults,
+      passedRules: await describeRules(listPassedRules(allResults)),
       review: null
     }
 
