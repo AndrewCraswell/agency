@@ -14,12 +14,16 @@ import {
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
+import { prepareVideos } from "./stillVideos.ts"
 
 /** The date that every story sees: noon UTC on January 1, 2026. */
 const START_TIME = Date.UTC(2026, 0, 1, 12)
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
+
+/** How long to wait for a video that neither loads nor fails. */
+const VIDEO_LIMIT_MS = 3000
 
 /** How long a page has to stay the same before its picture is taken. One that never does is captured after about a second. */
 const STILL: Stillness = { quietMs: 50, mostLooks: 12 }
@@ -77,6 +81,7 @@ export async function openStoryPage(
   let currentMode: CaptureMode | undefined
 
   await page.addInitScript(preparePage, START_TIME)
+  await page.addInitScript(prepareVideos, VIDEO_LIMIT_MS)
 
   // The cache for files stays, because loading Storybook again for every story would take most of the run.
   async function clearStorage() {
@@ -135,7 +140,7 @@ export async function openStoryPage(
       const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
 
       if (readiness.status === "ready" && !(await waitForPage(stillness))) {
-        const message = `The story's fonts or images didn't load within ${timeoutMs / 1000} seconds.`
+        const message = `The story's fonts, images, or videos didn't load within ${timeoutMs / 1000} seconds.`
 
         return { status: "failed", reason: "timeout", message }
       }
@@ -232,6 +237,20 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
     }
   }
 
+  /**
+   * The browser loads only the start of a long video, so its request may never finish. The page itself waits for the first
+   * frame, so here it is enough that the file has started to arrive.
+   */
+  async function finishVideo(request: Request) {
+    const response = await request.response().catch(() => null)
+    const headers = response && (await request.allHeaders().catch(() => null))
+
+    // Playwright has one resource type for video and sound.
+    if (headers?.["sec-fetch-dest"] === "video") {
+      finish(request)
+    }
+  }
+
   page.on("request", (request) => {
     const url = new URL(request.url())
 
@@ -240,6 +259,10 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
     }
 
     pending.add(request)
+
+    if (request.resourceType() === "media") {
+      void finishVideo(request)
+    }
 
     if (url.origin === origin) {
       onSiteFile(readPathname(url.pathname)?.slice(1) ?? "")

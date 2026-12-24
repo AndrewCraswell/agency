@@ -1,0 +1,44 @@
+import { cp } from "node:fs/promises"
+import { chromium } from "playwright"
+import { onTestFinished } from "vitest"
+import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
+import { serveSite } from "../engine/siteServer.ts"
+import { openStoryPage } from "../engine/storyPage.ts"
+import { createFakeStorybook } from "./fakeStorybook.ts"
+
+/** Opens a page that can capture these stories one by one. They can use the files of a folder. */
+export async function openStories(
+  stories: Record<string, string>,
+  { timeoutMs = 10_000, files }: { timeoutMs?: number; files?: URL } = {}
+) {
+  const build = await createFakeStorybook(stories)
+
+  if (files) {
+    await cp(files, build, { recursive: true })
+  }
+
+  const site = await serveSite(build)
+  const browser = await chromium.launch({ args: [...CHROMIUM_LAUNCH_ARGS] })
+  onTestFinished(async () => {
+    await browser.close()
+    await site.close()
+  }, 60_000)
+  const { page, capture } = await openStoryPage({
+    browser,
+    siteUrl: site.url,
+    timeoutMs,
+    onSiteFile: () => undefined,
+    onExternalRequest: () => () => undefined,
+    onUnreachableHost: () => undefined
+  })
+
+  return {
+    page,
+    capture: (id: string, options?: { settle: boolean }) =>
+      capture(
+        { storyId: id, title: "Fake", name: id, mode: "default", key: `${id}/default`, file: null, hasTest: false },
+        { viewport: { width: 400, height: 300 } },
+        options
+      )
+  }
+}

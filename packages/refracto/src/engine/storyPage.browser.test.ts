@@ -1,10 +1,7 @@
-import { chromium } from "playwright"
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it } from "vitest"
 import { createProject } from "../fixtures/fakeProject.ts"
-import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
+import { openStories } from "../fixtures/openStories.ts"
 import { summarizeRun } from "./gate.ts"
-import { serveSite } from "./siteServer.ts"
-import { openStoryPage } from "./storyPage.ts"
 
 describe("repeatable pages", () => {
   /** Runs a check inside a story. The story fails, with the values, when they differ. */
@@ -271,36 +268,11 @@ it("remembers which other hosts didn't answer", async () => {
   })
 })
 
-/** Opens a page that can capture these stories one by one. */
-async function openPage(stories: Record<string, string>, timeoutMs: number) {
-  const site = await serveSite(await createFakeStorybook(stories))
-  const browser = await chromium.launch()
-  onTestFinished(async () => {
-    await browser.close()
-    await site.close()
-  }, 60_000)
-  const { page, capture } = await openStoryPage({
-    browser,
-    siteUrl: site.url,
-    timeoutMs,
-    onSiteFile: () => undefined,
-    onExternalRequest: () => () => undefined,
-    onUnreachableHost: () => undefined
-  })
-
-  return {
-    page,
-    capture: (id: string, options?: { settle: boolean }) =>
-      capture(
-        { storyId: id, title: "Fake", name: id, mode: "default", key: `${id}/default`, file: null, hasTest: false },
-        { viewport: { width: 400, height: 300 } },
-        options
-      )
-  }
-}
-
 it("says that a story left its page, even when it left before Refracto started to wait", async () => {
-  const { page, capture } = await openPage({ leaves: `location.href = "about:blank"; await pause(60_000)` }, 1500)
+  const { page, capture } = await openStories(
+    { leaves: `location.href = "about:blank"; await pause(60_000)` },
+    { timeoutMs: 1500 }
+  )
   const evaluate = page.evaluate.bind(page)
   page.evaluate = async (...args: Parameters<typeof evaluate>) => {
     await page.waitForURL("about:blank")
@@ -312,19 +284,16 @@ it("says that a story left its page, even when it left before Refracto started t
 })
 
 it("waits for a story to settle, but not forever", async () => {
-  const { capture } = await openPage(
-    {
-      found: `root.innerHTML = "<h1>Found</h1>"`,
-      searches: `
+  const { capture } = await openStories({
+    found: `root.innerHTML = "<h1>Found</h1>"`,
+    searches: `
         root.innerHTML = "<h1>Searching</h1>"
         setTimeout(async () => {
           await fetch("index.json")
           setTimeout(() => (root.innerHTML = "<h1>Found</h1>"), 300)
         }, 300)`,
-      counts: `setInterval(() => (root.innerHTML = "<h1>" + performance.now() + "</h1>"), 50)`
-    },
-    10_000
-  )
+    counts: `setInterval(() => (root.innerHTML = "<h1>" + performance.now() + "</h1>"), 50)`
+  })
   const found = await capture("found")
 
   expect(await capture("searches", { settle: true })).toEqual(found)

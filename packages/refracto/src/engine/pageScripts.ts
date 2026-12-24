@@ -1,5 +1,6 @@
 import type { AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
+import type { StillVideos } from "./stillVideos.ts"
 
 /*
  * Playwright sends these functions to the browser as text. They can't use anything from outside their own body, except
@@ -55,6 +56,7 @@ declare global {
       }
     | undefined
   var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string; curtain: CSSStyleSheet } | undefined
+  var __REFRACTO_VIDEOS__: StillVideos | undefined
   var axe: {
     configure(spec: Spec): void
     reset(): void
@@ -262,25 +264,33 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   const mutations = new MutationObserver(noteChange)
   const files = new PerformanceObserver(noteChange)
 
-  function findImages(root: Document | ShadowRoot): HTMLImageElement[] {
+  function findPictures(root: Document | ShadowRoot): Element[] {
     const nested = [...root.querySelectorAll("*")].flatMap((element) =>
-      element.shadowRoot ? findImages(element.shadowRoot) : []
+      element.shadowRoot ? findPictures(element.shadowRoot) : []
     )
 
-    return [...root.querySelectorAll("img"), ...nested]
+    return [...root.querySelectorAll("img, video"), ...nested]
+  }
+
+  async function loadImage(image: HTMLImageElement) {
+    // A lazy image below the fold would otherwise start loading during the screenshot.
+    if (image.loading !== "eager") {
+      image.loading = "eager"
+    }
+
+    // A broken image is part of how the story looks, so it doesn't fail the capture.
+    await image.decode().catch(() => undefined)
   }
 
   async function loadAssets() {
     await document.fonts.ready
     await Promise.all(
-      findImages(document).map((image) => {
-        // A lazy image below the fold would otherwise start loading during the screenshot.
-        if (image.loading !== "eager") {
-          image.loading = "eager"
+      findPictures(document).map((picture) => {
+        if (picture instanceof HTMLVideoElement) {
+          return globalThis.__REFRACTO_VIDEOS__?.hold(picture)
         }
 
-        // A broken image is part of how the story looks, so it doesn't fail the capture.
-        return image.decode().catch(() => undefined)
+        return picture instanceof HTMLImageElement ? loadImage(picture) : undefined
       })
     )
   }
@@ -381,6 +391,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
  */
 export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
   const curtain = globalThis.__REFRACTO__?.curtain
+  const videos = globalThis.__REFRACTO_VIDEOS__
   const style = new CSSStyleSheet()
   style.replaceSync("* { caret-color: transparent !important }")
   let didChange = false
@@ -395,11 +406,12 @@ export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
     }
   }
 
+  videos?.lock()
   document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter((sheet) => sheet !== curtain), style]
   await nextFrames()
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== style)
   await nextFrames()
-  const hasChanged = didChange || observer.takeRecords().length > 0
+  const hasChanged = didChange || observer.takeRecords().length > 0 || videos?.areStill() === false
   observer.disconnect()
 
   if (hasChanged && curtain && !isLastAttempt) {
@@ -411,6 +423,7 @@ export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
 
 /** Hashes everything on the page that axe reads, except the pixels. */
 export async function fingerprintPage(): Promise<PageFingerprint> {
+  globalThis.__REFRACTO_VIDEOS__?.release()
   const parts: string[] = []
   let isPartial = false
 
@@ -490,6 +503,7 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
 
 /** Runs axe with the story's own settings, the same way Storybook's accessibility addon does. */
 export async function runAxe(): Promise<PageViolation[]> {
+  globalThis.__REFRACTO_VIDEOS__?.release()
   const htmlLimit = 500
   const parameters = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? {}
   const { config, context, options } = parameters
@@ -509,11 +523,14 @@ export async function runAxe(): Promise<PageViolation[]> {
     config?.rules?.some(({ id, enabled }) => id === rule && enabled) === true ||
     JSON.stringify(options?.runOnly ?? "").includes("experimental") ||
     JSON.stringify(options?.runOnly ?? "").includes(rule)
+  // Axe would wait ten seconds for a video that can't be played.
+  const needsMedia = globalThis.__REFRACTO_VIDEOS__?.hasUnplayable() !== true
+  const assets = [needsStylesheets && "cssom", needsMedia && "media"].filter((asset) => asset !== false)
 
   const { violations } = await axe.run(
     { include: scope.include ?? document.body, exclude },
     {
-      ...(needsStylesheets ? {} : { preload: { assets: ["media"] } }),
+      preload: { assets },
       ...options,
       elementRef: true,
       resultTypes: ["violations"]

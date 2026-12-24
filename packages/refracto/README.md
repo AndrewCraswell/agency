@@ -272,8 +272,8 @@ Refracto follows Storybook's own `parameters.a11y`. Set `test: "error"` to fail 
 ## Keep captures repeatable
 
 An unchanged story should give exactly the same image every time, so any difference counts. Refracto fixes the date,
-language, time zone, and randomness, turns on reduced motion, and finishes animations. Two things can still cause
-differences:
+language, time zone, and randomness, turns on reduced motion, and finishes animations. A video shows its poster or its
+first frame, or a gray area if it can't be played. Two things can still cause differences:
 
 - **Files from other hosts.** The report lists these hosts, and warns when a file didn't load. Without a font, for
   example, nearly every story looks different. Serve fonts and images from the Storybook where you can.
