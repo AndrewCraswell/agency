@@ -7,8 +7,10 @@ import { githubBaselines, isForkBranch } from "@better-apps/refracto/adapters/gi
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
+import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { parseStorybookPath, type StorybookSite } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
@@ -41,7 +43,7 @@ export interface DashboardOptions {
   assets: { fetch(request: Request): Promise<Response> }
   objects: ObjectStore
   signIn: SignIn
-  storybooks: Pick<StorybookSite, "letIn">
+  storybooks: Pick<StorybookSite, "has" | "letIn">
   project: string
   /** The owner and the name on GitHub, such as `ada/shop`. */
   repository: string
@@ -91,6 +93,12 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     return earlier && Date.now() - earlier.checkedAt < ACCESS_LIFE_MS ? earlier.access : readAccess(reviewer)
   }
 
+  async function findStorybook({ id, branch }: RunRecord): Promise<RunStorybook> {
+    const isReady = !isForkBranch(branch) && (await storybooks.has(id))
+
+    return isReady ? { state: "ready", url: `${STORYBOOKS}/${id}` } : { state: "missing" }
+  }
+
   function openSource({ name, email, token }: Reviewer) {
     const baselines = githubBaselines({
       repository,
@@ -109,7 +117,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       // An approval goes to the branch that the run is from.
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
       me: { name, email },
-      findStorybook: async () => null
+      findStorybook
     })
   }
 

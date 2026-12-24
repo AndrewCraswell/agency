@@ -92,7 +92,7 @@ function openProject(records: Project["records"]): Project {
     records,
     readCheckout: async () => run,
     me: null,
-    findStorybook: async () => null
+    findStorybook: async () => ({ state: "missing" })
   })
 
   return { records, source }

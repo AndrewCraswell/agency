@@ -5,6 +5,7 @@ import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
 import { findSameAnswers, type ExternalAnswer, type ExternalAnswers, type ExternalFileLog } from "./externalFiles.ts"
+import { leaveOutPasses } from "./reviewDetails.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 
 /** Everything but the Storybook that decides how a capture turns out. */
@@ -184,7 +185,18 @@ export function saveCaptures(options: {
 
     return visual.unstable || accessibility.status === "failed"
       ? []
-      : [[key, { fingerprint, image: visual.image, externalAnswers: loaded, content, accessibility }]]
+      : [
+          [
+            key,
+            {
+              fingerprint,
+              image: visual.image,
+              externalAnswers: loaded,
+              content,
+              accessibility: leaveOutPasses(accessibility)
+            }
+          ]
+        ]
   })
   const files = [...requestedFiles].filter(([file]) => !fingerprints.covers(file))
 

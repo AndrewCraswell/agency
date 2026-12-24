@@ -4,7 +4,7 @@ import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, SavedStorybook } from "../model.ts"
+import type { Person, RunStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
@@ -34,8 +34,8 @@ export interface LocalSourceOptions {
   readCheckout: (run: RunRecord) => Promise<Checkout>
   /** The person who uses this computer, from git. */
   me: Author | null
-  /** Finds the last Storybook that Refracto built, because a new run can replace it while the app is open. */
-  findStorybook: () => Promise<SavedStorybook | null>
+  /** Looks each time, because a Storybook can come or go while the app is open. */
+  findStorybook: (run: RunRecord) => Promise<RunStorybook>
 }
 
 /** Shows and reviews saved runs. */
@@ -86,7 +86,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         folder: path.resolve(projectDir),
         configFile: options.configFile,
         mainRunId: run?.id ?? null,
-        storybook: await findStorybook(),
+        storybook: run ? await findStorybook(run) : { state: "missing" },
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
@@ -98,7 +98,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async loadRun(id) {
       const run = await findRun(id)
 
-      return run ? describeRun(run, me, findPicture) : null
+      if (!run) {
+        return null
+      }
+
+      const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), findStorybook(run)])
+
+      return { ...details, storybook }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)

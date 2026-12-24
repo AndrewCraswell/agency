@@ -2,10 +2,16 @@ import { readFile, rm } from "node:fs/promises"
 import path from "node:path"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
-import type { SavedStorybook } from "../review/model.ts"
+import type { RunStorybook } from "../review/model.ts"
 
 /** It is inside the build, so that a new build takes it away together with the old files. */
 const RUN_FILE = "refracto-run.txt"
+
+interface SavedStorybook {
+  url: string
+  /** The run it was built for. */
+  runId: string
+}
 
 /** Remembers which run a finished Storybook belongs to. */
 export async function saveStorybookRun(directory: string, runId: string): Promise<void> {
@@ -38,11 +44,16 @@ export function serveSavedStorybook(directory: string) {
   }
 
   return {
-    find(): Promise<SavedStorybook | null> {
+    async find(runId: string): Promise<RunStorybook> {
       // One at a time, so that two pages that ask at once don't both start a server.
       latest = latest.catch(() => null).then(update)
+      const saved = await latest
 
-      return latest
+      if (!saved) {
+        return { state: "missing" }
+      }
+
+      return saved.runId === runId ? { state: "ready", url: saved.url } : { state: "replaced" }
     }
   }
 }

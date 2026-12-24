@@ -1,6 +1,7 @@
 import type { Page } from "playwright"
 import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import type { RunStorybook } from "../../../review/model.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withBlockedStories, withKnownFailure } from "../../testing/sources.ts"
@@ -435,12 +436,19 @@ describe("a story that already fails on main", () => {
   })
 })
 
-it("opens a story only in the Storybook of the same run", async () => {
+it("opens a story in the Storybook of its own run, and says so when that one is gone", async () => {
   const demo = createDemoSource()
-  const project = await demo.loadProject()
-  const storybook = { url: "http://127.0.0.1:9", runId: "1041" }
-  const source = { loadProject: async () => ({ ...project, storybook }) }
-  const { page, goTo } = await openApp("/runs/1041/dialog--focus", { source })
+  const { page, goTo } = await openApp("/runs/1041/dialog--focus", {
+    source: {
+      async loadRun(id) {
+        const run = await demo.loadRun(id)
+        const storybook: RunStorybook =
+          id === "1041" ? { state: "ready", url: "/storybooks/1041" } : { state: "replaced" }
+
+        return run && { ...run, storybook }
+      }
+    }
+  })
   const link = page.getByRole("menuitem", { name: "Open in Storybook" })
   const openMenu = () => page.getByRole("button", { name: "More for this story" }).click()
   await waitForPictures(page)
@@ -448,7 +456,8 @@ it("opens a story only in the Storybook of the same run", async () => {
 
   const opened = page.waitForEvent("popup")
   await link.click()
-  expect((await opened).url()).toBeDefined()
+  await expect.poll(async () => new URL((await opened).url()).pathname).toBe("/storybooks/1041/")
+  expect(new URL((await opened).url()).searchParams.get("path")).toBe("/story/dialog--focus")
 
   await goTo("/runs/1042/button--primary")
   await waitForPictures(page)

@@ -1,6 +1,7 @@
-import type { Shot } from "../../../review/model.ts"
+import { skipToken } from "@reduxjs/toolkit/query/react"
+import type { RunStorybook, Shot } from "../../../review/model.ts"
 import { remainingFeatures } from "../../../review/notImplemented.ts"
-import { useGetProjectQuery } from "../api/reviewApi.ts"
+import { useGetProjectQuery, useGetRunQuery } from "../api/reviewApi.ts"
 import { useNotify } from "./useNotify.tsx"
 import { useSetting } from "./useSetting.ts"
 
@@ -10,6 +11,11 @@ const EDITOR_SCHEMES = {
   "VS Code for the web": null
 } as const
 
+const STORYBOOK_PROBLEMS: Readonly<Record<Exclude<RunStorybook["state"], "ready">, string>> = {
+  missing: "There’s no saved Storybook",
+  replaced: "The saved Storybook is from another run"
+}
+
 export type StoryLocation = Pick<Shot, "file" | "storyId">
 
 /**
@@ -18,24 +24,27 @@ export type StoryLocation = Pick<Shot, "file" | "storyId">
  */
 export function useOpenStory(runId?: string) {
   const { data: project } = useGetProjectQuery()
+  const { currentData: run } = useGetRunQuery(runId ?? skipToken)
   const [editor] = useSetting("editor")
   const [folder] = useSetting("folder")
   const notify = useNotify()
-  const storybook = project?.storybook
-  const isSameRun = storybook?.runId === (runId ?? project?.mainRunId)
-  const noStorybookReason = storybook ? "The saved Storybook is from another run" : "There’s no saved Storybook"
+  const storybook = runId ? run?.storybook : project?.storybook
 
   return {
     /** Why the Storybook can't be opened, or null when it can. */
-    storybookProblem: !project || (storybook && isSameRun) ? null : noStorybookReason,
+    storybookProblem: !storybook || storybook.state === "ready" ? null : STORYBOOK_PROBLEMS[storybook.state],
     openStorybook(storyId?: string) {
-      if (!storybook || !isSameRun) {
-        notify({ title: noStorybookReason, intent: "info" })
+      if (!storybook) {
         return
       }
 
-      const page = storyId ? `/?path=/story/${encodeURIComponent(storyId)}` : ""
-      window.open(`${storybook.url}${page}`, "_blank", "noopener")
+      if (storybook.state !== "ready") {
+        notify({ title: STORYBOOK_PROBLEMS[storybook.state], intent: "info" })
+        return
+      }
+
+      const page = storyId ? `?path=/story/${encodeURIComponent(storyId)}` : ""
+      window.open(`${storybook.url}/${page}`, "_blank", "noopener")
     },
     openEditor(file: string | null) {
       const scheme = EDITOR_SCHEMES[editor]
