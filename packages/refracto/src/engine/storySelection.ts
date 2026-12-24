@@ -4,7 +4,7 @@ import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } 
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { findSameFiles, type ExternalFileLog, type ExternalFiles } from "./externalFiles.ts"
+import { findSameFiles, type ExternalFileLog, type ExternalFiles, type ExternalRequest } from "./externalFiles.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 
 /** Everything but the Storybook that decides how a capture turns out. */
@@ -25,8 +25,8 @@ export interface SavedCaptures {
   shared: string
   /** The files that stories asked for and no fingerprint covers, by path. Null for a file that wasn't there. */
   requestedFiles: Readonly<Record<string, string | null>>
-  /** The browser's name in requests to other hosts. Null when there were none. */
-  userAgent: string | null
+  /** What the browser asked other hosts for their files with, by address. */
+  externalRequests: Readonly<Record<string, ExternalRequest>>
   /** By story and mode. Leaves out the ones that every run has to capture, such as an unstable story. */
   stories: Readonly<Record<string, SavedStory>>
 }
@@ -60,10 +60,10 @@ export async function selectStories(options: {
   fingerprints: StoryFingerprints | null
   manifest: BaselineManifest | null
   readFile(file: string): Promise<Uint8Array | null>
-  /** Gets a file from another host, the way the named browser would. Null when there is none. */
-  readExternalFile(url: string, userAgent: string | null): Promise<Uint8Array | null>
+  /** Asks another host for a file the way the browser did, and returns the hash of the answer. Null without a file. */
+  askAgain(url: string, request?: ExternalRequest): Promise<string | null>
 }): Promise<StorySelection> {
-  const { plan, modes, since, conditions, fingerprints, manifest, readFile, readExternalFile } = options
+  const { plan, modes, since, conditions, fingerprints, manifest, readFile, askAgain } = options
   const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
 
   if (!since) {
@@ -109,7 +109,7 @@ export async function selectStories(options: {
   }
   const filesOf = ({ key }: StoryIdentity) => since.stories[key]!.externalFiles
   const candidates = plan.filter(loadsTheSame)
-  const areSame = await findSameFiles(candidates.map(filesOf), (url) => readExternalFile(url, since.userAgent))
+  const areSame = await findSameFiles(candidates.map(filesOf), (url) => askAgain(url, since.externalRequests[url]))
   const unaffected = candidates.filter((story) => areSame(filesOf(story)))
   const left = new Set(unaffected)
   const toCapture = plan.filter((story) => !left.has(story))
@@ -156,7 +156,7 @@ export function saveCaptures(options: {
   fingerprints: StoryFingerprints | null
   /** Every file that a story asked for, by path. Null for a file that isn't there. */
   requestedFiles: ReadonlyMap<string, Uint8Array | null>
-  externalFiles: Pick<ExternalFileLog, "filesOf" | "userAgent">
+  externalFiles: Pick<ExternalFileLog, "filesOf" | "requests">
   /** The keys of stories that asked for a file that nobody expected them to, so their fingerprints aren't complete. */
   surprising: ReadonlySet<string>
 }): SavedCaptures | null {
@@ -190,7 +190,7 @@ export function saveCaptures(options: {
     rendererId,
     shared: fingerprints.shared,
     requestedFiles: Object.fromEntries(files.map(([file, bytes]) => [file, hashFile(bytes)])),
-    userAgent: externalFiles.userAgent(),
+    externalRequests: externalFiles.requests(),
     stories: Object.fromEntries(stories)
   }
 }
@@ -208,7 +208,7 @@ export function joinSavedCaptures(parts: readonly (SavedCaptures | null)[]): Sav
     ? {
         ...first,
         requestedFiles: Object.assign({}, ...saved.map(({ requestedFiles }) => requestedFiles)),
-        userAgent: saved.find(({ userAgent }) => userAgent !== null)?.userAgent ?? null,
+        externalRequests: Object.assign({}, ...saved.map(({ externalRequests }) => externalRequests)),
         stories: Object.assign({}, ...saved.map(({ stories }) => stories))
       }
     : null

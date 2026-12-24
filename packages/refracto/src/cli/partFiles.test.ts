@@ -26,7 +26,7 @@ it("carries the results and only the new images to the machine that joins the pa
     rendererId: "image-1",
     shared: hashBytes("shared"),
     requestedFiles: { "logo.svg": hashBytes("logo"), "missing.svg": null },
-    userAgent: "Chrome",
+    externalRequests: { "https://fonts.example/a.woff2": { "user-agent": "Chrome" } },
     stories: {
       "button--primary/default": {
         fingerprint: hashBytes("button"),

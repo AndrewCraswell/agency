@@ -14,7 +14,7 @@ import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings, readVersion } from "./captureSettings.ts"
 import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
-import { createExternalFileLog, readExternalFile } from "./externalFiles.ts"
+import { createExternalFileLog, askAgain } from "./externalFiles.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { runQueue } from "./queue.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
@@ -123,7 +123,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             fingerprints,
             manifest,
             readFile: (file) => readSiteFile(options.buildDir, file),
-            readExternalFile
+            askAgain
           })
     const plan = selection.toCapture
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)

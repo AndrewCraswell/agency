@@ -330,10 +330,12 @@ describe("capturing only what can have changed", () => {
     expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
   })
 
-  it("leaves out a story with a font from another host for as long as the font is the same", async () => {
+  it("leaves out a story with a font from another host for as long as the page gets the same one", async () => {
     let font = "font"
-    const host = createServer((_request, response) => {
-      response.writeHead(200, { "access-control-allow-origin": "*", "cache-control": "no-store" }).end(font)
+    let isAllowed = true
+    const host = createServer(({ headers }, response) => {
+      const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
+      response.writeHead(200, { ...access, "cache-control": "no-store" }).end(font)
     })
     await new Promise<void>((resolve) => {
       host.listen(0, "127.0.0.1", resolve)
@@ -343,7 +345,7 @@ describe("capturing only what can have changed", () => {
     const project = await createProject()
     const build = await createFakeViteStorybook({
       button: heading("Button"),
-      online: `const text = await (await fetch("${address}")).text(); root.innerHTML = "<h1>" + text + "</h1>"`
+      online: `const text = await fetch("${address}").then((font) => font.text(), () => "none"); root.innerHTML = "<h1>" + text + "</h1>"`
     })
     const { run, captures } = await project.runInFull(build)
     await project.acceptEverything(run)
@@ -351,6 +353,11 @@ describe("capturing only what can have changed", () => {
 
     expect(await summarize()).toMatchObject({ notCaptured: 2, unchanged: 2 })
 
+    isAllowed = false
+
+    expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })
+
+    isAllowed = true
     font = "another font"
 
     expect(await summarize()).toMatchObject({ notCaptured: 1, unchanged: 1, changed: 1 })

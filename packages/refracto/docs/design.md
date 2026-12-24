@@ -628,7 +628,7 @@ a capture turns out:
 | A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
 | The mode's viewport, color scheme, or globals | The stories in that mode are captured |
 | The approved picture isn't the one from the full run | That story is captured |
-| A file that the story loads from another website | That story is captured. Refracto asks for the file again, in the browser's name, because some websites send each browser another one |
+| A file that the story loads from another website | That story is captured. Refracto asks for the file again, the way the browser did, because a website can choose its answer by that. The headers that decide whether a browser may use the file count too |
 | The story is new, failed, or was unstable | It is captured each time |
 | The story asked another website for something that can't be compared, such as a request that sends data or had no answer | It is captured each time |
 

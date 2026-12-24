@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { baselineEntrySchema, environmentSchema, failureReasonSchema } from "../adapters/manifests.ts"
+import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
 import { modesSchema } from "./config.ts"
@@ -113,6 +114,8 @@ const result = z
   })
   .refine(({ key, storyId, mode }) => key === `${storyId}/${mode}`, "The key belongs to another story.")
 
+const externalUrl = z.url({ protocol: /^https?$/ })
+
 /** Checks what a run left for later ones. */
 export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
   commit: z.string(),
@@ -121,13 +124,13 @@ export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.strictObject({
   rendererId: z.string(),
   shared: z.string(),
   requestedFiles: z.record(z.string(), z.string().nullable()),
-  userAgent: z.string().nullable(),
+  externalRequests: z.record(externalUrl, z.partialRecord(z.enum(REQUEST_HEADERS), z.string())),
   stories: z.record(
     z.string(),
     z.strictObject({
       fingerprint: z.string(),
       image,
-      externalFiles: z.record(z.url({ protocol: /^https?$/ }), z.string()),
+      externalFiles: z.record(externalUrl, z.string()),
       content: box.nullable(),
       accessibility: finishedCheck
     })
