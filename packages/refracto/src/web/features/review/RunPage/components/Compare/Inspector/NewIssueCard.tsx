@@ -37,9 +37,13 @@ export function NewIssueCard({ issue, isActive, onSelect, onIgnore }: NewIssueCa
   return (
     <Card
       selected={isActive}
-      checkbox={{ "aria-label": `Show issue ${number} on the picture` }}
+      checkbox={{
+        "aria-label": `Show issue ${number} on the picture`,
+        // On the page, the space bar shows the picture from before.
+        onKeyDown: (event) => event.stopPropagation()
+      }}
       className={mergeClasses(classes.card, isActive && classes.active)}
-      onClick={onSelect}
+      onSelectionChange={onSelect}
     >
       <span className={classes.heading}>
         <span aria-hidden className={classes.number} style={{ background: levels[level].markColor }}>
@@ -79,8 +83,7 @@ export function NewIssueCard({ issue, isActive, onSelect, onIgnore }: NewIssueCa
             <Button
               size="small"
               icon={<Copy16Regular />}
-              onClick={(event) => {
-                event.stopPropagation()
+              onClick={() => {
                 clipboard.copy(`${title} (${rule})${place}. ${advice}`)
                 notify({ title: "Fix copied", body: "Paste it into your coding agent." })
               }}

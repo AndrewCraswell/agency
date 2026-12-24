@@ -10,7 +10,7 @@ import {
 } from "@fluentui/react-components"
 import type { TestDetails, TestResult } from "../../../../../../../review/model.ts"
 import { StatusIcon } from "../../../../../../shared/components/StatusIcon/StatusIcon.tsx"
-import { VsCodeIcon } from "../../../../../../shared/components/VsCodeIcon/VsCodeIcon.tsx"
+import { VsCodeLogo } from "../../../../../../shared/components/VsCodeLogo/VsCodeLogo.tsx"
 import { useOpenStory } from "../../../../../../shared/hooks/useOpenStory.ts"
 import { findFailedStep } from "../testResults.ts"
 import { useTestFailureCardStyles } from "./TestFailureCard.styles.ts"
@@ -44,7 +44,7 @@ export function TestFailureCard({ message, details }: TestFailureCardProps) {
           <Button
             appearance="transparent"
             size="small"
-            icon={<VsCodeIcon />}
+            icon={<VsCodeLogo />}
             className={classes.file}
             onClick={() => openEditor(file, line)}
           >

@@ -34,6 +34,7 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
     counts: { changed: 0, approved: 0, rejected: 0, open: 0 },
     preview: [],
     changes: [],
+    rules: {},
     notCaptured: null,
     progress: null,
     failure: null,

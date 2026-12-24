@@ -308,6 +308,18 @@ describe("reviewing a run", () => {
     expect(await passed.count()).toBe(14)
   })
 
+  it("opens another accessibility issue with the space bar", async () => {
+    const { page } = await openApp("/runs/1042/button--form")
+    const second = page.getByRole("checkbox", { name: "Show issue 2 on the picture" })
+
+    await page.getByText("Add an aria-label such as “Send”.").waitFor()
+    await second.press("Space")
+
+    await page.getByText("Set aria-checked to match the switch.").waitFor()
+    expect(await second.isChecked()).toBe(true)
+    expect(await page.getByText("Add an aria-label such as “Send”.").count()).toBe(0)
+  })
+
   it("holds back a story with new accessibility issues until someone ignores each one, with a reason", async () => {
     const { page } = await openApp("/runs/1042/button--form")
     await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
