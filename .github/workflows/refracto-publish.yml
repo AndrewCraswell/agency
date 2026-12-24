@@ -28,10 +28,11 @@ jobs:
         pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." \
           --filter "@repo/refracto-cloudflare..."
         ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
+      variables: |
+        R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
     secrets:
       # The account's ID is a secret too, because anyone can read the logs of a public repository.
-      environment: |
+      variables: |
         R2_ACCOUNT_ID=${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
-        R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
         R2_ACCESS_KEY_ID=${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
         R2_SECRET_ACCESS_KEY=${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}

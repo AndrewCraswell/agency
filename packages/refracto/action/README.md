@@ -102,12 +102,14 @@ jobs:
     uses: betterapps-hq/refracto-action/.github/workflows/dashboard.yml@v0
     with:
       address: https://refracto.example.com
+      variables: |
+        BUCKET=refracto
     secrets:
-      environment: |
+      variables: |
         BUCKET_KEY=${{ secrets.BUCKET_KEY }}
 ```
 
-`environment` has one `NAME=value` in each line. Your `refracto.config.ts` reads them to open the stores for `blobs`,
+The variables have one `NAME=value` in each line. Your `refracto.config.ts` reads them to open the stores for `blobs`,
 `records`, and `storybooks`, which the dashboard reads too. Without `storybooks`, only the runs are saved.
 
 `folder`, `install`, and `node-version` work as above. Use the same `folder` as in the first workflow.

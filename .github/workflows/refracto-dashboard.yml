@@ -28,10 +28,13 @@ on:
         description: The version of Node. Refracto needs 24 or later.
         type: string
         default: "24"
+      variables:
+        description: What `refracto.config.ts` reads to save runs, such as a bucket's name. Lines of `NAME=value`.
+        type: string
+        default: ""
     secrets:
-      environment:
-        description: What `refracto.config.ts` reads to save runs, such as the keys of a bucket. Lines of `NAME=value`.
-        required: true
+      variables:
+        description: The same for values that nobody may see, such as the keys of a bucket.
 
 jobs:
   save:
@@ -81,15 +84,14 @@ jobs:
       - name: Save the run and its Storybook
         working-directory: ${{ inputs.folder }}
         env:
-          ENVIRONMENT: ${{ secrets.environment }}
+          VARIABLES: ${{ inputs.variables }}
+          SECRETS: ${{ secrets.variables }}
           GITHUB_TOKEN: ${{ github.token }}
           REFRACTO_ADDRESS: ${{ inputs.address }}
         run: |
-          # Only this step gets them, so no package can read them while it is installed. GitHub hides the values in the log.
+          # Only this step gets the secrets, so no package can read them while it is installed. GitHub hides them in the log.
+          sed -n 's/^[^=]*=\(..*\)$/::add-mask::\1/p' <<< "$SECRETS"
           while IFS= read -r line; do
-            if [[ $line == *=?* ]]; then
-              echo "::add-mask::${line#*=}"
-              export "${line?}"
-            fi
-          done <<< "$ENVIRONMENT"
+            if [[ $line == *=?* ]]; then export "${line?}"; fi
+          done <<< "$VARIABLES"$'\n'"$SECRETS"
           refracto follow
