@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { expect, it, onTestFinished, vi } from "vitest"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { publishStorybook } from "./publishStorybook.ts"
@@ -51,6 +52,30 @@ it("leaves out links, because they could point to any file on the computer that 
   await symlink(elsewhere, path.join(directory, "linked"), "junction")
 
   expect(await publishStorybook(r2Binding(memoryBucket()), { directory, project: "shop", runId: RUN })).toBe(1)
+})
+
+it("has no Storybook when only a part of it arrived", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+  onTestFinished(() => rm(directory, { recursive: true }))
+  await writeFile(path.join(directory, "broken.js"), "")
+  const objects = r2Binding(memoryBucket())
+  const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl: SITE, secret: "secret" })
+  const publish = (store: ObjectStore) => publishStorybook(store, { directory, project: "shop", runId: RUN })
+
+  await expect(publish(objects)).rejects.toThrow("it has no index.html")
+
+  await writeFile(path.join(directory, "index.html"), "")
+  const failing: ObjectStore = {
+    ...objects,
+    write: (name, ...rest) =>
+      name.endsWith("broken.js") ? Promise.reject(new Error("R2 is busy.")) : objects.write(name, ...rest)
+  }
+
+  await expect(publish(failing)).rejects.toThrow("R2 is busy.")
+  expect(await site.has(RUN)).toBe(false)
+
+  await publish(objects)
+  expect(await site.has(RUN)).toBe(true)
 })
 
 it("shows a run's Storybook to someone the dashboard let in", async () => {

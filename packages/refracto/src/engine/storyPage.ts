@@ -18,6 +18,7 @@ import { takeScreenshot } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { isBuiltIn } from "./stabilizers/list.ts"
+import { recordTest, type RecordedTest } from "./testRecorder.ts"
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
@@ -46,6 +47,8 @@ export type StoryCapture =
       image: Uint8Array
       content: Box | null
       accessibility: Extract<StoryReadiness, { status: "ready" }>["accessibility"]
+      /** Null for a story without a test. */
+      test: RecordedTest | null
     }
   | (Extract<StoryReadiness, { status: "failed" }> & { image: Uint8Array | null; content: Box | null })
 
@@ -79,6 +82,7 @@ export async function openStoryPage(
 
   await page.addInitScript(preparePage)
   await page.addInitScript(stabilizers.script)
+  await page.addInitScript(recordTest)
 
   // The cache for files stays, because loading Storybook again for every story would take most of the run.
   async function clearStorage() {
@@ -137,10 +141,14 @@ export async function openStoryPage(
       await page.goto(url, { waitUntil: "commit", timeout: timeoutMs })
       const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
 
-      const rest: Rest = readiness.status === "ready" ? await waitForPage(stillness) : { isStill: true }
+      if (readiness.status === "ready") {
+        const rest = await waitForPage(stillness)
 
-      if (!rest.isStill) {
-        return { status: "failed", reason: "timeout", message: describeTimeout(rest.waitingFor, timeoutMs) }
+        if (!rest.isStill) {
+          const message = describeTimeout(rest.waitingFor, timeoutMs)
+
+          return { status: "failed", reason: "timeout", message, test: readiness.test }
+        }
       }
 
       if (readiness.status !== "left") {
@@ -161,7 +169,7 @@ export async function openStoryPage(
       await applyMode(mode)
       await clearStorage()
       requests.reset()
-      const readiness = await openStory(storyUrl(siteUrl, identity.storyId, mode), settle ? SETTLED : STILL)
+      const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
         return { ...readiness, ...(await takeLastLook(page, stabilizers.screenshot)) }
@@ -172,7 +180,7 @@ export async function openStoryPage(
 
       const content = await page.evaluate(measureContent)
 
-      return { status: "captured", image, content, accessibility: readiness.accessibility }
+      return { status: "captured", image, content, accessibility: readiness.accessibility, test: readiness.test }
     },
     close: () => context.close()
   }
@@ -215,7 +223,7 @@ async function withLimit<T>(answer: Promise<T>, limitMs: number): Promise<T> {
   }
 }
 
-export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): string {
+export function storyUrl(siteUrl: string, { storyId, hasTest }: StoryIdentity, mode: CaptureMode): string {
   // Refracto runs axe itself, so the accessibility addon's own check is turned off.
   const globals = { ...mode.globals, "a11y.manual": "!true" }
   const url = new URL("iframe.html", siteUrl.endsWith("/") ? siteUrl : `${siteUrl}/`)
@@ -227,6 +235,11 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
       .map(([name, value]) => `${name}:${value}`)
       .join(";")
   )
+
+  if (hasTest) {
+    // Without this, Storybook only reports the steps of a test inside its own window.
+    url.searchParams.set("instrument", "true")
+  }
 
   return url.href
 }

@@ -1,6 +1,6 @@
 import axe from "axe-core"
 import { describe, expect, it } from "vitest"
-import { describeRule } from "./rules.ts"
+import { describePassedRule, describeRule } from "./rules.ts"
 
 const LONGEST_TITLE = 36
 
@@ -17,5 +17,13 @@ describe("naming a rule", () => {
     const titles = rules.map(({ ruleId, help }) => describeRule({ rule: ruleId, help }))
 
     expect(titles.filter(({ title, kind }) => kind !== "speech" || title.length > LONGEST_TITLE)).toEqual([])
+  })
+
+  it("has its own words for what is right wherever it has them for what is wrong", () => {
+    const rules = axe.getRules().filter(({ ruleId, help }) => describeRule({ rule: ruleId, help }).title !== help)
+    const missing = rules.filter(({ ruleId, help }) => describePassedRule({ rule: ruleId, help }) === help)
+
+    expect(rules.length).toBeGreaterThan(40)
+    expect(missing.map(({ ruleId }) => ruleId)).toEqual([])
   })
 })

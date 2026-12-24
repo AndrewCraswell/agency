@@ -58,6 +58,7 @@
         "refracto.config.ts",
         "src/engine/comparisonThread.ts!",
         "src/web/**/*.stories.tsx",
+        "src/fixtures/testStorybook/*.{ts,tsx}",
         ".storybook/{main,preview}.ts{,x}"
       ],
       "ignoreDependencies": [

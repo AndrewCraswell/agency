@@ -1,5 +1,6 @@
 import type { BaselineEntry, CaptureEnvironment } from "./baselines.ts"
 import type { CaptureModes } from "./captureMode.ts"
+import type { TestRecord } from "./testRecord.ts"
 
 /** A rectangle on a screenshot in CSS pixels: left, top, width, and height. */
 export type Box = readonly [left: number, top: number, width: number, height: number]
@@ -86,6 +87,11 @@ export type AccessibilityResult =
       /** The story sets `a11y.test` to "error", so accepted violations fail too. */
       strict: boolean
       violations: readonly (Violation & { isNew: boolean })[]
+      /**
+       * The rules that nothing on the page breaks, with the number of elements each one looked at. Left out when nobody has
+       * to look at the story, and in older runs.
+       */
+      passes?: Readonly<Record<string, number>>
     }
   | { status: "off" }
   | { status: "failed"; message: string }
@@ -99,6 +105,8 @@ export type StoryOutcome =
       accessibility: AccessibilityResult
       /** The part of the image that the story draws on, or null when it draws nothing. The rest of the page is empty. */
       content: Box | null
+      /** Left out when nobody has to look at the story, and in older runs. */
+      test?: TestRecord
     }
   | {
       status: "failed"
@@ -109,6 +117,8 @@ export type StoryOutcome =
       content: Box | null
       /** The baselines say that the story already fails this way on the main branch. Older runs don't say. */
       isKnown?: boolean
+      /** Set when the story's test had started. Older runs don't have it. */
+      test?: TestRecord
     }
   /** The story has a baseline but is no longer in the Storybook. */
   | { status: "removed" }
@@ -136,6 +146,9 @@ export interface StoryResult extends StoryIdentity {
   /** What was accepted but isn't in the baselines yet, because the review rejected something else. */
   heldApprovals?: readonly ("image" | "violations")[]
 }
+
+/** What axe says about a rule, once for every story that passes it. */
+export type RuleDetails = Pick<Violation, "help" | "tags">
 
 export interface Author {
   name: string
@@ -172,6 +185,8 @@ export interface RunRecord {
   /** The ones among them that a file didn't load from, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
   results: readonly StoryResult[]
+  /** The rules that stories in this run pass. A rule that a story brings itself isn't here. */
+  passedRules?: Readonly<Record<string, RuleDetails>>
   /** Null until someone submits a review. */
   review: RunReview | null
 }

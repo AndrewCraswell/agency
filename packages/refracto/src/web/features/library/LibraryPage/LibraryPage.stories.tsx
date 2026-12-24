@@ -20,7 +20,7 @@ export const List: Story = { parameters: { url: "/library?layout=list" } }
 export const StorybookFromAnotherRun: Story = {
   parameters: {
     source: (demo: ReviewSource) => ({
-      loadProject: async () => ({ ...(await demo.loadProject()), storybook: { url: "", runId: "1042" } })
+      loadProject: async () => ({ ...(await demo.loadProject()), storybook: { state: "replaced" } })
     })
   }
 }

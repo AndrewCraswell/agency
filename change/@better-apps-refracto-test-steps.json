@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Keep each step of an interaction test in a run, with what a failed one expected and received, and the accessibility rules that each story passes.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Each run can have its own Storybook, so \"Open in Storybook\" works for every run in a hosted dashboard.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

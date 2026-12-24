@@ -42,6 +42,7 @@ export async function createProject() {
   return {
     records,
     imagesDir: path.join(directory, "images"),
+    accessibilityCacheDir: path.join(directory, "cache"),
     /** `build` is a finished Storybook, or the stories to put in one. */
     async run(
       build: string | Record<string, string>,
@@ -51,7 +52,15 @@ export async function createProject() {
       }: Partial<
         Pick<
           RunOptions,
-          "modes" | "onlyChangedSince" | "part" | "stabilizers" | "timeoutMs" | "onFinish" | "onResult" | "onStart"
+          | "modes"
+          | "onlyChangedSince"
+          | "part"
+          | "projectDir"
+          | "stabilizers"
+          | "timeoutMs"
+          | "onFinish"
+          | "onResult"
+          | "onStart"
         >
       > & {
         onClose?(): void
@@ -63,13 +72,14 @@ export async function createProject() {
         commit: "abc",
         title: null,
         author: null,
+        projectDir: directory,
         buildDir: typeof build === "string" ? build : await createFakeStorybook(build),
         modes: desktop,
         workers: 2,
         timeoutMs: 10_000,
         stabilizers: {},
         accessibility: true,
-        accessibilityCacheDir: path.join(directory, "cache"),
+        accessibilityCacheDir: this.accessibilityCacheDir,
         fingerprintStories: vite().fingerprintStories,
         runner: watchClosing(sharedBrowser, onClose),
         blobs: localFolder(path.join(directory, "images")),
