@@ -1,4 +1,4 @@
-import { cp } from "node:fs/promises"
+import { cp, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it, onTestFinished, vi } from "vitest"
 import { localFiles } from "../adapters/localFiles.ts"
@@ -12,7 +12,7 @@ import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
 import { loadConfig } from "./config.ts"
-import { followRun } from "./follow.ts"
+import { follow, followRun } from "./follow.ts"
 import { startPart } from "./partFiles.ts"
 
 const ID = "2026-01-07T12-00-00-5-1Z"
@@ -46,6 +46,8 @@ interface Options {
   /** What an earlier try left behind. */
   hasStorybook?: boolean
   savedRun?: RunRecord
+  /** What the bucket refuses to do. The saves of the started run have a number. */
+  refused?: "find the run" | "find the Storybook" | "save 1" | "save 2" | "save 3"
 }
 
 /** Starts to follow a run of a pull request, in a project that keeps its runs in a bucket. */
@@ -55,7 +57,8 @@ async function startFollowing({
   commit = "new",
   saveStorybook = () => Promise.resolve(),
   hasStorybook = false,
-  savedRun
+  savedRun,
+  refused
 }: Options = {}) {
   const startFolder = process.cwd()
   const project = await createTemporaryFolder()
@@ -75,6 +78,8 @@ async function startFollowing({
 
   const save = vi.fn<StorybookStore["save"]>(saveStorybook)
   const downloads: string[] = []
+  const ask = (what: string) => (what === refused ? Promise.reject(new Error("R2 is busy.")) : Promise.resolve())
+  let saves = 0
   const addArtifact = (name: string) => github.artifacts.push({ name, created_at: NOW })
   const finish = (conclusion: string) => Object.assign(github.run, { status: "completed", conclusion })
   const following = followRun({
@@ -82,8 +87,20 @@ async function startFollowing({
       ...(await loadConfig(project)),
       project: "shop",
       reporters: [],
-      records: { ...localFiles(), ...runs },
-      storybooks: { name: "memory", save, has: async () => hasStorybook }
+      records: {
+        ...localFiles(),
+        ...runs,
+        loadRun: (id) => ask("find the run").then(() => runs.loadRun(id)),
+        started: {
+          ...runs.started,
+          save(started) {
+            saves += 1
+
+            return ask(`save ${saves}`).then(() => runs.started.save(started))
+          }
+        }
+      },
+      storybooks: { name: "memory", save, has: () => ask("find the Storybook").then(() => hasStorybook) }
     },
     run: {
       id: ID,
@@ -368,4 +385,86 @@ it("only uploads the Storybook when that is what failed before", async () => {
 
   expect(save).toHaveBeenCalledOnce()
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+})
+
+it.each(["find the run", "find the Storybook", "save 1"] as const)(
+  "says on the pull request when the bucket fails before the run is followed (%s)",
+  async (refused) => {
+    const { addStorybook, comments, following, links, statuses } = await startFollowing({ refused })
+    addStorybook()
+
+    await expect(following).rejects.toThrow("R2 is busy.")
+    expect(statuses).toEqual({
+      "Refracto dashboard": "error, Refracto couldn’t save this run. Open the log to see why."
+    })
+    expect(links["Refracto dashboard"]).toBe(LOG)
+    expect(comments).toEqual([])
+  }
+)
+
+it("still offers the review when only the progress can't be saved, and links to the log", async () => {
+  const { addStorybook, comments, finishWith, following, links, runs, statuses } = await startFollowing({
+    refused: "save 2"
+  })
+  addStorybook()
+  await expect.poll(() => comments[0]?.body).toContain("Taking pictures")
+  await finishWith(changed)
+
+  await expect(following).rejects.toThrow("R2 is busy.")
+  expect(statuses).toEqual({
+    "Refracto dashboard": "error, Refracto couldn’t save everything. Open the log to see why.",
+    "Refracto Storybook": "success, Ready"
+  })
+  expect(links["Refracto dashboard"]).toBe(LOG)
+  expect(comments[0]?.body).toContain("to review")
+  expect(await runs.loadRun(ID)).not.toBeNull()
+})
+
+it("links to its own log when it can't save that a run stopped", async () => {
+  const { addStorybook, comments, finish, following, links, statuses } = await startFollowing({ refused: "save 3" })
+  addStorybook()
+  await expect.poll(() => comments).toHaveLength(1)
+  finish("failure")
+
+  await expect(following).rejects.toThrow("R2 is busy.")
+  expect(statuses["Refracto dashboard"]).toBe("error, Refracto couldn’t save this run. Open the log to see why.")
+  expect(links["Refracto dashboard"]).toBe(LOG)
+})
+
+it("says on the pull request when the config can't open the storage", async () => {
+  const github = await startFakeGithub("shop:buttons")
+  const startFolder = process.cwd()
+  const project = await createTemporaryFolder()
+  process.chdir(project)
+  onTestFinished(() => process.chdir(startFolder))
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const run = {
+    id: 5,
+    run_attempt: 1,
+    run_started_at: "2026-01-07T12:00:00Z",
+    html_url: CAPTURE_LOG,
+    head_branch: "buttons",
+    head_sha: "new",
+    head_repository: { full_name: "shop/web", owner: { login: "shop" } },
+    head_commit: null
+  }
+  await writeFile("event.json", JSON.stringify({ repository: { full_name: "shop/web" }, workflow_run: run }))
+  await writeFile("refracto.config.mjs", `throw new Error("R2_SECRET_ACCESS_KEY is missing.")`)
+  const environment = {
+    GITHUB_API_URL: github.api.apiUrl,
+    GITHUB_EVENT_PATH: path.join(project, "event.json"),
+    GITHUB_REPOSITORY: "shop/web",
+    GITHUB_RUN_ID: "6",
+    GITHUB_SERVER_URL: "https://github.com",
+    GITHUB_TOKEN: "token",
+    GITHUB_WORKSPACE: project,
+    REFRACTO_ADDRESS: DASHBOARD
+  }
+  Object.entries(environment).forEach(([name, value]) => vi.stubEnv(name, value))
+
+  await expect(follow()).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")
+  expect(github.statuses).toEqual({
+    "Refracto dashboard": "error, Refracto couldn’t save this run. Open the log to see why."
+  })
+  expect(github.links["Refracto dashboard"]).toBe(LOG)
 })

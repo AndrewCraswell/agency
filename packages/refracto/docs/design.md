@@ -543,9 +543,12 @@ review is there sooner, because everything is installed by the time the pictures
 | The Storybook can't be built, or nothing that the stories load has changed | No comment and no status. An older comment says "This run didn't finish" or "Nothing to review" |
 | Someone pushes again | GitHub stops the first workflow. The old commit's status says that its run didn't finish, and only the newest commit writes the comment |
 | No story looks different | "Nothing to review", with "Open Storybook" |
-| The dashboard's bucket or GitHub doesn't answer | The second workflow fails. Starting it again goes on with what is missing, and keeps the reviews of a run that is already saved |
+| The dashboard's bucket doesn't answer, or its key is missing | "Refracto dashboard" fails and links to the log. When the results could still be saved, the comment offers the review |
+| GitHub doesn't answer | Only the second workflow fails, because there is nowhere else to say it |
 | The results can't be saved | The status and the comment say that the run didn't finish, and link to the log. The reason stays in the log, because it can quote what the pull request wrote |
 
+- **After any failure, start the second workflow again.** It goes on with what is missing, and keeps the reviews of a run
+  that is already saved.
 - **It costs a second machine for as long as the first workflow runs.** GitHub doesn't charge for that in public
   repositories. In a private one, it is $0.006 a minute (December 2026). Starting only when the first one has finished
   would take a minute of it, but the Storybook would come with the results.
