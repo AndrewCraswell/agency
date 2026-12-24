@@ -54,7 +54,12 @@ export type VisualResult =
   | {
       status: "new"
       image: string
-      previous: { environment: CaptureEnvironment; image: string; comparison: ImageComparison } | null
+      previous: {
+        environment: CaptureEnvironment
+        image: string
+        ignored?: IgnoredElements
+        comparison: ImageComparison
+      } | null
       /** Two captures in a row disagreed with each other. Runs saved before new stories were captured twice don't say. */
       unstable?: boolean
     }

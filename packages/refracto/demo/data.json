@@ -716,9 +716,30 @@
                 "scale": 2,
                 "background": "#ffffff"
               },
+              "compared": {
+                "after": {
+                  "url": "/pictures/card-elevated--compared.png",
+                  "width": 308,
+                  "height": 218,
+                  "scale": 2,
+                  "background": "#ffffff",
+                  "ignored": [[85, 167, 52, 16]]
+                },
+                "before": {
+                  "url": "/pictures/card-elevated--color--compared.png",
+                  "width": 308,
+                  "height": 218,
+                  "scale": 2,
+                  "background": "#ffffff",
+                  "ignored": [[85, 167, 52, 16]]
+                }
+              },
               "isChanged": true,
-              "percent": 0.87,
-              "areas": [[36, 146, 99.8, 36]],
+              "percent": 0.73,
+              "areas": [
+                [36, 150, 87, 13],
+                [36, 169, 46, 13]
+              ],
               "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }],
               "verdict": null
             }

@@ -18,6 +18,12 @@ describe("choosing what to show of pictures that lie on each other", () => {
     expect(findFrame(pictures, true)).toEqual([0, 0, 1280, 800])
   })
 
+  it("shows the whole page when it goes on past the picture", () => {
+    const picture = { ...createPicture(400, 300), page: { width: 400, height: 540 } }
+
+    expect(findFrame([picture, createPicture(400, 300)])).toEqual([0, 0, 400, 540])
+  })
+
   it("shows everything when one picture has no such part", () => {
     expect(findFrame([createPicture(1280, 800, [100, 100, 200, 100]), createPicture(1280, 800)])).toEqual([
       0, 0, 1280, 800

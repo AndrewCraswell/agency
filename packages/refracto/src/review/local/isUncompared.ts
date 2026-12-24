@@ -1,5 +1,6 @@
 import type { StoryResult } from "../../contracts/runRecord.ts"
 import { canReview } from "../../engine/gate.ts"
+import { findComparedImage } from "../../engine/storedLook.ts"
 import type { FindPicture } from "./pictures.ts"
 
 /**
@@ -7,13 +8,13 @@ import type { FindPicture } from "./pictures.ts"
  * by name in the terminal settles it.
  */
 export async function isUncompared(result: StoryResult, findPicture: FindPicture): Promise<boolean> {
-  const { decisions, outcome } = result
+  const { baseline, decisions, outcome } = result
 
   return (
     canReview(result, "image") &&
     outcome.status === "captured" &&
     outcome.visual.status === "changed" &&
     decisions.image !== "accepted" &&
-    (await findPicture(outcome.visual.baseline, "")) === null
+    (await findPicture(findComparedImage({ image: outcome.visual.baseline, ignored: baseline?.ignored }), "")) === null
   )
 }

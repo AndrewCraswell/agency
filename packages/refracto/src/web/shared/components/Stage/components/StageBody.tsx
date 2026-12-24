@@ -11,6 +11,7 @@ import type { Zoom } from "../useZoom.ts"
 import { ChangedAreas } from "./ChangedAreas.tsx"
 import { CommentPins } from "./CommentPins.tsx"
 import { Difference } from "./Difference.tsx"
+import { IgnoredAreas } from "./IgnoredAreas.tsx"
 import { IssueMarks } from "./IssueMarks.tsx"
 import { PictureTag } from "./PictureTag.tsx"
 import { SplitHandle } from "./SplitHandle.tsx"
@@ -61,13 +62,12 @@ export function StageBody(props: StageBodyProps) {
     return null
   }
 
-  const image = (at: number, picture: Picture, name: string, opacity?: number) => (
+  const image = (at: number, picture: Picture, name: string) => (
     <StageImage
       picture={picture}
       frame={frame}
       scale={at}
       alt={`${label}, ${name.toLowerCase()}`}
-      opacity={opacity}
       onError={() => props.onPictureError?.(picture.url)}
     />
   )
@@ -210,7 +210,9 @@ export function StageBody(props: StageBodyProps) {
         (at) => (
           <>
             {image(at, before, beforeLabel)}
-            {image(at, after, afterLabel, mix / 100)}
+            <span className={classes.onTop} style={{ opacity: mix / 100 }}>
+              {image(at, after, afterLabel)}
+            </span>
           </>
         ),
         null
@@ -218,7 +220,12 @@ export function StageBody(props: StageBodyProps) {
     case "difference":
       return renderPane(
         "both",
-        () => <Difference before={before} after={after} frame={frame} sensitivity={sensitivity} />,
+        (at) => (
+          <>
+            <Difference before={before} after={after} frame={frame} sensitivity={sensitivity} />
+            {after.ignored && <IgnoredAreas areas={after.ignored} frame={frame} scale={at} />}
+          </>
+        ),
         null
       )
   }

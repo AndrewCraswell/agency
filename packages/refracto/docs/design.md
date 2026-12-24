@@ -273,6 +273,11 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
   Someone can still approve or reject its pictures, and then those count like any others. Marking a story is saved straight
   away, and not with the review, because it isn't an approval.
+- **A comparison shows what was compared.** For a story that ignores elements, those are the pictures without them, with red
+  stripes where they were. So the stripes lie on an empty area, before and after, in every view. When an element made the
+  page larger, both sheets go on in the colors at the picture's edge, because its size isn't a change. Lists show the story as
+  people know it, and so do accessibility issues, which can be about an ignored element. In a fresh clone, a run on main
+  brings back the picture without the elements, so a story that changes after that can be compared and approved.
 - **"Open in Storybook" only opens the build of the run on screen.** The hosted dashboard has one for each run. On your own
   computer, Refracto keeps one Storybook, `.refracto/storybook`, and notes in it which run it was built for. A new build
   removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
@@ -490,14 +495,19 @@ A developer marks an element with `data-refracto-ignore` or the class `refracto-
 This is only possible in the code. The dashboard shows it, but nobody can ignore anything there.
 
 Refracto takes the picture as always. If the story marks something that can be seen, it takes a second picture right after,
-with the marked elements invisible, and compares that one. People see and approve the first.
+with the marked elements invisible, and compares that one. The first is the one that people approve and that lists show.
 
 - **Why a second picture:** a run on main starts without the approved pictures and draws them again. It can't do that for a
   picture with a clock in it. So a comparison that only skipped the clock's area would find nothing to compare with, and
   every run on main would ask for a review. The picture without the clock is the same every time.
 - **Not a stabilizer:** those change the page before its picture, and the picture that people approve should show the element.
 - **Moving and growing:** neither picture has the element, so it doesn't matter where it was. Everything keeps its place, so
-  whatever the element pushed aside still counts.
+  whatever the element pushed aside still counts. So does whatever else grows with it, such as the border of a card around
+  it, or a page background that depends on the height.
+- **A larger page:** a long marked list makes the page larger than the window. Refracto measures the page once more without
+  the marked elements, and cuts the second picture to that size. It never cuts it below the window, and only when nothing
+  but empty page is lost. So empty space that something else adds isn't noticed while the rest of the page fits its window,
+  as in every story that fits its window.
 - **Under the element:** its area in the new picture is also left out, along with what is behind it.
 - **Approved before something was marked:** there is only the whole picture then. Refracto compares the whole pictures, and
   leaves out the element's area in the new one. A run on main can't draw that whole picture again once the element shows
@@ -511,11 +521,13 @@ with the marked elements invisible, and compares that one. People see and approv
   with `display: contents` has no box, so its text is measured instead. What can't be seen is left out. A run saves at most
   100 areas and joins close ones above that. The comparison uses all of them.
 - **Making them invisible:** the same function hides exactly what it found, with a style sheet in each root that needs one.
-  They set opacity to 0, and hide the text of an element without a box. That changes no layout, no element, and no focus, so
-  the story doesn't notice. The sheets are gone again before axe runs.
+  They set opacity to 0, and hide the text of an element without a box. When the page forces an opacity on an element, a
+  transparent mask hides it instead. That changes no layout, no element, and no focus, so the story doesn't notice. The
+  sheets are gone again before axe runs.
 - **What it can't do:** content that CSS adds with `::before` or `::after` to an element without a box has no place that a
   script can measure. If that is all an element shows, nothing is ignored and it still counts as a change. The backdrop of
-  a marked dialog stays in the picture.
+  a marked dialog stays in the picture. A page that grows because of text directly in an element with `display: contents`
+  counts as a change too.
 - **What it costs:** one more screenshot for a story that marks something. Other stories only pay for one search of the page.
 
 ## Failures that are already on main

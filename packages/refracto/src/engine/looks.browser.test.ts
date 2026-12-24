@@ -179,7 +179,7 @@ it("recognizes a story after a browser upgrade, whatever its marked elements sho
   expect(officeOf(upgraded).visual).toMatchObject({
     status: "new",
     unstable: false,
-    previous: { environment: { id: "older" }, comparison: { status: "same" } }
+    previous: { environment: { id: "older" }, ignored: officeOf(run).ignored, comparison: { status: "same" } }
   })
 })
 

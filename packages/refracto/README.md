@@ -313,8 +313,11 @@ Mark an element that shows something else every time, such as the current time o
 
 If a component only takes a class name, use the class `refracto-ignore`.
 
-Nothing in a marked element counts as a change, even when it moves or changes its size. Whatever it pushes aside does
-count. The picture still shows the element, and its tests and accessibility checks still run.
+Nothing in a marked element counts as a change, even when it moves, changes its size, or makes the page longer. Whatever
+it pushes aside does count, and so does a box around it that grows with it.
+
+A comparison in the dashboard shows red stripes where the element is. Lists and accessibility issues still show the
+element itself, and its tests and accessibility checks still run.
 
 Refracto can't look inside an iframe or a closed shadow root. Mark the iframe, or the element that the shadow root
 belongs to.

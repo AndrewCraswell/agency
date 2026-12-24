@@ -1,6 +1,6 @@
 import type { BaselineEntry, BaselineManifest, CaptureEnvironment, RecordedFailure } from "../contracts/baselines.ts"
 import { parseKey } from "./capturePlan.ts"
-import type { StoredLook } from "./looks.ts"
+import type { StoredLook } from "./storedLook.ts"
 
 /** Everything approved for one story before this run. */
 export interface StoryBaseline {

@@ -22,10 +22,15 @@ export async function measurePictures(results: readonly StoryResult[], blobs: Bl
 function listPictures({ baseline, outcome }: StoryResult): string[] {
   const visual = outcome.status === "captured" ? outcome.visual : null
 
+  const previous = visual?.status === "new" ? visual.previous : null
+
   return [
     baseline?.image,
+    baseline?.ignored?.image,
     outcome.status === "failed" ? outcome.image : visual?.image,
+    outcome.status === "captured" ? outcome.ignored?.image : null,
     visual?.status === "changed" ? visual.baseline : null,
-    visual?.status === "new" ? visual.previous?.image : null
+    previous?.image,
+    previous?.ignored?.image
   ].filter((hash) => typeof hash === "string")
 }

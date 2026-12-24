@@ -1,6 +1,10 @@
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
+import { PNG } from "pngjs"
 import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { localFolder } from "../../../adapters/localFolder.ts"
+import { createProject } from "../../../fixtures/fakeProject.ts"
+import { createLocalSource } from "../../../review/local/createLocalSource.ts"
 import type { RunStorybook } from "../../../review/model.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
@@ -801,13 +805,104 @@ describe("comparing two pictures", () => {
   })
 })
 
-/** How many pixels the difference view marks. */
-async function countMarked(page: Page): Promise<number> {
+describe("a story with an ignored element", () => {
+  const PAGE_COLOR = [255, 240, 200]
+  const TITLE_HEIGHT = 40
+  const ELEMENT_WIDTH = 200
+
+  /** A page with a color of its own. When the green element is high, the page is larger than the window. */
+  const office = (color: string, height: number, content = "") => `
+    document.body.style.cssText = "margin: 0; background: rgb(${PAGE_COLOR.join()})"
+    root.innerHTML = ${JSON.stringify(
+      `<h1 style="margin: 0; height: ${TITLE_HEIGHT}px; color: ${color}">Seattle</h1>
+       <div data-refracto-ignore style="width: ${ELEMENT_WIDTH}px; height: ${height}px; background: rgb(0, 160, 0)">${content}</div>`
+    )}`
+
+  /** Runs Refracto on two versions of the story, and opens what it found. */
+  async function openOffice(before: string, after: string) {
+    const project = await createProject()
+    await project.acceptEverything(await project.run({ office: before }))
+    const run = await project.run({ office: after })
+    const source = createLocalSource({
+      project: run.project,
+      projectDir: project.imagesDir,
+      configFile: null,
+      blobs: localFolder(project.imagesDir),
+      records: project.records,
+      readCheckout: async () => run,
+      me: { name: "Kat Larsson", email: "kat@example.com" },
+      findStorybook: async () => ({ state: "missing" })
+    })
+    const { page } = await openApp(`/runs/${run.id}/office`, { source })
+    await waitForPictures(page)
+
+    return page
+  }
+
+  const stripesOf = (page: Page) => stageOf(page).locator("[data-custom='ignored area']")
+
+  /** Reads the color at a place on the picture, in the picture's own pixels. The stripes say where the picture is. */
+  async function readColor(page: Page, stripes: Locator, left: number, top: number) {
+    const box = (await stripes.boundingBox())!
+    const scale = box.width / ELEMENT_WIDTH
+    const spot = { x: box.x + left * scale, y: box.y + (top - TITLE_HEIGHT) * scale, width: 1, height: 1 }
+    const { data } = PNG.sync.read(await page.screenshot({ clip: spot }))
+
+    return [...data.subarray(0, 3)]
+  }
+
+  it("has stripes on an empty area in every view, wherever the element ends", async () => {
+    const page = await openOffice(office("black", 100), office("rgb(0, 0, 200)", 500))
+
+    for (const [view, count] of [
+      ["Side by side", 2],
+      ["Slider", 2],
+      ["Overlay", 2],
+      ["Difference", 1]
+    ] as const) {
+      await page.getByRole("radio", { name: view }).click()
+      await expect.poll(() => stripesOf(page).count()).toBe(count)
+      const [red = 0, green = 0, blue = 0] = await readColor(page, stripesOf(page).last(), 180, 100)
+
+      expect(red - green).toBeGreaterThan(40)
+      expect(red - blue).toBeGreaterThan(40)
+    }
+
+    // Only the title differs. The page doesn't, although the element made it larger.
+    await expect.poll(() => countMarked(page)).toBeGreaterThan(50)
+    expect(await countMarked(page, TITLE_HEIGHT)).toBe(0)
+
+    await page.getByRole("radio", { name: "Side by side" }).click()
+    await expect.poll(() => stripesOf(page).count()).toBe(2)
+
+    // The picture to compare is as high as the window. Below it, the page goes on in its own color on both sides.
+    expect(await readColor(page, stripesOf(page).first(), 210, 450)).toEqual(PAGE_COLOR)
+    expect(await readColor(page, stripesOf(page).last(), 210, 450)).toEqual(PAGE_COLOR)
+  })
+
+  it("shows the element itself beside its accessibility issues, and in the list", async () => {
+    const page = await openOffice(office("black", 100), office("black", 100, "<button></button>"))
+    const urlOf = (picture: Locator) => picture.getAttribute("src")
+    const shown = stageOf(page).getByRole("img", { name: /after$/ })
+    const listed = page.getByRole("listitem").filter({ hasText: "office" }).locator("img")
+
+    expect(await stripesOf(page).count()).toBe(0)
+    expect(await urlOf(shown)).toBe(await urlOf(listed))
+
+    await page.getByRole("tab", { name: "Visual" }).click()
+
+    await expect.poll(() => stripesOf(page).count()).toBe(2)
+    expect(await urlOf(shown)).not.toBe(await urlOf(listed))
+  })
+})
+
+/** How many pixels the difference view marks, from a row of the picture on. */
+async function countMarked(page: Page, firstRow = 0): Promise<number> {
   return stageOf(page)
     .locator("canvas")
-    .evaluate((canvas) => {
+    .evaluate((canvas, top) => {
       const { width, height } = canvas as HTMLCanvasElement
-      const { data } = (canvas as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, width, height)
+      const { data } = (canvas as HTMLCanvasElement).getContext("2d")!.getImageData(0, top, width, height - top)
       let count = 0
 
       for (let index = 0; index < data.length; index += 4) {
@@ -815,5 +910,5 @@ async function countMarked(page: Page): Promise<number> {
       }
 
       return count
-    })
+    }, firstRow)
 }
