@@ -151,7 +151,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         note: submission.note,
         reasons: submission.acceptedIssues
       }
-      const decisions = await toDecisions(run, submission, findPicture)
+      // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
+      const decisions = await toDecisions(run, submission, createPictureFinder(blobs).find)
       await saveReview(records, run, decisions, review, await readCheckout(run))
     },
     withdrawReview: async () => notImplemented("changedReviews"),
