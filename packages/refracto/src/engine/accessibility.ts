@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Page } from "playwright"
-import type { AccessibilityResult, Violation } from "../contracts/runRecord.ts"
+import type { AccessibilityResult, RuleDetails, Violation } from "../contracts/runRecord.ts"
 import { hashBytes } from "../hash.ts"
 import { compareText } from "./capturePlan.ts"
 import { fingerprintPage, runAxe, type PageViolation } from "./pageScripts.ts"
@@ -9,13 +9,19 @@ import { fingerprintPage, runAxe, type PageViolation } from "./pageScripts.ts"
 /** Where the engine's web server offers axe to the page. */
 export const AXE_PATH = "/__refracto/axe.js"
 
-/** Changing what Refracto keeps about a violation needs a new number, so that older results aren't reused. */
-const CACHE_FORMAT = 2
+/** Changing what Refracto keeps of a check needs a new number, so that older results aren't reused. */
+const CACHE_FORMAT = 3
+
+export interface CheckedPage {
+  violations: readonly Violation[]
+  /** The number of elements that pass each rule, for the rules that nothing breaks. */
+  passes: Readonly<Record<string, number>>
+}
 
 /** Keeps earlier results, so an unchanged story doesn't need axe again. */
-export interface ViolationCache {
-  read(key: string): Promise<Violation[] | null>
-  write(key: string, violations: readonly Violation[]): Promise<void>
+export interface CheckCache {
+  read(key: string): Promise<CheckedPage | null>
+  write(key: string, page: CheckedPage): Promise<void>
 }
 
 export interface AxeSource {
@@ -28,8 +34,8 @@ export async function checkAccessibility(options: {
   page: Page
   imageHash: string
   axe: AxeSource
-  cache: ViolationCache | null
-}): Promise<{ violations: readonly Violation[]; reused: boolean }> {
+  cache: CheckCache | null
+}): Promise<CheckedPage & { reused: boolean }> {
   const { page, imageHash, axe, cache } = options
   const fingerprint = cache ? await page.evaluate(fingerprintPage) : null
   const viewport = page.viewportSize()
@@ -40,17 +46,18 @@ export async function checkAccessibility(options: {
   const known = key ? await cache?.read(key) : null
 
   if (known) {
-    return { violations: known, reused: true }
+    return { ...known, reused: true }
   }
 
   await page.addScriptTag({ url: axe.url })
-  const violations = toViolations(await page.evaluate(runAxe))
+  const { passes, violations } = await page.evaluate(runAxe)
+  const checked = { violations: toViolations(violations), passes }
 
   if (key) {
-    await cache?.write(key, violations)
+    await cache?.write(key, checked)
   }
 
-  return { violations, reused: false }
+  return { ...checked, reused: false }
 }
 
 /** Marks each violation that wasn't accepted before: a rule that is newly failing, or failing on more elements. */
@@ -68,7 +75,7 @@ export function countViolations(violations: readonly Violation[]): Record<string
   return Object.fromEntries(violations.map(({ rule, elements }) => [rule, elements.length]))
 }
 
-export function createFileCache(directory: string): ViolationCache {
+export function createFileCache(directory: string): CheckCache {
   const fileFor = (key: string) => path.join(directory, `${key}.json`)
 
   return {
@@ -76,17 +83,41 @@ export function createFileCache(directory: string): ViolationCache {
       const content = await readFile(fileFor(key), "utf8").catch(() => null)
 
       try {
-        return content === null ? null : (JSON.parse(content) as Violation[])
+        const saved: unknown = content === null ? null : JSON.parse(content)
+
+        return isCheckedPage(saved) ? saved : null
       } catch {
         // An interrupted run can leave half a file behind. Checking the story again replaces it.
         return null
       }
     },
-    async write(key, violations) {
+    async write(key, page) {
       await mkdir(directory, { recursive: true })
-      await writeFile(fileFor(key), JSON.stringify(violations))
+      await writeFile(fileFor(key), JSON.stringify(page))
     }
   }
+}
+
+/** An older Refracto only kept the violations. Used today, such a result would look as if no rule had passed. */
+function isCheckedPage(saved: unknown): saved is CheckedPage {
+  return typeof saved === "object" && saved !== null && "violations" in saved && "passes" in saved
+}
+
+/** Reads what axe says about rules that stories pass. A story can bring rules of its own, which aren't here. */
+export async function describeRules(rules: ReadonlySet<string>): Promise<Record<string, RuleDetails>> {
+  if (rules.size === 0) {
+    return {}
+  }
+
+  // Loading axe takes a tenth of a second, and a run in which nothing changed doesn't need this.
+  const { default: axe } = await import("axe-core")
+
+  return Object.fromEntries(
+    axe
+      .getRules()
+      .filter(({ ruleId }) => rules.has(ruleId))
+      .map(({ help, ruleId, tags }) => [ruleId, { help, tags }])
+  )
 }
 
 function toViolations(violations: readonly PageViolation[]): Violation[] {

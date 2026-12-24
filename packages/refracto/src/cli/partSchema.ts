@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { baselineEntrySchema, environmentSchema, failureReasonSchema } from "../adapters/manifests.ts"
+import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
@@ -71,12 +72,52 @@ const violation = z.object({
   isNew: z.boolean()
 })
 
+/** More rules than axe has, and longer texts than it writes, only come from someone who wants to fill the storage. */
+const mostRules = 300
+const ruleName = name.max(100)
+const hasFewRules = (rules: Readonly<Record<string, unknown>>) => Object.keys(rules).length <= mostRules
+
+const passes = z.record(ruleName, z.int().positive()).refine(hasFewRules, "There are too many rules.")
+
+const passedRules = z
+  .record(ruleName, z.object({ help: z.string().max(300), tags: z.array(z.string().max(50)).max(30) }))
+  .refine(hasFewRules, "There are too many rules.")
+
+const duration = z.int().nonnegative()
+const testValue = z.string().max(TEST_LIMITS.value).nullable()
+
+const test = z.object({
+  durationMs: duration,
+  renderMs: duration.nullable(),
+  steps: z
+    .array(
+      z.object({
+        name: z.string().max(TEST_LIMITS.name),
+        depth: z.int().positive().max(TEST_LIMITS.depth).optional(),
+        status: z.enum(["passed", "failed", "skipped"]),
+        durationMs: duration.nullable()
+      })
+    )
+    .max(TEST_LIMITS.steps),
+  leftOut: z.int().positive().optional(),
+  failure: z
+    .object({
+      error: z.string().max(TEST_LIMITS.name),
+      expected: testValue,
+      received: testValue,
+      stack: z.array(z.string().max(TEST_LIMITS.stackLine)).max(TEST_LIMITS.stackLines),
+      line: z.int().positive().nullable()
+    })
+    .optional()
+})
+
 const finishedCheck = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("checked"),
     reused: z.boolean(),
     strict: z.boolean(),
-    violations: z.array(violation)
+    violations: z.array(violation),
+    passes: passes.optional()
   }),
   z.object({ status: z.literal("off") })
 ])
@@ -87,14 +128,21 @@ const accessibility = z.discriminatedUnion("status", [
 ])
 
 const outcome = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("captured"), visual, accessibility, content: box.nullable() }),
+  z.object({
+    status: z.literal("captured"),
+    visual,
+    accessibility,
+    content: box.nullable(),
+    test: test.optional()
+  }),
   z.object({
     status: z.literal("failed"),
     reason: failureReasonSchema,
     message: z.string(),
     image: image.nullable(),
     content: box.nullable(),
-    isKnown: z.boolean().optional()
+    isKnown: z.boolean().optional(),
+    test: test.optional()
   }),
   z.object({ status: z.literal("removed") })
 ])
@@ -166,6 +214,7 @@ const part = z.object({
     unreachableHosts: z.array(z.string()),
     results: z.array(result),
     pictureSizes: z.never("Only a joined run has the sizes of its pictures.").optional(),
+    passedRules: passedRules.optional(),
     review: z.null()
   }),
   captures: savedCapturesSchema.nullable()

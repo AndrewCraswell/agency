@@ -66,7 +66,9 @@ export const OneChange: Story = { parameters: { url: "/runs/1042/button--primary
 export const OneModeDecided: Story = {
   parameters: { url: "/runs/1042/card--elevated" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Approve" }))
+    // The bar is drawn again once the picture is there.
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Comment on the picture (C)" })).toBeEnabled())
+    await userEvent.click(canvas.getByRole("button", { name: "Approve" }))
     await within(await canvas.findByRole("region", { name: "Modes" })).findByRole("img", { name: "Approved" })
   }
 }

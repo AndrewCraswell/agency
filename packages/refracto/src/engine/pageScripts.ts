@@ -1,6 +1,7 @@
-import type { AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
+import type { AxeReporter, AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
 import type { StillVideos } from "./stillVideos.ts"
+import type { RecordedTest } from "./testRecorder.ts"
 
 /*
  * Playwright sends these functions to the browser as text. They can't use anything from outside their own body, except
@@ -8,8 +9,8 @@ import type { StillVideos } from "./stillVideos.ts"
  */
 
 export type StoryReadiness =
-  | { status: "ready"; accessibility: { enabled: boolean; strict: boolean } }
-  | { status: "failed"; reason: FailureReason; message: string }
+  | { status: "ready"; accessibility: { enabled: boolean; strict: boolean }; test: RecordedTest | null }
+  | { status: "failed"; reason: FailureReason; message: string; test: RecordedTest | null }
   /** The browser shows another page by now, so there is no story to wait for. */
   | { status: "left" }
 
@@ -22,6 +23,12 @@ export interface PageFingerprint {
 /** A violation as the page sends it, before its selectors are joined into text. */
 export type PageViolation = Omit<Violation, "elements"> & {
   elements: (Omit<ViolationElement, "target"> & { target: NodeResult["target"] })[]
+}
+
+export interface PageCheck {
+  violations: PageViolation[]
+  /** The number of elements that pass each rule, for the rules that nothing breaks. */
+  passes: Record<string, number>
 }
 
 interface AccessibilityScope {
@@ -41,7 +48,7 @@ interface StorybookChannel {
   on(event: string, listener: (payload: never) => void): void
 }
 
-type StoryFailure = Extract<StoryReadiness, { status: "failed" }>
+type StoryFailure = Omit<Extract<StoryReadiness, { status: "failed" }>, "test">
 
 declare global {
   var __STORYBOOK_ADDONS_CHANNEL__: StorybookChannel | undefined
@@ -50,6 +57,7 @@ declare global {
         currentRender?: {
           story?: {
             parameters?: { a11y?: AccessibilityParameters }
+            playFunction?: unknown
             storyGlobals?: { a11y?: { manual?: boolean } }
           }
         }
@@ -59,6 +67,7 @@ declare global {
   var __REFRACTO_VIDEOS__: StillVideos | undefined
   var axe: {
     configure(spec: Spec): void
+    getReporter(name: "v2"): AxeReporter
     reset(): void
     run(context: unknown, options: RunOptions): Promise<AxeResults>
   }
@@ -200,6 +209,7 @@ export function preparePage(startTime: number) {
     set(value: StorybookChannel) {
       channel = value
       listen(value)
+      globalThis.__REFRACTO_TEST__?.listen(value)
     }
   })
 }
@@ -226,16 +236,17 @@ export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs:
   )
 
   const failure = await Promise.race([refracto.finished, timedOut])
+  const test = globalThis.__REFRACTO_TEST__?.read() ?? null
 
   if (failure) {
-    return failure
+    return { ...failure, test }
   }
 
   const story = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story
   const parameters = story?.parameters?.a11y
   const isOff = parameters?.disable === true || parameters?.test === "off" || story?.storyGlobals?.a11y?.manual === true
 
-  return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" } }
+  return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" }, test }
 }
 
 /** When a page counts as still. */
@@ -502,7 +513,7 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
 }
 
 /** Runs axe with the story's own settings, the same way Storybook's accessibility addon does. */
-export async function runAxe(): Promise<PageViolation[]> {
+export async function runAxe(): Promise<PageCheck> {
   globalThis.__REFRACTO_VIDEOS__?.release()
   const htmlLimit = 500
   const parameters = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? {}
@@ -513,8 +524,26 @@ export async function runAxe(): Promise<PageViolation[]> {
   const ownExclude = "exclude" in scope && scope.exclude ? [scope.exclude].flat() : []
   const exclude = [".sb-wrapper", "#storybook-docs", "#storybook-highlights-root", ...ownExclude]
 
+  const passes: Record<string, number> = {}
+
+  // Asking axe for the elements that pass makes it describe each one, which takes longer the more a story has. Its reporter
+  // gets every result before that, so counting them there takes no time.
+  const countPasses: AxeReporter = (results, runOptions, resolve, reject) => {
+    for (const { id, passes: passing, violations: failing } of results) {
+      if (passing.length > 0 && failing.length === 0) {
+        passes[id] = passing.length
+      }
+    }
+
+    axe.getReporter("v2")(results, runOptions, resolve, reject)
+  }
+
   axe.reset()
-  axe.configure({ ...config, rules: [{ id: "region", enabled: false }, ...(config?.rules ?? [])] })
+  axe.configure({
+    ...config,
+    rules: [{ id: "region", enabled: false }, ...(config?.rules ?? [])],
+    reporter: countPasses
+  })
 
   // Axe downloads every stylesheet again for this one experimental rule, which is off by default.
   const rule = "css-orientation-lock"
@@ -533,6 +562,7 @@ export async function runAxe(): Promise<PageViolation[]> {
       preload: { assets },
       ...options,
       elementRef: true,
+      reporter: undefined,
       resultTypes: ["violations"]
     }
   )
@@ -561,20 +591,23 @@ export async function runAxe(): Promise<PageViolation[]> {
       : null
   }
 
-  return violations.map(({ id, impact, help, helpUrl, tags, nodes }) => ({
-    rule: id,
-    impact: impact ?? "unknown",
-    help,
-    helpUrl,
-    tags,
-    elements: nodes.map(({ target, html, element, any, all, none }) => ({
-      target,
-      html: html.slice(0, htmlLimit),
-      message: [...any, ...all, ...none][0]?.message ?? "",
-      box: measureBox(element),
-      contrast: readContrast(any)
+  return {
+    passes,
+    violations: violations.map(({ id, impact, help, helpUrl, tags, nodes }) => ({
+      rule: id,
+      impact: impact ?? "unknown",
+      help,
+      helpUrl,
+      tags,
+      elements: nodes.map(({ target, html, element, any, all, none }) => ({
+        target,
+        html: html.slice(0, htmlLimit),
+        message: [...any, ...all, ...none][0]?.message ?? "",
+        box: measureBox(element),
+        contrast: readContrast(any)
+      }))
     }))
-  }))
+  }
 }
 
 /** Draws a PNG smaller, and returns it as WebP. Both are Base64 text, because that is what Playwright can pass on fast. */

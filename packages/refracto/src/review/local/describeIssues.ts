@@ -1,5 +1,5 @@
 import type { StoryResult, Violation } from "../../contracts/runRecord.ts"
-import type { Box, Issue, IssueLevel, IssueState } from "../model.ts"
+import type { Box, Issue, IssueLevel, IssueState, PassedCheck } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeRule } from "./rules.ts"
 
@@ -108,12 +108,22 @@ export function describeLevel(impact: string): IssueLevel {
 
 /** Reads the WCAG criterion and its level from axe's labels. For example, `wcag2aa` and `wcag143` are WCAG 1.4.3 AA. */
 export function describeStandard(tags: Violation["tags"]): string {
+  const { criterion, level } = readStandard(tags)
+
+  return criterion ? ["WCAG", criterion, level].filter(Boolean).join(" ") : "Best practice"
+}
+
+/** The same in two parts, such as "1.4.3" and "AA". Both are null for a rule that is only good practice. */
+export function readStandard(tags: Violation["tags"]): Pick<PassedCheck, "criterion" | "level"> {
   const criterion = tags.find((tag) => /^wcag\d{3,}$/.test(tag))?.slice(4)
   const level = tags.map((tag) => /^wcag\d+(?<level>a{1,3})$/.exec(tag)?.groups?.level).find(Boolean)
 
   return criterion
-    ? `WCAG ${criterion[0]}.${criterion[1]}.${criterion.slice(2)} ${level?.toUpperCase() ?? ""}`.trim()
-    : "Best practice"
+    ? {
+        criterion: `${criterion[0]}.${criterion[1]}.${criterion.slice(2)}`,
+        level: level?.toUpperCase() ?? null
+      }
+    : { criterion: null, level: null }
 }
 
 function describeFailedCheck(checks: readonly { mode: string; message: string }[]): Omit<Issue, "number"> {

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest"
 import type { StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { TestRecord } from "../contracts/testRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { hashBytes } from "../hash.ts"
 import { partSchema } from "./partSchema.ts"
@@ -20,11 +21,31 @@ const element = {
 }
 const violation = { ...contrast, elements: [element, contrast.elements[1]!], isNew: true }
 
-const captured = (visual: VisualResult): StoryOutcome => ({
+const passes = { "button-name": 6 }
+const test: TestRecord = {
+  durationMs: 5020,
+  renderMs: 12,
+  steps: [
+    { name: "Open the dialog", status: "failed", durationMs: 5020 },
+    { name: "Expect “Success”", depth: 1, status: "failed", durationMs: 5000 },
+    { name: "Reset the form", status: "skipped", durationMs: null }
+  ],
+  leftOut: 3,
+  failure: {
+    error: "AssertionError",
+    expected: "Success",
+    received: null,
+    stack: ["at play (src/Button.stories.tsx:42)"],
+    line: 42
+  }
+}
+
+const captured = (visual: VisualResult, record = test): StoryOutcome => ({
   status: "captured",
   visual,
-  accessibility: { status: "checked", reused: false, strict: false, violations: [violation] },
-  content: [0, 0, 10, 10]
+  accessibility: { status: "checked", reused: false, strict: false, violations: [violation], passes },
+  content: [0, 0, 10, 10],
+  test: record
 })
 const resultOf = (outcome: StoryOutcome): StoryResult =>
   createResult({ baseline: { image: baseline, violations: { "color-contrast": 1 } }, outcome })
@@ -52,7 +73,7 @@ const fullPart = {
         accessibility: { status: "failed", message: "axe stopped" },
         content: null
       }),
-      { ...resultOf({ status: "failed", ...failure, image, content: null, isKnown: true }), file: null },
+      { ...resultOf({ status: "failed", ...failure, image, content: null, isKnown: true, test }), file: null },
       createResult({ baseline: { image: null, violations: {}, failure }, outcome: { status: "removed" } })
     ]),
     modes: {
@@ -65,7 +86,8 @@ const fullPart = {
     },
     author: null,
     title: null,
-    externalHosts: ["fonts.example"]
+    externalHosts: ["fonts.example"],
+    passedRules: { "button-name": { help: "Buttons must have discernible text", tags: ["wcag2a", "wcag412"] } }
   }),
   captures: {
     commit: "abc",
@@ -87,6 +109,16 @@ const fullPart = {
   }
 }
 
+const tooLong = "a".repeat(3000)
+const manySteps = Array.from({ length: 201 }, () => ({ name: "Send", status: "passed" as const, durationMs: 1 }))
+const manyRules = Object.fromEntries(
+  manySteps.concat(manySteps).map((_step, index) => [`rule-${index}`, { help: "", tags: [] }])
+)
+const withTest = (changes: Partial<TestRecord>): StoryResult => ({
+  ...unchanged,
+  outcome: captured({ status: "unchanged", image, unstable: false }, { ...test, ...changes })
+})
+
 it("keeps everything that a run can hold", () => {
   expect(partSchema.parse(fullPart)).toEqual(fullPart)
 })
@@ -98,6 +130,8 @@ it("drops fields that only another version of Refracto knows, at every depth", (
     "globals",
     "violations",
     "acceptedViolations",
+    "passes",
+    "passedRules",
     "requestedFiles",
     "externalAnswers",
     "stories"
@@ -156,7 +190,14 @@ it.each<[string, object, string]>([
     "the result of one story under the name of another",
     { results: [{ ...unchanged, storyId: "card" }] },
     "another story"
-  ]
+  ],
+  ["more steps than Refracto keeps", { results: [withTest({ steps: manySteps })] }, "steps"],
+  ["a step with a longer name", { results: [withTest({ steps: [{ ...manySteps[0]!, name: tooLong }] })] }, "name"],
+  ["a longer value", { results: [withTest({ failure: { ...test.failure!, received: tooLong } })] }, "received"],
+  ["a longer stack", { results: [withTest({ failure: { ...test.failure!, stack: [tooLong] } })] }, "stack"],
+  ["a line that isn’t one", { results: [withTest({ failure: { ...test.failure!, line: 0.5 } })] }, "line"],
+  ["more rules than there are", { passedRules: manyRules }, "too many rules"],
+  ["a rule with a name that every object has", { passedRules: { constructor: { help: "", tags: [] } } }, "reserved"]
 ])("refuses %s", (_name, changes, problem) => {
   const { error } = partSchema.safeParse(partOf({ ...createRun([unchanged]), ...changes }))
 

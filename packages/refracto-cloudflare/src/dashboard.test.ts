@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net"
 import { json } from "node:stream/consumers"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
+import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { expect, it, onTestFinished } from "vitest"
 import { createDashboard, type Reviewer } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
@@ -97,7 +98,10 @@ async function openDashboard() {
         return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
       }
     },
-    storybooks: { letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}` },
+    storybooks: {
+      has: async (runId) => runId !== run.id,
+      letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
+    },
     project: "shop",
     repository: "ada/shop",
     folder: "apps/shop",
@@ -191,13 +195,26 @@ it("lets people who can see the repository into a run's Storybook", async () => 
   expect((await send(page, "eve")).status).toBe(403)
 })
 
+it("links every run to its own Storybook, if it has one", async () => {
+  const { saveRun, send } = await openDashboard()
+  const other = "2026-01-07T12-00-00-000Z"
+  await saveRun({ ...run, id: other, branch: "main" })
+  const read = async (path: string) => (await (await send(path, "bob")).json()) as { storybook: RunStorybook }
+
+  expect((await read(`/api/runs/${run.id}`)).storybook).toEqual({ state: "missing" })
+  expect((await read(`/api/runs/${other}`)).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
+  expect((await read("/api/project")).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
+})
+
 it("never opens the Storybook of a fork, whose code could read the other Storybooks", async () => {
   const { saveRun, send } = await openDashboard()
   await saveRun({ ...run, id: "2026-01-08T12-00-00-000Z", branch: "eve:feature/buttons" })
   const page = await send("/storybooks/2026-01-08T12-00-00-000Z/", "ada")
 
   expect([page.status, page.headers.get("location")]).toEqual([403, null])
-  expect((await send("/api/runs/2026-01-08T12-00-00-000Z", "ada")).status).toBe(200)
+  expect(await (await send("/api/runs/2026-01-08T12-00-00-000Z", "ada")).json()).toMatchObject({
+    storybook: { state: "missing" }
+  })
   // Nobody knows where the Storybook of an unknown run is from.
   expect((await send("/storybooks/2026-01-09T12-00-00-000Z/", "ada")).status).toBe(404)
 })

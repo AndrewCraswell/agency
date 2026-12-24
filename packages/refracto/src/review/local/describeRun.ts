@@ -63,7 +63,11 @@ function describeBrowser({ browser, browserVersion }: CaptureEnvironment): strin
   return `${capitalize(browser)} ${browserVersion.split(".")[0]}`
 }
 
-export async function describeRun(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunDetails> {
+export async function describeRun(
+  run: RunRecord,
+  me: Person,
+  findPicture: FindPicture
+): Promise<Omit<RunDetails, "storybook">> {
   const [summary, changes] = await Promise.all([
     summarizeForReview(run, me, findPicture),
     Promise.all(

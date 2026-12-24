@@ -24,7 +24,6 @@ The code is there. These need someone's approval, an account, or another compute
 | Link to the dashboard from `refracto status --json` on your own computer | `review` only has an address in the workflow that saves runs for the dashboard, because nothing else knows the address. It could be a setting of the project, for runs that the dashboard has |
 | Compare a pull request with its own last push, too | It only compares with the main branch. A second push captures everything again that the first one changed |
 | Say what a story was captured for | The log only has a reason when every story was captured. For one story, it could name the changed file and the way from the story to it |
-| Open a story's published Storybook from the dashboard | The pull request links to it, but "Open in Storybook" in the app says that there is none. The project data holds one Storybook, and the hosted dashboard has one for each run |
 | Give each run's Storybook an address of its own | All runs share one, so the Storybook of a pull request from a fork isn't published. Its code could read the others. Cloudflare needs a wildcard address for this, such as `*.storybooks.example.com` |
 | Publish the packages and the workflow | [Everything is ready](design.md#the-check-in-other-repositories), and a project outside this repository has used it from the packed files. The names are decided: `@better-apps/refracto`, `@better-apps/refracto-container`, and `betterapps-hq/refracto-action`. It waits for an npm token and the public repository. Set the variable `REFRACTO_ACTION_REPOSITORY` and the secret `REFRACTO_ACTION_TOKEN`, which may change files and workflows there |
 | Capture on cloud servers | The second option next to the build machine. The [design](design.md#capturing-on-cloud-servers-later) says where it plugs in |
@@ -104,7 +103,8 @@ isn't available.
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Ignoring a part of a picture | Not offered. The app has no button for it, because the choice belongs in the code, where a review can see it | A setting in the story that names the part, and leaving that part out of the comparison |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
-| Each step of an interaction test, with its time | Only whether the whole test passed | Read the steps from Storybook during capture |
+| Each step of an interaction test, with its time, and what a failed one expected and received | Only whether the whole test passed | Runs already keep this. Show it in the Tests tab and over the picture |
+| Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |
 | A different set of modes for each story | Every story uses every mode | Read the modes from the story's parameters |
 
 ## Accessibility
@@ -112,6 +112,7 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | The fix as a code change, and "Copy fix" | "Refracto can't suggest one yet". "Copy issue" copies what axe-core found | Suggest an edit for the common rules, starting with names and colors |
+| The checks that passed | Left out | Runs already keep them. List them in the Accessibility tab |
 | The "Fixed" picture beside "Now" | Only "Now" | Apply the edit in the page and capture it again |
 | One edit that fixes many stories | Each story is listed on its own | Find stories that share a color token or a component |
 | What a screen reader says, and playing it | Left out | Read the name and role from the browser's accessibility tree |

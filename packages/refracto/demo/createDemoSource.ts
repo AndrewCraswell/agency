@@ -39,6 +39,7 @@ type DemoRun = Omit<
   | "notCaptured"
   | "preview"
   | "reviewers"
+  | "storybook"
 > & { changes: readonly DemoChange[] }
 type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
   issues: readonly DemoIssue[]
@@ -137,6 +138,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       ...run,
       changes,
       notCaptured: null,
+      storybook: project.storybook,
       isOnMain,
       browser: BROWSER,
       comparedWith: isOnMain ? null : MAIN_BRANCH,
@@ -202,7 +204,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     listRuns: async () =>
       toNow(
         runs.map(
-          (run): RunSummary => omit(describe(run), ["changes", "notCaptured", "progress", "failure", "canChangeReview"])
+          (run): RunSummary =>
+            omit(describe(run), ["changes", "notCaptured", "progress", "failure", "storybook", "canChangeReview"])
         )
       ),
     async loadRun(id) {

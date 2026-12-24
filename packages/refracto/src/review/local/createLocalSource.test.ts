@@ -23,7 +23,7 @@ async function openRun(run: RunRecord, checkout: Checkout = run) {
     records,
     readCheckout: async () => checkout,
     me: { name: "Kat Larsson", email: "kat@example.com" },
-    findStorybook: async () => null
+    findStorybook: async ({ id }) => ({ state: "ready", url: `/storybooks/${id}` })
   })
 
   const { project, branch, commit, environment } = run
@@ -346,11 +346,12 @@ describe("a flaky story", () => {
   })
 })
 
-it("says which run the library shows, so that it can link to that run’s Storybook", async () => {
+it("finds the Storybook of each run, and of the one that the library shows", async () => {
   const { source, records } = await openRun(createRun([createResult()]))
   await records.saveRun({ ...createRun([createResult()]), id: "run-2", branch: "cards" })
 
-  expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storybook: null })
+  expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storybook: { url: "/storybooks/run-1" } })
+  expect(await source.loadRun("run-2")).toMatchObject({ storybook: { url: "/storybooks/run-2" } })
 })
 
 describe("submitting a review", () => {

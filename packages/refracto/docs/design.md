@@ -267,9 +267,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
   Someone can still approve or reject its pictures, and then those count like any others. Marking a story is saved straight
   away, and not with the review, because it isn't an approval.
-- **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
-  notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In
-  other runs the link is turned off and says why.
+- **"Open in Storybook" only opens the build of the run on screen.** The hosted dashboard has one for each run. On your own
+  computer, Refracto keeps one Storybook, `.refracto/storybook`, and notes in it which run it was built for. A new build
+  removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
+  says why.
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
   accepted violations the same way.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
@@ -501,6 +502,7 @@ is no second product to set up, no other tool in CI, and the same people get in.
   lasts 7.5 hours.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
+- **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
 - **Links inside a build are left out.** A link could point to any file on the CI machine.
 
 ### If a team wants public links or branch addresses
@@ -729,6 +731,35 @@ So when a website answers one machine and not another, that machine captures mor
 The [benchmark](benchmark.md#capturing-only-what-can-have-changed) shows how many stories this leaves out for real pull
 requests, and compares each one with a full capture.
 
+## Steps of an interaction test
+
+A run keeps each step of a story's play function: its name, whether it passed, failed, or was skipped, and how long it took.
+A failed test also has what was expected and received, the error, its stack, and the line in the story's file. The time to
+render the story is kept apart from the test.
+
+**Where the steps come from.** Storybook records every call of a play function for its own Interactions panel, but outside
+that panel only when the address has `instrument=true`. Refracto adds that to stories with a test. It listens inside the
+page and reads the list once, after the picture is taken. In 192 stories with a test, from three Storybooks, the pictures and
+the error messages were the same with and without it, except in two stories whose pictures also vary without it.
+
+Storybook sorts all earlier calls again for every new one, so a test with 400 steps took 15 seconds. Refracto replaces that
+part in the page, and the same test takes under a second.
+
+**Names.** A `step("Open the dialog", …)` keeps its name. Any other call is described from what it does, such as
+"Click “Submit form”" or "Expect “Success”". Queries that only prepare another step are left out.
+
+**The line.** A built Storybook has no line numbers of the source, and source maps would slow down every build. So Refracto
+counts: when the error comes from the second `.toBe("Success")` in the built play function, it is the second one in the
+story's source too. If the two don't have the same number of them, there is no line, rather than a wrong one.
+
+**Skipped steps.** Storybook never hears of a step that didn't run. Refracto reads the names of `step` calls from the play
+function's code, so only steps with a name are listed as skipped.
+
+**Size.** A run keeps the last 200 steps of a test, counts the ones before them, and always keeps the failed ones. Texts have
+limits too, and `engine/` and the check of a pull request's parts share them (`TEST_LIMITS`). In a story that nobody has to
+look at, the steps and the accessibility rules that passed are left out. In Refracto's own Storybook, with 312 stories, that
+keeps an ordinary run to 4% more than before. A first run, where every story is new, is 89% larger, or 65% when compressed.
+
 ## Accessibility checks
 
 **Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
@@ -758,6 +789,11 @@ During capture, Refracto turns off the addon's automatic check so axe doesn't ru
 A violation counts as new when a story fails a rule it didn't fail before, or when more elements fail that rule. Counting
 elements avoids false alarms when markup moves. The gap is that fixing one element while breaking another under the same
 rule goes unnoticed.
+
+**Rules that pass.** For each story, a run also keeps which rules passed and how many elements each one looked at. Axe can
+report that itself, but then it describes every element, which took a median of 10 ms more per story. Refracto counts them in
+a reporter of its own, which costs nothing that could be measured. The title and WCAG tags of each rule are saved once for the
+whole run. Runs from before this don't say that nothing passed: the review app treats them as unknown.
 
 **Where violations appear:**
 

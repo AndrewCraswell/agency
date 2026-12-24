@@ -148,8 +148,9 @@ Only once you submit do approved pictures become baselines. If you reject any sc
 saves your decisions and your note with the run. Rejecting one that was already accepted in the terminal takes that
 back. Press `?` in the app for its keyboard shortcuts.
 
-**Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one. In other
-runs, including those with `--build-dir`, it is turned off.
+**Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one on your
+computer. In other runs, including those with `--build-dir`, it is turned off. The hosted dashboard has the Storybook of
+every run.
 
 You can't approve a changed story in the app when its approved picture isn't on this computer, for example in a fresh
 clone. To get the picture back, run Refracto on a version without the change, such as `main`, then run it on your branch
