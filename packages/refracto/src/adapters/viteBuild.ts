@@ -85,10 +85,14 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
   const ownFiles = new Map(
     [...list.lines].map(([storyFile, line]) => [storyFile, followFiles([pagePart, readPart(line)], loadPart)] as const)
   )
-  // Nobody knows who loads a file that no name leads to, so it counts for every story.
+  // Nobody knows who loads a file that no name leads to, so it counts for every story. Its path counts too, because a
+  // story that puts the address together itself gets something else when two of these files change places.
   const reached = new Set([shared, ...ownFiles.values()].flatMap(({ files }) => [...files]))
-  const unexplained = [...assets].filter(([file]) => !reached.has(file)).map(([, bytes]) => hashBytes(bytes))
+  const unexplained = [...assets]
+    .filter(([file]) => !reached.has(file))
+    .map(([file, bytes]) => [file, hashBytes(bytes)])
   const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, unexplained.toSorted()]))
+  const importPaths = new Map(entries.map(({ id, importPath }) => [id, importPath]))
 
   return {
     shared: everyStory,
@@ -101,7 +105,9 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
         ])
     ),
     // The page asks for the index, but it only uses the story's own entry.
-    covers: (file) => file === "iframe.html" || file === "index.json" || assets.has(file)
+    covers: (file) => file === "iframe.html" || file === "index.json" || assets.has(file),
+    expects: (storyId, file) =>
+      !reached.has(file) || ownFiles.get(importPaths.get(storyId) ?? "")?.files.has(file) === true
   }
 }
 

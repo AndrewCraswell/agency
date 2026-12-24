@@ -131,6 +131,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const findBaseline = (key: string) => findStoryBaseline(key, manifest, earlier)
     const externalHosts = new Set<string>()
     const externalFiles = createExternalFileLog()
+    const surprising = new Set<string>()
     const unreachableHosts = new Set<string>()
     const workers = Math.min(options.workers ?? runner.defaultWorkers, plan.length)
 
@@ -160,6 +161,11 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
           blobs: options.blobs,
           comparisons,
           findBaseline,
+          onSiteFile(file, key) {
+            if (fingerprints?.expects(parseKey(key).storyId, file) === false) {
+              surprising.add(key)
+            }
+          },
           onExternalHost(host, key) {
             externalHosts.add(host)
             externalFiles.addRequest(key)
@@ -209,7 +215,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             conditions,
             fingerprints,
             requestedFiles: await site.readRequestedFiles(),
-            externalFiles
+            externalFiles,
+            surprising
           })
         : null
     await options.onFinish?.(run, captures)

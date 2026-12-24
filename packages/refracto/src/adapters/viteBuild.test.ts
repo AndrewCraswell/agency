@@ -85,6 +85,27 @@ it.each<[string, () => Promise<string>]>([
   expect(findSame(before, after)).toEqual([])
 })
 
+it("changes every story when two files that nothing seems to load change places", async () => {
+  const withFiles = (first: string, second: string) =>
+    read(createFakeViteStorybook(stories, { files: { "assets/first.json": first, "assets/second.json": second } }))
+
+  expect(findSame(await withFiles("1", "2"), await withFiles("2", "1"))).toEqual([])
+})
+
+it("expects a story to ask for its own files, but not for those of another story", async () => {
+  const card = 'draw(new URL("card.png",import.meta.url))'
+  const { expects } = await read(
+    createFakeViteStorybook(
+      { ...stories, card },
+      { files: { "assets/card.png": "", "assets/loose.png": "", "logo.svg": "" } }
+    )
+  )
+  const files = ["iframe.html", "assets/card.png", "assets/loose.png", "logo.svg", "assets/missing.png"]
+
+  expect(files.filter((file) => expects("card", file))).toEqual(files)
+  expect(files.filter((file) => !expects("button", file))).toEqual(["assets/card.png"])
+})
+
 it("says when the change is in something that every story loads", async () => {
   const before = await read(createFakeViteStorybook(stories))
   const page = await createFakeViteStorybook(stories)

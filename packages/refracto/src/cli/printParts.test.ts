@@ -61,7 +61,8 @@ it("counts only the stories that a run with the same flag would capture", async 
     },
     fingerprints: await fingerprintViteBuild(before),
     requestedFiles: new Map(),
-    externalFiles: createExternalFileLog()
+    externalFiles: createExternalFileLog(),
+    surprising: new Set()
   })
   await writeCaptures(path.join(project.directory, ".refracto"), captures!)
 

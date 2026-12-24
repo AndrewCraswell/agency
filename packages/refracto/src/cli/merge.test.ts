@@ -55,9 +55,15 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   const captures = saveCaptures({
     run,
     conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
-    fingerprints: { stories: new Map([["button", hashBytes("button")]]), shared: "", covers: () => true },
+    fingerprints: {
+      stories: new Map([["button", hashBytes("button")]]),
+      shared: "",
+      covers: () => true,
+      expects: () => true
+    },
     requestedFiles: new Map(),
-    externalFiles: createExternalFileLog()
+    externalFiles: createExternalFileLog(),
+    surprising: new Set()
   })
   const mergeOnePart = async () => {
     const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))

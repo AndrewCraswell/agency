@@ -17,11 +17,11 @@ import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
-import { openStoryPage, type HostWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
 
 type StoryFailure = Extract<StoryCapture, { status: "failed" }>
 
-export interface CaptureWorkerOptions extends Pick<HostWatcher, "onUnreachableHost"> {
+export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachableHost"> {
   session: CaptureSession
   siteUrl: string
   modes: CaptureModes
@@ -31,7 +31,9 @@ export interface CaptureWorkerOptions extends Pick<HostWatcher, "onUnreachableHo
   blobs: BlobStore
   comparisons: ComparisonPool
   findBaseline(key: string): StoryBaseline
-  /** Called when the story with this key asks another host for a file. */
+  /** Called when the story with this key asks for a file of the Storybook, with its path. */
+  onSiteFile(file: string, key: string): void
+  /** Called when the story asks another host for a file. */
   onExternalHost(host: string, key: string): void
   /** Called with what that host sent. */
   onExternalAnswer(answer: ExternalAnswer, key: string): void
@@ -49,6 +51,7 @@ export async function startCaptureWorker(
       browser: await session.connect(),
       siteUrl,
       timeoutMs,
+      onSiteFile: (file) => options.onSiteFile(file, currentKey),
       onExternalHost: (host) => options.onExternalHost(host, currentKey),
       onExternalAnswer: (answer) => options.onExternalAnswer(answer, currentKey),
       onUnreachableHost: options.onUnreachableHost

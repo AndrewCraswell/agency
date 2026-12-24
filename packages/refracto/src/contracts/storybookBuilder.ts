@@ -9,6 +9,11 @@ export interface StoryFingerprints {
   shared: string
   /** Whether a file of the build is already part of the fingerprints, or can't affect a story. */
   covers(file: string): boolean
+  /**
+   * Whether a story may ask for this file. When it asks for a built file that its fingerprint leaves out, such as one whose
+   * address it puts together itself, a change to that file would go unnoticed.
+   */
+  expects(storyId: string, file: string): boolean
 }
 
 /** Produces a static Storybook. */

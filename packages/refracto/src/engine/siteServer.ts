@@ -82,7 +82,8 @@ export async function serveSite(
   }
 }
 
-function readPathname(url: string | undefined): string | null {
+/** Reads the path from an address, or from what a browser asks this server for. Returns null if it isn't valid. */
+export function readPathname(url: string | undefined): string | null {
   try {
     return decodeURIComponent(new URL(url ?? "/", "http://localhost").pathname)
   } catch {

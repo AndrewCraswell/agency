@@ -610,8 +610,13 @@ name, and so on. Comparing files directly would find a change in all of them. `f
    that a file would only load later.
 3. It replaces each name by a mark, and hashes the contents together with the way the files refer to each other.
 
-A file that no name leads to counts for every story. When the build doesn't look as expected, for example after an update of
-Vite, there is no fingerprint, and every story is captured. The builder has the method, so another one can be added.
+A file that no name leads to counts for every story, together with its path. When the build doesn't look as expected, for
+example after an update of Vite, there is no fingerprint, and every story is captured. The builder has the method, so another
+one can be added.
+
+**How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
+file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for
+another built file is captured each time.
 
 **What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
 a capture turns out:

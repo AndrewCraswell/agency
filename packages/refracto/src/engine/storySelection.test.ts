@@ -15,7 +15,8 @@ const bytes = (text: string) => new TextEncoder().encode(text)
 const fingerprintsOf = (stories: Record<string, string>): StoryFingerprints => ({
   shared: "shared",
   stories: new Map(Object.entries(stories)),
-  covers: (file) => file === "iframe.html"
+  covers: (file) => file === "iframe.html",
+  expects: () => true
 })
 
 const resultOf = (storyId: string, changes: Partial<Extract<StoryOutcome, { status: "captured" }>> = {}): StoryResult =>
@@ -70,7 +71,8 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
     conditions,
     fingerprints: fingerprintsOf(stories),
     requestedFiles,
-    externalFiles: createLog()
+    externalFiles: createLog(),
+    surprising: new Set()
   })
 
   return saved!
@@ -190,7 +192,12 @@ describe("saveCaptures", () => {
   })
 
   it("keeps nothing when a later run couldn't be certain", () => {
-    const options = { run: createRun([]), requestedFiles: new Map(), externalFiles: createLog() }
+    const options = {
+      run: createRun([]),
+      requestedFiles: new Map(),
+      externalFiles: createLog(),
+      surprising: new Set<string>()
+    }
 
     expect(saveCaptures({ ...options, conditions, fingerprints: null })).toBeNull()
     expect(

@@ -157,8 +157,10 @@ export function saveCaptures(options: {
   /** Every file that a story asked for, by path. Null for a file that isn't there. */
   requestedFiles: ReadonlyMap<string, Uint8Array | null>
   externalFiles: Pick<ExternalFileLog, "filesOf" | "userAgent">
+  /** The keys of stories that asked for a file that nobody expected them to, so their fingerprints aren't complete. */
+  surprising: ReadonlySet<string>
 }): SavedCaptures | null {
-  const { run, conditions, fingerprints, requestedFiles, externalFiles } = options
+  const { run, conditions, fingerprints, requestedFiles, externalFiles, surprising } = options
   const { settings, environment, rendererId } = conditions
 
   if (!fingerprints || rendererId === null) {
@@ -169,7 +171,7 @@ export function saveCaptures(options: {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const loaded = externalFiles.filesOf(key)
 
-    if (outcome.status !== "captured" || fingerprint === null || !loaded) {
+    if (outcome.status !== "captured" || fingerprint === null || !loaded || surprising.has(key)) {
       return []
     }
 

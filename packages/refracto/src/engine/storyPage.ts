@@ -13,6 +13,7 @@ import {
 } from "./pageScripts.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
+import { readPathname } from "./siteServer.ts"
 
 /** The date that every story sees: noon UTC on January 1, 2026. */
 const START_TIME = Date.UTC(2026, 0, 1, 12)
@@ -55,7 +56,9 @@ export interface StoryPage {
   close(): Promise<void>
 }
 
-export interface HostWatcher {
+export interface RequestWatcher {
+  /** Called when a story asks for a file of the Storybook, with its path. */
+  onSiteFile(file: string): void
   /** Called when a story asks another host for a file. */
   onExternalHost(host: string): void
   /** Called when the browser has a file that the story asked another host for. */
@@ -65,7 +68,7 @@ export interface HostWatcher {
 }
 
 export async function openStoryPage(
-  options: HostWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
+  options: RequestWatcher & { browser: Browser; siteUrl: string; timeoutMs: number }
 ): Promise<StoryPage> {
   const { browser, siteUrl, timeoutMs } = options
   const { origin } = new URL(siteUrl)
@@ -216,8 +219,8 @@ export function storyUrl(siteUrl: string, storyId: string, mode: CaptureMode): s
   return url.href
 }
 
-function watchRequests(page: Page, origin: string, hosts: HostWatcher) {
-  const { onExternalAnswer, onExternalHost, onUnreachableHost } = hosts
+function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
+  const { onExternalAnswer, onExternalHost, onSiteFile, onUnreachableHost } = watcher
   const readAnswer = createAnswerReader()
   const pending = new Set<unknown>()
   let notify: (() => void) | undefined
@@ -239,7 +242,9 @@ function watchRequests(page: Page, origin: string, hosts: HostWatcher) {
 
     pending.add(request)
 
-    if (url.origin !== origin) {
+    if (url.origin === origin) {
+      onSiteFile(readPathname(url.pathname)?.slice(1) ?? "")
+    } else {
       onExternalHost(url.host)
     }
   })

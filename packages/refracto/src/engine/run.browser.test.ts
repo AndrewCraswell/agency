@@ -280,6 +280,31 @@ describe("capturing only what can have changed", () => {
     expect(summarizeRun(run)).toMatchObject({ notCaptured: 0, unchanged: 4 })
   })
 
+  it("always captures a story that asks for another story's file in a way that its own files don't show", async () => {
+    const project = await createProject()
+    const show = (address: string) => `root.textContent = await (await fetch(${address})).text()`
+    const createBuild = (text: string) =>
+      createFakeViteStorybook(
+        // Without a hash in its name, the file can change while the scripts stay the same.
+        {
+          button: heading("Button"),
+          owner: show('"/assets/data.json"'),
+          guest: show('"/assets/" + ["data", "json"].join(".")')
+        },
+        { files: { "assets/data.json": text } }
+      )
+    const { run, captures } = await project.runInFull(await createBuild("Before"))
+    await project.acceptEverything(run)
+    const { results } = await project.run(await createBuild("After"), { onlyChangedSince: captures })
+
+    expect(results.map(({ storyId, unchangedSince }) => [storyId, unchangedSince ?? "captured"])).toEqual([
+      ["button", "abc"],
+      ["guest", "captured"],
+      ["owner", "captured"]
+    ])
+    expect(summarizeRun({ ...run, results })).toMatchObject({ unchanged: 1, changed: 2 })
+  })
+
   it("divides only what is left between machines, and joins it into a whole run", async () => {
     const { project, captures } = await createApprovedProject()
     const build = await createFakeViteStorybook({ ...stories, card: heading("Bigger card") }, { files })
