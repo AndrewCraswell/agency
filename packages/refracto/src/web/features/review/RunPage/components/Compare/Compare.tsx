@@ -6,7 +6,6 @@ import { useDetailsPanel } from "../../../../../shared/components/CompareLayout/
 import { Stage } from "../../../../../shared/components/Stage/Stage.tsx"
 import { StoryMenu } from "../../../../../shared/components/StoryMenu/StoryMenu.tsx"
 import { ViewSwitch } from "../../../../../shared/components/ViewSwitch/ViewSwitch.tsx"
-import { useCompareView } from "../../../../../shared/hooks/useCompareView.ts"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import type { CompareView } from "../../../../../shared/state/preferences.ts"
 import { useCommentsPanel } from "../../../useCommentsPanel.ts"
@@ -41,7 +40,7 @@ export function Compare({ run, change, shot }: CompareProps) {
   const selection = useSelection(run, review)
   const comments = useCommentsPanel()
   const panel = useDetailsPanel(comments)
-  const [preferredView] = useCompareView()
+  const [preferredView] = useSetting("opensIn")
   const [outlinesChanges, setOutlinesChanges] = useSetting("outlinesChanges")
   const [, setMode] = useQueryState("mode", parseAsString)
   const [view, setView] = useState<CompareView>(preferredView)

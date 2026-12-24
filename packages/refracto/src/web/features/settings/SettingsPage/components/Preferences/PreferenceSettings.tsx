@@ -2,7 +2,6 @@ import { Input, Switch } from "@fluentui/react-components"
 import { useGetProjectQuery } from "../../../../../shared/api/reviewApi.ts"
 import { Section } from "../../../../../shared/components/Section/Section.tsx"
 import { views } from "../../../../../shared/components/ViewSwitch/views.tsx"
-import { useCompareView } from "../../../../../shared/hooks/useCompareView.ts"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import type { Editor } from "../../../../../shared/state/preferences.ts"
 import { PictureChoices } from "../PictureChoices.tsx"
@@ -19,7 +18,7 @@ const EDITORS: readonly Editor[] = ["VS Code", "VS Code Insiders", "VS Code for 
 export function PreferenceSettings() {
   const classes = usePreferenceSettingsStyles()
   const { data: project } = useGetProjectQuery()
-  const [compareView, setCompareView] = useCompareView()
+  const [compareView, setCompareView] = useSetting("opensIn")
   const [advances, setAdvances] = useSetting("advances")
   const [outlinesChanges, setOutlinesChanges] = useSetting("outlinesChanges")
   const [editor, setEditor] = useSetting("editor")
