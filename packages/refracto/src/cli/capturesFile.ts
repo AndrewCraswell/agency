@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { writeFileSafely } from "../adapters/files.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
 import { savedCapturesSchema } from "./partSchema.ts"
@@ -16,7 +17,11 @@ export async function readCaptures(dataDir: string): Promise<SavedCaptures | nul
   const content = await readFile(fileIn(dataDir), "utf8").catch(() => null)
 
   try {
-    return content === null ? null : (savedCapturesSchema.safeParse(JSON.parse(content)).data ?? null)
+    const saved: unknown = content === null ? null : JSON.parse(content)
+    const captures = savedCapturesSchema.safeParse(saved).data
+
+    // The schema drops what it doesn't know, which could be the reason to capture a story again.
+    return captures && isDeepStrictEqual(captures, saved) ? captures : null
   } catch {
     return null
   }
