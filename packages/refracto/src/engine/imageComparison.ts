@@ -14,11 +14,20 @@ export type ImageDifference =
       diffPng: Uint8Array
     }
 
+interface ImageSize {
+  width: number
+  height: number
+}
+
 /**
  * Compares two PNG files pixel by pixel. Any difference counts, however small, because an unchanged story draws the same
- * pixels every time in the same environment.
+ * pixels every time in the same environment. Nothing counts inside the ignored areas, which are places in `after`.
  */
-export function compareImages(before: Uint8Array, after: Uint8Array): ImageDifference {
+export function compareImages(
+  before: Uint8Array,
+  after: Uint8Array,
+  ignoredAreas: readonly Box[] = []
+): ImageDifference {
   const beforeImage = PNG.sync.read(Buffer.from(before))
   const afterImage = PNG.sync.read(Buffer.from(after))
   const width = Math.max(beforeImage.width, afterImage.width)
@@ -26,13 +35,19 @@ export function compareImages(before: Uint8Array, after: Uint8Array): ImageDiffe
   const diff = new PNG({ width, height })
   const beforePixels = fitTo(beforeImage, width, height).data
   const afterPixels = fitTo(afterImage, width, height).data
+
+  for (const area of ignoredAreas) {
+    copyArea(beforePixels, afterPixels, area, { width, height })
+  }
+
   const differentPixels = pixelmatch(beforePixels, afterPixels, diff.data, width, height, {
     includeAA: true,
     threshold: 0
   })
   const sizeChanged = beforeImage.width !== afterImage.width || beforeImage.height !== afterImage.height
 
-  if (differentPixels === 0 && !sizeChanged) {
+  // An ignored area that reaches the edge can make the whole image larger without changing anything else.
+  if (differentPixels === 0 && (!sizeChanged || ignoredAreas.length > 0)) {
     return { status: "same" }
   }
 
@@ -43,6 +58,16 @@ export function compareImages(before: Uint8Array, after: Uint8Array): ImageDiffe
     sizeChanged,
     areas: findChangedAreas(beforePixels, afterPixels, width, height),
     diffPng: PNG.sync.write(diff, { deflateLevel: 3 })
+  }
+}
+
+/** Copies the part of an area that is inside the image, one row at a time. */
+function copyArea(from: Buffer, to: Buffer, [left, top, areaWidth, areaHeight]: Box, image: ImageSize) {
+  const right = Math.min(left + areaWidth, image.width)
+  const bottom = Math.min(top + areaHeight, image.height)
+
+  for (let y = top; y < bottom && left < right; y += 1) {
+    from.copy(to, (y * image.width + left) * 4, (y * image.width + left) * 4, (y * image.width + right) * 4)
   }
 }
 

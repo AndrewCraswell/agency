@@ -1,0 +1,116 @@
+import { PNG } from "pngjs"
+import { describe, expect, it } from "vitest"
+import type { BlobStore } from "../contracts/blobStore.ts"
+import type { Box } from "../contracts/runRecord.ts"
+import { writeBlob } from "./blobs.ts"
+import type { ComparisonPool } from "./comparisonPool.ts"
+import { compareImages } from "./imageComparison.ts"
+import { compareLooks, createLook, isSameLook, type Look } from "./looks.ts"
+
+type Drawing = readonly (readonly [area: Box, shade: number])[]
+
+/** Draws gray boxes on a white image of 100 by 100 pixels. */
+function draw(drawing: Drawing): Uint8Array {
+  const image = new PNG({ width: 100, height: 100 })
+  image.data.fill(255)
+
+  for (const [[left, top, width, height], shade] of drawing) {
+    for (let y = top; y < top + height; y += 1) {
+      image.data.fill(shade, (y * 100 + left) * 4, (y * 100 + left + width) * 4)
+    }
+  }
+
+  return PNG.sync.write(image)
+}
+
+/** Draws a story with a button, and with a clock that is marked. */
+function drawStory({ clock, button = [50, 50, 20, 20] }: { clock: readonly [Box, number]; button?: Box }): Look {
+  const rest: Drawing = [[button, 100]]
+
+  return createLook(draw([...rest, clock]), { areas: [clock[0]], image: draw(rest) })
+}
+
+function createStore() {
+  const files = new Map<string, Uint8Array>()
+  const blobs: BlobStore = {
+    name: "memory",
+    read: async (hash) => files.get(hash) ?? null,
+    write: async (hash, bytes) => void files.set(hash, bytes)
+  }
+  const comparisons: ComparisonPool = {
+    compare: async (...images) => compareImages(...images),
+    close: async () => undefined
+  }
+
+  return {
+    blobs,
+    comparisons,
+    /** Approves a look, as if an earlier run had saved its images. */
+    async approve({ image, ignored, stored }: Look) {
+      await writeBlob(blobs, image)
+
+      if (ignored) {
+        await writeBlob(blobs, ignored.image)
+      }
+
+      return stored
+    }
+  }
+}
+
+describe("comparing looks", () => {
+  const early = drawStory({ clock: [[10, 10, 20, 10], 0] })
+
+  it("doesn't need the approved images when only an ignored element changed, moved, or grew", async () => {
+    const late = drawStory({ clock: [[5, 30, 40, 15], 200] })
+
+    expect(late.stored.image).not.toBe(early.stored.image)
+    expect(isSameLook(early.stored, late.stored)).toBe(true)
+    expect(await compareLooks(createStore(), early.stored, late)).toEqual({ status: "same" })
+  })
+
+  it("finds what an ignored element pushed away, and nothing else", async () => {
+    const store = createStore()
+    const approved = await store.approve(early)
+    const pushed = drawStory({ clock: [[10, 10, 35, 10], 200], button: [60, 50, 20, 20] })
+
+    expect(await compareLooks(store, approved, pushed)).toMatchObject({
+      status: "different",
+      differentPixels: 400,
+      totalPixels: 10_000,
+      areas: [[50, 50, 30, 20]]
+    })
+  })
+
+  it("leaves out where the elements are now when the approved look has none", async () => {
+    const store = createStore()
+    const approved = await store.approve(createLook(early.image, null))
+    const change = async (look: Look) => compareLooks(store, approved, look)
+
+    expect(await change(drawStory({ clock: [[10, 10, 20, 10], 200] }))).toEqual({ status: "same" })
+    expect(await change(drawStory({ clock: [[20, 10, 20, 10], 200] }))).toMatchObject({ differentPixels: 100 })
+  })
+
+  it("counts an element again once nothing marks it", async () => {
+    const store = createStore()
+    const approved = await store.approve(early)
+    const { image } = drawStory({ clock: [[10, 10, 20, 10], 200] })
+
+    expect(await compareLooks(store, approved, createLook(image, null))).toMatchObject({
+      status: "different",
+      areas: [[10, 10, 20, 10]]
+    })
+  })
+
+  it("accepts a story whose ignored element isn't there this time", async () => {
+    expect(await compareLooks(createStore(), early.stored, createLook(draw([[[50, 50, 20, 20], 100]]), null))).toEqual({
+      status: "same"
+    })
+  })
+
+  it("says so when the approved image is missing", async () => {
+    const changed = drawStory({ clock: [[10, 10, 20, 10], 0], button: [0, 50, 20, 20] })
+
+    expect(await compareLooks(createStore(), early.stored, changed)).toEqual({ status: "unavailable" })
+  })
+})
