@@ -147,8 +147,14 @@ interface BaselineStore {
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
-// The image hash, the failing elements per rule, and how the story already fails on main
-type BaselineEntry = { image: string | null; violations: Record<string, number>; failure?: RecordedFailure }
+// The image hash, what the story ignores, the failing elements per rule, and how the story already fails on main
+type BaselineEntry = {
+  image: string | null
+  ignored?: IgnoredElements
+  violations: Record<string, number>
+  failure?: RecordedFailure
+}
+type IgnoredElements = { areas: Box[]; image: string } // where they are, and the hash of the image without them
 type RecordedFailure = { reason: FailureReason; message: string }
 type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
@@ -197,6 +203,7 @@ A contract enters the code when it has two adapters to describe, so `SitePublish
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
+| `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
@@ -405,6 +412,29 @@ A video looks different from one capture to the next for more reasons than its t
 
 The request for a long video never finishes, because Chromium loads only its start. So Refracto doesn't wait for that request,
 only for the first frame.
+
+### Ignored elements
+
+A developer marks an element with `data-refracto-ignore` or the class `refracto-ignore`, and nothing in it counts as a change.
+This is only possible in the code. The dashboard shows it, but nobody can ignore anything there.
+
+Refracto takes the picture as always. If the story marks something that can be seen, it takes a second picture right after,
+with the marked elements invisible, and compares that one. People see and approve the first.
+
+- **Why a second picture:** a run on main starts without the approved pictures and draws them again. It can't do that for a
+  picture with a clock in it. So a comparison that only skipped the clock's area would find nothing to compare with, and
+  every run on main would ask for a review. The picture without the clock is the same every time.
+- **Moving and growing:** neither picture has the element, so it doesn't matter where it was. Everything keeps its place, so
+  whatever the element pushed aside still counts.
+- **Under the element:** its area in the new picture is also left out, along with what is behind it.
+- **Approved before something was marked:** there is only the whole picture then. Refracto compares the whole pictures, and
+  leaves out the element's area in the new one.
+- **Finding the areas:** one box for each line of text, cut off where a scrolling container cuts off the element. Refracto
+  looks in open shadow roots, and leaves out what can't be seen. It saves at most 100 areas and joins close ones above that.
+  The comparison uses all of them.
+- **Making them invisible:** a style sheet sets their opacity to 0, in the page and in each shadow root that needs it. That
+  changes no layout and no element, so the story doesn't notice. The sheet is gone again before axe runs.
+- **What it costs:** one more screenshot for a story that marks something. Other stories only pay for one search of the page.
 
 ## Failures that are already on main
 
