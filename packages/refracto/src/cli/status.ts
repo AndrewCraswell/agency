@@ -27,7 +27,8 @@ export interface StatusFlags {
 interface StoryStatus {
   id: string
   mode: string
-  status: ReviewReason | "rejected"
+  status: readonly ReviewReason[]
+  rejected: readonly ReviewReason[]
   share: number | null
   review: string | null
   before: string | null
@@ -81,9 +82,9 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
   // Only the workflow that saves runs for the dashboard has this address.
   const dashboardUrl = process.env.REFRACTO_ADDRESS
   const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
-    const status = findStatus(result)
+    const status = listReasons(result)
 
-    if (status === null) {
+    if (status.length === 0) {
       return null
     }
 
@@ -99,6 +100,7 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
       id: result.storyId,
       mode: result.mode,
       status,
+      rejected: status.filter((reason) => isRejected(result, reason)),
       share: measureShare(result),
       review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
       before,
@@ -111,11 +113,9 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
   return described.filter((story) => story !== null)
 }
 
-/** Says why a result doesn't pass, or returns null when it does. After a rejection, the first reason no longer matters. */
-function findStatus(result: StoryResult): StoryStatus["status"] | null {
-  const [reason = null] = listReasons(result)
-
-  return reason !== null && Object.values(result.decisions).includes("rejected") ? "rejected" : reason
+/** Whether someone rejected the part that a reason is about. Nobody decides on a failure, so that is never rejected. */
+function isRejected({ decisions }: StoryResult, reason: ReviewReason): boolean {
+  return decisions[reason === "accessibility" ? "violations" : "image"] === "rejected"
 }
 
 /** How much of the picture differs, from 0 to 1. Three digits are enough, and a tiny difference never becomes 0. */

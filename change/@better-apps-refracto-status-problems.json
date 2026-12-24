@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "List every problem of a story in `refracto status --json`, and which ones someone rejected.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
