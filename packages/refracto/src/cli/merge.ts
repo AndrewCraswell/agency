@@ -1,4 +1,6 @@
 import { createRunId, joinParts } from "../engine/runParts.ts"
+import { joinSavedCaptures } from "../engine/storySelection.ts"
+import { writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
 import { loadConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
@@ -15,6 +17,13 @@ export async function merge(): Promise<number> {
   // ID of a run that is already saved.
   const run = { ...joinParts(parts), ...(await ci?.readChange(process.env)), id: createRunId(new Date()) }
   await config.records.saveRun(run)
+  const captures = joinSavedCaptures(parts.map((part) => part.captures))
+
+  // On a person's computer, the parts are someone else's, and theirs shouldn't decide what is captured here.
+  if (ci && captures) {
+    await writeCaptures(DATA_DIR, captures)
+  }
+
   await deleteParts(DATA_DIR)
 
   const machines = parts.length === 1 ? "1 machine" : `${parts.length} machines`

@@ -1,7 +1,7 @@
 import type { Browser } from "playwright"
 import type { CaptureEnvironment } from "../contracts/baselines.ts"
 import type { BrowserName, OperatingSystem } from "../contracts/captureRunner.ts"
-import { hashBytes } from "./blobs.ts"
+import { hashBytes } from "../hash.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
 

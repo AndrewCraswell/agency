@@ -22,6 +22,15 @@ function modesOf(id: string): ModePickerProps {
 
 export const OneMode: Story = { args: modesOf("checkbox--checked") }
 
+export const SomeNotCaptured: Story = {
+  args: {
+    ...modesOf("dropdown--open"),
+    shots: modesOf("dropdown--open").shots.map((shot, index) =>
+      index === 0 ? shot : { ...shot, isChanged: false, isFromEarlierRun: true }
+    )
+  }
+}
+
 export const UnevenThemesAndSizes: Story = { args: modesOf("dropdown--open") }
 
 export const MoreThanFit: Story = { args: modesOf("table--default") }

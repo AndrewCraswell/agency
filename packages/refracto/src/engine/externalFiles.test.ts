@@ -1,0 +1,143 @@
+import { createServer, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders } from "node:http"
+import type { AddressInfo } from "node:net"
+import { describe, expect, it, onTestFinished } from "vitest"
+import { askAgain, createExternalFileLog, findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
+
+const FONT = "https://fonts.example/a.woff2"
+const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
+  url: FONT,
+  request: { "user-agent": "Chrome" },
+  hash: "font",
+  ...changes
+})
+
+describe("createExternalFileLog", () => {
+  /** What the log says about a story whose requests got these answers. */
+  function answersAfter(...answers: (ExternalAnswer | null)[]) {
+    const log = createExternalFileLog()
+    answers.forEach((answer) => {
+      const report = log.addRequest("button")
+
+      if (answer) {
+        report(answer)
+      }
+    })
+
+    return log.answersTo("button")?.map((name) => log.answers()[name])
+  }
+
+  it("keeps each different answer once", () => {
+    const image = answerWith({ request: { accept: "image/webp" } })
+
+    expect(answersAfter(answerWith(), answerWith(), image)).toEqual([answerWith(), image])
+    expect(answersAfter()).toEqual([])
+  })
+
+  it("is uncertain when a request had no answer, or when the same address gave two files", () => {
+    expect(answersAfter(answerWith(), null)).toBeUndefined()
+    expect(answersAfter(answerWith(), answerWith({ hash: "another font" }))).toBeUndefined()
+  })
+
+  it("gives an answer to the story that asked, even when the next one has started", () => {
+    const log = createExternalFileLog()
+    const report = log.addRequest("button")
+    log.addRequest("card")
+    report(answerWith())
+
+    expect(log.answersTo("button")).toHaveLength(1)
+    expect(log.answersTo("card")).toBeNull()
+  })
+})
+
+describe("findSameAnswers", () => {
+  it("asks once in each way that a story did, and finds the answers that are still the same", async () => {
+    const answers = {
+      font: answerWith(),
+      picture: answerWith({ request: { accept: "image/webp" } }),
+      gone: answerWith({ url: "https://photos.example/1.jpg" })
+    }
+    const asked: ExternalAnswer[] = []
+    const same = await findSameAnswers(["font", "picture", "font", "gone", "unknown"], answers, async (answer) => {
+      asked.push(answer)
+
+      return { [answers.font.url]: answer.request.accept ? "another font" : "font" }[answer.url] ?? null
+    })
+
+    expect(asked).toEqual(Object.values(answers))
+    expect([...same]).toEqual(["font"])
+  })
+})
+
+describe("askAgain", () => {
+  /** Starts a host that answers each request with what `answer` returns. */
+  async function startHost(
+    answer: (request: IncomingMessage) => { headers?: OutgoingHttpHeaders; body?: string; status?: number }
+  ) {
+    const server = createServer((request, response) => {
+      const { headers = {}, body = "", status = 200 } = answer(request)
+      response.writeHead(status, headers).end(body)
+    })
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve)
+    })
+    onTestFinished(() => void server.close())
+
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  }
+
+  it("asks with what the browser asked with", async () => {
+    const request = {
+      accept: "image/webp",
+      origin: "http://page.test",
+      referer: "http://page.test/",
+      "user-agent": "Chrome"
+    }
+    let headers: IncomingHttpHeaders = {}
+    const host = await startHost((received) => {
+      headers = received.headers
+
+      return {}
+    })
+    await askAgain({ url: host, request })
+
+    expect(headers).toMatchObject(request)
+  })
+
+  it("notices another file, and headers that decide whether a browser may use it", async () => {
+    let answer: { headers: OutgoingHttpHeaders; body: string } = { headers: {}, body: "" }
+    const host = await startHost(() => answer)
+    const hashOf = (headers: OutgoingHttpHeaders, body = "font") => {
+      answer = { headers, body }
+
+      return askAgain({ url: host, request: {} })
+    }
+    const allowed = { "access-control-allow-origin": "*", "content-type": "font/ttf" }
+    const hash = await hashOf(allowed)
+
+    expect(await hashOf({ ...allowed, date: "Fri, 02 Jan 2026 00:00:00 GMT", etag: "2" })).toBe(hash)
+    expect(await hashOf(allowed, "another font")).not.toBe(hash)
+    expect(await hashOf({ "content-type": "font/ttf" })).not.toBe(hash)
+    expect(await hashOf({ ...allowed, "content-type": "text/html" })).not.toBe(hash)
+  })
+
+  it("accepts a host that allows whichever page asks", async () => {
+    const host = await startHost(({ headers }) => ({ headers: { "access-control-allow-origin": headers.origin } }))
+    const [first, second] = await Promise.all(
+      ["http://127.0.0.1:5001", "http://127.0.0.1:5002"].map((origin) => askAgain({ url: host, request: { origin } }))
+    )
+
+    expect(first).toEqual(expect.any(String))
+    expect(second).toBe(first)
+  })
+
+  it("returns nothing for a file that moved or is gone, or a host that doesn't answer", async () => {
+    const [moved, gone] = await Promise.all(
+      [302, 404].map((status) => startHost(() => ({ status, headers: { location: "/" } })))
+    )
+
+    expect(await askAgain({ url: moved!, request: {} })).toBeNull()
+    expect(await askAgain({ url: gone!, request: {} })).toBeNull()
+    // Nothing listens on port 9.
+    expect(await askAgain({ url: "http://127.0.0.1:9/", request: {} })).toBeNull()
+  })
+})

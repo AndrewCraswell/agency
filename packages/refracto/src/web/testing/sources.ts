@@ -1,7 +1,21 @@
-import type { AccessibilityOverview, Change, Conversation } from "../../review/model.ts"
+import type { AccessibilityOverview, Change, Conversation, NotCaptured } from "../../review/model.ts"
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
+
+const NOT_CAPTURED: NotCaptured = {
+  since: "7de85d5",
+  components: [
+    { id: "accordion", name: "Accordion", stories: ["Closed", "Open", "One at a time"] },
+    { id: "calendar", name: "Calendar", stories: ["This month", "Week numbers"] },
+    {
+      id: "navigationbar",
+      name: "Navigation bar",
+      stories: ["Collapsed", "Expanded", "With a very long account name"]
+    },
+    { id: "toast", name: "Toast", stories: ["Success"] }
+  ]
+}
 
 type SourceChange = (demo: ReviewSource) => Partial<ReviewSource>
 
@@ -27,6 +41,15 @@ export const withManyWaiting: SourceChange = (demo) => ({
     )
 
     return [...runs, ...copies.flat()]
+  }
+})
+
+/** Leaves out the stories that a change can't affect. */
+export const withStoriesNotCaptured: SourceChange = (demo) => ({
+  async loadRun(id) {
+    const run = await demo.loadRun(id)
+
+    return run && { ...run, notCaptured: NOT_CAPTURED }
   }
 })
 

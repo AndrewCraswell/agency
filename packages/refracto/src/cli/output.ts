@@ -9,6 +9,7 @@ import { isOnMain } from "../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
+import { describeUnchangedResults } from "../unchangedResults.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
@@ -156,10 +157,10 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
 
   print(`\n${plural(summary.total, "result")}: ${outcome}.`)
 
-  const missingImages = describeMissingImages(run.results)
-
-  if (missingImages) {
-    print(missingImages)
+  for (const note of [describeUnchangedResults(run), describeMissingImages(run.results)]) {
+    if (note) {
+      print(note)
+    }
   }
 
   const unreachable = describeUnreachableHosts(run)

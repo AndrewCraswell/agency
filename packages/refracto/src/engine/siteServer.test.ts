@@ -14,7 +14,7 @@ async function startSite() {
   const server = await serveSite(path.join(directory, "site"), { "/extra/tool.js": Buffer.from("tool()") })
   onTestFinished(() => server.close())
 
-  return server.url
+  return server
 }
 
 /** Sends a path exactly as written. `fetch` would tidy it first. */
@@ -30,7 +30,7 @@ function requestRawPath(url: string, rawPath: string): Promise<number | undefine
 }
 
 it("serves files, the index page, and extra files with the right type", async () => {
-  const url = await startSite()
+  const { url } = await startSite()
   const [home, script, extra] = await Promise.all([
     fetch(`${url}/`),
     fetch(`${url}/my%20file.js?version=1`),
@@ -47,6 +47,19 @@ it("serves files, the index page, and extra files with the right type", async ()
 it.each(["/missing.js", "/../secret.txt", "/%2e%2e/secret.txt", "/..%5Csecret.txt", "/..%2Fsecret.txt", "/%"])(
   "answers %s with 404",
   async (rawPath) => {
-    expect(await requestRawPath(await startSite(), rawPath)).toBe(404)
+    expect(await requestRawPath((await startSite()).url, rawPath)).toBe(404)
   }
 )
+
+it("remembers which files of the build were asked for, and which of them weren't there", async () => {
+  const { url, readRequestedFiles } = await startSite()
+  await Promise.all(["/", "/my%20file.js?version=1", "/extra/tool.js", "/missing.js"].map((file) => fetch(url + file)))
+
+  expect(await readRequestedFiles()).toEqual(
+    new Map([
+      ["", Buffer.from("<h1>Home</h1>")],
+      ["my file.js", Buffer.from("run()")],
+      ["missing.js", null]
+    ])
+  )
+})

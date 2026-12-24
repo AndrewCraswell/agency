@@ -79,7 +79,8 @@ describe("the summary", () => {
     vi.stubEnv("GITHUB_OUTPUT", path.join(folder, "output"))
     const removed = createResult({ title: "Button", name: "`@ada`\n# Big", outcome: { status: "removed" } })
     const summary = { ...passedSummary, passed: false, total: 2, removed: 1 }
-    await github.reporter.write(createRun([createResult(), removed]), summary, "unused")
+    const kept = createResult({ unchangedSince: "7de85d5aa0c1" })
+    await github.reporter.write(createRun([kept, removed]), summary, "unused")
 
     expect(await readFile(path.join(folder, "output"), "utf8")).toBe("run-id=run-1\n")
     expect(await readFile(file, "utf8")).toBe(
@@ -89,6 +90,8 @@ describe("the summary", () => {
         "| Unchanged | Removed |",
         "| ---: | ---: |",
         "| 1 | 1 |",
+        "",
+        "1 result comes from commit 7de85d5. Nothing that those stories load has changed since, so they weren't captured again.",
         "",
         "### Removed",
         "",

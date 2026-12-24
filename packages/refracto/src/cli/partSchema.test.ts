@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 import type { StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
-import { hashBytes } from "../engine/blobs.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
+import { hashBytes } from "../hash.ts"
 import { partSchema } from "./partSchema.ts"
 
 const [image, baseline, diffImage] = ["image", "baseline", "difference"].map(hashBytes) as [string, string, string]
@@ -29,13 +29,19 @@ const captured = (visual: VisualResult): StoryOutcome => ({
 const resultOf = (outcome: StoryOutcome): StoryResult =>
   createResult({ baseline: { image: baseline, violations: { "color-contrast": 1 } }, outcome })
 const unchanged = resultOf(captured({ status: "unchanged", image, unstable: false }))
-const partOf = (run: object) => ({ part: { index: 1, count: 1 }, plannedKeys: ["button--primary/default"], run })
+const partOf = (run: object) => ({
+  part: { index: 1, count: 1 },
+  plannedKeys: ["button--primary/default"],
+  run,
+  captures: null
+})
 
 it("keeps everything that a run can hold", () => {
   const failure = { reason: "play", message: "No button" } as const
   const part = partOf({
     ...createRun([
       unchanged,
+      { ...unchanged, unchangedSince: "abc" },
       resultOf(captured({ status: "changed", image, baseline, comparison, unstable: true, unstableInRun: "run-0" })),
       resultOf(
         captured({ status: "new", image, previous: { environment, image: baseline, comparison }, unstable: true })

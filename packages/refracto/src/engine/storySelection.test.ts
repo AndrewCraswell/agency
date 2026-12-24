@@ -1,0 +1,247 @@
+import { describe, expect, it } from "vitest"
+import type { BaselineManifest } from "../contracts/baselines.ts"
+import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
+import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
+import { contrast, createResult, createRun } from "../fixtures/results.ts"
+import { planCaptures } from "./capturePlan.ts"
+import { createExternalFileLog } from "./externalFiles.ts"
+import { joinSavedCaptures, saveCaptures, selectStories, takeOverResult, type SavedCaptures } from "./storySelection.ts"
+
+const { environment, modes } = createRun([])
+const conditions = { settings: "settings", environment, rendererId: "image-1" }
+const bytes = (text: string) => new TextEncoder().encode(text)
+
+const fingerprintsOf = (stories: Record<string, string>): StoryFingerprints => ({
+  shared: "shared",
+  stories: new Map(Object.entries(stories)),
+  covers: (file) => file === "iframe.html",
+  expects: () => true
+})
+
+const resultOf = (storyId: string, changes: Partial<Extract<StoryOutcome, { status: "captured" }>> = {}): StoryResult =>
+  createResult({
+    key: `${storyId}/default`,
+    storyId,
+    outcome: {
+      status: "captured",
+      visual: { status: "unchanged", image: `image-of-${storyId}`, unstable: false },
+      accessibility: { status: "off" },
+      content: null,
+      ...changes
+    }
+  })
+
+const manifestOf = (images: Record<string, string>): BaselineManifest => ({
+  environment,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  entries: Object.fromEntries(
+    Object.entries(images).map(([storyId, image]) => [`${storyId}/default`, { image, violations: {} }])
+  )
+})
+
+const planOf = (...ids: string[]) =>
+  planCaptures(
+    ids.map((id) => ({ id, title: id, name: id, file: null, hasTest: false })),
+    modes
+  )
+
+const site: Record<string, string> = { "logo.svg": "logo" }
+
+const font = { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: "font" }
+
+/** One story loads a font from another host, and another story gets no answer from it. */
+function createLog() {
+  const log = createExternalFileLog()
+  log.addRequest("online/default")(font)
+  log.addRequest("lost/default")
+
+  return log
+}
+
+function save(results: readonly StoryResult[], stories: Record<string, string>): SavedCaptures {
+  const requestedFiles = new Map([
+    ["iframe.html", bytes("page")],
+    ["logo.svg", bytes("logo")],
+    ["missing.svg", null]
+  ])
+  const saved = saveCaptures({
+    run: { ...createRun(results), commit: "abc" },
+    conditions,
+    fingerprints: fingerprintsOf(stories),
+    requestedFiles,
+    externalFiles: createLog(),
+    surprising: new Set()
+  })
+
+  return saved!
+}
+
+const before = { button: "b1", card: "c1" }
+const saved = save([resultOf("button"), resultOf("card")], before)
+const approved = manifestOf({ button: "image-of-button", card: "image-of-card" })
+
+type SelectOptions = Parameters<typeof selectStories>[0]
+
+async function select(changes: Partial<SelectOptions> & { files?: Record<string, string> } = {}) {
+  const { files = site, ...options } = changes
+  const { toCapture, unaffected, reason } = await selectStories({
+    plan: planOf("button", "card"),
+    modes,
+    since: saved,
+    conditions,
+    fingerprints: fingerprintsOf(before),
+    manifest: approved,
+    readFile: async (file) => (file in files ? bytes(files[file]!) : null),
+    askAgain: async () => null,
+    ...options
+  })
+
+  return { captured: toCapture.map(({ storyId }) => storyId), left: unaffected.map(({ storyId }) => storyId), reason }
+}
+
+describe("selectStories", () => {
+  it("captures changed and new stories, and leaves out the rest", async () => {
+    const stories = { button: "b1", card: "c2", dialog: "d1" }
+    const selection = await select({
+      plan: planOf("button", "card", "dialog"),
+      fingerprints: fingerprintsOf(stories)
+    })
+
+    expect(selection).toEqual({ captured: ["card", "dialog"], left: ["button"], reason: null })
+  })
+
+  it("captures a story whose approved image isn't the one from the earlier run", async () => {
+    const manifest = manifestOf({ button: "another-image", card: "image-of-card" })
+
+    expect(await select({ manifest })).toMatchObject({ captured: ["button"], left: ["card"] })
+    expect(await select({ manifest: null })).toMatchObject({ captured: ["button", "card"], left: [] })
+  })
+
+  it("leaves out a story that loads from another host only while it sends the same", async () => {
+    const stories = { button: "b1", online: "o1" }
+    const asked: unknown[] = []
+    const selectAgain = (sent: string | null) =>
+      select({
+        plan: planOf("button", "online"),
+        since: save([resultOf("button"), resultOf("online")], stories),
+        fingerprints: fingerprintsOf(stories),
+        manifest: manifestOf({ button: "image-of-button", online: "image-of-online" }),
+        askAgain: async (answer) => {
+          asked.push(answer)
+
+          return sent
+        }
+      })
+
+    expect(await selectAgain("font")).toEqual({ captured: [], left: ["button", "online"], reason: null })
+    expect(await selectAgain("new font")).toEqual({ captured: ["online"], left: ["button"], reason: null })
+    expect(await selectAgain(null)).toEqual({ captured: ["online"], left: ["button"], reason: null })
+    expect(asked).toEqual(Array.from({ length: 3 }, () => font))
+  })
+
+  it("captures a mode again after its settings changed", async () => {
+    const wider = { default: { viewport: { width: 1400, height: 800 } } }
+
+    expect(await select({ modes: wider })).toMatchObject({ captured: ["button", "card"] })
+  })
+
+  it.each<[string, Parameters<typeof select>[0], string]>([
+    ["there is no earlier run", { since: null }, "no earlier run"],
+    ["the build can't be read", { fingerprints: null }, "which files"],
+    [
+      "a file that every story loads changed",
+      { fingerprints: { ...fingerprintsOf(before), shared: "another" } },
+      "all of them load"
+    ],
+    ["Refracto changed", { conditions: { ...conditions, settings: "others" } }, "settings changed"],
+    ["the container's image changed", { conditions: { ...conditions, rendererId: "image-2" } }, "browser"],
+    ["the runner can't say what draws", { conditions: { ...conditions, rendererId: null } }, "only a container"],
+    [
+      "the browser draws differently",
+      { conditions: { ...conditions, environment: { ...environment, id: "windows-b" } } },
+      "browser"
+    ],
+    ["a file that a story asked for changed", { files: { "logo.svg": "new logo" } }, "logo.svg changed"],
+    ["a file that a story asked for is gone", { files: {} }, "logo.svg changed"],
+    ["a file that was missing is there now", { files: { ...site, "missing.svg": "" } }, "missing.svg changed"]
+  ])("captures everything when %s", async (_name, changes, reason) => {
+    const selection = await select(changes)
+
+    expect(selection).toMatchObject({ captured: ["button", "card"], left: [] })
+    expect(selection.reason).toContain(reason)
+  })
+})
+
+describe("saveCaptures", () => {
+  it("leaves out every story whose next capture could differ by itself", () => {
+    const outcome = (status: StoryOutcome) => ({ ...resultOf("failed"), outcome: status })
+    const { stories } = save(
+      [
+        resultOf("stable"),
+        resultOf("lost"),
+        resultOf("unstable", { visual: { status: "unchanged", image: "a", unstable: true } }),
+        resultOf("unchecked", { accessibility: { status: "failed", message: "axe stopped" } }),
+        outcome({ status: "failed", reason: "play", message: "No button", image: "a", content: null })
+      ],
+      { stable: "1", lost: "2", unstable: "3", unchecked: "4", failed: "5" }
+    )
+
+    expect(Object.keys(stories)).toEqual(["stable/default"])
+  })
+
+  it("keeps nothing when a later run couldn't be certain", () => {
+    const options = {
+      run: createRun([]),
+      requestedFiles: new Map(),
+      externalFiles: createLog(),
+      surprising: new Set<string>()
+    }
+
+    expect(saveCaptures({ ...options, conditions, fingerprints: null })).toBeNull()
+    expect(
+      saveCaptures({ ...options, conditions: { ...conditions, rendererId: null }, fingerprints: fingerprintsOf({}) })
+    ).toBeNull()
+  })
+})
+
+it("takes over a result with the violations that count as new today", () => {
+  const violations = [{ ...contrast, isNew: true }]
+  const captures = save(
+    [resultOf("button", { accessibility: { status: "checked", reused: false, strict: false, violations } })],
+    before
+  )
+  const [story] = planOf("button")
+  const known = { baseline: null, previous: null, knownFailure: null }
+  const take = (acceptedViolations: Record<string, number>) =>
+    takeOverResult(story!, captures, { ...known, acceptedViolations })
+
+  expect(take({})).toMatchObject({
+    unchangedSince: "abc",
+    outcome: {
+      visual: { status: "unchanged", image: "image-of-button" },
+      accessibility: { reused: true, violations: [{ rule: "color-contrast", isNew: true }] }
+    }
+  })
+  expect(take({ "color-contrast": 2 })).toMatchObject({
+    outcome: { accessibility: { violations: [{ isNew: false }] } }
+  })
+})
+
+describe("joinSavedCaptures", () => {
+  const button = save([resultOf("button")], before)
+  const card = { ...save([resultOf("card")], before), requestedFiles: { "photo.png": "hash" }, externalAnswers: {} }
+
+  it("keeps the stories and files of every machine", () => {
+    const joined = joinSavedCaptures([button, card])
+
+    expect(Object.keys(joined?.stories ?? {})).toEqual(["button/default", "card/default"])
+    expect(Object.keys(joined?.requestedFiles ?? {})).toEqual(["logo.svg", "missing.svg", "photo.png"])
+    expect(Object.values(joined?.externalAnswers ?? {})).toEqual([font])
+  })
+
+  it("keeps nothing when a machine kept nothing, or used another image", () => {
+    expect(joinSavedCaptures([button, null])).toBeNull()
+    expect(joinSavedCaptures([button, { ...card, rendererId: "image-2" }])).toBeNull()
+    expect(joinSavedCaptures([])).toBeNull()
+  })
+})

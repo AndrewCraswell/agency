@@ -1,0 +1,23 @@
+import type { RunRecord } from "./contracts/runRecord.ts"
+import { plural } from "./plural.ts"
+
+/** Says how many stories the run didn't capture and why, or returns null when it captured all of them. */
+export function describeUnchangedResults({ results }: Pick<RunRecord, "results">): string | null {
+  const commits = results.flatMap(({ unchangedSince }) => (unchangedSince === undefined ? [] : [unchangedSince]))
+  const [commit] = commits
+
+  return commit === undefined
+    ? null
+    : `${plural(commits.length, "result comes", "results come")} from ${nameCommit(commit)}. Nothing that those stories load has changed since, so they weren't captured again.`
+}
+
+export function nameCommit(commit: string): string {
+  const id = shortenCommit(commit)
+
+  return id ? `commit ${id}` : "an earlier run"
+}
+
+/** Returns null outside of a git repository, where a commit has no ID. */
+export function shortenCommit(commit: string): string | null {
+  return /^[\da-f]{7,}$/.test(commit) ? commit.slice(0, 7) : null
+}

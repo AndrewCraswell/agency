@@ -14,6 +14,11 @@ export interface CaptureRunner {
 export interface CaptureSession {
   /** The system the browsers run on, which may not be this one. */
   os: OperatingSystem
+  /**
+   * Identifies all that decides how these browsers draw, such as the container's image. Without it, nothing captured
+   * here can take the place of a later capture.
+   */
+  rendererId?: string
   /** Returns a browser for one worker. Workers may share a browser. */
   connect(): Promise<Browser>
   close(): Promise<void>

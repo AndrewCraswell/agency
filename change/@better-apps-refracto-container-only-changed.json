@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Tell Refracto which image draws the stories, so that it knows when an earlier result no longer counts.",
+  "packageName": "@better-apps/refracto-container",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

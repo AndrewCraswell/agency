@@ -88,6 +88,7 @@ export function summarizeRun(run: RunRecord): RunSummary {
   return {
     passed: run.results.every(passes),
     total: run.results.length,
+    notCaptured: count(({ unchangedSince }) => unchangedSince !== undefined),
     unchanged: countVisual("unchanged"),
     changed: countVisual("changed"),
     new: countVisual("new"),

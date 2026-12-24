@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { CiProvider } from "../contracts/ciProvider.ts"
 import type { Reporter, RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { describeUnchangedResults } from "../unchangedResults.ts"
 import { commentOnPullRequest } from "./githubComment.ts"
 
 const LIST_LIMIT = 50
@@ -117,6 +118,7 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
       ? []
       : [`### ${heading}`, "", ...labels.slice(0, LIST_LIMIT), ...(more > 0 ? [`- And ${more} more`] : []), ""]
   }
+  const unchangedResults = describeUnchangedResults(run)
   const isVisual = (status: string) => (result: StoryResult) =>
     result.outcome.status === "captured" && result.outcome.visual.status === status
 
@@ -127,6 +129,7 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
     `|${shown.map(() => " ---: |").join("")}`,
     `| ${shown.map(([, count]) => count).join(" | ")} |`,
     "",
+    ...(unchangedResults ? [unchangedResults, ""] : []),
     ...list("Changed", isVisual("changed")),
     ...list("New", isVisual("new")),
     ...list("Removed", ({ outcome }) => outcome.status === "removed"),

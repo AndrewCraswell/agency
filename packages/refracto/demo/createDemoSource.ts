@@ -28,7 +28,7 @@ import { createDemoSettings } from "./demoSettings.ts"
 
 type DemoRun = Omit<
   RunDetails,
-  "canChangeReview" | "changes" | "counts" | "isOnMain" | "neededApprovals" | "preview" | "reviewers"
+  "canChangeReview" | "changes" | "counts" | "isOnMain" | "neededApprovals" | "notCaptured" | "preview" | "reviewers"
 > & { changes: readonly DemoChange[] }
 type DemoChange = Omit<Change, "failsOnMain" | "failure" | "isUncompared" | "needsDecision" | "shots"> & {
   shots: readonly DemoShot[]
@@ -112,6 +112,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     return {
       ...run,
       changes,
+      notCaptured: null,
       isOnMain: run.branch === MAIN_BRANCH,
       reviewers: reviewers.of(run.id),
       neededApprovals: teamSettings.neededApprovals(),
@@ -173,7 +174,11 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   return {
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () =>
-      toNow(runs.map((run): RunSummary => omit(describe(run), ["changes", "progress", "failure", "canChangeReview"]))),
+      toNow(
+        runs.map(
+          (run): RunSummary => omit(describe(run), ["changes", "notCaptured", "progress", "failure", "canChangeReview"])
+        )
+      ),
     async loadRun(id) {
       const run = runs.find((candidate) => candidate.id === id)
 

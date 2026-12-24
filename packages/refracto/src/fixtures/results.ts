@@ -62,6 +62,7 @@ export function createRun(results: readonly StoryResult[]): RunRecord {
 export const passedSummary: RunSummary = {
   passed: true,
   total: 1,
+  notCaptured: 0,
   unchanged: 1,
   changed: 0,
   new: 0,

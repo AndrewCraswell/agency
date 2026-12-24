@@ -52,6 +52,7 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
       const summary = {
         passed: false,
         total: 1,
+        notCaptured: 0,
         unchanged: 0,
         changed: 0,
         new: 0,

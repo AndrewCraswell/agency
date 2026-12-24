@@ -141,6 +141,8 @@ export interface Shot {
   /** Set when it has an approved picture that isn't on this computer, so that nobody takes it for a new story. */
   isBeforeMissing?: boolean
   isChanged: boolean
+  /** Set when the run took over an earlier picture, because nothing that the story loads has changed since. */
+  isFromEarlierRun?: boolean
   /** The story or its test failed in this mode, so a picture that was never compared isn't a finished one. */
   hasFailed: boolean
   /** How much of the picture changed, or null when there is nothing to compare with. */
@@ -328,7 +330,7 @@ export interface RunSummary {
     /** Changes that still need a decision, and changes that have one. */
     open: number
     decided: number
-    /** Everything the run captured. */
+    /** Everything in the run, with what it took over from an earlier one. */
     total: number
   }
   /** The few changes that show best what the run is about, those that need a decision first. */
@@ -348,9 +350,18 @@ export interface RunFailure {
   log: readonly { text: string; isError: boolean }[]
 }
 
+/** The stories that a run left out, because nothing that they load has changed since an earlier run. */
+export interface NotCaptured {
+  /** The commit of the earlier run, or null when it has no ID. */
+  since: string | null
+  components: readonly { id: string; name: string; stories: readonly string[] }[]
+}
+
 export interface RunDetails extends RunSummary {
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
   changes: readonly Change[]
+  /** Null when the run captured every story. */
+  notCaptured: NotCaptured | null
   progress: CaptureProgress | null
   failure: RunFailure | null
   /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */

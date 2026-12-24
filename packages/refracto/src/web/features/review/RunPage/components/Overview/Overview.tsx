@@ -12,6 +12,7 @@ import { useDecidedList } from "../../../useDecidedList.ts"
 import { useReview } from "../../../useReview.ts"
 import { CommentsPanel } from "../Comments/CommentsPanel.tsx"
 import { DecidedDrawer } from "../DecidedDrawer/DecidedDrawer.tsx"
+import { NotCapturedStories } from "../NotCapturedStories.tsx"
 import { ReviewProgress } from "../ReviewProgress.tsx"
 import { RunHeader } from "../RunHeader.tsx"
 import { SubmitReview } from "../SubmitReview/SubmitReview.tsx"
@@ -123,6 +124,7 @@ export function Overview({ run }: OverviewProps) {
                 onShowDecided={setDecidedList}
               />
             ))}
+            {run.notCaptured && !text && <NotCapturedStories notCaptured={run.notCaptured} />}
           </div>
           {selected.length > 0 && (
             <SelectionBar
