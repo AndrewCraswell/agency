@@ -64,8 +64,12 @@ export function PreferenceSettings() {
           label="Theme"
           value={theme}
           choices={[
-            { value: "light", label: "Light", picture: <ThemePicture theme="light" /> },
-            { value: "dark", label: "Dark", picture: <ThemePicture theme="dark" /> }
+            {
+              value: "light",
+              label: "Light",
+              picture: <ThemePicture theme="light" outlinesChanges={outlinesChanges} />
+            },
+            { value: "dark", label: "Dark", picture: <ThemePicture theme="dark" outlinesChanges={outlinesChanges} /> }
           ]}
           pictureHeight={156}
           className={classes.themes}

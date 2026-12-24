@@ -7,10 +7,11 @@ import { useThemePictureStyles } from "./ThemePicture.styles.ts"
 
 export interface ThemePictureProps {
   theme: Preferences["theme"]
+  outlinesChanges: boolean
 }
 
 /** The app in one theme. The screenshot in it stays as it is, because a theme never changes those. */
-export function ThemePicture({ theme }: ThemePictureProps) {
+export function ThemePicture({ theme, outlinesChanges }: ThemePictureProps) {
   const classes = useThemePictureStyles()
   const { after, areas, frame } = dialogChange
 
@@ -31,7 +32,12 @@ export function ThemePicture({ theme }: ThemePictureProps) {
         <span className={classes.page}>
           <span className={classes.title} />
           <span className={classes.table}>
-            <PicturePart picture={after} areas={areas} frame={frame} className={classes.picture} />
+            <PicturePart
+              picture={after}
+              areas={outlinesChanges ? areas : []}
+              frame={frame}
+              className={classes.picture}
+            />
           </span>
         </span>
       </span>
