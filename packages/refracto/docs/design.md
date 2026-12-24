@@ -513,15 +513,18 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
    most urgent first. Each pull request gets one comment, which every later run updates. The first stories show their
    pictures before and after. The images come from the dashboard, which opens them without a sign-in, because GitHub loads
    them that way. Anyone who has a picture's address or hash can see it, so in a public repository the approved pictures
-   are public too.
+   are public too. If the run can't be saved, a status on the pull request says so and links to the log.
 6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
    commit with the new baselines, which starts the check again.
 
 **Forks.** The first workflow has no secrets, so anyone's pull request can run it. The second has the keys to R2, and GitHub
 always runs it with the code on the main branch. To it, a pull request's results are only data: GitHub says which branch and
 commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
-refuses approvals, links that run code, and anything it doesn't know. One bad value could otherwise keep the dashboard from
-showing any run. A run of more than 1 MB is refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it [isn't published](#publishing-the-storybook).
+refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
+the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
+still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than 1 MB is
+refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it
+[isn't published](#publishing-the-storybook).
 
 **Baselines stay in git**, so an approval belongs to its branch, reverting a change reverts its approval, and there is no
 database. The dashboard commits with the reviewer's own GitHub access. GitHub then decides who may push, and the commit names
@@ -747,6 +750,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto run` | Build, capture, compare, and report |
 | `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
 | `refracto open` | Review runs in the browser |
+| `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
 | `refracto review` | Step through changes in the terminal and accept or reject each one |
 | `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
 

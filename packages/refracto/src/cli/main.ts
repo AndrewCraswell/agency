@@ -9,6 +9,7 @@ import { openApp, type OpenFlags } from "./openApp.ts"
 import { printParts, type PartsFlags } from "./printParts.ts"
 import { review } from "./review.ts"
 import { run, type RunFlags } from "./runCommand.ts"
+import { status, type StatusFlags } from "./status.ts"
 
 /** Refracto itself failed. Codes 0 and 1 report whether the Storybook passed. */
 const EXIT_ERROR = 2
@@ -55,6 +56,14 @@ program
   .option("--no-browser", "print the address without opening it")
   .action(async (flags: OpenFlags) => {
     await openApp(flags)
+  })
+
+program
+  .command("status")
+  .description("say how the latest run stands, and how much is left to review")
+  .option("--json", "print it for a script, with the paths of the pictures")
+  .action(async (flags: StatusFlags) => {
+    process.exitCode = await status(flags)
   })
 
 program

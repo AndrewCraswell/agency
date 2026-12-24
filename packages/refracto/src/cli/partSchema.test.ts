@@ -35,10 +35,9 @@ const partOf = (run: object) => ({
   run,
   captures: null
 })
-
-it("keeps everything that a run can hold", () => {
-  const failure = { reason: "play", message: "No button" } as const
-  const part = partOf({
+const failure = { reason: "play", message: "No button" } as const
+const fullPart = {
+  ...partOf({
     ...createRun([
       unchanged,
       { ...unchanged, unchangedSince: "abc" },
@@ -67,15 +66,63 @@ it("keeps everything that a run can hold", () => {
     author: null,
     title: null,
     externalHosts: ["fonts.example"]
-  })
+  }),
+  captures: {
+    commit: "abc",
+    settings: "settings",
+    environment,
+    rendererId: "image-1",
+    shared: "shared",
+    requestedFiles: { "logo.svg": null },
+    externalAnswers: { font: { url: "https://fonts.example/a", request: { accept: "*/*" }, hash: "font" } },
+    stories: {
+      "button--primary/default": {
+        fingerprint: "button",
+        image,
+        externalAnswers: ["font"],
+        content: null,
+        accessibility: { status: "checked", reused: false, strict: false, violations: [violation] }
+      }
+    }
+  }
+}
 
-  expect(partSchema.parse(part)).toEqual(part)
+it("keeps everything that a run can hold", () => {
+  expect(partSchema.parse(fullPart)).toEqual(fullPart)
+})
+
+it("drops fields that only another version of Refracto knows, at every depth", () => {
+  // In these, each name is the project's own, such as the ID of a rule. So another one isn't an unknown field.
+  const lists = new Set([
+    "modes",
+    "globals",
+    "violations",
+    "acceptedViolations",
+    "requestedFiles",
+    "externalAnswers",
+    "stories"
+  ])
+  const newerPart: unknown = JSON.parse(JSON.stringify(fullPart), (key, value: unknown) =>
+    typeof value === "object" && value !== null && !Array.isArray(value) && !lists.has(key)
+      ? { ...value, fromNewerVersion: { approved: true } }
+      : value
+  )
+
+  expect(JSON.stringify(newerPart).match(/fromNewerVersion/g)?.length).toBeGreaterThan(40)
+  expect(partSchema.parse(newerPart)).toEqual(fullPart)
 })
 
 it.each<[string, object, string]>([
   ["a review", { review: { reviewer: null, submittedAt: "", note: "", reasons: {} } }, "review"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
+  ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
   ["an approval that waits", { results: [{ ...unchanged, heldApprovals: ["image"] }] }, "heldApprovals"],
+  [
+    "an approval of a failure",
+    { results: [{ ...unchanged, decisions: { image: null, violations: null, failure: "accepted" } }] },
+    "hold approvals"
+  ],
+  ["a status that it doesn't know", { results: [{ ...unchanged, outcome: { status: "skipped" } }] }, "outcome"],
   [
     "a link that runs code",
     {

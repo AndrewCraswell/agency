@@ -126,10 +126,7 @@ export interface StoryResult extends StoryIdentity {
   baseline: BaselineEntry | null
   /** The number of failing elements for each rule that was accepted before this run, here or in another environment. */
   acceptedViolations: Readonly<Record<string, number>>
-  /**
-   * Someone marked the story as flaky, in the baselines or since this run. A run leaves it out for other stories, because
-   * the main branch's Refracto reads the results of a pull request, and it refuses a field that it doesn't know.
-   */
+  /** Someone marked the story as flaky, in the baselines or since this run. */
   isFlaky?: boolean
   outcome: StoryOutcome
   decisions: {

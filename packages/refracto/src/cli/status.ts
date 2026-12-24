@@ -1,0 +1,247 @@
+import { stripVTControlCharacters } from "node:util"
+import { limitAsync } from "es-toolkit"
+import type { ReviewReason } from "../contracts/reporter.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
+import { plural } from "../plural.ts"
+import { findComparison, findImages, findVerdict, listChangedStories } from "../review/local/describeChanges.ts"
+import { runAddress, storyAddress } from "../reviewAddress.ts"
+import { colors } from "./colors.ts"
+import { loadConfig, type ResolvedConfig } from "./config.ts"
+import { loadLatestRun } from "./decide.ts"
+import { exportPicture } from "./exportPicture.ts"
+import { describeAccessibility, print, shortenList } from "./output.ts"
+import { listSteps } from "./review.ts"
+
+const STORIES_AT_ONCE = 16
+
+const MINUTE_MS = 60_000
+const MINUTES_IN_HOUR = 60
+const HOURS_IN_DAY = 24
+
+export interface StatusFlags {
+  json?: boolean
+}
+
+/** What `--json` prints for a story in one mode. The README explains every field. */
+interface StoryStatus {
+  id: string
+  mode: string
+  status: ReviewReason | "rejected"
+  share: number | null
+  review: string | null
+  before: string | null
+  after: string | null
+}
+
+interface Standing {
+  passed: boolean
+  /** The results of every story, one for each of its modes. */
+  stories: readonly (readonly StoryResult[])[]
+  /** The stories that keep the run from passing, the most urgent one first. */
+  open: readonly (readonly StoryResult[])[]
+  /** Stories without a verdict, which the review app counts the same way. */
+  left: number
+  rejected: number
+}
+
+/** Says how the latest run stands, for people or for scripts. Returns the exit code. */
+export async function status({ json = false }: StatusFlags): Promise<number> {
+  const config = await loadConfig(process.cwd())
+  const run = await loadLatestRun(config)
+  const standing = findStanding(run)
+
+  if (json) {
+    const { passed, left } = standing
+    const stories = await describeStories(config, run, standing)
+    print(JSON.stringify({ branch: run.branch, passed, left, stories }, null, 2))
+  } else {
+    print(describeStatus(run, standing, new Date()))
+  }
+
+  return standing.passed ? 0 : 1
+}
+
+function findStanding(run: RunRecord): Standing {
+  const { passed, toReview } = summarizeRun(run)
+  const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
+  const verdicts = listChangedStories(run).map((results) => findVerdict(run, results))
+
+  return {
+    passed,
+    stories: [...stories.values()],
+    open: toReview.map(({ storyId }) => stories.get(storyId) ?? []),
+    left: verdicts.filter((verdict) => verdict === null).length,
+    rejected: verdicts.filter((verdict) => verdict === "rejected").length
+  }
+}
+
+/** Lists what keeps the run from passing, with one entry for each mode, and copies the pictures to where it says. */
+async function describeStories(config: ResolvedConfig, run: RunRecord, { open }: Standing): Promise<StoryStatus[]> {
+  // Only the workflow that saves runs for the dashboard has this address.
+  const dashboardUrl = process.env.REFRACTO_ADDRESS
+  const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
+    const status = findStatus(result)
+
+    if (status === null) {
+      return null
+    }
+
+    const images = findImages(result)
+    const find = async (name: "before" | "after") => {
+      const hash = images[name]
+
+      return hash === null ? null : exportPicture(config.blobs, run, result, name, hash)
+    }
+    const [before, after] = await Promise.all([find("before"), find("after")])
+
+    return {
+      id: result.storyId,
+      mode: result.mode,
+      status,
+      share: measureShare(result),
+      review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
+      before,
+      after
+    }
+  }, STORIES_AT_ONCE)
+
+  const described = await Promise.all(open.flat().map(describe))
+
+  return described.filter((story) => story !== null)
+}
+
+/** Says why a result doesn't pass, or returns null when it does. After a rejection, the first reason no longer matters. */
+function findStatus(result: StoryResult): StoryStatus["status"] | null {
+  const [reason = null] = listReasons(result)
+
+  return reason !== null && Object.values(result.decisions).includes("rejected") ? "rejected" : reason
+}
+
+/** How much of the picture differs, from 0 to 1. Three digits are enough, and a tiny difference never becomes 0. */
+function measureShare(result: StoryResult): number | null {
+  const comparison = findComparison(result)
+
+  if (!comparison || comparison.status === "unavailable") {
+    return null
+  }
+
+  return comparison.status === "same" ? 0 : Number((comparison.differentPixels / comparison.totalPixels).toPrecision(3))
+}
+
+function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
+  const { stories, open } = standing
+  const count = (heading: string, matches: (result: StoryResult) => boolean) => {
+    const { length } = stories.filter((results) => results.some(matches))
+
+    return length === 0 ? [] : [`${heading}  ${colors.dim(plural(length, "story", "stories"))}`]
+  }
+  const sections = [
+    ...listProblems(colors.red("Failed"), open, "failed", ({ outcome }) =>
+      outcome.status === "failed" ? outcome.message : null
+    ),
+    ...listProblems(colors.red("Accessibility"), open, "accessibility", describeAccessibility),
+    ...count(colors.yellow("Changed"), (result) => hasPictureToReview(result, "changed")),
+    ...count(colors.cyan("New"), (result) => hasPictureToReview(result, "new")),
+    ...count(colors.yellow("Removed"), ({ outcome }) => outcome.status === "removed")
+  ].join("\n")
+
+  return [
+    `\n${colors.bold(run.branch)}  ${colors.dim(describeAge(run.startedAt, now))}`,
+    sections,
+    `${plural(stories.length, "story", "stories")}: ${describeOutcome(standing)}`,
+    describeNextStep(run, standing)
+  ]
+    .filter((text) => text !== "")
+    .join("\n\n")
+}
+
+function hasPictureToReview(result: StoryResult, status: "changed" | "new"): boolean {
+  const { outcome } = result
+
+  return needsReview(result, "image") && outcome.status === "captured" && outcome.visual.status === status
+}
+
+/** Lists the stories that don't pass for this reason, each with what is wrong. */
+function listProblems(
+  heading: string,
+  stories: Standing["open"],
+  reason: ReviewReason,
+  describe: (result: StoryResult) => string | null
+): string[] {
+  const items = stories.flatMap((results) => {
+    const problems = describeInModes(results, (result) =>
+      listReasons(result).includes(reason) ? describe(result) : null
+    )
+
+    return problems.length === 0
+      ? []
+      : [[nameStory(results[0]!), ...problems.map((problem) => `    ${colors.dim(problem)}`)].join("\n")]
+  })
+
+  return items.length === 0 ? [] : [heading, ...shortenList(items).map((item) => `  ${item}`)]
+}
+
+/** Takes the first line of each problem. Modes with the same one share it, and are named unless it is all of them. */
+function describeInModes(results: readonly StoryResult[], describe: (result: StoryResult) => string | null): string[] {
+  const problems = results.flatMap((result) => {
+    const problem = describe(result)
+
+    return problem === null ? [] : [{ line: firstLine(problem), mode: result.mode }]
+  })
+
+  return [...Map.groupBy(problems, ({ line }) => line)].map(([line, found]) =>
+    found.length === results.length ? line : `${line} (${found.map(({ mode }) => mode).join(", ")})`
+  )
+}
+
+function nameStory({ title, name }: StoryResult): string {
+  return name ? `${title}/${name}` : title
+}
+
+/** Error messages from tests often have colors of their own. */
+function firstLine(text: string): string {
+  return stripVTControlCharacters(text).trim().split("\n")[0]!.trim()
+}
+
+function describeOutcome({ left, rejected }: Standing): string {
+  const counts = [
+    [left, "left to review"],
+    [rejected, "rejected"]
+  ] as const
+  const open = counts.filter(([count]) => count > 0)
+
+  return open.length === 0
+    ? colors.green("nothing left to review.")
+    : colors.bold(`${open.map(([count, label]) => `${count.toLocaleString("en-US")} ${label}`).join(", ")}.`)
+}
+
+function describeNextStep(run: RunRecord, { passed, left, rejected }: Standing): string {
+  const them = (count: number) => (count === 1 ? "it" : "them")
+
+  if (passed) {
+    return ""
+  }
+
+  // Nobody can accept a failure, so `refracto review` has no question about it.
+  return left > 0 && listSteps(run).length > 0
+    ? `Run ${colors.bold("refracto review")} to go through ${them(left)}.`
+    : `Fix ${them(left + rejected)}, then run Refracto again.`
+}
+
+function describeAge(time: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(time)) / MINUTE_MS)
+  const hours = Math.floor(minutes / MINUTES_IN_HOUR)
+
+  if (minutes < 1) {
+    return "just now"
+  }
+
+  if (hours < 1) {
+    return `${plural(minutes, "minute")} ago`
+  }
+
+  return hours < HOURS_IN_DAY
+    ? `${plural(hours, "hour")} ago`
+    : `${plural(Math.floor(hours / HOURS_IN_DAY), "day")} ago`
+}

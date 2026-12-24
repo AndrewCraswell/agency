@@ -141,7 +141,8 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
   }
 }
 
-function findImages({ baseline, outcome }: StoryResult): { before: string | null; after: string | null } {
+/** Finds the hashes of the pictures to compare. Without an approved picture there is no `before`. */
+export function findImages({ baseline, outcome }: StoryResult): { before: string | null; after: string | null } {
   if (outcome.status !== "captured") {
     return { before: baseline?.image ?? null, after: outcome.status === "failed" ? outcome.image : null }
   }

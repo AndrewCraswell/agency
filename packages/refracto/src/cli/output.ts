@@ -1,5 +1,4 @@
 import path from "node:path"
-import colors from "picocolors"
 import type { RunSummary } from "../contracts/reporter.ts"
 import type { ImageComparison, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
 import { describeEnvironmentChange } from "../engine/environmentChange.ts"
@@ -17,6 +16,7 @@ import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
 import { describeUnchangedResults } from "../unchangedResults.ts"
+import { colors } from "./colors.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
@@ -82,6 +82,26 @@ export function describeViolation({ rule, impact, help, helpUrl, elements }: Vio
   return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
 }
 
+/** Says which rules a story breaks and has to be reviewed for, or returns null when there are none. */
+export function describeAccessibility(result: StoryResult): string | null {
+  const { outcome } = result
+
+  if (outcome.status !== "captured" || !(hasNewViolations(result) || hasFailedAccessibility(result))) {
+    return null
+  }
+
+  const { accessibility } = outcome
+
+  if (accessibility.status !== "checked") {
+    return accessibility.status === "failed" ? `The check didn't finish: ${firstLines(accessibility.message)}` : null
+  }
+
+  return accessibility.violations
+    .filter(({ isNew }) => isNew || accessibility.strict)
+    .map(({ rule, elements }) => `${rule} on ${plural(elements.length, "element")}`)
+    .join(", ")
+}
+
 export function printRun(run: RunRecord, summary: RunSummary, reportFiles: readonly string[]): void {
   const captured = run.results.flatMap((result) =>
     result.outcome.status === "captured" ? [{ result, ...result.outcome }] : []
@@ -126,20 +146,10 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   )
   printList(
     colors.red("Accessibility"),
-    captured.flatMap(({ result, accessibility }) => {
-      if (accessibility.status === "failed") {
-        return [`${storyLabel(result)}\n    The check didn't finish: ${firstLines(accessibility.message)}`]
-      }
+    run.results.flatMap((result) => {
+      const problem = describeAccessibility(result)
 
-      if (accessibility.status === "off" || !(hasNewViolations(result) || hasFailedAccessibility(result))) {
-        return []
-      }
-
-      const rules = accessibility.violations
-        .filter(({ isNew }) => isNew || accessibility.strict)
-        .map(({ rule, elements }) => `${rule} on ${plural(elements.length, "element")}`)
-
-      return [`${storyLabel(result)}\n    ${rules.join(", ")}`]
+      return problem === null ? [] : [`${storyLabel(result)}\n    ${problem}`]
     })
   )
   printList(
@@ -230,13 +240,17 @@ function printList(heading: string, items: readonly string[]): void {
 
   print(`\n${colors.bold(heading)}`)
 
-  for (const item of items.slice(0, LIST_LIMIT)) {
+  for (const item of shortenList(items)) {
     print(`  ${item}`)
   }
+}
 
-  if (items.length > LIST_LIMIT) {
-    print(colors.dim(`  And ${plural(items.length - LIST_LIMIT, "more story", "more stories")}.`))
-  }
+/** Keeps a list of stories short enough to read, and says how many it leaves out. */
+export function shortenList(items: readonly string[]): string[] {
+  const more = items.length - LIST_LIMIT
+  const shown = items.slice(0, LIST_LIMIT)
+
+  return more > 0 ? [...shown, colors.dim(`And ${plural(more, "more story", "more stories")}.`)] : shown
 }
 
 function firstLines(text: string): string {

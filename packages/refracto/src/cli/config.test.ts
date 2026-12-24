@@ -43,6 +43,16 @@ it("reads a TypeScript config and keeps the project's own adapters", async () =>
 it.each([
   ["an unknown setting", `{ wokers: 4 }`, "wokers"],
   [
+    "an unknown setting of a mode",
+    `{ modes: { dark: { viewport: { width: 1, height: 1 }, colourScheme: "dark" } } }`,
+    "colourScheme"
+  ],
+  [
+    "an unknown setting of a viewport",
+    `{ modes: { dark: { viewport: { width: 1, height: 1, hieght: 1 } } } }`,
+    "hieght"
+  ],
+  [
     "a mode name that can't be part of a story's key",
     `{ modes: { "dark/mobile": { viewport: { width: 1, height: 1 } } } }`,
     "mode name"
