@@ -83,6 +83,7 @@ describe("comparing with baselines", () => {
     const project = await createProject()
     const first = await project.run({ clock: `root.innerHTML = "<h1>9:41</h1>"` })
     await project.acceptEverything(first)
+    expect(first.results[0]).not.toHaveProperty("isFlaky")
     const mark = (run: RunRecord, isFlaky: boolean) =>
       saveFlakyMark(project.records, run, { storyIds: ["clock"], isFlaky }, run)
     const later = { clock: `root.innerHTML = "<h1>9:42</h1>"` }

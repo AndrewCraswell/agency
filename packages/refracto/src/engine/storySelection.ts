@@ -135,7 +135,7 @@ export function takeOverResult(
     unchangedSince: commit,
     baseline,
     acceptedViolations,
-    isFlaky,
+    ...(isFlaky && { isFlaky }),
     outcome: {
       status: "captured",
       visual: { status: "unchanged", image, unstable: false },

@@ -226,6 +226,9 @@ it("takes over a result with the violations that count as new today", () => {
   expect(take({ "color-contrast": 2 })).toMatchObject({
     outcome: { accessibility: { violations: [{ isNew: false }] } }
   })
+  expect(takeOverResult(story!, captures, { ...known, isFlaky: false, acceptedViolations: {} })).not.toHaveProperty(
+    "isFlaky"
+  )
 })
 
 describe("joinSavedCaptures", () => {

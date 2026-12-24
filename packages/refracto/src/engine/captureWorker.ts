@@ -202,7 +202,7 @@ export async function startCaptureWorker(
         durationMs: Math.round(performance.now() - startedAt),
         baseline: known.baseline,
         acceptedViolations: known.acceptedViolations,
-        isFlaky: known.isFlaky,
+        ...(known.isFlaky && { isFlaky: true }),
         outcome,
         decisions: { image: null, violations: null }
       }
