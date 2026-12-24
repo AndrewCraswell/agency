@@ -178,6 +178,7 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
   const port = typeof address === "object" ? address?.port : undefined
   const { capture } = await openStories(
     {
+      first: show("src='colors.mp4'"),
       long: show(`src='http://127.0.0.1:${port}/' controls muted autoplay`),
       never: `${show("controls")} video.src = URL.createObjectURL(new MediaSource())`
     },
@@ -188,6 +189,8 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
 
     return { color: colorAt(await capture(id)), ms: performance.now() - startedAt }
   }
+  // A new browser can need seconds for its first page.
+  await capture("first")
   const long = await time("long")
   const never = await time("never")
 
