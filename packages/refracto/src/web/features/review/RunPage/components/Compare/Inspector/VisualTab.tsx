@@ -25,13 +25,6 @@ export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTab
           Two pictures of it didn’t match each other.
         </InlineMessage>
       )}
-      {change.flaky && !shot.isRemoved && !review.verdictOf(change) && (
-        <InlineMessage intent="info" title={change.flaky.evidence ? "Flaky." : "Marked as flaky."}>
-          {change.flaky.evidence
-            ? `It changed on its own in ${change.flaky.evidence}, so it doesn’t block.`
-            : "It doesn’t block, and its baseline stays the same."}
-        </InlineMessage>
-      )}
       <SimilarChanges run={run} change={change} review={review} onOpenChange={onOpenChange} />
       <ShotDetails shot={shot} owner={change.owner} capturedAt={run.startedAt} />
     </div>

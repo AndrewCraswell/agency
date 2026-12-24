@@ -206,8 +206,8 @@ Run refracto review to go through them.
   expect(report).toMatchObject({
     left: 2,
     stories: [
-      { id: "form", status: "accessibility" },
-      { id: "map", mode: "dark", status: "removed" }
+      { id: "form", status: ["accessibility"] },
+      { id: "map", mode: "dark", status: ["removed"] }
     ]
   })
   expect(onlyFlaky.output).toBe("\nmain  2 hours ago\n\n2 stories: nothing left to review.\n")
