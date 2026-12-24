@@ -55,20 +55,29 @@ function captured(visual: VisualResult, accessibility: AccessibilityResult = pas
   return { outcome: { status: "captured", visual, accessibility, content: null } }
 }
 
-function changed(differentPixels = 643, hashes = { image: "new", baseline: "old" }): Pick<StoryResult, "outcome"> {
+function changed(
+  differentPixels = 643,
+  hashes = { image: "new", baseline: "old" },
+  accessibility: AccessibilityResult = passed
+): Pick<StoryResult, "outcome"> {
   const comparison = { differentPixels, totalPixels: 10_000, sizeChanged: false, areas: [], diffImage: "diff" }
 
-  return captured({ status: "changed", ...hashes, comparison: { status: "different", ...comparison }, unstable: false })
+  return captured(
+    { status: "changed", ...hashes, comparison: { status: "different", ...comparison }, unstable: false },
+    accessibility
+  )
 }
 
 function failed(message: string, { image = null, isKnown = false }: { image?: string | null; isKnown?: boolean } = {}) {
   return { outcome: { status: "failed", reason: "play", message, image, content: null, isKnown } } as const
 }
 
-function breaksContrast(elementCount: number): Pick<StoryResult, "outcome"> {
-  const violation = { ...contrast, elements: contrast.elements.slice(0, elementCount), isNew: true }
+function lowContrast(elementCount: number): AccessibilityResult {
+  return { ...passed, violations: [{ ...contrast, elements: contrast.elements.slice(0, elementCount), isNew: true }] }
+}
 
-  return captured({ status: "unchanged", image: "old", unstable: false }, { ...passed, violations: [violation] })
+function breaksContrast(elementCount: number): Pick<StoryResult, "outcome"> {
+  return captured({ status: "unchanged", image: "old", unstable: false }, lowContrast(elementCount))
 }
 
 const isNew = captured({ status: "new", image: "new", previous: null })
@@ -184,8 +193,8 @@ describe("for scripts", () => {
       before: `${folder}/${name}/before.png`,
       after: `${folder}/${name}/after.png`
     })
-    const wide = { id: "wide", status: "changed", review: null }
-    const dialog = { id: "dialog", mode: "light", status: "failed", share: null, review: null }
+    const wide = { id: "wide", status: "changed", problems: ["changed"], review: null }
+    const dialog = { id: "dialog", mode: "light", status: "failed", problems: ["failed"], share: null, review: null }
 
     expect(report).toEqual({
       branch: "main",
@@ -201,6 +210,25 @@ describe("for scripts", () => {
     expect(await readPicture(`${folder}/wide/dark/after.png`)).toBe("after")
     expect(await readPicture(`${folder}/dialog/light/after.png`)).toBe("failure")
     expect(code).toBe(1)
+  })
+
+  it("lists every problem of a story, until someone accepts it", async () => {
+    const both = changed(643, hashes, lowContrast(1))
+    const { report } = await readJson(
+      createRun([
+        story("open", both),
+        story("half", { ...both, decisions: accepted }),
+        story("sent-back", { ...both, decisions: rejected })
+      ])
+    )
+
+    expect(report).toMatchObject({
+      stories: [
+        { id: "open", status: "changed", problems: ["changed", "accessibility"] },
+        { id: "sent-back", status: "rejected", problems: ["changed", "accessibility"] },
+        { id: "half", status: "accessibility", problems: ["accessibility"] }
+      ]
+    })
   })
 
   it("has null for a picture that isn't on this machine", async () => {
