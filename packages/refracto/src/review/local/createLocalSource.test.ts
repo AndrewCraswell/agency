@@ -78,12 +78,20 @@ const failure = createResult({
 const knownFailure = { ...failure, outcome: { ...failure.outcome, isKnown: true } } as StoryResult
 
 describe("showing a saved run", () => {
+  it("uses the picture sizes that were saved with the run", async () => {
+    const run = createRun([createChange("card--new")])
+    const { source } = await openRun({ ...run, pictureSizes: { new: [1280, 800] } })
+    const picture = { width: 1280, height: 800 }
+
+    expect((await source.loadRun("run-1"))?.changes[0]?.shots[0]?.after).toMatchObject(picture)
+  })
+
   it("lists only the stories that someone has to look at", async () => {
     const { source } = await openRun(createRun([createResult(), createChange("card--new"), failure]))
 
     const run = await source.loadRun("run-1")
 
-    expect(run).toMatchObject({ outcome: "review", counts: { total: 3, changed: 2, open: 2 } })
+    expect(run).toMatchObject({ outcome: "review", counts: { changed: 2, open: 2 } })
     expect(run?.changes.map(({ id, status }) => [id, status])).toEqual([
       ["card--new", "new"],
       ["dialog--open", "changed"]
@@ -121,10 +129,16 @@ describe("a story that already fails on main", () => {
 
     const run = await source.loadRun("run-1")
 
-    expect(run).toMatchObject({ outcome: "review", counts: { total: 3, changed: 1, open: 1, rejected: 0 } })
+    expect(run).toMatchObject({ outcome: "review", counts: { changed: 1, open: 1, rejected: 0 } })
     expect(run?.changes).toMatchObject([
       { id: "card--new", needsDecision: true, failsOnMain: false },
-      { id: "dialog--open", needsDecision: false, failsOnMain: true, verdict: null, test: { failedCount: 1 } }
+      {
+        id: "dialog--open",
+        needsDecision: false,
+        failsOnMain: true,
+        test: { hasFailed: true },
+        shots: [{ toDecide: null, verdict: null }]
+      }
     ])
     expect(run?.preview.map(({ id }) => id)).toEqual(["card--new"])
   })
@@ -139,7 +153,11 @@ describe("a story that already fails on main", () => {
   it("doesn’t hold back the approval of other stories", async () => {
     const { source, readBaselines } = await openRun(createRun([createChange("card--new"), knownFailure]))
 
-    await source.submitReview("run-1", { verdicts: { "card--new": "approved" }, acceptedIssues: {}, note: "" })
+    await source.submitReview("run-1", {
+      verdicts: { "card--new": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
 
     expect(await readBaselines()).toEqual({ "card--new/default": { image: "new", violations: {} } })
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved", counts: { approved: 1, rejected: 0 } })
@@ -155,10 +173,10 @@ describe("a story that already fails on main", () => {
     })
     const mixed = await openRun(createRun([knownFailure, changedToo]))
     const worse = await openRun(createRun([knownFailure, failsToo]))
-    const approve = { verdicts: { "dialog--open": "approved" }, acceptedIssues: {}, note: "" } as const
+    const approve = { verdicts: { "dialog--open": { phone: "approved" } }, acceptedIssues: {}, note: "" } as const
 
     expect((await mixed.source.loadRun("run-1"))?.changes).toMatchObject([
-      { status: "new", needsDecision: true, failsOnMain: true, shots: [{ hasFailed: true }, { hasFailed: false }] }
+      { status: "new", needsDecision: true, failsOnMain: true, shots: [{ toDecide: null }, { toDecide: "picture" }] }
     ])
     await mixed.source.submitReview("run-1", approve)
     expect(await mixed.readBaselines()).toEqual({ "dialog--open/phone": { image: "new", violations: {} } })
@@ -167,6 +185,164 @@ describe("a story that already fails on main", () => {
       { needsDecision: true, failsOnMain: false, failure: { details: "No theme." }, test: null }
     ])
     await expect(worse.source.submitReview("run-1", approve)).rejects.toThrow(/failed, so it can’t be approved/)
+  })
+})
+
+describe("a flaky story", () => {
+  const violations = [{ ...contrast, isNew: true }]
+  const { visual } = createEdit("card--default").outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+
+  /** Opens a run whose stories still have the baselines that it compared them with, and whose pictures are all here. */
+  async function openWithBaselines(...results: StoryResult[]) {
+    const run = createRun(results)
+    const project = await openRun(run)
+    await project.records.updateBaselines(
+      run,
+      results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
+    )
+    await Promise.all([approvedImage, "new"].map((image) => project.blobs.write(image, new Uint8Array(24))))
+
+    return project
+  }
+
+  it("stays visible after someone marks it, and waits for nobody", async () => {
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"), failure)
+
+    await source.setFlaky("run-1", ["card--default", "dialog--open"], true)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "unchanged",
+      counts: { changed: 0, open: 0 },
+      changes: [
+        { id: "card--default", needsDecision: true, flaky: { evidence: null }, shots: [{ isUncompared: false }] },
+        { id: "dialog--open", needsDecision: true, flaky: { evidence: null }, test: { hasFailed: true } }
+      ]
+    })
+    expect(await readBaselines()).toMatchObject({ "card--default/default": { image: approvedImage, flaky: true } })
+    expect((await source.listComponents()).map(({ hasFlakyStory }) => hasFlakyStory)).toEqual([true, true])
+    expect((await source.loadComponent("card"))?.stories).toMatchObject([{ isFlaky: true }])
+  })
+
+  it("needs a review again once someone takes the mark away", async () => {
+    const { source } = await openWithBaselines(createEdit("card--default"))
+    await source.setFlaky("run-1", ["card--default"], true)
+    await source.setFlaky("run-1", ["card--default"], false)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { changed: 1, open: 1 },
+      changes: [{ flaky: null }]
+    })
+  })
+
+  it("can be approved like any other, and stays flaky", async () => {
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"))
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "approved",
+      counts: { changed: 1, approved: 1, open: 0 },
+      changes: [{ shots: [{ verdict: "approved" }], flaky: { evidence: null } }]
+    })
+    expect(await readBaselines()).toEqual({
+      "card--default/default": { image: "new", violations: {}, flaky: true }
+    })
+  })
+
+  it("sends the run back when someone rejects it", async () => {
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"))
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "rejected" } },
+      acceptedIssues: {},
+      note: "The edge is gone"
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "rejected",
+      changes: [{ shots: [{ verdict: "rejected" }] }]
+    })
+    expect(await readBaselines()).toMatchObject({ "card--default/default": { image: approvedImage, flaky: true } })
+  })
+
+  it("can have its new violations accepted without its picture becoming the baseline", async () => {
+    const accessibility = { status: "checked", reused: false, strict: false, violations } as const
+    const { source, readBaselines } = await openWithBaselines(
+      createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })
+    )
+    await source.setFlaky("run-1", ["card--default"], true)
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { open: 1 } })
+
+    await source.submitReview("run-1", {
+      verdicts: {},
+      acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect(await readBaselines()).toEqual({
+      "card--default/default": { image: approvedImage, violations: { "color-contrast": 2 }, flaky: true }
+    })
+  })
+
+  it("still needs a decision about a mode that was removed, and stays flaky in the others", async () => {
+    const removed = createEdit("card--default", {
+      key: "card--default/phone",
+      mode: "phone",
+      outcome: { status: "removed" }
+    })
+    const { source, readBaselines } = await openWithBaselines(createEdit("card--default"), removed)
+    await source.setFlaky("run-1", ["card--default"], true)
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { open: 1 },
+      changes: [{ flaky: { evidence: null }, shots: [{ isRemoved: false }, { id: "phone", isRemoved: true }] }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "approved", phone: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect(await readBaselines()).toEqual({
+      "card--default/default": { image: "new", violations: {}, flaky: true }
+    })
+  })
+
+  it("needs a review when a mode without the mark changes, until someone marks that one too", async () => {
+    const { source } = await openWithBaselines(
+      createEdit("card--default", { isFlaky: true }),
+      createEdit("card--default", { key: "card--default/dark", mode: "dark" })
+    )
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      counts: { open: 1 },
+      changes: [{ flaky: null }]
+    })
+
+    await source.setFlaky("run-1", ["card--default"], true)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "unchanged",
+      counts: { open: 0 },
+      changes: [{ flaky: { evidence: null } }]
+    })
+  })
+
+  it("has to be in the run", async () => {
+    const { source } = await openRun(createRun([createResult()]))
+
+    await expect(source.setFlaky("run-1", ["card--default"], true)).rejects.toThrow("no story called card--default")
+    await expect(source.setFlaky("run-2", ["button--primary"], true)).rejects.toThrow("isn’t on this computer")
   })
 })
 
@@ -182,7 +358,11 @@ describe("submitting a review", () => {
   it("makes approved pictures the new baselines, and remembers who approved them", async () => {
     const { source, records, readBaselines } = await openRun(createRun([createChange("card--new")]))
 
-    await source.submitReview("run-1", { verdicts: { "card--new": "approved" }, acceptedIssues: {}, note: "Nice" })
+    await source.submitReview("run-1", {
+      verdicts: { "card--new": { default: "approved" } },
+      acceptedIssues: {},
+      note: "Nice"
+    })
 
     expect(await readBaselines()).toMatchObject({ "card--new/default": { image: "new" } })
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
@@ -198,7 +378,7 @@ describe("submitting a review", () => {
     )
 
     await source.submitReview("run-1", {
-      verdicts: { "card--new": "approved", "icon--new": "rejected" },
+      verdicts: { "card--new": { default: "approved" }, "icon--new": { default: "rejected" } },
       acceptedIssues: {},
       note: "The icon is blurry"
     })
@@ -215,7 +395,7 @@ describe("submitting a review", () => {
     const { source, readBaselines } = await openRun(createRun([createChange("card--new"), failure]))
 
     await source.submitReview("run-1", {
-      verdicts: { "card--new": "approved", "dialog--open": "rejected" },
+      verdicts: { "card--new": { default: "approved" }, "dialog--open": { default: "rejected" } },
       acceptedIssues: {},
       note: "The dialog is broken"
     })
@@ -233,7 +413,7 @@ describe("submitting a review", () => {
     expect(await readBaselines()).toMatchObject({ "card--default/default": { image: "new" } })
 
     await source.submitReview("run-1", {
-      verdicts: { "card--default": "rejected", "icon--new": "approved" },
+      verdicts: { "card--default": { default: "rejected" }, "icon--new": { default: "approved" } },
       acceptedIssues: {},
       note: "The card is too wide"
     })
@@ -247,7 +427,7 @@ describe("submitting a review", () => {
     await Promise.all([blobs.write(approvedImage, new Uint8Array(24)), blobs.write("new", new Uint8Array(24))])
 
     await source.submitReview("run-1", {
-      verdicts: { "card--default": "approved", "icon--new": "rejected" },
+      verdicts: { "card--default": { default: "approved" }, "icon--new": { default: "rejected" } },
       acceptedIssues: {},
       note: "The icon is blurry"
     })
@@ -274,7 +454,7 @@ describe("submitting a review", () => {
       }
 
       await source.submitReview("run-1", {
-        verdicts: { "card--default": "approved", "icon--new": "rejected" },
+        verdicts: { "card--default": { default: "approved" }, "icon--new": { default: "rejected" } },
         acceptedIssues: {},
         note: "The icon is blurry"
       })
@@ -291,6 +471,86 @@ describe("submitting a review", () => {
     }
   )
 
+  it("decides on each mode of a story by itself", async () => {
+    const dark = createEdit("card--default", { key: "card--default/dark", mode: "dark" })
+    const { visual } = createResult().outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+    const same = createEdit("card--default", {
+      key: "card--default/phone",
+      mode: "phone",
+      outcome: { ...newOutcome, visual }
+    })
+    const { source, records, blobs } = await openRun(createRun([createEdit("card--default"), dark, same]))
+    await Promise.all([blobs.write(approvedImage, new Uint8Array(24)), blobs.write("new", new Uint8Array(24))])
+    expect(await source.loadRun("run-1")).toMatchObject({
+      counts: { changed: 2, open: 2 },
+      changes: [{ shots: [{ toDecide: "picture" }, { toDecide: "picture" }, { id: "phone", toDecide: null }] }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "approved", dark: "rejected" } },
+      acceptedIssues: {},
+      note: "Too dark"
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "rejected",
+      counts: { changed: 2, approved: 1, rejected: 1, open: 0 },
+      changes: [{ shots: [{ verdict: "approved" }, { verdict: "rejected" }, { verdict: null }] }]
+    })
+    expect((await records.loadRun("run-1"))?.results.map(({ decisions }) => decisions.image)).toEqual([
+      "accepted",
+      "rejected",
+      null
+    ])
+  })
+
+  it("stays open while one of a story’s modes has no decision", async () => {
+    const dark = createChange("card--new", { key: "card--new/dark", mode: "dark" })
+    const { source } = await openRun(createRun([createChange("card--new"), dark]))
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--new": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { approved: 1, open: 1 } })
+  })
+
+  it("settles a mode that only has new issues once each of them is ignored", async () => {
+    const { visual } = createResult().outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+    const accessibility = {
+      status: "checked",
+      reused: false,
+      strict: false,
+      violations: [{ ...contrast, isNew: true }]
+    } as const
+    const run = createRun([createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })])
+    const { source, records } = await openRun(run)
+    const baseline = { image: approvedImage, violations: {} }
+    await records.updateBaselines(run, [{ key: "card--default/default", from: null, to: baseline }])
+    expect(await source.loadRun("run-1")).toMatchObject({
+      counts: { changed: 1, open: 1 },
+      changes: [{ shots: [{ toDecide: "issues", isChanged: false }] }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: {},
+      acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved", counts: { approved: 1, open: 0 } })
+  })
+
+  it("refuses a decision about a mode that the run doesn’t have", async () => {
+    const { source } = await openRun(createRun([createChange("card--new")]))
+
+    await expect(
+      source.submitReview("run-1", { verdicts: { "card--new": { tv: "approved" } }, acceptedIssues: {}, note: "" })
+    ).rejects.toThrow("no story called card--new in the mode tv")
+  })
+
   it("doesn’t approve a story whose new violations nobody accepted", async () => {
     const withViolation = createChange("card--new", {
       outcome: {
@@ -303,7 +563,7 @@ describe("submitting a review", () => {
     const { source } = await openRun(createRun([withViolation]))
 
     await expect(
-      source.submitReview("run-1", { verdicts: { "card--new": "approved" }, acceptedIssues: {}, note: "" })
+      source.submitReview("run-1", { verdicts: { "card--new": { default: "approved" } }, acceptedIssues: {}, note: "" })
     ).rejects.toThrow(/new accessibility issue/)
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review" })
   })
@@ -318,7 +578,11 @@ describe("submitting a review", () => {
     })
     const { source, readBaselines } = await openRun(createRun([accepted]))
 
-    await source.submitReview("run-1", { verdicts: { "card--new": "approved" }, acceptedIssues: {}, note: "" })
+    await source.submitReview("run-1", {
+      verdicts: { "card--new": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
 
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
     expect(await readBaselines()).toEqual({
@@ -328,17 +592,25 @@ describe("submitting a review", () => {
 })
 
 describe("a changed story whose approved picture is on another computer", () => {
-  const approve = { verdicts: { "card--default": "approved" }, acceptedIssues: {}, note: "" } as const
+  const approve = { verdicts: { "card--default": { default: "approved" } }, acceptedIssues: {}, note: "" } as const
 
   it("isn’t called new, and can’t be approved", async () => {
     const { source, readBaselines } = await openRun(createRun([createEdit("card--default")]))
 
     expect((await source.loadRun("run-1"))?.changes).toMatchObject([
-      { status: "changed", isUncompared: true, shots: [{ before: null, isBeforeMissing: true }] }
+      { status: "changed", shots: [{ before: null, isBeforeMissing: true, isUncompared: true }] }
     ])
     await expect(source.submitReview("run-1", approve)).rejects.toThrow(/approved picture isn’t on this computer/)
     expect(await readBaselines()).toEqual({})
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review" })
+  })
+
+  it("can’t be approved either when the picture went missing after the run measured it", async () => {
+    const run = { ...createRun([createEdit("card--default")]), pictureSizes: { [approvedImage]: [640, 480] as const } }
+    const { source, readBaselines } = await openRun(run)
+
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/approved picture isn’t on this computer/)
+    expect(await readBaselines()).toEqual({})
   })
 
   it("can be approved once the picture is there", async () => {
@@ -349,7 +621,7 @@ describe("a changed story whose approved picture is on another computer", () => 
     await blobs.write(approvedImage, new Uint8Array(24))
 
     expect((await source.loadRun("run-1"))?.changes).toMatchObject([
-      { isUncompared: false, shots: [{ before: { url: `/api/pictures/${approvedImage}` }, isBeforeMissing: false }] }
+      { shots: [{ before: { url: `/api/pictures/${approvedImage}` }, isBeforeMissing: false, isUncompared: false }] }
     ])
     await source.submitReview("run-1", approve)
 
@@ -362,7 +634,7 @@ describe("a changed story whose approved picture is on another computer", () => 
 
     await source.submitReview("run-1", {
       ...approve,
-      verdicts: { "card--default": "approved", "icon--new": "rejected" },
+      verdicts: { "card--default": { default: "approved" }, "icon--new": { default: "rejected" } },
       note: "The icon is blurry"
     })
 
@@ -384,12 +656,12 @@ describe("a changed story whose approved picture is on another computer", () => 
     const { source, readBaselines } = await openRun(createRun([upgraded, createChange("icon--new")]))
 
     expect((await source.loadRun("run-1"))?.changes).toMatchObject([
-      { status: "changed", isUncompared: false, shots: [{ isBeforeMissing: true }] },
-      { status: "new", isUncompared: false, shots: [{ isBeforeMissing: false }] }
+      { status: "changed", shots: [{ isBeforeMissing: true, isUncompared: false }] },
+      { status: "new", shots: [{ isBeforeMissing: false, isUncompared: false }] }
     ])
     await source.submitReview("run-1", {
       ...approve,
-      verdicts: { "card--default": "approved", "icon--new": "approved" }
+      verdicts: { "card--default": { default: "approved" }, "icon--new": { default: "approved" } }
     })
 
     expect(Object.keys(await readBaselines())).toEqual(["card--default/default", "icon--new/default"])
@@ -404,7 +676,11 @@ describe("a run from a branch that isn’t checked out", () => {
       const { source, records, readBaselines } = await openRun(run, { branch: "main", commit: "abc" })
 
       await expect(
-        source.submitReview("run-1", { verdicts: { "card--new": verdict }, acceptedIssues: {}, note: "Note" })
+        source.submitReview("run-1", {
+          verdicts: { "card--new": { default: verdict } },
+          acceptedIssues: {},
+          note: "Note"
+        })
       ).rejects.toThrow(/Switch to feature\/cards/)
 
       expect(await readBaselines()).toEqual({})
@@ -418,7 +694,6 @@ describe("what a saved run can’t do yet", () => {
     const { source } = await openRun(createRun([createResult()]))
 
     await expect(source.listTeam()).rejects.toThrow(NotImplementedError)
-    await expect(source.setFlaky(["button--primary"], true)).rejects.toThrow(NotImplementedError)
     await expect(source.loadEmailSettings()).rejects.toThrow(NotImplementedError)
     await expect(source.loadReviewSettings()).rejects.toThrow(NotImplementedError)
   })
@@ -427,5 +702,6 @@ describe("what a saved run can’t do yet", () => {
     const { source } = await openRun(createRun([createResult()]))
 
     expect(await source.readPicture("../runs/run-1")).toBeNull()
+    expect(await source.readPreview("../runs/run-1")).toBeNull()
   })
 })

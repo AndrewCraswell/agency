@@ -2,7 +2,7 @@ import { partition } from "es-toolkit"
 import type { Decision, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { canRecordFailure, findPreviousComparison, saveDecisions } from "../engine/decisions.ts"
 import { describeUnavailable } from "../engine/environmentChange.ts"
-import { needsReview, type ReviewPart } from "../engine/gate.ts"
+import { isSetAside, needsReview, type ReviewPart } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { describeMissingImages, print } from "./output.ts"
@@ -48,6 +48,14 @@ export async function decide(decision: Decision, names: readonly string[], flags
 
   const subject = part === "image" ? ["image", "images"] : ["story's violations", "stories' violations"]
   print(`${decision === "accepted" ? "Accepted" : "Rejected"} ${plural(chosen.length, subject[0]!, subject[1])}.`)
+
+  const flaky = part === "image" ? selected.filter(isSetAside) : []
+
+  if (flaky.length > 0) {
+    print(
+      `Left out ${plural(flaky.length, "image of a flaky story", "images of flaky stories")}. They don't need a review.`
+    )
+  }
 
   if (different.length > 0) {
     print(`${plural(different.length, "story looks", "stories look")} different in the new environment.`)

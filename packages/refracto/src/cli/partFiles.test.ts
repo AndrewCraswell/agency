@@ -54,6 +54,27 @@ it("carries the results and only the new images to the machine that joins the pa
   expect(await collectParts(dataDir, other)).toEqual([])
 })
 
+it("carries the small copies of new images, but doesn't trust any other", async () => {
+  const dataDir = await createTemporaryFolder()
+  const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
+  const preview = bytes("RIFF....WEBP")
+  const [added, page, known] = await Promise.all(
+    ["added", "page", "known"].map((image) => writeBlob(part.blobs, bytes(image)))
+  )
+  await part.blobs.previews?.write(added!, preview)
+  await part.blobs.previews?.write(page!, bytes("<script>alert(1)</script>"))
+  await part.blobs.previews?.write(known!, preview)
+  await part.save(createRun([]), [], null)
+
+  const other = localFolder(path.join(await createTemporaryFolder(), "images"))
+  await writeBlob(other, bytes("known"))
+  await collectParts(dataDir, other)
+
+  expect(await other.previews.read(added!)).toEqual(Buffer.from(preview))
+  expect(await other.previews.read(page!)).toBeNull()
+  expect(await other.previews.read(known!)).toBeNull()
+})
+
 it("names the file and the value when it can't use a part", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))

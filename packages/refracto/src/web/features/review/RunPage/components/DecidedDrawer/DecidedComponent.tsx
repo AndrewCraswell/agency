@@ -1,6 +1,7 @@
 import { Body1Strong, Button } from "@fluentui/react-components"
 import { ArrowCounterclockwise20Regular, ChevronDown20Regular, ChevronRight20Regular } from "@fluentui/react-icons"
 import { useId, useState } from "react"
+import { listScreenshots } from "../../../../../../review/verdicts.ts"
 import { CardGrid } from "../../../../../shared/components/CardGrid/CardGrid.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
 import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
@@ -70,7 +71,7 @@ export function DecidedComponent({ runId, review, title, kind, changes, startsOp
             <Button
               appearance="subtle"
               icon={<ArrowCounterclockwise20Regular />}
-              onClick={() => review.decide(changes, null)}
+              onClick={() => review.takeBack(listScreenshots(changes))}
             />
           </Hint>
         )}

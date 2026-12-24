@@ -40,11 +40,6 @@ export function moveInto([frameLeft, frameTop]: Box, [left, top, width, height]:
   return [left - frameLeft, top - frameTop, width, height]
 }
 
-/** Turns a place on the part that is shown back into the place on the picture. */
-export function moveOutOf([frameLeft, frameTop]: Box, [left, top, width, height]: Box): Box {
-  return [left + frameLeft, top + frameTop, width, height]
-}
-
 /** Places a line around a part of a picture, with some space between them in pixels. It grows with the picture. */
 export function placeArea(area: Box, frame: Box, gap = 3): CSSProperties {
   const [left, top, width, height] = moveInto(frame, area)

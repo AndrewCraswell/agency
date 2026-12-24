@@ -9,18 +9,27 @@ export function projectFolder(project: string): string {
 }
 
 /** Keeps images in an object store. Projects share them, because an image's name comes from its content. */
-export function imagesIn(objects: ObjectStore): BlobStore {
-  const keyFor = (hash: string) => `images/${hash}.png`
-
+export function imagesIn(objects: ObjectStore): Required<BlobStore> {
   return {
     name: objects.name,
+    ...filesIn(objects, (hash) => `images/${hash}.png`, "image/png"),
+    previews: filesIn(objects, (hash) => `previews/${hash}.webp`, "image/webp")
+  }
+}
+
+function filesIn(
+  objects: ObjectStore,
+  keyFor: (hash: string) => string,
+  contentType: string
+): Pick<BlobStore, "read" | "write"> {
+  return {
     async read(hash, length) {
       return (await objects.read(keyFor(hash), length))?.bytes ?? null
     },
     async write(hash, bytes) {
       // Asking costs far less than writing, and most images are already there.
       if (!(await objects.has(keyFor(hash)))) {
-        await objects.write(keyFor(hash), bytes, { contentType: "image/png", isImmutable: true })
+        await objects.write(keyFor(hash), bytes, { contentType, isImmutable: true })
       }
     }
   }

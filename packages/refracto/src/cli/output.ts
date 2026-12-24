@@ -2,7 +2,14 @@ import path from "node:path"
 import type { RunSummary } from "../contracts/reporter.ts"
 import type { ImageComparison, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
 import { describeEnvironmentChange } from "../engine/environmentChange.ts"
-import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, hasNewViolations } from "../engine/gate.ts"
+import {
+  hasFailedAccessibility,
+  hasKnownFailure,
+  hasNewFailure,
+  hasNewViolations,
+  hasPicture,
+  isSetAside
+} from "../engine/gate.ts"
 import { isRecordOutdated } from "../engine/knownFailures.ts"
 import { isOnMain } from "../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
@@ -114,7 +121,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   printList(
     colors.yellow("Changed"),
     captured.flatMap(({ result, visual }) =>
-      visual.status === "changed"
+      visual.status === "changed" && hasPicture(result, "changed")
         ? [
             `${storyLabel(result)}\n    ${[describeComparison(visual.comparison), describeUnstable(visual)]
               .filter((text) => text !== null)
@@ -124,7 +131,9 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     )
   )
   const added = captured.flatMap(({ result, visual }) =>
-    visual.status === "new" ? [{ label: storyLabel(result), note: describeUnstable(visual) }] : []
+    visual.status === "new" && hasPicture(result, "new")
+      ? [{ label: storyLabel(result), note: describeUnstable(visual) }]
+      : []
   )
   // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
   printList(colors.cyan("New"), [
@@ -150,6 +159,10 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     )
   )
 
+  printList(
+    colors.dim("Flaky, so these don't need a review"),
+    run.results.filter(isSetAside).map((result) => `${storyLabel(result)}\n    ${describeSetAside(result)}`)
+  )
   printList(colors.dim("Already failing on main"), describeFailures(run.results.filter(hasKnownFailure)))
 
   const counts = [
@@ -158,6 +171,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     [summary.new, "new"],
     [summary.removed, "removed"],
     [summary.failed, "failed"],
+    [summary.flaky, "flaky"],
     [summary.knownFailures, "already failing on main"]
   ] as const
   const outcome = counts
@@ -206,6 +220,17 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
       }`
     )
   }
+}
+
+/** Says what a flaky story did this time. */
+function describeSetAside({ outcome }: StoryResult): string {
+  if (outcome.status === "failed") {
+    return firstLines(outcome.message)
+  }
+
+  return outcome.status === "captured" && outcome.visual.status === "changed"
+    ? describeComparison(outcome.visual.comparison)
+    : "has no approved image here"
 }
 
 function printList(heading: string, items: readonly string[]): void {

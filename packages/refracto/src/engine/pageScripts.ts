@@ -447,3 +447,21 @@ export async function runAxe(): Promise<PageCheck> {
     }))
   }
 }
+
+/** Draws a PNG smaller, and returns it as WebP. Both are Base64 text, because that is what Playwright can pass on fast. */
+export async function shrinkPicture({ png, width }: { png: string; width: number }): Promise<string> {
+  const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0))
+  const picture = await createImageBitmap(new Blob([bytes]))
+  const canvas = new OffscreenCanvas(width, Math.max(1, Math.round((picture.height * width) / picture.width)))
+  const context = canvas.getContext("2d")!
+  context.imageSmoothingQuality = "high"
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height)
+  const preview = await canvas.convertToBlob({ type: "image/webp", quality: 0.8 })
+  const reader = new FileReader()
+
+  return new Promise((resolve, reject) => {
+    reader.addEventListener("load", () => resolve(String(reader.result).split(",")[1]!))
+    reader.addEventListener("error", () => reject(reader.error ?? new Error("The browser couldn't read the picture.")))
+    reader.readAsDataURL(preview)
+  })
+}

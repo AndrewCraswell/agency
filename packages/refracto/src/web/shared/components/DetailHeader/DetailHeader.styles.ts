@@ -12,7 +12,6 @@ export const useDetailHeaderStyles = makeStyles({
     [PHONE]: { gap: "4px 8px", padding: "8px 16px 10px 8px" }
   },
   line: { borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },
-  divider: { flex: "none", height: "32px", "@media (max-width: 860px)": { display: "none" } },
   words: {
     display: "grid",
     flex: "1",

@@ -7,6 +7,8 @@ export const useCompareLayoutStyles = makeStyles({
   root: { display: "flex", flex: "1", minHeight: "0", position: "relative" },
   body: { display: "flex", flex: "1", minWidth: "0", minHeight: "0" },
   smallBody: { flex: "1", minHeight: "0", overflowY: "auto" },
+  list: { display: "flex", width: "268px", flex: "none", minHeight: "0", borderRight: line },
+  smallList: { borderTop: line },
   center: {
     display: "flex",
     flexDirection: "column",

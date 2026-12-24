@@ -1,8 +1,10 @@
 import { mergeClasses } from "@fluentui/react-components"
 import { useRef, useState, type PointerEvent, type ReactNode } from "react"
-import type { Spot, StageTool } from "../Stage.types.ts"
+import type { StageTool } from "../Stage.types.ts"
 import type { StageLayout } from "../Stage.utils.ts"
+import type { Lens } from "../useLens.ts"
 import type { Zoom } from "../useZoom.ts"
+import { Magnifier } from "./Magnifier.tsx"
 import { useStagePaneStyles } from "./StagePane.styles.ts"
 
 export interface StagePaneProps {
@@ -11,14 +13,15 @@ export interface StagePaneProps {
   height: number
   background: string
   tool: StageTool | null
-  canComment: boolean
+  lens: Lens
   isAnimated: boolean
   tags: ReactNode
   /** What the sheet shows. It is cut off at the sheet's round corners. */
   picture: ReactNode
   /** What lies on the sheet, and can stick out. */
   children: ReactNode
-  onLens: (spot: Spot | null) => void
+  /** The sheet with what lies on it, drawn at the scale of the lens. */
+  magnified: ReactNode
 }
 
 const DRAG_THRESHOLD = 3
@@ -26,13 +29,16 @@ const DOUBLE_CLICK_ZOOM = 2
 
 /** One sheet that people can drag, zoom, and point at. */
 export function StagePane(props: StagePaneProps) {
-  const { layout, zoom, height, background, tool, canComment, isAnimated, tags, picture, children, onLens } = props
+  const { layout, zoom, height, background, tool, lens, isAnimated, tags, picture, children, magnified } = props
   const { sheet, pane, center } = layout
   const classes = useStagePaneStyles()
   const start = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const width = sheet.width * zoom.scale
   const sheetHeight = sheet.height * zoom.scale
+  const sheetX = center.x - width / 2 + zoom.x
+  const sheetY = center.y - sheetHeight / 2 + zoom.y
+  const isMagnifying = tool === "magnifier"
 
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     // Popovers are inside the sheet for React, but not on the page.
@@ -46,6 +52,11 @@ export function StagePane(props: StagePaneProps) {
   }
 
   function handlePointerMove(event: PointerEvent<HTMLElement>) {
+    if (isMagnifying) {
+      const { left, top } = event.currentTarget.getBoundingClientRect()
+      lens.move({ x: event.clientX - left, y: event.clientY - top })
+    }
+
     if (!start.current) {
       return
     }
@@ -67,42 +78,41 @@ export function StagePane(props: StagePaneProps) {
   return (
     <div
       role="presentation"
-      className={mergeClasses(classes.pane, !tool && classes.draggable, isDragging && classes.dragging)}
+      className={mergeClasses(
+        classes.pane,
+        !tool && classes.draggable,
+        isDragging && classes.dragging,
+        isMagnifying && lens.point !== null && classes.magnified
+      )}
       style={{ width: pane.width, height }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerLeave={() => lens.move(null)}
+      onWheel={({ deltaY }) => isMagnifying && lens.turn(deltaY)}
       onDoubleClick={() => (zoom.isFit ? zoom.zoomBy(DOUBLE_CLICK_ZOOM) : zoom.reset())}
     >
       <div
         data-custom="picture"
-        className={mergeClasses(
-          classes.sheet,
-          isAnimated && !isDragging && classes.animated,
-          tool === "magnifier" && classes.magnified,
-          tool === "comment" && canComment && classes.commentable
-        )}
-        style={{
-          left: center.x - width / 2 + zoom.x,
-          top: center.y - sheetHeight / 2 + zoom.y,
-          width,
-          height: sheetHeight,
-          background
-        }}
-        onPointerMove={(event) => tool === "magnifier" && onLens(findSpot(event))}
-        onPointerLeave={() => onLens(null)}
+        className={mergeClasses(classes.sheet, isAnimated && !isDragging && classes.animated)}
+        style={{ left: sheetX, top: sheetY, width, height: sheetHeight, background }}
       >
         <div className={classes.paper}>{picture}</div>
         {children}
       </div>
       <div className={classes.tags}>{tags}</div>
+      {isMagnifying && lens.point && (
+        <Magnifier
+          point={lens.point}
+          sheet={{ x: sheetX, y: sheetY, width, height: sheetHeight }}
+          size={lens.sizeIn({ width: pane.width, height })}
+          enlargement={lens.scale / zoom.scale}
+          background={background}
+        >
+          {magnified}
+        </Magnifier>
+      )}
     </div>
   )
-}
-
-function findSpot({ currentTarget, clientX, clientY }: PointerEvent<HTMLElement>): Spot {
-  const { left, top, width, height } = currentTarget.getBoundingClientRect()
-
-  return { x: (clientX - left) / width, y: (clientY - top) / height }
 }

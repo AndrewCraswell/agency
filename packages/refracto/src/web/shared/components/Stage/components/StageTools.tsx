@@ -11,8 +11,8 @@ import {
 } from "@fluentui/react-components"
 import {
   Add16Regular,
-  BorderOutside20Regular,
   CommentAdd20Regular,
+  ScanObject20Regular,
   SearchSquare20Regular,
   Subtract16Regular
 } from "@fluentui/react-icons"
@@ -29,6 +29,8 @@ export interface StageToolsProps {
   outlinesChanges: boolean
   outlineLabel: string
   canOutline: boolean
+  /** In a review, the button stays when there is nothing to outline, so that the bar never moves. */
+  showsOutline: boolean
   canComment: boolean
   onTool: (tool: StageTool | null) => void
   onOutlineChanges: (isOn: boolean) => void
@@ -39,8 +41,8 @@ const TOOLS: readonly StageTool[] = ["magnifier", "comment"]
 const SCALES = [1, 2, 4]
 
 export function StageTools(props: StageToolsProps) {
-  const { zoom, tool, isDisabled, outlinesChanges, outlineLabel, canOutline, canComment, onTool, onOutlineChanges } =
-    props
+  const { zoom, tool, isDisabled, outlinesChanges, outlineLabel, canOutline, showsOutline, canComment } = props
+  const { onTool, onOutlineChanges } = props
   const classes = useStageToolsStyles()
   const percent = isDisabled ? "100%" : `${Math.round(zoom.scale * 100)}%`
 
@@ -103,14 +105,14 @@ export function StageTools(props: StageToolsProps) {
           icon={<SearchSquare20Regular />}
         />
       </Hint>
-      {canOutline && (
+      {showsOutline && (
         <Hint label={outlineLabel}>
           <ToolbarToggleButton
-            disabled={isDisabled}
+            disabled={isDisabled || !canOutline}
             name="on"
             value={OUTLINE}
             appearance="subtle"
-            icon={<BorderOutside20Regular />}
+            icon={<ScanObject20Regular />}
           />
         </Hint>
       )}

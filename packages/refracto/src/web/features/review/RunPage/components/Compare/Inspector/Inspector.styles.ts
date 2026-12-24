@@ -7,6 +7,9 @@ export const useInspectorStyles = makeStyles({
     position: "sticky",
     top: "0",
     zIndex: 2,
+    // Always gives it a layer of its own. Browsers otherwise do that only sometimes, and then draw the round ends of the
+    // line under a tab a little differently.
+    willChange: "transform",
     padding: "6px 10px 0",
     background: tokens.colorNeutralBackground1,
     borderBottom: line

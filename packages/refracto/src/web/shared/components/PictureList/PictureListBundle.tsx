@@ -7,6 +7,7 @@ import { Thumbnail } from "../Thumbnail/Thumbnail.tsx"
 import type { PictureListEntry } from "./PictureList.tsx"
 import { usePictureListBundleStyles } from "./PictureListBundle.styles.ts"
 import { PictureListItem } from "./PictureListItem.tsx"
+import { useItemCheckbox, type ItemSelection } from "./useItemCheckbox.ts"
 
 export interface PictureListBundleProps {
   title: string
@@ -26,10 +27,16 @@ export function PictureListBundle({ title, items }: PictureListBundleProps) {
   const different = uniqBy(items, ({ picture, id }) => picture?.url ?? id)
   const shown = showsAll ? items : items.filter((item) => item.isCurrent || different.includes(item))
   const hiddenCount = items.length - shown.length
+  const { itemProps, selectedClass } = useItemCheckbox(`every ${title}`, selectAll(items))
 
   return (
     <>
-      <ListItem aria-expanded={isOpen} className={classes.heading} onAction={() => setChoice(!isOpen)}>
+      <ListItem
+        {...itemProps}
+        aria-expanded={isOpen}
+        className={mergeClasses(classes.heading, selectedClass)}
+        onAction={() => setChoice(!isOpen)}
+      >
         <Thumbnail picture={items[0]?.picture ?? null} kind={items[0]?.kind ?? ""} width={52} height={40} />
         <Body1 wrap={false} truncate className={mergeClasses(classes.title, isCurrent && classes.currentTitle)}>
           {title}
@@ -51,4 +58,17 @@ export function PictureListBundle({ title, items }: PictureListBundleProps) {
       )}
     </>
   )
+}
+
+/** Selects every item that people can select, also those that don't show yet. */
+function selectAll(items: readonly PictureListEntry[]): ItemSelection | undefined {
+  const selections = items.flatMap(({ selection }) => selection ?? [])
+  const count = selections.filter(({ isSelected }) => isSelected).length
+
+  return selections.length === 0
+    ? undefined
+    : {
+        isSelected: count === selections.length || (count > 0 && "mixed"),
+        onSelect: (isSelected) => selections.forEach(({ onSelect }) => onSelect(isSelected))
+      }
 }

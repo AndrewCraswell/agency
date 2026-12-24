@@ -23,10 +23,10 @@ describe("naming a conversation", () => {
   })
 })
 
-it("links to the pin, or to the panel for the whole run", () => {
+it("links to the picture that a conversation is about, or to the run", () => {
   expect(linkToConversation("1042", pinned)).toMatchObject({
     params: { runId: "1042", changeId: "dialog--default" },
-    search: { mode: "light-d", comment: "t1" }
+    search: { mode: "light-d", comments: "open", comment: "t1" }
   })
   expect(linkToConversation("1042", general)).toMatchObject({ search: { comments: "open", comment: "t5" } })
 })

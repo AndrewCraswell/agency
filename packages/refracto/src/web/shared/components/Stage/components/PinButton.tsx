@@ -1,6 +1,5 @@
 import { Body1Strong, Button, mergeClasses, Tooltip } from "@fluentui/react-components"
 import { truncate } from "es-toolkit/compat"
-import type { MouseEventHandler, Ref } from "react"
 import type { Conversation } from "../../../../../review/model.ts"
 import { Pin } from "../../Pin/Pin.tsx"
 import { PIN_SIZE } from "./CommentPins.utils.ts"
@@ -13,21 +12,17 @@ export interface PinPosition {
 }
 
 export interface PinButtonProps {
-  ref?: Ref<HTMLButtonElement>
   conversation: Conversation
   position: PinPosition
-  isOpen: boolean
   /** Its words are the ones beside the picture. */
-  isCurrent?: boolean
-  onClick?: MouseEventHandler<HTMLButtonElement>
+  isOpen: boolean
+  onClick: () => void
 }
 
 const MOST_LETTERS = 90
 
 /** A pin that people can press. Pointing at it shows what was said first. */
-export function PinButton(props: PinButtonProps) {
-  // The rest comes from the popover that the pin opens.
-  const { conversation, position, isOpen, isCurrent, ...trigger } = props
+export function PinButton({ conversation, position, isOpen, onClick }: PinButtonProps) {
   const { left, top, isTurned } = position
   const classes = usePinButtonStyles()
   const [first] = conversation.messages
@@ -49,12 +44,12 @@ export function PinButton(props: PinButtonProps) {
       }
     >
       <Button
-        {...trigger}
         appearance="transparent"
         aria-label={describePin(conversation)}
-        aria-current={isCurrent}
+        aria-current={isOpen || undefined}
         className={mergeClasses(classes.button, isOpen && classes.open, isTurned && classes.turned)}
         style={{ left, top: top - PIN_SIZE }}
+        onClick={onClick}
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Pin conversations={[conversation]} isOpen={isOpen} isTurned={isTurned} />

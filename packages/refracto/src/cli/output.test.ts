@@ -57,6 +57,23 @@ it("lists an unstable new story even when there are too many new stories to list
   expect(output).toContain("And 11 more stories.")
 })
 
+it("lists what flaky stories did apart, and leaves nothing to do", () => {
+  const comparison = { status: "different", differentPixels: 4, totalPixels: 100, areas: [], diffImage: "d" } as const
+  const visual = { status: "changed", image: "new", baseline: "old", unstable: false } as const
+  const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+  const output = printed([
+    { ...storyWith("Clock", { ...visual, comparison: { ...comparison, sizeChanged: false } }), isFlaky: true },
+    createResult({ name: "Menu", isFlaky: true, outcome: failed })
+  ])
+
+  expect(output).toMatch(
+    /Flaky, so .*\n {2}Button \/ Clock \(default\)\n {4}4 pixels differ \(4\.0+%\)\n {2}Button \/ Menu \(default\)\n {4}No button\./
+  )
+  expect(output).toContain("2 results: 2 flaky.")
+  expect(output).toContain("Nothing to review.")
+  expect(output).not.toMatch(/Changed|Failed|--failures/)
+})
+
 describe("a story that fails", () => {
   const command = "refracto accept --failures --all"
   const failure = { reason: "play", message: "No button." } as const

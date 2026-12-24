@@ -17,7 +17,7 @@ export interface ViewSwitchProps {
   onChange: (view: CompareView) => void
 }
 
-/** One choice out of five, icons only. Pointing at one says what it does. */
+/** One choice out of four, icons only. Pointing at one says what it does. */
 export function ViewSwitch({ view: current, onChange }: ViewSwitchProps) {
   const classes = useViewSwitchStyles()
 

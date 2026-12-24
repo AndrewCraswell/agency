@@ -1,13 +1,16 @@
+import { mergeClasses } from "@fluentui/react-components"
 import { useRef, useState, type PointerEvent } from "react"
 import type { Box, NamedPart } from "../../../../../review/model.ts"
+import { Pin } from "../../Pin/Pin.tsx"
 import type { Spot, StagePlace } from "../Stage.types.ts"
 import type { Size } from "../Stage.utils.ts"
 import { useCommentPinsStyles } from "./CommentPins.styles.ts"
-import { findPart, spanArea, toPixels } from "./CommentPins.utils.ts"
+import { findPart, PIN_SIZE, spanArea, toPixels } from "./CommentPins.utils.ts"
 import { PartBox } from "./PartBox.tsx"
 
 export interface PlacingSurfaceProps {
   parts: readonly NamedPart[]
+  writer: string
   sheet: Size
   scale: number
   onPlace: (place: StagePlace) => void
@@ -16,8 +19,11 @@ export interface PlacingSurfaceProps {
 /** From this many pixels on, people are drawing instead of clicking. */
 const SMALLEST_AREA = 10
 
-/** Lies over a picture while someone chooses what to comment on: one click for a spot, or a drag for an area. */
-export function PlacingSurface({ parts, sheet, scale, onPlace }: PlacingSurfaceProps) {
+/**
+ * Lies over a picture while someone chooses what to comment on: one click for a spot, or a drag for an area. Until then,
+ * the pointer is the pin that they are about to place.
+ */
+export function PlacingSurface({ parts, writer, sheet, scale, onPlace }: PlacingSurfaceProps) {
   const classes = useCommentPinsStyles()
   const start = useRef<Spot | null>(null)
   const [pointer, setPointer] = useState<Spot | null>(null)
@@ -63,7 +69,7 @@ export function PlacingSurface({ parts, sheet, scale, onPlace }: PlacingSurfaceP
     <>
       <span
         role="presentation"
-        className={classes.surface}
+        className={mergeClasses(classes.surface, pointer !== null && !area && classes.pointing)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -73,6 +79,14 @@ export function PlacingSurface({ parts, sheet, scale, onPlace }: PlacingSurfaceP
         }}
         onPointerLeave={() => setPointer(null)}
       />
+      {pointer && !area && (
+        <span
+          className={classes.pointer}
+          style={{ left: pointer.x * sheet.width * scale, top: pointer.y * sheet.height * scale - PIN_SIZE }}
+        >
+          <Pin conversations={[]} writer={writer} />
+        </span>
+      )}
       {part && <PartBox box={part.box} scale={scale} name={part.name} />}
       {area && <PartBox isDashed box={toPixels(area, sheet)} scale={scale} />}
     </>

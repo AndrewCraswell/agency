@@ -22,6 +22,59 @@ function changed(differentPixels: number, violations?: FoundViolation[]) {
   return captured({ status: "changed", image: "a", baseline: "b", unstable: false, comparison }, violations)
 }
 
+it("sets a flaky story aside when it changes or fails, but still asks about its new violations", () => {
+  const failed = { status: "failed", reason: "play", message: "No button", image: null, content: null } as const
+  const stories = [
+    story("changes", changed(20)),
+    story("fails", failed),
+    story("appears", captured({ status: "new", image: "a", previous: null, unstable: false })),
+    story("rests"),
+    story("breaks-main", { ...failed, isKnown: true })
+  ].map((result) => ({ ...result, isFlaky: true }))
+  const inaccessible = { ...story("inaccessible", changed(20, [{ ...contrast, isNew: true }])), isFlaky: true }
+  const removed = { ...story("removed", { status: "removed" }), isFlaky: true }
+  const boxes = contrast.elements.flatMap(({ box }) => (box ? [box] : []))
+
+  expect(summarizeRun(createRun(stories))).toMatchObject({
+    passed: true,
+    total: 5,
+    unchanged: 1,
+    changed: 0,
+    new: 0,
+    failed: 0,
+    knownFailures: 1,
+    flaky: 3,
+    toReview: []
+  })
+  expect(summarizeRun(createRun([inaccessible, removed]))).toMatchObject({
+    passed: false,
+    toReview: [
+      {
+        storyId: "inaccessible",
+        reasons: ["accessibility"],
+        difference: null,
+        unstable: true,
+        pictures: { areas: boxes }
+      },
+      { storyId: "removed", reasons: ["removed"] }
+    ]
+  })
+})
+
+it("counts a flaky story like any other once someone decided on its picture", () => {
+  const flaky = { ...story("changes", changed(20)), isFlaky: true }
+  const decideOn = (image: "accepted" | "rejected") =>
+    summarizeRun(createRun([{ ...flaky, decisions: { image, violations: null } }]))
+
+  expect(decideOn("accepted")).toMatchObject({ passed: true, changed: 1, flaky: 0, toReview: [] })
+  expect(decideOn("rejected")).toMatchObject({
+    passed: false,
+    changed: 1,
+    flaky: 0,
+    toReview: [{ reasons: ["changed"] }]
+  })
+})
+
 it("lists the stories to review, the most urgent and the largest change first", () => {
   const accepted = story("accepted", changed(900))
   const run = createRun([

@@ -64,6 +64,7 @@ const fullPart = {
     ...createRun([
       unchanged,
       { ...unchanged, unchangedSince: "abc" },
+      { ...unchanged, isFlaky: true, baseline: { image: baseline, violations: {}, flaky: true } },
       resultOf(captured({ status: "changed", image, baseline, comparison, unstable: true, unstableInRun: "run-0" })),
       resultOf(
         captured({ status: "new", image, previous: { environment, image: baseline, comparison }, unstable: true })
@@ -156,6 +157,7 @@ it("drops fields that only another version of Refracto knows, at every depth", (
 it.each<[string, object, string]>([
   ["a review", { review: { reviewer: null, submittedAt: "", note: "", reasons: {} } }, "review"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
+  ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
   ["an approval that waits", { results: [{ ...unchanged, heldApprovals: ["image"] }] }, "heldApprovals"],
   [
     "an approval of a failure",

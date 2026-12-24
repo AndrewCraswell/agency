@@ -1,12 +1,13 @@
 import { createPreferences } from "@buildkitgg/react-preferences"
 
-export type CompareView = "blink" | "difference" | "overlay" | "side" | "slider"
+export type CompareView = "difference" | "overlay" | "side" | "slider"
 
 export type Editor = "VS Code" | "VS Code Insiders" | "VS Code for the web"
 
 export interface Preferences {
   theme: "dark" | "light"
-  compareView: CompareView
+  /** The view that changes open in. */
+  opensIn: CompareView
   /** Go to the next change after a decision. */
   advances: boolean
   outlinesChanges: boolean
@@ -17,9 +18,9 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: "light",
-  compareView: "side",
+  opensIn: "side",
   advances: true,
-  outlinesChanges: true,
+  outlinesChanges: false,
   editor: "VS Code",
   folder: null
 }

@@ -44,7 +44,7 @@ describe("listing a story’s issues", () => {
         title: "Text is too faint",
         element: "h1, p, a",
         advice: "Contrast is 2 and needs 4.5.",
-        isNew: true,
+        states: { light: "known", dark: "new" },
         boxes: {
           light: [
             [0, 0, 100, 40],
@@ -70,7 +70,7 @@ describe("listing a story’s issues", () => {
     ])
   })
 
-  it("counts a new issue as accepted once that is decided for every mode that has it", () => {
+  it("says for each mode whether an issue is new, ignored, or was there before", () => {
     const inMode = (mode: string, violations: "accepted" | null) => ({
       ...createCheck(mode, {
         status: "checked",
@@ -81,13 +81,16 @@ describe("listing a story’s issues", () => {
       decisions: { image: null, violations }
     })
 
-    expect(describeIssues([light, inMode("dark", "accepted")])).toMatchObject([{ isNew: true, isAccepted: true }])
-    expect(describeIssues([inMode("dark", "accepted"), inMode("phone", null)])).toMatchObject([{ isAccepted: false }])
+    expect(describeIssues([light, inMode("dark", "accepted"), inMode("phone", null)])).toMatchObject([
+      { states: { light: "known", dark: "ignored", phone: "new" } }
+    ])
   })
 
   it("reports a check that failed as an issue nobody can accept", () => {
     const failed = createCheck("dark", { status: "failed", message: "The page crashed" })
 
-    expect(describeIssues([failed])).toMatchObject([{ isNew: true, canAccept: false, advice: "The page crashed" }])
+    expect(describeIssues([failed])).toMatchObject([
+      { states: { dark: "new" }, canAccept: false, advice: "The page crashed" }
+    ])
   })
 })

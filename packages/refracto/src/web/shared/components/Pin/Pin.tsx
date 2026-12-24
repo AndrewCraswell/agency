@@ -1,5 +1,5 @@
 import { Caption1Strong, mergeClasses } from "@fluentui/react-components"
-import { Add20Filled, Checkmark12Filled, LockClosed12Filled } from "@fluentui/react-icons"
+import { Checkmark12Filled, LockClosed12Filled } from "@fluentui/react-icons"
 import { uniqBy } from "es-toolkit"
 import type { Conversation } from "../../../../review/model.ts"
 import { AvatarStack } from "../AvatarStack/AvatarStack.tsx"
@@ -9,13 +9,15 @@ import { usePinStyles } from "./Pin.styles.ts"
 export interface PinProps {
   /** One conversation, several in the same place, or none for a comment that someone is still writing. */
   conversations: readonly Conversation[]
+  /** Who is writing, while there is no conversation yet. */
+  writer?: string
   isOpen?: boolean
   /** The sharp corner is on the right, for a spot close to the edge. */
   isTurned?: boolean
 }
 
 /** Marks a spot with its sharp corner, and shows who is talking there and whether it needs someone. */
-export function Pin({ conversations, isOpen = false, isTurned = false }: PinProps) {
+export function Pin({ conversations, writer, isOpen = false, isTurned = false }: PinProps) {
   const classes = usePinStyles()
   const [first] = conversations
   const isSeveral = conversations.length > 1
@@ -23,7 +25,6 @@ export function Pin({ conversations, isOpen = false, isTurned = false }: PinProp
   const isBlocking = conversations.some((conversation) => conversation.isBlocking && !conversation.resolved)
   const isLost = !isSeveral && Boolean(first?.isPartMissing)
   const isUnread = conversations.some((conversation) => conversation.isUnread)
-  const isSolid = isOpen || !first
   const count = isSeveral ? conversations.length : (first?.messages.length ?? 0)
 
   return (
@@ -37,10 +38,10 @@ export function Pin({ conversations, isOpen = false, isTurned = false }: PinProp
         isResolved && classes.resolved,
         isBlocking && classes.blocking,
         isLost && classes.lost,
-        isSolid && classes.open
+        isOpen && classes.open
       )}
     >
-      {!first && <Add20Filled />}
+      {writer !== undefined && !first && <MarkedAvatar name={writer} />}
       {first && !isSeveral && first.messages[0] && (
         <MarkedAvatar name={first.messages[0].author.name} size={isLost ? 24 : 28} isQuiet={isResolved} />
       )}

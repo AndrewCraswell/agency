@@ -32,11 +32,7 @@ export function NoticeHeader({ notice, isAlone, title, action }: NoticeHeaderPro
 
   return (
     <div className={classes.header}>
-      {isAlone && (
-        <BackButton keepsSearch to="/inbox">
-          Inbox
-        </BackButton>
-      )}
+      {isAlone && <BackButton keepsSearch to="/inbox" label="Back to the inbox" />}
       <Subtitle2 as={isAlone ? "h1" : "h2"} wrap={false} truncate className={classes.title}>
         {title}
       </Subtitle2>

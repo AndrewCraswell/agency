@@ -2,7 +2,7 @@ import { appendFile, readFile } from "node:fs/promises"
 import { z } from "zod"
 import type { CiProvider } from "../contracts/ciProvider.ts"
 import type { Reporter, RunSummary } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { describeUnchangedResults } from "../unchangedResults.ts"
 import { commentOnPullRequest } from "./githubComment.ts"
 
@@ -106,6 +106,7 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
     ["New", summary.new],
     ["Removed", summary.removed],
     ["Failed", summary.failed],
+    ["Flaky", summary.flaky],
     ["Already failing on main", summary.knownFailures],
     ["Accessibility", summary.accessibilityFailures]
   ] as const
@@ -119,8 +120,10 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
       : [`### ${heading}`, "", ...labels.slice(0, LIST_LIMIT), ...(more > 0 ? [`- And ${more} more`] : []), ""]
   }
   const unchangedResults = describeUnchangedResults(run)
-  const isVisual = (status: string) => (result: StoryResult) =>
-    result.outcome.status === "captured" && result.outcome.visual.status === status
+  const isVisual =
+    (status: VisualResult["status"]) =>
+    ({ isFlaky, outcome }: StoryResult) =>
+      outcome.status === "captured" && outcome.visual.status === status && !isFlaky
 
   return [
     summary.passed ? "## Refracto: nothing to review" : "## Refracto: this change can't merge yet",
@@ -133,7 +136,7 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
     ...list("Changed", isVisual("changed")),
     ...list("New", isVisual("new")),
     ...list("Removed", ({ outcome }) => outcome.status === "removed"),
-    ...list("Failed", ({ outcome }) => outcome.status === "failed" && !outcome.isKnown),
+    ...list("Failed", ({ isFlaky, outcome }) => outcome.status === "failed" && !outcome.isKnown && !isFlaky),
     ""
   ].join("\n")
 }

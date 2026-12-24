@@ -2,6 +2,7 @@ import { groupBy, minBy, uniq } from "es-toolkit"
 import type { RunRecord } from "../../contracts/runRecord.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import type { AccessibilityOverview, IssueLevel, OpenIssue, Problem } from "../model.ts"
+import { isOpenIssue } from "../verdicts.ts"
 import { describeChange, listChangedStories } from "./describeChanges.ts"
 import { describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
@@ -130,12 +131,12 @@ async function describeStopped(
       results.every(({ decisions }) => decisions.violations === null)
     )
     const changes = await Promise.all(stories.map((results) => describeChange(run, results, findPicture)))
-    const stopped = changes.filter(({ issues }) => issues.some(({ isNew }) => isNew))
+    const stopped = changes.filter(({ issues }) => issues.some(isOpenIssue))
     const shot = stopped[0]?.shots.find(({ after }) => after)
 
     if (stopped[0] && shot?.after) {
       return {
-        count: stopped.flatMap(({ issues }) => issues.filter(({ isNew }) => isNew)).length,
+        count: stopped.flatMap(({ issues }) => issues.filter(isOpenIssue)).length,
         runId: run.id,
         runTitle: run.title ?? `Run on ${run.branch}`,
         changeId: stopped[0].id,

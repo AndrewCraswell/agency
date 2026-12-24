@@ -3,6 +3,7 @@ import { expect, it } from "vitest"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { saveDecisions, saveFlakyMark } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 
 /** Shows each page once, in the given order, however many captures a run takes. */
@@ -190,6 +191,30 @@ it("still checks a marked element for accessibility, and saves the picture with 
 
   expect(marked).toMatchObject({ accessibility: { status: "checked", violations: [{ rule: "color-contrast" }] } })
   expect(plain).toMatchObject({ visual: { image: marked?.status === "captured" ? marked.visual.image : "" } })
+})
+
+it("still leaves out a marked element after someone marked its story as flaky, and approved it again", async () => {
+  const { project } = await approve(office("9:41 AM"))
+  const tacoma = (time: string) => office(time, { title: "Tacoma" })
+  const mark = (run: RunRecord, isFlaky: boolean) =>
+    saveFlakyMark(project.records, run, { storyIds: ["office"], isFlaky }, run)
+  await mark(await project.run({ office: show(office("9:42 AM")) }), true)
+
+  const changed = await project.run({ office: show(tacoma("9:43 AM")) })
+  expect(summarizeRun(changed)).toMatchObject({ passed: true, flaky: 1, unchanged: 0 })
+  await saveDecisions(project.records, changed, [{ key, part: "image", decision: "accepted" }], changed)
+
+  // One capture is enough, so the approved look still has its image without the clock.
+  const later = await project.run({ office: showInTurn(tacoma("11:08 AM"), TOO_MANY) })
+  expect(officeOf(later).visual).toMatchObject({ status: "unchanged", unstable: false })
+  expect(later.results[0]).toMatchObject({
+    isFlaky: true,
+    baseline: { flaky: true, ignored: officeOf(changed).ignored }
+  })
+
+  await mark(later, false)
+  const last = await project.run({ office: showInTurn(tacoma("11:09 AM"), TOO_MANY) })
+  expect(summarizeRun(last)).toMatchObject({ passed: true, flaky: 0, unchanged: 1, unstable: 0 })
 })
 
 it("takes over what a story ignores when nothing that it loads changed", async () => {

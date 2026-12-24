@@ -16,7 +16,8 @@ export const baselineEntrySchema = z.object({
     .object({ areas: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])), image: z.string() })
     .optional(),
   violations: z.record(z.string(), z.number()),
-  failure: z.object({ reason: failureReasonSchema, message: z.string() }).optional()
+  failure: z.object({ reason: failureReasonSchema, message: z.string() }).optional(),
+  flaky: z.literal(true).optional()
 })
 
 const manifestSchema = z.object({
@@ -83,14 +84,15 @@ export function formatManifest({ entries, ...details }: BaselineManifest): strin
   return `${header},\n  "entries": {\n${lines.join(",\n")}\n  }\n}\n`
 }
 
-function formatEntry({ image, ignored, violations, failure }: BaselineEntry): string {
+function formatEntry({ image, ignored, violations, failure, flaky }: BaselineEntry): string {
   const rules = Object.keys(violations).toSorted()
 
   return JSON.stringify({
     image,
     ignored: ignored && { areas: ignored.areas, image: ignored.image },
     violations: Object.fromEntries(rules.map((rule) => [rule, violations[rule]])),
-    failure: failure && { reason: failure.reason, message: failure.message }
+    failure: failure && { reason: failure.reason, message: failure.message },
+    flaky
   })
 }
 

@@ -128,7 +128,6 @@
       "startedAt": "2026-12-22T22:59:42.000Z",
       "tookMs": null,
       "note": null,
-      "unit": "story",
       "changes": [],
       "progress": {
         "done": 212,
@@ -333,7 +332,6 @@
       "startedAt": "2026-12-22T22:53:48.000Z",
       "tookMs": 40000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "table--default",
@@ -366,11 +364,11 @@
               "isChanged": true,
               "percent": 2.4,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Header cell" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Header cell" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -409,11 +407,11 @@
               "isChanged": true,
               "percent": 1.84,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Accordion header" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Accordion header" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -455,11 +453,11 @@
                 [65, 32, 278, 20],
                 [65, 76, 278, 20]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Message bar body" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Message bar body" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -498,11 +496,11 @@
               "isChanged": true,
               "percent": 1.47,
               "areas": [[61, 37, 196, 46]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -545,11 +543,11 @@
                 [47, 87, 394, 32],
                 [239, 125, 96, 32]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Dialog title" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Dialog title" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -592,11 +590,11 @@
                 [64, 71, 80.4, 20],
                 [64, 118, 70.2, 20]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -635,11 +633,11 @@
               "isChanged": true,
               "percent": 1.18,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -678,11 +676,11 @@
               "isChanged": true,
               "percent": 1.15,
               "areas": [[64, 24, 70.2, 20]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -721,11 +719,11 @@
               "isChanged": true,
               "percent": 0.87,
               "areas": [[36, 146, 99.8, 36]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -764,11 +762,11 @@
               "isChanged": true,
               "percent": 0.41,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -790,7 +788,6 @@
       "startedAt": "2026-12-22T22:45:48.000Z",
       "tookMs": 42000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "dialog--default",
@@ -832,7 +829,8 @@
                 { "property": "Text color", "from": "#242424", "to": "#FFFFFF", "part": "Button" },
                 { "property": "Border color", "from": "#D1D1D1", "to": "none", "part": "Button" },
                 { "property": "Width", "from": "200px", "to": "210px", "part": "Actions" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -866,7 +864,8 @@
                 { "property": "Fill color", "from": "#292929", "to": "#115EA3", "part": "Button" },
                 { "property": "Border color", "from": "#666666", "to": "none", "part": "Button" },
                 { "property": "Width", "from": "200px", "to": "210px", "part": "Actions" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -897,15 +896,15 @@
                 { "property": "Fill color", "from": "#FFFFFF", "to": "#0F6CBD", "part": "Button" },
                 { "property": "Text color", "from": "#242424", "to": "#FFFFFF", "part": "Button" },
                 { "property": "Border color", "from": "#D1D1D1", "to": "none", "part": "Button" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": {
-            "failedCount": 1,
+            "hasFailed": true,
             "steps": [
               { "label": "Render", "status": "passed", "durationMs": 12 },
               { "label": "Click “Submit form”", "status": "passed", "durationMs": 34 },
@@ -963,7 +962,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "124.8px", "to": "129.2px", "part": null }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -998,7 +998,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "124.8px", "to": "129.2px", "part": null }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -1033,7 +1034,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "103.3px", "to": "106px", "part": null }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "hc-d",
@@ -1068,11 +1070,11 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "124.8px", "to": "129.2px", "part": null }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [
             {
@@ -1170,7 +1172,8 @@
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Input" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "64.7px", "to": "69.7px", "part": "Label" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1200,11 +1203,11 @@
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Input" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "64.7px", "to": "69.7px", "part": "Label" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [
             {
@@ -1218,7 +1221,7 @@
               "advice": "Point aria-describedby at the error message.",
               "isNew": true,
               "canAccept": true,
-              "boxes": {}
+              "boxes": { "light-d": [], "dark-d": [] }
             }
           ],
           "test": null,
@@ -1262,7 +1265,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Button" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "96.3px", "to": "106px", "part": "Button" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1293,7 +1297,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Button" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "96.3px", "to": "106px", "part": "Button" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "hc-d",
@@ -1324,11 +1329,11 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Button" },
                 { "property": "Side padding", "from": "10px", "to": "12px", "part": "Button" },
                 { "property": "Width", "from": "96.3px", "to": "106px", "part": "Button" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1361,7 +1366,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1381,7 +1387,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "light-t",
@@ -1401,7 +1408,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -1421,11 +1429,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1467,7 +1475,8 @@
               "styles": [
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Dropdown" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1496,7 +1505,8 @@
               "styles": [
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Dropdown" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -1525,7 +1535,8 @@
               "styles": [
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Dropdown" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-m",
@@ -1554,11 +1565,11 @@
               "styles": [
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Dropdown" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1605,7 +1616,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Tab" },
                 { "property": "Width", "from": "48.2px", "to": "51.6px", "part": "Tab" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "light-t",
@@ -1639,7 +1651,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Tab" },
                 { "property": "Width", "from": "48.2px", "to": "51.6px", "part": "Tab" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -1673,11 +1686,11 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Tab" },
                 { "property": "Width", "from": "48.2px", "to": "51.6px", "part": "Tab" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1719,11 +1732,11 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "138px", "to": "145.2px", "part": null }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1756,7 +1769,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1776,11 +1790,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1810,19 +1824,17 @@
                 "background": "#ffffff"
               },
               "before": {
-                "url": "/pictures/switch-checked--pad.png",
-                "width": 173,
+                "url": "/pictures/switch-checked.png",
+                "width": 178,
                 "height": 84,
                 "scale": 2,
                 "background": "#ffffff"
               },
-              "isChanged": true,
-              "percent": 2.19,
-              "areas": [[80, 24, 73.2, 36]],
-              "styles": [
-                { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
-                { "property": "Width", "from": "124.8px", "to": "129.2px", "part": "Switch" }
-              ]
+              "isChanged": false,
+              "percent": 0,
+              "areas": [],
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1851,11 +1863,11 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "124.8px", "to": "129.2px", "part": "Switch" }
-              ]
+              ],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1899,7 +1911,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": null },
                 { "property": "Width", "from": "198.4px", "to": "196px", "part": "Title" },
                 { "property": "Height", "from": "17px", "to": "19px", "part": "Link" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -1925,7 +1938,8 @@
               "isChanged": false,
               "percent": 0,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -1951,11 +1965,11 @@
               "isChanged": false,
               "percent": 0,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -1997,7 +2011,8 @@
                 [51.5, 24, 32, 32],
                 [24, 66, 86.6, 28]
               ],
-              "styles": [{ "property": "Corner radius", "from": "2px", "to": "4px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "2px", "to": "4px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -2023,11 +2038,11 @@
               "isChanged": false,
               "percent": 0,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2073,7 +2088,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Button" },
                 { "property": "Width", "from": "169.4px", "to": "176.8px", "part": "Breadcrumb" }
-              ]
+              ],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -2106,11 +2122,11 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Button" },
                 { "property": "Width", "from": "169.4px", "to": "176.8px", "part": "Breadcrumb" }
-              ]
+              ],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2155,7 +2171,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "157.5px", "to": "162.8px", "part": "Radio group" }
-              ]
+              ],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -2187,11 +2204,11 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "157.5px", "to": "162.8px", "part": "Radio group" }
-              ]
+              ],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2230,7 +2247,8 @@
               "isChanged": true,
               "percent": 2.87,
               "areas": [[24, 24, 144, 32]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Avatar" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Avatar" }],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -2256,11 +2274,11 @@
               "isChanged": true,
               "percent": 2.81,
               "areas": [[24, 24, 144, 32]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Avatar" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Avatar" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2303,7 +2321,8 @@
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Input" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "77px", "to": "82.9px", "part": "Label" }
-              ]
+              ],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -2333,7 +2352,8 @@
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Input" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "77px", "to": "82.9px", "part": "Label" }
-              ]
+              ],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -2363,11 +2383,11 @@
                 { "property": "Corner radius", "from": "2px", "to": "4px", "part": "Input" },
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "77px", "to": "82.9px", "part": "Label" }
-              ]
+              ],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2406,7 +2426,8 @@
               "isChanged": true,
               "percent": 3.88,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }],
+              "verdict": "approved"
             },
             {
               "id": "light-t",
@@ -2432,7 +2453,8 @@
               "isChanged": true,
               "percent": 3.88,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -2458,11 +2480,11 @@
               "isChanged": true,
               "percent": 3.88,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2501,7 +2523,8 @@
               "isChanged": true,
               "percent": 4.84,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "light-d",
@@ -2527,7 +2550,8 @@
               "isChanged": true,
               "percent": 4.84,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -2553,7 +2577,8 @@
               "isChanged": true,
               "percent": 4.95,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "light-t",
@@ -2579,7 +2604,8 @@
               "isChanged": true,
               "percent": 4.84,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -2605,7 +2631,8 @@
               "isChanged": true,
               "percent": 5.26,
               "areas": [[24, 24, 342, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "dark-m",
@@ -2631,7 +2658,8 @@
               "isChanged": true,
               "percent": 5.49,
               "areas": [[24, 24, 342, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             },
             {
               "id": "hc-d",
@@ -2657,11 +2685,11 @@
               "isChanged": true,
               "percent": 4.99,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Header cell" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2683,7 +2711,6 @@
       "startedAt": "2026-12-22T21:55:00.000Z",
       "tookMs": 39000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "dialog--focus",
@@ -2716,7 +2743,8 @@
               "isChanged": true,
               "percent": 0.55,
               "areas": [[343, 125, 96, 32]],
-              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Button" }]
+              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "light-m",
@@ -2742,11 +2770,11 @@
               "isChanged": true,
               "percent": 1.29,
               "areas": [[49, 185, 292, 32]],
-              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Button" }]
+              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Button" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2785,7 +2813,8 @@
               "isChanged": true,
               "percent": 2.8,
               "areas": [[24, 64, 202.3, 78]],
-              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Popover surface" }]
+              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Popover surface" }],
+              "verdict": null
             },
             {
               "id": "dark-d",
@@ -2811,11 +2840,11 @@
               "isChanged": true,
               "percent": 2.78,
               "areas": [[24, 64, 202.3, 78]],
-              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Popover surface" }]
+              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Popover surface" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2854,11 +2883,11 @@
               "isChanged": true,
               "percent": 1.49,
               "areas": [[29, 61, 128, 32]],
-              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Menu item" }]
+              "styles": [{ "property": "Focus outline", "from": "None", "to": "2px", "part": "Menu item" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -2880,7 +2909,6 @@
       "startedAt": "2026-12-22T19:55:00.000Z",
       "tookMs": 36000,
       "note": null,
-      "unit": "story",
       "changes": [],
       "progress": null,
       "failure": null
@@ -2895,7 +2923,6 @@
       "startedAt": "2026-12-21T21:00:00.000Z",
       "tookMs": 72000,
       "note": null,
-      "unit": "screenshot",
       "changes": [
         {
           "id": "text",
@@ -2931,7 +2958,8 @@
                 [84, 44, 96, 32],
                 [192, 44, 96, 32]
               ],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Button" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "link-default--pad",
@@ -2957,7 +2985,8 @@
               "isChanged": true,
               "percent": 7.36,
               "areas": [[24, 24, 167.6, 19]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Text" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Text" }],
+              "verdict": null
             },
             {
               "id": "checkbox-checked--pad",
@@ -2986,7 +3015,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "138px", "to": "145.2px", "part": null }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "accordion-open--pad",
@@ -3012,7 +3042,8 @@
               "isChanged": true,
               "percent": 3.88,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Accordion header" }],
+              "verdict": null
             },
             {
               "id": "radio-default--pad",
@@ -3044,7 +3075,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "157.5px", "to": "162.8px", "part": "Radio group" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "toast-success--pad",
@@ -3074,7 +3106,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": null },
                 { "property": "Width", "from": "198.4px", "to": "196px", "part": "Title" },
                 { "property": "Height", "from": "17px", "to": "19px", "part": "Link" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "tabs-vertical--pad",
@@ -3108,7 +3141,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Tab" },
                 { "property": "Width", "from": "48.2px", "to": "51.6px", "part": "Tab" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "input-error--pad",
@@ -3140,7 +3174,8 @@
               "styles": [
                 { "property": "Text size", "from": "13px", "to": "14px", "part": "Label" },
                 { "property": "Width", "from": "64.7px", "to": "69.7px", "part": "Label" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "dropdown-open--pad",
@@ -3169,10 +3204,10 @@
                 [25, 25, 248, 30],
                 [28, 62, 242, 134]
               ],
-              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }]
+              "styles": [{ "property": "Text size", "from": "13px", "to": "14px", "part": "Dropdown" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 550,
           "spread": "14 components",
           "issues": [],
@@ -3215,7 +3250,8 @@
                 [84, 44, 96, 32],
                 [192, 44, 96, 32]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "togglebutton-default--r6",
@@ -3244,7 +3280,8 @@
                 [24, 24, 32, 32],
                 [64, 24, 32, 32]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "menubutton-default--r6",
@@ -3270,7 +3307,8 @@
               "isChanged": true,
               "percent": 0.36,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "tooltip-top--r6",
@@ -3299,7 +3337,8 @@
                 [55.5, 64, 32, 32],
                 [24, 26, 95, 28]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "select-default--r6",
@@ -3325,7 +3364,8 @@
               "isChanged": true,
               "percent": 0.22,
               "areas": [[24, 24, 200, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }],
+              "verdict": null
             },
             {
               "id": "searchbox-default--r6",
@@ -3351,7 +3391,8 @@
               "isChanged": true,
               "percent": 0.21,
               "areas": [[24, 24, 220, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Input" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Input" }],
+              "verdict": null
             },
             {
               "id": "splitbutton-default--r6",
@@ -3382,7 +3423,8 @@
                 [24, 50.5, 5, 5],
                 [138.5, 50.5, 5, 5]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "combobox-default--r6",
@@ -3408,7 +3450,8 @@
               "isChanged": true,
               "percent": 0.18,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }],
+              "verdict": null
             },
             {
               "id": "input-inline--r6",
@@ -3434,10 +3477,10 @@
               "isChanged": true,
               "percent": 0.17,
               "areas": [[116.4, 24, 187.6, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Input" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Input" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 318,
           "spread": "21 components",
           "issues": [],
@@ -3477,7 +3520,8 @@
               "isChanged": true,
               "percent": 2.4,
               "areas": [[24, 24, 380, 134.5]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Header cell" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Header cell" }],
+              "verdict": null
             },
             {
               "id": "accordion-open--color",
@@ -3503,7 +3547,8 @@
               "isChanged": true,
               "percent": 1.84,
               "areas": [[24, 24, 280, 108]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Accordion header" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Accordion header" }],
+              "verdict": null
             },
             {
               "id": "messagebar-default--color",
@@ -3532,7 +3577,8 @@
                 [65, 32, 278, 20],
                 [65, 76, 278, 20]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Message bar body" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Message bar body" }],
+              "verdict": null
             },
             {
               "id": "toast-success--color",
@@ -3558,7 +3604,8 @@
               "isChanged": true,
               "percent": 1.47,
               "areas": [[61, 37, 196, 46]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }],
+              "verdict": null
             },
             {
               "id": "dialog-confirm--color",
@@ -3588,7 +3635,8 @@
                 [47, 87, 394, 32],
                 [239, 125, 96, 32]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Dialog title" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Dialog title" }],
+              "verdict": null
             },
             {
               "id": "list-default--color",
@@ -3618,7 +3666,8 @@
                 [64, 71, 80.4, 20],
                 [64, 118, 70.2, 20]
               ],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }],
+              "verdict": null
             },
             {
               "id": "button-outline--color",
@@ -3644,7 +3693,8 @@
               "isChanged": true,
               "percent": 1.18,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "persona-default--color",
@@ -3670,7 +3720,8 @@
               "isChanged": true,
               "percent": 1.15,
               "areas": [[64, 24, 70.2, 20]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": "Persona" }],
+              "verdict": null
             },
             {
               "id": "card-elevated--color",
@@ -3696,10 +3747,10 @@
               "isChanged": true,
               "percent": 0.87,
               "areas": [[36, 146, 99.8, 36]],
-              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }]
+              "styles": [{ "property": "Text color", "from": "#424242", "to": "#242424", "part": null }],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 204,
           "spread": "18 components",
           "issues": [],
@@ -3739,7 +3790,8 @@
               "isChanged": true,
               "percent": 26.04,
               "areas": [[24, 24, 120, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "button-primary--brand",
@@ -3765,7 +3817,8 @@
               "isChanged": true,
               "percent": 24.43,
               "areas": [[24, 24, 106, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "rating-default--brand",
@@ -3791,7 +3844,8 @@
               "isChanged": true,
               "percent": 6.62,
               "areas": [[27, 27.5, 133.5, 20.5]],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "switch-checked--brand",
@@ -3817,7 +3871,8 @@
               "isChanged": true,
               "percent": 3.5,
               "areas": [[32, 32, 40, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Switch" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Switch" }],
+              "verdict": null
             },
             {
               "id": "dialog-confirm--brand",
@@ -3843,7 +3898,8 @@
               "isChanged": true,
               "percent": 2.81,
               "areas": [[343, 125, 96, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "counterbadge-default--brand",
@@ -3869,7 +3925,8 @@
               "isChanged": true,
               "percent": 2.59,
               "areas": [[24, 24, 20, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Badge" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Badge" }],
+              "verdict": null
             },
             {
               "id": "slider-default--brand",
@@ -3895,7 +3952,8 @@
               "isChanged": true,
               "percent": 2.12,
               "areas": [[114, 30, 20, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Slider" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Slider" }],
+              "verdict": null
             },
             {
               "id": "checkbox-checked--brand",
@@ -3924,7 +3982,8 @@
               "styles": [
                 { "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Checkbox" },
                 { "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Checkbox" }
-              ]
+              ],
+              "verdict": null
             },
             {
               "id": "radio-default--brand",
@@ -3950,10 +4009,10 @@
               "isChanged": true,
               "percent": 0.14,
               "areas": [[32, 32, 16, 16]],
-              "styles": [{ "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Radio" }]
+              "styles": [{ "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Radio" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 121,
           "spread": "9 components",
           "issues": [],
@@ -3996,7 +4055,8 @@
                 [24, 24, 32, 32],
                 [64, 24, 32, 32]
               ],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "button-outline--line",
@@ -4022,7 +4082,8 @@
               "isChanged": true,
               "percent": 2.1,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "menubutton-default--line",
@@ -4048,7 +4109,8 @@
               "isChanged": true,
               "percent": 2.1,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": null
             },
             {
               "id": "searchbox-default--line",
@@ -4074,7 +4136,8 @@
               "isChanged": true,
               "percent": 1.28,
               "areas": [[24, 24, 220, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }],
+              "verdict": null
             },
             {
               "id": "select-default--line",
@@ -4100,7 +4163,8 @@
               "isChanged": true,
               "percent": 1.28,
               "areas": [[24, 24, 200, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Select" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Select" }],
+              "verdict": null
             },
             {
               "id": "combobox-default--line",
@@ -4126,7 +4190,8 @@
               "isChanged": true,
               "percent": 1.27,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Combobox" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Combobox" }],
+              "verdict": null
             },
             {
               "id": "dropdown-default--line",
@@ -4152,7 +4217,8 @@
               "isChanged": true,
               "percent": 1.27,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Dropdown" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Dropdown" }],
+              "verdict": null
             },
             {
               "id": "input-default--line",
@@ -4178,7 +4244,8 @@
               "isChanged": true,
               "percent": 0.96,
               "areas": [[24, 50, 240, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }],
+              "verdict": null
             },
             {
               "id": "textarea-default--line",
@@ -4204,10 +4271,10 @@
               "isChanged": true,
               "percent": 0.91,
               "areas": [[24, 50, 240, 56]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Textarea" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Textarea" }],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 62,
           "spread": "12 components",
           "issues": [],
@@ -4241,7 +4308,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "teaching-default",
@@ -4261,7 +4329,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             },
             {
               "id": "infolabel-default",
@@ -4281,10 +4350,10 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": null
             }
           ],
-          "verdict": null,
           "size": 17,
           "spread": "3 components",
           "issues": [],
@@ -4307,7 +4376,6 @@
       "startedAt": "2026-12-21T20:00:00.000Z",
       "tookMs": 44000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "menu--context",
@@ -4340,7 +4408,8 @@
               "isChanged": true,
               "percent": 0.12,
               "areas": [[24, 24, 138, 176]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "rejected"
             },
             {
               "id": "dark-d",
@@ -4366,11 +4435,11 @@
               "isChanged": true,
               "percent": 0.11,
               "areas": [[24, 24, 138, 176]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "rejected"
             }
           ],
-          "verdict": "rejected",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4412,7 +4481,8 @@
                 [77, 24, 96, 32],
                 [24, 64, 202.3, 78]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "rejected"
             },
             {
               "id": "dark-d",
@@ -4438,7 +4508,8 @@
               "isChanged": true,
               "percent": 0.11,
               "areas": [[77, 24, 96, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "rejected"
             },
             {
               "id": "light-m",
@@ -4467,11 +4538,11 @@
                 [24, 24, 96, 32],
                 [0, 64, 202.3, 78]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "rejected"
             }
           ],
-          "verdict": "rejected",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4515,11 +4586,11 @@
                 [24, 50.5, 5, 5],
                 [138.5, 50.5, 5, 5]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4558,7 +4629,8 @@
               "isChanged": true,
               "percent": 0.18,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -4584,11 +4656,11 @@
               "isChanged": true,
               "percent": 0.18,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Combobox" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4627,7 +4699,8 @@
               "isChanged": true,
               "percent": 0.22,
               "areas": [[24, 24, 200, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -4653,11 +4726,11 @@
               "isChanged": true,
               "percent": 0.24,
               "areas": [[24, 24, 200, 32]],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Select" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4699,7 +4772,8 @@
                 [24, 24, 32, 32],
                 [64, 24, 32, 32]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -4728,11 +4802,11 @@
                 [24, 24, 32, 32],
                 [64, 24, 32, 32]
               ],
-              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }]
+              "styles": [{ "property": "Corner radius", "from": "4px", "to": "6px", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4754,7 +4828,6 @@
       "startedAt": "2026-12-21T20:00:00.000Z",
       "tookMs": 8000,
       "note": "Storybook didn’t build",
-      "unit": "story",
       "changes": [],
       "progress": null,
       "failure": {
@@ -4778,7 +4851,6 @@
       "startedAt": "2026-12-18T20:00:00.000Z",
       "tookMs": 41000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "toast--warning",
@@ -4815,7 +4887,8 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": null },
                 { "property": "Width", "from": "198.4px", "to": "196px", "part": "Title" },
                 { "property": "Height", "from": "17px", "to": "19px", "part": "Link" }
-              ]
+              ],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -4845,11 +4918,11 @@
                 { "property": "Text size", "from": "13px", "to": "14px", "part": null },
                 { "property": "Width", "from": "198.4px", "to": "196px", "part": "Title" },
                 { "property": "Height", "from": "17px", "to": "19px", "part": "Link" }
-              ]
+              ],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4871,7 +4944,6 @@
       "startedAt": "2026-12-18T19:40:00.000Z",
       "tookMs": 37000,
       "note": null,
-      "unit": "story",
       "changes": [],
       "progress": null,
       "failure": null
@@ -4886,7 +4958,6 @@
       "startedAt": "2026-12-18T19:20:00.000Z",
       "tookMs": 40000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "tree--nested",
@@ -4913,7 +4984,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -4933,11 +5005,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -4970,7 +5042,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             },
             {
               "id": "light-m",
@@ -4990,11 +5063,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5016,7 +5089,6 @@
       "startedAt": "2026-12-17T19:00:00.000Z",
       "tookMs": 39000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "togglebutton--default",
@@ -5052,11 +5124,11 @@
                 [24, 24, 32, 32],
                 [64, 24, 32, 32]
               ],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5095,11 +5167,11 @@
               "isChanged": true,
               "percent": 2.1,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5138,11 +5210,11 @@
               "isChanged": true,
               "percent": 2.1,
               "areas": [[24, 24, 96, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5181,11 +5253,11 @@
               "isChanged": true,
               "percent": 1.28,
               "areas": [[24, 24, 220, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5224,11 +5296,11 @@
               "isChanged": true,
               "percent": 1.28,
               "areas": [[24, 24, 200, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Select" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Select" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5250,7 +5322,6 @@
       "startedAt": "2026-12-17T18:40:00.000Z",
       "tookMs": 40000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "splitbutton--default",
@@ -5283,11 +5354,11 @@
               "isChanged": true,
               "percent": 26.04,
               "areas": [[24, 24, 120, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5326,11 +5397,11 @@
               "isChanged": true,
               "percent": 24.43,
               "areas": [[24, 24, 106, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5369,11 +5440,11 @@
               "isChanged": true,
               "percent": 6.62,
               "areas": [[27, 27.5, 133.5, 20.5]],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5412,11 +5483,11 @@
               "isChanged": true,
               "percent": 3.5,
               "areas": [[32, 32, 40, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Switch" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Switch" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5455,11 +5526,11 @@
               "isChanged": true,
               "percent": 2.81,
               "areas": [[343, 125, 96, 32]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5498,11 +5569,11 @@
               "isChanged": true,
               "percent": 2.59,
               "areas": [[24, 24, 20, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Badge" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Badge" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5541,11 +5612,11 @@
               "isChanged": true,
               "percent": 2.12,
               "areas": [[114, 30, 20, 20]],
-              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Slider" }]
+              "styles": [{ "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Slider" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5587,11 +5658,11 @@
               "styles": [
                 { "property": "Fill color", "from": "#115EA3", "to": "#0F6CBD", "part": "Checkbox" },
                 { "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Checkbox" }
-              ]
+              ],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5630,11 +5701,11 @@
               "isChanged": true,
               "percent": 0.14,
               "areas": [[32, 32, 16, 16]],
-              "styles": [{ "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Radio" }]
+              "styles": [{ "property": "Border color", "from": "#115EA3", "to": "#0F6CBD", "part": "Radio" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5656,7 +5727,6 @@
       "startedAt": "2026-12-16T18:20:00.000Z",
       "tookMs": 35000,
       "note": null,
-      "unit": "story",
       "changes": [],
       "progress": null,
       "failure": null
@@ -5671,7 +5741,6 @@
       "startedAt": "2026-12-16T18:00:00.000Z",
       "tookMs": 38000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "progressbar--default",
@@ -5698,7 +5767,8 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             },
             {
               "id": "dark-d",
@@ -5718,11 +5788,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5755,11 +5825,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5792,11 +5862,11 @@
               "isChanged": true,
               "percent": null,
               "areas": [],
-              "styles": []
+              "styles": [],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5818,7 +5888,6 @@
       "startedAt": "2026-12-15T17:40:00.000Z",
       "tookMs": 39000,
       "note": null,
-      "unit": "story",
       "changes": [
         {
           "id": "combobox--default",
@@ -5851,11 +5920,11 @@
               "isChanged": true,
               "percent": 1.27,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Combobox" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Combobox" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5894,11 +5963,11 @@
               "isChanged": true,
               "percent": 1.27,
               "areas": [[24, 24, 250, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Dropdown" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Dropdown" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5937,11 +6006,11 @@
               "isChanged": true,
               "percent": 0.96,
               "areas": [[24, 50, 240, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Input" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -5980,11 +6049,11 @@
               "isChanged": true,
               "percent": 0.91,
               "areas": [[24, 50, 240, 56]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Textarea" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Textarea" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -6023,11 +6092,11 @@
               "isChanged": true,
               "percent": 0.67,
               "areas": [[55.5, 64, 32, 32]],
-              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }]
+              "styles": [{ "property": "Border color", "from": "#BDBDBD", "to": "#D1D1D1", "part": "Button" }],
+              "verdict": "approved"
             }
           ],
-          "verdict": "approved",
-          "size": 1,
+          "size": null,
           "spread": null,
           "issues": [],
           "test": null,
@@ -6049,7 +6118,6 @@
       "startedAt": "2026-12-15T17:20:00.000Z",
       "tookMs": 35000,
       "note": null,
-      "unit": "story",
       "changes": [],
       "progress": null,
       "failure": null

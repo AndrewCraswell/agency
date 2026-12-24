@@ -45,8 +45,6 @@ type Story = StoryObj<typeof meta>
 
 export const Empty: Story = {}
 
-export const Calm: Story = { args: { isCalm: true, placeholder: "Reply" } }
-
 export const Written: Story = { args: { draft: words, canBlock: true } }
 
 export const Blocking: Story = { args: { draft: { ...words, isBlocking: true }, canBlock: true } }

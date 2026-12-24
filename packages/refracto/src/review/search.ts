@@ -8,7 +8,7 @@ export async function search(source: ReviewSource, text: string): Promise<Search
   const wanted = text.trim().toLowerCase()
   const matches = (value: string) => value.toLowerCase().includes(wanted)
   const [runs, components] = await Promise.all([source.listRuns(), source.listComponents()])
-  const inReview = wanted ? runs.filter(({ outcome, unit }) => outcome === "review" && unit === "story") : []
+  const inReview = wanted ? runs.filter(({ outcome }) => outcome === "review") : []
   const details = await Promise.all(inReview.map(({ id }) => source.loadRun(id)))
 
   return {

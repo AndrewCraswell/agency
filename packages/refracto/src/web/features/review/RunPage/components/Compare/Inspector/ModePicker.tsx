@@ -1,9 +1,13 @@
 import { Body1Strong, Button, Caption1, Caption1Strong, mergeClasses } from "@fluentui/react-components"
 import { ChevronDown20Regular } from "@fluentui/react-icons"
+import { uniq } from "es-toolkit"
 import { useState } from "react"
-import type { Shot } from "../../../../../../../review/model.ts"
+import type { Shot, Verdict } from "../../../../../../../review/model.ts"
 import { PictureSheet, sheetOf } from "../../../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { Quiet } from "../../../../../../shared/components/Quiet/Quiet.tsx"
+import { StatusIcon } from "../../../../../../shared/components/StatusIcon/StatusIcon.tsx"
+import { capitalize } from "../../../../../../shared/format.ts"
+import { describeShot, splitMode } from "../../../../../../shared/modes.ts"
 import { PLAIN_TINT, tintOf } from "../../../../../../shared/surfaces.ts"
 import { useModePickerStyles } from "./ModePicker.styles.ts"
 
@@ -11,13 +15,17 @@ export interface ModePickerProps {
   shots: readonly Shot[]
   kind: string
   current: Shot
+  verdictOf: (shot: Shot) => Verdict | null
   onShot: (shot: Shot) => void
 }
 
 const MOST_SHOTS = 6
 
-/** The modes this story is captured in, each with its theme and exact screen size. For a wider change, a few examples. */
-export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
+/**
+ * The modes this story is captured in, each with its theme and exact screen size, what happened there, and what was decided
+ * about it. For a wider change, a few examples.
+ */
+export function ModePicker({ shots, kind, current, verdictOf, onShot }: ModePickerProps) {
   const classes = useModePickerStyles()
   const [showsAll, setShowsAll] = useState(false)
   const isExamples = Boolean(shots[0]?.example)
@@ -35,8 +43,9 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
       <div className={classes.grid}>
         {(isCut ? pickShots(shots, current) : shots).map((shot) => {
           const isCurrent = shot.id === current.id
-          const [theme = "", size] = shot.label.split(", ")
+          const { theme, size } = splitMode(shot)
           const sheet = sheetOf(shot)
+          const verdict = verdictOf(shot)
 
           return (
             <Button
@@ -55,8 +64,16 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
                     {...sheet}
                     width={78}
                     height={44}
-                    className={mergeClasses(classes.sheet, !shot.isChanged && classes.unchanged)}
+                    className={mergeClasses(classes.sheet, !needsLook(shot) && classes.unchanged)}
                   />
+                )}
+                {verdict && (
+                  <span className={classes.verdict}>
+                    <StatusIcon
+                      status={verdict === "approved" ? "passed" : "failed"}
+                      aria-label={capitalize(verdict)}
+                    />
+                  </span>
                 )}
               </span>
               <span className={classes.words}>
@@ -64,9 +81,7 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
                   {shot.example ?? theme}
                 </Caption1Strong>
                 {!isExamples && size && <Caption1 className={classes.size}>{size}</Caption1>}
-                {!shot.isChanged && (
-                  <Caption1 className={classes.note}>{shot.isFromEarlierRun ? "Not captured" : "No change"}</Caption1>
-                )}
+                <Note shot={shot} />
               </span>
             </Button>
           )
@@ -88,9 +103,25 @@ export function ModePicker({ shots, kind, current, onShot }: ModePickerProps) {
   )
 }
 
-/** Keeps the first few, and always the one that is open. */
-function pickShots(shots: readonly Shot[], current: Shot): readonly Shot[] {
-  const first = shots.slice(0, MOST_SHOTS)
+/** What happened in this mode. Those with something to look at stand out from those without. */
+function Note({ shot }: { shot: Shot }) {
+  const classes = useModePickerStyles()
+  const words = describeShot(shot)
 
-  return first.includes(current) ? first : [...first.slice(0, -1), current]
+  return needsLook(shot) ? (
+    <Caption1Strong className={words === "New" ? classes.new : classes.changed}>{words}</Caption1Strong>
+  ) : (
+    <Caption1 className={classes.note}>{words}</Caption1>
+  )
+}
+
+function needsLook({ isChanged, toDecide }: Shot): boolean {
+  return isChanged || toDecide !== null
+}
+
+/** Keeps a few in their usual order: the one that is open, those that need a look, and then the others. */
+function pickShots(shots: readonly Shot[], current: Shot): readonly Shot[] {
+  const picked = uniq([current, ...shots.filter(needsLook), ...shots]).slice(0, MOST_SHOTS)
+
+  return shots.filter((shot) => picked.includes(shot))
 }

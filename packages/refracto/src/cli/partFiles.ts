@@ -5,9 +5,10 @@ import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { writeBlob } from "../engine/blobs.ts"
 import type { FinishedPart, RunPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
+import { hashBytes } from "../hash.ts"
+import { PNG_HEADER_BYTES } from "../pngSize.ts"
 import { partSchema } from "./partSchema.ts"
 
 const PART_FILE = "part.json"
@@ -31,6 +32,12 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
       }
 
       await blobs.write(hash, bytes)
+    },
+    previews: {
+      read: async (hash) => (await blobs.previews?.read(hash)) ?? newImages.previews.read(hash),
+      async write(hash, bytes) {
+        await Promise.all([newImages.previews.write(hash, bytes), blobs.previews?.write(hash, bytes)])
+      }
     }
   }
 
@@ -48,10 +55,46 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 export async function collectParts(dataDir: string, blobs: BlobStore): Promise<FinishedPart[]> {
   const files = await listFiles(partsDirectory(dataDir))
   const images = files.filter((file) => file.endsWith(".png"))
-  // The name comes from the content again, so a damaged image can't take the place of a good one.
-  await Promise.all(images.map(async (file) => writeBlob(blobs, await readFile(file))))
+  await Promise.all(images.map((file) => collectImage(file, blobs)))
 
   return Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
+}
+
+/**
+ * The name comes from the content again, so a damaged image can't take the place of a good one. Nothing can check a small
+ * copy like that, and the part can come from a stranger's fork. So a copy only counts for an image that no run had before.
+ */
+async function collectImage(file: string, blobs: BlobStore): Promise<void> {
+  const image = await readFile(file)
+  const hash = hashBytes(image)
+
+  if (blobs.previews && !(await blobs.read(hash, PNG_HEADER_BYTES))) {
+    const preview = await readIfThere(path.join(path.dirname(file), `${hash}.webp`))
+
+    if (preview && isWebp(preview)) {
+      await blobs.previews.write(hash, preview)
+    }
+  }
+
+  await blobs.write(hash, image)
+}
+
+async function readIfThere(file: string): Promise<Uint8Array | null> {
+  try {
+    return await readFile(file)
+  } catch (error) {
+    if (isMissing(error)) {
+      return null
+    }
+
+    throw error
+  }
+}
+
+function isWebp(bytes: Uint8Array): boolean {
+  const text = (start: number) => String.fromCharCode(...bytes.subarray(start, start + 4))
+
+  return text(0) === "RIFF" && text(8) === "WEBP"
 }
 
 async function readPart(file: string): Promise<FinishedPart> {

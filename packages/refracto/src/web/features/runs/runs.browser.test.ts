@@ -24,7 +24,7 @@ it("puts the oldest of all reviews first when someone asks for that", async () =
   const { page } = await openApp("/runs?waiting=all", { source: createDemoSource({ isCrowded: true }) })
   const waiting = page.getByRole("region", { name: "Waiting for you" })
   const firstTitle = () => waiting.getByRole("heading", { level: 3 }).first().textContent()
-  await expect.poll(firstTitle).toBe("Rename danger badge")
+  await expect.poll(firstTitle).toBe("Smaller tooltips")
 
   await waiting.getByRole("combobox", { name: "Order" }).click()
   await page.getByRole("option", { name: "Oldest first" }).click()

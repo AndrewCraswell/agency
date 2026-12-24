@@ -5,7 +5,14 @@ import type { AccessibilityResult, RunRecord, StoryOutcome, StoryResult, VisualR
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { applyDecisions, checkBranch, saveDecisions, saveReview, type ReviewDecision } from "./decisions.ts"
+import {
+  applyDecisions,
+  checkBranch,
+  saveDecisions,
+  saveFlakyMark,
+  saveReview,
+  type ReviewDecision
+} from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 
 const key = "button--primary/default"
@@ -364,6 +371,183 @@ describe("deciding in the terminal after a review with a rejection", () => {
 
     await expect(saveDecisions(records, run, [decide("card", "accepted")], run)).rejects.toThrow(/has changed since/)
     expect(await readImages()).toMatchObject({ "card/default": "newer" })
+  })
+})
+
+describe("marking a story as flaky", () => {
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry", reasons: {} }
+  const withoutViolations: StoryOutcome = {
+    status: "captured",
+    visual: changed,
+    accessibility: { status: "off" },
+    content: null
+  }
+
+  /** A project with a saved run, whose stories have the baselines that the run compared them with. */
+  async function startProject(...results: StoryResult[]) {
+    const folder = await createTemporaryFolder()
+    const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+    const run = createRun(results)
+    await records.saveRun(run)
+    await records.updateBaselines(
+      run,
+      results.flatMap(({ key, baseline }) => (baseline ? [{ key, from: null, to: baseline }] : []))
+    )
+
+    return {
+      records,
+      run,
+      mark: (isFlaky: boolean, storyId = "button--primary") =>
+        saveFlakyMark(records, run, { storyIds: [storyId], isFlaky }, run),
+      readEntries: async () => (await records.loadBaselines(run))?.entries
+    }
+  }
+
+  it("saves the mark with the baseline of every mode, and takes it away again", async () => {
+    const dark = "button--primary/dark"
+    const { mark, readEntries } = await startProject(
+      createResult({ outcome: withoutViolations }),
+      createResult({ key: dark, mode: "dark" }),
+      createResult({ key: "card/default", storyId: "card" })
+    )
+
+    expect(summarizeRun(await mark(true))).toMatchObject({ passed: true, flaky: 1, changed: 0 })
+    expect(await readEntries()).toEqual({
+      [key]: { image: "old", violations: {}, flaky: true },
+      [dark]: { image: "old", violations: {}, flaky: true },
+      "card/default": { image: "old", violations: {} }
+    })
+
+    expect(summarizeRun(await mark(false))).toMatchObject({ passed: false, flaky: 0, changed: 1 })
+    expect(await readEntries()).toMatchObject({ [key]: { image: "old", violations: {} } })
+    expect(JSON.stringify(await readEntries())).not.toContain("flaky")
+  })
+
+  it("keeps the mark when someone accepts its new violations, even in an earlier run that doesn't know it", async () => {
+    const { records, run, mark, readEntries } = await startProject(createResult({ outcome: captured(changed) }))
+    const earlier = { ...run, id: "run-0" }
+    await records.saveRun(earlier)
+    const marked = await mark(true)
+
+    expect(summarizeRun(marked)).toMatchObject({ passed: false, toReview: [{ reasons: ["accessibility"] }] })
+
+    await saveDecisions(records, earlier, [accept("violations")], run)
+    expect(await readEntries()).toEqual({
+      [key]: { image: "old", violations: { "color-contrast": 2 }, flaky: true }
+    })
+  })
+
+  it("keeps the picture that someone approved in another run since", async () => {
+    const { records, run, mark, readEntries } = await startProject(createResult({ outcome: withoutViolations }))
+    const other = { ...run, id: "run-2" }
+    await records.saveRun(other)
+    await saveDecisions(records, other, [accept("image")], run)
+
+    await mark(true)
+    expect(await readEntries()).toEqual({ [key]: { image: "new", violations: {}, flaky: true } })
+
+    await mark(false)
+    expect(await readEntries()).toEqual({ [key]: { image: "new", violations: {} } })
+  })
+
+  it("keeps what the story ignores, whether someone marks it, approves it, or takes the mark away", async () => {
+    const ignoring = (image: string) => ({ areas: [[0, 0, 10, 10]], image }) as const
+    const { records, run, mark, readEntries } = await startProject(
+      createResult({
+        baseline: { image: "old", ignored: ignoring("old-without"), violations: {} },
+        outcome: { ...withoutViolations, ignored: ignoring("new-without") }
+      })
+    )
+
+    const marked = await mark(true)
+    expect(await readEntries()).toEqual({
+      [key]: { image: "old", ignored: ignoring("old-without"), violations: {}, flaky: true }
+    })
+
+    await saveDecisions(records, marked, [accept("image")], run)
+    expect(await readEntries()).toEqual({
+      [key]: { image: "new", ignored: ignoring("new-without"), violations: {}, flaky: true }
+    })
+
+    await mark(false)
+    expect(await readEntries()).toEqual({
+      [key]: { image: "new", ignored: ignoring("new-without"), violations: {} }
+    })
+  })
+
+  it("keeps what the story ignores when it fails on main too", async () => {
+    const ignored = { areas: [[0, 0, 10, 10]], image: "without" } as const
+    const failure = { reason: "play", message: "No button." } as const
+    const baseline = { image: "old", ignored, violations: {}, failure }
+    const { mark, readEntries } = await startProject(
+      createResult({ baseline, outcome: { status: "failed", ...failure, image: null, content: null, isKnown: true } })
+    )
+
+    await mark(true)
+    expect(await readEntries()).toEqual({ [key]: { ...baseline, flaky: true } })
+
+    await mark(false)
+    expect(await readEntries()).toEqual({ [key]: baseline })
+  })
+
+  it("saves the approvals that waited, when the rejected story turns out to be flaky", async () => {
+    const icon = createResult({ key: "icon/default", storyId: "icon", outcome: withoutViolations })
+    const { records, run, mark, readEntries } = await startProject(createResult({ outcome: withoutViolations }), icon)
+    await saveReview(
+      records,
+      run,
+      [accept("image"), { key: icon.key, part: "image", decision: "rejected" }],
+      review,
+      run
+    )
+    expect(await readEntries()).toMatchObject({ [key]: { image: "old" } })
+
+    const marked = await mark(true, "icon")
+
+    expect(summarizeRun(marked).passed).toBe(true)
+    expect(await readEntries()).toEqual({
+      [key]: { image: "new", violations: {} },
+      [icon.key]: { image: "old", violations: {}, flaky: true }
+    })
+  })
+
+  it("remembers here that a story isn't flaky any more, when the mark is from before a browser upgrade", async () => {
+    const acceptedViolations = { "color-contrast": 2 }
+    const { records, run, mark, readEntries } = await startProject(
+      createResult({
+        baseline: null,
+        acceptedViolations,
+        isFlaky: true,
+        outcome: captured(added, acceptedViolations)
+      })
+    )
+
+    await mark(false)
+    expect(await readEntries()).toEqual({ [key]: { image: null, violations: acceptedViolations } })
+
+    await saveDecisions(records, run, [accept("image")], run)
+    expect(await readEntries()).toEqual({ [key]: { image: "new", violations: acceptedViolations } })
+  })
+
+  it("deletes the mark together with a removed story", async () => {
+    const baseline = { image: "old", violations: {}, flaky: true } as const
+    const { records, run, readEntries } = await startProject(
+      createResult({ baseline, isFlaky: true, outcome: { status: "removed" } })
+    )
+
+    await saveDecisions(records, run, [accept("image")], run)
+
+    expect(await readEntries()).toEqual({})
+  })
+
+  it("saves nothing while another branch is checked out", async () => {
+    const { records, run, readEntries } = await startProject(createResult({ outcome: withoutViolations }))
+    const elsewhere = { branch: "cards", commit: "def" }
+
+    await expect(
+      saveFlakyMark(records, run, { storyIds: ["button--primary"], isFlaky: true }, elsewhere)
+    ).rejects.toThrow(/Switch to main/)
+    expect(JSON.stringify(await readEntries())).not.toContain("flaky")
   })
 })
 

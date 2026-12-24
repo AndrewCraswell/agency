@@ -1,4 +1,4 @@
-import type { AccessibilityOverview, Change, Conversation, NotCaptured } from "../../review/model.ts"
+import type { AccessibilityOverview, Change, Conversation, NotCaptured, Shot, Verdict } from "../../review/model.ts"
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
@@ -67,9 +67,9 @@ function blockStory(change: Change): Change {
     case "button--primary":
       return {
         ...change,
-        isUncompared: true,
         shots: change.shots.map((shot) => ({
           ...shot,
+          isUncompared: true,
           before: null,
           isBeforeMissing: true,
           percent: null,
@@ -106,7 +106,13 @@ export const withKnownFailure: SourceChange = (demo) => ({
   async loadRun(id) {
     const [run, other] = await Promise.all([demo.loadRun(id), demo.loadRun("1042")])
     const failed = other?.changes.filter((change) => change.id === "dialog--default") ?? []
-    const known = failed.map((change) => ({ ...change, issues: [], failsOnMain: true, needsDecision: false }))
+    const known = failed.map((change) => ({
+      ...change,
+      issues: [],
+      failsOnMain: true,
+      needsDecision: false,
+      shots: change.shots.map((shot) => ({ ...shot, toDecide: null, verdict: null }))
+    }))
 
     return run && { ...run, changes: [...run.changes, ...known] }
   }
@@ -173,6 +179,14 @@ export const withNothingSaved: SourceChange = () => ({
   removeReviewer: failsToAnswer
 })
 
+/** Decides about every screenshot of a story that needs it. */
+export function decide(change: Change, verdictOf: (shot: Shot) => Verdict): Change {
+  return {
+    ...change,
+    shots: change.shots.map((shot) => (shot.toDecide === null ? shot : { ...shot, verdict: verdictOf(shot) }))
+  }
+}
+
 /** This person approved the run already, and others didn't. */
 export const withApproval: SourceChange = (demo) => ({
   async loadRun(id) {
@@ -182,7 +196,7 @@ export const withApproval: SourceChange = (demo) => ({
       run && {
         ...run,
         canChangeReview: true,
-        changes: run.changes.map((change) => ({ ...change, verdict: "approved" as const })),
+        changes: run.changes.map((change) => decide(change, () => "approved")),
         reviewers: run.reviewers.map((reviewer) =>
           reviewer.person.id === me.id
             ? { ...reviewer, state: "approved" as const, answeredAt: run.startedAt }

@@ -23,7 +23,7 @@ it("doesn’t count a story that crashed while rendering as a failed test", asyn
 })
 
 it("counts a failed interaction test, and doesn’t blame the story", async () => {
-  expect(await describeFailed("play")).toMatchObject({ failure: null, test: { failedCount: 1 } })
+  expect(await describeFailed("play")).toMatchObject({ failure: null, test: { hasFailed: true } })
 })
 
 describe("the steps of an interaction test", () => {
@@ -50,7 +50,7 @@ describe("the steps of an interaction test", () => {
 
   it("start with the render", async () => {
     expect(await describeTestOf(failed({ renderMs: 12, durationMs: 40, steps, leftOut: 3, failure }))).toEqual({
-      failedCount: 1,
+      hasFailed: true,
       steps: [],
       message: { title: "The interaction test failed", details: "No" },
       details: {
@@ -69,8 +69,8 @@ describe("the steps of an interaction test", () => {
   })
 
   it("are unknown in a run that doesn’t have them", async () => {
-    expect(await describeTestOf(failed())).toMatchObject({ failedCount: 1, details: null })
-    expect(await describeTestOf(createResult({ hasTest: true }))).toMatchObject({ failedCount: 0, details: null })
+    expect(await describeTestOf(failed())).toMatchObject({ hasFailed: true, details: null })
+    expect(await describeTestOf(createResult({ hasTest: true }))).toMatchObject({ hasFailed: false, details: null })
   })
 
   it("come from the first mode that has them when the test passed", async () => {
@@ -89,7 +89,7 @@ describe("the steps of an interaction test", () => {
     const { test } = await describeChange(createRun(results), results, async () => null)
 
     expect(test).toMatchObject({
-      failedCount: 0,
+      hasFailed: false,
       details: { steps: [{ label: "Render" }, { label: "Click “Submit form”" }], failure: null }
     })
   })

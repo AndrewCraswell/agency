@@ -27,6 +27,7 @@ import {
 } from "./looks.ts"
 import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
+import { savePreview } from "./previews.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
@@ -213,19 +214,24 @@ export async function startCaptureWorker(
     const { image } = look.stored
     const comparison = approved && (await compareLooks(options, approved, look))
 
-    if (!baseline?.image || !approved || !comparison) {
-      return describe({
-        status: "new",
-        image,
-        previous: previous && comparison && { environment: previous.environment, image: previous.image, comparison },
-        unstable
-      })
+    if (baseline?.image && comparison && passesWithoutReview(comparison)) {
+      // In a fresh clone, describing it brings the approved image back.
+      return describe({ status: "unchanged", image: baseline.image, unstable }, findShownIgnored(approved, look))
     }
 
-    // In a fresh clone, describing it brings the approved image back.
-    return passesWithoutReview(comparison)
-      ? describe({ status: "unchanged", image: baseline.image, unstable }, findShownIgnored(approved, look))
-      : describe({ status: "changed", image, baseline: baseline.image, comparison, unstable })
+    // Approved images got their small copy when they were new, so stories that didn't change cost no time here.
+    await savePreview(storyPage.page, blobs, image, look.image)
+
+    if (baseline?.image && comparison) {
+      return describe({ status: "changed", image, baseline: baseline.image, comparison, unstable })
+    }
+
+    return describe({
+      status: "new",
+      image,
+      previous: previous && comparison && { environment: previous.environment, image: previous.image, comparison },
+      unstable
+    })
   }
 
   return {
@@ -239,6 +245,7 @@ export async function startCaptureWorker(
         durationMs: Math.round(performance.now() - startedAt),
         baseline: known.baseline,
         acceptedViolations: known.acceptedViolations,
+        ...(known.isFlaky && { isFlaky: true }),
         outcome,
         decisions: { image: null, violations: null }
       }

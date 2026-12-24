@@ -1,6 +1,5 @@
 import type {
   AccessibilityOverview,
-  Box,
   CommentPlace,
   ComponentDetails,
   ComponentSummary,
@@ -71,13 +70,6 @@ export interface NewReviewRule {
   isOptional: boolean
 }
 
-export interface AreaChoice {
-  changeId: string
-  shotId: string
-  area: Box
-  isIgnored: boolean
-}
-
 export type SignInProvider = "github" | "microsoft"
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
@@ -91,6 +83,8 @@ export interface ReviewSource {
   loadAccessibility(): Promise<AccessibilityOverview>
   listTeam(): Promise<readonly TeamMember[]>
   readPicture(id: string): Promise<Uint8Array | null>
+  /** Returns null when the picture has no small copy. */
+  readPreview(id: string): Promise<Uint8Array | null>
 
   /** What people said about a run, the newest conversation first. */
   listConversations(runId: string): Promise<readonly Conversation[]>
@@ -118,8 +112,8 @@ export interface ReviewSource {
   setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
   removeReviewer(runId: string, personId: string): Promise<void>
   remindReviewer(runId: string, personId: string): Promise<void>
-  setFlaky(changeIds: readonly string[], isFlaky: boolean): Promise<void>
-  setAreaIgnored(runId: string, choice: AreaChoice): Promise<void>
+  /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
+  setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>
   invite(email: string): Promise<void>
   saveSettings(settings: ProjectSettings): Promise<void>
 

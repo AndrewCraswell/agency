@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, screen, waitFor } from "storybook/test"
 import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { crowdedRun, reviewRun, sampleConversation, wideRun } from "../../../../../testing/samples.ts"
-import { failsToAnswer } from "../../../../../testing/sources.ts"
+import { decide, failsToAnswer } from "../../../../../testing/sources.ts"
 import { useReview } from "../../../useReview.ts"
 import { SubmitReviewDialog } from "./SubmitReviewDialog.tsx"
 
@@ -24,31 +24,31 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-function decide(verdictOf: (change: Change, index: number) => Verdict, run = reviewRun): RunDetails {
-  return { ...run, changes: run.changes.map((change, index) => ({ ...change, verdict: verdictOf(change, index) })) }
+function decideAll(verdictOf: (change: Change, index: number) => Verdict, run = reviewRun): RunDetails {
+  return { ...run, changes: run.changes.map((change, index) => decide(change, () => verdictOf(change, index))) }
 }
 
 const noComments = { source: () => ({ listConversations: async () => [] }) }
 
-export const Approving: Story = { args: { run: decide(() => "approved") }, parameters: noComments }
+export const Approving: Story = { args: { run: decideAll(() => "approved") }, parameters: noComments }
 
 export const ApprovingWhileOthersWait: Story = {
-  args: { run: decide(() => "approved", wideRun) },
+  args: { run: decideAll(() => "approved", wideRun) },
   parameters: noComments
 }
 
 export const ApprovingManyStories: Story = {
-  args: { run: decide(() => "approved", crowdedRun) },
+  args: { run: decideAll(() => "approved", crowdedRun) },
   parameters: noComments
 }
 
 export const HeldByAComment: Story = {
-  args: { run: decide(() => "approved") },
+  args: { run: decideAll(() => "approved") },
   parameters: { source: () => ({ listConversations: async () => [sampleConversation("t3")] }) }
 }
 
 export const HeldBySeveralComments: Story = {
-  args: { run: decide(() => "approved") },
+  args: { run: decideAll(() => "approved") },
   parameters: {
     source: () => ({
       listConversations: async () => [sampleConversation("t3"), { ...sampleConversation("t2"), isBlocking: true }]
@@ -57,12 +57,12 @@ export const HeldBySeveralComments: Story = {
 }
 
 export const CommentsUnavailable: Story = {
-  args: { run: decide(() => "approved") },
+  args: { run: decideAll(() => "approved") },
   parameters: { source: () => ({ listConversations: failsToAnswer }) }
 }
 
 export const RequestingChanges: Story = {
-  args: { run: decide((_, index) => (index < 2 ? "rejected" : "approved")) }
+  args: { run: decideAll((_, index) => (index < 2 ? "rejected" : "approved")) }
 }
 
 export const NoteMissing: Story = {

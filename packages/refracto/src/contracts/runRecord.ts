@@ -139,6 +139,8 @@ export interface StoryResult extends StoryIdentity {
   baseline: BaselineEntry | null
   /** The number of failing elements for each rule that was accepted before this run, here or in another environment. */
   acceptedViolations: Readonly<Record<string, number>>
+  /** Someone marked the story as flaky, in the baselines or since this run. */
+  isFlaky?: boolean
   outcome: StoryOutcome
   decisions: {
     image: Decision | null
@@ -167,6 +169,9 @@ export interface RunReview {
   reasons: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
+/** The width and height of pictures in pixels, by hash. */
+export type PictureSizes = Readonly<Record<string, readonly [width: number, height: number]>>
+
 export interface RunRecord {
   formatVersion: 1
   id: string
@@ -188,6 +193,8 @@ export interface RunRecord {
   /** The ones among them that a file didn't load from, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
   results: readonly StoryResult[]
+  /** Only in runs that were joined from parts. A review reads the size from the picture itself when it isn't here. */
+  pictureSizes?: PictureSizes
   /** The rules that stories in this run pass. A rule that a story brings itself isn't here. */
   passedRules?: Readonly<Record<string, RuleDetails>>
   /** Null until someone submits a review. */

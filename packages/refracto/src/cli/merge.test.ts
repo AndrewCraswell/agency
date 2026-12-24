@@ -1,4 +1,5 @@
 import path from "node:path"
+import { PNG } from "pngjs"
 import { expect, it, onTestFinished, vi } from "vitest"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { VisualResult } from "../contracts/runRecord.ts"
@@ -107,6 +108,19 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   await writeCaptures(dataDir, Object.assign({ fromNewerVersion: "x" }, captures))
 
   expect(await readCaptures(dataDir)).toBeNull()
+})
+
+it("saves the size of each picture with the run, so that the review doesn't read them all", async () => {
+  const png = PNG.sync.write(new PNG({ width: 12, height: 8 }))
+  const button = resultFor("button", { status: "new", image: hashBytes(png), previous: null })
+  const project = await createRunProject()
+  const dataDir = path.join(project.directory, ".refracto")
+  const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(project.directory, "elsewhere")))
+  await part.blobs.write(hashBytes(png), png)
+  await part.save(createRun([button]), [button.key], null)
+
+  expect((await project.refracto("merge")).code).toBe(1)
+  expect((await project.loadLatestRun())?.pictureSizes).toEqual({ [hashBytes(png)]: [12, 8] })
 })
 
 it.each(["0/4", "5/4", "2", "1/0"])("refuses to capture part %s", async (part) => {

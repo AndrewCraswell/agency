@@ -9,15 +9,14 @@ import { COVERING_QUERY, TIGHT_WIDTH } from "../../media.ts"
 import { BarDivider } from "../FloatingBar/BarDivider.tsx"
 import { FloatingBar } from "../FloatingBar/FloatingBar.tsx"
 import { Placeholder } from "../Placeholder/Placeholder.tsx"
-import { PlacingHint } from "./components/PlacingHint.tsx"
 import { StageBody } from "./components/StageBody.tsx"
 import { StageTools } from "./components/StageTools.tsx"
 import { ViewControls } from "./components/ViewControls.tsx"
 import { moveOntoFrame } from "./moveOntoFrame.ts"
 import { useStageStyles } from "./Stage.styles.ts"
-import type { Spot, StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
+import type { StageMode, StagePlace, StageProps, StageTool } from "./Stage.types.ts"
 import { layOut } from "./Stage.utils.ts"
-import { useBlink } from "./useBlink.ts"
+import { useLens } from "./useLens.ts"
 import { useZoom, ZOOM_IN, ZOOM_OUT } from "./useZoom.ts"
 
 const CONTROLS = "button, a, [role=tab], [role=radio], [role=slider], [role=listitem]"
@@ -35,6 +34,7 @@ export function Stage(props: StageProps) {
   const hasTallBar = isNarrow || stageSize.width <= TIGHT_WIDTH
   const { after, before } = pictures
   const canCompare = Boolean(after && before)
+  const canOutline = Boolean(proof) || (canCompare && singleLabel === undefined)
   const mode: StageMode = canCompare && singleLabel === undefined ? view : "one"
   const pictureKey = `${after?.url ?? ""} ${before?.url ?? ""}`
   const frame = findFrame(mode === "one" ? [after ?? before] : [after, before])
@@ -42,14 +42,13 @@ export function Stage(props: StageProps) {
   const [firstArea] = onFrame.pictures.areas
   const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, hasTallBar, firstArea)
   const zoom = useZoom(layout, pictureKey)
-  const blink = useBlink(mode === "blink", !reducesMotion)
+  const lens = useLens(zoom.scale)
   const [split, setSplit] = useState(HALF)
   const [mix, setMix] = useState(HALF)
   const [sensitivity, setSensitivity] = useState(START_SENSITIVITY)
   const [chosenTool, setChosenTool] = useState<StageTool | null>(null)
   const [draftPlace, setDraftPlace] = useState<{ place: StagePlace; pictureKey: string } | null>(null)
   const [isHeld, setIsHeld] = useState(false)
-  const [lens, setLens] = useState<Spot | null>(null)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const labels = proof?.labels ?? (["Before", "After"] as const)
   const isReady = !isLoading && stageSize.width > 0
@@ -82,12 +81,7 @@ export function Stage(props: StageProps) {
   useKeys((key, event) => {
     if (key === " " && canCompare && !(event.target instanceof Element && event.target.closest(CONTROLS))) {
       event.preventDefault()
-
-      if (mode !== "blink") {
-        setIsHeld(true)
-      } else if (!event.repeat) {
-        blink.swap()
-      }
+      setIsHeld(true)
     } else if (key === "o") {
       onOutlineChanges(!outlinesChanges)
     } else if (key === "m") {
@@ -148,14 +142,13 @@ export function Stage(props: StageProps) {
           split={split}
           mix={mix}
           sensitivity={sensitivity}
-          showsBefore={mode === "blink" ? blink.showsBefore : isHeld}
+          showsBefore={isHeld}
           stageHeight={stageSize.height}
           isAnimated={!reducesMotion}
           failedUrl={failedUrl}
           retry={<Button onClick={() => reportError(null)}>Try again</Button>}
           onPictureError={reportError}
           onSplit={setSplit}
-          onLens={setLens}
           draftPlace={draftPlace?.pictureKey === pictureKey ? draftPlace.place : null}
           onPlace={handlePlace}
           onDraftEnd={() => setDraftPlace(null)}
@@ -167,7 +160,6 @@ export function Stage(props: StageProps) {
           labels={labels}
           mix={mix}
           sensitivity={sensitivity}
-          blink={blink}
           onMix={setMix}
           onSensitivity={setSensitivity}
         />
@@ -179,15 +171,16 @@ export function Stage(props: StageProps) {
           isDisabled={isLoading}
           outlinesChanges={outlinesChanges}
           outlineLabel={proof ? "Outline the issue (O)" : "Outline changes (O)"}
-          canOutline={isLoading || Boolean(proof) || (canCompare && singleLabel === undefined)}
+          canOutline={canOutline}
+          showsOutline={isLoading || canOutline || Boolean(props.children)}
           canComment={isLoading || Boolean(comments)}
           onTool={setTool}
           onOutlineChanges={onOutlineChanges}
         />
-        {(tool === "comment" || props.children) && (
+        {props.children && (
           <>
             <BarDivider />
-            {tool === "comment" ? <PlacingHint onDone={() => setTool(null)} /> : props.children}
+            {props.children}
           </>
         )}
       </FloatingBar>

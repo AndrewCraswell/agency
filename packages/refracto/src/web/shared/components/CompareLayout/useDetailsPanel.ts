@@ -5,8 +5,8 @@ import { useSize } from "../../hooks/useSize.ts"
 const NARROW = 1120
 /** Below this width there is no room beside the pictures at all. */
 const SMALL = 640
-/** From this width on, the bar over the pictures has its full size. */
-const ROOMY = 660
+/** From this width on, the bar over the pictures has its full size, with a word on every decision. */
+const ROOMY = 720
 const LIST_WIDTH = 268
 const DETAILS_WIDTH = 336
 
@@ -27,7 +27,7 @@ export function useDetailsPanel(side?: SideContent) {
   const isCovered = side?.isOpen ?? false
   const isOpen = isCovered || (choice ?? !isNarrow)
   const showsList = !isSmall && !(isNarrow && isOpen)
-  const taken = isSmall ? 0 : (showsList ? LIST_WIDTH : 0) + (isOpen ? DETAILS_WIDTH : 0)
+  const room = isSmall ? width : width - (showsList ? LIST_WIDTH : 0) - (isOpen ? DETAILS_WIDTH : 0)
 
   return {
     /** Goes on the element around the list, the pictures, and the details. */
@@ -36,14 +36,14 @@ export function useDetailsPanel(side?: SideContent) {
     /** Whether there is anything on the right. */
     isOpen,
     showsList,
-    isRoomy: width - taken > ROOMY,
-    open() {
-      side?.close()
-      setChoice(true)
-    },
+    isRoomy: room > ROOMY,
+    /** Hides whatever is on the right, or shows the details. */
     toggle() {
-      side?.close()
-      setChoice(isCovered || !isOpen)
+      if (isCovered) {
+        side?.close()
+      }
+
+      setChoice(!isOpen)
     }
   }
 }

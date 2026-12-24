@@ -1,16 +1,16 @@
 import type { Box } from "../../../../review/model.ts"
-import { findFrame, moveInto, moveOutOf } from "../../frame.ts"
+import { findFrame, moveInto } from "../../frame.ts"
 import type { Evidence } from "../Rings/Rings.tsx"
 import type { Spot, StagePlace, StageProps } from "./Stage.types.ts"
 
-type OnPicture = Pick<StageProps, "comments" | "marks" | "onIgnoreArea" | "pictures" | "proof">
+type OnPicture = Pick<StageProps, "comments" | "marks" | "pictures" | "proof">
 
 /**
  * The stage shows only the part of the pictures that a story fills. This moves everything that lies on the pictures to
  * its place on that part, and whatever people add back to its place on the whole picture.
  */
 export function moveOntoFrame(props: OnPicture, frame: Box): OnPicture {
-  const { pictures, marks, comments, proof, onIgnoreArea } = props
+  const { pictures, marks, comments, proof } = props
   const [, , wholeWidth, wholeHeight] = findFrame([pictures.after, pictures.before], true)
   const [left, top, width, height] = frame
 
@@ -51,8 +51,7 @@ export function moveOntoFrame(props: OnPicture, frame: Box): OnPicture {
       onMove: (place) => comments.onMove(place && movePlaceBack(place)),
       renderNew: (place, onClose) => comments.renderNew(movePlaceBack(place), onClose)
     },
-    proof: proof && { ...proof, evidence: [moveRings(proof.evidence[0]), moveRings(proof.evidence[1])] },
-    onIgnoreArea: onIgnoreArea && ((area) => onIgnoreArea(moveOutOf(frame, area)))
+    proof: proof && { ...proof, evidence: [moveRings(proof.evidence[0]), moveRings(proof.evidence[1])] }
   }
 }
 

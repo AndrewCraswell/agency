@@ -33,13 +33,13 @@ const TURNING_SPACE = 72
 /** Conversations, each on the part of the picture that it is about. */
 export function CommentPins(props: CommentPinsProps) {
   const { comments, sheet, scale, sheetEnd, paneWidth, isPlacing, draftPlace, onPlace, onDraftEnd } = props
-  const { list, parts, openId, isBeside, onOpen, renderConversation, renderNew } = comments
+  const { list, parts, writer, openId, onOpen, renderNew } = comments
   const classes = useCommentPinsStyles()
   const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
   const [body, setBody] = useState<HTMLElement | null>(null)
   const shown = { width: sheet.width * scale, height: sheet.height * scale }
   const open = list.find(({ id }) => id === openId)
-  // Conversations open beside the picture or over the details, never over the page's header.
+  // People write beside the picture or over the details, never over the page's header.
   const positioning: PositioningShorthand = {
     position: isNarrow ? "below" : "after",
     align: "center",
@@ -58,12 +58,11 @@ export function CommentPins(props: CommentPinsProps) {
   return (
     <>
       <span ref={(element) => setBody(element?.closest<HTMLElement>("[data-part=compare]") ?? null)} hidden />
-      {isPlacing && <PlacingSurface parts={parts} sheet={sheet} scale={scale} onPlace={onPlace} />}
+      {isPlacing && <PlacingSurface parts={parts} writer={writer} sheet={sheet} scale={scale} onPlace={onPlace} />}
       {open?.place?.area && <PartBox isDashed box={toPixels(open.place.area, sheet)} scale={scale} />}
       {groupPins(list, shown, openId).map(([first, ...others]) => {
         const { conversation, place } = first
         const position = placePin(place)
-        const isOpen = conversation.id === openId
 
         if (others.length > 0) {
           const group = [first, ...others].map((pinned) => pinned.conversation)
@@ -78,30 +77,14 @@ export function CommentPins(props: CommentPinsProps) {
           )
         }
 
-        return isBeside ? (
+        return (
           <PinButton
             key={conversation.id}
             conversation={conversation}
             position={position}
-            isOpen={isOpen}
-            isCurrent={isOpen}
+            isOpen={conversation.id === openId}
             onClick={() => onOpen(conversation.id)}
           />
-        ) : (
-          <Popover
-            key={conversation.id}
-            trapFocus
-            open={isOpen}
-            positioning={positioning}
-            onOpenChange={(_, data) => onOpen(data.open ? conversation.id : null)}
-          >
-            <PopoverTrigger disableButtonEnhancement>
-              <PinButton conversation={conversation} position={position} isOpen={isOpen} />
-            </PopoverTrigger>
-            <PopoverSurface aria-label={place.part ?? "Conversation"} className={classes.card}>
-              {renderConversation(conversation.id, () => onOpen(null))}
-            </PopoverSurface>
-          </Popover>
         )
       })}
       {draftPlace && (
@@ -114,7 +97,7 @@ export function CommentPins(props: CommentPinsProps) {
                 className={classes.draft}
                 style={{ left: draftPlace.x * shown.width, top: draftPlace.y * shown.height - PIN_SIZE }}
               >
-                <Pin conversations={[]} />
+                <Pin isOpen conversations={[]} writer={writer} />
               </span>
             </PopoverTrigger>
             <PopoverSurface aria-label="New comment" className={classes.card}>
