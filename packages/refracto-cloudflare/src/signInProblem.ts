@@ -40,7 +40,8 @@ export function signInProblem({ searchParams, origin }: URL): Response {
 function findPage(page: string, origin: string): string {
   const url = URL.parse(page, origin)
 
-  return url?.origin === origin ? `${url.pathname}${url.search}` : "/"
+  // The whole address, because a browser takes a path that starts with two slashes for another website.
+  return url?.origin === origin ? url.href : origin
 }
 
 function escapeHtml(text: string): string {

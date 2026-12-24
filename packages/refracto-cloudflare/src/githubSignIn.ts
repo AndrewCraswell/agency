@@ -31,7 +31,8 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
   return {
     async start({ headers, url }) {
       const { pathname, search } = new URL(url)
-      const page = `${pathname}${search}`
+      // With the dashboard's address, because a browser takes a path that starts with two slashes for another website.
+      const page = `${address}${pathname}${search}`
       const answer = await auth.api.signInSocial({
         body: {
           provider: "github",

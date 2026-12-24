@@ -114,7 +114,7 @@ it("explains when GitHub doesn't answer, and leads back to the same page", async
 
   expect(await signIn.findReviewer(toRequest("/runs/7"))).toBeNull()
   expect(problem).toContain("<h1>GitHub isn’t answering</h1>")
-  expect(problem).toContain('<a href="/runs/7?view=split&amp;zoom=2">Try again</a>')
+  expect(problem).toContain('<a href="https://refracto.example.com/runs/7?view=split&amp;zoom=2">Try again</a>')
 })
 
 it("explains when someone cancels on GitHub", async () => {
@@ -128,9 +128,20 @@ it.each(["https://evil.example", "//evil.example", String.raw`/\evil.example`, "
   async (page) => {
     const url = `${ADDRESS}/auth/problem?error=invalid_code&page=${encodeURIComponent(page)}`
 
-    expect(await (await signIn.finish(new Request(url))).text()).toContain('<a href="/">Try again</a>')
+    expect(await (await signIn.finish(new Request(url))).text()).toContain(`<a href="${ADDRESS}">Try again</a>`)
   }
 )
+
+it.each(["/.//evil.example", "//evil.example"])("stays on the dashboard when a link asks for %s", async (page) => {
+  const problem = await signIn.finish(new Request(`${ADDRESS}/auth/problem?page=${encodeURIComponent(page)}`))
+  const [, tryAgain = ""] = /<a href="([^"]*)"/.exec(await problem.text()) ?? []
+
+  expect(new URL(tryAgain, ADDRESS).origin).toBe(ADDRESS)
+
+  const { back } = await comeBack(`${ADDRESS}${page}`)
+
+  expect(new URL(back.headers.get("location")!, ADDRESS).origin).toBe(ADDRESS)
+})
 
 it("shows nothing on the problem page that a link could add", async () => {
   const page = encodeURIComponent('/runs?"><script>alert(1)</script>')
