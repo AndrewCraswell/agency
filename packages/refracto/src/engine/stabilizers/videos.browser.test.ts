@@ -2,18 +2,18 @@ import { readFile } from "node:fs/promises"
 import { createServer, type RequestListener } from "node:http"
 import { PNG } from "pngjs"
 import { expect, it, onTestFinished } from "vitest"
-import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
-import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
-import { openStories } from "../fixtures/openStories.ts"
-import { hashBytes } from "../hash.ts"
-import { fingerprintPage } from "./pageScripts.ts"
-import type { StoryCapture } from "./storyPage.ts"
+import { createProject, outcomeOf } from "../../fixtures/fakeProject.ts"
+import { createFakeStorybook } from "../../fixtures/fakeStorybook.ts"
+import { openStories } from "../../fixtures/openStories.ts"
+import { hashBytes } from "../../hash.ts"
+import { fingerprintPage } from "../pageScripts.ts"
+import type { StoryCapture } from "../storyPage.ts"
 
 /**
  * Plain color that changes ten times, from red to green and blue. Only the first frame is red. Chromium can't decode
  * `unsupported.mp4`, which is HEVC.
  */
-const files = new URL("../fixtures/videos/", import.meta.url)
+const files = new URL("../../fixtures/videos/", import.meta.url)
 
 const red = [254, 0, 0]
 const lime = [0, 255, 0]

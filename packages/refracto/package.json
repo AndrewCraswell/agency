@@ -32,7 +32,8 @@
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
     "./hash": "./src/hash.ts",
-    "./review/*": "./src/review/*.ts"
+    "./review/*": "./src/review/*.ts",
+    "./story": "./src/story.ts"
   },
   "files": [
     "dist"
@@ -129,6 +130,10 @@
       "./hash": {
         "types": "./dist/hash.d.ts",
         "default": "./dist/hash.js"
+      },
+      "./story": {
+        "types": "./dist/story.d.ts",
+        "default": "./dist/story.js"
       }
     }
   }

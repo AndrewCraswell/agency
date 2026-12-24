@@ -108,7 +108,9 @@ describe("accessibility", () => {
 
       expect(second).toEqual({ ...first, reused: true })
 
-      for (const file of await readdir(project.accessibilityCacheDir)) {
+      const saved = await readdir(project.accessibilityCacheDir, { recursive: true })
+
+      for (const file of saved.filter((name) => name.endsWith(".json"))) {
         await writeFile(path.join(project.accessibilityCacheDir, file), "[]")
       }
 

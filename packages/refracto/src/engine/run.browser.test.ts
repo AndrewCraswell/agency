@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net"
 import path from "node:path"
 import { describe, expect, it, onTestFinished } from "vitest"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
@@ -323,6 +324,28 @@ describe("capturing only what can have changed", () => {
 
     expect(plan).toMatchObject({ total: 4, reason: expect.stringContaining("logo.svg changed") })
     expect(summarizeRun(run)).toMatchObject({ notCaptured: 0, unchanged: 4 })
+  })
+
+  it("captures everything after a change to the list of stabilizers", async () => {
+    const { project, captures } = await createApprovedProject()
+    const build = await createFakeViteStorybook(stories, { files })
+    const planWith = async (stabilizers: StabilizerSettings) => {
+      let plan: RunPlan | undefined
+      await project.run(build, {
+        stabilizers,
+        onlyChangedSince: captures,
+        onStart: (started) => void (plan = started)
+      })
+
+      return plan
+    }
+
+    // Only the story that asks another website.
+    expect(await planWith({})).toMatchObject({ total: 1, reason: null })
+
+    const reason = "Refracto or its settings changed"
+    expect(await planWith({ fonts: false })).toMatchObject({ total: 4, reason })
+    expect(await planWith({ wait: { whenFinished: () => undefined } })).toMatchObject({ total: 4, reason })
   })
 
   it("always captures a story that asks for another story's file in a way that its own files don't show", async () => {

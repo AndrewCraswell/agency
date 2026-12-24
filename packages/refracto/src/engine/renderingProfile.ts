@@ -21,9 +21,10 @@ export const CONTEXT_OPTIONS = {
   timezoneId: "UTC"
 } satisfies BrowserContextOptions
 
+/** The stabilizers add what holds still the animations and the text cursor. */
 export const SCREENSHOT_OPTIONS = {
-  animations: "disabled",
-  caret: "hide",
+  // Playwright hides it unless told otherwise, and then the stabilizer for it couldn't be turned off.
+  caret: "initial",
   fullPage: true,
   scale: "css"
 } as const

@@ -11,6 +11,9 @@ import { localRunner } from "../adapters/localRunner.ts"
 import { pnpm } from "../adapters/pnpm.ts"
 import { vite } from "../adapters/vite.ts"
 import type { RefractoConfig } from "../config.ts"
+import type { Stabilizer } from "../contracts/stabilizer.ts"
+import { writeFunction } from "../engine/pageStabilizers.ts"
+import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
 
 export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> &
   Pick<RefractoConfig, "workers"> & {
@@ -32,6 +35,43 @@ const modeSchema = z.object({
 /** The modes in the results of a run. Drops settings that only another version of Refracto knows. */
 export const modesSchema = z.record(z.string(), modeSchema)
 
+const moment = <Name extends keyof Stabilizer>() =>
+  z
+    .custom<NonNullable<Stabilizer[Name]>>(
+      (value) => typeof value === "function" && writeFunction(value) !== null,
+      // Without `abort: false`, the union below replaces this message with "Invalid input".
+      { message: "Expected a function that the browser can run on its own.", abort: false }
+    )
+    .optional()
+const stabilizerSchema = z.strictObject({
+  beforePage: moment<"beforePage">(),
+  whenFinished: moment<"whenFinished">(),
+  beforePicture: moment<"beforePicture">(),
+  isStill: moment<"isStill">(),
+  whenChanged: moment<"whenChanged">(),
+  beforeAccessibilityCheck: moment<"beforeAccessibilityCheck">()
+})
+
+const stabilizersSchema = z.record(z.string(), z.union([z.literal(false), stabilizerSchema])).check((context) => {
+  for (const [name, setting] of Object.entries(context.value)) {
+    const problem = findNameProblem(name, setting === false)
+
+    if (problem) {
+      context.issues.push({ code: "custom", input: setting, path: [name], message: problem })
+    }
+  }
+})
+
+function findNameProblem(name: string, isOff: boolean): string | null {
+  if (isOff && !isBuiltIn(name)) {
+    return `Refracto has no stabilizer named "${name}" to turn off. It has ${Object.keys(listStabilizers()).join(", ")}.`
+  }
+
+  return !isOff && isBuiltIn(name)
+    ? `Refracto has a stabilizer named "${name}" already. Give yours another name. To turn off Refracto's, use \`false\`.`
+    : null
+}
+
 const configSchema = z.strictObject({
   project: z.string().min(1).optional(),
   // In a config, an unknown setting is a typing mistake.
@@ -46,6 +86,7 @@ const configSchema = z.strictObject({
   accessibility: z.boolean().optional(),
   workers: z.int().positive().optional(),
   storyTimeoutMs: z.int().positive().optional(),
+  stabilizers: stabilizersSchema.optional(),
   builder: adapter<NonNullable<RefractoConfig["builder"]>>().optional(),
   packageManager: adapter<NonNullable<RefractoConfig["packageManager"]>>().optional(),
   runner: adapter<NonNullable<RefractoConfig["runner"]>>().optional(),
@@ -81,6 +122,7 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     accessibility: config.accessibility ?? true,
     workers: config.workers,
     storyTimeoutMs: config.storyTimeoutMs ?? 30_000,
+    stabilizers: config.stabilizers ?? {},
     builder: config.builder ?? vite(),
     packageManager: config.packageManager ?? pnpm(),
     runner: config.runner ?? localRunner(),

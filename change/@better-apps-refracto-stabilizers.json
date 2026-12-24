@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Turn off a part of what holds pictures still, or add your own, with the `stabilizers` setting. Stories can ask `isRefracto()` from `@better-apps/refracto/story` whether they are being captured.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

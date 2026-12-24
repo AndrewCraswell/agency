@@ -16,6 +16,8 @@ import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
+import { isStuck } from "./pageLimits.ts"
+import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { savePreview } from "./previews.ts"
 import type { QueueWorker } from "./queue.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
@@ -31,6 +33,7 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
   buildDir: string
   projectDir: string
   modes: CaptureModes
+  stabilizers: PreparedStabilizers
   timeoutMs: number
   /** Null when accessibility checks are off for the whole run. */
   accessibility: { axe: AxeSource; cache: CheckCache | null } | null
@@ -48,18 +51,24 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
 export async function startCaptureWorker(
   options: CaptureWorkerOptions
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
-  const { accessibility: checks, blobs, modes, session, siteUrl, timeoutMs } = options
+  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs } = options
   let currentKey = ""
   const openPage = async () =>
     openStoryPage({
       browser: await session.connect(),
       siteUrl,
+      stabilizers,
       timeoutMs,
       onSiteFile: (file) => options.onSiteFile(file, currentKey),
       onExternalRequest: (host) => options.onExternalRequest(host, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
   let storyPage: StoryPage = await openPage()
+
+  async function replacePage() {
+    await storyPage.close().catch(() => undefined)
+    storyPage = await openPage()
+  }
 
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
   async function capture(
@@ -74,8 +83,7 @@ export async function startCaptureWorker(
         return await storyPage.capture(identity, mode, options)
       } catch (error) {
         problem = describeError(error)
-        await storyPage.close().catch(() => undefined)
-        storyPage = await openPage()
+        await replacePage()
       }
     }
 
@@ -94,6 +102,7 @@ export async function startCaptureWorker(
       const { passes, violations, reused } = await checkAccessibility({
         page: storyPage.page,
         imageHash: context.imageHash,
+        timeoutMs,
         ...checks
       })
 
@@ -105,6 +114,10 @@ export async function startCaptureWorker(
         passes
       }
     } catch (error) {
+      if (await isStuck(storyPage.page)) {
+        await replacePage()
+      }
+
       return { status: "failed", message: describeError(error) }
     }
   }
