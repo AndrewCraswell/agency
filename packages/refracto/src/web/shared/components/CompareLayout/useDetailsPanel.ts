@@ -5,9 +5,7 @@ import { useSize } from "../../hooks/useSize.ts"
 const NARROW = 1120
 /** Below this width there is no room beside the pictures at all. */
 const SMALL = 640
-/** From this width on, the bar over the pictures also goes to the previous and next change. */
-const STEPS = 660
-/** From this width on, that bar has its full size. */
+/** From this width on, the bar over the pictures has its full size, with a word on every decision. */
 const ROOMY = 720
 const LIST_WIDTH = 268
 const DETAILS_WIDTH = 336
@@ -39,8 +37,6 @@ export function useDetailsPanel(side?: SideContent) {
     isOpen,
     showsList,
     isRoomy: room > ROOMY,
-    /** Whether the bar can go to another change. The keyboard always can. */
-    showsSteps: isSmall || room > STEPS,
     open() {
       side?.close()
       setChoice(true)

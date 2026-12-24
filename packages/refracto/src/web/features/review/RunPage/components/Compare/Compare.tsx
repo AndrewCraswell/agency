@@ -137,8 +137,6 @@ export function Compare({ run, change }: CompareProps) {
             change={change}
             review={review}
             isRoomy={panel.isRoomy}
-            isSmall={panel.isSmall}
-            showsSteps={panel.showsSteps}
             isBroken={isBroken}
             showsFlaky={actions.showsFlaky}
             flakyProblem={actions.flakyProblem}

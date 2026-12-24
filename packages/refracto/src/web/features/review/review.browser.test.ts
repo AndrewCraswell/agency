@@ -47,6 +47,30 @@ const countRowsOfBar = (page: Page) =>
     return new Set(middles).size
   })
 
+/** The bar always has the same buttons, in the same order. */
+const BUTTONS = [
+  "Zoom out",
+  "Zoom",
+  "Zoom in",
+  "Magnifier",
+  "Outline changes",
+  "Comment on the picture",
+  "Previous",
+  "Next",
+  "Flaky",
+  "Reject",
+  "Approve"
+]
+
+/** What the buttons of the bar are called, without their shortcuts and the zoom level. */
+const namesInBar = (page: Page) =>
+  page
+    .getByRole("region", { name: "Review", exact: true })
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => (button.ariaLabel ?? button.textContent ?? "").replace(/ \(.\)$|, \d+%$/, ""))
+    )
+
 describe("reviewing a run", () => {
   it.each([390, 700, 768, 1024, 1264, 1280, 1366, 1440])(
     "keeps every decision in reach in a window of %i pixels",
@@ -55,7 +79,8 @@ describe("reviewing a run", () => {
       await waitForPictures(page)
 
       await expect.poll(findCutButtons(page)).toEqual([])
-      expect(await countRowsOfBar(page)).toBe(width < 1024 || width === 1264 ? 2 : 1)
+      expect(await countRowsOfBar(page)).toBe(width < 1024 ? 2 : 1)
+      expect(await namesInBar(page)).toEqual(BUTTONS)
     }
   )
 
@@ -264,7 +289,7 @@ describe("a flaky story", () => {
     await goTo("/runs/1041/dialog--focus")
     await waitForPictures(page)
     await expect.poll(() => flakyOf(page).getAttribute("aria-pressed")).toBe("true")
-    expect(await isShown(approveOf(page))()).toBe(true)
+    expect(await namesInBar(page)).toEqual(BUTTONS)
     expect(await progressOf(page)()).toBe("0 of 2 reviewed")
     await flakyOf(page).click()
 
@@ -334,6 +359,7 @@ describe("a flaky story", () => {
     await expect.poll(() => flakyOf(page).getAttribute("aria-disabled")).toBe("true")
     await flakyOf(page).hover()
     await expect.poll(isShown(page.getByText("A new story can’t be flaky yet"))).toBe(true)
+    expect(await namesInBar(page)).toEqual(BUTTONS)
   })
 
   it("can be marked together with others", async () => {

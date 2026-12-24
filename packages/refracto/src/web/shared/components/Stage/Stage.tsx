@@ -35,6 +35,7 @@ export function Stage(props: StageProps) {
   const hasTallBar = isNarrow || stageSize.width <= TIGHT_WIDTH
   const { after, before } = pictures
   const canCompare = Boolean(after && before)
+  const canOutline = Boolean(proof) || (canCompare && singleLabel === undefined)
   const mode: StageMode = canCompare && singleLabel === undefined ? view : "one"
   const pictureKey = `${after?.url ?? ""} ${before?.url ?? ""}`
   const frame = findFrame(mode === "one" ? [after ?? before] : [after, before])
@@ -178,7 +179,8 @@ export function Stage(props: StageProps) {
           isDisabled={isLoading}
           outlinesChanges={outlinesChanges}
           outlineLabel={proof ? "Outline the issue (O)" : "Outline changes (O)"}
-          canOutline={isLoading || Boolean(proof) || (canCompare && singleLabel === undefined)}
+          canOutline={canOutline}
+          showsOutline={isLoading || canOutline || Boolean(props.children)}
           canComment={isLoading || Boolean(comments)}
           onTool={setTool}
           onOutlineChanges={onOutlineChanges}

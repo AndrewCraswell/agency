@@ -1,4 +1,4 @@
-import { Body1Strong, Button, mergeClasses, ToggleButton } from "@fluentui/react-components"
+import { Body1Strong, Button, mergeClasses, ToggleButton, Tooltip } from "@fluentui/react-components"
 import {
   Checkmark20Filled,
   ChevronDown20Regular,
@@ -20,11 +20,8 @@ export interface DecisionBarProps {
   run: RunDetails
   change: Change
   review: Review
+  /** Without room, the bar keeps every button, but only "Approve" keeps its word. */
   isRoomy: boolean
-  /** On a phone, the snowflake alone stands for a flaky story. */
-  isSmall: boolean
-  /** Whether people can go to another change from here. */
-  showsSteps: boolean
   /** A picture didn't load, so nobody can approve what it shows. */
   isBroken: boolean
   showsFlaky: boolean
@@ -37,7 +34,7 @@ export interface DecisionBarProps {
 
 /** Decide on a change, and go on to the next one. Every button keeps its place, whatever the state of the story. */
 export function DecisionBar(props: DecisionBarProps) {
-  const { run, change, review, isRoomy, isSmall, showsSteps, isBroken, showsFlaky, flakyProblem } = props
+  const { run, change, review, isRoomy, isBroken, showsFlaky, flakyProblem } = props
   const { onMove, onDecide, onToggleFlaky } = props
   const classes = useDecisionBarStyles()
   const verdict = review.verdictOf(change)
@@ -47,19 +44,20 @@ export function DecisionBar(props: DecisionBarProps) {
   const screenshots = plural(change.size, "screenshot")
   const decision = describeDecision(change, verdict)
   const isFlaky = change.flaky !== null
+  const rejectAll = (
+    <Button appearance="subtle" size={size} icon={<DismissCircle20Regular />} className={classes.action}>
+      {isRoomy && "Reject all"}
+    </Button>
+  )
 
   return (
     <>
-      {showsSteps && (
-        <>
-          <Hint label="Previous (K)">
-            <Button appearance="subtle" icon={<ChevronUp20Regular />} onClick={() => onMove(-1)} />
-          </Hint>
-          <Hint label="Next (J)">
-            <Button appearance="subtle" icon={<ChevronDown20Regular />} onClick={() => onMove(1)} />
-          </Hint>
-        </>
-      )}
+      <Hint label="Previous (K)">
+        <Button appearance="subtle" icon={<ChevronUp20Regular />} onClick={() => onMove(-1)} />
+      </Hint>
+      <Hint label="Next (J)">
+        <Button appearance="subtle" icon={<ChevronDown20Regular />} onClick={() => onMove(1)} />
+      </Hint>
       {showsFlaky && (
         <Hint
           label={flakyProblem ?? (isFlaky ? "Not flaky (F)" : "Mark as flaky (F)")}
@@ -75,7 +73,7 @@ export function DecisionBar(props: DecisionBarProps) {
             className={classes.action}
             onClick={onToggleFlaky}
           >
-            {!isSmall && "Flaky"}
+            {isRoomy && "Flaky"}
           </ToggleButton>
         </Hint>
       )}
@@ -103,9 +101,13 @@ export function DecisionBar(props: DecisionBarProps) {
                 title={`Reject ${screenshots}?`}
                 action="Reject all"
                 trigger={
-                  <Button appearance="subtle" size={size} icon={<DismissCircle20Regular />} className={classes.action}>
-                    Reject all
-                  </Button>
+                  isRoomy ? (
+                    rejectAll
+                  ) : (
+                    <Tooltip content="Reject all" relationship="label">
+                      {rejectAll}
+                    </Tooltip>
+                  )
                 }
                 onConfirm={() => onDecide("rejected")}
               >
@@ -130,13 +132,13 @@ export function DecisionBar(props: DecisionBarProps) {
                 <Button
                   appearance="subtle"
                   size={size}
-                  icon={isRoomy ? <DismissCircle20Regular /> : undefined}
+                  icon={<DismissCircle20Regular />}
                   aria-label="Reject"
                   disabledFocusable={rejectProblem !== null}
                   className={classes.action}
                   onClick={() => onDecide("rejected")}
                 >
-                  Reject
+                  {isRoomy && "Reject"}
                 </Button>
               </Hint>
               <Hint label={approveProblem ?? "Approve (A)"} isDescription={approveProblem !== null}>

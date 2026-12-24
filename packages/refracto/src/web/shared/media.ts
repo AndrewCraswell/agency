@@ -9,7 +9,7 @@ export const COVERING_QUERY = "(max-width: 760px)"
 export const COVERING = `@media ${COVERING_QUERY}` as const
 
 /** Up to this width, the tools of a picture need more than one row. */
-export const TIGHT_WIDTH = 530
+export const TIGHT_WIDTH = 520
 
 /** The same for styles, wherever the picture's column is a container. */
 export const TIGHT = `@container (max-width: ${TIGHT_WIDTH}px)` as const
