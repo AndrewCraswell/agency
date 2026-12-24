@@ -44,7 +44,8 @@ export function storybooksIn(objects: ObjectStore, project: string): StorybookSt
 
       await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, uploadNext))
       await upload(startPage)
-    }
+    },
+    has: (runId) => objects.has(storybookFolder(project, runId) + START_PAGE)
   }
 }
 

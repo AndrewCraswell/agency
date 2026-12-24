@@ -78,6 +78,7 @@ it("has no Storybook when only a part of it arrived", async () => {
 
   await publish(objects)
   expect(await site.has(RUN)).toBe(true)
+  expect(await storybooksIn(objects, "shop").has(RUN)).toBe(true)
 })
 
 it("shows a run's Storybook to someone the dashboard let in", async () => {

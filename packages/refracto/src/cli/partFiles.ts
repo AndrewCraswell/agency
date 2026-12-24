@@ -65,6 +65,16 @@ async function readPart(file: string): Promise<FinishedPart> {
   return part.data
 }
 
+/** Whether every machine's part is there. Each one is in a folder with its number, such as `2-of-3`. */
+export async function hasAllParts(dataDir: string): Promise<boolean> {
+  const files = await listFiles(partsDirectory(dataDir))
+  const folders = files
+    .filter((file) => path.basename(file) === PART_FILE)
+    .map((file) => path.basename(path.dirname(file)))
+
+  return folders.length > 0 && folders.length === Number(folders[0]!.split("-of-")[1])
+}
+
 /** How many bytes of results the parts have, without their images. */
 export async function measureParts(dataDir: string): Promise<number> {
   const files = await listFiles(partsDirectory(dataDir))

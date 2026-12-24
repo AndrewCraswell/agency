@@ -4,6 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { runsIn } from "../adapters/objectStorage.ts"
+import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StorybookStore } from "../contracts/storybookStore.ts"
 import { startFakeGithub, type FakeComment } from "../fixtures/fakeGithub.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
@@ -42,6 +43,9 @@ interface Options {
   comments?: FakeComment[]
   commit?: string
   saveStorybook?: StorybookStore["save"]
+  /** What an earlier try left behind. */
+  hasStorybook?: boolean
+  savedRun?: RunRecord
 }
 
 /** Starts to follow a run of a pull request, in a project that keeps its runs in a bucket. */
@@ -49,7 +53,9 @@ async function startFollowing({
   branch = "buttons",
   comments = [],
   commit = "new",
-  saveStorybook = () => Promise.resolve()
+  saveStorybook = () => Promise.resolve(),
+  hasStorybook = false,
+  savedRun
 }: Options = {}) {
   const startFolder = process.cwd()
   const project = await createTemporaryFolder()
@@ -58,11 +64,15 @@ async function startFollowing({
   onTestFinished(() => process.chdir(startFolder))
   // The command prints its progress, which would only fill the log of the tests.
   vi.spyOn(process.stdout, "write").mockReturnValue(true)
-  const print = vi.spyOn(console, "error").mockReturnValue()
   onTestFinished(() => void vi.restoreAllMocks())
 
   const github = await startFakeGithub(branch.includes(":") ? branch : `shop:${branch}`, comments)
   const runs = runsIn(memoryObjects(), "shop")
+
+  if (savedRun) {
+    await runs.saveRun(savedRun)
+  }
+
   const save = vi.fn<StorybookStore["save"]>(saveStorybook)
   const addArtifact = (name: string) => github.artifacts.push({ name, created_at: NOW })
   const finish = (conclusion: string) => Object.assign(github.run, { status: "completed", conclusion })
@@ -72,7 +82,7 @@ async function startFollowing({
       project: "shop",
       reporters: [],
       records: { ...localFiles(), ...runs },
-      storybooks: { name: "memory", save }
+      storybooks: { name: "memory", save, has: async () => hasStorybook }
     },
     run: {
       id: ID,
@@ -95,23 +105,28 @@ async function startFollowing({
       }
     }
   })
+
+  async function addResults(result: typeof changed, planned = [result.key], count = 1) {
+    const part = await startPart(captured, { index: 1, count }, localFolder(path.join(captured, "images")))
+    // The code of a pull request can say anything about itself.
+    await part.save({ ...createRun([result]), id: "other", branch: "main", commit: "other" }, planned, null)
+    addArtifact("refracto-part-0-of-shop")
+  }
+
   // A test looks at the result later, and Node would complain until then.
   following.catch(() => undefined)
 
   return {
     ...github,
     following,
-    print,
     runs,
     save,
     finish,
     addStorybook: () => addArtifact("refracto-storybook-shop"),
+    addResults,
     /** Hands over the results as the other workflow does, and ends it. */
-    async finishWith(result: typeof changed, planned = [result.key]) {
-      const part = await startPart(captured, { index: 1, count: 1 }, localFolder(path.join(captured, "images")))
-      // The code of a pull request can say anything about itself.
-      await part.save({ ...createRun([result]), id: "other", branch: "main", commit: "other" }, planned, null)
-      addArtifact("refracto-part-0-of-shop")
+    async finishWith(result: typeof changed, planned?: string[]) {
+      await addResults(result, planned)
       finish("failure")
     }
   }
@@ -190,7 +205,7 @@ it("shows the review without waiting for a slow Storybook, and adds the link lat
 })
 
 it("still shows the review when the Storybook can't be uploaded", async () => {
-  const { addStorybook, comments, finishWith, following, links, print, statuses } = await startFollowing({
+  const { addStorybook, comments, finishWith, following, links, statuses } = await startFollowing({
     saveStorybook: () => Promise.reject(new Error("R2 is busy."))
   })
   addStorybook()
@@ -202,11 +217,37 @@ it("still shows the review when the Storybook can't be uploaded", async () => {
   expect(comments).toEqual([])
 
   await finishWith(changed)
-  await following
 
+  // The workflow fails, so that someone can start it again.
+  await expect(following).rejects.toThrow("R2 is busy.")
   expect(comments[0]?.body).toContain("to review")
   expect(comments[0]?.body).not.toContain("storybook")
-  expect(print).toHaveBeenCalledWith("The Storybook wasn't uploaded. R2 is busy.")
+})
+
+it("shows the review as soon as the results are there, although the other workflow goes on", async () => {
+  const { addResults, addStorybook, comments, following, run } = await startFollowing()
+  addStorybook()
+  await addResults(changed)
+  await following
+
+  expect(run.status).toBe("in_progress")
+  expect(comments[0]?.body).toContain("to review")
+})
+
+it("waits for the other machines when several share the stories", async () => {
+  const { addResults, addStorybook, finish, following, runs, statuses } = await startFollowing()
+  addStorybook()
+  await addResults(changed, [changed.key, "card/default"], 2)
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200)
+  })
+
+  expect(statuses.at(-1)).not.toContain("save")
+
+  finish("failure")
+
+  await expect(following).rejects.toThrow("missing: 2")
+  expect(await runs.loadRun(ID)).toBeNull()
 })
 
 it("leaves the pull request to the newer push when that one stops the run", async () => {
@@ -297,16 +338,26 @@ it("refuses results that are too large for the dashboard", async () => {
   expect(await runs.loadRun(ID)).toBeNull()
 })
 
-it("doesn't touch a run that is already saved", async () => {
-  const { addStorybook, finishWith, following } = await startFollowing()
-  addStorybook()
-  await finishWith(changed)
+it("goes on where an earlier try stopped, and keeps the run with its reviews", async () => {
+  const savedRun = { ...createRun([changed]), id: ID, title: "Reviewed" }
+  const { comments, following, runs, save, statuses } = await startFollowing({ hasStorybook: true, savedRun })
   await following
-  const again = await startFollowing()
-  await again.runs.saveRun({ ...createRun([]), id: ID, title: "Reviewed" })
-  // The first question to GitHub comes after this one, so the run is there in time.
-  again.finish("success")
-  await again.following
 
-  expect((await again.runs.loadRun(ID))?.title).toBe("Reviewed")
+  expect(save).not.toHaveBeenCalled()
+  expect(await runs.loadRun(ID)).toEqual(savedRun)
+  expect(statuses.toSorted()).toEqual([
+    "Refracto Storybook: success, Ready",
+    "Refracto dashboard: pending, Waiting for a review"
+  ])
+  expect(comments).toHaveLength(1)
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+})
+
+it("only uploads the Storybook when that is what failed before", async () => {
+  const savedRun = { ...createRun([changed]), id: ID }
+  const { comments, following, save } = await startFollowing({ savedRun })
+  await following
+
+  expect(save).toHaveBeenCalledOnce()
+  expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
 })

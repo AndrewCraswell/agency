@@ -21,7 +21,7 @@ import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
 import { print } from "./output.ts"
-import { measureParts, partsDirectory } from "./partFiles.ts"
+import { hasAllParts, measureParts, partsDirectory } from "./partFiles.ts"
 import { reportRun } from "./reportRun.ts"
 
 /** The dashboard has the newest runs in memory together, and anyone's pull request can send one. They have about 0.1 MB. */
@@ -83,8 +83,13 @@ export async function followRun(options: FollowOptions): Promise<void> {
   const { config, run, github, artifactId, dashboardUrl, logUrl, download = downloadArtifact } = options
   const { records, storybooks } = config
   const { id, branch, commit, title, author, startedAt, workflowRun } = run
+  // After a failure, someone can start this again. It then does what is missing, and keeps a saved run with its reviews.
+  const saved = await records.loadRun(id)
+  let hasStorybook = (await storybooks?.has(id)) ?? false
   const watcher = watchGithubRun(run, github)
   const storybookArtifact = `refracto-storybook-${artifactId}`
+  // All Storybooks share one address, where the code of a fork could read the others.
+  const store = isForkBranch(branch) ? undefined : storybooks
   const started = {
     id,
     project: config.project,
@@ -93,12 +98,11 @@ export async function followRun(options: FollowOptions): Promise<void> {
     title,
     author,
     startedAt,
-    // All Storybooks share one address, where the code of a fork could read the others.
-    isUploadingStorybook: storybooks !== undefined && !isForkBranch(branch),
+    isUploadingStorybook: store !== undefined && !hasStorybook,
     hasStopped: false
   }
-  let stage: Stage = { name: "capturing" }
-  let hasStorybook = false
+  let stage: Stage = saved ? finish(saved) : { name: "capturing" }
+  let failure: unknown = null
   let lastComment: Promise<void> = Promise.resolve()
 
   const fetchArtifact = (name: string, folder: string) =>
@@ -130,19 +134,26 @@ export async function followRun(options: FollowOptions): Promise<void> {
     ])
   }
 
-  async function publishStorybook(store: NonNullable<typeof storybooks>): Promise<void> {
+  async function uploadStorybook(target: NonNullable<typeof store>): Promise<void> {
     try {
       await fetchArtifact(storybookArtifact, STORYBOOK_DIR)
-      await store.save(id, STORYBOOK_DIR)
+      await target.save(id, STORYBOOK_DIR)
       hasStorybook = true
       print("The Storybook can be opened now.")
     } catch (error) {
       // The pictures can still be reviewed.
-      warn("The Storybook wasn't uploaded.", error)
+      failure = error
     }
 
     started.isUploadingStorybook = false
     await records.started?.save(started)
+  }
+
+  async function publishStorybook(target: NonNullable<typeof store>): Promise<void> {
+    if (!hasStorybook) {
+      await uploadStorybook(target)
+    }
+
     await show({
       name: "Refracto Storybook",
       state: hasStorybook ? "success" : "error",
@@ -155,25 +166,37 @@ export async function followRun(options: FollowOptions): Promise<void> {
     }
   }
 
-  async function saveResults(): Promise<Stage> {
-    await fetchArtifact(`refracto-part-*-of-${artifactId}`, partsDirectory(DATA_DIR))
+  /** Gets the results as soon as they are there. The other workflow still has work after that. */
+  async function fetchResults(): Promise<boolean> {
+    const fetchParts = () => fetchArtifact(`refracto-part-*-of-${artifactId}`, partsDirectory(DATA_DIR))
 
+    // The first machine makes this one, so without it there are no complete results.
+    if (!(await watcher.waitForArtifact(`refracto-part-0-of-${artifactId}`))) {
+      return false
+    }
+
+    await fetchParts()
+
+    if (!(await hasAllParts(DATA_DIR))) {
+      await watcher.waitForEnd()
+      await fetchParts()
+    }
+
+    return true
+  }
+
+  async function saveResults(): Promise<Stage> {
     if ((await measureParts(DATA_DIR)) > MOST_BYTES) {
       throw new Error("These results are too large for the dashboard.")
     }
 
-    const { run: saved } = await saveJoinedRun(config, { id, branch, commit })
-    await reportRun(saved, config.reporters, findCiProvider())
+    const { run: joined } = await saveJoinedRun(config, { id, branch, commit })
+    await reportRun(joined, config.reporters, findCiProvider())
 
-    return { name: "finished", run: saved, summary: summarizeRun(saved) }
+    return finish(joined)
   }
 
-  if (await records.loadRun(id)) {
-    print("This run is already saved.")
-    return
-  }
-
-  if (!(await watcher.waitForArtifact(storybookArtifact))) {
+  if (!saved && !(await watcher.waitForArtifact(storybookArtifact))) {
     // Either nothing that the stories load has changed, or the Storybook couldn't be built. The pull request already says
     // which, and only a comment about an earlier commit has to change.
     const subject = { id, branch, commit, dashboardUrl, hasStorybook }
@@ -184,19 +207,18 @@ export async function followRun(options: FollowOptions): Promise<void> {
   }
 
   await records.started?.save(started)
-  const [uploading, announcing] = [
-    storybooks && started.isUploadingStorybook ? publishStorybook(storybooks) : Promise.resolve(),
-    showStage()
-  ].map((task) => task.catch((error: unknown) => warn("The pull request doesn't show how far this run is.", error)))
-
-  let failure: unknown = null
+  const [uploading, announcing] = [store && publishStorybook(store), saved ? null : showStage()].map((task) =>
+    task?.catch((error: unknown) => {
+      failure ??= error
+    })
+  )
 
   try {
-    await watcher.waitForEnd()
-    // The first machine makes this one, so without it there are no complete results.
-    stage = (await watcher.waitForArtifact(`refracto-part-0-of-${artifactId}`))
-      ? await saveResults()
-      : { name: "stopped", reason: "This run didn’t finish", logUrl: run.url }
+    if (!saved) {
+      stage = (await fetchResults())
+        ? await saveResults()
+        : { name: "stopped", reason: "This run didn’t finish", logUrl: run.url }
+    }
   } catch (error) {
     // The reason can quote the results, which anyone can write. So it stays in the log, and the pull request links there.
     stage = { name: "stopped", reason: "Refracto couldn’t save this run. Open the log to see why.", logUrl }
@@ -217,6 +239,10 @@ export async function followRun(options: FollowOptions): Promise<void> {
   if (failure) {
     throw failure
   }
+}
+
+function finish(run: RunRecord): Stage {
+  return { name: "finished", run, summary: summarizeRun(run) }
 }
 
 function describeStage(stage: Stage, subject: Parameters<typeof describeCapturing>[0]): string {
@@ -243,8 +269,4 @@ function describeStatus(stage: Stage, address: string): Omit<GithubStatus, "name
   return stage.summary.passed
     ? { state: "success", description: "Nothing to review", url: address }
     : { state: "pending", description: "Waiting for a review", url: address }
-}
-
-function warn(problem: string, error: unknown): void {
-  console.error(`${problem} ${error instanceof Error ? error.message : String(error)}`)
 }
