@@ -20,6 +20,7 @@ import { ChangeList } from "./ChangeList.tsx"
 import { DecisionBar } from "./DecisionBar.tsx"
 import { Inspector } from "./Inspector/Inspector.tsx"
 import { ModeMenu } from "./ModeMenu.tsx"
+import { ModeTag } from "./ModeTag.tsx"
 import { NextPictures } from "./NextPictures.tsx"
 import { useCompareActions } from "./useCompareActions.ts"
 import { useCompareKeys } from "./useCompareKeys.ts"
@@ -100,9 +101,10 @@ export function Compare({ run, change, shot }: CompareProps) {
           />
         }
         choice={
-          (!panel.isOpen || comments.isOpen) &&
-          change.shots.length > 1 && (
+          (!panel.isOpen || comments.isOpen) && change.shots.length > 1 ? (
             <ModeMenu shots={change.shots} current={shot} verdictOf={verdictOf} onShot={openMode} />
+          ) : (
+            change.size === null && <ModeTag shots={change.shots} current={shot} />
           )
         }
         views={before && after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />}

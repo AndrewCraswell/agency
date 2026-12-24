@@ -26,7 +26,15 @@ export const usePictureListStyles = makeStyles({
     "@media (hover: none)": { [`& .${checkmark}`]: { opacity: 1 } }
   },
   end: { paddingTop: "12px" },
-  footer: { padding: "16px", borderTop: `1px solid ${tokens.colorNeutralStroke3}` },
+  /** On small screens the page scrolls instead of the list, and what people can do with it stays in view. */
+  footer: {
+    position: "sticky",
+    bottom: "0",
+    zIndex: 2,
+    padding: "16px",
+    borderTop: `1px solid ${tokens.colorNeutralStroke3}`,
+    background: tokens.colorNeutralBackground1
+  },
   empty: { display: "block", padding: "10px" },
   group: { paddingTop: "12px" },
   heading: {

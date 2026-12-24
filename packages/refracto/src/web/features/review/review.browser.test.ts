@@ -245,6 +245,17 @@ describe("reviewing a run", () => {
     await expect.poll(isShown(approveOf(page))).toBe(true)
   })
 
+  it("names the mode beside the story, also after someone opens another one", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    await waitForPictures(page)
+    const header = page.locator("[data-part=story-header]")
+    await header.getByText("Light", { exact: true }).waitFor()
+
+    await page.getByRole("region", { name: "Modes" }).getByRole("button", { name: /^Dark/ }).click()
+
+    await expect.poll(isShown(header.getByText("Dark", { exact: true }))).toBe(true)
+  })
+
   it("says how much each mode changed", async () => {
     const { page } = await openApp("/runs/1042/switch--checked")
     const modes = page.getByRole("region", { name: "Modes" })
@@ -402,6 +413,17 @@ describe("several selected stories", () => {
     await expect.poll(() => selectionOf(page).count()).toBe(0)
     const run = await source.loadRun("1041")
     expect(run?.changes.map(({ flaky }) => flaky !== null)).toEqual([true, false, true])
+  })
+
+  it("can be decided on in a small window without scrolling past the whole list", async () => {
+    const { page } = await openApp("/runs/1042/button--primary", { width: 420 })
+    await waitForPictures(page)
+
+    await select(page, "Button primary")
+
+    const box = await selectionOf(page).getByRole("button", { name: "Approve selected" }).boundingBox()
+    expect(box).not.toBeNull()
+    expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThan(900)
   })
 
   it("can be all stories of a component in a long list", async () => {
