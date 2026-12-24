@@ -15,10 +15,6 @@ export interface StillVideos {
   hasUnplayable(): boolean
 }
 
-declare global {
-  var __REFRACTO_VIDEOS__: StillVideos | undefined
-}
-
 /**
  * Runs before any of the page's own scripts. Nothing happens to a video until `hold`, so a play function can start one and
  * wait for its events.

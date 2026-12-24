@@ -1,5 +1,6 @@
 import type { AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
+import type { StillVideos } from "./stillVideos.ts"
 
 /*
  * Playwright sends these functions to the browser as text. They can't use anything from outside their own body, except
@@ -55,6 +56,7 @@ declare global {
       }
     | undefined
   var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string; curtain: CSSStyleSheet } | undefined
+  var __REFRACTO_VIDEOS__: StillVideos | undefined
   var axe: {
     configure(spec: Spec): void
     reset(): void
