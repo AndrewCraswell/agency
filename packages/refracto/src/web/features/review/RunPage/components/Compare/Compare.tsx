@@ -21,6 +21,7 @@ import { Inspector } from "./Inspector/Inspector.tsx"
 import { ModeMenu } from "./ModeMenu.tsx"
 import { ModeTag } from "./ModeTag.tsx"
 import { NextPictures } from "./NextPictures.tsx"
+import { TestFailureCard } from "./TestFailureCard/TestFailureCard.tsx"
 import { useCompareActions } from "./useCompareActions.ts"
 import { useCompareKeys } from "./useCompareKeys.ts"
 import { useEvidence } from "./useEvidence.ts"
@@ -50,7 +51,7 @@ export function Compare({ run, change, shot }: CompareProps) {
   const { after, before } = shot
   const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const evidence = useEvidence(current, review.findBlock(current), review.newIssuesIn(current))
-  const { marks, singleLabel, setTab } = evidence
+  const { marks, singleLabel, failedTest, setTab } = evidence
   const notes = useShotNotes({ run, change, shot, panel: comments })
   const actions = useCompareActions({
     run,
@@ -116,6 +117,7 @@ export function Compare({ run, change, shot }: CompareProps) {
           outlinesChanges={outlinesChanges}
           marks={marks}
           singleLabel={singleLabel}
+          note={failedTest && { label: "Why the test failed", content: <TestFailureCard {...failedTest} /> }}
           comments={notes.comments}
           onOutlineChanges={setOutlinesChanges}
           onPictureError={setBrokenUrl}

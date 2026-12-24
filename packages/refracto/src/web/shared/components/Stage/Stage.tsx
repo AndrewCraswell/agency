@@ -10,6 +10,7 @@ import { BarDivider } from "../FloatingBar/BarDivider.tsx"
 import { FloatingBar } from "../FloatingBar/FloatingBar.tsx"
 import { Placeholder } from "../Placeholder/Placeholder.tsx"
 import { StageBody } from "./components/StageBody.tsx"
+import { StageNote } from "./components/StageNote.tsx"
 import { StageTools } from "./components/StageTools.tsx"
 import { ViewControls } from "./components/ViewControls.tsx"
 import { moveOntoFrame } from "./moveOntoFrame.ts"
@@ -31,6 +32,7 @@ export function Stage(props: StageProps) {
   const reducesMotion = useReducedMotion(false, { getInitialValueInEffect: false })
   const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
   const [ref, stageSize] = useSize<HTMLElement>()
+  const [noteRef, noteSize] = useSize<HTMLDivElement>()
   const hasTallBar = isNarrow || stageSize.width <= TIGHT_WIDTH
   const { after, before } = pictures
   const canCompare = Boolean(after && before)
@@ -40,7 +42,10 @@ export function Stage(props: StageProps) {
   const frame = findFrame(mode === "one" ? [after ?? before] : [after, before])
   const onFrame = moveOntoFrame(props, frame)
   const [firstArea] = onFrame.pictures.areas
-  const layout = layOut(stageSize, { width: frame[2], height: frame[3] }, mode, hasTallBar, firstArea)
+  const note = mode === "one" ? props.note : undefined
+  const noteHeight = note ? noteSize.height : 0
+  const sheet = { width: frame[2], height: frame[3] }
+  const layout = layOut(stageSize, sheet, mode, hasTallBar, firstArea, noteHeight)
   const zoom = useZoom(layout, pictureKey)
   const lens = useLens(zoom.scale)
   const [split, setSplit] = useState(HALF)
@@ -79,7 +84,7 @@ export function Stage(props: StageProps) {
   }
 
   useKeys((key, event) => {
-    if (key === " " && canCompare && !(event.target instanceof Element && event.target.closest(CONTROLS))) {
+    if (key === " " && mode !== "one" && !(event.target instanceof Element && event.target.closest(CONTROLS))) {
       event.preventDefault()
       setIsHeld(true)
     } else if (key === "o") {
@@ -153,6 +158,16 @@ export function Stage(props: StageProps) {
           onPlace={handlePlace}
           onDraftEnd={() => setDraftPlace(null)}
         />
+      )}
+      {note && (
+        <StageNote
+          {...layout.note}
+          label={note.label}
+          contentRef={noteRef}
+          isLong={noteHeight > layout.note.mostHeight}
+        >
+          {note.content}
+        </StageNote>
       )}
       {isReady && (
         <ViewControls

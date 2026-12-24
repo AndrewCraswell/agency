@@ -84,4 +84,6 @@ export const PassedWithoutSteps: Story = { args: { test: { hasFailed: false, mes
 
 export const NoTest: Story = { args: { test: null } }
 
+export const FailedWithoutPicture: Story = { args: { hasPicture: false, isBlocking: true } }
+
 export const RemovedStory: Story = { args: { test: null, isRemoved: true } }

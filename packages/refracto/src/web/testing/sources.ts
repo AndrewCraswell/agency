@@ -2,6 +2,7 @@ import type { AccessibilityOverview, Change, Conversation, NotCaptured, Shot, Ve
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
+const LONG_ERROR_LINES = 120
 
 const NOT_CAPTURED: NotCaptured = {
   since: "7de85d5",
@@ -148,6 +149,23 @@ export function withChange(id: string, edit: (change: Change) => Partial<Change>
       )
     }
   })
+}
+
+/** Gives a failed test an error that is longer than any window, such as one that lists the whole page. */
+export function withLongTestError(demo: ReviewSource): Partial<ReviewSource> {
+  const page = Array.from({ length: LONG_ERROR_LINES }, (_, index) => `    <li>Row ${index + 1}</li>`).join("\n")
+
+  return withChange("dialog--default", ({ shots }) => ({
+    shots: shots.map((shot) => ({
+      ...shot,
+      test: shot.test?.message
+        ? {
+            ...shot.test,
+            message: { ...shot.test.message, details: `Unable to find “Success”\n\n<ul>\n${page}\n</ul>` }
+          }
+        : shot.test
+    }))
+  }))(demo)
 }
 
 /** Replaces part of what the accessibility page shows. */

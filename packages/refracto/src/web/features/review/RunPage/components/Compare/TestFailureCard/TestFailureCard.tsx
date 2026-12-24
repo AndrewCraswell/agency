@@ -21,6 +21,9 @@ export interface TestFailureCardProps {
   details: TestDetails | null
 }
 
+/** Empty lines, but not the space that the first line of text starts with. */
+const BLANK_START = /^(?:[ \t]*\n)+/
+
 /** Why a test failed: what it expected, what it got, and where that is in the code. */
 export function TestFailureCard({ message, details }: TestFailureCardProps) {
   const classes = useTestFailureCardStyles()
@@ -77,7 +80,7 @@ export function TestFailureCard({ message, details }: TestFailureCardProps) {
             {place}
           </span>
         ))}
-        {rest.length > 0 && <span className={classes.rest}>{rest.join("\n").trim()}</span>}
+        {rest.length > 0 && <span className={classes.rest}>{rest.join("\n").replace(BLANK_START, "").trimEnd()}</span>}
       </FluentProvider>
     </Card>
   )

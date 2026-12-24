@@ -25,6 +25,40 @@ describe("laying out two pictures", () => {
     expect(atChange.startY).toBeCloseTo(-20 * atChange.fit)
   })
 
+  describe("with a note below the picture", () => {
+    const picture = { width: 488, height: 218 }
+    /** Where the space for pictures ends, above the bar. */
+    const end = stage.height - 92
+    const withNote = (noteHeight: number, size = picture) => {
+      const layout = layOut(stage, size, "one", false, undefined, noteHeight)
+      const shown = size.height * layout.fit
+
+      return { ...layout, pictureTop: layout.center.y - shown / 2, pictureEnd: layout.center.y + shown / 2 }
+    }
+
+    it("keeps both together, and starts the picture at the top", () => {
+      const { note, pictureTop, pictureEnd } = withNote(200)
+
+      expect(pictureTop).toBeCloseTo(60)
+      expect(note.top - pictureEnd).toBeCloseTo(24)
+      expect(note.mostHeight).toBeGreaterThanOrEqual(200)
+    })
+
+    it.each([40, 200, 5000])("ends a note of %i pixels above the bar", (noteHeight) => {
+      const { note, fit } = withNote(noteHeight)
+
+      expect(note.top + note.mostHeight).toBeCloseTo(end)
+      expect(fit).toBeGreaterThan(0.9)
+    })
+
+    it("leaves half of the space to a long page", () => {
+      const { note, startY, center, fit } = withNote(5000, { width: 1000, height: 20_000 })
+
+      expect(note.mostHeight).toBeCloseTo((end - 60) / 2)
+      expect(center.y - (20_000 * fit) / 2 + startY).toBeCloseTo(60)
+    })
+  })
+
   it("moves the picture up when the bar needs two rows", () => {
     const picture = { width: 400, height: 900 }
     const phone = { width: 360, height: 520 }

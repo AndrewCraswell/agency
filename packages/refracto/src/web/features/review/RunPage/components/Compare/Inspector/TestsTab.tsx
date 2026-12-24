@@ -17,6 +17,8 @@ export interface TestsTabProps {
   failure: StoryFailure | null
   /** The story isn't there any more, so nobody knows whether it had a test. */
   isRemoved?: boolean
+  /** There is a picture, so the reason why the test failed is below that one. */
+  hasPicture?: boolean
   /** The failure keeps this person from approving the screenshot. */
   isBlocking?: boolean
   /** The story has a change to decide on, and its failure is already on the main branch. */
@@ -24,7 +26,7 @@ export interface TestsTabProps {
 }
 
 export function TestsTab(props: TestsTabProps) {
-  const { test, failure, isRemoved = false, isBlocking = false, isOldFailure = false } = props
+  const { test, failure, isRemoved = false, hasPicture = true, isBlocking = false, isOldFailure = false } = props
   const classes = useTestsTabStyles()
 
   if (isRemoved) {
@@ -56,7 +58,7 @@ export function TestsTab(props: TestsTabProps) {
       {isBlocking && !failure && (
         <InlineMessage intent="error">Can’t be approved until this test passes.</InlineMessage>
       )}
-      {test?.message && <TestFailureCard message={test.message} details={test.details} />}
+      {!hasPicture && test?.message && <TestFailureCard message={test.message} details={test.details} />}
       {failure && (
         <Card appearance="filled-alternative" className={classes.failure}>
           <Body1Strong>{failure.title}</Body1Strong>

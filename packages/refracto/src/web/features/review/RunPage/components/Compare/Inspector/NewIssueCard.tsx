@@ -37,11 +37,7 @@ export function NewIssueCard({ issue, isActive, onSelect, onIgnore }: NewIssueCa
   return (
     <Card
       selected={isActive}
-      checkbox={{
-        "aria-label": `Show issue ${number} on the picture`,
-        // On the page, the space bar shows the picture from before.
-        onKeyDown: (event) => event.stopPropagation()
-      }}
+      checkbox={{ "aria-label": `Show issue ${number} on the picture` }}
       className={mergeClasses(classes.card, isActive && classes.active)}
       onSelectionChange={onSelect}
     >

@@ -62,6 +62,7 @@ export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssu
         <TestsTab
           test={shot.test}
           isRemoved={shot.isRemoved}
+          hasPicture={shot.after !== null}
           failure={shot.hasFailed && !shot.test?.message ? change.failure : null}
           isBlocking={block?.tab === "tests"}
           isOldFailure={shot.hasFailed && change.failsOnMain && change.needsDecision}

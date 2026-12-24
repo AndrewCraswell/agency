@@ -1,10 +1,10 @@
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 import { describe, expect, it, vi } from "vitest"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { RunStorybook } from "../../../review/model.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withBlockedStories, withChange, withKnownFailure } from "../../testing/sources.ts"
+import { withBlockedStories, withChange, withKnownFailure, withLongTestError } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -295,6 +295,35 @@ describe("reviewing a run", () => {
     await page.getByText("heading “Submit form?”", { exact: true }).waitFor()
     await page.getByRole("button", { name: "Dialog.stories.tsx:42" }).waitFor()
     await page.getByText("Can’t be approved until this test passes.").waitFor()
+  })
+
+  it.each([1440, 420])("keeps a long error above the bar in a window of %i pixels, and scrolls it", async (width) => {
+    const { page } = await openApp("/runs/1042/dialog--default", {
+      width,
+      source: withLongTestError(createDemoSource())
+    })
+    const reason = page.getByRole("region", { name: "Why the test failed" })
+    const lastLine = reason.getByText("</ul>")
+    const topOf = async (part: Locator) => (await part.boundingBox())!.y
+    await reason.waitFor()
+    await waitForPictures(page)
+
+    const { y, height } = (await reason.boundingBox())!
+    expect(y + height).toBeLessThan(await topOf(page.getByRole("region", { name: "Review", exact: true })))
+
+    const start = await topOf(lastLine)
+    await reason.press("Space")
+    await expect.poll(() => topOf(lastLine)).toBeLessThan(start)
+  })
+
+  it("shows the reason only while people look at the test", async () => {
+    const { page } = await openApp("/runs/1042/dialog--default")
+    const reason = page.getByRole("region", { name: "Why the test failed" })
+    await reason.waitFor()
+
+    await page.getByRole("tab", { name: "Visual" }).click()
+
+    await expect.poll(() => reason.count()).toBe(0)
   })
 
   it("lists the accessibility checks that a story passes", async () => {

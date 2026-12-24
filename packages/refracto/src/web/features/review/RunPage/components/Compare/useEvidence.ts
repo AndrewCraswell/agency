@@ -1,9 +1,10 @@
 import { useState } from "react"
-import type { Issue } from "../../../../../../review/model.ts"
+import type { Issue, Shot } from "../../../../../../review/model.ts"
 import type { Screenshot } from "../../../../../../review/verdicts.ts"
 import { levels } from "../../../../../shared/components/IssueLevel/levels.tsx"
 import type { Mark } from "../../../../../shared/components/Stage/Stage.types.ts"
 import type { Block, EvidenceTab } from "../../../../../shared/state/review.ts"
+import type { TestFailureCardProps } from "./TestFailureCard/TestFailureCard.tsx"
 
 interface Choice {
   changeId: string
@@ -53,16 +54,22 @@ export function useEvidence(current: Screenshot, block: Block | null, newIssues:
           boxes: issue.boxes[shot.id] ?? []
         }))
       : undefined
-  const failureLabel = tab === "tests" && shot.after && shot.hasFailed ? describeFailedPicture(current) : undefined
+  const showsFailure = tab === "tests" && shot.after !== null && shot.hasFailed
 
   return {
     tab,
     activeIssueId: activeIssue?.id ?? null,
     marks,
-    singleLabel: marks ? "Issues" : failureLabel,
+    singleLabel: showsFailure ? describeFailedPicture(current) : marks && "Issues",
+    /** Why the test failed, to show below the picture of that moment. */
+    failedTest: showsFailure ? findFailedTest(shot) : undefined,
     setTab: (next: EvidenceTab) => setChoice({ ...choice, tab: next }),
     setActiveIssueId: (id: string) => setChoice({ ...choice, activeIssueId: id })
   }
+}
+
+function findFailedTest({ test }: Shot): Pick<TestFailureCardProps, "details" | "message"> | undefined {
+  return test?.message ? { message: test.message, details: test.details } : undefined
 }
 
 function describeFailedPicture({ change, shot }: Screenshot): string | undefined {

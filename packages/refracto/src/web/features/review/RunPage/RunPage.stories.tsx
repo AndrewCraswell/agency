@@ -10,6 +10,7 @@ import {
   withChange,
   withConversation,
   withKnownFailure,
+  withLongTestError,
   withStoriesNotCaptured,
   withUploadingStorybook
 } from "../../../testing/sources.ts"
@@ -147,6 +148,10 @@ export const DetailsOpen: Story = {
 }
 
 export const FailedTest: Story = { parameters: { url: "/runs/1042/dialog--default" } }
+
+export const LongTestError: Story = {
+  parameters: { url: "/runs/1042/dialog--default", source: withLongTestError }
+}
 
 export const ApprovedPictureMissing: Story = {
   parameters: { url: "/runs/1042/button--primary", source: withBlockedStories }

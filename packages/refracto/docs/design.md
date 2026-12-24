@@ -910,7 +910,9 @@ keeps an ordinary run to 4% more than before. A first run, where every story is 
 
 **In the review app.** The Tests tab lists the steps of the current mode, because a test can pass in one mode and fail in
 another. When steps are inside each other, those around the failed one failed with it, so only the innermost one stands out.
-When an error comes from code between two steps, the list says "Error outside a step" at that place.
+When an error comes from code between two steps, the list says "Error outside a step" at that place. What the test expected
+and received is below the picture of that moment. It takes at most half of the picture's space, and a longer error scrolls,
+so that it never covers the toolbar.
 
 ## Accessibility checks
 
