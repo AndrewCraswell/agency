@@ -55,7 +55,7 @@ it("counts only the stories that a run with the same flag would capture", async 
       )
     ),
     conditions: {
-      settings: await identifySettings({ accessibility: true, timeoutMs: 30_000 }),
+      settings: await identifySettings({ accessibility: true, stabilizers: {}, timeoutMs: 30_000 }),
       environment: createRun([]).environment,
       rendererId: "image-1"
     },

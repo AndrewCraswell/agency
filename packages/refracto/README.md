@@ -259,6 +259,7 @@ export default defineConfig({
 | `accessibility`                                                        | `true`                                                    | Accessibility checks. A mode can also turn them off for itself                                         |
 | `workers`                                                              | Every thread on a build machine, half of them elsewhere   | How many stories to capture at once                                                                    |
 | `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                            |
+| `stabilizers`                                                          | All of the built-in ones                                  | [What Refracto holds still](#choose-what-refracto-holds-still)                                         |
 | `project`                                                              | The name in `package.json`                                | The project name in reports                                                                            |
 | `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>` |
 
@@ -285,6 +286,67 @@ first frame, or a gray area if it can't be played. Two things can still cause di
   it.
 
 To leave a story out, tag it with `!test`.
+
+### Choose what Refracto holds still
+
+Refracto uses a list of stabilizers. Each one takes away one reason why a picture could change:
+
+| Name         | What it does                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `dates`      | Gives every story the same date: noon UTC on January 1, 2026                              |
+| `randomness` | Gives `Math.random` the same numbers in the same order                                    |
+| `ids`        | Does the same for IDs and numbers from `crypto`                                           |
+| `animations` | Shows every animation at its end                                                          |
+| `fonts`      | Waits until the page's fonts are ready                                                    |
+| `images`     | Waits for every image, then draws them all at once                                        |
+| `videos`     | Holds every video at its poster or first frame                                            |
+| `textCursor` | Hides the blinking cursor in text fields                                                  |
+| `redraw`     | Draws the whole page again once it is still, because colors can be off by one step before |
+
+Turn one off with `false`, or add your own under a new name:
+
+```ts
+import { defineConfig } from "@better-apps/refracto"
+
+export default defineConfig({
+  stabilizers: {
+    videos: false,
+    liveClock: {
+      beforePicture() {
+        document.querySelector("[data-live-clock]")?.remove()
+      }
+    }
+  }
+})
+```
+
+A stabilizer has a function for each moment that it needs:
+
+| Moment                     | When it runs                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `beforePage`               | Before any of the page's own scripts                                                                 |
+| `whenFinished`             | After the story and its play function, until the page stops changing. Refracto waits for its promise |
+| `beforePicture`            | Right before the picture                                                                             |
+| `isStill`                  | Once the page is drawn. Return `false` to have it drawn again                                        |
+| `whenChanged`              | When the story changed while it was drawn, to undo what `beforePicture` did                          |
+| `beforeAccessibilityCheck` | After the picture, to undo what the accessibility check shouldn't see                                |
+
+Each function runs in the browser on its own, so it can't use imports or anything else from the config file. All but
+`beforePage` can run several times for one picture. After a change to the list, Refracto captures every story again.
+
+### Let a story know that it is being captured
+
+`isRefracto()` is true while Refracto captures a story, and false in a normal Storybook:
+
+```tsx
+import { isRefracto } from "@better-apps/refracto/story"
+
+export const Default = { render: () => <Welcome playIntro={!isRefracto()} /> }
+```
+
+Use it for something that a stabilizer can't hold still, such as a map that keeps moving. This entry is made for
+stories, so it adds none of Refracto's other code to your Storybook. It also has the types `Stabilizer` and
+`StabilizerSettings`.
 
 ## Work on Refracto
 

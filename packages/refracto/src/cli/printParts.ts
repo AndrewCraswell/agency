@@ -31,7 +31,7 @@ export async function printParts(flags: PartsFlags): Promise<void> {
  * wrong, the run captures every story, only with fewer machines than it would have got.
  */
 async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise<number> {
-  const { builder, modes, project, records, storyTimeoutMs } = config
+  const { builder, modes, project, records, stabilizers, storyTimeoutMs } = config
   const { buildDir } = flags
   const plan = planCaptures(await readStories(buildDir), modes)
   const since = flags.onlyChanged ? await readCaptures(DATA_DIR) : null
@@ -43,7 +43,11 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
   const { environment, rendererId } = since
   const { branch, commit } = await readGitDetails(process.cwd(), await findCiProvider()?.readChange(process.env))
   const [settings, fingerprints, manifest] = await Promise.all([
-    identifySettings({ accessibility: flags.accessibility && config.accessibility, timeoutMs: storyTimeoutMs }),
+    identifySettings({
+      accessibility: flags.accessibility && config.accessibility,
+      stabilizers,
+      timeoutMs: storyTimeoutMs
+    }),
     builder.fingerprintStories?.(buildDir) ?? null,
     records.loadBaselines({ project, branch, commit, environment })
   ])

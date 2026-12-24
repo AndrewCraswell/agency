@@ -1,4 +1,28 @@
-/** What `prepareVideos` offers to the other page scripts. */
+import type { Stabilizer } from "../../contracts/stabilizer.ts"
+
+/**
+ * Stops every video, and shows its poster. Without one it shows its first frame, or a gray area if it can't be played.
+ * Nothing happens to a video until the story has finished, so a play function can start one and wait for its events.
+ */
+export const videos: Stabilizer = {
+  beforePage: prepareVideos,
+  async whenFinished() {
+    function findVideos(root: Document | ShadowRoot): HTMLVideoElement[] {
+      const nested = [...root.querySelectorAll("*")].flatMap((element) =>
+        element.shadowRoot ? findVideos(element.shadowRoot) : []
+      )
+
+      return [...root.querySelectorAll("video"), ...nested]
+    }
+
+    await Promise.all(findVideos(document).map((video) => globalThis.__REFRACTO_VIDEOS__?.hold(video)))
+  },
+  beforePicture: () => globalThis.__REFRACTO_VIDEOS__?.lock(),
+  isStill: () => globalThis.__REFRACTO_VIDEOS__?.areStill() ?? true,
+  beforeAccessibilityCheck: () => globalThis.__REFRACTO_VIDEOS__?.release()
+}
+
+/** What `prepareVideos` keeps in the page. The accessibility check reads it too. */
 export interface StillVideos {
   /**
    * Stops a video, and shows its poster. Without one it shows its first frame, or a gray area if it can't be played. Waits
@@ -15,16 +39,13 @@ export interface StillVideos {
   hasUnplayable(): boolean
 }
 
-/**
- * Runs before any of the page's own scripts. Nothing happens to a video until `hold`, so a play function can start one and
- * wait for its events.
- *
- * Playwright sends this function to the browser as text. It can't use anything from outside its own body, except types.
- */
-export function prepareVideos(limitMs: number) {
+function prepareVideos() {
   if (window.top !== window) {
     return
   }
+
+  /** How long to wait for a video that neither loads nor fails. */
+  const limitMs = 3000
 
   interface Poster {
     url: string

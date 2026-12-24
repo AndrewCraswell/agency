@@ -1,6 +1,7 @@
 import type { AxeReporter, AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
-import type { StillVideos } from "./stillVideos.ts"
+import type { PageStabilizers } from "./pageStabilizers.ts"
+import type { StillVideos } from "./stabilizers/videos.ts"
 import type { RecordedTest } from "./testRecorder.ts"
 
 /*
@@ -63,7 +64,8 @@ declare global {
         }
       }
     | undefined
-  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string; curtain: CSSStyleSheet } | undefined
+  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string } | undefined
+  var __REFRACTO_STABILIZERS__: PageStabilizers | undefined
   var __REFRACTO_VIDEOS__: StillVideos | undefined
   var axe: {
     configure(spec: Spec): void
@@ -74,102 +76,18 @@ declare global {
 }
 
 /**
- * Runs before any of the page's own scripts. Makes time and randomness repeatable, holds back the pictures, and listens
- * for the story to finish.
+ * Runs before any of the page's own scripts. Removes what the last story kept in the session, and listens for this one to
+ * finish.
  */
-export function preparePage(startTime: number) {
-  const isStory = window.top === window
-
-  if (isStory) {
-    sessionStorage.clear()
-  }
-
-  // `new Date()` always gives the same moment, so displayed dates never change. `Date.now()` counts up from it, because
-  // debounce helpers use it to measure time and would wait forever if it stood still.
-  const RealDate = Date
-  const now = () => startTime + Math.floor(performance.now())
-
-  globalThis.Date = new Proxy(RealDate, {
-    apply: () => new RealDate(startTime).toString(),
-    construct: (target, args, newTarget) => Reflect.construct(target, args.length > 0 ? args : [startTime], newTarget),
-    get: (target, key) => (key === "now" ? now : Reflect.get(target, key))
-  })
-
-  function createRandom() {
-    let seed = 1
-
-    return () => {
-      seed = (seed * 16_807) % 2_147_483_647
-
-      return (seed - 1) / 2_147_483_646
-    }
-  }
-
-  // Generated IDs mostly come from `crypto`. It has numbers of its own, so using it doesn't change what a story draws.
-  Math.random = createRandom()
-  const nextRandom = createRandom()
-
-  crypto.getRandomValues = (array) => {
-    if (array) {
-      const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
-      bytes.forEach((_byte, index) => (bytes[index] = nextRandom() * 256))
-    }
-
-    return array
-  }
-  crypto.randomUUID = () => {
-    const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-      byte.toString(16).padStart(2, "0")
-    ).join("")
-
-    return `${digits.slice(0, 8)}-${digits.slice(8, 12)}-4${digits.slice(13, 16)}-a${digits.slice(17, 20)}-${digits.slice(20)}`
-  }
-
-  if (!isStory) {
+export function preparePage() {
+  if (window.top !== window) {
     return
   }
 
-  // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it pauses
-  // them instead.
-  const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
-  Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
-
-  // With reduced motion, Fluent slides a panel in within 1 ms. The browser still shows how that starts for one frame, and a
-  // play function can open a menu in that frame. The menu is then placed beside a panel that hasn't arrived, and stays
-  // there. So an animation that is over by the next frame shows its end from the start. Its time and its events stay the
-  // same, because components wait for them.
-  const frameMs = 1000 / 60
-
-  Element.prototype.animate = new Proxy(Element.prototype.animate, {
-    apply(animate, element: Element, args: Parameters<Element["animate"]>) {
-      const animation = Reflect.apply(animate, element, args)
-      // Chromium returns no animation for an element of a frame that is gone.
-      const effect = animation?.effect
-      const timing = effect?.getComputedTiming()
-      // One that runs backward, in part, or is cut short ends somewhere else.
-      const endsAtLastKeyframe =
-        timing?.direction === "normal" &&
-        timing.iterationStart === 0 &&
-        timing.iterations === 1 &&
-        timing.endDelay === 0
-
-      if (endsAtLastKeyframe && Number(timing.endTime) <= frameMs) {
-        effect?.updateTiming({ easing: "steps(1, jump-start)" })
-      }
-
-      return animation
-    }
-  })
-
-  // When a page shows one picture at two sizes, Chromium shrinks the copy it already has instead of the original. The
-  // result then depends on which size it drew first. So no picture is drawn until `drawStory` lets it draw them all in
-  // the page's order. Play functions can't tell, because the image keeps its box and stays visible.
-  const curtain = new CSSStyleSheet()
-  curtain.replaceSync("img { object-position: -100000px 0 !important }")
-  document.adoptedStyleSheets.push(curtain)
+  sessionStorage.clear()
 
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
-  globalThis.__REFRACTO__ = { finished, url: location.href, curtain }
+  globalThis.__REFRACTO__ = { finished, url: location.href }
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
@@ -260,96 +178,23 @@ export interface Stillness {
   mostLooks: number
 }
 
+/** Whether a page came to rest in time. If it didn't, `waitingFor` is the stabilizer that wasn't done yet. */
+export type Rest = { isStill: true } | { isStill: false; waitingFor: string | null }
+
 /**
  * Waits until the page has stopped changing and loading files. A story can finish before its component has shown what it
- * loaded, so its pictures may not even be on the page yet. Returns false if fonts or images are still loading after the
- * timeout.
+ * loaded, so its pictures may not even be on the page yet.
  */
-export async function waitUntilStill(options: Stillness & { timeoutMs: number }): Promise<boolean> {
+export async function waitUntilStill(options: Stillness & { timeoutMs: number }): Promise<Rest> {
   const { quietMs, mostLooks, timeoutMs } = options
   const mostBusyMs = 1000
+  const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   let changedAt = performance.now()
   const noteChange = () => {
     changedAt = performance.now()
   }
   const mutations = new MutationObserver(noteChange)
   const files = new PerformanceObserver(noteChange)
-
-  function findPictures(root: Document | ShadowRoot): Element[] {
-    const nested = [...root.querySelectorAll("*")].flatMap((element) =>
-      element.shadowRoot ? findPictures(element.shadowRoot) : []
-    )
-
-    return [...root.querySelectorAll("img, video"), ...nested]
-  }
-
-  async function loadImage(image: HTMLImageElement) {
-    // A lazy image below the fold would otherwise start loading during the screenshot.
-    if (image.loading !== "eager") {
-      image.loading = "eager"
-    }
-
-    // A broken image is part of how the story looks, so it doesn't fail the capture.
-    await image.decode().catch(() => undefined)
-  }
-
-  async function loadAssets() {
-    await document.fonts.ready
-    await Promise.all(
-      findPictures(document).map((picture) => {
-        if (picture instanceof HTMLVideoElement) {
-          return globalThis.__REFRACTO_VIDEOS__?.hold(picture)
-        }
-
-        return picture instanceof HTMLImageElement ? loadImage(picture) : undefined
-      })
-    )
-  }
-
-  /**
-   * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Playwright
-   * finishes it right before the screenshot, and would then show its first frame instead. So this gives every animation
-   * its own direction back. They stay paused, because finishing them any earlier can change a pixel.
-   */
-  function restoreDirections() {
-    for (const { sheet } of document.head.querySelectorAll("style")) {
-      const rule = sheet?.cssRules[0]
-
-      if (
-        rule instanceof CSSStyleRule &&
-        rule.selectorText.startsWith("*") &&
-        rule.style.animationDirection === "reverse" &&
-        rule.style.animationPlayState === "paused"
-      ) {
-        rule.style.removeProperty("animation-direction")
-      }
-    }
-  }
-
-  /** Components also use animations as timers, for example for how long a message stays open. Those change nothing. */
-  function isTimer({ effect }: Animation): boolean {
-    const keyframes = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
-    const styles = keyframes.map(({ offset: _offset, computedOffset: _computed, easing: _easing, ...style }) =>
-      JSON.stringify(style)
-    )
-
-    return new Set(styles).size === 1
-  }
-
-  /**
-   * Jumps to the end of every animation that has one. What a component does afterward is then part of the picture. Timers
-   * stop instead, or a message would close before its picture is taken.
-   */
-  function finishAnimations() {
-    for (const animation of document.getAnimations()) {
-      if (isTimer(animation)) {
-        // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
-        animation.playbackRate = 0
-      } else if (animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
-        animation.finish()
-      }
-    }
-  }
 
   async function nextFrames() {
     for (let frame = 0; frame < 2; frame += 1) {
@@ -362,16 +207,15 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
     await new Promise((resolve) => requestIdleCallback(resolve, { timeout: mostBusyMs }))
   }
 
-  async function settle() {
+  async function settle(): Promise<Rest> {
     for (let look = 1; ; look += 1) {
-      finishAnimations()
-      await loadAssets()
+      await stabilizers?.run("whenFinished")
       await nextFrames()
       await untilIdle()
       const unchangedMs = performance.now() - changedAt
 
       if (unchangedMs >= quietMs || look === mostLooks) {
-        return true
+        return { isStill: true }
       }
 
       await new Promise((resolve) => setTimeout(resolve, quietMs - unchangedMs))
@@ -380,12 +224,13 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   mutations.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
   files.observe({ type: "resource" })
-  restoreDirections()
 
   try {
     return await Promise.race([
       settle(),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs))
+      new Promise<Rest>((resolve) =>
+        setTimeout(() => resolve({ isStill: false, waitingFor: stabilizers?.current() ?? null }), timeoutMs)
+      )
     ])
   } finally {
     mutations.disconnect()
@@ -394,39 +239,32 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 }
 
 /**
- * Draws the pictures that `preparePage` held back, and everything else again. What the browser drew while the page was
- * changing can differ by one step of color in a few pixels, at the ends of lines and text. The style touches every element
- * and changes nothing visible.
- *
- * Returns false if the story changed in the meantime. Its pictures are then hidden again, unless this is the last attempt.
+ * Lets the stabilizers get the page ready for its picture. Returns false if the story changed in the meantime. The page
+ * then goes back to waiting, unless this is the last attempt.
  */
 export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
-  const curtain = globalThis.__REFRACTO__?.curtain
-  const videos = globalThis.__REFRACTO_VIDEOS__
-  const style = new CSSStyleSheet()
-  style.replaceSync("* { caret-color: transparent !important }")
+  const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   let didChange = false
   const observer = new MutationObserver(() => {
     didChange = true
   })
   observer.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
 
-  async function nextFrames() {
-    for (let frame = 0; frame < 2; frame += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
+  /** Forgets what a stabilizer changes on the page itself. Only the story's own changes count. */
+  function withoutOwnChanges<T>(start: () => T): T {
+    didChange ||= observer.takeRecords().length > 0
+    const result = start()
+    observer.takeRecords()
+
+    return result
   }
 
-  videos?.lock()
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter((sheet) => sheet !== curtain), style]
-  await nextFrames()
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== style)
-  await nextFrames()
-  const hasChanged = didChange || observer.takeRecords().length > 0 || videos?.areStill() === false
+  await stabilizers?.run("beforePicture", withoutOwnChanges)
+  const hasChanged = didChange || observer.takeRecords().length > 0 || stabilizers?.areStill() === false
   observer.disconnect()
 
-  if (hasChanged && curtain && !isLastAttempt) {
-    document.adoptedStyleSheets.push(curtain)
+  if (hasChanged && !isLastAttempt) {
+    await stabilizers?.run("whenChanged")
   }
 
   return !hasChanged
@@ -434,7 +272,7 @@ export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
 
 /** Hashes everything on the page that axe reads, except the pixels. */
 export async function fingerprintPage(): Promise<PageFingerprint> {
-  globalThis.__REFRACTO_VIDEOS__?.release()
+  await globalThis.__REFRACTO_STABILIZERS__?.run("beforeAccessibilityCheck")
   const parts: string[] = []
   let isPartial = false
 
@@ -514,7 +352,7 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
 
 /** Runs axe with the story's own settings, the same way Storybook's accessibility addon does. */
 export async function runAxe(): Promise<PageCheck> {
-  globalThis.__REFRACTO_VIDEOS__?.release()
+  await globalThis.__REFRACTO_STABILIZERS__?.run("beforeAccessibilityCheck")
   const htmlLimit = 500
   const parameters = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? {}
   const { config, context, options } = parameters
