@@ -400,6 +400,7 @@ A video looks different from one capture to the next for more reasons than its t
 | The loading ring of Chromium's controls keeps turning after a video has loaded | Hide it |
 | The controls fade out while a video plays | Take them away for a moment, which ends the fade |
 | The time bar shows how much of the file has arrived | Draw a plain bar |
+| The first frame arrives after the gray area was drawn | Keep the frame hidden |
 | Some components start a video again when it stops | Ignore `play()` once the story has finished |
 
 The request for a long video never finishes, because Chromium loads only its start. So Refracto doesn't wait for that request,
