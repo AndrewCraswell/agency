@@ -7,7 +7,7 @@ import { saveCaptures } from "../engine/storySelection.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 import { hashBytes } from "../hash.ts"
-import { readCaptures } from "./capturesFile.ts"
+import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { startPart } from "./partFiles.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
@@ -45,6 +45,22 @@ it("reports the parts as one run, and fails until every part is there", async ()
   expect(complete.code).toBe(1)
   expect(complete.output).toContain("2 results: 1 unchanged, 1 new.")
   expect((await project.loadLatestRun())?.results.map(({ storyId }) => storyId)).toEqual(["button", "card"])
+})
+
+it("saves a run from another version of Refracto without the fields that only that version knows", async () => {
+  const newField = { fromNewerVersion: "x" }
+  const button = { ...resultFor("button", { status: "unchanged", image, unstable: false }), ...newField }
+  const project = await createRunProject()
+  const dataDir = path.join(project.directory, ".refracto")
+  const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
+  await part.save({ ...createRun([button]), ...newField }, [button.key], null)
+
+  expect((await project.refracto("merge")).code).toBe(0)
+
+  const saved = await project.loadLatestRun()
+
+  expect(saved?.results.map(({ key }) => key)).toEqual([button.key])
+  expect(JSON.stringify(saved)).not.toContain("fromNewerVersion")
 })
 
 it("keeps what was captured for later runs, but not on a person's computer", async () => {
@@ -86,6 +102,11 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
 
   expect((await mergeOnePart()).code).toBe(0)
   expect(await readCaptures(dataDir)).toEqual(captures)
+
+  // What another version found out about a story could be the reason to capture it again.
+  await writeCaptures(dataDir, Object.assign({ fromNewerVersion: "x" }, captures))
+
+  expect(await readCaptures(dataDir)).toBeNull()
 })
 
 it.each(["0/4", "5/4", "2", "1/0"])("refuses to capture part %s", async (part) => {

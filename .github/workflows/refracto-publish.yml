@@ -1,7 +1,7 @@
 name: Refracto publish
 
 # Saves each finished run of the review app and its Storybook in Cloudflare R2, and links to both from the pull request. When
-# there is something to review, it also comments there.
+# there is something to review, it also comments there. When it can't save a run, it says so there.
 #
 # This runs for pull requests from forks too, and it has secrets. That is safe because GitHub always takes this file and the
 # code from the main branch. What the pull request captured is only data here, and `refracto merge` checks it. The Storybook of
@@ -102,3 +102,14 @@ jobs:
           if [ "$IS_FORK" = false ]; then
             link "Refracto Storybook" "Open the Storybook of this commit" "$ADDRESS/storybooks/$RUN_ID/"
           fi
+      # The reason can quote the results, which anyone can write. So it stays in the log, and the pull request links there.
+      - name: Say that the run isn't in the dashboard
+        if: failure() && steps.run.outcome == 'failure' && !steps.run.outputs.run-id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          LOG: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" --silent --field state=error \
+            --field context="Refracto dashboard" --field target_url="$LOG" \
+            --field description="Refracto couldn't save this run. Open the log to see why."

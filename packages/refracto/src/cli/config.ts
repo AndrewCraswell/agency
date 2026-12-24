@@ -21,19 +21,22 @@ export type ResolvedConfig = Required<Omit<RefractoConfig, "workers">> &
 const adapter = <T extends { name: string }>() =>
   z.custom<T>((value) => typeof value === "object" && value !== null && "name" in value, "Expected an adapter object.")
 
-export const modesSchema = z.record(
-  z.string(),
-  z.strictObject({
-    viewport: z.strictObject({ width: z.int().positive(), height: z.int().positive() }),
-    colorScheme: z.enum(["light", "dark"]).optional(),
-    globals: z.record(z.string(), z.string()).optional(),
-    accessibility: z.boolean().optional()
-  })
-)
+const viewportSchema = z.object({ width: z.int().positive(), height: z.int().positive() })
+const modeSchema = z.object({
+  viewport: viewportSchema,
+  colorScheme: z.enum(["light", "dark"]).optional(),
+  globals: z.record(z.string(), z.string()).optional(),
+  accessibility: z.boolean().optional()
+})
+
+/** The modes in the results of a run. Drops settings that only another version of Refracto knows. */
+export const modesSchema = z.record(z.string(), modeSchema)
 
 const configSchema = z.strictObject({
   project: z.string().min(1).optional(),
-  modes: modesSchema
+  // In a config, an unknown setting is a typing mistake.
+  modes: z
+    .record(z.string(), modeSchema.extend({ viewport: viewportSchema.strict() }).strict())
     .refine(
       (modes) => Object.keys(modes).every((name) => /^[\w-]+$/.test(name)),
       "Use only letters, numbers, dashes, and underscores in a mode name."
