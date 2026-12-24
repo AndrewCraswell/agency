@@ -81,7 +81,7 @@ async function startFakeGithub() {
 }
 
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
-async function openDashboard() {
+async function openDashboard({ isolatesRuns = false } = {}) {
   const github = await startFakeGithub()
   const objects = r2Binding(memoryBucket())
   await imagesIn(objects).write(image, picture)
@@ -99,6 +99,7 @@ async function openDashboard() {
       }
     },
     storybooks: {
+      isolatesRuns,
       has: async (runId) => runId !== run.id,
       letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
     },
@@ -248,6 +249,15 @@ it("never opens the Storybook of a fork, whose code could read the other Storybo
   expect((await send("/storybooks/2026-01-08T13-00-00-1-1Z/", "ada")).status).toBe(403)
   // Nobody knows where the Storybook of an unknown run is from.
   expect((await send("/storybooks/2026-01-09T12-00-00-000Z/", "ada")).status).toBe(404)
+})
+
+it("opens the Storybook of a fork when each run has an address of its own", async () => {
+  const { saveRun, send } = await openDashboard({ isolatesRuns: true })
+  const id = "2026-01-08T12-00-00-000Z"
+  await saveRun({ ...run, id, branch: "eve:feature/buttons" })
+
+  expect((await send(`/storybooks/${id}/`, "bob")).headers.get("location")).toContain(id)
+  expect(await (await send(`/api/runs/${id}`, "bob")).json()).toMatchObject({ storybook: { state: "ready" } })
 })
 
 it("commits an approval to the pull request's branch in the reviewer's name", async () => {

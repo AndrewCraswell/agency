@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises"
+import { readdir, readFile, stat } from "node:fs/promises"
 import path from "node:path"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { StorybookStore } from "@better-apps/refracto/contracts/storybookStore"
@@ -6,14 +6,22 @@ import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { START_PAGE, storybookFolder } from "./storybookSite.ts"
 
 const UPLOADS_AT_ONCE = 32
+/** Far more than a Storybook needs. Storage costs money, and anyone's pull request can bring one. */
+const MOST_BYTES = 500_000_000
+const MOST_FILES = 20_000
 
 /**
  * Keeps the Storybooks of one project in an object store, where `storybookSite` finds them. The dashboard opens a Storybook
  * once its start page is there, so that page comes last. When an upload fails halfway, the run has no Storybook.
  */
-export function storybooksIn(objects: ObjectStore, project: string): StorybookStore {
+export function storybooksIn(
+  objects: ObjectStore,
+  project: string,
+  { takesForks = false }: Pick<StorybookStore, "takesForks"> = {}
+): StorybookStore {
   return {
     name: objects.name,
+    takesForks,
     async save(runId, buildDir) {
       const folder = storybookFolder(project, runId)
       const startPage = path.join(buildDir, START_PAGE)
@@ -22,6 +30,12 @@ export function storybooksIn(objects: ObjectStore, project: string): StorybookSt
 
       if (!files.includes(startPage)) {
         throw new Error(`There is no Storybook in ${buildDir}, because it has no ${START_PAGE}.`)
+      }
+
+      const sizes = await Promise.all(files.map(async (file) => (await stat(file)).size))
+
+      if (files.length > MOST_FILES || sizes.reduce((total, size) => total + size, 0) > MOST_BYTES) {
+        throw new Error("This Storybook is too large. The dashboard takes up to 500 MB and 20,000 files.")
       }
 
       async function upload(file: string) {

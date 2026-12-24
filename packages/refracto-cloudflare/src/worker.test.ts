@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import worker from "./worker.ts"
 
@@ -27,4 +27,17 @@ it("signs people in on one address, and shows Storybooks on the other", async ()
 
   expect(dashboard.headers.get("location")).toContain("https://github.com/login/oauth/authorize")
   expect(site.status).toBe(404)
+})
+
+it("can show each run's Storybook on an address of its own", async () => {
+  vi.resetModules()
+  const { default: newWorker } = await import("./worker.ts")
+  const answer = await newWorker.fetch(new Request("https://2026-01-07t12-00-00-000z.storybooks.example/?a=1"), {
+    ...settings,
+    STORYBOOK_ADDRESS: "https://*.storybooks.example",
+    GITHUB_CLIENT_ID: "client",
+    GITHUB_CLIENT_SECRET: "secret"
+  })
+
+  expect(answer.headers.get("location")).toBe("https://refracto.example.com/storybooks/2026-01-07T12-00-00-000Z/?a=1")
 })

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
@@ -12,19 +12,23 @@ const SITE = "https://storybooks.example.com"
 const DASHBOARD = "https://refracto.example.com"
 const RUN = "2026-01-07T12-00-00-000Z"
 const OTHER_RUN = "2026-01-08T12-00-00-000Z"
+/** Here each run has an address of its own. */
+const SITES = "https://*.storybooks.example"
+const RUN_SITE = "https://2026-01-07t12-00-00-000z.storybooks.example"
+const OTHER_RUN_SITE = "https://2026-01-08t12-00-00-000z.storybooks.example"
 
 /** Publishes a small Storybook for one run of the shop, and opens addresses as a browser does. */
-async function openSite() {
+async function openSite(siteUrl = SITE) {
   const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
   onTestFinished(() => rm(directory, { recursive: true }))
   await mkdir(path.join(directory, "assets"))
   await writeFile(path.join(directory, "index.html"), "<!doctype html><title>Shop</title>")
   await writeFile(path.join(directory, "assets", "big button.js"), "export {}")
   const objects = r2Binding(memoryBucket())
-  const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl: SITE, secret: "secret" })
+  const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl, secret: "secret" })
   await storybooksIn(objects, "shop").save(RUN, directory)
   const open = (url: string, cookie = "", headers = {}) =>
-    site.answer(new Request(new URL(url, SITE), { headers: { cookie, ...headers } }))
+    site.answer(new Request(new URL(url, siteUrl), { headers: { cookie, ...headers } }))
 
   return {
     open,
@@ -81,6 +85,18 @@ it("has no Storybook when only a part of it arrived", async () => {
   expect(await storybooksIn(objects, "shop").has(RUN)).toBe(true)
 })
 
+it("refuses a Storybook that is far too large", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+  onTestFinished(() => rm(directory, { recursive: true }))
+  await writeFile(path.join(directory, "index.html"), "")
+  await writeFile(path.join(directory, "video.mp4"), "")
+  await truncate(path.join(directory, "video.mp4"), 500_000_001)
+  const objects = r2Binding(memoryBucket())
+
+  await expect(storybooksIn(objects, "shop").save(RUN, directory)).rejects.toThrow("too large")
+  expect(await objects.list("", 10)).toEqual([])
+})
+
 it("shows a run's Storybook to someone the dashboard let in", async () => {
   const { enter, open } = await openSite()
   const { cookie, location } = await enter(RUN)
@@ -127,10 +143,52 @@ it("doesn't send the files of a page to the sign-in", async () => {
   expect((await open(`/${RUN}/assets/a.js`, "", { "sec-fetch-mode": "cors" })).status).toBe(401)
 })
 
-it("refuses to share the dashboard's address", () => {
+it.each([
+  `${DASHBOARD}/storybook`,
+  // The pages of a run could set cookies for the dashboard here.
+  "https://*.example.com"
+])("refuses to show Storybooks at %s, next to the dashboard", (siteUrl) => {
   const objects = r2Binding(memoryBucket())
 
-  expect(() =>
-    storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl: `${DASHBOARD}/storybook`, secret: "a" })
-  ).toThrow("another address")
+  expect(() => storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl, secret: "a" })).toThrow(
+    "another address"
+  )
+})
+
+it("can give each run an address of its own", async () => {
+  const { enter, open } = await openSite(SITES)
+  const { cookie, location } = await enter(RUN)
+  const page = await open(`${RUN_SITE}/`, cookie)
+
+  expect(location).toBe(`${RUN_SITE}/?path=%2Fstory%2Fbutton--primary`)
+  expect(cookie).toMatch(/^__Host-/)
+  expect(await page.text()).toContain("<title>Shop</title>")
+  // The files at the root of the site are the run's own.
+  expect((await open(`${RUN_SITE}/assets/big button.js`, cookie)).status).toBe(200)
+  expect((await open("https://shop.storybooks.example/", cookie)).status).toBe(404)
+})
+
+it("keeps the code of one run away from the others", async () => {
+  const { enter, open } = await openSite(SITES)
+  const { cookie } = await enter(RUN)
+  const page = await open(`${RUN_SITE}/`, cookie)
+
+  // The cookie of one run doesn't open another one.
+  expect((await open(`${OTHER_RUN_SITE}/index.html?a=1`, cookie)).headers.get("location")).toBe(
+    `${DASHBOARD}/storybooks/${OTHER_RUN}/index.html?a=1`
+  )
+  expect(Object.fromEntries(page.headers)).toMatchObject({
+    "content-security-policy": "frame-ancestors 'self'",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin"
+  })
+})
+
+it.each([
+  [SITE, `${SITE}/${RUN}//evil.example/`],
+  [SITES, `${RUN_SITE}//evil.example/`]
+])("never sends a pass to an address from a link (%s)", async (siteUrl, address) => {
+  const { letIn } = await openSite(siteUrl)
+
+  expect(await letIn(RUN, "/evil.example/")).toContain(`${address}?refracto-pass=`)
 })

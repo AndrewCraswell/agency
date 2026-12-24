@@ -46,6 +46,7 @@ interface Options {
   /** What an earlier try left behind. */
   hasStorybook?: boolean
   savedRun?: RunRecord
+  takesForks?: boolean
 }
 
 /** Starts to follow a run of a pull request, in a project that keeps its runs in a bucket. */
@@ -55,7 +56,8 @@ async function startFollowing({
   commit = "new",
   saveStorybook = () => Promise.resolve(),
   hasStorybook = false,
-  savedRun
+  savedRun,
+  takesForks
 }: Options = {}) {
   const startFolder = process.cwd()
   const project = await createTemporaryFolder()
@@ -82,7 +84,7 @@ async function startFollowing({
       project: "shop",
       reporters: [],
       records: { ...localFiles(), ...runs },
-      storybooks: { name: "memory", save, has: async () => hasStorybook }
+      storybooks: { name: "memory", save, has: async () => hasStorybook, takesForks }
     },
     run: {
       id: ID,
@@ -314,6 +316,19 @@ it("never publishes the Storybook of a fork", async () => {
   expect(statuses).toHaveLength(2)
   expect(comments[0]?.body).toContain("push them to the fork")
   expect(comments[0]?.body).not.toContain("storybook")
+})
+
+it("publishes the Storybook of a fork when each run has an address of its own", async () => {
+  const { addStorybook, comments, finish, following, save } = await startFollowing({
+    branch: "ada:buttons",
+    takesForks: true
+  })
+  addStorybook()
+  await expect.poll(() => comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
+  finish("cancelled")
+  await following
+
+  expect(save).toHaveBeenCalledOnce()
 })
 
 it("reports results that it can't save, and keeps the reason in its own log", async () => {

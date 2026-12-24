@@ -29,6 +29,6 @@ async function openCloud() {
   return {
     blobs: imagesIn(objects),
     records: { ...localFiles(), ...runsIn(objects, PROJECT) },
-    storybooks: storybooksIn(objects, PROJECT)
+    storybooks: storybooksIn(objects, PROJECT, { takesForks: process.env.FORK_STORYBOOKS === "true" })
   }
 }

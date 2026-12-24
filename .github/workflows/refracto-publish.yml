@@ -30,6 +30,7 @@ jobs:
         ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
       variables: |
         R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
+        FORK_STORYBOOKS=${{ vars.REFRACTO_FORK_STORYBOOKS }}
     secrets:
       # The account's ID is a secret too, because anyone can read the logs of a public repository.
       variables: |
