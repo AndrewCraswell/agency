@@ -109,6 +109,7 @@ const result = z
     unchangedSince: z.string().optional(),
     baseline: baselineEntrySchema.strict().extend({ image: image.nullable() }).nullable(),
     acceptedViolations: z.record(z.string(), z.number()),
+    isFlaky: z.boolean().optional(),
     outcome,
     decisions: z.strictObject({ image: z.null(), violations: z.null() })
   })

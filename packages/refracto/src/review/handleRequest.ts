@@ -85,12 +85,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["PUT", "runs", P.string, "ignored-areas"], async ([, , id]) =>
         done(source.setAreaIgnored(id, await readBody(areaSchema)))
       )
-      .with(["PUT", "flaky-stories"], async () => {
-        const { changeIds, isFlaky } = await readBody(
-          z.object({ changeIds: z.array(z.string()), isFlaky: z.boolean() })
-        )
+      .with(["PUT", "runs", P.string, "flaky-stories"], async ([, , id]) => {
+        const { storyIds, isFlaky } = await readBody(z.object({ storyIds: z.array(z.string()), isFlaky: z.boolean() }))
 
-        return done(source.setFlaky(changeIds, isFlaky))
+        return done(source.setFlaky(id, storyIds, isFlaky))
       })
       .with(["GET", "components"], async () => Response.json(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))

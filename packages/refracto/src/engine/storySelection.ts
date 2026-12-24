@@ -125,7 +125,7 @@ export async function selectStories(options: {
 export function takeOverResult(
   identity: StoryIdentity,
   { commit, stories }: SavedCaptures,
-  { baseline, acceptedViolations }: StoryBaseline
+  { baseline, acceptedViolations, isFlaky }: StoryBaseline
 ): StoryResult {
   const { image, content, accessibility } = stories[identity.key]!
 
@@ -135,6 +135,7 @@ export function takeOverResult(
     unchangedSince: commit,
     baseline,
     acceptedViolations,
+    isFlaky,
     outcome: {
       status: "captured",
       visual: { status: "unchanged", image, unstable: false },

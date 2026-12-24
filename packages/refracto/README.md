@@ -120,18 +120,31 @@ After you fix a story, do the same steps again. `accept --failures --all` replac
 story that you fixed blocks again if it breaks later. Accepting a picture of a story that no longer fails also takes it
 off the list. Failures can only be recorded from a run on `main` or `master`.
 
+## Flaky stories
+
+Some stories look different now and then, or fail now and then, although nobody changed them. Fix such a story if you
+can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual causes. Until then, open it in the review app
+and choose **Mark as flaky**.
+
+Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
+Its approved picture stays the same. New accessibility violations still need a decision, and so does removing the story.
+
+The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
+the pull request's branch. When the story is fixed, choose **Not flaky** in the same place.
+
 ## Use it in CI
 
 `refracto run` ends with one of these exit codes:
 
 | Code | Meaning                                                                                                                                                                      |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Nothing to review. Stories that already fail the same way on main don't count                                                                                                |
+| 0    | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes in flaky stories                                                       |
 | 1    | Something needs review or failed: a changed, new, or removed story, a new accessibility violation, or a new failure, where a story didn't render or its play function failed |
 | 2    | Refracto couldn't finish the run                                                                                                                                             |
 
 Each run also writes `report.json` and `junit.xml` to `.refracto/runs/<run>/`. The JUnit file has separate visual and
-accessibility tests for each story. A story that already fails on main is a skipped test there.
+accessibility tests for each story. A story that already fails on main is a skipped test there, and so is a flaky one
+that changed or failed.
 
 Baselines belong to one rendering environment: the system, the browser version, and how the machine draws a test page. A
 developer's PC and a CI machine usually have separate baselines. To share them, capture in one image on every computer

@@ -3,7 +3,7 @@ import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import { readBlob } from "../../engine/blobs.ts"
-import { saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
+import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
 import type { Person, SavedStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
@@ -46,6 +46,15 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const loadRuns = () => records.listRuns(mostRuns)
   /** The ID comes from a web address and can become part of a file path. */
   const findRun = async (id: string) => (/^[\w-]+$/.test(id) ? records.loadRun(id) : null)
+  const findRunToChange = async (id: string) => {
+    const run = await findRun(id)
+
+    if (!run) {
+      throw new Error("This run isn’t on this computer any more.")
+    }
+
+    return run
+  }
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
@@ -116,12 +125,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return HASH.test(id) ? ((await blobs.previews?.read(id)) ?? null) : null
     },
     async submitReview(runId, submission) {
-      const run = await findRun(runId)
-
-      if (!run) {
-        throw new Error("This run isn’t on this computer any more.")
-      }
-
+      const run = await findRunToChange(runId)
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
@@ -137,7 +141,16 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     setReviewer: async () => notImplemented("reviewers"),
     removeReviewer: async () => notImplemented("reviewers"),
     remindReviewer: async () => notImplemented("reviewers"),
-    setFlaky: async () => notImplemented("flakyStories"),
+    async setFlaky(runId, storyIds, isFlaky) {
+      const run = await findRunToChange(runId)
+      const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
+
+      if (unknown !== undefined) {
+        throw new Error(`This run has no story called ${unknown}.`)
+      }
+
+      await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
+    },
     setAreaIgnored: async () => notImplemented("ignoredAreas"),
     invite: async () => notImplemented("invitations"),
     saveSettings: async () => notImplemented("projectSettings"),

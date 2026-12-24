@@ -105,6 +105,33 @@ it("skips a story that already fails on main, and still says why it fails", asyn
   expect(xml).toMatch(/name="Fresh .*<failure message="The story didn't finish\.">No button\.<\/failure>/)
 })
 
+it("skips a flaky story that changed or failed", async () => {
+  const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+  const { outcome } = createResult()
+  const visual = {
+    status: "changed",
+    image: "new",
+    baseline: "old",
+    comparison: { status: "unavailable" },
+    unstable: false
+  } as const
+  const xml = await report(
+    createResult({ name: "Fails", isFlaky: true, outcome: failed }),
+    createResult({
+      name: "Changes",
+      isFlaky: true,
+      outcome: { ...(outcome as Extract<StoryOutcome, { status: "captured" }>), visual }
+    }),
+    createResult({ name: "Rests", isFlaky: true })
+  )
+
+  expect(xml).toContain('<testsuite name="Visual" tests="3" failures="0" skipped="2"')
+  expect(xml).toMatch(
+    /name="Fails .*<skipped message="The story didn't finish, but it is flaky\.">No button\.<\/skipped>/
+  )
+  expect(xml).toMatch(/name="Changes .*<skipped message="The image changed, but the story is flaky\."><\/skipped>/)
+})
+
 it("skips what wasn't captured, but not the violations that count as new today", async () => {
   const { outcome } = createResult()
   const accessibility = {

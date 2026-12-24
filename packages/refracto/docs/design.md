@@ -148,8 +148,13 @@ interface BaselineStore {
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
-// The image hash, the failing elements per rule, and how the story already fails on main
-type BaselineEntry = { image: string | null; violations: Record<string, number>; failure?: RecordedFailure }
+// The image hash, the failing elements per rule, how the story already fails on main, and whether it is flaky
+type BaselineEntry = {
+  image: string | null
+  violations: Record<string, number>
+  failure?: RecordedFailure
+  flaky?: true
+}
 type RecordedFailure = { reason: FailureReason; message: string }
 type BaselineManifest = { environment: CaptureEnvironment; createdAt: string; entries: Record<string, BaselineEntry> }
 type BaselineChange = { key: string; from: BaselineEntry | null; to: BaselineEntry | null } // null means no baseline
@@ -198,6 +203,7 @@ A contract enters the code when it has two adapters to describe, so `SitePublish
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
+| `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
 
@@ -248,6 +254,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A failure that is already on main waits for nobody.** Such a story is listed apart, under "Already failing on main". It
   isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
   another mode, that change still needs a review.
+- **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
+  Marking a story is saved straight away, and not with the review, because it isn't an approval.
 - **"Open in Storybook" only opens the build of the run on screen.** Refracto keeps one Storybook, `.refracto/storybook`, and
   notes in it which run it was built for. A new build removes the note first, so a build that fails belongs to no run. In
   other runs the link is turned off and says why.
@@ -404,6 +412,26 @@ but CI has no earlier runs, and the answer would change without a commit.
 - **Strict accessibility still blocks.** A story with `test: "error"` allows no violations, on any branch.
 
 The gap: whoever can commit to a branch can also edit its baselines. A pull request shows that change, as it does for images.
+
+## Flaky stories
+
+Some stories change or fail now and then, although nobody touched them. Someone can mark such a story as flaky in the review
+app. The mark is part of the story's baselines, in every mode, so it is reviewed, committed and merged like an approval.
+
+- **A changed picture or a failure in a flaky story doesn't block the merge.** The most common flaky story is one whose
+  interaction test sometimes fails, so leaving failures out would miss the point.
+- **New accessibility violations still need a decision.** They come from what the story contains, and rarely from timing. So
+  does the removal of the story.
+- **The approved picture stays the same.** Every run still captures the story and compares it. Someone who changed it on
+  purpose takes the mark away, approves the picture, and marks it again.
+- **Any branch can add the mark,** unlike a known failure. A person decides it by name, and the pull request shows it.
+- **It outlives a browser upgrade.** Until the story has a baseline in the new environment, the mark from the newest earlier
+  one counts.
+- **Flaky stories stay visible.** The terminal, both report files, and the review app list or count them apart. In JUnit they
+  are skipped tests.
+
+"Unstable" is something else: Refracto itself saw two captures disagree. That is only a label, and the story still needs a
+review.
 
 ## Publishing the Storybook
 
@@ -722,7 +750,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Nothing to review. Stories that already fail the same way on main don't count |
+| 0 | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes and failures in flaky stories |
 | 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a new failure: a story that didn't render or whose play function failed |
 | 2 | Refracto could not finish the run |
 

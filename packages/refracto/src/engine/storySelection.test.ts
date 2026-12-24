@@ -211,12 +211,13 @@ it("takes over a result with the violations that count as new today", () => {
     before
   )
   const [story] = planOf("button")
-  const known = { baseline: null, previous: null, knownFailure: null }
+  const known = { baseline: null, previous: null, knownFailure: null, isFlaky: true }
   const take = (acceptedViolations: Record<string, number>) =>
     takeOverResult(story!, captures, { ...known, acceptedViolations })
 
   expect(take({})).toMatchObject({
     unchangedSince: "abc",
+    isFlaky: true,
     outcome: {
       visual: { status: "unchanged", image: "image-of-button" },
       accessibility: { reused: true, violations: [{ rule: "color-contrast", isNew: true }] }

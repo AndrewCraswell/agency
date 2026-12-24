@@ -280,8 +280,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async setNoticesUnread(ids, isUnread) {
       notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))
     },
-    async setFlaky(changeIds, isFlaky) {
-      for (const id of changeIds) {
+    async setFlaky(_runId, storyIds, isFlaky) {
+      for (const id of storyIds) {
         if (isFlaky) {
           flaky.add(id)
         } else {

@@ -19,26 +19,46 @@ export type ReviewDecision =
 /** The branch and commit that git has checked out. The baselines are files in it, so an approval lands there. */
 export type Checkout = Pick<RunRecord, "branch" | "commit">
 
+export interface FlakyMark {
+  storyIds: readonly string[]
+  isFlaky: boolean
+}
+
+interface ChangedRun {
+  run: RunRecord
+  /** What has to change in the baselines too. */
+  changes: BaselineChange[]
+}
+
 /**
  * Records review decisions, and lists the baseline changes that follow from them. `baselines` holds what is approved
- * now. Without it, every decision that the run already has counts as saved.
+ * now. Without it, everything that the run already has counts as saved.
  */
 export function applyDecisions(
   run: RunRecord,
   decisions: readonly ReviewDecision[],
   baselines?: BaselineManifest["entries"]
-): { run: RunRecord; changes: BaselineChange[] } {
-  const decided = run.results.map((result) =>
+): ChangedRun {
+  const decide = (result: StoryResult) =>
     decisions
       .filter(
         ({ key, part }) =>
           key === result.key && (part === "failure" ? canRecordFailure(result) : needsReview(result, part))
       )
       .reduce(decidePart, result)
-  )
+
+  return changeResults(run, decide, baselines)
+}
+
+function changeResults(
+  run: RunRecord,
+  change: (result: StoryResult) => StoryResult,
+  baselines: BaselineManifest["entries"] | undefined
+): ChangedRun {
+  const changed = run.results.map(change)
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
-  const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: decided })
-  const results = endsWait ? decided.map((result) => setHeld(result, [])) : decided
+  const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: changed })
+  const results = endsWait ? changed.map((result) => setHeld(result, [])) : changed
   const changes = run.results.flatMap((result, index) => {
     const next = results[index]!
 
@@ -46,13 +66,25 @@ export function applyDecisions(
       return []
     }
 
-    const from = baselines ? findReplacedEntry(result, baselines[result.key] ?? null) : approvedEntry(result)
-    const to = approvedEntry(next)
+    const { from, to } = changeEntry(result, next, baselines ? (baselines[result.key] ?? null) : savedEntry(result))
 
     return isEqual(from, to) ? [] : [{ key: result.key, from, to }]
   })
 
   return { run: { ...run, results }, changes }
+}
+
+/** Marking a rejected picture as flaky also takes the rejection back, because the picture no longer needs a decision. */
+function markFlaky(result: StoryResult, isFlaky: boolean): StoryResult {
+  const { decisions, isFlaky: wasFlaky = false, outcome } = result
+
+  if (outcome.status === "removed" || isFlaky === wasFlaky) {
+    return result
+  }
+
+  const image = isFlaky && decisions.image === "rejected" ? null : decisions.image
+
+  return { ...result, isFlaky, decisions: { ...decisions, image } }
 }
 
 /** Records one decision. An approval that a review held back for the same part no longer waits. */
@@ -92,7 +124,25 @@ export async function saveDecisions(
   checkBranch(run, checkout)
 
   // Someone else may have decided on other stories since this run was read.
-  return records.updateRun(run.id, (latest) => updateApproved(records, latest, decisions))
+  return records.updateRun(run.id, (latest) => updateApproved(records, latest, decide(decisions)))
+}
+
+/**
+ * Marks stories as flaky in every mode, or takes the mark away. Updates the baselines and the saved run together, and
+ * returns the updated run.
+ */
+export async function saveFlakyMark(
+  records: RecordStore,
+  run: RunRecord,
+  { storyIds, isFlaky }: FlakyMark,
+  checkout: Checkout
+): Promise<RunRecord> {
+  checkBranch(run, checkout)
+  const mark = (result: StoryResult) => (storyIds.includes(result.storyId) ? markFlaky(result, isFlaky) : result)
+
+  return records.updateRun(run.id, (latest) =>
+    updateApproved(records, latest, (current, baselines) => changeResults(current, mark, baselines))
+  )
 }
 
 /**
@@ -115,7 +165,7 @@ export async function saveReview(
         decision === "rejected" &&
         latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
     )
-    const current = takenBack.length > 0 ? await updateApproved(records, latest, takenBack) : latest
+    const current = takenBack.length > 0 ? await updateApproved(records, latest, decide(takenBack)) : latest
     const reviewed = { ...applyDecisions(current, decisions).run, review }
 
     return holdsBackApprovals(reviewed)
@@ -123,7 +173,7 @@ export async function saveReview(
           ...reviewed,
           results: reviewed.results.map((result, index) => holdApprovals(result, current.results[index]!))
         }
-      : updateApproved(records, { ...current, review }, decisions)
+      : updateApproved(records, { ...current, review }, decide(decisions))
   })
 }
 
@@ -138,19 +188,21 @@ function holdApprovals(result: StoryResult, before: StoryResult): StoryResult {
   return setHeld(result, heldApprovals)
 }
 
-/** Applies decisions to a run and to the baselines. Returns the run, which the caller still has to save. */
-async function updateApproved(
-  records: RecordStore,
-  run: RunRecord,
-  decisions: readonly ReviewDecision[]
-): Promise<RunRecord> {
+type ChangeRun = (run: RunRecord, baselines: BaselineManifest["entries"]) => ChangedRun
+
+function decide(decisions: readonly ReviewDecision[]): ChangeRun {
+  return (run, baselines) => applyDecisions(run, decisions, baselines)
+}
+
+/** Changes a run, and the baselines with it. Returns the run, which the caller still has to save. */
+async function updateApproved(records: RecordStore, run: RunRecord, change: ChangeRun): Promise<RunRecord> {
   const { project, branch, commit, environment } = run
   const scope = { project, branch, commit, environment }
   const approved = await records.loadBaselines(scope)
-  const { run: decided, changes } = applyDecisions(run, decisions, approved?.entries ?? {})
+  const { run: changed, changes } = change(run, approved?.entries ?? {})
   await records.updateBaselines(scope, changes)
 
-  return decided
+  return changed
 }
 
 /** Whether a submitted review rejected something, so that its approvals aren't in the baselines. */
@@ -212,27 +264,79 @@ export function findPreviousComparison({ outcome }: StoryResult): ImageCompariso
  * For anything else, another run changed the baseline, and the store refuses the change.
  */
 function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): BaselineEntry | null {
+  const { acceptedViolations, baseline } = result
+  const approved = withoutMark(current)
+  // Marking a story that has no baseline here yet writes down the violations that another environment accepted.
+  const isOnlyMarked = isEqual(approved, withoutFailure(null, acceptedViolations)) && baseline === null
   const released = setHeld(result, [])
   const choices = [null, "accepted"] as const
   const recorded = [{}, { failure: "accepted" }] as const
   const isOwn = choices.some((image) =>
     choices.some((violations) =>
       recorded.some((failure) =>
-        isEqual(approvedEntry({ ...released, decisions: { image, violations, ...failure } }), current)
+        isEqual(approvedEntry({ ...released, decisions: { image, violations, ...failure } }), approved)
       )
     )
   )
 
-  return isOwn ? current : result.baseline
+  return isOwn || isOnlyMarked ? current : baseline
 }
 
-/** Works out the baseline that follows from a result's decisions so far. */
+/** Works out which entry a change to a result replaces, and with what. `current` is what the baselines say now. */
+function changeEntry(
+  result: StoryResult,
+  next: StoryResult,
+  current: BaselineEntry | null
+): Pick<BaselineChange, "from" | "to"> {
+  const approved = approvedEntry(next)
+  const isMarkChanged = Boolean(next.isFlaky) !== Boolean(result.isFlaky)
+
+  // A mark approves nothing, so it leaves alone what another run has approved since.
+  if (isMarkChanged && isEqual(approved, approvedEntry(result))) {
+    return { from: current, to: setMark(withoutMark(current), next) }
+  }
+
+  const from = findReplacedEntry(result, current)
+  const isDeleted = next.outcome.status === "removed" && approved === null
+  // Someone may have marked the story in another run since, and an approval leaves that alone.
+  const isFlaky = from && !isMarkChanged ? from.flaky === true : next.isFlaky === true
+
+  return { from, to: isDeleted || !(isFlaky || isMarkChanged) ? approved : setMark(approved, { ...next, isFlaky }) }
+}
+
+/** What the baselines say when everything in a result is saved. */
+function savedEntry(result: StoryResult): BaselineEntry | null {
+  const approved = approvedEntry(result)
+
+  return result.isFlaky ? setMark(approved, result) : approved
+}
+
+/** Always returns an entry. Without one here, the next run would find the mark that an earlier environment has. */
+function setMark(
+  approved: BaselineEntry | null,
+  { acceptedViolations, isFlaky }: Pick<StoryResult, "acceptedViolations" | "isFlaky">
+): BaselineEntry {
+  const entry = approved ?? { image: null, violations: acceptedViolations }
+
+  return isFlaky ? { ...entry, flaky: true } : entry
+}
+
+/** Leaves out the flaky mark, which isn't an approval. Null when nothing else is there. */
+function withoutMark(entry: BaselineEntry | null): BaselineEntry | null {
+  if (!entry) {
+    return null
+  }
+
+  return entry.failure ? omit(entry, ["flaky"]) : withoutFailure(entry.image, entry.violations)
+}
+
+/** Works out what is approved after a result's decisions so far. */
 function approvedEntry(result: StoryResult): BaselineEntry | null {
   const { acceptedViolations, baseline, decisions, outcome } = withoutHeldApprovals(result)
   const isDecided = Object.values(decisions).includes("accepted")
 
   if (!isDecided) {
-    return baseline
+    return withoutMark(baseline)
   }
 
   const image = baseline?.image ?? null

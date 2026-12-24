@@ -99,7 +99,8 @@ isn't available.
 | Which styles changed, such as "Corner radius 2px to 4px" | "Refracto can't say which styles changed yet" | Record computed styles during capture, and compare them |
 | "Same change elsewhere", and approving those together | Left out | Match the recorded style changes between stories |
 | Large runs grouped by what changed | Every story is listed on its own | The same matching, for the whole run |
-| Marking a story as flaky | A message says that it isn't available. Such stories aren't set aside | Save the mark with the baselines |
+| Marking a story as flaky from the library of the hosted dashboard | A message says to do it in a pull request's review, because the library shows the main branch | Open a pull request with the mark |
+| Marking a story as flaky in the terminal | Only the review app can | A command that saves the mark, like `refracto accept` |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Ignoring an area of a picture | A message says that it isn't available | Save the area with the baseline, and leave it out of the comparison |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |

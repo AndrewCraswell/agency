@@ -96,6 +96,29 @@ it("commits to the pull request's own branch", async () => {
   expect(await baselines.loadBaselines({ ...scope, branch: "feature/cards" })).toBeNull()
 })
 
+it("says in the commit when stories were only marked as flaky", async () => {
+  const { commits, connect } = await startFakeGithub()
+  const baselines = connect()
+  const approved = { image: "one", violations: {} }
+  const marked = { ...approved, flaky: true } as const
+  const [light, dark] = ["button/light", "button/dark"].map((key) => ({ key, from: null, to: approved })) as [
+    typeof added,
+    typeof added
+  ]
+  await baselines.updateBaselines(scope, [light, dark])
+  await baselines.updateBaselines(
+    scope,
+    [light, dark].map(({ key }) => ({ key, from: approved, to: marked }))
+  )
+  await baselines.updateBaselines(scope, [{ key: light.key, from: marked, to: approved }])
+
+  expect(commits.slice(1)).toEqual([
+    "feature/buttons: Mark 1 story as flaky in Refracto",
+    "feature/buttons: Take the flaky mark off 1 story in Refracto"
+  ])
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [light.key]: approved, [dark.key]: marked })
+})
+
 it("doesn't commit to the main branch or to a fork", async () => {
   const { commits, connect } = await startFakeGithub()
 

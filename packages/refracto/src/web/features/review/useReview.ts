@@ -19,6 +19,7 @@ import {
   findBlock,
   groupOf,
   isSetAside,
+  isSettledFlaky,
   isWaiting,
   newIssuesOf,
   verdictOf,
@@ -143,11 +144,11 @@ export function useReview(run: RunDetails) {
         }
       })),
     markFlaky: (changes: readonly Change[], isFlaky: boolean) =>
-      attempt(() => setFlaky({ changeIds: changes.map(({ id }) => id), isFlaky }).unwrap()),
+      attempt(() => setFlaky({ runId: run.id, storyIds: changes.map(({ id }) => id), isFlaky }).unwrap()),
     toSubmission: (): ReviewSubmission => ({
       verdicts: Object.fromEntries(
         run.changes.flatMap((change) => {
-          const verdict = verdictOf(change, draft)
+          const verdict = verdictOf(change, draft) ?? (isSettledFlaky(change, draft) ? "approved" : null)
 
           return verdict ? [[change.id, verdict]] : []
         })

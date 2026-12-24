@@ -120,7 +120,8 @@ export interface ReviewSource {
   setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
   removeReviewer(runId: string, personId: string): Promise<void>
   remindReviewer(runId: string, personId: string): Promise<void>
-  setFlaky(changeIds: readonly string[], isFlaky: boolean): Promise<void>
+  /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
+  setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>
   setAreaIgnored(runId: string, choice: AreaChoice): Promise<void>
   invite(email: string): Promise<void>
   saveSettings(settings: ProjectSettings): Promise<void>

@@ -24,12 +24,11 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
   const { ordered } = review
   const position = ordered.findIndex(({ id }) => id === change.id)
   const name = `${change.title} ${change.subtitle}`
+  // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
   const canBeFlaky =
-    review.isLive &&
     run.unit === "story" &&
-    change.needsDecision &&
-    change.status !== "new" &&
-    review.verdictOf(change) === null
+    (change.flaky !== null ||
+      (review.isLive && change.needsDecision && change.status === "changed" && review.verdictOf(change) === null))
 
   const open = ({ id: changeId }: Change) =>
     navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId }, search: comments.search })

@@ -1,7 +1,7 @@
-import { groupBy } from "es-toolkit"
+import { groupBy, partition } from "es-toolkit"
 import type { Box, FailureReason, ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { findPreviousComparison } from "../../engine/decisions.ts"
-import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, needsReview } from "../../engine/gate.ts"
+import { hasFailedAccessibility, hasKnownFailure, hasNewFailure, isSetAside, needsReview } from "../../engine/gate.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, Verdict } from "../model.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
@@ -25,9 +25,14 @@ export function listChangedStories(run: RunRecord): StoryResult[][] {
   return listStories(run).filter((results) => results.some(isChange))
 }
 
-/** Lists the stories that only fail the way they already do on the main branch. */
-export function listKnownFailures(run: RunRecord): StoryResult[][] {
-  return listStories(run).filter((results) => results.some(hasKnownFailure) && !results.some(isChange))
+/** Lists the stories that nobody has to look at: the flaky ones, then those that already fail on the main branch. */
+export function listStoriesSetAside(run: RunRecord): StoryResult[][] {
+  const [flaky, rest] = partition(
+    listStories(run).filter((results) => !results.some(isChange)),
+    (results) => results.some(isSetAside)
+  )
+
+  return [...flaky, ...rest.filter((results) => results.some(hasKnownFailure))]
 }
 
 function listStories(run: RunRecord): StoryResult[][] {
@@ -49,7 +54,7 @@ export async function describeChange(
   const first = results[0]!
   const { component, kind } = describeStory(first)
   const changes = results.filter(isChange)
-  const newFailures = results.filter(hasNewFailure)
+  const newFailures = results.filter((result) => result.outcome.status === "failed" && !hasKnownFailure(result))
   const knownFailures = results.filter(hasKnownFailure)
   const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
   const failures = failsOnMain ? knownFailures : newFailures
@@ -69,11 +74,11 @@ export async function describeChange(
     size: 1,
     spread: null,
     issues: describeIssues(results),
-    needsDecision: changes.length > 0,
+    needsDecision: changes.length > 0 || results.some(isSetAside),
     failsOnMain,
     failure: describeFailure(failures),
     test: describeTest(results, failures),
-    flaky: null,
+    flaky: results.some(({ isFlaky }) => isFlaky) ? { evidence: null } : null,
     isUnstable: results.some(
       ({ outcome }) =>
         outcome.status === "captured" && outcome.visual.status !== "unchanged" && outcome.visual.unstable === true

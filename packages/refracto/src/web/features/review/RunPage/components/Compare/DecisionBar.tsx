@@ -59,7 +59,7 @@ export function DecisionBar(props: DecisionBarProps) {
             <StatusIcon status={decision.status} />
             <Body1Strong>{decision.label}</Body1Strong>
           </span>
-          {review.isLive && change.needsDecision && (
+          {(verdict ? review.isLive : change.flaky) && (
             <Button
               appearance="subtle"
               size={size}

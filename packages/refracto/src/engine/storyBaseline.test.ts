@@ -50,11 +50,19 @@ it("keeps a failure that was recorded before a browser upgrade, until the story 
   expect(findStoryBaseline(key, manifest("152", { image: "current", violations: {} }), earlier).knownFailure).toBeNull()
 })
 
+it("keeps the flaky mark after a browser upgrade, until someone takes it away here", () => {
+  const earlier = [manifest("151", { image: "approved", violations: {}, flaky: true })]
+
+  expect(findStoryBaseline(key, manifest("152"), earlier).isFlaky).toBe(true)
+  expect(findStoryBaseline(key, manifest("152", { image: null, violations: {} }), earlier).isFlaky).toBe(false)
+})
+
 it("finds nothing for a story that no environment has", () => {
   expect(findStoryBaseline(key, null, [manifest("151")])).toEqual({
     baseline: null,
     previous: null,
     acceptedViolations: {},
-    knownFailure: null
+    knownFailure: null,
+    isFlaky: false
   })
 })

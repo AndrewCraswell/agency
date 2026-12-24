@@ -43,13 +43,16 @@ export function isSameFailure(recorded: RecordedFailure, failure: RecordedFailur
   return before?.reason === now?.reason && before?.message === now?.message
 }
 
-/** Whether the baselines don't say how the story fails now, or still say that it fails when it no longer does. */
-export function isRecordOutdated({ baseline, outcome }: StoryResult): boolean {
+/**
+ * Whether the baselines don't say how the story fails now, or still say that it fails when it no longer does. A flaky
+ * story fails now and then, so nobody has to record it.
+ */
+export function isRecordOutdated({ baseline, isFlaky, outcome }: StoryResult): boolean {
   const recorded = baseline?.failure
 
   if (outcome.status !== "failed") {
     return recorded !== undefined
   }
 
-  return !recorded || !isSameFailure(recorded, outcome)
+  return !isFlaky && (!recorded || !isSameFailure(recorded, outcome))
 }

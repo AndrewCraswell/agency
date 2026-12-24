@@ -48,6 +48,11 @@ export function isSetAside(change: Change, draft: Draft): boolean {
   )
 }
 
+/** Whether nothing but a flaky story's new issues needed a decision, and this person accepted them all. */
+export function isSettledFlaky(change: Change, draft: Draft): boolean {
+  return change.flaky !== null && change.issues.some(isOpenIssue) && isSetAside(change, draft)
+}
+
 export function isWaiting(change: Change, draft: Draft): boolean {
   return !verdictOf(change, draft) && !isSetAside(change, draft)
 }

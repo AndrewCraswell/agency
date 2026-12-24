@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
 import { EMPTY_DRAFT, type Draft } from "./drafts.ts"
-import { countWithDraft, describeFlag, findBlock, groupOf, isWaiting, leadShot } from "./review.ts"
+import { countWithDraft, describeFlag, findBlock, groupOf, isSettledFlaky, isWaiting, leadShot } from "./review.ts"
 
 const failed = sampleChange("dialog--default")
 const withIssues = sampleChange("button--form")
@@ -42,6 +42,15 @@ describe("what holds back an approval", () => {
     expect(groupOf({ ...failed, issues: [], flaky }, EMPTY_DRAFT)).toBe("flaky")
     expect(groupOf({ ...withIssues, flaky }, EMPTY_DRAFT)).toBe("attention")
   })
+})
+
+it("counts a flaky story as settled once its last new issue is accepted", () => {
+  const flaky = { ...withIssues, flaky: { evidence: null } }
+  const newIssues = withIssues.issues.filter(({ isNew }) => isNew).map(({ id }) => id)
+
+  expect(isSettledFlaky(flaky, EMPTY_DRAFT)).toBe(false)
+  expect(isSettledFlaky(flaky, accept(newIssues))).toBe(true)
+  expect(isSettledFlaky({ ...plain, flaky: { evidence: null } }, EMPTY_DRAFT)).toBe(false)
 })
 
 describe("a changed story whose approved picture isn’t on this computer", () => {

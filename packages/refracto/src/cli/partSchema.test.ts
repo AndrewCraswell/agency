@@ -42,6 +42,7 @@ it("keeps everything that a run can hold", () => {
     ...createRun([
       unchanged,
       { ...unchanged, unchangedSince: "abc" },
+      { ...unchanged, isFlaky: true, baseline: { image: baseline, violations: {}, flaky: true } },
       resultOf(captured({ status: "changed", image, baseline, comparison, unstable: true, unstableInRun: "run-0" })),
       resultOf(
         captured({ status: "new", image, previous: { environment, image: baseline, comparison }, unstable: true })

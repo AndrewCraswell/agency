@@ -59,6 +59,7 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
         removed: 0,
         failed: 1,
         knownFailures: 0,
+        flaky: 0,
         unstable: 0,
         accessibilityFailures: 0,
         toReview: []

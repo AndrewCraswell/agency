@@ -26,7 +26,7 @@ export function VisualTab({ run, change, shot, review, onOpenChange }: VisualTab
         </InlineMessage>
       )}
       {change.flaky && (
-        <InlineMessage intent="info" title={change.flaky.evidence ? "Flaky." : "You marked this as flaky."}>
+        <InlineMessage intent="info" title={change.flaky.evidence ? "Flaky." : "Marked as flaky."}>
           {change.flaky.evidence
             ? `It changed on its own in ${change.flaky.evidence}, so it doesn’t block.`
             : "It doesn’t block, and its baseline stays the same."}

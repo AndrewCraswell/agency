@@ -10,7 +10,7 @@ import {
   findComparison,
   findVerdict,
   listChangedStories,
-  listKnownFailures
+  listStoriesSetAside
 } from "./describeChanges.ts"
 import { describeNotCaptured } from "./describeNotCaptured.ts"
 import { describeStory } from "./describeStory.ts"
@@ -64,7 +64,7 @@ export async function describeRun(run: RunRecord, me: Person, findPicture: FindP
   const [summary, changes] = await Promise.all([
     summarizeForReview(run, me, findPicture),
     Promise.all(
-      [...listChangedStories(run), ...listKnownFailures(run)].map((results) =>
+      [...listChangedStories(run), ...listStoriesSetAside(run)].map((results) =>
         describeChange(run, results, findPicture)
       )
     )

@@ -10,6 +10,8 @@ export interface StoryBaseline {
   acceptedViolations: Readonly<Record<string, number>>
   /** How the story already fails on the main branch, from the same environment as the violations. */
   knownFailure: RecordedFailure | null
+  /** Whether someone marked the story as flaky, from the same environment as the violations. */
+  isFlaky: boolean
 }
 
 /**
@@ -34,6 +36,7 @@ export function findStoryBaseline(
     baseline,
     previous: baseline?.image ? null : (previous[0] ?? null),
     acceptedViolations: newest?.violations ?? {},
-    knownFailure: newest?.failure ?? null
+    knownFailure: newest?.failure ?? null,
+    isFlaky: newest?.flaky === true
   }
 }

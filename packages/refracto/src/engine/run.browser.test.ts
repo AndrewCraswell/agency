@@ -7,6 +7,7 @@ import type { RunRecord } from "../contracts/runRecord.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { saveFlakyMark } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 import type { RunPlan } from "./run.ts"
 import { joinParts } from "./runParts.ts"
@@ -76,6 +77,28 @@ describe("comparing with baselines", () => {
       ["story/light", "captured"],
       ["story/night", "captured"]
     ])
+  })
+
+  it("passes when only a flaky story changed or failed, until someone takes the mark away", async () => {
+    const project = await createProject()
+    const first = await project.run({ clock: `root.innerHTML = "<h1>9:41</h1>"` })
+    await project.acceptEverything(first)
+    const mark = (run: RunRecord, isFlaky: boolean) =>
+      saveFlakyMark(project.records, run, { storyIds: ["clock"], isFlaky }, run)
+    const later = { clock: `root.innerHTML = "<h1>9:42</h1>"` }
+    await mark(first, true)
+    const second = await project.run(later)
+
+    expect(summarizeRun(second)).toMatchObject({ passed: true, flaky: 1, changed: 0 })
+    expect(outcomeOf(second, "clock/default")).toMatchObject({ visual: { status: "changed" } })
+
+    const broken = await project.run({ clock: `emit("storyThrewException", new Error("No clock"))` })
+
+    expect(summarizeRun(broken)).toMatchObject({ passed: true, flaky: 1, failed: 0 })
+
+    await mark(second, false)
+
+    expect(summarizeRun(await project.run(later))).toMatchObject({ passed: false, flaky: 0, changed: 1 })
   })
 
   it("tells an unstable story apart from a changed one", async () => {
