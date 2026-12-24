@@ -1,6 +1,7 @@
 import { Body1, Button, mergeClasses, Popover, PopoverSurface } from "@fluentui/react-components"
 import { useCallbackRef } from "@mantine/hooks"
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { flushSync } from "react-dom"
 import type { Change, Conversation, Picture, RunDetails } from "../../../../review/model.ts"
 import { MOST_PICTURES } from "../../../../review/source.ts"
 import { useNotify } from "../../hooks/useNotify.tsx"
@@ -73,12 +74,12 @@ export function CommentBox(props: CommentBoxProps) {
     onChange({ ...draft, pictures: [...draft.pictures, ...pictures] })
   )
 
-  function moveCaret(caret: number) {
-    // The new text has to be in the field before the caret can go to its end.
-    requestAnimationFrame(() => {
-      field.current?.focus()
-      field.current?.setSelectionRange(caret, caret)
-    })
+  /** Makes a change to the text, and puts the caret where people go on typing. */
+  function changeText(change: () => void, caret: number) {
+    // The caret has to move right away. Letters that someone types before it does would end up in the wrong place.
+    flushSync(change)
+    field.current?.focus()
+    field.current?.setSelectionRange(caret, caret)
   }
 
   function handlePick(query: MentionQuery, { id, name, memberCount, person }: Candidate) {
@@ -86,8 +87,7 @@ export function CommentBox(props: CommentBoxProps) {
     const picked = { start: query.start, mention: { id, name, memberCount } }
     const mentions = followMentions(draft, { text, caret }, picked)
     const guests = person && !person.canOpenProject ? addGuest(draft.guests, person) : draft.guests
-    onChange({ ...draft, text, mentions, guests })
-    moveCaret(caret)
+    changeText(() => onChange({ ...draft, text, mentions, guests }), caret)
   }
 
   function handleText(text: string, caret: number) {
@@ -98,9 +98,10 @@ export function CommentBox(props: CommentBoxProps) {
 
   function handleInsert(added: string) {
     const { text, caret } = insertText(draft.text, field.current?.selectionStart ?? draft.text.length, added)
-    setIsUsed(true)
-    handleText(text, caret)
-    moveCaret(caret)
+    changeText(() => {
+      setIsUsed(true)
+      handleText(text, caret)
+    }, caret)
   }
 
   async function handleFiles(files: readonly File[]) {

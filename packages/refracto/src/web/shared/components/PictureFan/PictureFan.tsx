@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { PictureSpread } from "../PictureSpread/PictureSpread.tsx"
-import { usePictureFanStyles } from "./PictureFan.styles.ts"
+import { FAN_WIDTH, usePictureFanStyles } from "./PictureFan.styles.ts"
 import { samples, type SampleName } from "./samples.ts"
 
 export interface PictureFanProps {
@@ -23,7 +23,7 @@ export function PictureFan({ names, badge }: PictureFanProps) {
     <div aria-hidden className={classes.fan}>
       <PictureSpread
         sheets={names.map((name) => ({ picture: samples[name] }))}
-        places={PLACES}
+        places={PLACES.map((place) => ({ ...place, maxWidth: `${(100 * place.width) / FAN_WIDTH}%` }))}
         sheetClassName={classes.sheet}
       />
       {badge && <span className={classes.badge}>{badge}</span>}

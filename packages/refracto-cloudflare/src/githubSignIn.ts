@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth"
 import type { SignIn } from "./dashboard.ts"
+import { signInProblem } from "./signInProblem.ts"
 
 /** GitHub's tokens stop working after eight hours, so people sign in again before that. GitHub rarely asks anything. */
 const SESSION_SECONDS = 7.5 * 60 * 60
+const PROBLEM = "/auth/problem"
 
 export interface GithubSignInOptions {
   /** The dashboard's own address, such as `https://refracto.example.com`. */
@@ -22,14 +24,21 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
     secret,
     socialProviders: { github: { clientId, clientSecret } },
     session: { cookieCache: { enabled: true, maxAge: SESSION_SECONDS, strategy: "jwe" } },
-    account: { storeStateStrategy: "cookie", storeAccountCookie: true }
+    account: { storeStateStrategy: "cookie", storeAccountCookie: true },
+    onAPIError: { errorURL: `${address}${PROBLEM}` }
   })
 
   return {
     async start({ headers, url }) {
       const { pathname, search } = new URL(url)
+      // With the dashboard's address, because a browser takes a path that starts with two slashes for another website.
+      const page = `${address}${pathname}${search}`
       const answer = await auth.api.signInSocial({
-        body: { provider: "github", callbackURL: `${pathname}${search}` },
+        body: {
+          provider: "github",
+          callbackURL: page,
+          errorCallbackURL: `${PROBLEM}?page=${encodeURIComponent(page)}`
+        },
         headers,
         returnHeaders: true
       })
@@ -38,7 +47,11 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
       return new Response(null, { status: 302, headers: next })
     },
-    finish: (request) => auth.handler(request),
+    async finish(request) {
+      const url = new URL(request.url)
+
+      return url.pathname === PROBLEM ? signInProblem(url) : auth.handler(request)
+    },
     async findReviewer({ headers }) {
       const session = await auth.api.getSession({ headers })
 

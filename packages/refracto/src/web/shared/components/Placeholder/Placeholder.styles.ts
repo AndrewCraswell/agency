@@ -4,6 +4,8 @@ import { PLAIN_TINT } from "../../surfaces.ts"
 export const usePlaceholderStyles = makeStyles({
   root: {
     display: "grid",
+    // Without it, a picture that is wider than a phone widens the column.
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: "24px",
     justifyItems: "center",
     alignContent: "center",
