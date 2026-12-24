@@ -184,11 +184,11 @@
       "violations": {}
     },
     "pages-library--list/default": {
-      "image": "8e2761d05390786eb04f27a0e432c001539ff500738956ce76022f71e5c741ba",
+      "image": "ec1d5b5cb944b36787549914c9f59f2dfb04d1a316002162b2931e2ed768442b",
       "violations": {}
     },
     "pages-library--loading/default": {
-      "image": "7dff0796bff8a34d4ab9659de40bd003453ee0b6f8667c8a3f8fdfedd64245e0",
+      "image": "27285a119e548ec8ca86e2a2b850cee6a2f0f71d35c1f33102a8581cc6ed7543",
       "violations": {}
     },
     "pages-library--no-components-yet/default": {
@@ -196,15 +196,15 @@
       "violations": {}
     },
     "pages-library--nothing-matches/default": {
-      "image": "6632f2a1f41507da8ee8e2295ba2a81c91329ba6f240f2a87c5021632e1c1109",
+      "image": "ab35478a07871750128f15e940e50f1954bf113c654c3a29545a97737698acdb",
       "violations": {}
     },
     "pages-library--pictures/default": {
-      "image": "a75eb774e83de75b2fa2982f78a78713dba8cb68eef053b55523405d48addea5",
+      "image": "8b538d957237686eb244e9da709fc619197079a9322f6a2e7ead326c94783bd1",
       "violations": {}
     },
     "pages-library--storybook-from-another-run/default": {
-      "image": "909ddf3dc386dd235e265c7693c44e268b8d37382074ffa5205c13b83c949667",
+      "image": "c8773b273416e5b8f787888d5f39725b0b8b1871dc7f8f43dde0c7b0d7e601d3",
       "violations": {}
     },
     "pages-library--unavailable/default": {
@@ -244,7 +244,7 @@
       "violations": {}
     },
     "pages-run--about-the-run/default": {
-      "image": "8b8659f08a62b0839c2588fef1d596c50c367fe405c1d59089a42dac01bb3fd8",
+      "image": "00fd72319ddda03e1cd8d8d96822390b12f0c2b655b5d694ec63e4975c34458f",
       "violations": {}
     },
     "pages-run--accepted-issue/default": {
@@ -336,7 +336,7 @@
       "violations": {}
     },
     "pages-run--getting-ready/default": {
-      "image": "ce5ca9cec6d1d07cf90f2dfbe9fad56f9b143c0c2c3e3aebbfca3252f11f10a4",
+      "image": "d6632396fe5989647a37c6738c8bf8c6eb888fafc359c72d752e93d31a622fa9",
       "violations": {}
     },
     "pages-run--known-failure/default": {
@@ -423,8 +423,12 @@
       "image": "9edee615041dff910608a193b3905c8bdb07017bfe4201b13d3663960f706d6b",
       "violations": {}
     },
+    "pages-run--storybook-uploading/default": {
+      "image": "adab4d6d50f6183d2ae56555de572512cf7fe7384a65a675003d87334ee8487a",
+      "violations": {}
+    },
     "pages-run--taking-pictures/default": {
-      "image": "b02be67caef55aec40dbf116dd7e746e0944ff16fd04667076edb12c1bdca244",
+      "image": "4eea37adfc0021978fee56c42fb9ced103fbfe42dd866d5c8ba9de344d7eb537",
       "violations": {}
     },
     "pages-run--unavailable/default": {
