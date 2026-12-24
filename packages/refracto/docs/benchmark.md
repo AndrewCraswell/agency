@@ -130,20 +130,27 @@ its stories load, or to Refracto itself.
 
 | | `apps/legislation-web`, 183 stories | The review app, 120 to 308 stories |
 |---|---|---|
-| Changes | 5 merges | 27 commits and merges |
-| Nothing to capture | 4 | 8 |
+| Changes | 5 merges | 30 commits and merges |
+| Nothing to capture | 4 | 10 |
 | Some stories to capture | 1, with 46 | 4, with 14 to 172 |
-| Every story to capture | 0 | 15 |
-| Captures in total | 46 instead of 915 | 4,173 instead of 6,035 |
-| In this repository, where a change to Refracto's engine captures everything | 412 | 5,173 |
+| Every story to capture | 0 | 16 |
+| Captures in total | 46 instead of 915 | 4,481 instead of 6,959 |
+| In this repository, where a change to Refracto's engine captures everything | 412 | 5,789 |
 
-Other repositories use a released version of Refracto, so for them that last row only counts when they update it.
+Other repositories use a released version of Refracto, so for them that last row only counts when they update it. Unstable
+stories are captured each time as well, which adds 2 to 5 for `apps/legislation-web`.
 
-**Left-out stories would have looked the same.** To prove it, both Storybooks were run on each change twice: once with
-`--only-changed`, and once capturing everything. Then each result that was taken over was compared with the real one, for
-the picture's exact pixels and the accessibility problems.
+**Left-out stories would have looked the same.** To prove it, 13 of these changes were captured twice: once with
+`--only-changed`, and once in full. Then each result that was taken over was compared with the real one, for the exact
+pixels of the picture and the accessibility problems.
 
-@@TABLE@@
+| | Changes | Left out | Different |
+|---|---|---|---|
+| `apps/legislation-web` | 3 | 493 of 549 | 0 |
+| The review app | 10 | 1,746 of 2,247 | 0 |
+
+One of the 10 changed what every story loads, so all 120 were captured. In one story, the accessibility problems were the
+same, but React had given the elements other generated IDs. That can happen between any two captures.
 
 **On GitHub**, in the container, with the review app's 311 stories. A run that captured them all on one machine needed 1:42
 for that step.

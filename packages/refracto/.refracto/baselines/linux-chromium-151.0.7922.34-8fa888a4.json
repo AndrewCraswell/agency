@@ -383,6 +383,14 @@
       "image": "3f42ff17fae1962012bacfa39b50408bd0806fb109732406a647398d9815360e",
       "violations": {}
     },
+    "pages-run--not-captured/default": {
+      "image": "7975baec7192f41569ffecc3f0c290ad4e38a7fca7999de80f864ff1464ff72d",
+      "violations": {}
+    },
+    "pages-run--nothing-changed-and-not-captured/default": {
+      "image": "528b41e22ef5f7aa25d64816ae659dc560f83500333881557652e16a30df2e9d",
+      "violations": {}
+    },
     "pages-run--nothing-changed/default": {
       "image": "05180c9b5b6742bf5c254ddee4ec923cae441c12e302ecb64db364d471123991",
       "violations": {}
@@ -589,6 +597,10 @@
     },
     "review-modepicker--one-mode/default": {
       "image": "9b05f344933386c7be4b389132d2c79e4b833b3cc27361371d1a7ad4bd176027",
+      "violations": {}
+    },
+    "review-modepicker--some-not-captured/default": {
+      "image": "b129fcabb883f87486a63c97cc42999645264e9726f275b77b412c800a817513",
       "violations": {}
     },
     "review-modepicker--uneven-themes-and-sizes/default": {
