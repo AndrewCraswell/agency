@@ -6,6 +6,8 @@ import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { START_PAGE, storybookFolder } from "./storybookSite.ts"
 
 const UPLOADS_AT_ONCE = 32
+/** Storybook writes this with `--stats-json`. It lists the project's source files, and no page needs it. */
+const STATS_FILE = "preview-stats.json"
 
 /**
  * Keeps the Storybooks of one project in an object store, where `storybookSite` finds them. The dashboard opens a Storybook
@@ -17,7 +19,7 @@ export function storybooksIn(objects: ObjectStore, project: string): StorybookSt
     async save(runId, buildDir) {
       const folder = storybookFolder(project, runId)
       const startPage = path.join(buildDir, START_PAGE)
-      const files = await listFiles(buildDir)
+      const files = (await listFiles(buildDir)).filter((file) => file !== path.join(buildDir, STATS_FILE))
       const waiting = files.filter((file) => file !== startPage).values()
 
       if (!files.includes(startPage)) {

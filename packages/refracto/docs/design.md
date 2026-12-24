@@ -458,6 +458,7 @@ is no second product to set up, no other tool in CI, and the same people get in.
   the Storybook is in a folder.
 - **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
 - **Links inside a build are left out.** A link could point to any file on the CI machine.
+- **`preview-stats.json` is left out.** Storybook writes it with `--stats-json`, and it lists the project's source files.
 
 ### If a team wants public links or branch addresses
 

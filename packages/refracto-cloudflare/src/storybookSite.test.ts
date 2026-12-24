@@ -56,6 +56,18 @@ it("leaves out links, because they could point to any file on the computer that 
   expect((await objects.list("", 10)).map(({ key }) => key)).toEqual([`projects/shop/storybooks/${RUN}/index.html`])
 })
 
+it("leaves out Storybook's list of the project's source files", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+  onTestFinished(() => rm(directory, { recursive: true }))
+  await writeFile(path.join(directory, "index.html"), "")
+  await writeFile(path.join(directory, "preview-stats.json"), "{}")
+
+  const objects = r2Binding(memoryBucket())
+  await storybooksIn(objects, "shop").save(RUN, directory)
+
+  expect((await objects.list("", 10)).map(({ key }) => key)).toEqual([`projects/shop/storybooks/${RUN}/index.html`])
+})
+
 it("has no Storybook when only a part of it arrived", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
   onTestFinished(() => rm(directory, { recursive: true }))
