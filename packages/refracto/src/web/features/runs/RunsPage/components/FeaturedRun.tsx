@@ -9,7 +9,6 @@ import {
   webDarkTheme,
   webLightTheme
 } from "@fluentui/react-components"
-import { ArrowRight20Regular } from "@fluentui/react-icons"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
@@ -68,8 +67,6 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
           <FluentProvider theme={webLightTheme} className={classes.provider}>
             <Button
               size="large"
-              icon={<ArrowRight20Regular />}
-              iconPosition="after"
               className={classes.action}
               onClick={(event) => {
                 event.stopPropagation()
