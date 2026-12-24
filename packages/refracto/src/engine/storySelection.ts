@@ -51,7 +51,8 @@ export interface StorySelection {
 
 /**
  * Finds the stories that can look different from a run that captured everything. A story is only left out when all it
- * loads is the same, and that run's image is the approved one. Whenever this isn't certain, every story is captured.
+ * loads is the same, and that run's image is the approved one. Whenever this isn't certain, every story is captured. So is
+ * a flaky story, because it can change although nothing that it loads did.
  */
 export async function selectStories(options: {
   plan: readonly StoryIdentity[]
@@ -105,11 +106,13 @@ export async function selectStories(options: {
 
   const loadsTheSame = ({ key, storyId, mode }: StoryIdentity) => {
     const saved = since.stories[key]
+    const approved = manifest?.entries[key]
 
     return (
       saved !== undefined &&
       saved.fingerprint === fingerprintCapture(fingerprints, storyId, modes[mode]) &&
-      saved.image === manifest?.entries[key]?.image
+      saved.image === approved?.image &&
+      !approved.flaky
     )
   }
   const candidates = plan.filter(loadsTheSame)
@@ -126,7 +129,7 @@ export async function selectStories(options: {
 export function takeOverResult(
   identity: StoryIdentity,
   { commit, stories }: SavedCaptures,
-  { baseline, acceptedViolations, isFlaky }: StoryBaseline
+  { baseline, acceptedViolations }: StoryBaseline
 ): StoryResult {
   const { image, content, accessibility } = stories[identity.key]!
 
@@ -136,7 +139,6 @@ export function takeOverResult(
     unchangedSince: commit,
     baseline,
     acceptedViolations,
-    ...(isFlaky && { isFlaky }),
     outcome: {
       status: "captured",
       visual: { status: "unchanged", image, unstable: false },
