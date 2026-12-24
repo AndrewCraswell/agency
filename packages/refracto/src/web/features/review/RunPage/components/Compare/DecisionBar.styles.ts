@@ -5,6 +5,7 @@ export const useDecisionBarStyles = makeStyles({
   /** Makes the icon as large as the button to reject, which was here before the decision. */
   result: { margin: "6px" },
   action: { minWidth: "0", whiteSpace: "nowrap" },
-  approve: { minWidth: "104px" },
+  /** Fits the word in the wider fonts of Linux too, so that the bar keeps its width when "Undo" takes this place. */
+  approve: { minWidth: "112px" },
   roomyApprove: { minWidth: "120px" }
 })
