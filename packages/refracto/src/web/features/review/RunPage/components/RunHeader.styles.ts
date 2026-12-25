@@ -23,5 +23,10 @@ export const useRunHeaderStyles = makeStyles({
     gap: "8px",
     flex: "none",
     [PHONE]: { flex: "1", justifyContent: "end" }
-  }
+  },
+  // As high as the lines that they stand for, so that nothing moves when those arrive.
+  loadingName: { display: "flex", alignItems: "center", height: "32px" },
+  nameLine: { width: "240px" },
+  loadingFacts: { display: "flex", alignItems: "center", height: "20px", marginTop: "2px" },
+  factsLine: { width: "180px" }
 })

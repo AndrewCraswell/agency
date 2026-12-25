@@ -5,7 +5,6 @@ import { PictureFan } from "../../../../shared/components/PictureFan/PictureFan.
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { StatusIcon } from "../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { NotCapturedStories } from "./NotCapturedStories.tsx"
-import { RunHeader } from "./RunHeader.tsx"
 import { useUnchangedRunStyles } from "./UnchangedRun.styles.ts"
 
 export interface UnchangedRunProps {
@@ -18,7 +17,6 @@ export function UnchangedRun({ run }: UnchangedRunProps) {
 
   return (
     <>
-      <RunHeader run={run} />
       <Placeholder
         picture={<PictureFan names={["tabs", "card", "dropdown"]} badge={<StatusIcon status="passed" />} />}
         title="Nothing changed"

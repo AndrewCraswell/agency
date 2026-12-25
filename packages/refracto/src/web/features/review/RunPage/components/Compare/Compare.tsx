@@ -12,9 +12,7 @@ import { useCommentsPanel } from "../../../useCommentsPanel.ts"
 import { useReview } from "../../../useReview.ts"
 import { CommentsPanel } from "../Comments/CommentsPanel.tsx"
 import { DecidedDrawer } from "../DecidedDrawer/DecidedDrawer.tsx"
-import { RunHeader } from "../RunHeader.tsx"
 import { RunMessages } from "../RunMessages.tsx"
-import { SubmitReview } from "../SubmitReview/SubmitReview.tsx"
 import { ChangeList } from "./ChangeList.tsx"
 import { DecisionBar } from "./DecisionBar.tsx"
 import { Inspector } from "./Inspector/Inspector.tsx"
@@ -32,10 +30,12 @@ export interface CompareProps {
   run: RunDetails
   change: Change
   shot: Shot
+  /** Called when nothing is left to decide. */
+  onFinished: () => void
 }
 
 /** One screenshot up close, with what changed and what to do about it. */
-export function Compare({ run, change, shot }: CompareProps) {
+export function Compare({ run, change, shot, onFinished }: CompareProps) {
   const current = { change, shot }
   const review = useReview(run)
   const selection = useSelection(run, review)
@@ -45,7 +45,6 @@ export function Compare({ run, change, shot }: CompareProps) {
   const [outlinesChanges, setOutlinesChanges] = useSetting("outlinesChanges")
   const [, setMode] = useQueryState("mode", parseAsString)
   const [view, setView] = useState<CompareView>(preferredView)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
   const evidence = useEvidence(current, review.findBlock(current), review.newIssuesIn(current))
@@ -60,7 +59,7 @@ export function Compare({ run, change, shot }: CompareProps) {
     review,
     comments,
     isBroken,
-    onFinished: () => setIsSubmitting(true)
+    onFinished
   })
 
   const openMode = ({ id }: Shot) => void setMode(id)
@@ -75,11 +74,6 @@ export function Compare({ run, change, shot }: CompareProps) {
 
   return (
     <>
-      <RunHeader
-        isInReview
-        run={run}
-        actions={<SubmitReview run={run} review={review} isOpen={isSubmitting} onOpenChange={setIsSubmitting} />}
-      />
       <RunMessages run={run} />
       <CompareLayout
         title={change.title}
