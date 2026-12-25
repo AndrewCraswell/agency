@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url"
 import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin"
-import { configDefaults, defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vite-plus"
 
 const webTests = [
   "src/app/**/*.test.{ts,tsx}",

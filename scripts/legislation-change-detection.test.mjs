@@ -76,7 +76,7 @@ await test("does not classify database tests, runtime access, or lookalike artif
 })
 
 await test("routes root dependency changes to every Node runtime", () => {
-  for (const path of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
+  for (const path of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "vite.config.ts"]) {
     assert.deepEqual(classifyLegislationChanges([path]), {
       ...none,
       web: true,

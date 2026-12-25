@@ -8,34 +8,31 @@
     "pnpm": ">=12.0.0 <13.0.0"
   },
   "scripts": {
-    "build": "tsx src/build.ts",
+    "build": "vpx src/build.ts",
     "check:types": "tsc --noEmit",
     "check:unused": "knip --directory ../.. --workspace packages/scoring-circuit",
-    "dev": "tsx --watch src/build.ts",
-    "pcb:export": "tsx src/export-pcb.ts",
-    "pcb:route": "tsx src/export-pcb.ts --route",
-    "simulate": "tsx src/run-electrical-simulations.ts",
-    "lint": "oxlint --max-warnings=0",
-    "test": "vitest run"
+    "dev": "vpx --watch src/build.ts",
+    "pcb:export": "vpx src/export-pcb.ts",
+    "pcb:route": "vpx src/export-pcb.ts --route",
+    "simulate": "vpx src/run-electrical-simulations.ts",
+    "lint": "vp lint --type-aware --max-warnings=0",
+    "test": "vp test run"
   },
   "dependencies": {
     "@tscircuit/runframe": "0.0.2522",
     "circuit-json": "0.0.465",
-    "es-toolkit": "1.53.0",
+    "es-toolkit": "1.54.0",
     "react": "^19.2.0",
     "tscircuit": "0.0.2271"
   },
   "devDependencies": {
-    "@repo/oxlint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@tscircuit/checks": "0.0.151",
     "@types/node": "catalog:",
     "@types/react": "^19.2.0",
     "circuit-json-to-gerber": "0.0.94",
     "circuit-json-to-kicad": "0.0.173",
-    "oxlint": "^1.72.0",
-    "tsx": "^4.23.0",
     "typescript": "catalog:",
-    "vitest": "^4.1.9"
+    "vite-plus": "catalog:"
   }
 }

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url"
 import babel from "@rolldown/plugin-babel"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig } from "vite-plus"
 import { serveDemo } from "./demo/serveDemo.ts"
 
 const inPackage = (path: string) => fileURLToPath(new URL(path, import.meta.url))

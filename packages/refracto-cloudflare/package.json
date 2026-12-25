@@ -16,13 +16,13 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "check:format": "oxfmt --check .",
+    "check:format": "vp fmt --check .",
     "check:types": "tsc --noEmit",
     "check:unused": "knip --directory ../.. --workspace packages/refracto-cloudflare",
-    "lint": "oxlint --max-warnings=0",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "verify": "run-s check:types lint check:format check:unused test"
+    "lint": "vp lint --max-warnings=0",
+    "test": "vp test run",
+    "test:coverage": "vp test run --coverage",
+    "verify": "vp run check:types && vp run lint && vp run check:format && vp run check:unused && vp run test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
@@ -30,13 +30,12 @@
     "better-auth": "^1.7.31"
   },
   "devDependencies": {
-    "@repo/oxlint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
-    "@vitest/coverage-v8": "^4.1.10",
-    "oxlint": "^1.72.0",
+    "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
-    "vitest": "^4.1.10"
+    "vitest": "catalog:",
+    "vite-plus": "catalog:"
   },
   "publishConfig": {
     "access": "public"
