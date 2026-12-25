@@ -185,7 +185,10 @@ function findPassedRules({ outcome }: StoryResult): Shot["passedRules"] {
     : null
 }
 
-/** A run doesn't say why a check was off. When every story in the mode went without one, the story isn't the reason. */
+/**
+ * A run doesn't say why a check was off. It was the story when another one in the same mode was checked. Otherwise it can be
+ * the project, the mode, or every story by itself.
+ */
 function findCheckOff(run: RunRecord, result: StoryResult): Shot["checkOffBy"] {
   if (!isCheckOff(result)) {
     return null
@@ -195,7 +198,7 @@ function findCheckOff(run: RunRecord, result: StoryResult): Shot["checkOffBy"] {
     (other) => other.mode === result.mode && other.outcome.status === "captured" && !isCheckOff(other)
   )
 
-  return isOnForOthers ? "story" : "project"
+  return isOnForOthers ? "story" : "unknown"
 }
 
 function isCheckOff({ outcome }: StoryResult): boolean {

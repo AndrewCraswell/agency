@@ -166,7 +166,14 @@ describe("the accessibility check of a mode", () => {
     const results = [inMode("light", { status: "off" }), inMode("dark", { status: "off" })]
     const others = [inMode("light", checked), inMode("dark", { status: "off" })]
 
-    expect(await describeShotsOf(results, others)).toMatchObject([{ checkOffBy: "story" }, { checkOffBy: "project" }])
+    expect(await describeShotsOf(results, others)).toMatchObject([{ checkOffBy: "story" }, { checkOffBy: "unknown" }])
+  })
+
+  it("doesn't blame the project when every story can have turned its own check off", async () => {
+    const story = inMode("light", { status: "off" })
+
+    expect(await describeShotsOf([story])).toMatchObject([{ checkOffBy: "unknown" }])
+    expect(await describeShotsOf([story], [{ ...story, storyId: "other" }])).toMatchObject([{ checkOffBy: "unknown" }])
   })
 })
 

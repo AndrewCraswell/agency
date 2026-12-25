@@ -116,6 +116,7 @@ isn't available.
 | The "Fixed" picture beside "Now" | Only "Now" | Apply the edit in the page and capture it again |
 | One edit that fixes many stories | Each story is listed on its own | Find stories that share a color token or a component |
 | What a screen reader says, and playing it | Left out | Read the name and role from the browser's accessibility tree |
+| What turned a story's check off | "Accessibility checks are off". It names the story only when others in the same mode were checked | Record during capture whether it was the project, the mode, or the story |
 | Fluent UI's own hidden focus helpers | Reported as "Focus stops on something hidden" in about half of the review app's own stories | Decide whether to leave out elements that Tabster marks as its own. They do no harm to people |
 
 ## Settings and the app itself

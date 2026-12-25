@@ -50,7 +50,7 @@ export const AllPassed: Story = { args: { current: withoutIssues(), newIssues: [
 /** An older run doesn't say which rules passed. */
 export const NothingFound: Story = { args: { current: withoutIssues({ passedRules: null }), newIssues: [] } }
 
-export const ChecksOff: Story = { args: { current: withoutIssues({ checkOffBy: "project" }), newIssues: [] } }
+export const ChecksOff: Story = { args: { current: withoutIssues({ checkOffBy: "unknown" }), newIssues: [] } }
 
 export const ChecksOffForOneStory: Story = {
   args: { current: withoutIssues({ checkOffBy: "story" }), newIssues: [] }

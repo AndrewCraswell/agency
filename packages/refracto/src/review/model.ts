@@ -179,8 +179,8 @@ export interface Shot {
    * they are. Null when Refracto doesn't know, such as in an older run.
    */
   passedRules: Readonly<Record<string, number>> | null
-  /** What turned its accessibility check off: the project's settings, or the story's own. Null when nothing did. */
-  checkOffBy: "project" | "story" | null
+  /** What turned its accessibility check off, as far as the run can tell. Null when it wasn't off. */
+  checkOffBy: "story" | "unknown" | null
 }
 
 export type IssueLevel = "Critical" | "Serious" | "Moderate"
