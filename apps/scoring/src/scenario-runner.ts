@@ -8,12 +8,12 @@
  * stored decision records.
  */
 
-import { isNumber } from "es-toolkit"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { basename, dirname, extname, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Ajv2020 } from "ajv/dist/2020.js"
+import { isNumber } from "es-toolkit"
 import {
   advanceEpeeResistanceScoring,
   createEpeeResistanceScoringState,
@@ -67,7 +67,10 @@ type Weapon = "epee" | "foil" | "sabre"
 
 type Side = "left" | "right"
 
-type Manifest = JsonObject & { scenarios: ManifestScenario[]; coverage: {traceabilityId:string;scenarioIds:string[]}[] }
+type Manifest = JsonObject & {
+  scenarios: ManifestScenario[]
+  coverage: { traceabilityId: string; scenarioIds: string[] }[]
+}
 
 type Scenario = JsonObject & {
   sources: { id: string }[]
@@ -444,7 +447,7 @@ function validateManifestDocument(value: JsonValue): Manifest {
   }
 
   const manifest = value
-  const {scenarios, coverage} = manifest
+  const { scenarios, coverage } = manifest
 
   if (scenarios.length > MAX_MANIFEST_ENTRIES || coverage.length > MAX_MANIFEST_COVERAGE_ENTRIES) {
     fail("manifest.bounds")
@@ -493,7 +496,6 @@ function parseJsonFile<Document>(filePath: string, validate: (value: JsonValue) 
 
     throw new RunnerInputError("invalid-schema", filePath)
   }
-
 }
 
 function pathForReport(filePath: string): string {
@@ -699,7 +701,10 @@ function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence) {
   }
 }
 
-function compareDiagnosticFields(left: ReturnType<typeof diagnosticFields>, right: ReturnType<typeof diagnosticFields>): number {
+function compareDiagnosticFields(
+  left: ReturnType<typeof diagnosticFields>,
+  right: ReturnType<typeof diagnosticFields>
+): number {
   return left.atUs - right.atUs || compareText(left.side, right.side)
 }
 
@@ -909,13 +914,16 @@ function compareScenario(
 
 function createScenarioScorer(weapon: Weapon, useResistance: boolean) {
   if (useResistance) {
-    return {kind: "resistance" as const, state: createEpeeResistanceScoringState()}
+    return { kind: "resistance" as const, state: createEpeeResistanceScoringState() }
   }
 
   switch (weapon) {
-    case "epee": return {kind:"epee" as const, state:createEpeeScoringState()}
-    case "foil": return {kind:"foil" as const, state:createFoilScoringState()}
-    case "sabre": return {kind:"sabre" as const, state:createSabreScoringState()}
+    case "epee":
+      return { kind: "epee" as const, state: createEpeeScoringState() }
+    case "foil":
+      return { kind: "foil" as const, state: createFoilScoringState() }
+    case "sabre":
+      return { kind: "sabre" as const, state: createSabreScoringState() }
   }
 }
 
@@ -985,11 +993,7 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
           hits.push(...evidence.state.hits.slice(hits.length).map((hit) => ({ ...hit })))
         } else if (scorer.kind === "resistance") {
           const previousDecisionCount = scorer.state.decisions.length
-          scorer.state = advanceEpeeResistanceScoring(
-            scorer.state,
-            mapEpeeResistance(input, atUs),
-            timingTable
-          )
+          scorer.state = advanceEpeeResistanceScoring(scorer.state, mapEpeeResistance(input, atUs), timingTable)
           const resistanceState = scorer.state
 
           for (const decision of resistanceState.decisions.slice(previousDecisionCount)) {
@@ -1005,19 +1009,11 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
 
           hits.push(...resistanceState.hits.slice(hits.length).map((hit) => ({ ...hit })))
         } else if (scorer.kind === "epee") {
-          scorer.state = advanceEpeeScoring(
-            scorer.state,
-            mapSimpleEpee(input, atUs),
-            timingTable
-          )
+          scorer.state = advanceEpeeScoring(scorer.state, mapSimpleEpee(input, atUs), timingTable)
           const nextHits = scorer.state.hits
           hits.push(...nextHits.slice(hits.length).map((hit) => ({ ...hit })))
         } else {
-          scorer.state = advanceFoilScoring(
-            scorer.state,
-            projectFoilScenarioInput(input, atUs),
-            timingTable
-          )
+          scorer.state = advanceFoilScoring(scorer.state, projectFoilScenarioInput(input, atUs), timingTable)
           const nextHits = scorer.state.hits
           hits.push(...nextHits.slice(hits.length).map((hit) => ({ ...hit })))
         }
@@ -1201,7 +1197,10 @@ export function runScenario(inputPath: string): ScenarioRun {
       // parseJsonFile below emits the stable invalid-json report.
     }
 
-    const scenarioPaths = kind === "manifest" ? manifestScenarioPaths(parseJsonFile(resolvedPath, validateManifestDocument), resolvedPath) : [resolvedPath]
+    const scenarioPaths =
+      kind === "manifest"
+        ? manifestScenarioPaths(parseJsonFile(resolvedPath, validateManifestDocument), resolvedPath)
+        : [resolvedPath]
 
     const scenarios = scenarioPaths
       .map(runScenarioFile)

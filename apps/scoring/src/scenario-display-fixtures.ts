@@ -1,5 +1,6 @@
 import { isBoolean, isNumber, isString as checkIsString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import { withCheckedInput } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   createScenarioDisplayTimeline,
@@ -55,7 +56,7 @@ function fail(): never {
   throw new DisplayFixtureValidationError()
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -71,11 +72,11 @@ function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value
   return checkIsString(value) && choices.some((choice) => choice === value)
 }
 
-function boundedArray(value: unknown): value is unknown[] {
+function boundedArray<Input>(value: Input): value is Input & JsonValue[] {
   return Array.isArray(value) && value.length <= MAX_DISPLAY_FIXTURE_EVENTS
 }
 
-function validateSignal(value: unknown): void {
+function validateSignal(value: JsonValue | undefined): void {
   if (
     !isRecord(value) ||
     !isOneOf(value.audible, ["none", "requested"]) ||
@@ -86,7 +87,7 @@ function validateSignal(value: unknown): void {
   }
 }
 
-function validateDecision(value: unknown, expected: boolean): void {
+function validateDecision(value: JsonValue | undefined, expected: boolean): void {
   if (!isRecord(value) || !isInteger(value.decisionAtUs) || !isString(value.disposition)) {
     fail()
   }
@@ -102,7 +103,7 @@ function validateDecision(value: unknown, expected: boolean): void {
   validateSignal(value.signal)
 }
 
-function validateUncertainty(value: unknown): void {
+function validateUncertainty(value: JsonValue | undefined): void {
   if (!isRecord(value) || !isInteger(value.atUs)) {
     fail()
   }
@@ -228,7 +229,7 @@ function validateCase(value: unknown): asserts value is ScenarioDisplayCase {
   }
 }
 
-function validateExpectedProjection(value: unknown): void {
+function validateExpectedProjection(value: JsonValue | undefined): void {
   if (
     !isRecord(value) ||
     !isString(value.accessibleLabel) ||
@@ -287,7 +288,4 @@ function assertDisplayFixtureDocument(value: unknown): asserts value is DisplayF
   }
 }
 
-export function parseDisplayFixtureDocument(value: unknown): DisplayFixtureDocument {
-  assertDisplayFixtureDocument(value)
-  return value
-}
+export const parseDisplayFixtureDocument = withCheckedInput(assertDisplayFixtureDocument, (document) => document)

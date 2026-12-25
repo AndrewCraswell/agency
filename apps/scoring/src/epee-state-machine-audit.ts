@@ -7,8 +7,9 @@
  */
 
 import { isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonValue, JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export type M101SourceContract = {
   readonly commit: string
   readonly sha256: string
@@ -58,13 +59,13 @@ export const M101_EPEE_SOURCE_CONTRACTS = deepFreeze([
     sourcePath: "apps/scoring/src/epee-resistance.ts"
   },
   {
-    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
-    sha256: "905d7a1f11baf0448c51871b1d4d4b436668d33fab1879c0d7e6d84762fe9526",
+    commit: "2a9403168d755fe019ccff518653e4ddaf42850c",
+    sha256: "f3d634c4b0fa854af04782c37f2dace02b231b5960b3e7223d521f625c30591b",
     sourcePath: "apps/scoring/src/epee.test.ts"
   },
   {
-    commit: "00ad8607d900dde1cbc92b046adaf742318eed22",
-    sha256: "ef061b84147888fb536c045d939636b617be2097e840ca596099b9723d6a103f",
+    commit: "2a9403168d755fe019ccff518653e4ddaf42850c",
+    sha256: "a47eeb242c5af6658ecac1059a828dc7798a41ec0fb8e97c43af872b1dcf40ad",
     sourcePath: "apps/scoring/src/epee-resistance.test.ts"
   }
 ] as const satisfies readonly M101SourceContract[])
@@ -165,12 +166,12 @@ export const M101_EPEE_STATE_MACHINE_AUDIT = deepFreeze({
   version: "M1-01.epee-state-machine-1"
 } as const satisfies M101EpeeStateMachineAudit)
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
 /** Rejects changed, missing, duplicate, or uncited M1-01 branch evidence. */
-export function validateM101EpeeStateMachineAudit(value: unknown): true {
+export function validateM101EpeeStateMachineAudit(value: JsonValue): true {
   if (!isRecord(value) || !Array.isArray(value.branches) || !Array.isArray(value.sourceContracts)) {
     throw new TypeError("M1-01 epee audit must contain branch and source-contract arrays")
   }
