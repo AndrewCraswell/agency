@@ -63,7 +63,7 @@ export function ComponentPage() {
     <>
       <DetailHeader
         hasTabsBelow
-        back={{ to: "/library", label: "Library" }}
+        back={{ to: "/library", label: "Back to the library" }}
         picture={<Thumbnail picture={picture} kind={kind} width={56} height={44} />}
         title={
           <Subtitle1 as="h1" className={classes.title}>

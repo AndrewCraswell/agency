@@ -1,14 +1,22 @@
 import type { BlobStore } from "../../contracts/blobStore.ts"
+import type { RunRecord } from "../../contracts/runRecord.ts"
 import { PNG_HEADER_BYTES, readPngSize } from "../../pngSize.ts"
+import { PREVIEW_WIDTH, PREVIEWS } from "../../preview.ts"
 import type { Picture } from "../model.ts"
 
 /** Turns the hash of a stored image into a picture that the app can show. */
 export type FindPicture = (hash: string, background: string) => Promise<Picture | null>
 
-export function createPictureFinder(blobs: BlobStore): FindPicture {
+export interface PictureFinder {
+  find: FindPicture
+  /** Saves reading the pictures that the run already has the sizes of. */
+  learnSizes(run: RunRecord): void
+}
+
+export function createPictureFinder(blobs: BlobStore): PictureFinder {
   const sizes = new Map<string, { width: number; height: number }>()
 
-  return async (hash, background) => {
+  const find: FindPicture = async (hash, background) => {
     const size = sizes.get(hash) ?? readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
 
     if (!size) {
@@ -17,6 +25,21 @@ export function createPictureFinder(blobs: BlobStore): FindPicture {
 
     sizes.set(hash, size)
 
-    return { url: `/api/pictures/${hash}`, ...size, scale: 1, background }
+    return {
+      url: `/api/pictures/${hash}`,
+      ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: PREVIEWS + hash }),
+      ...size,
+      scale: 1,
+      background
+    }
+  }
+
+  return {
+    find,
+    learnSizes({ pictureSizes = {} }) {
+      for (const [hash, [width, height]] of Object.entries(pictureSizes)) {
+        sizes.set(hash, { width, height })
+      }
+    }
   }
 }

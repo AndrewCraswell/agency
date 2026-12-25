@@ -14,6 +14,7 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import type { RunDetails } from "../../../../../../review/model.ts"
+import { listScreenshots } from "../../../../../../review/verdicts.ts"
 import { describeError } from "../../../../../shared/api/describeError.ts"
 import { useGetConversationsQuery, useSubmitReviewMutation } from "../../../../../shared/api/reviewApi.ts"
 import { AvatarStack } from "../../../../../shared/components/AvatarStack/AvatarStack.tsx"
@@ -56,9 +57,10 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
   const [submitReview, { isLoading, error }] = useSubmitReviewMutation()
   const [wasTried, setWasTried] = useState(false)
   const note = { ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests }
-  const rejected = run.changes.filter((change) => review.verdictOf(change) === "rejected")
-  const approved = run.changes.filter((change) => review.verdictOf(change) === "approved")
-  const flaky = run.changes.filter((change) => change.needsDecision && review.isSetAside(change))
+  const screenshots = listScreenshots(run.changes).filter(({ shot }) => shot.toDecide !== null)
+  const rejected = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === "rejected")
+  const approved = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === "approved")
+  const flaky = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === null)
   const isRejecting = rejected.length > 0
   const isNoteMissing = isRejecting && !review.note.trim()
   const showsMissingNote = wasTried && isNoteMissing
@@ -139,7 +141,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
                   key={decision}
                   run={run}
                   decision={decision}
-                  changes={{ rejected, approved, flaky }[decision]}
+                  screenshots={{ rejected, approved, flaky }[decision]}
                   onShowAll={
                     decision === "flaky"
                       ? undefined

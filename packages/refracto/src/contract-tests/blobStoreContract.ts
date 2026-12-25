@@ -27,5 +27,20 @@ export function testBlobStore(name: string, createStore: () => Promise<BlobStore
 
       expect(new Uint8Array((await store.read(hash)) ?? [])).toEqual(bytes)
     })
+
+    it("keeps an image apart from its small copy, if it stores those", async () => {
+      const store = await createStore()
+      const preview = new Uint8Array([82, 73, 70, 70])
+      await store.previews?.write(hash, preview)
+
+      expect(await store.read(hash)).toBeNull()
+
+      await store.write(hash, bytes)
+
+      expect(new Uint8Array((await store.read(hash)) ?? [])).toEqual(bytes)
+      expect(store.previews && new Uint8Array((await store.previews.read(hash)) ?? [])).toEqual(
+        store.previews && preview
+      )
+    })
   })
 }

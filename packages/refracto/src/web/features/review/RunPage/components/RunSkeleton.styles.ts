@@ -3,8 +3,11 @@ import { makeStyles, tokens } from "@fluentui/react-components"
 const line = `1px solid ${tokens.colorNeutralStroke3}`
 
 export const useRunSkeletonStyles = makeStyles({
-  overview: { display: "flex", flex: "1", minHeight: "0", position: "relative" },
-  cards: { flex: "1", minWidth: "0", padding: "32px" },
+  // As high as the lines that they stand for, so that nothing moves when those arrive.
+  name: { display: "flex", alignItems: "center", height: "32px" },
+  nameLine: { width: "240px" },
+  facts: { display: "flex", alignItems: "center", height: "20px", marginTop: "2px" },
+  factsLine: { width: "180px" },
   compare: { display: "flex", flex: "1", minHeight: "0", position: "relative" },
   list: { width: "268px", flex: "none", borderRight: line, "@media (max-width: 760px)": { display: "none" } },
   center: {
@@ -17,7 +20,7 @@ export const useRunSkeletonStyles = makeStyles({
   },
   title: { display: "flex", alignItems: "center", minHeight: "38px" },
   titleLine: { width: "160px" },
-  reject: { whiteSpace: "nowrap" },
+  action: { whiteSpace: "nowrap" },
   approve: { minWidth: "120px" },
   details: { width: "336px", flex: "none", borderLeft: line, "@media (max-width: 1220px)": { display: "none" } }
 })

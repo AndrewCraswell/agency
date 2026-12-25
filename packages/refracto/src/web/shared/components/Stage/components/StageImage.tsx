@@ -26,6 +26,8 @@ export function StageImage({ picture, frame: [left, top], scale, alt, opacity, o
         maxWidth: "none",
         width: picture.width * scale,
         height: picture.height * scale,
+        // Lists have shown the small copy already, so it is here at once. The picture covers it when it arrives.
+        background: picture.previewUrl && `0 0 / 100% 100% url(${picture.previewUrl})`,
         imageRendering: scale > PIXEL_SCALE ? "pixelated" : undefined,
         opacity
       }}

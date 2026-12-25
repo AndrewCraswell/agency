@@ -122,6 +122,7 @@ interface BlobStore {
   name: string
   read(hash: string): Promise<Uint8Array | null>
   write(hash: string, bytes: Uint8Array): Promise<void> // writing the same hash twice is safe
+  previews?: Pick<BlobStore, "read" | "write"> // small copies, under the hash of the image they show
 }
 
 /** Keeps files under names, such as a bucket does. A cloud provider only needs this one. */
@@ -149,12 +150,14 @@ interface BaselineStore {
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
-// The image hash, what the story ignores, the failing elements per rule, and how the story already fails on main
+// The image hash, what the story ignores, the failing elements per rule, how the story already fails on main, and
+// whether it is flaky
 type BaselineEntry = {
   image: string | null
   ignored?: IgnoredElements
   violations: Record<string, number>
   failure?: RecordedFailure
+  flaky?: true
 }
 type IgnoredElements = { areas: Box[]; image: string } // where they are, and the hash of the image without them
 type RecordedFailure = { reason: FailureReason; message: string }
@@ -206,6 +209,7 @@ hosted dashboard needs less: `StorybookStore` saves a build under the ID of its 
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
 | `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
+| `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
 | `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | A store that several machines use has `started`, next to its runs | The dashboard shows a run while its pictures are taken. A run without results isn't a `RunRecord`, and keeping it apart means that nothing else has to expect one |
@@ -216,6 +220,8 @@ hosted dashboard needs less: `StorybookStore` saves a build under the ID of its 
 - Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
   R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
   that the dashboard can learn a picture's size without downloading it.
+- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. So `refracto merge` saves the sizes
+  with the run, and the dashboard only reads the pictures of older runs.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 
@@ -241,10 +247,18 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 
 - **One request handler.** `handleReviewRequest` takes a web-standard `Request` and returns a `Response`. The local server,
   the tests, and Storybook all use it, and it could run on Cloudflare Workers.
+- **A run opens at the first screenshot to decide on.** There is no page in between. The list beside the pictures shows
+  what is left, and the run's name opens its branch, browser, and other facts.
+- **Every screenshot that changed gets a decision of its own.** A story that changed in two modes needs two, because a change
+  can be right in one mode and wrong in the other. A mode that looks the same needs none, unless it has a new accessibility
+  issue. Then ignoring that issue, with a reason, is the decision. A story is done once all its screenshots are, and it
+  counts as rejected when one of them is.
+- **The app doesn't claim that changes belong together.** Two pictures can change alike for different reasons, and Refracto
+  only sees the pictures. So it never offers to approve "the same change" elsewhere.
 - **Decisions stay in the browser until they are submitted.** Submitting sends them all at once, and the server refuses an
   approval that the merge gate wouldn't pass.
 - **A review that rejects anything puts nothing new in the baselines.** Its decisions and its note are saved with the run. A
-  story with a new failure counts as rejected, and so does a story that was rejected earlier and that the review leaves out.
+  screenshot with a new failure counts as rejected, and so does one that was rejected earlier and that the review leaves out.
   The terminal saves each decision straight away, and a decision there that takes back the last rejection also puts the
   waiting approvals in the baselines. If the review rejects a story that was accepted in the terminal, its earlier baseline
   comes back, as with `refracto reject <story>`. `decisionOrder.test.ts` checks these rules for every order of decisions.
@@ -258,6 +272,9 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A failure that is already on main waits for nobody.** Such a story is listed apart, under "Already failing on main". It
   isn't counted, can't be approved or rejected, and doesn't hold back the other approvals. If the story also changed in
   another mode, that change still needs a review.
+- **A flaky story waits for nobody either.** It is listed under "Flaky, set aside", with everything that it did this time.
+  Someone can still approve or reject its pictures, and then those count like any others. Marking a story is saved straight
+  away, and not with the review, because it isn't an approval.
 - **"Open in Storybook" only opens the build of the run on screen.** The hosted dashboard has one for each run. On your own
   computer, Refracto keeps one Storybook, `.refracto/storybook`, and notes in it which run it was built for. A new build
   removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
@@ -310,6 +327,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Data | Location | In git? |
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
+| Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its accepted violations, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
 
@@ -525,6 +543,36 @@ but CI has no earlier runs, and the answer would change without a commit.
 
 The gap: whoever can commit to a branch can also edit its baselines. A pull request shows that change, as it does for images.
 
+## Flaky stories
+
+Some stories change or fail now and then, although nobody touched them. Someone can mark such a story as flaky in the review
+app. The mark is part of the story's baselines, in every mode that has one, so it is reviewed, committed and merged like an
+approval.
+
+- **A changed picture or a failure in a flaky story doesn't block the merge.** The most common flaky story is one whose
+  interaction test sometimes fails, so leaving failures out would miss the point.
+- **New accessibility violations still need a decision.** They come from what the story contains, and rarely from timing. So
+  does the removal of the story, or of one of its modes. The review then opens on that mode.
+- **The approved picture stays the same until someone approves a new one.** Every run still captures the story and compares
+  it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Accepting only its
+  new violations doesn't approve the picture.
+- **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
+  said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
+  rejected, because there is no picture to decide on.
+- **The mark only covers modes that have an approved picture,** here or from an earlier environment. Without one, a story
+  that never worked would pass. So a new story can't be marked, also when it fails before its picture is taken, and
+  neither can a removed one. The review app and the code that saves the mark both check this.
+- **A mode that was added later needs a decision,** and a failure in it blocks the merge. Once its picture is approved, a
+  change in it needs a review until someone marks the story again.
+- **Any branch can add the mark,** unlike a known failure. A person decides it by name, and the pull request shows it.
+- **It outlives a browser upgrade.** Until the story has a baseline in the new environment, the mark from the newest earlier
+  one counts.
+- **Flaky stories stay visible.** The terminal, both report files, and the review app list or count them apart. In JUnit they
+  are skipped tests.
+
+"Unstable" is something else: Refracto itself saw two captures disagree. That is only a label, and the story still needs a
+review.
+
 ## Publishing the Storybook
 
 The workflow that saves a run also saves its Storybook in R2, and the dashboard's Worker shows it. People can open it
@@ -727,6 +775,14 @@ to connect to it.
 - **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
   database. People who can see the repository can open the dashboard, and people who can push to it can review.
 - **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
+
+## Keeping the review app fast
+
+Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a
+new image also saves a small WebP copy, about 10 KB, which takes a tenth of a second. Lists load the copy. Comparing always loads the PNG,
+because lossless WebP was no smaller and lossy pictures would show differences that aren't there. While the PNG
+loads, the copy stands in for it, and the pictures of the next change load ahead. An image without a copy, such as one
+from an older run, shows its PNG everywhere.
 
 ## Keeping hosted browsers fast
 
@@ -934,7 +990,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Nothing to review. Stories that already fail the same way on main don't count |
+| 0 | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes and failures in flaky stories |
 | 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a new failure: a story that didn't render or whose play function failed |
 | 2 | Refracto could not finish the run |
 

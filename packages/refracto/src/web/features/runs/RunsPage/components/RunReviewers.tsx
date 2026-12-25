@@ -13,7 +13,7 @@ export function RunReviewers({ run }: RunReviewersProps) {
   return (
     run.counts.changed > 0 && (
       <span className={classes.root}>
-        <Reviewers showsEveryone run={run} />
+        <Reviewers run={run} />
       </span>
     )
   )

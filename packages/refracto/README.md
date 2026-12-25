@@ -88,8 +88,8 @@ tells you which branch to switch to.
 ## See how the latest run stands
 
 `refracto status` lists the stories of the latest run that failed or have new accessibility violations, and counts the
-changed, new, and removed ones. The last line says how many stories are left to review. It counts them like the review
-app does: a story counts once, however many modes it has, and decisions in the app count once you submit the review.
+changed, new, and removed ones. The last line says how many stories are left to review. A story counts once, however
+many modes it has, while the review app counts every screenshot. Decisions in the app count once you submit the review.
 
 `refracto status --json` prints one JSON object for scripts and AI agents:
 
@@ -133,8 +133,8 @@ What is in `rejected` needs a fix in the code. So does `failed`, and `accessibil
 rejected the picture above but hasn't decided on its violations yet, `status` stays the same and `rejected` is
 `["changed"]`.
 
-`left` counts whole stories, like the review app. A story with anything in `rejected` doesn't count, and once a review
-is submitted, neither does one that nobody can accept, such as a failed story.
+`left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
+does one that nobody can accept, such as a failed story.
 
 `before` and `after` are PNG files, and their paths start from the project's folder. The command ends with 0 when the
 run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints nothing on standard output, and says
@@ -143,10 +143,11 @@ why on standard error.
 ## Review in the browser
 
 `refracto open` shows your runs, a library of every component, and the open accessibility issues. In a run, compare the
-pictures side by side, with a slider, or on top of each other. Approve or reject each story, then submit the review.
-Only then do approved pictures become baselines. If you reject any story, none of them do, and Refracto saves your
-decisions and your note with the run. Rejecting a story that was already accepted in the terminal takes that back. Press
-`?` in the app for its keyboard shortcuts.
+pictures side by side, with a slider, or by their difference. Approve or reject each screenshot that changed, then
+submit the review. A story that changed in two modes needs two decisions, and a mode that looks the same needs none.
+Only once you submit do approved pictures become baselines. If you reject any screenshot, none of them do, and Refracto
+saves your decisions and your note with the run. Rejecting one that was already accepted in the terminal takes that
+back. Press `?` in the app for its keyboard shortcuts.
 
 **Open in Storybook** works for the last run that built a Storybook, because Refracto keeps only that one on your
 computer. In other runs, including those with `--build-dir`, it is turned off. The hosted dashboard has the Storybook of
@@ -178,18 +179,33 @@ After you fix a story, do the same steps again. `accept --failures --all` replac
 story that you fixed blocks again if it breaks later. Accepting a picture of a story that no longer fails also takes it
 off the list. Failures can only be recorded from a run on `main` or `master`.
 
+## Flaky stories
+
+Some stories look different now and then, or fail now and then, although nobody changed them. Fix such a story if you
+can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual causes. Until then, open it in the review app
+and choose **Flaky** in the bar over the picture.
+
+Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
+Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
+back like for any other story. New accessibility violations still need a decision, and so does adding a mode, or
+removing the story or one of its modes. A story without an approved picture can't be flaky yet.
+
+The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
+the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
+
 ## Use it in CI
 
 `refracto run` ends with one of these exit codes:
 
 | Code | Meaning                                                                                                                                                                      |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Nothing to review. Stories that already fail the same way on main don't count                                                                                                |
+| 0    | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes in flaky stories                                                       |
 | 1    | Something needs review or failed: a changed, new, or removed story, a new accessibility violation, or a new failure, where a story didn't render or its play function failed |
 | 2    | Refracto couldn't finish the run                                                                                                                                             |
 
 Each run also writes `report.json` and `junit.xml` to `.refracto/runs/<run>/`. The JUnit file has separate visual and
-accessibility tests for each story. A story that already fails on main is a skipped test there.
+accessibility tests for each story. A story that already fails on main is a skipped test there, and so is a flaky one
+that changed or failed.
 
 Baselines belong to one rendering environment: the system, the browser version, and how the machine draws a test page. A
 developer's PC and a CI machine usually have separate baselines. To share them, capture in one image on every computer

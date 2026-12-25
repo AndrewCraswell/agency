@@ -8,7 +8,7 @@ import {
   MenuTrigger,
   Tooltip
 } from "@fluentui/react-components"
-import { MoreHorizontal20Regular, Pulse20Regular } from "@fluentui/react-icons"
+import { MoreHorizontal20Regular, WeatherSnowflake20Regular } from "@fluentui/react-icons"
 import { useOpenStory, type StoryLocation } from "../../hooks/useOpenStory.ts"
 import { StorybookLogo } from "../StorybookLogo/StorybookLogo.tsx"
 import { VsCodeLogo } from "../VsCodeLogo/VsCodeLogo.tsx"
@@ -61,7 +61,7 @@ export function StoryMenu(props: StoryMenuProps) {
           </MenuItem>
           {onToggleFlaky && <MenuDivider />}
           {onToggleFlaky && (
-            <MenuItem icon={<Pulse20Regular />} secondaryContent={keyFor("F")} onClick={onToggleFlaky}>
+            <MenuItem icon={<WeatherSnowflake20Regular />} onClick={onToggleFlaky}>
               {isFlaky ? "Not flaky" : "Mark as flaky"}
             </MenuItem>
           )}

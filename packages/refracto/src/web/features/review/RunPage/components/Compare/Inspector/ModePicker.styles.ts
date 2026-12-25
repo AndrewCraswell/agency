@@ -20,6 +20,7 @@ export const useModePickerStyles = makeStyles({
     overflow: "visible"
   },
   desk: {
+    position: "relative",
     display: "grid",
     placeItems: "center",
     width: "100%",
@@ -30,6 +31,14 @@ export const useModePickerStyles = makeStyles({
   currentDesk: { outline: `2px solid ${tokens.colorCompoundBrandStroke}`, outlineOffset: "2px" },
   sheet: { borderRadius: "3px", boxShadow: tokens.shadow2 },
   unchanged: { opacity: 0.55 },
+  verdict: {
+    position: "absolute",
+    top: "4px",
+    right: "4px",
+    display: "grid",
+    borderRadius: tokens.borderRadiusCircular,
+    background: tokens.colorNeutralBackground1
+  },
   words: { display: "grid", minWidth: "0" },
   name: { color: tokens.colorNeutralForeground1 },
   currentName: { color: tokens.colorBrandForeground1 },
@@ -38,6 +47,8 @@ export const useModePickerStyles = makeStyles({
     fontWeight: tokens.fontWeightRegular,
     whiteSpace: "nowrap"
   },
+  changed: { color: tokens.colorPaletteRedForeground1 },
+  new: { color: tokens.colorBrandForeground1 },
   note: { color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightRegular },
   more: { marginTop: "10px", marginLeft: "-8px" }
 })

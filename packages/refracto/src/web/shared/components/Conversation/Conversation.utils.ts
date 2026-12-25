@@ -20,13 +20,13 @@ export function isHoldingUp({ isBlocking, resolved }: Conversation): boolean {
   return isBlocking && !resolved
 }
 
-/** Where a conversation is, for the router: at its pin on the picture, or in the panel beside the run. */
-export function linkToConversation(runId: string, { id, place }: Conversation, isBeside = false) {
+/** Where a conversation is, for the router: beside the picture that it is about, or beside the run. */
+export function linkToConversation(runId: string, { id, place }: Conversation) {
   return place
     ? ({
         to: "/runs/$runId/$changeId",
         params: { runId, changeId: place.changeId },
-        search: { mode: place.shotId, comment: id, ...(isBeside && { comments: "open" }) }
+        search: { mode: place.shotId, comments: "open", comment: id }
       } as const)
     : ({ to: "/runs/$runId", params: { runId }, search: { comments: "open", comment: id } } as const)
 }

@@ -175,6 +175,45 @@ Run refracto review to go through them.
   })
 })
 
+it("leaves out what a flaky story does on its own, but not its new violations or a mode that is gone", async () => {
+  const run = createRun(
+    [
+      story("clock", changed()),
+      story("clock", { mode: "dark", ...failed("Too slow.") }),
+      story("added", isNew),
+      story("form", breaksContrast(1)),
+      story("map", changed()),
+      story("map", { mode: "dark", outcome: { status: "removed" } })
+    ].map((result) => ({ ...result, isFlaky: true }))
+  )
+  const people = await readStatus(run)
+  const { code, report } = await readJson(run)
+  const onlyFlaky = await readStatus({ ...run, results: run.results.slice(0, 3) })
+
+  expect(people.output).toBe(`
+main  2 hours ago
+
+Accessibility
+  Card/form
+    color-contrast on 1 element
+Removed  1 story
+
+4 stories: 2 left to review.
+
+Run refracto review to go through them.
+`)
+  expect(code).toBe(1)
+  expect(report).toMatchObject({
+    left: 2,
+    stories: [
+      { id: "form", status: ["accessibility"] },
+      { id: "map", mode: "dark", status: ["removed"] }
+    ]
+  })
+  expect(onlyFlaky.output).toBe("\nmain  2 hours ago\n\n2 stories: nothing left to review.\n")
+  expect(onlyFlaky.code).toBe(0)
+})
+
 describe("for scripts", () => {
   const folder = ".refracto/runs/run-1/images"
   const hashOf = (image: string) => hashBytes(Buffer.from(image))

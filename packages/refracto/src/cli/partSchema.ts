@@ -166,6 +166,7 @@ const result = z
     unchangedSince: z.string().optional(),
     baseline: baselineEntrySchema.extend({ image: image.nullable(), ignored: ignored.optional() }).nullable(),
     acceptedViolations: z.record(z.string(), z.number()),
+    isFlaky: z.boolean().optional(),
     outcome,
     decisions: z.object({ image: z.null(), violations: z.null(), failure: approval }),
     heldApprovals: approval
@@ -219,6 +220,7 @@ const part = z.object({
     externalHosts: z.array(z.string()),
     unreachableHosts: z.array(z.string()),
     results: z.array(result),
+    pictureSizes: z.never("Only a joined run has the sizes of its pictures.").optional(),
     passedRules: passedRules.optional(),
     review: z.null()
   }),

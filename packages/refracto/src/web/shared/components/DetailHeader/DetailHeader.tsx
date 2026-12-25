@@ -1,10 +1,10 @@
-import { Divider, mergeClasses } from "@fluentui/react-components"
+import { mergeClasses } from "@fluentui/react-components"
 import type { ReactNode } from "react"
 import { BackButton, type BackButtonProps } from "../BackButton/BackButton.tsx"
 import { useDetailHeaderStyles } from "./DetailHeader.styles.ts"
 
 export interface DetailHeaderProps {
-  back: { to: BackButtonProps["to"]; label: string }
+  back: Pick<BackButtonProps, "label" | "to">
   picture?: ReactNode
   /** The page's name, and whatever belongs on the same line. */
   title: ReactNode
@@ -21,8 +21,7 @@ export function DetailHeader({ back, picture, title, facts, actions, hasTabsBelo
 
   return (
     <header data-part="detail-header" className={mergeClasses(classes.header, !hasTabsBelow && classes.line)}>
-      <BackButton to={back.to}>{back.label}</BackButton>
-      <Divider vertical className={classes.divider} />
+      <BackButton {...back} />
       {picture}
       <div className={classes.words}>
         {title}

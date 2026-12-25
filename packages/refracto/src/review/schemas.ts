@@ -24,16 +24,10 @@ const placeSchema = z.object({
 })
 
 export const submissionSchema = z.object({
-  verdicts: z.record(z.string(), z.enum(["approved", "rejected"])),
+  verdicts: z.record(z.string(), z.record(z.string(), z.enum(["approved", "rejected"]))),
   acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),
   note: z.string(),
   mentions: z.array(mentionSchema).optional()
-})
-export const areaSchema = z.object({
-  changeId: z.string(),
-  shotId: z.string(),
-  area: boxSchema,
-  isIgnored: z.boolean()
 })
 export const settingsSchema = z.object({
   ignoreBelowPercent: z.number().min(0),

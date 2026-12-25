@@ -23,8 +23,8 @@ export function StoppedIssues({ stopped }: StoppedIssuesProps) {
   const classes = useStoppedIssuesStyles()
   const navigate = useNavigate()
   const draft = useDrafts(({ drafts }) => drafts[stopped?.runId ?? ""] ?? EMPTY_DRAFT)
-  const acceptedCount = Object.values(draft.acceptedIssues).flatMap((reasons) => Object.keys(reasons)).length
-  const count = Math.max(0, (stopped?.count ?? 0) - acceptedCount)
+  const ignoredCount = Object.values(draft.acceptedIssues).flatMap((reasons) => Object.keys(reasons)).length
+  const count = Math.max(0, (stopped?.count ?? 0) - ignoredCount)
 
   if (!stopped || count === 0) {
     return (

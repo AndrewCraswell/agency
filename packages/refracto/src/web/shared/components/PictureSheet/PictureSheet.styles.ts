@@ -9,7 +9,8 @@ export const usePictureSheetStyles = makeStyles({
     flex: "none",
     borderRadius: tokens.borderRadiusMedium,
     boxShadow: `0 0 0 1px ${fade(tokens.colorNeutralForeground1, 7)}, ${tokens.shadow8}`,
-    overflow: "hidden"
+    overflow: "hidden",
+    isolation: "isolate"
   },
   area: {
     position: "absolute",

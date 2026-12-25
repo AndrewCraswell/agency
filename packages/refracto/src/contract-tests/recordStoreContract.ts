@@ -121,15 +121,19 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": entry })
     })
 
-    it("keeps what a story ignores with its baseline", async () => {
+    it("keeps what a story ignores, and that it is flaky, with its baseline", async () => {
       const store = await createStore()
-      const marked = { ...entry, ignored: { areas: [[10, 20, 30, 40]], image: "without" } } as const
+      const ignoring = { ...entry, ignored: { areas: [[10, 20, 30, 40]], image: "without" } } as const
+      const marked = { ...ignoring, flaky: true } as const
       await store.updateBaselines(scope, [{ key: "button/default", from: null, to: marked }])
 
       expect((await store.loadBaselines(scope))?.entries).toEqual({ "button/default": marked })
-      await expect(store.updateBaselines(scope, [{ key: "button/default", from: entry, to: null }])).rejects.toThrow(
-        "button/default"
-      )
+
+      for (const incomplete of [entry, ignoring, { ...entry, flaky: true } as const]) {
+        await expect(
+          store.updateBaselines(scope, [{ key: "button/default", from: incomplete, to: null }])
+        ).rejects.toThrow("button/default")
+      }
     })
 
     it("applies no change when one of them is out of date", async () => {

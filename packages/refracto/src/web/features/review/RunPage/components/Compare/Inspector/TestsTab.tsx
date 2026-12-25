@@ -36,9 +36,7 @@ export function TestsTab({ test, failure, isOldFailure = false }: TestsTabProps)
   if (!test) {
     return (
       <div className={classes.root}>
-        <Placeholder isSmall icon={<Checkmark48Regular />} title="No interaction test">
-          This story only takes a picture.
-        </Placeholder>
+        <Placeholder isSmall icon={<Checkmark48Regular />} title="No interaction test" />
       </div>
     )
   }
@@ -46,7 +44,7 @@ export function TestsTab({ test, failure, isOldFailure = false }: TestsTabProps)
   const steps: readonly TestStep[] =
     test.steps.length > 0
       ? test.steps
-      : [{ label: "Interaction test", status: test.failedCount > 0 ? "failed" : "passed", durationMs: null }]
+      : [{ label: "Interaction test", status: test.hasFailed ? "failed" : "passed", durationMs: null }]
 
   return (
     <div className={classes.root}>

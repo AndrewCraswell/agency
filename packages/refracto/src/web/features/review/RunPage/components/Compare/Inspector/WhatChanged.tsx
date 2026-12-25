@@ -12,7 +12,7 @@ export interface WhatChangedProps {
 }
 
 /** The styles behind a change, or why there is nothing to list. */
-export function WhatChanged({ change: { id, status, failure, isUncompared }, shot }: WhatChangedProps) {
+export function WhatChanged({ change: { id, status, failure }, shot }: WhatChangedProps) {
   const classes = useInspectorStyles()
 
   if (!shot.after && shot.hasFailed) {
@@ -32,27 +32,23 @@ export function WhatChanged({ change: { id, status, failure, isUncompared }, sho
   }
 
   if (status === "new") {
-    return (
-      <Placeholder isSmall icon={<Camera28Regular />} title="First picture of this story">
-        Approve it to make it the baseline.
-      </Placeholder>
-    )
+    return <Placeholder isSmall icon={<Camera28Regular />} title="First picture of this story" />
   }
 
   if (status === "removed") {
+    return <Placeholder isSmall icon={<Camera28Regular />} title="This story is gone" />
+  }
+
+  if (!shot.isChanged && shot.toDecide === "picture") {
     return (
-      <Placeholder isSmall icon={<Camera28Regular />} title="This story is gone">
-        Approve it to remove its baseline.
+      <Placeholder isSmall icon={<Camera28Regular />} title="Looks the same">
+        It needs a new baseline, because the computer that takes the pictures has changed.
       </Placeholder>
     )
   }
 
   if (!shot.isChanged) {
-    return (
-      <Placeholder isSmall icon={<Checkmark48Regular />} title="No change here">
-        This mode looks the same as before.
-      </Placeholder>
-    )
+    return <Placeholder isSmall icon={<Checkmark48Regular />} title="No change here" />
   }
 
   if (shot.isBeforeMissing) {
@@ -60,7 +56,7 @@ export function WhatChanged({ change: { id, status, failure, isUncompared }, sho
       <Placeholder isSmall icon={<ImageOff48Regular />} title="Nothing to compare with">
         The approved picture isn’t on this computer. To get it back, run Refracto on a version without this change, such
         as main. Then run it here again.
-        {isUncompared && (
+        {shot.isUncompared && (
           <>
             {" "}
             To approve the story without comparing it, run{" "}

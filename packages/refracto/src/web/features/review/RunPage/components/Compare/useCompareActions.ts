@@ -1,13 +1,19 @@
 import { useNavigate } from "@tanstack/react-router"
-import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import { plural } from "../../../../../../plural.ts"
+import type { Change, Issue, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import { canBeFlaky, listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
+import { capitalize } from "../../../../../shared/format.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
+import { findNext } from "../../../../../shared/state/review.ts"
 import type { CommentsPanel } from "../../../useCommentsPanel.ts"
-import type { Review } from "../../../useReview.ts"
+import type { Decided, Review } from "../../../useReview.ts"
+import { describeFlakyProblem } from "./describeFlakyProblem.ts"
 
 export interface CompareActionsOptions {
   run: RunDetails
-  change: Change
+  /** The screenshot that is open. */
+  current: Screenshot
   review: Review
   comments: CommentsPanel
   /** A picture didn't load, so nobody can approve what it shows. */
@@ -16,34 +22,40 @@ export interface CompareActionsOptions {
   onFinished: () => void
 }
 
-/** Decides on the change that is open, and moves through the run. */
-export function useCompareActions({ run, change, review, comments, isBroken, onFinished }: CompareActionsOptions) {
+export type CompareActions = ReturnType<typeof useCompareActions>
+
+/** Decides on the screenshot that is open, and moves through the run. */
+export function useCompareActions({ run, current, review, comments, isBroken, onFinished }: CompareActionsOptions) {
   const navigate = useNavigate()
   const notify = useNotify()
   const [advances] = useSetting("advances")
+  const { change, shot } = current
   const { ordered } = review
-  const position = ordered.findIndex(({ id }) => id === change.id)
   const name = `${change.title} ${change.subtitle}`
-  const canBeFlaky =
-    review.isLive &&
-    run.unit === "story" &&
-    change.needsDecision &&
-    change.status !== "new" &&
-    review.verdictOf(change) === null
+  /** Which screenshot of the story it was, when there is more than one. */
+  const modeName = change.size === null && change.shots.length > 1 ? shot.label : undefined
+  const isFlaky = change.flaky !== null
+  // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
+  const showsFlaky = change.size === null && (isFlaky || (review.isLive && change.needsDecision))
+  const flakyProblem = isFlaky ? null : describeFlakyProblem(change)
 
-  const open = ({ id: changeId }: Change) =>
-    navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId }, search: comments.search })
-
-  function move(step: number) {
-    void open(ordered[(position + step + ordered.length) % ordered.length] ?? change)
+  /** Opens a story at the first screenshot that waits, or at a certain one. */
+  function open(story: Change, screenshot = review.firstShot(story)) {
+    void navigate({
+      to: "/runs/$runId/$changeId",
+      params: { runId: run.id, changeId: story.id },
+      search: { ...comments.search, ...(screenshot && { mode: screenshot.id }) }
+    })
   }
 
-  /** Goes on to the next change that needs a decision, or to the last step when there is none. */
-  function advance(title: string, undo: () => void, body?: string) {
-    const waiting = ordered.filter((other) => other.id !== change.id && review.isWaiting(other))
-    const [first] = waiting
+  function move(step: number) {
+    const position = ordered.findIndex(({ id }) => id === change.id)
+    open(ordered[(position + step + ordered.length) % ordered.length] ?? change)
+  }
 
-    if (!first) {
+  /** Goes on to the next screenshot that needs a decision, or to the last step when there is none. */
+  function advance(title: string, { undo, waiting }: Decided, body?: string) {
+    if (waiting.length === 0) {
       onFinished()
       return
     }
@@ -53,45 +65,116 @@ export function useCompareActions({ run, change, review, comments, isBroken, onF
       body,
       onUndo() {
         undo()
-        void open(change)
+        open(change, shot)
       }
     })
 
-    if (advances) {
-      void open(ordered.slice(position + 1).find((other) => waiting.includes(other)) ?? first)
+    const isStillWaiting = waiting.some((other) => other.change.id === change.id && other.shot.id === shot.id)
+    const next = findNext(ordered, current, waiting)
+
+    if (advances && next && !isStillWaiting) {
+      open(next.change, next.shot)
     }
   }
 
   function decide(verdict: Verdict) {
-    const isBlocked = verdict === "approved" && (isBroken || review.findBlock(change) !== null)
+    const isAllowed =
+      verdict === "approved" ? !isBroken && review.findBlock(current) === null : review.canReject(current)
 
-    if (review.isLive && !review.isSetAside(change) && !isBlocked) {
-      const undo = review.decide([change], verdict)
-      advance(`${verdict === "approved" ? "Approved" : "Rejected"} ${name}`, undo)
+    if (review.isLive && shot.toDecide !== null && isAllowed) {
+      advance(
+        `${verdict === "approved" ? "Approved" : "Rejected"} ${name}`,
+        review.decide([current], verdict),
+        modeName
+      )
     }
   }
 
-  async function toggleFlaky() {
-    const wasFlaky = change.flaky !== null
+  function decideAll(screenshots: readonly Screenshot[], verdict: Verdict) {
+    advance(`${capitalize(verdict)} ${plural(sizeOf(screenshots), "screenshot")}`, review.decide(screenshots, verdict))
+  }
 
-    if (!canBeFlaky || !(await review.markFlaky([change], !wasFlaky))) {
+  function ignoreIssue(issue: Issue, reason: string) {
+    const decided = review.ignoreIssue(change, issue, reason)
+
+    // Where only issues need a look, this was the decision. A picture still needs one of its own.
+    if (shot.toDecide === "issues" && review.newIssuesIn(current).length === 1) {
+      advance("Issue ignored", decided, name)
+    } else {
+      notify({ title: "Issue ignored", body: issue.title, onUndo: decided.undo })
+    }
+  }
+
+  /** Nobody rejects what doesn't block, so rejections from this review go away with the mark. */
+  function takeBackRejections(stories: readonly Change[]): Decided | null {
+    const rejected = listScreenshots(stories).filter((other) => review.verdictOfShot(other) === "rejected")
+
+    return rejected.length > 0 ? review.takeBack(rejected) : null
+  }
+
+  /** Marks several stories, and returns whether that was saved. */
+  async function markFlaky(stories: readonly Change[]): Promise<boolean> {
+    const unmarked = stories.filter(({ flaky }) => flaky === null)
+
+    if (!(await review.markFlaky(unmarked, true))) {
+      return false
+    }
+
+    const restored = takeBackRejections(unmarked)
+    const isMarked = (other: Screenshot) => unmarked.some(({ id }) => id === other.change.id)
+    const stillWaits = (other: Screenshot) => !canBeFlaky(other.shot) || review.newIssuesIn(other).length > 0
+    const undo = () => {
+      restored?.undo()
+      void review.markFlaky(unmarked, false)
+    }
+
+    advance(
+      `Marked ${plural(unmarked.length, "story", "stories")} as flaky`,
+      { undo, waiting: review.open.filter((other) => !isMarked(other) || stillWaits(other)) },
+      review.open.some((other) => isMarked(other) && stillWaits(other))
+        ? "Some of them still need a decision."
+        : "They won’t block pull requests."
+    )
+
+    return true
+  }
+
+  async function toggleFlaky() {
+    const verdict = review.verdictOf(change)
+
+    if (!showsFlaky || flakyProblem || !(await review.markFlaky([change], !isFlaky))) {
       return
     }
 
-    const undo = () => void review.markFlaky([change], wasFlaky)
+    const restored = isFlaky ? null : takeBackRejections([change])
+    const undecided = change.shots.filter(
+      (other) =>
+        other.toDecide !== null && !canBeFlaky(other) && review.verdictOfShot({ change, shot: other }) !== "approved"
+    )
+    const undo = () => {
+      restored?.undo()
+      void review.markFlaky([change], isFlaky)
+    }
 
-    if (wasFlaky) {
-      notify({ title: `${name} isn’t flaky`, body: "It needs a review again.", onUndo: undo })
-    } else if (review.newIssuesOf(change).length > 0) {
+    if (isFlaky) {
+      const body = verdict ? undefined : "It needs a review again."
+      notify({ title: `${name} isn’t flaky`, body, onUndo: undo })
+    } else if (verdict === "approved") {
+      notify({ title: "Marked as flaky", body: "It won’t block pull requests.", onUndo: undo })
+    } else if (change.shots.some((other) => review.newIssuesIn({ change, shot: other }).length > 0)) {
       notify({
         title: "Marked as flaky",
         body: "Its new accessibility issues still need a decision.",
         onUndo: undo
       })
+    } else if (undecided.length > 0) {
+      const mode = undecided.some(({ isRemoved }) => isRemoved) ? "The mode that was removed" : "The new mode"
+      notify({ title: "Marked as flaky", body: `${mode} still needs a decision.`, onUndo: undo })
     } else {
-      advance(`Marked ${name} as flaky`, undo, "It won’t block pull requests.")
+      const waiting = review.open.filter((other) => other.change.id !== change.id)
+      advance(`Marked ${name} as flaky`, { undo, waiting }, "It won’t block pull requests.")
     }
   }
 
-  return { canBeFlaky, open, move, decide, toggleFlaky }
+  return { showsFlaky, flakyProblem, open, move, decide, decideAll, ignoreIssue, markFlaky, toggleFlaky }
 }

@@ -8,10 +8,11 @@ export interface ShotDetailsProps {
   shot: Shot
   owner: Person | null
   capturedAt: string
+  browser: string | null
 }
 
 /** Facts that people rarely need, one click away. */
-export function ShotDetails({ shot, owner, capturedAt }: ShotDetailsProps) {
+export function ShotDetails({ shot, owner, capturedAt, browser }: ShotDetailsProps) {
   const { accordion } = useInspectorStyles()
   const ageOf = useAge()
   const picture = shot.after ?? shot.before
@@ -24,7 +25,7 @@ export function ShotDetails({ shot, owner, capturedAt }: ShotDetailsProps) {
           <FactList
             facts={[
               { term: "Picture", value: picture ? `${picture.width} × ${picture.height}` : "None" },
-              { term: "Browser", value: "Chromium" },
+              { term: "Browser", value: browser },
               { term: "Owner", value: owner?.name ?? "No owner" },
               { term: "Captured", value: ageOf(capturedAt) }
             ]}

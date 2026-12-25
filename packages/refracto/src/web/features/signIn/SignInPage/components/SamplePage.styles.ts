@@ -1,7 +1,7 @@
 import { makeStyles } from "@fluentui/react-components"
 
 export const useSamplePageStyles = makeStyles({
-  page: { width: "772px", minHeight: "900px", background: "#f5f5f5" },
+  page: { minHeight: "100%", background: "#f5f5f5" },
   top: { display: "grid", gap: "24px", padding: "24px 40px 28px", color: "#fff", background: "#0b3a5e" },
   menu: { display: "flex", alignItems: "center", gap: "28px" },
   grow: { flex: "1" },

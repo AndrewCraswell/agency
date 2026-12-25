@@ -42,12 +42,16 @@ function formatRun(run: RunRecord): string {
 }
 
 function toVisualTest(result: StoryResult): TestCase {
-  const { outcome } = result
+  const { isFlaky, outcome } = result
   const test = { ...describeTest(result), seconds: result.durationMs / 1000 }
 
   if (outcome.status === "failed") {
-    return outcome.isKnown
-      ? { ...test, outcome: "skipped", message: "The story already fails on main.", details: outcome.message }
+    const excuse = outcome.isKnown
+      ? "The story already fails on main."
+      : isFlaky && "The story didn't finish, but it is flaky."
+
+    return excuse
+      ? { ...test, outcome: "skipped", message: excuse, details: outcome.message }
       : { ...test, outcome: "failed", message: "The story didn't finish.", details: outcome.message }
   }
 
@@ -68,6 +72,10 @@ function toVisualTest(result: StoryResult): TestCase {
       message: visual.unstable ? "The first capture didn't match. A second one did." : "",
       details: ""
     }
+  }
+
+  if (isFlaky) {
+    return { ...test, outcome: "skipped", message: "The image changed, but the story is flaky.", details: "" }
   }
 
   if (visual.status === "new") {

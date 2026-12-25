@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { fn } from "storybook/test"
+import { fn, type userEvent, type within } from "storybook/test"
 import { sampleConversation, sampleShot } from "../../../testing/samples.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
 import { Stage } from "./Stage.tsx"
@@ -10,12 +10,11 @@ const conversation = sampleConversation("t2")
 const comments = {
   list: [],
   parts: button.parts,
+  writer: "Amir Khan",
   openId: null,
-  isBeside: false,
   isMoving: false,
   onOpen: fn(),
   onMove: fn(),
-  renderConversation: () => null,
   renderNew: () => null
 }
 /** Conversations in several places, and two of them in the same one. */
@@ -32,6 +31,18 @@ const conversations = [
   place: { ...conversation.place!, x, y }
 }))
 
+/** Points at the corner of the button, which is rounder than before. */
+async function pointAtCorner(
+  canvas: Pick<ReturnType<typeof within>, "findByRole">,
+  user: Pick<ReturnType<typeof userEvent.setup>, "pointer">
+) {
+  const picture = await canvas.findByRole("img", { name: "Button primary, after" })
+  const { left, top, width, height } = picture.getBoundingClientRect()
+  const coords = { clientX: left + width * CORNER.x, clientY: top + height * CORNER.y }
+  await user.pointer({ target: document.elementFromPoint(coords.clientX, coords.clientY) ?? picture, coords })
+}
+const CORNER = { x: 0.8, y: 0.35 }
+
 const meta = {
   title: "Shared/Stage",
   component: Stage,
@@ -41,8 +52,7 @@ const meta = {
     view: "side",
     outlinesChanges: true,
     onOutlineChanges: fn(),
-    comments,
-    onIgnoreArea: fn()
+    comments
   },
   decorators: [withSpace({ display: "flex", height: 640, width: "100%" })]
 } satisfies Meta<typeof Stage>
@@ -60,8 +70,6 @@ export const Slider: Story = { args: { view: "slider" } }
 export const Overlay: Story = { args: { view: "overlay" } }
 
 export const Difference: Story = { args: { view: "difference" } }
-
-export const Blink: Story = { args: { view: "blink" } }
 
 export const NothingToCompareWith: Story = { args: { pictures: { ...button, before: null, areas: [] } } }
 
@@ -82,7 +90,8 @@ export const Comments: Story = { args: { comments: { ...comments, list: conversa
 export const PointingAtAPart: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Comment on the picture (C)" }))
-    await canvas.findByRole("button", { name: "Done" })
+    await canvas.findByRole("button", { name: "Comment on the picture (C)", pressed: true })
+    await pointAtCorner(canvas, userEvent)
   }
 }
 
@@ -93,6 +102,6 @@ export const MovingAComment: Story = {
 export const Magnifying: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Magnifier (M)" }))
-    await userEvent.hover(await canvas.findByRole("img", { name: "Button primary, after" }))
+    await pointAtCorner(canvas, userEvent)
   }
 }

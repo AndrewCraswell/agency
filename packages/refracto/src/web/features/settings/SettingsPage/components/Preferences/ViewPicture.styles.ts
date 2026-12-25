@@ -5,17 +5,8 @@ export const useViewPictureStyles = makeStyles({
   table: {
     position: "absolute",
     inset: "0",
-    background: LIGHT_TABLE,
-    // Pointing at the picture shows what blinking looks like.
-    "@media (prefers-reduced-motion: no-preference)": {
-      ":hover [data-blinks]": {
-        animationName: { "0%, 49%": { opacity: 1 }, "50%, 100%": { opacity: 0 } },
-        animationDuration: "1.5s",
-        animationIterationCount: "infinite"
-      }
-    }
+    background: LIGHT_TABLE
   },
-  layer: { position: "absolute", inset: "0" },
   part: {
     position: "absolute",
     left: "50%",
@@ -29,8 +20,6 @@ export const useViewPictureStyles = makeStyles({
   right: { left: "74.2%", width: "45%" },
   cut: { clipPath: "inset(0 46% 0 0)", boxShadow: "none" },
   faded: { opacity: "0.55", boxShadow: "none" },
-  behind: { width: "78%", transform: "translate(calc(-50% - 8px), calc(-50% - 9px))" },
-  inFront: { width: "78%", transform: "translate(calc(-50% + 8px), calc(-50% + 9px))" },
   divider: {
     position: "absolute",
     left: "53.3%",

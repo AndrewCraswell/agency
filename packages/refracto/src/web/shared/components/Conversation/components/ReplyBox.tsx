@@ -30,7 +30,6 @@ export function ReplyBox({ run, conversation, change }: ReplyBoxProps) {
 
   return (
     <CommentBox
-      isCalm
       label={label}
       placeholder={label}
       draft={draft}

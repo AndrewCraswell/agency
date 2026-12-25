@@ -2,7 +2,6 @@ import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
 import {
-  areaSchema,
   conversationChangeSchema,
   conversationSchema,
   emailSettingsSchema,
@@ -82,15 +81,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         async ([, , id, , conversationId, , messageId]) =>
           done(source.updateMessage(id, conversationId, messageId, await readBody(messageChangeSchema)))
       )
-      .with(["PUT", "runs", P.string, "ignored-areas"], async ([, , id]) =>
-        done(source.setAreaIgnored(id, await readBody(areaSchema)))
-      )
-      .with(["PUT", "flaky-stories"], async () => {
-        const { changeIds, isFlaky } = await readBody(
-          z.object({ changeIds: z.array(z.string()), isFlaky: z.boolean() })
-        )
+      .with(["PUT", "runs", P.string, "flaky-stories"], async ([, , id]) => {
+        const { storyIds, isFlaky } = await readBody(z.object({ storyIds: z.array(z.string()), isFlaky: z.boolean() }))
 
-        return done(source.setFlaky(changeIds, isFlaky))
+        return done(source.setFlaky(id, storyIds, isFlaky))
       })
       .with(["GET", "components"], async () => Response.json(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))
@@ -116,6 +110,12 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         return done(source.signIn(provider))
       })
       .with(["GET", "pictures", P.string], async ([, , id]) => sendPicture(await source.readPicture(id)))
+      .with(["GET", "previews", P.string], async ([, , id]) => {
+        const preview = await source.readPreview(id)
+
+        // Pictures from before there were small copies, and those that the browser couldn't shrink.
+        return preview ? sendPicture(preview, "image/webp") : sendPicture(await source.readPicture(id))
+      })
       .otherwise(() => sendProblem(404, "There is nothing at this address."))
   } catch (error) {
     if (error instanceof NotImplementedError) {
@@ -140,10 +140,10 @@ function jsonOrMissing(value: object | null): Response {
   return value ? Response.json(value) : sendProblem(404, "It doesn’t exist.")
 }
 
-function sendPicture(bytes: Uint8Array | null): Response {
+function sendPicture(bytes: Uint8Array | null, type = "image/png"): Response {
   return bytes
     ? new Response(new Uint8Array(bytes), {
-        headers: { "cache-control": "public, max-age=31536000, immutable", "content-type": "image/png" }
+        headers: { "cache-control": "public, max-age=31536000, immutable", "content-type": type }
       })
     : sendProblem(404, "This picture isn’t on this machine.")
 }

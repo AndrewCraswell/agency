@@ -31,7 +31,7 @@ export function UnchangedRun({ run }: UnchangedRunProps) {
           </>
         }
       >
-        {run.note ?? "Every story looks the same as on main."}
+        {run.note}
       </Placeholder>
       {run.notCaptured && (
         <div className={classes.notCaptured}>

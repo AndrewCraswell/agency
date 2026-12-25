@@ -32,7 +32,7 @@ export function AssignableRun({ run }: AssignableRunProps) {
       </span>
       <Body1 className={classes.age}>{ageOf(startedAt)}</Body1>
       <span className={classes.reviewers}>
-        <Reviewers showsEveryone run={run} />
+        <Reviewers run={run} />
       </span>
       <Button
         onClick={(event) => {

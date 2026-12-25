@@ -102,7 +102,7 @@ async function summarizeComponent(options: {
     owner: null,
     storyCount: new Set(results.map(({ storyId }) => storyId)).size,
     issueCount: countOpenIssues(latest, results),
-    hasFlakyStory: false,
+    hasFlakyStory: results.some(({ isFlaky }) => isFlaky),
     isInReview,
     changedAt
   }
@@ -123,7 +123,7 @@ async function describeStories(
       return {
         id: first!.storyId,
         name: first!.name,
-        isFlaky: false,
+        isFlaky: modes.some(({ isFlaky }) => isFlaky),
         file: first!.file,
         pictures: Object.fromEntries(pictures.filter((entry): entry is [string, Picture] => entry[1] !== null))
       }

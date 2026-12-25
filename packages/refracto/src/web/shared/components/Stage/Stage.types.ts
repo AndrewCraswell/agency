@@ -38,15 +38,14 @@ export interface StageComments {
   list: readonly Conversation[]
   /** What people can point at, with its name. */
   parts: readonly NamedPart[]
+  /** The name of the person who can add a comment. Their picture is on the pin that they place. */
+  writer: string
   openId: string | null
-  /** The words show beside the picture, so a pin only chooses its conversation. */
-  isBeside: boolean
   /** The next click gives a pin that is already there a new place. */
   isMoving: boolean
-  onOpen: (id: string | null) => void
+  onOpen: (id: string) => void
   /** Called with null when someone changes their mind. */
   onMove: (place: StagePlace | null) => void
-  renderConversation: (id: string, onClose: () => void) => ReactNode
   /** Shows where to write about a place. */
   renderNew: (place: StagePlace, onClose: () => void) => ReactNode
 }
@@ -68,7 +67,6 @@ export interface StageProps {
   /** Show only the newest picture, under this label. */
   singleLabel?: string
   comments?: StageComments
-  onIgnoreArea?: (area: Box) => void
   proof?: StageProof
   isLoading?: boolean
   /** Called when a picture doesn't load, and with null once people try again. */

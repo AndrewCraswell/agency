@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Mark a story as flaky, so that a changed picture or a failure in it doesn't block the merge.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

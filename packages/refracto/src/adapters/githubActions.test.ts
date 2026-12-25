@@ -3,7 +3,7 @@ import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createResult, createRun, passedSummary } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
-import { githubActions } from "./githubActions.ts"
+import { describeRun, githubActions } from "./githubActions.ts"
 
 const github = githubActions()
 
@@ -76,6 +76,18 @@ describe("readChange", () => {
       commit: "def"
     })
   })
+})
+
+it("counts flaky stories in the summary, and lists none of them as changed or failed", () => {
+  const failed = { status: "failed", reason: "play", message: "", image: null, content: null } as const
+  const markdown = describeRun(createRun([createResult({ isFlaky: true, outcome: failed })]), {
+    ...passedSummary,
+    unchanged: 0,
+    flaky: 1
+  })
+
+  expect(markdown).toContain("| Unchanged | Flaky |\n| ---: | ---: |\n| 0 | 1 |")
+  expect(markdown).not.toContain("###")
 })
 
 describe("the summary", () => {

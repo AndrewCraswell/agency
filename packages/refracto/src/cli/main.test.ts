@@ -101,6 +101,16 @@ it("accepts a changed story without its approved image only when someone names i
   expect(await project.readBaselines()).toMatchObject({ "uncompared/default": { image: "image-of-uncompared" } })
 })
 
+it("leaves the images of flaky stories out, and says so", async () => {
+  const flaky = { ...changedStory("clock", { status: "same" }), isFlaky: true }
+  const project = await createRepository(createRun([flaky, newStory("card")]))
+  const { output } = await project.refracto("accept", "--all")
+
+  expect(output).toContain("Accepted 1 image.")
+  expect(output).toContain("Left out 1 image of a flaky story.")
+  expect(Object.keys((await project.readBaselines()) ?? {})).toEqual(["card/default"])
+})
+
 it("keeps both approvals when two commands run at the same time", async () => {
   const project = await createRepository(createRun([newStory("card"), newStory("icon")]))
   await Promise.all([project.refracto("accept", "card"), project.refracto("accept", "icon")])

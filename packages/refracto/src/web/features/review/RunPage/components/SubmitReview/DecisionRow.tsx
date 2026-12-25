@@ -1,6 +1,7 @@
 import { Body1Strong, Button } from "@fluentui/react-components"
-import { sumBy } from "es-toolkit"
-import type { Change, RunDetails, Verdict } from "../../../../../../review/model.ts"
+import { uniq } from "es-toolkit"
+import type { RunDetails, Verdict } from "../../../../../../review/model.ts"
+import { sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
 import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
 import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { formatNumber } from "../../../../../shared/format.ts"
@@ -12,7 +13,7 @@ import { useDecisionRowStyles } from "./DecisionRow.styles.ts"
 export interface DecisionRowProps {
   run: RunDetails
   decision: Verdict | "flaky"
-  changes: readonly Change[]
+  screenshots: readonly Screenshot[]
   /** Shows each of them, when there are too many for one line. */
   onShowAll?: () => void
 }
@@ -20,15 +21,16 @@ export interface DecisionRowProps {
 const STATUS: Record<DecisionRowProps["decision"], Status> = { approved: "passed", rejected: "failed", flaky: "flaky" }
 const MOST_PICTURES = 4
 
-/** How many changes got one decision, with one picture for each component. */
-export function DecisionRow({ run, decision, changes, onShowAll }: DecisionRowProps) {
+/** How many screenshots got one decision, with one picture for each component. */
+export function DecisionRow({ run, decision, screenshots, onShowAll }: DecisionRowProps) {
   const classes = useDecisionRowStyles()
+  const changes = uniq(screenshots.map(({ change }) => change))
+  const count = sizeOf(screenshots)
   const components = groupByComponent(changes)
   const isLong = changes.length > MOST_SINGLE_CHANGES
-  // The page behind the dialog already says how many there are.
-  const isEverything = changes.length === run.changes.length && changes.length > 1
+  const isEverything = count === run.counts.changed && count > 1
 
-  if (changes.length === 0) {
+  if (count === 0) {
     return null
   }
 
@@ -37,7 +39,7 @@ export function DecisionRow({ run, decision, changes, onShowAll }: DecisionRowPr
       <StatusIcon status={STATUS[decision]} />
       <span className={classes.words}>
         <Body1Strong>
-          {isEverything ? "All" : formatNumber(sumBy(changes, ({ size }) => size))} {decision}
+          {isEverything ? "All" : formatNumber(count)} {decision}
         </Body1Strong>
         <Quiet isSmall isTruncated>
           {joinNames(components.map(({ title }) => title))}

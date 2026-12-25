@@ -1,5 +1,4 @@
 import {
-  ArrowRepeatAll20Regular,
   LayerDiagonal20Regular,
   LayoutColumnTwo20Regular,
   ShapeExclude20Regular,
@@ -45,12 +44,5 @@ export const views: readonly ViewChoice[] = [
     icon: <ShapeExclude20Regular />,
     key: "4",
     description: "Colors only the pixels that changed."
-  },
-  {
-    view: "blink",
-    label: "Blink",
-    icon: <ArrowRepeatAll20Regular />,
-    key: "5",
-    description: "Swaps before and after in place, so small shifts stand out."
   }
 ]

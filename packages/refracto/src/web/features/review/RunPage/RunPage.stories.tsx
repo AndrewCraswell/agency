@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, screen, waitFor } from "storybook/test"
+import { mapValues } from "es-toolkit"
+import { expect, screen, waitFor, within } from "storybook/test"
 import type { ReviewSource } from "../../../../review/source.ts"
 import {
   failsToAnswer,
@@ -24,13 +25,22 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const Overview: Story = {}
+export const JustOpened: Story = {}
+
+export const ApprovingAll: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Approve all" }))
+    await screen.findByRole("dialog", { name: /^Approve \d+ screenshots\?$/ })
+  }
+}
 
 export const SomeSelected: Story = {
+  parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("checkbox", { name: "Select Button primary" }))
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Select Card elevated" }))
     await userEvent.click(canvas.getByRole("checkbox", { name: "Select Tabs vertical" }))
-    await canvas.findByText("2 selected")
+    await canvas.findByText("3 selected")
   }
 }
 
@@ -64,18 +74,55 @@ export const NotCaptured: Story = {
 
 export const OneChange: Story = { parameters: { url: "/runs/1042/button--primary" } }
 
+export const OneModeDecided: Story = {
+  parameters: { url: "/runs/1042/card--elevated" },
+  play: async ({ canvas, userEvent }) => {
+    // The bar is drawn again once the picture is there.
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Comment on the picture (C)" })).toBeEnabled())
+    await userEvent.click(canvas.getByRole("button", { name: "Approve" }))
+    await within(await canvas.findByRole("region", { name: "Modes" })).findByRole("img", { name: "Approved" })
+  }
+}
+
+export const ModeWithoutChange: Story = { parameters: { url: "/runs/1042/switch--checked?mode=light-d" } }
+
+export const NewBaseline: Story = {
+  parameters: {
+    url: "/runs/1042/button--primary",
+    source: withChange("button--primary", ({ shots }) => ({
+      shots: shots.map((shot) => ({ ...shot, isChanged: false, percent: 0, areas: [], styles: null }))
+    }))
+  }
+}
+
+export const OnlyNewIssues: Story = {
+  parameters: {
+    url: "/runs/1042/button--form",
+    source: withChange("button--form", ({ shots }) => ({
+      shots: shots.map((shot) => ({
+        ...shot,
+        isChanged: false,
+        toDecide: "issues" as const,
+        percent: 0,
+        areas: [],
+        styles: null
+      }))
+    }))
+  }
+}
+
 export const NewAccessibilityIssues: Story = { parameters: { url: "/runs/1042/button--form" } }
 
-export const AcceptedIssue: Story = {
+export const IgnoredIssue: Story = {
   parameters: {
     url: "/runs/1042/button--form",
     source: withChange("button--form", ({ issues }) => ({
-      issues: issues.map((issue) => ({ ...issue, isAccepted: true }))
+      issues: issues.map((issue) => ({ ...issue, states: mapValues({ ...issue.states }, () => "ignored" as const) }))
     }))
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findAllByText("Accepted")
+    await canvas.findAllByText("Ignored")
   }
 }
 
@@ -94,13 +141,11 @@ export const DetailsOpen: Story = {
   parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Details" }))
-    await canvas.findByText("Chromium")
+    await canvas.findByText(/^Chromium/)
   }
 }
 
 export const FailedTest: Story = { parameters: { url: "/runs/1042/dialog--default" } }
-
-export const BlockedStories: Story = { parameters: { source: withBlockedStories } }
 
 export const ApprovedPictureMissing: Story = {
   parameters: { url: "/runs/1042/button--primary", source: withBlockedStories }
@@ -108,9 +153,7 @@ export const ApprovedPictureMissing: Story = {
 
 export const FailedStory: Story = { parameters: { url: "/runs/1042/tabs--vertical", source: withBlockedStories } }
 
-export const KnownFailure: Story = { parameters: { url: "/runs/1041", source: withKnownFailure } }
-
-export const OneKnownFailure: Story = {
+export const KnownFailure: Story = {
   parameters: { url: "/runs/1041/dialog--default", source: withKnownFailure }
 }
 
@@ -121,19 +164,19 @@ export const ManyModes: Story = { parameters: { url: "/runs/1042/table--default"
 export const DetailsHidden: Story = {
   parameters: { url: "/runs/1042/table--default" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Hide details (I)" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Hide panel (I)" }))
     await userEvent.click(await canvas.findByRole("button", { name: /^Light/ }))
     await screen.findByRole("menu")
   }
 }
+
+export const MarkedAsFlaky: Story = { parameters: { url: "/runs/1042/toast--success" } }
 
 export const OneChangeInManyScreenshots: Story = { parameters: { url: "/runs/1039/text" } }
 
 export const Comments: Story = { parameters: { url: "/runs/1042?comments=open" } }
 
 export const CommentsBesideAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comments=open" } }
-
-export const ConversationOnAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comment=t2" } }
 
 export const ConversationBesideAPicture: Story = {
   parameters: { url: "/runs/1042/button--primary?comments=open&comment=t2" }
@@ -157,7 +200,7 @@ export const PointingAtAPart: Story = {
     // The tools show before the pictures do.
     await waitFor(() => expect(findTool()).toBeEnabled())
     await userEvent.click(findTool())
-    await canvas.findByRole("button", { name: "Done" })
+    await canvas.findByRole("button", { name: "Comment on the picture (C)", pressed: true })
   }
 }
 
@@ -172,25 +215,22 @@ export const CommentsUnavailable: Story = {
 }
 
 export const AboutTheRun: Story = {
+  parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Refresh dialog and buttons" }))
+    // The run's name shows while the rest still loads. A menu that opens then is gone once the page is ready.
+    await canvas.findByRole("tab", { name: "Visual" })
+    await userEvent.click(canvas.getByRole("button", { name: "Refresh dialog and buttons" }))
     await screen.findByRole("menu")
   }
 }
 
-export const Crowded: Story = { parameters: { url: "/runs/1050", isCrowded: true } }
-
-export const CrowdedPicture: Story = { parameters: { url: "/runs/1050/table--default", isCrowded: true } }
+export const Crowded: Story = { parameters: { url: "/runs/1050/table--default", isCrowded: true } }
 
 export const CrowdedComments: Story = { parameters: { url: "/runs/1050?comments=open", isCrowded: true } }
 
 export const LongConversation: Story = {
   parameters: { url: "/runs/1050/table--default?comments=open&comment=b1", isCrowded: true }
 }
-
-export const EverythingApproved: Story = { parameters: { url: "/runs/1050?list=approved", isCrowded: true } }
-
-export const EverythingRejected: Story = { parameters: { url: "/runs/1050?list=rejected", isCrowded: true } }
 
 export const WaitingForOthers: Story = { parameters: { url: "/runs/1039", source: withApproval } }
 
@@ -231,11 +271,7 @@ export const StorybookUploading: Story = {
 
 export const DidNotFinish: Story = { parameters: { url: "/runs/1037" } }
 
-export const LoadingChanges: Story = { parameters: { source: () => ({ loadRun: neverAnswers }) } }
-
-export const LoadingOneChange: Story = {
-  parameters: { url: "/runs/1042/button--primary", source: () => ({ loadRun: neverAnswers }) }
-}
+export const Loading: Story = { parameters: { source: () => ({ loadRun: neverAnswers }) } }
 
 export const Unavailable: Story = { parameters: { source: () => ({ loadRun: failsToAnswer }) } }
 

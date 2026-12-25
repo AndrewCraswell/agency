@@ -10,12 +10,11 @@ const place = { x: 0.5, y: 0.5, area: [0.4, 0.4, 0.1, 0.1] as Box, part: null }
 const comments: StageComments = {
   list: [{ ...sampleConversation("t1"), place: { ...place, changeId: "", shotId: "" } }],
   parts: [{ name: "Close button", box: [450, 220, 20, 10] }],
+  writer: "Ada",
   openId: null,
-  isBeside: false,
   isMoving: false,
   onOpen: vi.fn<StageComments["onOpen"]>(),
   onMove: vi.fn<StageComments["onMove"]>(),
-  renderConversation: () => null,
   renderNew: vi.fn<StageComments["renderNew"]>()
 }
 
@@ -32,19 +31,16 @@ describe("showing only the part of a picture that a story fills", () => {
     expect(moved.comments?.list[0]?.place).toMatchObject({ x: 0.5, y: 0.5, area: [0, 0, 0.5, 0.5] })
   })
 
-  it("saves new comments and ignored areas by their place on the whole picture", () => {
-    const onIgnoreArea = vi.fn<(area: Box) => void>()
-    const moved = moveOntoFrame({ pictures, onIgnoreArea, comments }, frame)
+  it("saves new comments by their place on the whole picture", () => {
+    const moved = moveOntoFrame({ pictures, comments }, frame)
     const onClose = vi.fn<() => void>()
 
     moved.comments?.renderNew({ x: 0, y: 1, area: [0, 0, 0.5, 0.5], part: "Title" }, onClose)
-    moved.onIgnoreArea?.([50, 20, 20, 10])
 
     expect(comments.renderNew).toHaveBeenCalledWith(
       { x: 0.4, y: 0.6, area: [0.4, 0.4, 0.1, 0.1], part: "Title" },
       onClose
     )
-    expect(onIgnoreArea).toHaveBeenCalledWith([450, 220, 20, 10])
   })
 
   it("leaves everything in place when a story fills the page", () => {

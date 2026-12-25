@@ -4,7 +4,13 @@ import type { ReviewReason } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
-import { findComparison, findImages, findVerdict, listChangedStories } from "../review/local/describeChanges.ts"
+import {
+  findComparison,
+  findImages,
+  findVerdict,
+  isChange,
+  listChangedStories
+} from "../review/local/describeChanges.ts"
 import { runAddress, storyAddress } from "../reviewAddress.ts"
 import { colors } from "./colors.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
@@ -41,7 +47,7 @@ interface Standing {
   stories: readonly (readonly StoryResult[])[]
   /** The stories that keep the run from passing, the most urgent one first. */
   open: readonly (readonly StoryResult[])[]
-  /** Stories without a verdict, which the review app counts the same way. */
+  /** Stories that still need a decision or a fix in one of their modes, unless someone rejected another one. */
   left: number
   rejected: number
 }
@@ -66,14 +72,17 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
 function findStanding(run: RunRecord): Standing {
   const { passed, toReview } = summarizeRun(run)
   const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
-  const verdicts = listChangedStories(run).map((results) => findVerdict(run, results))
+  const verdicts = listChangedStories(run).map((results) =>
+    results.filter(isChange).map((result) => findVerdict(run, result))
+  )
+  const rejected = verdicts.filter((modes) => modes.includes("rejected")).length
 
   return {
     passed,
     stories: [...stories.values()],
     open: toReview.map(({ storyId }) => stories.get(storyId) ?? []),
-    left: verdicts.filter((verdict) => verdict === null).length,
-    rejected: verdicts.filter((verdict) => verdict === "rejected").length
+    left: verdicts.filter((modes) => modes.includes(null) && !modes.includes("rejected")).length,
+    rejected
   }
 }
 

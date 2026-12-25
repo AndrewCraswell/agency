@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { BaselineManifest } from "../contracts/baselines.ts"
+import type { BaselineChange, BaselineManifest } from "../contracts/baselines.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
 import { plural } from "../plural.ts"
 import { checkAnswer, githubApi } from "./githubApi.ts"
@@ -86,7 +86,7 @@ export function githubBaselines(options: GithubBaselinesOptions): BaselineStore 
         const response = await send(addressOf(`${environment.id}.json`), {
           method: "PUT",
           body: JSON.stringify({
-            message: `Approve ${plural(changes.length, "change")} in Refracto`,
+            message: describeCommit(changes),
             content: Buffer.from(formatManifest(manifest)).toString("base64"),
             branch,
             ...(file && { sha: file.sha })
@@ -105,6 +105,22 @@ export function githubBaselines(options: GithubBaselinesOptions): BaselineStore 
   }
 }
 
+function describeCommit(changes: readonly BaselineChange[]): string {
+  const marked = changes.filter(({ from, to }) => to && Boolean(from?.flaky) !== Boolean(to.flaky))
+
+  // One review can both approve pictures and mark a story, and then the approvals are the news.
+  if (marked.length < changes.length || marked.some(({ from, to }) => (from?.image ?? null) !== to!.image)) {
+    return `Approve ${plural(changes.length, "change")} in Refracto`
+  }
+
+  // A key starts with the story's ID. Each mode has one of its own.
+  const stories = new Set(changes.map(({ key }) => key.split("/")[0]))
+
+  return changes[0]?.to?.flaky
+    ? `Mark ${plural(stories.size, "story", "stories")} as flaky in Refracto`
+    : `Take the flaky mark off ${plural(stories.size, "story", "stories")} in Refracto`
+}
+
 /** A fork's branch has its owner's name in front, such as `ada:main`. Git allows no colon in a branch's own name. */
 export function isForkBranch(branch: string): boolean {
   return branch.includes(":")
@@ -113,11 +129,11 @@ export function isForkBranch(branch: string): boolean {
 function checkBranch(branch: string, mainBranch: string): void {
   if (isForkBranch(branch)) {
     throw new Error(
-      "This pull request comes from a fork, so Refracto can’t commit the approval to it. Accept the changes on your computer, and push them to the fork."
+      "This pull request comes from a fork, so Refracto can’t commit to it. Review it on your computer, and push the baselines to the fork."
     )
   }
 
   if (branch === mainBranch) {
-    throw new Error("Refracto doesn’t commit to the main branch. Approve the change in a pull request.")
+    throw new Error("Refracto doesn’t commit to the main branch. Make this change in a pull request’s review.")
   }
 }

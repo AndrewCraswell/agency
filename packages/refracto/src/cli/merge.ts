@@ -1,4 +1,5 @@
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { measurePictures } from "../engine/measurePictures.ts"
 import { createRunId, joinParts, type FinishedPart } from "../engine/runParts.ts"
 import { joinSavedCaptures } from "../engine/storySelection.ts"
 import { writeCaptures } from "./capturesFile.ts"
@@ -37,7 +38,7 @@ export async function saveJoinedRun(
 ): Promise<{ run: RunRecord; parts: readonly FinishedPart[] }> {
   const parts = await collectParts(DATA_DIR, config.blobs)
   const run = { ...joinParts(parts), ...origin }
-  await config.records.saveRun(run)
+  await config.records.saveRun({ ...run, pictureSizes: await measurePictures(run.results, config.blobs) })
   await deleteParts(DATA_DIR)
 
   const machines = parts.length === 1 ? "1 machine" : `${parts.length} machines`

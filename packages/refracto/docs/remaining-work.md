@@ -86,6 +86,7 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Starting a run, and running again | A message says that it isn't available | Start the engine from the server, on this computer or through CI |
+| The branch that a run was compared with | Left out of the run's details | Save the branch of the baselines with the run |
 | Progress while a run captures | "Taking pictures" and a bar without numbers. On your own computer, a run appears once it has finished | Save how many stories are done, and the finished pictures, as `StartedRun`. The machines that capture have no keys, so the results have to reach the dashboard another way, such as one artifact for each group of stories |
 | Runs that couldn't finish, and their full log | The dashboard doesn't list them, and their page only says that they didn't finish. The pull request links to the log on GitHub | Save the run with its error and log |
 | Pull request number and link | Left out | The GitHub Actions adapter |
@@ -98,9 +99,9 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Which styles changed, such as "Corner radius 2px to 4px" | "Refracto can't say which styles changed yet" | Record computed styles during capture, and compare them |
-| "Same change elsewhere", and approving those together | Left out | Match the recorded style changes between stories |
-| Large runs grouped by what changed | Every story is listed on its own | The same matching, for the whole run |
-| Marking a story as flaky | A message says that it isn't available. Such stories aren't set aside | Save the mark with the baselines |
+| Large runs grouped by what changed | Every story is listed on its own | Match the recorded style changes between stories. Two that look alike can still have different causes, so the app must not say that they belong together |
+| Marking a story as flaky from the library of the hosted dashboard | A message says to do it in a pull request's review, because the library shows the main branch | Open a pull request with the mark |
+| Marking a story as flaky in the terminal | Only the review app can | A command that saves the mark, like `refracto accept` |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Showing what a story ignores | The pictures show it like everything else. In a fresh clone, a changed story has no picture from before | Draw red stripes over the areas that are saved with the run, on the pictures without those elements, so that the areas are empty. Every run can draw those again |
 | Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |

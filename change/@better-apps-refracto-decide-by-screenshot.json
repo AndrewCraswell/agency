@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Decide on every screenshot that changed instead of on whole stories, and open a review straight on the comparison.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -4,14 +4,14 @@ import type { ReactNode } from "react"
 import type { Box, Picture } from "../../../../../review/model.ts"
 import { Placeholder } from "../../Placeholder/Placeholder.tsx"
 import { Rings } from "../../Rings/Rings.tsx"
-import type { Spot, StageMode, StagePlace, StageProps, StageTool } from "../Stage.types.ts"
+import type { StageMode, StagePlace, StageProps, StageTool } from "../Stage.types.ts"
 import type { StageLayout } from "../Stage.utils.ts"
+import type { Lens } from "../useLens.ts"
 import type { Zoom } from "../useZoom.ts"
 import { ChangedAreas } from "./ChangedAreas.tsx"
 import { CommentPins } from "./CommentPins.tsx"
 import { Difference } from "./Difference.tsx"
 import { IssueMarks } from "./IssueMarks.tsx"
-import { Magnifier } from "./Magnifier.tsx"
 import { PictureTag } from "./PictureTag.tsx"
 import { SplitHandle } from "./SplitHandle.tsx"
 import { useStageBodyStyles } from "./StageBody.styles.ts"
@@ -26,7 +26,7 @@ export interface StageBodyProps extends StageProps {
   layout: StageLayout
   zoom: Zoom
   tool: StageTool | null
-  lens: Spot | null
+  lens: Lens
   /** How much of the slider shows the picture before, as a percentage. */
   split: number
   mix: number
@@ -38,7 +38,6 @@ export interface StageBodyProps extends StageProps {
   failedUrl: string | null
   retry: ReactNode
   onSplit: (split: number) => void
-  onLens: (spot: Spot | null) => void
   /** Where someone is writing a new comment. */
   draftPlace: StagePlace | null
   onPlace: (place: StagePlace) => void
@@ -50,7 +49,7 @@ type PaneKind = "after" | "before" | "both"
 /** The pictures themselves, arranged for one way to compare them. */
 export function StageBody(props: StageBodyProps) {
   const { pictures, label, labels, frame, mode, layout, zoom, tool, lens, split, mix, sensitivity, showsBefore } = props
-  const { marks = [], comments, proof, onIgnoreArea, outlinesChanges, singleLabel } = props
+  const { marks = [], comments, proof, outlinesChanges, singleLabel } = props
   const classes = useStageBodyStyles()
   const { after, before, isBeforeMissing, areas } = pictures
   const [beforeLabel, afterLabel] = labels
@@ -62,17 +61,16 @@ export function StageBody(props: StageBodyProps) {
     return null
   }
 
-  const image = (picture: Picture, name: string, opacity?: number) => (
+  const image = (at: number, picture: Picture, name: string, opacity?: number) => (
     <StageImage
       picture={picture}
       frame={frame}
-      scale={scale}
+      scale={at}
       alt={`${label}, ${name.toLowerCase()}`}
       opacity={opacity}
       onError={() => props.onPictureError?.(picture.url)}
     />
   )
-  const canIgnore = onIgnoreArea && !tool ? onIgnoreArea : undefined
   const showsAreas =
     outlinesChanges &&
     mode !== "one" &&
@@ -81,7 +79,24 @@ export function StageBody(props: StageBodyProps) {
     !showsBefore &&
     !(proof && mode === "side")
 
-  const renderPane = (kind: PaneKind, picture: ReactNode, tags: ReactNode, extra?: ReactNode) => (
+  const renderMarks = (kind: PaneKind, at: number) => (
+    <>
+      {kind !== "before" && showsAreas && (
+        <ChangedAreas
+          areas={areas}
+          sheet={sheet}
+          scale={at}
+          startsAt={mode === "slider" ? split : 0}
+          isFixed={Boolean(proof)}
+        />
+      )}
+      {proof && outlinesChanges && (mode === "side" || mode === "one") && (
+        <Rings {...proof.evidence[kind === "before" || showsBefore || mode === "one" ? 0 : 1]} scale={at} />
+      )}
+      {kind !== "before" && <IssueMarks marks={marks} scale={at} />}
+    </>
+  )
+  const renderPane = (kind: PaneKind, picture: (at: number) => ReactNode, tags: ReactNode, extra?: ReactNode) => (
     <StagePane
       key={kind}
       layout={layout}
@@ -89,26 +104,18 @@ export function StageBody(props: StageBodyProps) {
       height={isStacked && kind === "after" ? props.stageHeight - pane.height : pane.height}
       background={main.background}
       tool={tool}
-      canComment={kind !== "before"}
+      lens={lens}
       isAnimated={props.isAnimated}
       tags={tags}
-      picture={picture}
-      onLens={props.onLens}
+      picture={picture(scale)}
+      magnified={
+        <>
+          {picture(lens.scale)}
+          {renderMarks(kind, lens.scale)}
+        </>
+      }
     >
-      {kind !== "before" && showsAreas && (
-        <ChangedAreas
-          areas={areas}
-          sheet={sheet}
-          scale={scale}
-          startsAt={mode === "slider" ? split : 0}
-          isFixed={Boolean(proof)}
-          onIgnore={canIgnore}
-        />
-      )}
-      {proof && outlinesChanges && (mode === "side" || mode === "one") && (
-        <Rings {...proof.evidence[kind === "before" || showsBefore || mode === "one" ? 0 : 1]} scale={scale} />
-      )}
-      {kind !== "before" && <IssueMarks marks={marks} scale={scale} />}
+      {renderMarks(kind, scale)}
       {kind !== "before" && comments && (
         <CommentPins
           key={main.url}
@@ -124,15 +131,6 @@ export function StageBody(props: StageBodyProps) {
         />
       )}
       {extra}
-      {tool === "magnifier" && lens && (
-        <Magnifier
-          spot={lens}
-          frame={frame}
-          scale={scale}
-          left={kind === "after" || !before ? null : before}
-          right={kind === "before" ? null : main}
-        />
-      )}
     </StagePane>
   )
   const renderBroken = (height: number) => (
@@ -154,7 +152,11 @@ export function StageBody(props: StageBodyProps) {
 
     return isBroken(main)
       ? renderBroken(pane.height)
-      : renderPane("after", image(main, afterLabel), <PictureTag>{after ? afterTag : beforeLabel}</PictureTag>)
+      : renderPane(
+          "after",
+          (at) => image(at, main, afterLabel),
+          <PictureTag>{after ? afterTag : beforeLabel}</PictureTag>
+        )
   }
 
   if (mode === "side") {
@@ -162,7 +164,7 @@ export function StageBody(props: StageBodyProps) {
       <>
         {isBroken(before)
           ? renderBroken(pane.height)
-          : renderPane("before", image(before, beforeLabel), <PictureTag>{beforeLabel}</PictureTag>)}
+          : renderPane("before", (at) => image(at, before, beforeLabel), <PictureTag>{beforeLabel}</PictureTag>)}
         {(!isStacked || !zoom.isFit) && (
           <span
             className={mergeClasses(classes.line, isStacked ? classes.lineAcross : classes.lineDown)}
@@ -173,7 +175,7 @@ export function StageBody(props: StageBodyProps) {
           ? renderBroken(pane.height)
           : renderPane(
               "after",
-              showsBefore ? image(before, beforeLabel) : image(after, afterLabel),
+              (at) => (showsBefore ? image(at, before, beforeLabel) : image(at, after, afterLabel)),
               <PictureTag>{showsBefore ? beforeLabel : afterLabel}</PictureTag>
             )}
       </>
@@ -188,12 +190,14 @@ export function StageBody(props: StageBodyProps) {
     case "slider":
       return renderPane(
         "both",
-        <>
-          {image(after, afterLabel)}
-          <span className={classes.uncovered} style={{ width: `${split}%`, background: before.background }}>
-            {image(before, beforeLabel)}
-          </span>
-        </>,
+        (at) => (
+          <>
+            {image(at, after, afterLabel)}
+            <span className={classes.uncovered} style={{ width: `${split}%`, background: before.background }}>
+              {image(at, before, beforeLabel)}
+            </span>
+          </>
+        ),
         <>
           <PictureTag>{beforeLabel}</PictureTag>
           <PictureTag>{afterLabel}</PictureTag>
@@ -203,19 +207,19 @@ export function StageBody(props: StageBodyProps) {
     case "overlay":
       return renderPane(
         "both",
-        <>
-          {image(before, beforeLabel)}
-          {image(after, afterLabel, mix / 100)}
-        </>,
+        (at) => (
+          <>
+            {image(at, before, beforeLabel)}
+            {image(at, after, afterLabel, mix / 100)}
+          </>
+        ),
         null
       )
     case "difference":
       return renderPane(
         "both",
-        <Difference before={before} after={after} frame={frame} sensitivity={sensitivity} />,
+        () => <Difference before={before} after={after} frame={frame} sensitivity={sensitivity} />,
         null
       )
-    case "blink":
-      return renderPane("both", showsBefore ? image(before, beforeLabel) : image(after, afterLabel), null)
   }
 }

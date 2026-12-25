@@ -1,6 +1,6 @@
 import { orderBy } from "es-toolkit"
 import type { PicturesToReview, ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 
 export type ReviewPart = "image" | "violations"
 
@@ -13,8 +13,16 @@ const REASONS: readonly [ReviewReason, (result: StoryResult) => boolean][] = [
   ["removed", (result) => result.outcome.status === "removed" && !isSettled(result, "image")]
 ]
 
-/** Whether a person must decide on this part of a result before it can pass. */
+/**
+ * Whether a person must decide on this part of a result before it can pass. The picture of a flaky story can change at any
+ * time, so nobody has to. Once someone did, that counts, and its new violations always do.
+ */
 export function needsReview(result: StoryResult, part: ReviewPart): boolean {
+  return canReview(result, part) && !(part === "image" && isPictureExcused(result))
+}
+
+/** Whether there is something to decide in this part of a result, also when nobody has to. */
+export function canReview(result: StoryResult, part: ReviewPart): boolean {
   const { outcome } = result
 
   if (outcome.status === "failed") {
@@ -28,9 +36,25 @@ export function needsReview(result: StoryResult, part: ReviewPart): boolean {
   return part === "image" ? outcome.visual.status !== "unchanged" : hasNewViolations(result)
 }
 
+/** Whether a story is flaky, and nobody decided on its picture. */
+function isPictureExcused({ isFlaky = false, decisions, outcome }: StoryResult): boolean {
+  return isFlaky && outcome.status === "captured" && decisions.image === null
+}
+
 /** Whether a story failed in a way that the main branch doesn't. Nobody can accept it, so it blocks the merge. */
 export function hasNewFailure(result: StoryResult): boolean {
-  return result.outcome.status === "failed" && !hasKnownFailure(result)
+  return result.outcome.status === "failed" && !hasKnownFailure(result) && !result.isFlaky
+}
+
+/** Whether a story changed or failed, and doesn't block the merge because someone marked it as flaky. */
+export function isSetAside(result: StoryResult): boolean {
+  const { isFlaky = false, outcome } = result
+
+  if (outcome.status === "captured") {
+    return isPictureExcused(result) && outcome.visual.status !== "unchanged"
+  }
+
+  return isFlaky && outcome.status === "failed" && !hasKnownFailure(result)
 }
 
 /** Whether a story fails the way it already does on the main branch, where someone recorded it. */
@@ -87,8 +111,7 @@ export function hasNewViolations({ outcome }: StoryResult): boolean {
 
 export function summarizeRun(run: RunRecord): RunSummary {
   const count = (matches: (result: StoryResult) => boolean) => run.results.filter(matches).length
-  const countVisual = (status: string) =>
-    count(({ outcome }) => outcome.status === "captured" && outcome.visual.status === status)
+  const countVisual = (status: VisualResult["status"]) => count((result) => hasPicture(result, status))
 
   return {
     passed: run.results.every(passes),
@@ -100,10 +123,18 @@ export function summarizeRun(run: RunRecord): RunSummary {
     removed: count(({ outcome }) => outcome.status === "removed"),
     failed: count(hasNewFailure),
     knownFailures: count(hasKnownFailure),
+    flaky: count(isSetAside),
     unstable: count(isUnstable),
     accessibilityFailures: count((result) => hasNewViolations(result) || hasFailedAccessibility(result)),
     toReview: listStoriesToReview(run.results)
   }
+}
+
+/** Whether a story was captured and its picture is unchanged, changed, or new. One that is set aside counts apart. */
+export function hasPicture(result: StoryResult, status: VisualResult["status"]): boolean {
+  const { outcome } = result
+
+  return outcome.status === "captured" && outcome.visual.status === status && !isSetAside(result)
 }
 
 function isUnstable({ outcome }: StoryResult): boolean {
@@ -125,7 +156,7 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       name,
       reasons: REASONS.filter(([, applies]) => modes.some(applies)).map(([reason]) => reason),
       difference: measureDifference(modes[0]!),
-      unstable: modes.some(isUnstable),
+      unstable: modes.some((result) => result.isFlaky || isUnstable(result)),
       pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
@@ -149,7 +180,9 @@ function measureDifference(result: StoryResult): number | null {
     : null
 }
 
-function findPictures({ outcome }: StoryResult): PicturesToReview | null {
+function findPictures(result: StoryResult): PicturesToReview | null {
+  const { outcome } = result
+
   if (outcome.status === "removed") {
     return null
   }
@@ -160,7 +193,7 @@ function findPictures({ outcome }: StoryResult): PicturesToReview | null {
 
   const { visual, accessibility } = outcome
 
-  if (visual.status === "changed" && visual.comparison.status === "different") {
+  if (needsReview(result, "image") && visual.status === "changed" && visual.comparison.status === "different") {
     return { before: visual.baseline, after: visual.image, areas: visual.comparison.areas }
   }
 

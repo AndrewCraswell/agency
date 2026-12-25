@@ -11,13 +11,25 @@ export interface StoryBaseline {
   acceptedViolations: Readonly<Record<string, number>>
   /** How the story already fails on the main branch, from the same environment as the violations. */
   knownFailure: RecordedFailure | null
+  /**
+   * Whether someone marked the story as flaky, from the same environment as the violations. The mark only counts together
+   * with an approved image, so that a story which never had one can't pass.
+   */
+  isFlaky: boolean
 }
 
 /**
- * Finds what was approved for a story. `earlier` holds the other environments, newest first. Each story looks through all
- * of them, because a review can be half finished in one environment when the next upgrade arrives.
+ * Finds what was approved for each story. `earlier` holds the other environments, newest first. Each story looks through
+ * all of them, because a review can be half finished in one environment when the next upgrade arrives.
  */
-export function findStoryBaseline(
+export function createBaselineFinder(
+  manifest: BaselineManifest | null,
+  earlier: readonly BaselineManifest[]
+): (key: string) => StoryBaseline {
+  return (key) => findStoryBaseline(key, manifest, earlier)
+}
+
+function findStoryBaseline(
   key: string,
   manifest: BaselineManifest | null,
   earlier: readonly BaselineManifest[]
@@ -37,6 +49,7 @@ export function findStoryBaseline(
     baseline,
     previous: baseline?.image ? null : (previous[0] ?? null),
     acceptedViolations: newest?.violations ?? {},
-    knownFailure: newest?.failure ?? null
+    knownFailure: newest?.failure ?? null,
+    isFlaky: newest?.flaky === true && Boolean(baseline?.image ?? previous[0])
   }
 }

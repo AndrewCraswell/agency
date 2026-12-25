@@ -2,10 +2,11 @@ import { Button } from "@fluentui/react-components"
 import { useNavigate } from "@tanstack/react-router"
 import { partition } from "es-toolkit"
 import type { RunDetails } from "../../../../../review/model.ts"
+import { NO_DECISIONS } from "../../../../../review/verdicts.ts"
 import { PictureSheet, sheetOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { useSize } from "../../../../shared/hooks/useSize.ts"
 import { pickDifferent } from "../../../../shared/pickDifferent.ts"
-import { leadShot } from "../../../../shared/state/review.ts"
+import { isWaiting, leadShot } from "../../../../shared/state/review.ts"
 import { useLightTableStyles } from "./lightTable.styles.ts"
 import { useRunPicturesStyles } from "./RunPictures.styles.ts"
 
@@ -27,7 +28,7 @@ export function RunPictures({ run }: RunPicturesProps) {
   const [ref, { width, height }] = useSize<HTMLElement>()
   const columns = width > WIDE ? 3 : 2
   const rows = Math.max(1, Math.min(MOST_ROWS, Math.floor(height / ROW_HEIGHT)))
-  const [decided, open] = partition(pickDifferent(run.changes), ({ verdict }) => verdict !== null)
+  const [open, others] = partition(pickDifferent(run.changes), (change) => isWaiting(change, NO_DECISIONS))
 
   return (
     <section ref={ref} aria-label="Pictures in this run" className={tableClasses.table}>
@@ -39,7 +40,7 @@ export function RunPictures({ run }: RunPicturesProps) {
             gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`
           }}
         >
-          {[...open, ...decided].slice(0, columns * rows).map((change) => {
+          {[...open, ...others].slice(0, columns * rows).map((change) => {
             const shot = leadShot(change)
             const sheet = shot && sheetOf(shot)
 

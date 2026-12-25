@@ -40,7 +40,7 @@ export function CommentsPanel({ run, changeId, shotId, onMove }: CommentsPanelPr
     const { id, place } = conversation
 
     if (place && (place.changeId !== changeId || place.shotId !== shotId)) {
-      void navigate(linkToConversation(run.id, conversation, true))
+      void navigate(linkToConversation(run.id, conversation))
     } else {
       panel.show(id)
     }

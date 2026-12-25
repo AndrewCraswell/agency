@@ -23,7 +23,7 @@ import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
-import { findStoryBaseline } from "./storyBaseline.ts"
+import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
   saveCaptures,
@@ -136,7 +136,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const plan = selection.toCapture
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
-    const findBaseline = (key: string) => findStoryBaseline(key, manifest, earlier)
+    const findBaseline = createBaselineFinder(manifest, earlier)
     const externalHosts = new Set<string>()
     const externalFiles = createExternalFileLog()
     const surprising = new Set<string>()

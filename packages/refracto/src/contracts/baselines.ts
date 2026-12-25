@@ -26,6 +26,8 @@ export interface BaselineEntry {
   violations: Readonly<Record<string, number>>
   /** Only for a story that already fails on the main branch. The same failure doesn't block other branches. */
   failure?: RecordedFailure
+  /** Only for a story that someone marked as flaky. A changed picture or a failure in it doesn't block a merge. */
+  flaky?: true
 }
 
 export interface BaselineManifest {

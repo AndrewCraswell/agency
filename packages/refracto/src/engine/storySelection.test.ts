@@ -117,6 +117,16 @@ describe("selectStories", () => {
     expect(await select({ manifest: null })).toMatchObject({ captured: ["button", "card"], left: [] })
   })
 
+  it("captures a flaky story every time", async () => {
+    const entry = approved.entries["button/default"]!
+    const manifest = {
+      ...approved,
+      entries: { ...approved.entries, "button/default": { ...entry, flaky: true as const } }
+    }
+
+    expect(await select({ manifest })).toMatchObject({ captured: ["button"], left: ["card"] })
+  })
+
   it("leaves out a story that loads from another host only while it sends the same", async () => {
     const stories = { button: "b1", online: "o1" }
     const asked: unknown[] = []
@@ -211,7 +221,7 @@ it("takes over a result with the violations that count as new today", () => {
     before
   )
   const [story] = planOf("button")
-  const known = { baseline: null, previous: null, knownFailure: null }
+  const known = { baseline: null, previous: null, knownFailure: null, isFlaky: false }
   const take = (acceptedViolations: Record<string, number>) =>
     takeOverResult(story!, captures, { ...known, acceptedViolations })
 

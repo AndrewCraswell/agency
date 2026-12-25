@@ -20,6 +20,11 @@ export interface Size {
   height: number
 }
 
+export interface Point {
+  x: number
+  y: number
+}
+
 /** Where the pictures go. */
 export interface StageLayout {
   /** The size of the sheet, large enough for both pictures. */
@@ -32,7 +37,7 @@ export interface StageLayout {
   /** How far down a sheet at that scale starts, in pixels. Negative is further up. */
   startY: number
   /** The middle of the free space in a pane. */
-  center: { x: number; y: number }
+  center: Point
 }
 
 export function layOut(
