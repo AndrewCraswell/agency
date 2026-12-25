@@ -32,7 +32,7 @@ it(
 
     await capture({ same: heading("Same"), edited: heading("Before"), faint: faint("Before") })
     await project.refracto("accept", "--all")
-    await project.refracto("accept", "--all", "--violations")
+    await project.refracto("ignore", "--all", "--reason", "Fix is planned")
     await upgradeChromium(baselines)
 
     const after = { same: heading("Same"), edited: heading("After"), faint: faint("After") }

@@ -150,7 +150,11 @@ export interface StoryResult extends StoryIdentity {
   }
   /** What was accepted but isn't in the baselines yet, because the review rejected something else. */
   heldApprovals?: readonly ("image" | "violations")[]
+  /** Why someone ignores each new violation, by rule. */
+  ignoreReasons?: IgnoreReasons
 }
+
+export type IgnoreReasons = Readonly<Record<string, string>>
 
 /** What axe says about a rule, once for every story that passes it. */
 export type RuleDetails = Pick<Violation, "help" | "tags">
@@ -165,8 +169,6 @@ export interface RunReview {
   reviewer: Author | null
   submittedAt: string
   note: string
-  /** Why each rule's new violations were accepted, by story ID and then rule. */
-  reasons: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
 /** The width and height of pictures in pixels, by hash. */

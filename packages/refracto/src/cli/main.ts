@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-import { Command, CommanderError, InvalidArgumentError, Option } from "commander"
+import { Command, CommanderError, InvalidArgumentError } from "commander"
 import colors from "picocolors"
-import type { Decision } from "../contracts/runRecord.ts"
 import type { RunPart } from "../engine/runParts.ts"
-import { decide, type DecideFlags } from "./decide.ts"
+import { accept, ignore, reject } from "./decide.ts"
 import { follow } from "./follow.ts"
 import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
@@ -76,18 +75,22 @@ program
 
 program
   .command("review")
-  .description("go through the latest run in the terminal and accept or reject each result")
+  .description("go through the latest run in the terminal and decide on each result")
   .action(async () => {
     process.exitCode = await review()
   })
 
-addDecisionCommand("accept", "accepted", "accept images from the latest run as the new baselines").addOption(
-  new Option(
-    "--failures",
-    "record how stories already fail on main, so that they don't block other branches"
-  ).conflicts("violations")
-)
-addDecisionCommand("reject", "rejected", "reject images from the latest run")
+addDecisionCommand("accept", "accept images from the latest run as the new baselines")
+  .option("--failures", "record how stories already fail on main, so that they don't block other branches")
+  .action(accept)
+
+addDecisionCommand("ignore", "ignore new accessibility issues from the latest run")
+  .option("--reason <text>", "why you ignore them")
+  .action(ignore)
+
+addDecisionCommand("reject", "reject images from the latest run")
+  .option("--issues", "reject new accessibility issues instead of images")
+  .action(reject)
 
 try {
   await program.parseAsync()
@@ -99,16 +102,12 @@ try {
   process.exitCode = error instanceof CommanderError && error.exitCode === 0 ? 0 : EXIT_ERROR
 }
 
-function addDecisionCommand(name: string, decision: Decision, description: string) {
+function addDecisionCommand(name: string, description: string) {
   return program
     .command(name)
     .description(description)
     .argument("[stories...]", "story IDs, such as button--primary, or button--primary/dark for one mode")
     .option("--all", "decide on every story")
-    .option("--violations", "decide on accessibility violations instead of images")
-    .action(async (stories: string[], flags: DecideFlags) => {
-      process.exitCode = await decide(decision, stories, flags)
-    })
 }
 
 function parsePart(value: string): RunPart {

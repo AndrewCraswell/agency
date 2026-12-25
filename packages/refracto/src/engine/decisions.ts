@@ -1,9 +1,16 @@
 import { isEmptyObject, isEqual, omit } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { Decision, ImageComparison, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
+import type {
+  Decision,
+  IgnoreReasons,
+  ImageComparison,
+  RunRecord,
+  RunReview,
+  StoryResult
+} from "../contracts/runRecord.ts"
 import { countViolations } from "./accessibility.ts"
-import { canReview, hasFailedAccessibility, hasNewFailure, type ReviewPart } from "./gate.ts"
+import { canReview, hasFailedAccessibility, hasNewFailure } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
 import { isOnMain } from "./mainBranch.ts"
 
@@ -12,7 +19,10 @@ const UNKNOWN = "unknown"
 const SHORT_COMMIT = 8
 
 export type ReviewDecision =
-  | { key: string; part: ReviewPart; decision: Decision }
+  | { key: string; part: "image"; decision: Decision }
+  | { key: string; part: "violations"; decision: "rejected" }
+  /** Ignores the new violations. Nobody can do that without a reason, except for those that already have one. */
+  | { key: string; part: "violations"; decision: "accepted"; reasons: IgnoreReasons }
   /** Records how the story fails now, or that it no longer does. */
   | { key: string; part: "failure"; decision: "accepted" }
 
@@ -91,10 +101,18 @@ function markFlaky(result: StoryResult, isFlaky: boolean): StoryResult {
 }
 
 /** Records one decision. An approval that a review held back for the same part no longer waits. */
-function decidePart(result: StoryResult, { part, decision }: ReviewDecision): StoryResult {
+function decidePart(result: StoryResult, choice: ReviewDecision): StoryResult {
+  const { part, decision } = choice
   const stillHeld = result.heldApprovals?.filter((held) => held !== part) ?? []
+  const decided = setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
 
-  return setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
+  if (choice.part !== "violations") {
+    return decided
+  }
+
+  return choice.decision === "accepted"
+    ? { ...decided, ignoreReasons: { ...result.ignoreReasons, ...choice.reasons } }
+    : omit(decided, ["ignoreReasons"])
 }
 
 function setHeld(result: StoryResult, heldApprovals: NonNullable<StoryResult["heldApprovals"]>): StoryResult {

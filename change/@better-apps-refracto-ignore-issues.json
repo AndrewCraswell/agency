@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Ignore accessibility issues in the terminal with `refracto ignore`, which needs a reason. This replaces `accept --violations`, and `reject --issues` replaces `reject --violations`.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -1,0 +1,233 @@
+.inspector {
+  margin: 0;
+  color: #183831;
+  background: #f8faf9;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+#tools,
+#focus {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 clamp(12px, 3vw, 48px);
+  background: white;
+  border-bottom: 1px solid #dce5e1;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  color: #183831;
+}
+#tools strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+#tools nav {
+  display: flex;
+  gap: 18px;
+}
+#tools a {
+  padding: 17px 2px 14px;
+  color: #4b615c;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+  font-weight: 550;
+}
+#tools a[aria-current],
+#tools a:hover {
+  color: #006b59;
+  border-color: #007760;
+}
+#tools span {
+  margin-left: auto;
+  color: #536561;
+  font-size: 13px;
+}
+#swagger-ui .auth-wrapper,
+#swagger-ui .authorization__btn {
+  display: none;
+}
+#swagger-ui .info {
+  margin: 30px 0 20px;
+}
+#swagger-ui .opblock-summary-path {
+  overflow-wrap: anywhere;
+}
+#swagger-ui .opblock-summary-description {
+  font-size: 14px;
+}
+#swagger-ui .opblock-summary-method {
+  font-size: 13px;
+}
+#swagger-ui .opblock-tag {
+  font-size: 19px;
+}
+#swagger-ui .wrapper,
+.routes {
+  max-width: 1250px;
+}
+.routes {
+  margin: 32px auto;
+  padding: 0 24px;
+}
+.routes h1 {
+  letter-spacing: -1px;
+  margin-bottom: 0;
+}
+.routes p {
+  margin: 4px 0 28px;
+  color: #526960;
+}
+.routes section {
+  margin-bottom: 22px;
+  background: white;
+  border: 1px solid #dce5e1;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.routes h2 {
+  font-size: 18px;
+  padding: 14px 18px;
+  margin: 0;
+}
+.routes section div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 11px 18px;
+  border-top: 1px solid #e6ece9;
+  align-items: center;
+}
+.routes strong {
+  font-size: 12px;
+  color: #006b59;
+}
+.routes code {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.routes span {
+  color: #4b615c;
+}
+.inspector:has(#diagram) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+#diagram {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+#graph {
+  flex: 1;
+  min-height: 0;
+}
+#focus {
+  padding-block: 12px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#focus label {
+  font-weight: 600;
+}
+#focus select {
+  background: white;
+  border: 1px solid #b8cbc5;
+  border-radius: 7px;
+  padding: 6px 10px;
+  color: #183831;
+}
+#focus p {
+  margin: 0;
+  color: #4b615c;
+}
+#focus a {
+  color: #006b59;
+  text-decoration: underline;
+}
+#structure {
+  background: white;
+  border-bottom: 1px solid #dce5e1;
+  padding: 8px clamp(12px, 3vw, 48px);
+  font-size: 14px;
+}
+#structure summary {
+  cursor: pointer;
+  color: #006b59;
+  font-weight: 600;
+}
+#structure div {
+  max-height: 28vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#structure h2 {
+  font-size: 14px;
+  margin: 10px 0 4px;
+}
+#structure p {
+  margin: 5px 0;
+}
+#structure a {
+  color: #006b59;
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  #tools {
+    gap: 12px;
+    font-size: 13px;
+  }
+  #tools span {
+    display: none;
+  }
+  #tools strong {
+    font-size: 16px;
+  }
+  #tools nav {
+    gap: 10px;
+  }
+  #focus {
+    gap: 8px;
+  }
+  #focus p {
+    width: 100%;
+    font-size: 12px;
+  }
+  #focus select {
+    max-width: 56vw;
+  }
+  .routes section div {
+    grid-template-columns: auto 1fr;
+  }
+  .routes span {
+    grid-column: 1/-1;
+  }
+  #swagger-ui .opblock-summary {
+    flex-wrap: wrap;
+  }
+  #swagger-ui .opblock-summary-control {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  #swagger-ui .opblock-summary-path {
+    font-size: 12px;
+    max-width: 100%;
+  }
+  #swagger-ui .opblock-summary-description {
+    flex-basis: 100%;
+    margin: 4px 0;
+  }
+  #swagger-ui .wrapper {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 395px) {
+  #tools strong {
+    display: none;
+  }
+}

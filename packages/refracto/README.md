@@ -67,12 +67,14 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto status`           | Says how the latest run stands, for people or, with `--json`, for scripts           |
 | `refracto review`           | Goes through the latest run in the terminal                                         |
 | `refracto accept <stories>` | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
+| `refracto ignore <stories>` | Ignores new accessibility issues without asking. Needs a `--reason`                 |
 | `refracto reject <stories>` | Rejects images without asking                                                       |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
 - `run --no-accessibility` skips accessibility checks.
-- `accept --violations` and `reject --violations` decide on accessibility violations instead of images.
+- `ignore --reason <text>` says why, and Refracto saves that with the run.
+- `reject --issues` rejects new accessibility issues instead of images.
 - `accept --failures` records the stories that [already fail on main](#stories-that-already-fail-on-main).
 - `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
 - `--cwd <folder>` chooses the project, for every command.
@@ -87,7 +89,7 @@ tells you which branch to switch to.
 
 ## See how the latest run stands
 
-`refracto status` lists the stories of the latest run that failed or have new accessibility violations, and counts the
+`refracto status` lists the stories of the latest run that failed or have new accessibility issues, and counts the
 changed, new, and removed ones. The last line says how many stories are left to review. A story counts once, however
 many modes it has, while the review app counts every screenshot. Decisions in the app count once you submit the review.
 
@@ -113,24 +115,24 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 }
 ```
 
-| Field      | What it says                                                                                                                                    |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`   | The branch of the run, or `unknown` when none was checked out                                                                                   |
-| `passed`   | Whether nothing blocks the merge. `stories` is then empty                                                                                       |
-| `left`     | How many stories still need a decision or a fix                                                                                                 |
-| `stories`  | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                |
-| `id`       | The story's ID, which `refracto accept` and `refracto reject` take                                                                              |
-| `mode`     | The mode, as named in the config                                                                                                                |
-| `status`   | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted ones are left out |
-| `rejected` | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                      |
-| `share`    | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                           |
-| `review`   | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                    |
-| `before`   | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                    |
-| `after`    | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                      |
+| Field      | What it says                                                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`   | The branch of the run, or `unknown` when none was checked out                                                                                               |
+| `passed`   | Whether nothing blocks the merge. `stories` is then empty                                                                                                   |
+| `left`     | How many stories still need a decision or a fix                                                                                                             |
+| `stories`  | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
+| `id`       | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
+| `mode`     | The mode, as named in the config                                                                                                                            |
+| `status`   | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
+| `rejected` | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
+| `share`    | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
+| `review`   | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                                |
+| `before`   | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                                |
+| `after`    | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                                  |
 
 What is in `rejected` needs a fix in the code. So does `failed`, and `accessibility` in a story that
-[fails on every violation](#accessibility). Anything else in `status` still needs a review. For example, when someone
-rejected the picture above but hasn't decided on its violations yet, `status` stays the same and `rejected` is
+[fails on every issue](#accessibility). Anything else in `status` still needs a review. For example, when someone
+rejected the picture above but hasn't decided on its accessibility issues yet, `status` stays the same and `rejected` is
 `["changed"]`.
 
 `left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
@@ -187,8 +189,8 @@ and choose **Flaky** in the bar over the picture.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
 Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
-back like for any other story. New accessibility violations still need a decision, and so does adding a mode, or
-removing the story or one of its modes. A story without an approved picture can't be flaky yet.
+back like for any other story. New accessibility issues still need a decision, and so does adding a mode, or removing
+the story or one of its modes. A story without an approved picture can't be flaky yet.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
 the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
@@ -197,11 +199,11 @@ the pull request's branch. When the story is fixed, choose **Flaky** again to ta
 
 `refracto run` ends with one of these exit codes:
 
-| Code | Meaning                                                                                                                                                                      |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes in flaky stories                                                       |
-| 1    | Something needs review or failed: a changed, new, or removed story, a new accessibility violation, or a new failure, where a story didn't render or its play function failed |
-| 2    | Refracto couldn't finish the run                                                                                                                                             |
+| Code | Meaning                                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes in flaky stories                                                   |
+| 1    | Something needs review or failed: a changed, new, or removed story, a new accessibility issue, or a new failure, where a story didn't render or its play function failed |
+| 2    | Refracto couldn't finish the run                                                                                                                                         |
 
 Each run also writes `report.json` and `junit.xml` to `.refracto/runs/<run>/`. The JUnit file has separate visual and
 accessibility tests for each story. A story that already fails on main is a skipped test there, and so is a flaky one
@@ -284,10 +286,20 @@ export default defineConfig({
 ## Accessibility
 
 Each story is checked with axe-core after its screenshot. A run fails when a story breaks a rule it didn't break before,
-or when more elements break it. You can accept the violations a project already has, and fix them over time.
+or when more elements break it.
 
-Refracto follows Storybook's own `parameters.a11y`. Set `test: "error"` to fail on every violation in a story, or
-`test: "off"` to skip it.
+Nobody can accept an accessibility issue. You can only ignore it, and you have to say why. That way, a project can start
+with the issues it already has and fix them over time. `refracto review` and the review app ask for the reason, and
+`refracto ignore` takes it as an option:
+
+```sh
+npx refracto ignore button--primary --reason "Fix is planned"
+```
+
+An ignored issue counts as new again when more elements of the story break the same rule.
+
+Refracto follows Storybook's own `parameters.a11y`. Set `test: "error"` to fail on every issue in a story, even an
+ignored one, or `test: "off"` to skip it.
 
 ## Keep captures repeatable
 
