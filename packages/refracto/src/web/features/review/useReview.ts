@@ -216,8 +216,9 @@ export function useReview(run: RunDetails) {
     isSetAside: (story: Change) => isSetAside(story, draft),
     firstShot: (story: Change) => firstShot(story, draft),
     newIssuesIn: (screenshot: Screenshot) => newIssuesIn(screenshot, draft),
-    /** Why this person ignores an issue, or null when they don't. */
-    reasonOf: (story: Change, { id }: Issue) => draft.acceptedIssues[story.id]?.[id] ?? null,
+    /** Why an issue is ignored: what this person just said, or else what the run has saved. */
+    reasonOf: ({ change: story, shot }: Screenshot, { id, reasons }: Issue) =>
+      draft.acceptedIssues[story.id]?.[id] ?? reasons[shot.id] ?? null,
     findBlock: findAnyBlock,
     findStoryBlock,
     canReject,

@@ -8,6 +8,7 @@ interface FoundIssue {
   canAccept: boolean
   targets: ReadonlySet<string>
   states: Record<string, IssueState>
+  reasons: Record<string, string>
   boxes: Record<string, readonly Box[]>
 }
 
@@ -41,7 +42,7 @@ function rank(issue: Pick<Issue, "states">): number {
 function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundIssue> {
   const issues = new Map<string, FoundIssue>()
 
-  for (const { mode, outcome, decisions } of results) {
+  for (const { mode, outcome, decisions, ignoreReasons } of results) {
     if (outcome.status !== "captured" || outcome.accessibility.status !== "checked") {
       continue
     }
@@ -51,12 +52,15 @@ function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundI
     for (const violation of violations) {
       const { rule, elements } = violation
       const known = issues.get(rule)
+      const state = describeState(violation, { strict, decisions })
+      const reason = state === "ignored" ? ignoreReasons?.[rule] : undefined
 
       issues.set(rule, {
         violation: known?.violation ?? violation,
         canAccept: !strict,
         targets: new Set([...(known?.targets ?? []), ...elements.map(({ target }) => target)]),
-        states: { ...known?.states, [mode]: describeState(violation, { strict, decisions }) },
+        states: { ...known?.states, [mode]: state },
+        reasons: { ...known?.reasons, ...(reason && { [mode]: reason }) },
         boxes: { ...known?.boxes, [mode]: elements.flatMap(({ box }) => (box ? [box] : [])) }
       })
     }
@@ -82,7 +86,7 @@ function describeState(
 }
 
 function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
-  const { violation, canAccept, targets, states, boxes } = found
+  const { violation, canAccept, targets, states, reasons, boxes } = found
 
   return {
     id: violation.rule,
@@ -94,6 +98,7 @@ function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
     helpUrl: violation.helpUrl || null,
     advice: violation.elements[0]?.message ?? violation.help,
     states,
+    reasons,
     canAccept,
     boxes
   }
@@ -138,6 +143,7 @@ function describeFailedCheck(checks: readonly { mode: string; message: string }[
     helpUrl: null,
     advice: `${checks.at(-1)?.message ?? ""}\nRun Refracto again.`.trim(),
     states: Object.fromEntries(checks.map(({ mode }) => [mode, "new" as const])),
+    reasons: {},
     canAccept: false,
     boxes: Object.fromEntries(checks.map(({ mode }) => [mode, []]))
   }

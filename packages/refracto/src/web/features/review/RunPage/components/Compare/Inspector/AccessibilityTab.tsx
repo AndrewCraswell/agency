@@ -21,7 +21,7 @@ export interface AccessibilityTabProps {
   /** Those that nobody ignores. */
   newIssues: readonly Issue[]
   activeIssueId: string | null
-  /** Why this person ignored an issue, or null when that was before this review. */
+  /** Why an issue is ignored, or null when the run doesn't say. */
   reasonOf: (issue: Issue) => string | null
   onActiveIssue: (id: string) => void
   /** Left out when this person can't decide. */

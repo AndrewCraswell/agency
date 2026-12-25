@@ -440,11 +440,42 @@ describe("reviewing a run", () => {
     expect(await ignore.count()).toBe(0)
     await page.getByRole("button", { name: "Ignored" }).click()
     expect(await page.getByText("Fix is planned").count()).toBe(2)
+    // Someone ignored this one before the review.
+    expect(await page.getByText("Only used in Storybook").count()).toBe(1)
 
     const mode = modeOf(page)()
     await approveOf(page).click()
     await expect.poll(modeOf(page)).not.toBe(mode)
     expect(pathOf(page)()).toBe("/runs/1042/button--form")
+  })
+
+  it("says why an issue was ignored in the terminal or another browser, in each mode", async () => {
+    const link = `https://example.com/issues/${"1".repeat(80)}`
+    const { page, goTo } = await openApp("/runs/1042/button--form?mode=dark-d", {
+      width: 420,
+      source: withChange("button--form", ({ issues }) => ({
+        issues: issues.slice(0, 1).map((issue) => ({
+          ...issue,
+          states: { "light-d": "new", "dark-d": "ignored", "hc-d": "ignored" },
+          reasons: { "dark-d": `The brand needs this color, see ${link}`, "hc-d": "Not a real issue" }
+        }))
+      }))(createDemoSource())
+    })
+    const openIgnored = async () => {
+      await page.getByRole("button", { name: "Details" }).click()
+      await page.getByRole("tab", { name: "Accessibility" }).click()
+      await page.getByRole("button", { name: "Ignored" }).click()
+    }
+
+    await openIgnored()
+    const row = page.getByRole("listitem").filter({ hasText: "The brand needs this color" })
+    await row.waitFor()
+    expect(await row.evaluate(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)).toBe(true)
+
+    await goTo("/runs/1042/button--form?mode=hc-d")
+    await openIgnored()
+    await page.getByText("Not a real issue").waitFor()
+    expect(await page.getByText("The brand needs this color").count()).toBe(0)
   })
 
   it("is done with a mode where only an issue is new once someone ignores that issue", async () => {

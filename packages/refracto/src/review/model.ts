@@ -204,6 +204,8 @@ export interface Issue {
   advice: string
   /** What it is in each of the story's shots that have it, by shot ID. It can be new in one and known in another. */
   states: Readonly<Record<string, IssueState>>
+  /** Why someone ignored it, by the ID of each shot where the run has a reason. */
+  reasons: Readonly<Record<string, string>>
   /** False when the story allows no issues, or the check itself failed. */
   canAccept: boolean
   /** Where it is on each of those shots, by shot ID. */

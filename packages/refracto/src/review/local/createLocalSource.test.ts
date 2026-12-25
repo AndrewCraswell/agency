@@ -612,7 +612,9 @@ describe("submitting a review", () => {
     await saveDecisions(records, run, [{ key, part: "violations", decision: "accepted", reasons }], run)
 
     expect(await source.loadRun("run-1")).toMatchObject({
-      changes: [{ issues: [{ id: contrast.rule, states: { default: "ignored" } }] }]
+      changes: [
+        { issues: [{ id: contrast.rule, states: { default: "ignored" }, reasons: { default: "Fix is planned" } }] }
+      ]
     })
 
     await source.submitReview("run-1", {
@@ -621,7 +623,10 @@ describe("submitting a review", () => {
       note: ""
     })
 
-    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "approved",
+      changes: [{ issues: [{ reasons: { default: "Fix is planned" } }] }]
+    })
     expect((await records.loadRun("run-1"))?.results).toMatchObject([{ ignoreReasons: reasons }])
   })
 

@@ -287,8 +287,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
   ignored ones the same way.
 - **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
-  terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. Baselines only remember
-  that it is ignored.
+  terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. The Accessibility tab
+  shows it next to the issue, whoever gave it. Baselines only remember that the issue is ignored.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

@@ -53,7 +53,7 @@ export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssu
           rules={run.rules}
           newIssues={newIssues}
           activeIssueId={activeIssueId}
-          reasonOf={(issue) => review.reasonOf(change, issue)}
+          reasonOf={(issue) => review.reasonOf(current, issue)}
           onActiveIssue={setActiveIssueId}
           onIgnore={review.isLive ? onIgnoreIssue : undefined}
         />

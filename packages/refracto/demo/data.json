@@ -1162,7 +1162,7 @@
               "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/target-size",
               "advice": "The switch is 20px high and needs 24px.",
               "isNew": true,
-              "isIgnored": true,
+              "ignoreReason": "Only used in Storybook",
               "canAccept": true,
               "boxes": {
                 "light-d": [[108, 44, 129.1875, 36]],

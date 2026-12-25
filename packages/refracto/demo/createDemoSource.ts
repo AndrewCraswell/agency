@@ -50,7 +50,7 @@ type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDeci
   test: TestResult | null
 }
 /** In the demo, an issue is the same in every mode that has it. */
-type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
+type DemoIssue = Omit<Issue, "reasons" | "states"> & { isNew: boolean; ignoreReason?: string }
 type DemoShot = Omit<Shot, "checkOffBy" | "hasFailed" | "parts" | "passedRules" | "test" | "toDecide">
 type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
@@ -348,10 +348,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   }
 }
 
-function describeIssue({ isNew, isIgnored, ...issue }: DemoIssue): Issue {
-  const newState = isIgnored ? "ignored" : "new"
+function describeIssue({ isNew, ignoreReason, ...issue }: DemoIssue): Issue {
+  const newState = ignoreReason ? "ignored" : "new"
 
-  return { ...issue, states: mapValues({ ...issue.boxes }, () => (isNew ? newState : "known")) }
+  return {
+    ...issue,
+    states: mapValues({ ...issue.boxes }, () => (isNew ? newState : "known")),
+    reasons: ignoreReason ? mapValues({ ...issue.boxes }, () => ignoreReason) : {}
+  }
 }
 
 function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIssues }: ReviewSubmission): DemoChange[] {
@@ -360,7 +364,7 @@ function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIss
     shots: change.shots.map((shot) => ({ ...shot, verdict: verdicts[change.id]?.[shot.id] ?? shot.verdict })),
     issues: change.issues.map((issue) => ({
       ...issue,
-      isIgnored: issue.isIgnored || acceptedIssues[change.id]?.[issue.id] !== undefined
+      ignoreReason: acceptedIssues[change.id]?.[issue.id] ?? issue.ignoreReason
     }))
   }))
 }

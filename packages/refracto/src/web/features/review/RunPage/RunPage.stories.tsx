@@ -118,7 +118,11 @@ export const IgnoredIssue: Story = {
   parameters: {
     url: "/runs/1042/button--form",
     source: withChange("button--form", ({ issues }) => ({
-      issues: issues.map((issue) => ({ ...issue, states: mapValues({ ...issue.states }, () => "ignored" as const) }))
+      issues: issues.map((issue) => ({
+        ...issue,
+        states: mapValues({ ...issue.states }, () => "ignored" as const),
+        reasons: mapValues({ ...issue.states }, () => "Fix is planned")
+      }))
     }))
   },
   play: async ({ canvas, userEvent }) => {
