@@ -1,6 +1,7 @@
 import { PNG } from "pngjs"
 import { expect, it } from "vitest"
 import { imagesIn } from "../adapters/objectStorage.ts"
+import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
@@ -8,8 +9,10 @@ import { measurePictures } from "./measurePictures.ts"
 
 const { environment } = createRun([])
 const comparison = { status: "unavailable" } as const
-const captured = (visual: VisualResult): StoryOutcome => ({
+const without = (image: string) => ({ areas: [], image })
+const captured = (visual: VisualResult, ignored?: IgnoredElements): StoryOutcome => ({
   status: "captured",
+  ignored,
   visual,
   accessibility: { status: "off" },
   content: null
@@ -17,7 +20,18 @@ const captured = (visual: VisualResult): StoryOutcome => ({
 
 it("measures every picture that a review shows, and leaves out the ones that are gone", async () => {
   const blobs = imagesIn(memoryObjects())
-  const saved = ["same", "after", "before", "new", "previous", "failed", "removed"]
+  const saved = [
+    "same",
+    "after",
+    "before",
+    "new",
+    "previous",
+    "failed",
+    "removed",
+    "rest",
+    "restBefore",
+    "restPrevious"
+  ]
   await Promise.all(
     saved.map((hash, index) => blobs.write(hash, PNG.sync.write(new PNG({ width: 10 + index, height: 8 }))))
   )
@@ -26,12 +40,19 @@ it("measures every picture that a review shows, and leaves out the ones that are
     [
       createResult({ baseline: null, outcome: captured({ status: "unchanged", image: "same", unstable: false }) }),
       createResult({
-        baseline: null,
-        outcome: captured({ status: "changed", image: "after", baseline: "before", comparison, unstable: false })
+        baseline: { image: "before", ignored: without("restBefore"), violations: {} },
+        outcome: captured(
+          { status: "changed", image: "after", baseline: "before", comparison, unstable: false },
+          without("rest")
+        )
       }),
       createResult({
         baseline: null,
-        outcome: captured({ status: "new", image: "new", previous: { environment, image: "previous", comparison } })
+        outcome: captured({
+          status: "new",
+          image: "new",
+          previous: { environment, image: "previous", ignored: without("restPrevious"), comparison }
+        })
       }),
       createResult({
         baseline: { image: "gone", violations: {} },

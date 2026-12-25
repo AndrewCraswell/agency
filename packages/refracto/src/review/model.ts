@@ -19,6 +19,13 @@ export interface Picture {
   background: string
   /** The part to show, when the rest of the picture is an empty page. */
   content?: Box
+  /** Where the elements were that the story ignores. The picture is without them. */
+  ignored?: readonly Box[]
+  /**
+   * The size of the page, when an ignored element made it larger than the picture. The picture's last row and column go on
+   * up to there.
+   */
+  page?: Readonly<Record<"height" | "width", number>>
 }
 
 export interface Person {
@@ -137,6 +144,8 @@ export interface Shot {
   example: string | null
   after: Picture | null
   before: Picture | null
+  /** The pictures to compare, when they aren't the same: without the elements that the story ignores. */
+  compared?: { after: Picture | null; before: Picture | null }
   /** Set when it has an approved picture that isn't on this computer, so that nobody takes it for a new story. */
   isBeforeMissing?: boolean
   /** It changed, and that approved picture is the one to compare it with. Nobody can approve what they can't compare. */

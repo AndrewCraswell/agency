@@ -1,7 +1,7 @@
 import { PNG } from "pngjs"
 import { describe, expect, it, onTestFinished } from "vitest"
 import { createComparisonPool } from "./comparisonPool.ts"
-import { compareImages } from "./imageComparison.ts"
+import { compareImages, isEmptyBeyond } from "./imageComparison.ts"
 
 function createImage(width: number, height: number, options: { dots?: number; compression?: number } = {}): Uint8Array {
   const image = new PNG({ width, height })
@@ -172,4 +172,21 @@ describe("ignored areas", () => {
       status: "same"
     })
   })
+})
+
+it("knows when cutting a picture would lose something", () => {
+  /** Whether nothing is left beyond 10 by 10 pixels when there is a dot at this place. */
+  const isEmptyWithDot = ([x, y]: readonly [number, number]) => {
+    const page = PNG.sync.read(Buffer.from(createImage(20, 30)))
+    page.data[(y * page.width + x) * 4] = 254
+
+    return isEmptyBeyond(PNG.sync.write(page), { width: 10, height: 10 })
+  }
+
+  expect(isEmptyWithDot([8, 8])).toBe(true)
+  expect(isEmptyWithDot([5, 10])).toBe(false)
+  expect(isEmptyWithDot([5, 29])).toBe(false)
+  expect(isEmptyWithDot([19, 5])).toBe(false)
+  // The last line that stays isn't empty, so nobody can tell what comes after it.
+  expect(isEmptyWithDot([5, 9])).toBe(false)
 })

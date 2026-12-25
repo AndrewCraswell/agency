@@ -7,17 +7,11 @@ import type { ComparisonPool } from "./comparisonPool.ts"
 import { limitAreas } from "./ignoredAreas.ts"
 import type { IgnoredCapture } from "./ignoredElements.ts"
 import type { ImageDifference } from "./imageComparison.ts"
+import { findComparedImage, type StoredLook } from "./storedLook.ts"
 
 interface LookStore {
   blobs: BlobStore
   comparisons: ComparisonPool
-}
-
-/** The images of a story by their hashes, the way baselines keep them. */
-export interface StoredLook {
-  image: string
-  /** Missing when nothing was marked. */
-  ignored?: IgnoredElements
 }
 
 /** What a story looks like in one capture. */
@@ -134,8 +128,4 @@ async function findDifference(
   const after = approved.ignored && look.ignored ? look.ignored.image : look.image
 
   return comparisons.compare(before, after, look.ignored?.areas)
-}
-
-function findComparedImage({ image, ignored }: StoredLook): string {
-  return ignored?.image ?? image
 }

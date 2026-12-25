@@ -15,7 +15,7 @@ const LIMIT_STEP = 2.3
 /** How much of the original picture shows through behind the marks. */
 const PICTURE_SHARE = 0.26
 
-/** Colors every pixel that differs, and fades the rest of the picture. */
+/** Colors every pixel that differs, and fades the rest of the picture. Nothing in an ignored area counts. */
 export async function paintDifference(
   canvas: HTMLCanvasElement,
   { before, after, frame, sensitivity }: DifferenceOptions,
@@ -28,20 +28,32 @@ export async function paintDifference(
     return
   }
 
-  const [left, top, width, height] = frame.map((length) => length * after.scale) as [number, number, number, number]
+  const toPixels = (box: Box) => box.map((length) => length * after.scale) as [number, number, number, number]
+  const [left, top, width, height] = toPixels(frame)
   canvas.width = width
   canvas.height = height
 
-  const read = (image: HTMLImageElement) => {
+  const paint = ({ page }: Picture, image: HTMLImageElement) => {
     context.fillStyle = after.background
     context.fillRect(0, 0, width, height)
-    context.drawImage(image, -left, -top)
 
-    return context.getImageData(0, 0, width, height)
+    if (page) {
+      paintRest(context, image, toPixels([-frame[0], -frame[1], page.width, page.height]))
+    }
+
+    context.drawImage(image, -left, -top)
   }
   const paper = readPaper(context, after.background)
-  const { data: old } = read(images[0])
-  const output = read(images[1])
+  paint(after, images[1])
+  const output = context.getImageData(0, 0, width, height)
+  paint(before, images[0])
+
+  for (const [areaLeft, areaTop, areaWidth, areaHeight] of (after.ignored ?? []).map(toPixels)) {
+    // The picture before can still show the element, so it gets what the other one has there.
+    context.putImageData(output, 0, 0, areaLeft - left, areaTop - top, areaWidth, areaHeight)
+  }
+
+  const { data: old } = context.getImageData(0, 0, width, height)
   const limit = LOWEST_LIMIT + (100 - sensitivity) * LIMIT_STEP
   const { data } = output
 
@@ -60,6 +72,15 @@ export async function paintDifference(
   }
 
   context.putImageData(output, 0, 0)
+}
+
+/** Repeats the last row and column of a picture up to the end of its page. */
+function paintRest(context: CanvasRenderingContext2D, image: HTMLImageElement, [left, top, width, height]: Box) {
+  const lastX = image.naturalWidth - 1
+  const lastY = image.naturalHeight - 1
+  context.drawImage(image, lastX, 0, 1, lastY + 1, left + lastX, top, width - lastX, lastY + 1)
+  context.drawImage(image, 0, lastY, lastX + 1, 1, left, top + lastY, lastX + 1, height - lastY)
+  context.drawImage(image, lastX, lastY, 1, 1, left + lastX, top + lastY, width - lastX, height - lastY)
 }
 
 async function loadImage(url: string): Promise<HTMLImageElement> {

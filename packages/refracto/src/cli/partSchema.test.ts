@@ -67,7 +67,12 @@ const fullPart = {
       { ...unchanged, isFlaky: true, baseline: { image: baseline, violations: {}, flaky: true } },
       resultOf(captured({ status: "changed", image, baseline, comparison, unstable: true, unstableInRun: "run-0" })),
       resultOf(
-        captured({ status: "new", image, previous: { environment, image: baseline, comparison }, unstable: true })
+        captured({
+          status: "new",
+          image,
+          previous: { environment, image: baseline, ignored, comparison },
+          unstable: true
+        })
       ),
       resultOf({
         status: "captured",

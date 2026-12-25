@@ -22,13 +22,13 @@ import {
   passesWithoutReview,
   showsLook,
   writeLook,
-  type Look,
-  type StoredLook
+  type Look
 } from "./looks.ts"
 import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { savePreview } from "./previews.ts"
 import type { QueueWorker } from "./queue.ts"
+import type { StoredLook } from "./storedLook.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
 import { summarizeTest } from "./summarizeTest.ts"
@@ -229,7 +229,7 @@ export async function startCaptureWorker(
     return describe({
       status: "new",
       image,
-      previous: previous && comparison && { environment: previous.environment, image: previous.image, comparison },
+      previous: previous && comparison && { ...previous, comparison },
       unstable
     })
   }

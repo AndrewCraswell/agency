@@ -710,6 +710,39 @@ describe("a changed story whose approved picture is on another computer", () => 
     expect(await readBaselines()).toMatchObject({ [key]: { image: "new" } })
   })
 
+  it("can be approved when the picture without its ignored elements is there, which is the one to compare", async () => {
+    const without = "b".repeat(64)
+    const baseline = {
+      image: approvedImage,
+      ignored: { areas: [[0, 0, 40, 16]], image: without },
+      violations: {}
+    } as const
+    const run = createRun([createEdit("card--default", { baseline })])
+    const { source, records, blobs, readBaselines } = await openRun(run)
+    const key = "card--default/default"
+    await records.updateBaselines(run, [{ key, from: null, to: baseline }])
+
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/approved picture isn’t on this computer/)
+
+    await blobs.write(without, new Uint8Array(24))
+
+    expect((await source.loadRun("run-1"))?.changes).toMatchObject([
+      {
+        shots: [
+          {
+            before: { url: `/api/pictures/${without}` },
+            compared: { before: { url: `/api/pictures/${without}`, ignored: [[0, 0, 40, 16]] } },
+            isBeforeMissing: false,
+            isUncompared: false
+          }
+        ]
+      }
+    ])
+    await source.submitReview("run-1", approve)
+
+    expect(await readBaselines()).toEqual({ [key]: { image: "new", violations: {} } })
+  })
+
   it("doesn’t hold up a review after someone accepted it by name in the terminal", async () => {
     const accepted = createEdit("card--default", { decisions: { image: "accepted", violations: null } })
     const { source } = await openRun(createRun([accepted, createChange("icon--new")]))

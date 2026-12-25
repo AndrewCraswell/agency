@@ -4,13 +4,8 @@ import type { ReviewReason } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
-import {
-  findComparison,
-  findImages,
-  findVerdict,
-  isChange,
-  listChangedStories
-} from "../review/local/describeChanges.ts"
+import { findComparison, findVerdict, isChange, listChangedStories } from "../review/local/describeChanges.ts"
+import { findLooks } from "../review/local/findPictures.ts"
 import { runAddress, storyAddress } from "../reviewAddress.ts"
 import { colors } from "./colors.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
@@ -97,11 +92,11 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
       return null
     }
 
-    const images = findImages(result)
+    const looks = findLooks(result)
     const find = async (name: "before" | "after") => {
-      const hash = images[name]
+      const look = looks[name]
 
-      return hash === null ? null : exportPicture(config.blobs, run, result, name, hash)
+      return look && exportPicture(config.blobs, run, result, name, look.image)
     }
     const [before, after] = await Promise.all([find("before"), find("after")])
 

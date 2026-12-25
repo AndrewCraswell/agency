@@ -48,10 +48,11 @@ export function Compare({ run, change, shot }: CompareProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
-  const { after, before } = shot
-  const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const evidence = useEvidence(current, review.findBlock(current), review.newIssuesIn(current))
   const { marks, singleLabel, failedTest, setTab } = evidence
+  // An issue or a failure can be in an ignored element too, so a single picture shows everything.
+  const { after, before } = singleLabel === undefined ? (shot.compared ?? shot) : shot
+  const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const notes = useShotNotes({ run, change, shot, panel: comments })
   const actions = useCompareActions({
     run,

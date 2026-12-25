@@ -103,7 +103,6 @@ isn't available.
 | Marking a story as flaky from the library of the hosted dashboard | A message says to do it in a pull request's review, because the library shows the main branch | Open a pull request with the mark |
 | Marking a story as flaky in the terminal | Only the review app can | A command that saves the mark, like `refracto accept` |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
-| Showing what a story ignores | The pictures show it like everything else. In a fresh clone, a changed story has no picture from before | Draw red stripes over the areas that are saved with the run, on the pictures without those elements, so that the areas are empty. Every run can draw those again |
 | Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
 | Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |
