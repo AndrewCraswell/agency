@@ -17,7 +17,15 @@ export const useSkeletonStyles = makeStyles({
   cardText: { display: "grid", gap: "10px", padding: "16px" },
   hero: { height: "268px", borderRadius: tokens.borderRadius2XLarge },
   heroSmall: { height: "126px", borderRadius: tokens.borderRadius2XLarge },
-  list: { width: "100%", boxSizing: "border-box", padding: "16px", display: "grid", gap: "20px" },
+  // Keeps its rows together and as wide as the column, also where it stretches.
+  list: {
+    display: "grid",
+    alignContent: "start",
+    gap: "20px",
+    width: "100%",
+    padding: "16px",
+    boxSizing: "border-box"
+  },
   listItem: { display: "flex", alignItems: "center", gap: "12px" },
   listPicture: { width: "64px", height: "48px" },
   listText: { display: "grid", gap: "8px", flex: "1" },
