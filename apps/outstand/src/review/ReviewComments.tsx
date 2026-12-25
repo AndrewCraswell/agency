@@ -1,0 +1,239 @@
+import { Badge } from "@buildkitgg/shadcn/badge"
+import { Button } from "@buildkitgg/shadcn/button"
+import { Tabs, TabsTrigger, TabsList } from "@buildkitgg/shadcn/tabs"
+import { Textarea } from "@buildkitgg/shadcn/textarea"
+import { Clock, CircleCheck, Send, Lock, ArrowRight, PencilLine } from "lucide-react"
+import { useState } from "react"
+import { addReviewComment } from "../application/postTransitions"
+import { workspaceChannels } from "../application/reviewQueue"
+import { useOrganization } from "../context"
+import { approvalProgress, currentVotes, threshold } from "../domain/approval"
+import type { Post } from "../domain/model"
+import { Face } from "../ui/Face"
+import { Status } from "../ui/Status"
+import { ClientComment } from "./ClientComment"
+import { ReviewReminder } from "./ReviewReminder"
+import { reviewDate, reviewEntryKey } from "./reviewState"
+
+type ReviewCommentsProps = { post: Post; clientView: boolean }
+
+export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
+  const { account, change, data, edit, flush } = useOrganization()
+  const contributor = account.session?.access === "Contributor"
+  const [note, write] = useState("")
+  const [visibility, choose] = useState("Team only")
+  const comments = post.comments?.filter((c) => !clientView || !c.private) ?? []
+  const notes = clientView ? [] : post.notes.filter((n) => !comments.some((c) => c.text === n))
+
+  const required = post.requiredApprovals ?? threshold(data, post.workspaceId)
+  const votes = currentVotes(post)
+  const workspacePending = post.status === "Approved" && !!post.clientReview?.length
+
+  async function add() {
+    if (contributor || clientView || !note.trim()) {
+      return
+    }
+
+    const updated = change(
+      (w) => addReviewComment(w, post, note, visibility === "Team only", new Date()),
+      "Added a review comment"
+    )
+
+    if (updated && (await flush())) {
+      write("")
+    }
+  }
+
+  return (
+    <aside
+      className={
+        "min-w-0 border-l pl-4 flex flex-col " +
+        (clientView
+          ? "pt-[26px] gap-5 pr-4 pl-[22px]"
+          : "pb-5 pt-4 gap-[18px] max-[1149px]:gap-[17px] max-[1149px]:pb-6 max-[1281px]:pr-1 max-[1281px]:pl-[18px] max-[1149px]:pr-0.5 max-[1149px]:pl-4 [&_h2]:text-[17px] [&_h2]:font-bold")
+      }
+    >
+      <div
+        className={
+          clientView
+            ? "flex gap-2 items-center justify-between"
+            : "flex gap-2 items-center max-[1149px]:gap-0 min-[1150px]:justify-between"
+        }
+      >
+        <h2>{clientView ? "Client sign-off" : "Review progress"}</h2>
+        <Badge variant="secondary" className="rounded-md h-6 w-[86px] bg-transparent text-primary font-semibold">
+          Version {post.revision}
+        </Badge>
+      </div>
+
+      {clientView ? (
+        <div className="grid gap-[25px] content-start min-h-[128px] [&_small]:text-[13px]">
+          <div className="flex items-center gap-2">
+            <Clock className="size-4 text-amber-700" />
+            <b className="grow">You</b>
+            <small className="text-amber-700">{post.reviewBy ? "Due " + reviewDate(post) : "Awaiting approval"}</small>
+          </div>
+          {post.approvals
+            ?.filter(
+              (item) => item.revision === post.revision && (item.role === "Editor" || item.round === post.reviewRound)
+            )
+            .map((item, index) => (
+              <div key={reviewEntryKey(item, index)} className="flex items-center gap-2">
+                <CircleCheck className="size-4 shrink-0 text-primary" />
+                <b className="grow wrap-anywhere">{item.mine ? "You" : item.name}</b>
+                <small className="text-right text-primary">
+                  {item.role === "Editor" ? "Editor approved" : "Approved"}
+                  {item.role === "Reviewer" &&
+                    !!item.channels?.length &&
+                    " " + new Intl.ListFormat("en").format(item.channels)}
+                </small>
+              </div>
+            ))}
+          {required > 1 && !votes.length && <small>{required} reviewers must approve each version.</small>}
+          {post.remindedAt && (
+            <small>
+              Reminder added {new Date(post.remindedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            </small>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="group/edit flex gap-2 items-start">
+            {post.status === "In review" ? (
+              <Clock className="bg-primary p-0.5 rounded-full text-primary-foreground size-[18px]" />
+            ) : (
+              <CircleCheck className="text-primary size-[18px]" />
+            )}
+            <div className="grid gap-1 grow">
+              {post.status === "In review" && <b>Waiting for your approval</b>}
+              {workspacePending && <b>Waiting for client approval</b>}
+              {post.status !== "In review" && !workspacePending && <Status post={post} />}
+              {post.reviewBy && <small className="text-amber-700">Due {reviewDate(post)}</small>}
+            </div>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="motion-safe:transition-opacity max-[1149px]:[@media(hover:hover)]:opacity-0 group-hover/edit:opacity-100 focus-visible:opacity-100"
+              aria-label="Edit post"
+              onClick={() => edit(post)}
+            >
+              <PencilLine />
+            </Button>
+          </div>
+          {post.clientReview?.length ? (
+            <div className="flex items-start gap-2 relative before:absolute before:left-2 before:bottom-full before:h-5 before:border-l">
+              <ArrowRight className="size-4 text-muted-foreground" />
+              <div className="grid gap-1">
+                <b>{workspaceChannels(post).join(" and ")}</b>
+                <small>{required > 1 ? required + " approvals per version" : "Client approval required"}</small>
+                {workspacePending &&
+                  votes.length > 0 &&
+                  approvalProgress(post).map(({ channel, approved }) => (
+                    <small key={channel}>
+                      {channel} / {approved} of {required} approved
+                    </small>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2 items-center">
+              <Face name={data.displayName} />
+              {data.displayName}
+            </div>
+          )}
+          {workspacePending && <ReviewReminder post={post} />}
+        </>
+      )}
+      <div
+        className={
+          "border-t " +
+          (clientView ? "pt-6 space-y-[21px]" : "pt-4 space-y-3 max-[1149px]:pt-2 max-[1149px]:space-y-2 ")
+        }
+      >
+        <h2 className="flex items-center gap-4">
+          Comments{" "}
+          {!clientView && (
+            <Badge variant="secondary" className="w-[30px] h-6 rounded-md">
+              {comments.length + notes.length}
+            </Badge>
+          )}
+        </h2>
+        {comments.map((c, index) => (
+          <section
+            key={reviewEntryKey(c, index)}
+            className={
+              (clientView
+                ? "space-y-[10px] p-3 rounded-xl min-h-[105px] "
+                : "space-y-2 p-3 rounded-xl min-h-[105px] max-[1149px]:text-sm ") +
+              (c.private ? "bg-[#fff2d9] text-foreground dark:bg-amber-950 dark:text-amber-50" : "bg-muted")
+            }
+          >
+            <div
+              className={
+                "flex items-center flex-wrap gap-2 max-[1149px]:gap-1 text-[13px] [&_b]:font-semibold [&_[data-slot=avatar-fallback]]:font-semibold " +
+                (c.private
+                  ? "[&_[data-slot=avatar-fallback]]:bg-background [&_[data-slot=avatar-fallback]]:text-amber-800 dark:[&_[data-slot=avatar-fallback]]:text-amber-300"
+                  : "[&_[data-slot=avatar-fallback]]:bg-secondary [&_[data-slot=avatar-fallback]]:text-secondary-foreground")
+              }
+            >
+              <Face name={c.author} />
+              <b className="grow">{c.author}</b>
+              <small>
+                {new Date(c.at).toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit"
+                })}
+              </small>
+            </div>
+            {c.private && (
+              <small className="flex items-center gap-1 text-amber-800 dark:text-amber-100">
+                <Lock className="size-3" />
+                Team only
+              </small>
+            )}
+            <p className="whitespace-pre-wrap wrap-anywhere leading-[19px]">{c.text}</p>
+          </section>
+        ))}
+        {notes.map((n, i) => (
+          <div className="bg-muted p-3 rounded-xl" key={i}>
+            <small>Team only</small>
+            <p>{n}</p>
+          </div>
+        ))}
+        {!comments.length && !notes.length && <p className="text-muted-foreground">No comments yet.</p>}
+      </div>
+      {clientView && <ClientComment post={post} />}
+      {!clientView && !contributor && (
+        <section className="grid gap-3 mt-auto pt-1 max-[1149px]:gap-2">
+          <Tabs value={visibility} onValueChange={choose}>
+            <TabsList aria-label="Comment visibility" className="w-full">
+              <TabsTrigger value="Everyone">Everyone</TabsTrigger>
+              <TabsTrigger value="Team only">Team only</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="relative">
+            <Textarea
+              className="min-h-12 pr-12 resize-none"
+              aria-label="Review note"
+              placeholder={visibility === "Team only" ? "Write a private note" : "Add a comment"}
+              value={note}
+              onChange={(e) => write(e.target.value)}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="absolute bottom-2 right-2"
+              aria-label="Add comment"
+              disabled={!note.trim()}
+              onClick={add}
+            >
+              <Send />
+            </Button>
+          </div>
+        </section>
+      )}
+    </aside>
+  )
+}

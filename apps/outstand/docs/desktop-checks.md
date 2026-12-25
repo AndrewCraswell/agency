@@ -1,0 +1,40 @@
+# Desktop checks
+
+Follow the [local setup](implementation.md#open-a-workspace) to create a development secret. Start the sandbox with
+`pnpm exec vp dev` from the Outstand app directory. Run the checks below in a second terminal
+in the same directory. They require Chromium for the installed Playwright version. Set `OUTSTAND_BROWSER` to use
+a specific Chromium executable. The browser checks require the local simulator on 127.0.0.1 at port 4137.
+
+## Exercise the workflows
+
+Run `node --test tests/*.test.mjs` for the application and browser tests. They exercise the running Worker, local D1
+and the simulated provider and mailbox. The browser tests cover registration, setup, review, scheduling, cancellations,
+client links, messages and reports. A separate test checks the column positions in the inbox at four desktop widths.
+
+If a workspace cannot load, **Try again** reopens the same page. Setup appears only after a successful load.
+In the planner, press **M** on a movable post or drag it to another day. Check the time before saving. **Escape**
+leaves the original schedule intact. **C** opens the format picker and **/** opens search outside text fields.
+**Ctrl+K** or **Command+K** opens search. A modal keeps keyboard input inside its own controls.
+
+## Compare the desktop screens
+
+Run `pnpm exec playwright test --config tests/visual.config.mjs`. Each view in the app catalogue has its own
+viewport and screenshot. Ten account connection screens also run at the original Pencil size of 1440 by 900.
+The suite fixes the clock, waits for fonts and media, and uses reduced motion.
+The reference images in `tests/visual` represent the application. Playwright writes comparison artifacts under
+`tests/results/visual`. A missing reference fails the check.
+
+The visual suite replays one anonymous sample read from the sandbox database. The invitation preview opens a fresh
+local sample because its email renderer needs the matching workspace and session cookie. To check current D1 data
+across all views, run `node tests/capture.mjs`. Set `OUTSTAND_CAPTURE` for the output directory. Pass a view
+pattern to capture a subset, for example `node tests/capture.mjs "^08[.]"`.
+
+Compare changed screens with their Pencil frames before updating a reference. Pay particular attention to clipped
+controls, column alignment, focus and the position of actions. Some states, including a temporary network failure,
+have no separate Pencil frame. Set `OUTSTAND_STATES` when running the browser tests to save those interaction states.
+
+After reviewing a deliberate change, refresh just the affected images with a command such as
+`pnpm exec playwright test --config tests/visual.config.mjs --grep "08[.]01 " --update-snapshots`.
+Rerun without the update flag. To replace the entire dated sample, run `node tests/recordVisualSample.mjs`
+and review the resulting screenshots together. The capture contains sample records only. It excludes cookies
+and credentials.

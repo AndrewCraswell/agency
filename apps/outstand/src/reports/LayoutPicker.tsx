@@ -1,0 +1,142 @@
+import { Button } from "@buildkitgg/shadcn/button"
+import { Checkbox } from "@buildkitgg/shadcn/checkbox"
+import { Input } from "@buildkitgg/shadcn/input"
+import { Label } from "@buildkitgg/shadcn/label"
+import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
+import { CircleCheck, Info } from "lucide-react"
+import { useId, useState } from "react"
+import { measures, measureLabel, type ReportLayout, validLayout } from "../domain/reportSettings"
+
+type LayoutPickerProps = {
+  value: ReportLayout
+  onChange: (layout: ReportLayout) => void
+  image?: string
+  month: string
+  title: string
+  color?: string
+}
+
+export function LayoutPicker({ value, onChange, image, month, title, color }: LayoutPickerProps) {
+  const [editing, setEditing] = useState(false)
+  const targetError = useId()
+  const invalid = !validLayout(value)
+  const target = value.target && !editing && !invalid ? Number(value.target).toLocaleString("en-US") : value.target
+  const update = (part: Partial<ReportLayout>) => onChange({ ...value, ...part })
+
+  return (
+    <div className="grid gap-9 min-w-0">
+      <fieldset className="min-w-0">
+        <legend className="font-semibold text-lg mb-4">Layout</legend>
+        <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
+          {["Visual", "Editorial"].map((layout) => {
+            const visual = layout === "Visual"
+            const selected = layout === value.layout
+
+            return (
+              <Button
+                key={layout}
+                type="button"
+                variant={selected ? "secondary" : "outline"}
+                aria-pressed={selected}
+                aria-label={layout}
+                className={
+                  "min-w-0 h-auto block p-3.5 text-left whitespace-normal " + (selected ? "border-primary" : "")
+                }
+                onClick={() => update({ layout })}
+              >
+                <span aria-hidden className="block h-[118px] border p-3 rounded-lg bg-[#fffaf4] text-[#492f24]">
+                  <span className="block h-3.5 rounded-xs bg-[#492f24] mb-2.5" style={{ backgroundColor: color }} />
+                  <span className="flex gap-2 items-center">
+                    <span className="grid gap-1.5 min-w-0 grow">
+                      <span className="font-serif text-base leading-[18px] line-clamp-2 wrap-anywhere">
+                        {visual ? month + " in review" : title}
+                      </span>
+                      <span className="h-1 bg-[#c8b9a8]" />
+                      <span className="h-1 bg-[#c8b9a8]" />
+                      <span className="h-1 w-2/3 bg-[#c8b9a8]" />
+                    </span>
+                    {visual && image && <img alt="" src={image} className="w-[38%] h-[70px] rounded-sm object-cover" />}
+                  </span>
+                </span>
+                <span className="mt-4 flex items-center justify-between font-semibold text-[15px]">
+                  {layout}
+                  {selected && <CircleCheck />}
+                </span>
+                <small className="block mt-1 font-normal">
+                  {visual ? "Lead with a photo" : "Lead with a headline"}
+                </small>
+              </Button>
+            )
+          })}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="font-semibold text-lg mb-3">Primary goal</legend>
+        <div className="grid grid-cols-[1.35fr_1fr] gap-3">
+          <NativeSelect
+            aria-label="Primary goal"
+            value={value.goal}
+            className="w-full [&_select]:h-10"
+            onChange={(e) => update({ goal: e.target.value })}
+          >
+            {measures.map((m) => (
+              <NativeSelectOption value={m} key={m}>
+                {measureLabel(m)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <Input
+            aria-label="Target"
+            placeholder="Optional target"
+            className="h-10"
+            inputMode="numeric"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? targetError : undefined}
+            value={target}
+            onBlur={() => setEditing(false)}
+            onChange={(e) => {
+              const raw = e.target.value
+              const grouped = !editing && target.includes(",")
+              setEditing(true)
+              update({ target: grouped || /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replaceAll(",", "") : raw })
+            }}
+          />
+        </div>
+        {invalid && (
+          <small id={targetError} role="alert" className="block mt-2 text-destructive">
+            Enter a whole number greater than zero.
+          </small>
+        )}
+      </fieldset>
+      <fieldset>
+        <legend className="font-semibold text-lg mb-5">Measures</legend>
+        <div className="grid grid-cols-2 gap-6 [&_label]:gap-3 [&_label]:font-normal [&_label]:leading-5">
+          {measures.map((m) => (
+            <Label key={m}>
+              <Checkbox
+                checked={value.sections.includes(m)}
+                disabled={value.sections.length === 1 && value.sections.includes(m)}
+                onCheckedChange={(v) =>
+                  update({ sections: v ? [...value.sections, m] : value.sections.filter((name) => name !== m) })
+                }
+              />
+              {m === "Clicks" ? "Link clicks" : m}
+            </Label>
+          ))}
+          <Label>
+            <Checkbox checked={value.boost} onCheckedChange={(boost) => update({ boost })} />
+            Boost spend
+          </Label>
+          <Label>
+            <Checkbox checked={value.deliveryNotes} onCheckedChange={(deliveryNotes) => update({ deliveryNotes })} />
+            Delivery
+          </Label>
+        </div>
+      </fieldset>
+      <p className="rounded-lg p-3 bg-secondary text-secondary-foreground flex items-center gap-3 text-[13px]">
+        <Info size={16} className="shrink-0" />
+        Articles count toward delivery. Social metrics appear separately.
+      </p>
+    </div>
+  )
+}

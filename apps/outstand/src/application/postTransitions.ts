@@ -1,0 +1,141 @@
+import { approveInternally } from "../domain/approval.ts"
+import { workspaceZone } from "../domain/clock.ts"
+import { canSchedule, type Identity } from "../domain/identity.ts"
+import type { Organization, Post } from "../domain/model"
+import { reviewError, canTransition, validSchedule } from "../domain/posts.ts"
+import { reschedule } from "../domain/scheduling.ts"
+
+type Selection = Pick<Post, "id" | "status" | "revision" | "reviewRound">
+
+function sameVersion(post: Post, expected: Selection) {
+  return (
+    post.id === expected.id &&
+    post.status === expected.status &&
+    post.revision === expected.revision &&
+    post.reviewRound === expected.reviewRound
+  )
+}
+
+export function readyForApproval(post: Post) {
+  return canTransition(post, "In review")
+}
+
+function selectedVersions(w: Organization, selected: Selection[]) {
+  const versions = new Map(selected.map((item) => [item.id, item]))
+
+  return w.posts.filter((post) => {
+    const expected = versions.get(post.id)
+
+    return expected && sameVersion(post, expected)
+  })
+}
+
+export function approveBatch(w: Organization, selected: Selection[], now: Date, actor?: Identity) {
+  const targets = selectedVersions(w, selected)
+
+  if (
+    !canSchedule(actor) ||
+    !selected.length ||
+    targets.length !== selected.length ||
+    !targets.every(readyForApproval)
+  ) {
+    return false
+  }
+
+  for (const post of targets) {
+    Object.assign(post, approveInternally(w, post, now))
+  }
+
+  return true
+}
+
+export function reviewHeld(
+  w: Organization,
+  workspaceId: string,
+  selected: Selection[],
+  times: Record<string, string>,
+  now: Date,
+  actor?: Identity
+) {
+  const targets = selectedVersions(w, selected)
+
+  if (
+    !canSchedule(actor) ||
+    !targets.length ||
+    targets.length !== selected.length ||
+    targets.some(
+      (p) =>
+        p.workspaceId !== workspaceId ||
+        p.status !== "On hold" ||
+        !!reviewError(p) ||
+        !validSchedule(times[p.id] ?? p.date, now.getTime(), workspaceZone(w.preferences, p.workspaceId))
+    )
+  ) {
+    return false
+  }
+
+  for (const post of targets) {
+    post.date = times[post.id] ?? post.date
+    post.status = "In review"
+  }
+
+  return true
+}
+
+export function recoverTime(w: Organization, expected: Selection, date: string, now: Date, actor?: Identity) {
+  const post = w.posts.find((p) => sameVersion(p, expected))
+
+  if (
+    !post ||
+    !["Approved", "Scheduled", "On hold"].includes(post.status) ||
+    post.clientReview?.length ||
+    !reschedule(w, new Map([[expected.id, date]]), now, actor)
+  ) {
+    return false
+  }
+
+  if (post.status === "Approved") {
+    const updated = w.posts.find((p) => p.id === post.id)
+
+    if (updated) {
+      updated.status = "Scheduled"
+    }
+  }
+
+  return true
+}
+
+export function addReviewComment(w: Organization, expected: Selection, text: string, internal: boolean, now: Date) {
+  const item = w.posts.find((p) => sameVersion(p, expected))
+
+  if (!item || !text.trim()) {
+    return false
+  }
+
+  item.comments = [
+    ...(item.comments ?? []),
+    {
+      text: text.trim(),
+      at: now.toISOString(),
+      author: w.displayName || w.name,
+      private: internal,
+      revision: item.revision,
+      round: item.reviewRound,
+      channels: item.reviewScope ?? item.clientReview
+    }
+  ]
+
+  return true
+}
+
+export function recordReminder(w: Organization, expected: Selection, now: Date) {
+  const item = w.posts.find((p) => sameVersion(p, expected))
+
+  if (!item || item.status !== "Approved" || !item.clientReview?.length) {
+    return false
+  }
+
+  item.remindedAt = now.toISOString()
+
+  return true
+}
