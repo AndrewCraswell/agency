@@ -217,7 +217,7 @@ export const CommentsUnavailable: Story = {
 export const AboutTheRun: Story = {
   parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
-    // The run's name shows while the rest still loads. A menu that opens then is gone once the page is ready.
+    // The run's name shows while the rest still loads, and the picture is of the finished page.
     await canvas.findByRole("tab", { name: "Visual" })
     await userEvent.click(canvas.getByRole("button", { name: "Refresh dialog and buttons" }))
     await screen.findByRole("menu")

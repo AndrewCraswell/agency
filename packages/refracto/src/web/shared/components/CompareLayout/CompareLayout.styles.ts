@@ -37,6 +37,7 @@ export const useCompareLayoutStyles = makeStyles({
   },
   // Where it is tight, the name shares its row with the two buttons, and the choices get a row of their own.
   title: { display: "block", margin: "0", minWidth: "0", [TIGHT]: { flex: "1 1 calc(100% - 96px)" } },
+  loadingTitle: { width: "160px" },
   secondRow: { display: "contents", [TIGHT]: { display: "flex", order: 1 } },
   subtitle: { color: tokens.colorNeutralForeground2, fontWeight: tokens.fontWeightRegular },
   space: { flex: "1", [TIGHT]: { display: "none" } },

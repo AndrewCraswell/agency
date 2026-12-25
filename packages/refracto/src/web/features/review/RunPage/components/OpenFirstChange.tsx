@@ -15,7 +15,7 @@ export function OpenFirstChange({ run }: OpenFirstChangeProps) {
 
   return (
     <>
-      <RunSkeleton runId={run.id} />
+      <RunSkeleton />
       {shot && (
         <Navigate
           replace
