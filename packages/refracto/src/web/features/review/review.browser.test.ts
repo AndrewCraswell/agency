@@ -838,10 +838,10 @@ describe("a story with an ignored element", () => {
   const ELEMENT_WIDTH = 200
 
   /** A page with a color of its own. When the green element is high, the page is larger than the window. */
-  const office = (color: string, height: number, content = "") => `
+  const office = (color: string, height: number, content = "", titleHeight = TITLE_HEIGHT) => `
     document.body.style.cssText = "margin: 0; background: rgb(${PAGE_COLOR.join()})"
     root.innerHTML = ${JSON.stringify(
-      `<h1 style="margin: 0; height: ${TITLE_HEIGHT}px; color: ${color}">Seattle</h1>
+      `<h1 style="margin: 0; height: ${titleHeight}px; color: ${color}">Seattle</h1>
        <div data-refracto-ignore style="width: ${ELEMENT_WIDTH}px; height: ${height}px; background: rgb(0, 160, 0)">${content}</div>`
     )}`
 
@@ -907,6 +907,16 @@ describe("a story with an ignored element", () => {
     // The picture to compare is as high as the window. Below it, the page goes on in its own color on both sides.
     expect(await readColor(page, stripesOf(page).first(), 210, 450)).toEqual(PAGE_COLOR)
     expect(await readColor(page, stripesOf(page).last(), 210, 450)).toEqual(PAGE_COLOR)
+  })
+
+  it("marks what makes the page itself longer, although that is empty and the element comes after it", async () => {
+    const page = await openOffice(office("black", 100, "", 350), office("black", 100, "", 380))
+
+    await page.getByRole("radio", { name: "Difference" }).click()
+
+    await expect.poll(() => countMarked(page)).toBeGreaterThan(1000)
+    expect(await countMarked(page, 350)).toBe(await countMarked(page))
+    expect(await countMarked(page, 380)).toBe(0)
   })
 
   it("shows the element itself beside its accessibility issues, and in the list", async () => {
