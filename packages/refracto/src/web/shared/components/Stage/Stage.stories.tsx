@@ -8,9 +8,10 @@ const button = sampleShot("button--primary")
 const table = sampleShot("table--default")
 const card = { ...sampleIgnoringShot(), ...sampleIgnoringShot().compared }
 const LONGER_PAGE = { width: 308, height: 384 }
-/** The same card on a dark page. */
+/** The same card on a dark page. Its title is white in both pictures, so only the line below it differs. */
 const darkCard = {
   ...card,
+  areas: card.areas.slice(1),
   after: { ...card.after!, url: "/pictures/card-elevated--dark-d--compared.png", background: "#292929" },
   before: { ...card.before!, url: "/pictures/card-elevated--color--dark-d--compared.png", background: "#292929" }
 }
