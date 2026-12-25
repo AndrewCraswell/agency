@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
 import type { NodeHttpApiHandlerOptions } from "../api/next/node-handler"
 import { executeAuthenticatedApiRequest, type AuthenticatedApiRequestDependencies } from "./authenticated-api-request"
+import { invoke } from "./route-test-driver"
 
 const handler: HttpApiHandler = async () => true
 
@@ -39,10 +40,10 @@ describe("authenticated Next API request boundary", () => {
     const requestIdentity = { organizationId: identity.organizationId, userId: identity.userId }
     const authenticate = vi.fn<Authenticator>(async () => identity)
 
-    const execute = vi.fn<Executor>(async (_request, apiHandler, options) => {
+    const execute = vi.fn<Executor>(async (request, apiHandler, options) => {
       expect(options).toEqual({ requestContext: { identity: requestIdentity } })
 
-      return new Response(String(await apiHandler({} as never, {} as never)))
+      return new Response(String(await invoke(apiHandler, request.method, new URL(request.url).pathname)))
     })
 
     const request = new Request("https://api.example.test/api/subscriptions", {

@@ -49,7 +49,7 @@ export type SmokeReport = Readonly<{
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord(value: JsonValue | undefined): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -962,7 +962,7 @@ export function canonicalSmokeApiBaseUrl(value: string | URL): URL {
 }
 
 function hasSearchMatch(
-  value: unknown,
+  value: JsonValue | undefined,
   recordType: "bill" | "supporting-material"
 ): value is JsonFields & { mode: "hybrid" | "lexical" | "semantic" } {
   if (

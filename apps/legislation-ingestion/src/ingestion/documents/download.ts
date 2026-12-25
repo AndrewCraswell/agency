@@ -1122,7 +1122,7 @@ function fetchRequestUrl(request: URL | Request | string): URL {
 function documentNetworkError(error: unknown): Error {
   const outer = error instanceof Error ? `${error.name}: ${safeNetworkDetail(error.message)}` : "unknown error"
   const cause = error instanceof Error ? error.cause : undefined
-  const causeCode = networkErrorField(cause, "code")
+  const causeCode = networkErrorCode(cause)
   const causeName = cause instanceof Error ? cause.name : undefined
   const causeMessage = cause instanceof Error ? safeNetworkDetail(cause.message) : undefined
 
@@ -1136,12 +1136,12 @@ function documentNetworkError(error: unknown): Error {
   )
 }
 
-function networkErrorField(cause: unknown, field: string): string | undefined {
-  if (!isDataObject(cause) || !(field in cause)) {
+function networkErrorCode(cause: unknown): string | undefined {
+  if (!isDataObject(cause) || !("code" in cause)) {
     return undefined
   }
 
-  const value = Reflect.get(cause, field)
+  const value = cause.code
 
   return isString(value) && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined
 }

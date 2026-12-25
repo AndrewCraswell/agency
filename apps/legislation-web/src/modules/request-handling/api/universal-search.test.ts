@@ -91,14 +91,14 @@ function isSearchResponse(value: unknown): value is SearchResponse {
     return false
   }
 
-  const data = Reflect.get(value, "data")
-  const meta = Reflect.get(value, "meta")
+  const data = "data" in value ? value.data : undefined
+  const meta = "meta" in value ? value.meta : undefined
 
   if (!Array.isArray(data) || !isDataObject(meta)) {
     return false
   }
 
-  const nextCursor = Reflect.get(meta, "nextCursor")
+  const nextCursor = "nextCursor" in meta ? meta.nextCursor : undefined
 
   return isString(nextCursor) || nextCursor === null
 }

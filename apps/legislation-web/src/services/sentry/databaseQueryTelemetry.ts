@@ -107,12 +107,16 @@ function databaseResultCount(result: unknown): number | undefined {
     return undefined
   }
 
-  for (const field of ["items", "events", "rows"] as const) {
-    const value = Reflect.get(result, field)
+  if ("items" in result && Array.isArray(result.items)) {
+    return result.items.length
+  }
 
-    if (Array.isArray(value)) {
-      return value.length
-    }
+  if ("events" in result && Array.isArray(result.events)) {
+    return result.events.length
+  }
+
+  if ("rows" in result && Array.isArray(result.rows)) {
+    return result.rows.length
   }
 
   return undefined

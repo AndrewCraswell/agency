@@ -449,7 +449,7 @@ function inputPropertyNames(schema: unknown): string[] {
     return []
   }
 
-  const properties = Reflect.get(schema, "properties")
+  const properties = "properties" in schema ? schema.properties : undefined
 
   return isDataObject(properties) ? Object.keys(properties) : []
 }

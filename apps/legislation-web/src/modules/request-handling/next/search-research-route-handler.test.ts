@@ -1,6 +1,6 @@
-import { isFunction } from "es-toolkit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { HttpApiHandler } from "../api/http"
+import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return {
     amendmentHandler: vi.fn<HandlerFactory>(handler),
     civicHandler: vi.fn<HandlerFactory>(handler),
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async (request, response) => {
           for (const routeHandler of handlers) {
@@ -49,10 +49,12 @@ vi.mock("../api/next/node-handler.js", () => ({ executeNextHttpApiHandler: mocks
 vi.mock("../api/passage-search.js", () => ({ createPassageSearchApiHandler: mocks.passageHandler }))
 
 vi.mock("../api/research-answers.js", () => ({
-  createCanonicalResearchEvidenceRetriever: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
-  createOpenRouterResearchAnswerGenerator: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
+  createCanonicalResearchEvidenceRetriever:
+    vi.fn<typeof import("../api/research-answers.js").createCanonicalResearchEvidenceRetriever>(),
+  createOpenRouterResearchAnswerGenerator:
+    vi.fn<typeof import("../api/research-answers.js").createOpenRouterResearchAnswerGenerator>(),
   createResearchAnswerApiHandler: mocks.researchHandler,
-  createResearchAnswerService: vi.fn<(...arguments_: readonly unknown[]) => unknown>(),
+  createResearchAnswerService: vi.fn<typeof import("../api/research-answers.js").createResearchAnswerService>(),
   createUnavailableResearchAnswerApi: mocks.unavailableResearch
 }))
 
@@ -61,7 +63,7 @@ vi.mock("../api/universal-search-adapter.js", () => ({ createProductionUniversal
 vi.mock("../api/universal-search.js", () => ({ createUniversalSearchApiHandler: mocks.universalHandler }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => ({
+  getNextLegislationApplication: () => ({
     config: {
       auth: { mode: "disabled" },
       model: {},
@@ -71,7 +73,7 @@ vi.mock("../../legislation/runtime/runtime.js", () => ({
     database: {},
     queryService: {},
     retrievalClient: undefined
-  }))
+  })
 }))
 
 import { createSearchResearchRequestHandler, handleSearchResearchRequest } from "./search-research-route-handler"
@@ -82,16 +84,7 @@ afterEach(() => {
 
 describe("search research Next composition", () => {
   it("composes exactly the seven search and research operations with one handler owner each", async () => {
-    mocks.execute.mockImplementation(async (request, handler) => {
-      const url = new URL(request.url)
-
-      const handled = await Reflect.apply(handler, undefined, [
-        { method: request.method, url: `${url.pathname}${url.search}` },
-        {}
-      ])
-
-      return new Response(JSON.stringify({ handled }))
-    })
+    mocks.execute.mockImplementation(executeRoute)
 
     await handleSearchResearchRequest(new Request("https://api.example.test/api/search/bills", { method: "POST" }))
 
@@ -105,13 +98,13 @@ describe("search research Next composition", () => {
     expect(mocks.unavailableResearch).toHaveBeenCalledTimes(1)
     expect(mocks.researchHandler).toHaveBeenCalledWith({ unavailable: true })
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected search and research routes to create a composite handler")
     }
 
-    const handlers = Reflect.get(composition, "handlers")
+    const handlers = composition.value.handlers
 
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
@@ -168,9 +161,7 @@ describe("search research Next composition", () => {
 })
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
-  const results = await Promise.all(
-    handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
-  )
+  const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
 
   return results.filter(Boolean).length
 }
