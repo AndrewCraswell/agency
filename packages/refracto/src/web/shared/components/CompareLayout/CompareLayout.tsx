@@ -1,4 +1,4 @@
-import { Button, Subtitle2 } from "@fluentui/react-components"
+import { Button, Skeleton, SkeletonItem, Subtitle2 } from "@fluentui/react-components"
 import { PanelRight20Regular } from "@fluentui/react-icons"
 import { useMediaQuery } from "@mantine/hooks"
 import { useEffect, useRef, type ReactNode } from "react"
@@ -8,8 +8,9 @@ import { useCompareLayoutStyles } from "./CompareLayout.styles.ts"
 import type { DetailsPanel } from "./useDetailsPanel.ts"
 
 export interface CompareLayoutProps {
-  title: string
-  subtitle: string
+  /** Null while it loads. */
+  title: string | null
+  subtitle?: string
   /** Everything there is to compare. */
   list: ReactNode
   details: ReactNode
@@ -28,7 +29,7 @@ export interface CompareLayoutProps {
 
 /** A list on the left, the pictures in the middle, and what there is to know about them on the right. */
 export function CompareLayout(props: CompareLayoutProps) {
-  const { title, subtitle, list, details, side, panel, choice, views, menu, children } = props
+  const { title, subtitle = "", list, details, side, panel, choice, views, menu, children } = props
   const { measure, isSmall, isOpen, showsList, toggle } = panel
   const showsDetails = isOpen && !side
   const isNarrow = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
@@ -44,20 +45,29 @@ export function CompareLayout(props: CompareLayoutProps) {
     <div ref={measure} data-part="compare" className={classes.root}>
       <div ref={body} inert={isNarrow && Boolean(side)} className={isSmall ? classes.smallBody : classes.body}>
         {showsList && <div className={classes.list}>{list}</div>}
-        <section aria-label={`${title} ${subtitle}`} className={isSmall ? classes.smallCenter : classes.center}>
-          <div data-part="story-header" className={classes.header}>
-            <Subtitle2 as="h2" wrap={false} truncate className={classes.title}>
-              {title}
-              <span className={classes.subtitle}> {subtitle}</span>
-            </Subtitle2>
-            {choice && <span className={classes.secondRow}>{choice}</span>}
-            <span className={classes.space} />
-            {views && <span className={classes.secondRow}>{views}</span>}
-            {menu}
-            <Hint label={isOpen ? "Hide panel (I)" : "Show details (I)"}>
-              <Button appearance="subtle" icon={<PanelRight20Regular />} onClick={toggle} />
-            </Hint>
-          </div>
+        <section
+          aria-label={title === null ? undefined : `${title} ${subtitle}`}
+          className={isSmall ? classes.smallCenter : classes.center}
+        >
+          {title === null ? (
+            <Skeleton aria-label="Loading the story" className={classes.header}>
+              <SkeletonItem size={16} className={classes.loadingTitle} />
+            </Skeleton>
+          ) : (
+            <div data-part="story-header" className={classes.header}>
+              <Subtitle2 as="h2" wrap={false} truncate className={classes.title}>
+                {title}
+                <span className={classes.subtitle}> {subtitle}</span>
+              </Subtitle2>
+              {choice && <span className={classes.secondRow}>{choice}</span>}
+              <span className={classes.space} />
+              {views && <span className={classes.secondRow}>{views}</span>}
+              {menu}
+              <Hint label={isOpen ? "Hide panel (I)" : "Show details (I)"}>
+                <Button appearance="subtle" icon={<PanelRight20Regular />} onClick={toggle} />
+              </Hint>
+            </div>
+          )}
           {children}
         </section>
         {showsDetails && (

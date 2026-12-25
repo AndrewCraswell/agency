@@ -78,6 +78,69 @@ const namesInBar = (page: Page) =>
       buttons.map((button) => (button.ariaLabel ?? button.textContent ?? "").replace(/ \(.\)$|, \d+%$/, ""))
     )
 
+/** Where the buttons of the bar are, without the zoom level, which depends on the picture. */
+const placesInBar = (page: Page) =>
+  page
+    .getByRole("region", { name: "Review", exact: true })
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect()
+
+        return [x, y, width, height].map(Math.round)
+      })
+    )
+
+/** The demo project, whose runs only load once the test says so. */
+function holdRuns() {
+  const demo = createDemoSource()
+  const { promise: isReleased, resolve: release } = Promise.withResolvers<void>()
+
+  return {
+    release,
+    source: {
+      async loadRun(id) {
+        await isReleased
+
+        return demo.loadRun(id)
+      }
+    } satisfies Partial<ReviewSource>
+  }
+}
+
+describe("a run that still loads", () => {
+  it.each(["/runs/1042", "/runs/1042/dropdown--open"])("keeps the menu of %s open once it is there", async (url) => {
+    const { source, release } = holdRuns()
+    const { page } = await openApp(url, { source })
+    await page.getByRole("button", { name: "Refresh dialog and buttons" }).click()
+    const item = page.getByRole("menuitem", { name: "Copy link" })
+    await item.hover()
+    expect(await stageOf(page).getByRole("img").count()).toBe(0)
+
+    release()
+    await waitForPictures(page)
+
+    expect(await isShown(item)()).toBe(true)
+    expect(await item.evaluate((element) => element === document.activeElement)).toBe(true)
+  })
+
+  it.each([390, 700, 1024, 1280, 1440])(
+    "has the buttons of the bar where they stay in a window of %i pixels",
+    async (width) => {
+      const { source, release } = holdRuns()
+      const { page } = await openApp("/runs/1042/dropdown--open", { source, width })
+      await page.getByText("Loading screenshots").waitFor()
+      const places = await placesInBar(page)
+      expect(await namesInBar(page)).toEqual(BUTTONS)
+
+      release()
+      await waitForPictures(page)
+
+      expect(await placesInBar(page)).toEqual(places)
+    }
+  )
+})
+
 describe("reviewing a run", () => {
   it.each([390, 700, 768, 1024, 1264, 1280, 1366, 1440])(
     "keeps every decision in reach in a window of %i pixels",
