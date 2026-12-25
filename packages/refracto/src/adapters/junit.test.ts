@@ -72,7 +72,7 @@ it("says which new and changed stories are unstable", async () => {
   expect(xml).toMatch(/name="Stable .*><\/failure>/)
 })
 
-it("passes a story whose violations were all accepted, and still lists them", async () => {
+it("passes a story whose issues were all ignored, and still lists them", async () => {
   const xml = await report(
     createResult({
       outcome: {
@@ -90,7 +90,7 @@ it("passes a story whose violations were all accepted, and still lists them", as
   )
 
   expect(xml).not.toContain("<failure")
-  expect(xml).toMatch(/<system-out>Accepted violations:.*color-contrast/)
+  expect(xml).toMatch(/<system-out>Ignored issues:.*color-contrast/)
 })
 
 it("skips a story that already fails on main, and still says why it fails", async () => {

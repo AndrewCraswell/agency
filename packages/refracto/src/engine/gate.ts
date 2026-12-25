@@ -1,6 +1,6 @@
 import { orderBy } from "es-toolkit"
 import type { PicturesToReview, ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
 
 export type ReviewPart = "image" | "violations"
 
@@ -100,13 +100,15 @@ export function hasFailedAccessibility({ outcome }: StoryResult): boolean {
   )
 }
 
-export function hasNewViolations({ outcome }: StoryResult): boolean {
-  return (
-    outcome.status === "captured" &&
-    outcome.accessibility.status === "checked" &&
-    !outcome.accessibility.strict &&
-    outcome.accessibility.violations.some(({ isNew }) => isNew)
-  )
+export function hasNewViolations(result: StoryResult): boolean {
+  return listNewViolations(result).length > 0
+}
+
+/** Lists the new violations that someone can ignore. A story that allows none has no such violations. */
+export function listNewViolations({ outcome }: StoryResult): Violation[] {
+  return outcome.status === "captured" && outcome.accessibility.status === "checked" && !outcome.accessibility.strict
+    ? outcome.accessibility.violations.filter(({ isNew }) => isNew)
+    : []
 }
 
 export function summarizeRun(run: RunRecord): RunSummary {

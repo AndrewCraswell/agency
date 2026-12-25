@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit"
 import { expect, it } from "vitest"
 import type { Decision, RunRecord, Violation } from "../../contracts/runRecord.ts"
-import { saveDecisions } from "../../engine/decisions.ts"
+import { saveDecisions, type ReviewDecision } from "../../engine/decisions.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { contrast, createResult, createRun } from "../../fixtures/results.ts"
 import type { Verdict } from "../model.ts"
@@ -77,6 +77,8 @@ function createStory(storyId: string, violations: readonly Violation[]) {
 // On the main branch, every violation counts as an open issue, whether or not someone accepted it.
 const run: RunRecord = { ...createRun([createStory("card", [contrast]), createStory("icon", [])]), branch: "cards" }
 
+const reasons = { [contrast.rule]: "The brand needs this color" }
+
 interface Project {
   records: ReturnType<typeof memoryRecords>
   source: ReviewSource
@@ -100,16 +102,31 @@ function openProject(records: Project["records"]): Project {
 
 function decideInTerminal(part: Part, decision: Decision): Step {
   const [story, kind] = part.split(" ") as [string, "image" | "violations"]
-  const command = decision === "accepted" ? "accept" : "reject"
+  const { command, choice } = describeCommand(story, kind, decision)
 
   return {
-    name: `refracto ${command} ${story}${kind === "violations" ? " --violations" : ""}`,
+    name: `refracto ${command}`,
     decisions: { [part]: decision },
     isInTerminal: true,
     // The terminal may have read the run long ago, so it gets the run as it was at the start.
-    take: ({ records }) =>
-      saveDecisions(records, run, [{ key: `${story}--default/default`, part: kind, decision }], run)
+    take: ({ records }) => saveDecisions(records, run, [choice], run)
   }
+}
+
+function describeCommand(
+  story: string,
+  part: "image" | "violations",
+  decision: Decision
+): { command: string; choice: ReviewDecision } {
+  const key = `${story}--default/default`
+
+  if (part === "image") {
+    return { command: `${decision === "accepted" ? "accept" : "reject"} ${story}`, choice: { key, part, decision } }
+  }
+
+  return decision === "accepted"
+    ? { command: `ignore ${story}`, choice: { key, part, decision, reasons } }
+    : { command: `reject ${story} --issues`, choice: { key, part, decision } }
 }
 
 function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
@@ -130,7 +147,7 @@ function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
         verdicts: Object.fromEntries(
           Object.entries(verdicts).map(([story, verdict]) => [`${story}--default`, { default: verdict }])
         ),
-        acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
+        acceptedIssues: { "card--default": reasons },
         note: "Please check"
       })
   }

@@ -40,20 +40,42 @@ function failedStory(storyId: string): StoryResult {
   })
 }
 
-it("accepts images and violations separately", async () => {
+it("accepts images, and ignores accessibility issues only with a reason", async () => {
   const project = await createRepository(createRun([newStory("button"), newStory("card")]))
   const images = await project.refracto("accept", "button")
 
   expect(images.code).toBe(0)
   expect(images.output).toContain("Accepted 1 image.")
-  expect(images.output).toContain("1 story has new accessibility violations")
+  expect(images.output).toContain("1 story has new accessibility issues. To ignore them, use `refracto ignore`.")
   expect(await project.readBaselines()).toEqual({ "button/default": { image: "image-of-button", violations: {} } })
 
-  await project.refracto("accept", "--violations", "button/default")
+  const issues = await project.refracto("ignore", "button/default", "--reason", " The brand needs this color ")
 
+  expect(issues.code).toBe(0)
+  expect(issues.output).toContain("Ignored 1 issue in 1 story.")
   expect(await project.readBaselines()).toEqual({
     "button/default": { image: "image-of-button", violations: { "color-contrast": 2 } }
   })
+  expect((await project.loadLatestRun())?.results.map(({ ignoreReasons }) => ignoreReasons)).toEqual([
+    { "color-contrast": "The brand needs this color" },
+    undefined
+  ])
+})
+
+it("counts an issue once for every mode of a story, and only mentions those that nobody decided on", async () => {
+  const button = newStory("button")
+  const dark = { ...button, key: "button/dark", mode: "dark" }
+  const project = await createRepository(createRun([button, dark, newStory("card")]))
+  const everything = await project.refracto("accept", "--all")
+
+  expect(everything.output).toContain("2 stories have new accessibility issues.")
+  expect((await project.refracto("reject", "--issues", "button")).output).toContain("Rejected 1 issue in 1 story.")
+  expect((await project.refracto("accept", "button")).output).not.toContain("accessibility issues")
+  expect((await project.loadLatestRun())?.results.map(({ decisions }) => decisions)).toEqual([
+    { image: "accepted", violations: "rejected" },
+    { image: "accepted", violations: "rejected" },
+    { image: "accepted", violations: null }
+  ])
 })
 
 it("leaves out only the stories that look different when accepting everything after a browser upgrade", async () => {
@@ -198,7 +220,10 @@ it("says how the run stands without colors for another program, and ends with th
   const project = await createRepository(createRun([newStory("button")]))
   const before = await project.refracto("status")
   const json = await project.refracto("status", "--json")
-  await Promise.all([project.refracto("accept", "button"), project.refracto("accept", "--violations", "button")])
+  await Promise.all([
+    project.refracto("accept", "button"),
+    project.refracto("ignore", "button", "--reason", "Fix is planned")
+  ])
 
   expect(before.output).toContain("\n1 story: 1 left to review.\n")
   expect(before.code).toBe(1)
@@ -214,7 +239,8 @@ it.each([
   ["no story and no --all", ["accept"], "Name the stories"],
   ["a story that isn't in the run", ["reject", "typo"], "no story named typo"],
   ["an unknown option", ["run", "--fast"], "unknown option"],
-  ["failures and violations at once", ["accept", "--all", "--failures", "--violations"], "cannot be used with"],
+  ["issues to ignore without a reason", ["ignore", "--all"], 'Give a reason, such as `--reason "Fix is planned"`.'],
+  ["an empty reason", ["ignore", "--all", "--reason", " "], "Give a reason"],
   ["a worker count that isn't a number", ["run", "--workers", "many"], "whole number"],
   ["a review without a terminal", ["review"], "interactive terminal"]
 ])("exits with 2 for %s", async (_name, args, message) => {

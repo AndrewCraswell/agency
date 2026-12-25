@@ -155,9 +155,14 @@ it("drops fields that only another version of Refracto knows, at every depth", (
 })
 
 it.each<[string, object, string]>([
-  ["a review", { review: { reviewer: null, submittedAt: "", note: "", reasons: {} } }, "review"],
+  ["a review", { review: { reviewer: null, submittedAt: "", note: "" } }, "review"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
+  [
+    "a reason to ignore an issue",
+    { results: [{ ...unchanged, ignoreReasons: { "color-contrast": "" } }] },
+    "ignoreReasons"
+  ],
   ["an approval that waits", { results: [{ ...unchanged, heldApprovals: ["image"] }] }, "heldApprovals"],
   [
     "an approval of a failure",

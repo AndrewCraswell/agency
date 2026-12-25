@@ -207,7 +207,7 @@ hosted dashboard needs less: `StorybookStore` saves a build under the ID of its 
 | `RecordStore` gained `updateRun`, and `updateBaselines` no longer loses anything when two updates overlap | Someone can review in the terminal and in the app at the same time, and each save used to replace the other one |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
-| `BaselineEntry.image` can be null | Someone can accept a new story's violations before its image |
+| `BaselineEntry.image` can be null | Someone can ignore a new story's accessibility issues before they accept its image |
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
 | `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
 | `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
@@ -280,7 +280,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   removes the note first, so a build that fails belongs to no run. In a run without a Storybook the link is turned off and
   says why. While the Storybook is on its way, it says "Uploading".
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
-  accepted violations the same way.
+  ignored ones the same way.
+- **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
+  terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. Baselines only remember
+  that it is ignored.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity
@@ -312,8 +315,8 @@ partial approvals, or further upgrades happen first. A story that no environment
    the same as before. 60 look different."
 2. `refracto review` shows the stories that look different first, one at a time, largest difference first. Each needs its
    own decision.
-3. One confirmation then accepts the stories that look the same. Violations that were accepted in the previous environment stay
-   accepted, because a new browser version doesn't make them new.
+3. One confirmation then accepts the stories that look the same. Issues that were ignored in the previous environment stay
+   ignored, because a new browser version doesn't make them new.
 4. Accepting writes to the new environment's manifest. Runs pass or fail against that manifest alone, except for failures: a
    story that failed on main in the previous environment is still known to fail, until the new manifest has the story.
 
@@ -328,7 +331,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
-| Baseline manifest: one sorted line per story and mode, with its image hash, its accepted violations, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
+| Baseline manifest: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
 | Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
@@ -526,7 +529,7 @@ A story that fails blocks the merge, unless it already fails the same way on mai
 story teaches people to ignore the check. In five saved runs of a real project, the same 14 stories failed on main and on all
 four branches.
 
-`refracto accept --failures` records the failures of a run on main in the baselines, like accepted violations. They reach the
+`refracto accept --failures` records the failures of a run on main in the baselines, like ignored issues. They reach the
 other branches the way approved images do, through a commit and a merge. The alternative was to look up the latest run on main,
 but CI has no earlier runs, and the answer would change without a commit.
 
@@ -539,7 +542,7 @@ but CI has no earlier runs, and the answer would change without a commit.
   picture of a story that no longer fails takes the story off it. A run on main says when the list is out of date.
 - **Known failures stay visible.** The terminal, both report files, and the review app list and count them apart from new
   failures. In JUnit they are skipped tests.
-- **Strict accessibility still blocks.** A story with `test: "error"` allows no violations, on any branch.
+- **Strict accessibility still blocks.** A story with `test: "error"` allows no issues, on any branch.
 
 The gap: whoever can commit to a branch can also edit its baselines. A pull request shows that change, as it does for images.
 
@@ -551,11 +554,11 @@ approval.
 
 - **A changed picture or a failure in a flaky story doesn't block the merge.** The most common flaky story is one whose
   interaction test sometimes fails, so leaving failures out would miss the point.
-- **New accessibility violations still need a decision.** They come from what the story contains, and rarely from timing. So
+- **New accessibility issues still need a decision.** They come from what the story contains, and rarely from timing. So
   does the removal of the story, or of one of its modes. The review then opens on that mode.
 - **The approved picture stays the same until someone approves a new one.** Every run still captures the story and compares
-  it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Accepting only its
-  new violations doesn't approve the picture.
+  it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Ignoring only its
+  new issues doesn't approve the picture.
 - **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
   said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
   rejected, because there is no picture to decide on.
@@ -873,7 +876,7 @@ a capture turns out:
 | The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key. The same goes for anything that a script loads itself, because it can show everything about the answer | It is captured each time |
 
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
-unchanged, and its violations are compared with the ones that are accepted now. A run that left stories out never replaces
+unchanged, and its accessibility issues are compared with the ones that are ignored now. A run that left stories out never replaces
 `captures.json`, so mistakes can't add up: each comparison goes back to real captures.
 
 **With several machines**, each one takes its share of all the stories first, and then decides which of those to leave out.
@@ -927,7 +930,7 @@ story's check fails, and its picture still counts. The next story gets a new pag
 |---|---|
 | `context`, `config`, `options` | Passed to axe the same way Storybook's accessibility addon does. The `region` rule is off by default, also like the addon |
 | `test: "off"` or `disable: true` | The story isn't checked |
-| `test: "error"` | Every violation fails, even an accepted one |
+| `test: "error"` | Every issue fails, even an ignored one |
 | `test: "todo"`, or not set | The merge gate rule below applies |
 
 The addon sets `"todo"` on every story by default, so Refracto can't tell a deliberate `"todo"` from an untouched one.
@@ -937,10 +940,10 @@ During capture, Refracto turns off the addon's automatic check so axe doesn't ru
 
 | Option | What a team sees on its first run |
 |---|---|
-| **New violations only (recommended)** | Existing violations are listed for review with the new stories. Accepting them records them, and later runs fail only when a story gains a violation |
-| Any violation | CI stays red until every existing violation is fixed or its rule is turned off |
+| **New issues only (recommended)** | Existing issues are listed for review with the new stories. Ignoring them records them, and later runs fail only when a story gains an issue |
+| Any issue | CI stays red until every existing issue is fixed or its rule is turned off |
 
-A violation counts as new when a story fails a rule it didn't fail before, or when more elements fail that rule. Counting
+An issue counts as new when a story fails a rule it didn't fail before, or when more elements fail that rule. Counting
 elements avoids false alarms when markup moves. The gap is that fixing one element while breaking another under the same
 rule goes unnoticed.
 
@@ -949,13 +952,14 @@ report that itself, but then it describes every element, which took a median of 
 a reporter of its own, which costs nothing that could be measured. The title and WCAG tags of each rule are saved once for the
 whole run. Runs from before this don't say that nothing passed: the review app treats them as unknown.
 
-**Where violations appear:**
+**Where issues appear:**
 
-- **Terminal review:** after the image, each rule with its impact, description, failing elements, and help link. Images and
-  violations are accepted separately, so approving a new look never hides an accessibility problem.
-- **JSON:** a list for each story and mode, with every violation marked new or accepted.
+- **Terminal review:** after the images of a story, each rule with its impact, description, failing elements, and help link.
+  One question covers every mode, like in the app. Issues have a question of their own, so approving a new look never hides
+  an accessibility problem.
+- **JSON:** a list for each story and mode, with every issue marked new or not.
 - **JUnit:** a separate test case for each story and mode, so an accessibility failure doesn't hide a visual one. New
-  violations fail it, and accepted ones go in its output text.
+  issues fail it, and ignored ones go in its output text.
 
 **Speed.** In quick tests on blog-writer, axe added 170 to 370 ms to each story, or 50% to 70% on top of loading and capturing it.
 Two changes cut that without losing coverage:
@@ -985,13 +989,14 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto open` | Review runs in the browser |
 | `refracto follow` | Save a run for the dashboard while another GitHub workflow captures it. Only that workflow needs it |
 | `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
-| `refracto review` | Step through changes in the terminal and accept or reject each one |
-| `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `--violations` decides on accessibility violations instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
+| `refracto review` | Step through changes in the terminal and decide on each one |
+| `refracto ignore` | Ignore new accessibility issues without prompts, for named stories or `--all`. It needs a `--reason` |
+| `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `reject --issues` rejects new accessibility issues instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Nothing to review. Stories that already fail the same way on main don't count, and neither do changes and failures in flaky stories |
-| 1 | Unreviewed or rejected changes, new or removed stories, new accessibility violations, or a new failure: a story that didn't render or whose play function failed |
+| 1 | Unreviewed or rejected changes, new or removed stories, new accessibility issues, or a new failure: a story that didn't render or whose play function failed |
 | 2 | Refracto could not finish the run |
 
 New stories count as needing review, so a story can't merge without an approved baseline.

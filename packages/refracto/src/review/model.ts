@@ -612,7 +612,7 @@ export interface SearchResults {
 export interface ReviewSubmission {
   /** What was decided about each screenshot, by change ID and then shot ID. */
   verdicts: Readonly<Record<string, Readonly<Record<string, Verdict>>>>
-  /** Why each new issue was accepted, by change ID and then issue ID. */
+  /** Why each new issue is ignored, by change ID and then issue ID. */
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
   note: string
   /** Everyone the note mentions. */
