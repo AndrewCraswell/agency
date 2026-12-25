@@ -62,6 +62,34 @@ export function compareImages(
   }
 }
 
+/**
+ * Whether cutting a picture to a smaller size loses nothing that anyone could see. Beyond that size, every row and every
+ * column of pixels has to be the same as the one before.
+ */
+export function isEmptyBeyond(picture: Uint8Array, size: ImageSize): boolean {
+  const { data, width, height } = PNG.sync.read(Buffer.from(picture))
+  const row = width * 4
+  const rows = Array.from({ length: height }, (_, y) => y * row)
+  const isRowRepeated = (y: number) => data.compare(data, (y - 1) * row, y * row, y * row, (y + 1) * row) === 0
+
+  const isColumnRepeated = (x: number) =>
+    rows.every((start) => data.readUInt32LE(start + x * 4) === data.readUInt32LE(start + (x - 1) * 4))
+
+  for (let y = size.height; y < height; y += 1) {
+    if (!isRowRepeated(y)) {
+      return false
+    }
+  }
+
+  for (let x = size.width; x < width; x += 1) {
+    if (!isColumnRepeated(x)) {
+      return false
+    }
+  }
+
+  return true
+}
+
 /** Copies the part of an area that is inside the image, one row at a time. */
 function copyArea(from: Buffer, to: Buffer, [left, top, areaWidth, areaHeight]: Box, image: ImageSize) {
   const right = Math.min(left + areaWidth, image.width)

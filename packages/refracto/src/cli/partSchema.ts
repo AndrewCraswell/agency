@@ -52,7 +52,7 @@ const visual = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("new"),
     image,
-    previous: z.object({ environment, image, comparison }).nullable(),
+    previous: z.object({ environment, image, ignored: ignored.optional(), comparison }).nullable(),
     unstable: z.boolean().optional()
   })
 ])

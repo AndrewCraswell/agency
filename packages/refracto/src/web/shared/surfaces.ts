@@ -27,6 +27,9 @@ export const BEAM = "linear-gradient(105deg, #0a4a82 0%, #0f6cbd 38%, #4f52b2 72
 /** The line around everything that changed. */
 export const CHANGE_COLOR = tokens.colorPaletteMagentaBorderActive
 
+/** The stripes over what a comparison leaves out. They lie on pictures of any color, so they don't follow the app's theme. */
+export const IGNORED_COLOR = "rgb(196, 43, 28)"
+
 const TINTS: readonly (readonly [from: string, to: string])[] = [
   [tokens.colorPaletteBlueBackground2, tokens.colorPaletteLavenderBackground2],
   [tokens.colorPaletteTealBackground2, tokens.colorPaletteBlueBackground2],

@@ -71,7 +71,7 @@ export function ComponentHistory({ component }: ComponentHistoryProps) {
           {shot.before && <ViewSwitch view={view} onChange={setView} />}
         </div>
         <Stage
-          pictures={shot}
+          pictures={{ ...shot, ...shot.compared }}
           label={name}
           view={view}
           outlinesChanges={outlinesChanges}
