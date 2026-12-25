@@ -352,7 +352,9 @@ environment.
   played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
   until the page has stopped changing and the browser has nothing left to do. A framework can work on the next version of a
-  page for half a second before any of it shows up. If the page changes while it is drawn, Refracto waits and draws it again.
+  page for half a second before any of it shows up. What shows up then still has to go through the stabilizers, so a page
+  only counts as still once they have run without anything new appearing. If the page changes while it is drawn, Refracto
+  waits and draws it again.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
   backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
@@ -397,6 +399,7 @@ These made Chromium draw the same page in slightly different ways, and the rende
 | Cause | Answer |
 |---|---|
 | The page was still changing | Wait until it is still and the browser is idle, as above |
+| On a busy page, content appeared after the stabilizers had looked for it. A picture over 1 MB (width × height × 4 bytes) was then drawn a moment later than the rest, so it was missing, or it was shrunk from another size | Run the stabilizers again until nothing new appears |
 | Parts that were drawn while the page changed were a step of color off | Draw the whole page again once it is still |
 | A picture that is shown in two sizes was shrunk from its other size | Hide pictures until all of them can be drawn in the page's order, on one thread |
 | Drawing code that suits each processor rounds colors differently | Turn that code off |
