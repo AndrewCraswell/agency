@@ -161,12 +161,12 @@ export async function refreshStaging(input: {
     log("refresh.failed", { error: summary, stagingUnavailable: maintenanceEntered })
 
     if (maintenanceEntered) {
-      await input.hooks.setMaintenance(true, "staging refresh failed validation").catch((maintenanceError: unknown) => {
+      await input.hooks.setMaintenance(true, "staging refresh failed validation").catch((maintenanceError: Error) => {
         log("refresh.maintenance-failed", { error: ingestionErrorSummary(maintenanceError) })
       })
     }
 
-    await input.hooks.alert(summary).catch((alertError: unknown) => {
+    await input.hooks.alert(summary).catch((alertError: Error) => {
       log("refresh.alert-failed", { error: ingestionErrorSummary(alertError) })
     })
     throw new Error(`Staging refresh failed: ${summary}`, { cause: error })

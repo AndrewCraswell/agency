@@ -9,7 +9,7 @@ import {
   supportingMaterialId
 } from "@repo/legislation-core/domain/identifiers"
 import { withParsedInput } from "@repo/legislation-core/input"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
@@ -119,12 +119,12 @@ function uniqueCommittees(values: z.infer<typeof committeeSchema>[]): z.infer<ty
   return [...unique.values()]
 }
 
-function hasExplicitCommitteeList(input: unknown, field = "meeting"): boolean {
+function hasExplicitCommitteeList<Input>(input: Input): input is Input & { meeting: { committees: unknown[] } } {
   if (!isDataObject(input) || Array.isArray(input)) {
     return false
   }
 
-  const event = Reflect.get(input, field)
+  const event = "meeting" in input ? input.meeting : undefined
 
   return isDataObject(event) && !Array.isArray(event) && "committees" in event && Array.isArray(event.committees)
 }
@@ -191,12 +191,12 @@ function sourceRemoteStatus(location: JsonFields | undefined): boolean | undefin
     return undefined
   }
 
-  const address = Reflect.get(location, "address")
+  const address = location.address
 
   const hasPhysicalLocation =
     (isString(address) && address.trim().length > 0 && !isVirtualLocationText(address)) ||
     ["building", "room"].some((field) => {
-      const value = Reflect.get(location, field)
+      const value = location[field]
 
       return isString(value) && value.trim().length > 0 && !/^-+$/.test(value.trim()) && !isVirtualLocationText(value)
     })
@@ -210,7 +210,7 @@ function sourceRemoteStatus(location: JsonFields | undefined): boolean | undefin
   return hasPhysicalLocation ? false : true
 }
 
-function isVirtualLocationText(value: unknown): boolean {
+function isVirtualLocationText(value: JsonValue | undefined): boolean {
   return isString(value) && /\b(?:online|remote|virtual|webex)\b/i.test(value)
 }
 
@@ -335,7 +335,7 @@ function materials(
 }
 
 export function normalizeCongressCommitteeMeeting(
-  input: unknown,
+  input: JsonValue | undefined,
   context: CongressEventNormalizationContext
 ): CongressEventSnapshot {
   const source = meetingBundleSchema.parse(input)

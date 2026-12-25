@@ -1,13 +1,14 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { dynamicTool } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { runResearchAgent } from "./agent"
 import { collectChatStream } from "./capture"
 import { ResearchFailure } from "./researchFailure"
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, run: () => unknown) => run()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, run: () => Result) => run()
 }))
 
 it.each([
@@ -27,7 +28,7 @@ it.each([
       toolChoice: "auto"
     }))
 
-    const execute = vi.fn<() => Promise<unknown>>(async () => {
+    const execute = vi.fn<() => Promise<JsonValue>>(async () => {
       calls++
 
       if (ending === "cancel" && calls === researchSteps * callsPerStep) {

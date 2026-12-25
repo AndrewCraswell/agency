@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { committeeRosterFingerprint, directoryDetectionDate } from "./committee-directory-observation.js"
 
 const fingerprint = "a".repeat(64)

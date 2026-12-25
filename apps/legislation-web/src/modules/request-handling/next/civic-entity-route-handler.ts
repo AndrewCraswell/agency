@@ -241,10 +241,7 @@ function isOrganizationBillsRoute(request: Readonly<{ method?: string; url?: str
   return matchesSegments(request, ["api", "organizations", "id", "bills"])
 }
 
-function matchesSegments(
-  request: Readonly<{ method?: string; url?: string }>,
-  expected: readonly ("id" | string)[]
-): boolean {
+function matchesSegments(request: Readonly<{ method?: string; url?: string }>, expected: readonly string[]): boolean {
   const segments = requestPathSegments(request)
 
   return (

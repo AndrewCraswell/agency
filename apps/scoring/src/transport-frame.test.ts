@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import {
   calculateCrc32c,
   decodeTransportFrame,
@@ -9,20 +10,18 @@ import {
   TRANSPORT_FRAME_HEADER_BYTES
 } from "./transport-frame.js"
 
-type GoldenFixture = Readonly<{
-  encodedHex: string
-  messageType: "decision-record" | "request" | "response" | "status"
-  name: string
-  payloadHex: string
-  receiver: "esp32" | "stm32"
-  sequence: number
-}>
+const fixtureSchema = z.object({
+  encodedHex: z.string(),
+  messageType: z.enum(["decision-record", "request", "response", "status"]),
+  name: z.string(),
+  payloadHex: z.string(),
+  receiver: z.enum(["esp32", "stm32"]),
+  sequence: z.number().int()
+})
 
-const GOLDEN_FIXTURES = (
-  JSON.parse(readFileSync(new URL("../fixtures/transport-frame-golden.json", import.meta.url), "utf8")) as {
-    readonly fixtures: readonly GoldenFixture[]
-  }
-).fixtures
+const GOLDEN_FIXTURES = z
+  .object({ fixtures: z.array(fixtureSchema) })
+  .parse(JSON.parse(readFileSync(new URL("../fixtures/transport-frame-golden.json", import.meta.url), "utf8"))).fixtures
 
 function hex(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("hex")
@@ -109,7 +108,7 @@ describe("M0-06/M2-05 canonical transport frame", () => {
   })
 
   it("rejects non-Uint8Array decoder inputs before reading their length", () => {
-    const lengthSpoof = Reflect.construct(Object, []) as { readonly length: number }
+    const lengthSpoof = {}
     Reflect.defineProperty(lengthSpoof, "length", {
       get: () => {
         throw new Error("decoder must not read a non-byte input length")
@@ -118,9 +117,8 @@ describe("M0-06/M2-05 canonical transport frame", () => {
     const invalidInputs: readonly unknown[] = [null, [0x53, 0x43], lengthSpoof]
 
     for (const input of invalidInputs) {
-      expect(() => decodeTransportFrame("esp32", input as Uint8Array)).toThrow(
-        expect.objectContaining({ code: "frame-input" })
-      )
+      // @ts-expect-error Decoders require a byte array.
+      expect(() => decodeTransportFrame("esp32", input)).toThrow(expect.objectContaining({ code: "frame-input" }))
     }
   })
 
@@ -181,10 +179,12 @@ describe("M0-06/M2-05 canonical transport frame", () => {
     expect(() => encodeTransportFrame({ ...base, payload })).toThrow(
       expect.objectContaining({ code: "payload-length" })
     )
-    expect(() => encodeTransportFrame({ ...base, messageType: "unknown" as never })).toThrow(
+    // @ts-expect-error Frame types form a closed set.
+    expect(() => encodeTransportFrame({ ...base, messageType: "unknown" })).toThrow(
       expect.objectContaining({ code: "message-type" })
     )
-    expect(() => encodeTransportFrame({ ...base, payload: "not-bytes" as never })).toThrow(
+    // @ts-expect-error Transport payloads must be bytes.
+    expect(() => encodeTransportFrame({ ...base, payload: "not-bytes" })).toThrow(
       expect.objectContaining({ code: "payload" })
     )
     expect(MAX_TRANSPORT_FRAME_BYTES).toBe(4_114)

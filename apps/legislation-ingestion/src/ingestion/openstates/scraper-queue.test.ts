@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { scraperQueueFor } from "./scraper-queue.js"
 
 describe("shared scraper queue routing", () => {

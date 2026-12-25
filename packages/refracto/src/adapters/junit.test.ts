@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { testReporter } from "../contract-tests/reporterContract.ts"
-import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
-import { contrast, createResult, createRun, passedSummary } from "../fixtures/results.ts"
+import type { StoryResult } from "../contracts/runRecord.ts"
+import { capturedOutcome, contrast, createResult, createRun, passedSummary } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { junit } from "./junit.ts"
 
@@ -53,6 +53,7 @@ it("reports a visual change and a new violation as separate failures", async () 
 it("says which new and changed stories are unstable", async () => {
   const outcome = { status: "captured", content: null, accessibility: { status: "off" } } as const
   const change = { status: "changed", image: "new", baseline: "old", comparison: { status: "unavailable" } } as const
+
   const xml = await report(
     createResult({
       name: "Added",
@@ -72,7 +73,7 @@ it("says which new and changed stories are unstable", async () => {
   expect(xml).toMatch(/name="Stable .*><\/failure>/)
 })
 
-it("passes a story whose violations were all accepted, and still lists them", async () => {
+it("passes a story whose issues were all ignored, and still lists them", async () => {
   const xml = await report(
     createResult({
       outcome: {
@@ -90,11 +91,12 @@ it("passes a story whose violations were all accepted, and still lists them", as
   )
 
   expect(xml).not.toContain("<failure")
-  expect(xml).toMatch(/<system-out>Accepted violations:.*color-contrast/)
+  expect(xml).toMatch(/<system-out>Ignored issues:.*color-contrast/)
 })
 
 it("skips a story that already fails on main, and still says why it fails", async () => {
   const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+
   const xml = await report(
     createResult({ name: "Old", outcome: { ...failed, isKnown: true } }),
     createResult({ name: "Fresh", outcome: { ...failed, isKnown: false } })
@@ -107,7 +109,8 @@ it("skips a story that already fails on main, and still says why it fails", asyn
 
 it("skips a flaky story that changed or failed", async () => {
   const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
-  const { outcome } = createResult()
+  const outcome = capturedOutcome(createResult())
+
   const visual = {
     status: "changed",
     image: "new",
@@ -115,12 +118,13 @@ it("skips a flaky story that changed or failed", async () => {
     comparison: { status: "unavailable" },
     unstable: false
   } as const
+
   const xml = await report(
     createResult({ name: "Fails", isFlaky: true, outcome: failed }),
     createResult({
       name: "Changes",
       isFlaky: true,
-      outcome: { ...(outcome as Extract<StoryOutcome, { status: "captured" }>), visual }
+      outcome: { ...outcome, visual }
     }),
     createResult({ name: "Rests", isFlaky: true })
   )
@@ -133,18 +137,20 @@ it("skips a flaky story that changed or failed", async () => {
 })
 
 it("skips what wasn't captured, but not the violations that count as new today", async () => {
-  const { outcome } = createResult()
+  const outcome = capturedOutcome(createResult())
+
   const accessibility = {
     status: "checked",
     reused: true,
     strict: false,
     violations: [{ ...contrast, isNew: true }]
   } as const
+
   const xml = await report(
     createResult({ unchangedSince: "7de85d5aa0c1" }),
     createResult({
       unchangedSince: "7de85d5aa0c1",
-      outcome: { ...(outcome as Extract<StoryOutcome, { status: "captured" }>), accessibility }
+      outcome: { ...outcome, accessibility }
     })
   )
 

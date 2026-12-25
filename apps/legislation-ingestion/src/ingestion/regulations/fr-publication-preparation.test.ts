@@ -2,10 +2,11 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { acquisitionUnitSchema, digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser-contract"
 import invariant from "tiny-invariant"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { frMetadataPageSchema, type FrPageEvidence } from "./fr-metadata-contract.js"
 import { collectFrMetadata, collectFrMetadataToDirectory } from "./fr-metadata.js"
@@ -28,7 +29,7 @@ const allMetadata = frMetadataPageSchema.parse(
 
 const directory = await mkdtemp(join(tmpdir(), "rostra-fr-preparation-"))
 
-function evidence(url: string, page: unknown): FrPageEvidence {
+function evidence(url: string, page: JsonValue | undefined): FrPageEvidence {
   const body = JSON.stringify(page)
 
   return {
@@ -41,11 +42,13 @@ function evidence(url: string, page: unknown): FrPageEvidence {
   }
 }
 
-let fixture: {
+type Fixture = {
   metadata: Awaited<ReturnType<typeof collectFrMetadata>>
   monthlyMetadata: Awaited<ReturnType<typeof collectFrMetadata>>
   reconciliation: ReturnType<typeof reconcileFrIssue>
 }
+
+let fixture: Fixture
 
 beforeAll(async () => {
   const parsed = await parseRegulatoryArtifact({

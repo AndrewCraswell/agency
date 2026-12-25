@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { nextStateContentWork } from "./state-content-backlog.js"
 
 const empty = { due: "0", processing: "0", blocked: "0", retry_at: null, checked_at: "2026-09-19T02:00:00Z" }

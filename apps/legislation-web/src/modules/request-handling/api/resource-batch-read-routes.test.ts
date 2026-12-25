@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { close, createLegislationServer } from "../test-http-server"
 import { projectJurisdiction } from "./canonical-projection"
 import type { ResourceBatchReadRepository, ResourceBatchRequestItem } from "./resource-batch-read-repository"

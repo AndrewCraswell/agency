@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import {
   formatSynchronizationIdentity,
@@ -32,11 +33,11 @@ export type SynchronizationWorkerDispatchIntent = Readonly<{
   taskIdentifier: SynchronizationWorkerTaskIdentifier
 }>
 
-export type SynchronizationWorkerExecutor = (intent: SynchronizationWorkerDispatchIntent) => Promise<unknown>
+export type SynchronizationWorkerExecutor<Result> = (intent: SynchronizationWorkerDispatchIntent) => Promise<Result>
 
-export type SynchronizationWorkerExecution =
+export type SynchronizationWorkerExecution<Result> =
   | Readonly<{ intent: SynchronizationWorkerDispatchIntent; status: "unconfigured" }>
-  | Readonly<{ intent: SynchronizationWorkerDispatchIntent; result: unknown; status: "succeeded" }>
+  | Readonly<{ intent: SynchronizationWorkerDispatchIntent; result: Result; status: "succeeded" }>
 
 export class SynchronizationWorkerPayloadError extends Error {
   constructor(message: string) {
@@ -47,7 +48,7 @@ export class SynchronizationWorkerPayloadError extends Error {
 
 export function createSynchronizationWorkerDispatchIntent(
   taskIdentifier: SynchronizationWorkerTaskIdentifier,
-  payload: unknown
+  payload: JsonValue | undefined
 ): SynchronizationWorkerDispatchIntent {
   const parsedPayload = synchronizationWorkerPayloadSchema.safeParse(payload)
 
@@ -82,11 +83,11 @@ export function createSynchronizationWorkerDispatchIntent(
   }
 }
 
-export async function executeSynchronizationWorker(
+export async function executeSynchronizationWorker<Result = never>(
   taskIdentifier: SynchronizationWorkerTaskIdentifier,
-  payload: unknown,
-  execute?: SynchronizationWorkerExecutor
-): Promise<SynchronizationWorkerExecution> {
+  payload: JsonValue | undefined,
+  execute?: SynchronizationWorkerExecutor<Result>
+): Promise<SynchronizationWorkerExecution<Result>> {
   const intent = createSynchronizationWorkerDispatchIntent(taskIdentifier, payload)
 
   if (execute === undefined) {

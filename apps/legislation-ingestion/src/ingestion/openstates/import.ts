@@ -189,7 +189,7 @@ async function saveCheckpoint(
     })
 }
 
-function recordIdentifier(record: unknown): string | undefined {
+function recordIdentifier<Input>(record: Input): string | undefined {
   if (isDataObject(record) && "identifier" in record && isString(record.identifier)) {
     return record.identifier
   }

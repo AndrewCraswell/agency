@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { GovInfoApiClient } from "./api-client.js"
 
@@ -8,7 +10,7 @@ const through = new Date("2026-08-18T12:00:00.000Z")
 describe("GovInfoApiClient", () => {
   it("follows offsetMark pagination and maps API discovery to bulk XML payloads", async () => {
     const request = vi.fn<typeof fetch>().mockImplementation((input, init) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       expect(url.searchParams.has("api_key")).toBe(false)
       expect(new Headers(init?.headers).get("X-Api-Key")).toBe("govinfo-key")
       const offsetMark = url.searchParams.get("offsetMark")
@@ -57,7 +59,7 @@ describe("GovInfoApiClient", () => {
         url: new URL("https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s3.xml")
       }
     ])
-    expect(String(request.mock.calls[0]?.[0])).toContain(
+    expect(requestUrl(request.mock.calls[0]?.[0])).toContain(
       "/collections/BILLSTATUS/2026-08-17T12:00:00Z/2026-08-18T12:00:00Z"
     )
     expect(request).toHaveBeenCalledTimes(2)
@@ -104,6 +106,6 @@ function createClient(
   })
 }
 
-function jsonResponse(value: unknown): Response {
+function jsonResponse(value: JsonValue | undefined): Response {
   return new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } })
 }

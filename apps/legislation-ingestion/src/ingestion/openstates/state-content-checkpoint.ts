@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 const checkpoint = z.object({
@@ -5,7 +6,7 @@ const checkpoint = z.object({
   pendingEmbeddingBillIds: z.array(z.string()).max(100).default([])
 })
 
-export function readStateContentCheckpoint(value: unknown, prefix: string) {
+export function readStateContentCheckpoint(value: JsonValue | undefined, prefix: string) {
   const result = checkpoint.parse(value ?? { afterBillId: "" })
 
   if ([result.afterBillId, ...result.pendingEmbeddingBillIds].some((id) => id && !id.startsWith(prefix))) {

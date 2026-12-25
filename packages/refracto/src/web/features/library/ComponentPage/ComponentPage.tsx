@@ -88,7 +88,13 @@ export function ComponentPage() {
       <TabList
         selectedValue={tab}
         className={classes.tabs}
-        onTabSelect={(_, { value }) => setTab(value as (typeof TABS)[number])}
+        onTabSelect={(_, { value }) => {
+          const next = TABS.find((tabName) => tabName === value)
+
+          if (next) {
+            void setTab(next)
+          }
+        }}
       >
         <Tab value="stories">Stories</Tab>
         <Tab value="history">History</Tab>

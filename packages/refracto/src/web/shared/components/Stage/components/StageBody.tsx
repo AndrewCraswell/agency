@@ -71,6 +71,7 @@ export function StageBody(props: StageBodyProps) {
       onError={() => props.onPictureError?.(picture.url)}
     />
   )
+
   const showsAreas =
     outlinesChanges &&
     mode !== "one" &&
@@ -96,6 +97,7 @@ export function StageBody(props: StageBodyProps) {
       {kind !== "before" && <IssueMarks marks={marks} scale={at} />}
     </>
   )
+
   const renderPane = (kind: PaneKind, picture: (at: number) => ReactNode, tags: ReactNode, extra?: ReactNode) => (
     <StagePane
       key={kind}
@@ -133,6 +135,7 @@ export function StageBody(props: StageBodyProps) {
       {extra}
     </StagePane>
   )
+
   const renderBroken = (height: number) => (
     <div key="broken" className={classes.broken} style={{ width: pane.width, height }}>
       <Placeholder
@@ -145,6 +148,7 @@ export function StageBody(props: StageBodyProps) {
       </Placeholder>
     </div>
   )
+
   const isBroken = (picture: Picture | null) => picture !== null && picture.url === props.failedUrl
 
   if (mode === "one" || !after || !before) {

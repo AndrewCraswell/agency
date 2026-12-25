@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { parseNcDocumentLibrary } from "./nc-document-library.js"
 
 it("retains publisher file and folder identities without inferring meeting relations", () => {

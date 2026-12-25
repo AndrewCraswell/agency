@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { close, createLegislationServer } from "../test-http-server"
 import { createCoreReadApiHandler, type CoreReadQueryApi } from "./core-read"
 
@@ -376,10 +376,12 @@ describe("core read API handler", () => {
   })
 
   it("forwards both parent IDs to the singular repository reads and uses resource envelopes", async () => {
-    const calls: {
+    type CapturedRead = {
       document?: Readonly<{ documentId: string; sectionId: string }>
       material?: Readonly<{ materialId: string; sectionId: string }>
-    } = {}
+    }
+
+    const calls: CapturedRead = {}
 
     const base = service()
     const baseDocumentSection = base.getDocumentSection

@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Reviewer } from "../../../../review/model.ts"
 import { sampleRun } from "../../../testing/samples.ts"
 import { countAnswers, describeReviewers, sortReviewers } from "./Reviewers.utils.ts"
 
 const [someone] = sampleRun("1042").reviewers
+
 const answer = (id: string, state: Reviewer["state"], isOptional = false): Reviewer => ({
   ...someone!,
   person: { ...someone!.person, id, name: id.toUpperCase() },
@@ -11,6 +12,7 @@ const answer = (id: string, state: Reviewer["state"], isOptional = false): Revie
   answeredAt: state === "waiting" ? null : "2026-01-01T00:00:00Z",
   isOptional
 })
+
 const all = [answer("a", "approved"), answer("w", "waiting", true), answer("me", "waiting"), answer("r", "rejected")]
 
 describe("the people who review a run", () => {

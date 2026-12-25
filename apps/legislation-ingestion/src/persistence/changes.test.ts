@@ -1,7 +1,7 @@
-import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { canonicalRecordFingerprints, changeEvents } from "@repo/legislation-core/database/schema/schema"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { createMockDatabase } from "../../tests/database.js"
 import { withIngestionRun } from "../ingestion/run-context.js"
 import { observeCanonicalRecord, planCanonicalChange } from "./changes.js"
 
@@ -141,8 +141,8 @@ describe("canonical change planning", () => {
     let source = { sourceUrl: "https://api.congress.gov/v3/bill/119/hr/1" }
     let persisted: JsonFields | undefined
 
-    const database = {
-      insert: (table: unknown) => ({
+    const database = Object.assign(createMockDatabase(), {
+      insert: (table: typeof canonicalRecordFingerprints | typeof changeEvents) => ({
         values: (values: JsonFields) => ({
           onConflictDoNothing: async () => {
             if (table === changeEvents) {
@@ -153,13 +153,13 @@ describe("canonical change planning", () => {
         })
       }),
       select: () => ({
-        from: (table: unknown) => ({
+        from: (table: typeof canonicalRecordFingerprints | typeof changeEvents) => ({
           where: () => ({
             limit: async () => (table === canonicalRecordFingerprints ? [] : [source])
           })
         })
       })
-    } as unknown as Omit<LegislationDatabase, "$client">
+    })
 
     await withIngestionRun("00000000-0000-4000-8000-000000000001", async () => {
       await observeCanonicalRecord(database, {

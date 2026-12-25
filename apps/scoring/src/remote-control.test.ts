@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   BOUT_STATE_EVENT_CAUSES,
   REMOTE_COMMAND_KEYS,
@@ -127,6 +127,7 @@ const _handheldScoreClearIsNotRemoteCommand: IsNotRemoteCommand<typeof _invalidH
 
 function commandFor(command: RemoteCommandKey): RemoteCommand {
   let authority
+
   if (command === "bout.new") {
     authority = supervisor
   } else if (
@@ -203,7 +204,8 @@ describe("RC-02 remote command schema", () => {
     expect(_handheldScoreClearIsNotRemoteCommand).toBe(true)
 
     for (const command of REMOTE_COMMAND_KEYS) {
-      expect(parseRemoteCommand(JSON.parse(JSON.stringify(commandFor(command))))).toEqual(commandFor(command))
+      const serialized = JSON.stringify(commandFor(command))
+      expect(parseRemoteCommand(JSON.parse(serialized))).toEqual(commandFor(command))
     }
   })
   it("fails closed for mismatched discriminants and exact keys", () => {

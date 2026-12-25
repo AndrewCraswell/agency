@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { limitAsync } from "es-toolkit"
 import type { Page } from "playwright"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { prepareApp } from "../testing/prepareApp.ts"
 
 const AXE = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8")
+
 const PAGES = [
   "/runs",
   "/runs/1042",
@@ -30,6 +31,7 @@ const PAGES = [
   "/sign-in",
   "/nowhere"
 ]
+
 const PAGES_AT_ONCE = 5
 const openApp = prepareApp()
 
@@ -42,6 +44,7 @@ describe("every page", () => {
   ] as const)("passes axe-core and fits its window in $theme at $width pixels", async ({ theme, width }) => {
     const { page } = await openApp("/runs", { theme, width })
     const origin = new URL(page.url()).origin
+
     const found = await Promise.all(
       PAGES.map(
         limitAsync(async (url: string) => {
@@ -87,7 +90,7 @@ async function runAxe(page: Page, checked: string): Promise<string[]> {
   await page.evaluate(AXE)
 
   return page.evaluate(async (selector) => {
-    const { axe } = globalThis as unknown as { axe: typeof import("axe-core") }
+    const { axe } = globalThis
     const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition)
     // A button that just became available still has its old color for a moment.
     await Promise.allSettled(transitions.map(({ finished }) => finished))

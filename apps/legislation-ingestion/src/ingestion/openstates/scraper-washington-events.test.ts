@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { resolveAgendaBillReferences } from "../../persistence/event-bill-references.js"
 import { resolveEventOrganizationReferences } from "../../persistence/event-organization-references.js"
 import { archiveScraperAttempt } from "./scraper-archive.js"

@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createApplicationTimeMetadata, type ApplicationTimelineEntry } from "./application-time-metadata.js"
 import { DECISION_RECORD_SCHEMA_VERSION, parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import {
   MAX_REPLAY_RENDER_RECORD_BYTES,
   MAX_REPLAY_RENDER_STRING_LENGTH,
   REPLAY_RENDER_SCHEMA_VERSION,
+  parseReplayInput,
   renderReplayRecord,
   type ReplayRenderInput
 } from "./replay-renderer.js"
@@ -199,20 +201,18 @@ describe("stored-record replay renderer", () => {
   it("is deterministic for equivalent input objects with different source key order", () => {
     const first = renderReplayRecord({ record, applicationTime: annotation() })
 
-    const reordered = JSON.parse(
-      JSON.stringify({
-        record: {
-          schemaVersion: record.schemaVersion,
-          recordId: record.recordId,
-          rawCaptureRefs: record.rawCaptureRefs,
-          provenance: record.provenance,
-          outcome: record.outcome,
-          decisionAtUs: record.decisionAtUs,
-          captureWindow: record.captureWindow
-        },
-        applicationTime: annotation()
-      })
-    ) as ReplayRenderInput
+    const reordered: ReplayRenderInput = {
+      record: {
+        schemaVersion: record.schemaVersion,
+        recordId: record.recordId,
+        rawCaptureRefs: record.rawCaptureRefs,
+        provenance: record.provenance,
+        outcome: record.outcome,
+        decisionAtUs: record.decisionAtUs,
+        captureWindow: record.captureWindow
+      },
+      applicationTime: annotation()
+    }
 
     const second = renderReplayRecord(reordered)
 
@@ -240,32 +240,30 @@ describe("stored-record replay renderer", () => {
   })
 
   it("fails closed for unknown fields, incompatible records, mismatched metadata, and unsafe shapes", () => {
-    expect(() => renderReplayRecord(null as never)).toThrow("plain object")
-    expect(() => renderReplayRecord({ record, unexpected: true } as never)).toThrow("missing or unrecognized fields")
-    expect(() => renderReplayRecord({ record, applicationTime: undefined })).toThrow("plain object")
-    expect(() => renderReplayRecord({ record: { ...record, futureField: true } } as never)).toThrow(
+    expect(() => parseReplayInput(null)).toThrow("plain object")
+    expect(() => parseReplayInput({ record, unexpected: true })).toThrow("missing or unrecognized fields")
+    expect(() => parseReplayInput({ record, applicationTime: undefined })).toThrow("plain object")
+    expect(() => parseReplayInput({ record: { ...record, futureField: true } })).toThrow(
       "missing or unrecognized fields"
     )
     expect(() =>
-      renderReplayRecord({ record: { ...record, outcome: { ...record.outcome, futureDisposition: true } } } as never)
+      parseReplayInput({ record: { ...record, outcome: { ...record.outcome, futureDisposition: true } } })
     ).toThrow("missing or unrecognized fields")
-    expect(() => renderReplayRecord({ record: { ...record, schemaVersion: 2 } } as never)).toThrow(
-      "Unsupported or invalid"
-    )
+    expect(() => parseReplayInput({ record: { ...record, schemaVersion: 2 } })).toThrow("Unsupported or invalid")
     expect(() =>
-      renderReplayRecord({ record, applicationTime: { ...annotation(), decisionRecordId: "other-record" } })
+      parseReplayInput({ record, applicationTime: { ...annotation(), decisionRecordId: "other-record" } })
     ).toThrow("identify the rendered record")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: { ...annotation(), monotonic: { decisionAtUs: 10_501, scoringBootId: "boot-008" } }
-      } as never)
+      })
     ).toThrow("preserve STM32 time")
+    expect(() => parseReplayInput({ record, applicationTime: { ...annotation(), unexpected: true } })).toThrow(
+      "missing or unrecognized fields"
+    )
     expect(() =>
-      renderReplayRecord({ record, applicationTime: { ...annotation(), unexpected: true } } as never)
-    ).toThrow("missing or unrecognized fields")
-    expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record: {
           ...record,
           provenance: {
@@ -273,32 +271,31 @@ describe("stored-record replay renderer", () => {
             firmware: { ...record.provenance.firmware, identity: "x".repeat(MAX_REPLAY_RENDER_STRING_LENGTH + 1) }
           }
         }
-      } as never)
+      })
     ).toThrow("bounded identifier")
-    const accessorInput = { record } as { record: DecisionRecord; applicationTime?: ApplicationTimelineEntry }
+    const accessorInput: ReplayRenderInput = { record }
     Object.defineProperty(accessorInput, "applicationTime", { enumerable: true, get: () => null })
-    expect(() => renderReplayRecord(accessorInput)).toThrow("data values")
+    expect(() => parseReplayInput(accessorInput)).toThrow("data values")
     const nestedAccessorRecord = structuredClone(record)
     Object.defineProperty(nestedAccessorRecord.provenance, "firmware", {
       enumerable: true,
       get: () => provenance.firmware
     })
-    expect(() => renderReplayRecord({ record: nestedAccessorRecord })).toThrow("data values")
+    expect(() => parseReplayInput({ record: nestedAccessorRecord })).toThrow("data values")
     const symbolInput = { record, [Symbol("extension")]: true }
-    expect(() => renderReplayRecord(symbolInput as never)).toThrow("string keys")
+    expect(() => parseReplayInput(symbolInput)).toThrow("string keys")
   })
 
   it("rejects malformed bounded records before parsing or cloning them", () => {
-    const withRawCaptureRefs = (rawCaptureRefs: unknown) =>
-      renderReplayRecord({ record: { ...record, rawCaptureRefs } } as never)
+    const withRawCaptureRefs = (rawCaptureRefs: JsonValue) =>
+      parseReplayInput({ record: { ...record, rawCaptureRefs } })
 
     expect(() => withRawCaptureRefs(null)).toThrow("array")
     const wrongPrototype = [...record.rawCaptureRefs]
     Object.setPrototypeOf(wrongPrototype, null)
     expect(() => withRawCaptureRefs(wrongPrototype)).toThrow("array")
     expect(() => withRawCaptureRefs(Array.from({ length: 9 }, () => record.rawCaptureRefs[0]))).toThrow("at most")
-    const extraArrayField = [...record.rawCaptureRefs] as unknown[] & { extra?: boolean }
-    extraArrayField.extra = true
+    const extraArrayField = Object.assign([...record.rawCaptureRefs], { extra: true })
     expect(() => withRawCaptureRefs(extraArrayField)).toThrow("unrecognized fields")
     const hiddenArrayEntry = [...record.rawCaptureRefs]
     Object.defineProperty(hiddenArrayEntry, "0", {
@@ -314,7 +311,7 @@ describe("stored-record replay renderer", () => {
       get: () => record.rawCaptureRefs[0]
     })
     expect(() => withRawCaptureRefs(accessorArrayEntry)).toThrow("enumerable data")
-    const sparseArray: unknown[] = []
+    const sparseArray: JsonValue[] = []
     sparseArray.length = 1
     expect(() => withRawCaptureRefs(sparseArray)).toThrow("sparse")
 
@@ -324,20 +321,20 @@ describe("stored-record replay renderer", () => {
 
     expect(() => withRawCaptureRefs(descriptorProxy)).toThrow("enumerable data")
 
-    const withSignal = (signal: unknown) =>
-      renderReplayRecord({ record: { ...record, outcome: { ...record.outcome, signal } } } as never)
+    const withSignal = (signal: JsonFields) =>
+      parseReplayInput({ record: { ...record, outcome: { ...record.outcome, signal } } })
 
     expect(() => withSignal({ audible: "future", latched: true, visual: "none" })).toThrow("audible")
     expect(() => withSignal({ audible: "none", latched: "future", visual: "none" })).toThrow("latched")
     expect(() => withSignal({ audible: "none", latched: false, visual: "future" })).toThrow("visual")
     expect(() =>
-      renderReplayRecord({ record: { ...record, captureWindow: { ...record.captureWindow, lastSequence: 1 } } })
+      parseReplayInput({ record: { ...record, captureWindow: { ...record.captureWindow, lastSequence: 1 } } })
     ).toThrow("ordered")
     expect(() =>
-      renderReplayRecord({ record: { ...record, captureWindow: { ...record.captureWindow, throughUs: 1 } } })
+      parseReplayInput({ record: { ...record, captureWindow: { ...record.captureWindow, throughUs: 1 } } })
     ).toThrow("ordered")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record: {
           ...record,
           provenance: { ...record.provenance, firmware: { ...record.provenance.firmware, buildDigest: "bad" } }
@@ -349,14 +346,14 @@ describe("stored-record replay renderer", () => {
     expect(() => withRawCaptureRefs([{ ...raw, lastSequence: 1 }])).toThrow("ordered")
     expect(() => withRawCaptureRefs([{ ...raw, throughUs: 1 }])).toThrow("ordered")
     expect(() => withRawCaptureRefs([{ ...raw, kind: "future" }])).toThrow("kind")
+    expect(() => parseReplayInput({ record: { ...record, outcome: { ...record.outcome, disposition: 1 } } })).toThrow(
+      "required"
+    )
     expect(() =>
-      renderReplayRecord({ record: { ...record, outcome: { ...record.outcome, disposition: 1 } } } as never)
-    ).toThrow("required")
-    expect(() =>
-      renderReplayRecord({ record: { ...record, outcome: { ...record.outcome, disposition: "future" } } } as never)
+      parseReplayInput({ record: { ...record, outcome: { ...record.outcome, disposition: "future" } } })
     ).toThrow("unknown")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record: {
           ...record,
           outcome: {
@@ -369,47 +366,47 @@ describe("stored-record replay renderer", () => {
             signal: { audible: "none", latched: false, visual: "diagnostic" }
           }
         }
-      } as never)
+      })
     ).toThrow("side")
     expect(() =>
-      renderReplayRecord({ record, applicationTime: { ...annotation(), applicationSequence: "future" } } as never)
+      parseReplayInput({ record, applicationTime: { ...annotation(), applicationSequence: "future" } })
     ).toThrow("safe integer")
-    expect(() => renderReplayRecord({ record, applicationTime: { ...annotation(), applicationSequence: -1 } })).toThrow(
+    expect(() => parseReplayInput({ record, applicationTime: { ...annotation(), applicationSequence: -1 } })).toThrow(
       "non-negative"
     )
   })
 
   it("rejects unknown and structurally invalid wall-clock metadata", () => {
     const base = annotation()
+    expect(() => parseReplayInput({ record, applicationTime: { ...base, wallClock: { status: "future" } } })).toThrow(
+      "unknown"
+    )
     expect(() =>
-      renderReplayRecord({ record, applicationTime: { ...base, wallClock: { status: "future" } } } as never)
-    ).toThrow("unknown")
-    expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, lowerBoundUs: 2_000_000, upperBoundUs: 1_000_000 }
         }
-      } as never)
+      })
     ).toThrow("bounds")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: { ...base, ordering: { ...base.ordering, relationWithinScoringBoot: "future" } }
-      } as never)
+      })
     ).toThrow("unknown")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           ordering: { ...base.ordering, relationToPreviousApplicationRecord: "future" }
         }
-      } as never)
+      })
     ).toThrow("unknown")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
@@ -419,10 +416,10 @@ describe("stored-record replay renderer", () => {
             relationToPreviousApplicationRecord: "first"
           }
         }
-      } as never)
+      })
     ).toThrow("first relation")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
@@ -432,66 +429,66 @@ describe("stored-record replay renderer", () => {
             relationToPreviousApplicationRecord: "ordered"
           }
         }
-      } as never)
+      })
     ).toThrow("first relation")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           ordering: { ...base.ordering, previousScoringBootRecordId: "previous", relationWithinScoringBoot: "first" }
         }
-      } as never)
+      })
     ).toThrow("within-boot first relation")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           ordering: { ...base.ordering, previousScoringBootRecordId: null, relationWithinScoringBoot: "ordered" }
         }
-      } as never)
+      })
     ).toThrow("within-boot first relation")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, lowerBoundUs: 1_000_460, upperBoundUs: 1_000_541 }
         }
-      } as never)
+      })
     ).toThrow("plus or minus uncertainty")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, correctionFromPreviousUs: 0 }
         }
-      } as never)
+      })
     ).not.toThrow()
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, source: "network-time" }
         }
-      } as never)
+      })
     ).not.toThrow()
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, source: "future" }
         }
-      } as never)
+      })
     ).toThrow("source")
 
     for (const reason of ["anchor-after-decision", "stale-anchor"] as const) {
       expect(() =>
-        renderReplayRecord({
+        parseReplayInput({
           record,
           applicationTime: { ...base, wallClock: { reason, status: "unavailable" } }
         })
@@ -499,22 +496,22 @@ describe("stored-record replay renderer", () => {
     }
 
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: { ...base, wallClock: { reason: "future", status: "unavailable" } }
-      } as never)
+      })
     ).toThrow("reason")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
           wallClock: { ...base.wallClock, lowerBoundUs: 1_000_459, upperBoundUs: 1_000_542 }
         }
-      } as never)
+      })
     ).toThrow("plus or minus uncertainty")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
@@ -526,10 +523,10 @@ describe("stored-record replay renderer", () => {
             uncertaintyUs: 1
           }
         }
-      } as never)
+      })
     ).toThrow("safe integer")
     expect(() =>
-      renderReplayRecord({
+      parseReplayInput({
         record,
         applicationTime: {
           ...base,
@@ -541,7 +538,7 @@ describe("stored-record replay renderer", () => {
             uncertaintyUs: 1
           }
         }
-      } as never)
+      })
     ).toThrow("safe integer")
   })
 
@@ -551,20 +548,22 @@ describe("stored-record replay renderer", () => {
       provenance: { ...record.provenance, hardwareRevision: `x${"a".repeat(MAX_REPLAY_RENDER_STRING_LENGTH)}` }
     }
 
-    expect(() => renderReplayRecord({ record: oversized })).toThrow("bounded identifier")
+    expect(() => parseReplayInput({ record: oversized })).toThrow("bounded identifier")
     expect(MAX_REPLAY_RENDER_RECORD_BYTES).toBe(65_536)
   })
 })
 
 it("renders resistance, clock, timing and other numeric uncertainty records losslessly", () => {
   for (const subject of ["resistance", "clock", "timing", "line-state"] as const) {
-    function resolveUnit() {
+    const resolveUnit = () => {
       if (subject === "resistance") {
         return "milliOhm" as const
       }
+
       if (subject === "clock" || subject === "timing") {
         return "us" as const
       }
+
       return null
     }
 

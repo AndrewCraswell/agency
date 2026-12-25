@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
@@ -45,7 +45,9 @@ const planOf = (...ids: string[]) =>
     modes
   )
 
-const site: Record<string, string> = { "logo.svg": "logo" }
+type SiteFiles = Record<string, string>
+
+const site = { "logo.svg": "logo" }
 
 const font = { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: "font" }
 
@@ -64,6 +66,7 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
     ["logo.svg", bytes("logo")],
     ["missing.svg", null]
   ])
+
   const saved = saveCaptures({
     run: { ...createRun(results), commit: "abc" },
     conditions,
@@ -83,7 +86,9 @@ const approved = manifestOf({ button: "image-of-button", card: "image-of-card" }
 type SelectOptions = Parameters<typeof selectStories>[0]
 
 async function select(changes: Partial<SelectOptions> & { files?: Record<string, string> } = {}) {
-  const { files = site, ...options } = changes
+  const { files: overrides, ...options } = changes
+  const files: SiteFiles = overrides ?? site
+
   const { toCapture, unaffected, reason } = await selectStories({
     plan: planOf("button", "card"),
     modes,
@@ -91,7 +96,7 @@ async function select(changes: Partial<SelectOptions> & { files?: Record<string,
     conditions,
     fingerprints: fingerprintsOf(before),
     manifest: approved,
-    readFile: async (file) => (file in files ? bytes(files[file]!) : null),
+    readFile: async (file) => (Object.hasOwn(files, file) ? bytes(files[file]!) : null),
     askAgain: async () => null,
     ...options
   })
@@ -102,6 +107,7 @@ async function select(changes: Partial<SelectOptions> & { files?: Record<string,
 describe("selectStories", () => {
   it("captures changed and new stories, and leaves out the rest", async () => {
     const stories = { button: "b1", card: "c2", dialog: "d1" }
+
     const selection = await select({
       plan: planOf("button", "card", "dialog"),
       fingerprints: fingerprintsOf(stories)
@@ -119,6 +125,7 @@ describe("selectStories", () => {
 
   it("captures a flaky story every time", async () => {
     const entry = approved.entries["button/default"]!
+
     const manifest = {
       ...approved,
       entries: { ...approved.entries, "button/default": { ...entry, flaky: true as const } }
@@ -130,6 +137,7 @@ describe("selectStories", () => {
   it("leaves out a story that loads from another host only while it sends the same", async () => {
     const stories = { button: "b1", online: "o1" }
     const asked: unknown[] = []
+
     const selectAgain = (sent: string | null) =>
       select({
         plan: planOf("button", "online"),
@@ -185,6 +193,7 @@ describe("selectStories", () => {
 describe("saveCaptures", () => {
   it("leaves out every story whose next capture could differ by itself", () => {
     const outcome = (status: StoryOutcome) => ({ ...resultOf("failed"), outcome: status })
+
     const { stories } = save(
       [
         resultOf("stable"),
@@ -216,12 +225,15 @@ describe("saveCaptures", () => {
 
 it("takes over a result with the violations that count as new today", () => {
   const violations = [{ ...contrast, isNew: true }]
+
   const captures = save(
     [resultOf("button", { accessibility: { status: "checked", reused: false, strict: false, violations } })],
     before
   )
+
   const [story] = planOf("button")
   const known = { baseline: null, previous: null, knownFailure: null, isFlaky: false }
+
   const take = (acceptedViolations: Record<string, number>) =>
     takeOverResult(story!, captures, { ...known, acceptedViolations })
 

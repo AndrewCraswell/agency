@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import { CONGRESS_WAVE_CHILD_CONCURRENCY } from "./request-budget.js"
 import { CONGRESS_WAVE_CHILD_DATABASE_CONNECTIONS, congressWaveChildDatabaseConfig } from "./wave-policy.js"

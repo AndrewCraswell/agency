@@ -11,7 +11,10 @@ export const federalRegisterAgencyEvidenceSchema = z.object({
 })
 
 /** Publisher identities only. Missing publisher IDs are scoped to one document occurrence, never merged by name. */
-export function projectFederalRegisterAgencyReferences(documentNumberInput: string, input: unknown) {
+export function projectFederalRegisterAgencyReferences(
+  documentNumberInput: string,
+  input: readonly z.input<typeof federalRegisterAgencyEvidenceSchema>[]
+) {
   const documentNumber = z.string().trim().min(1).max(128).parse(documentNumberInput)
 
   return federalRegisterAgencyEvidenceSchema

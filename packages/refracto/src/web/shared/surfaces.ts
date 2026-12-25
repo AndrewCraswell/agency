@@ -38,13 +38,17 @@ const TINTS: readonly (readonly [from: string, to: string])[] = [
   [tokens.colorPalettePeachBackground2, tokens.colorPaletteMagentaBackground2],
   [tokens.colorPaletteSeafoamBackground2, tokens.colorPaletteTealBackground2]
 ]
+
 const COMMON_KINDS = ["actions", "inputs", "navigation", "overlays", "feedback", "data display"]
 
 /** Each kind of component has its own color, the same everywhere it appears. */
 export function tintOf(kind: string): string {
   const name = kind.toLowerCase()
   const known = COMMON_KINDS.indexOf(name)
-  const position = known === -1 ? [...name].reduce((sum, letter) => sum + (letter.codePointAt(0) ?? 0), 0) : known
+
+  const position =
+    known === -1 ? Array.from(name).reduce((sum, letter) => sum + (letter.codePointAt(0) ?? 0), 0) : known
+
   const [from, to] = TINTS[position % TINTS.length] ?? TINTS[0]!
 
   return `linear-gradient(135deg, ${fade(from, 46)}, ${fade(to, 34)}), ${tokens.colorNeutralBackground1}`

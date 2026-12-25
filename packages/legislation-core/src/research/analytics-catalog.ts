@@ -36,7 +36,7 @@ function dataset(table: AnyPgTable, names: string): AnalyticsDataset {
   return { table, fields, keys: keys.map((column) => column.name), relations: {} }
 }
 
-export const analyticsDatasets: Readonly<Record<string, AnalyticsDataset>> = {
+export const analyticsDatasets = {
   jurisdictions: dataset(schema.jurisdictions, "id name classification countryCode subdivisionCode isActive sourceUrl"),
   sessions: dataset(
     schema.legislativeSessions,
@@ -112,7 +112,7 @@ export const analyticsDatasets: Readonly<Record<string, AnalyticsDataset>> = {
     schema.changeEvents,
     "id recordType recordId changeType jurisdictionId organizationId personId observedAt sourceUrl"
   )
-}
+} satisfies Readonly<Record<string, AnalyticsDataset>>
 
 for (const [name, source] of Object.entries(analyticsDatasets)) {
   for (const foreignKey of getTableConfig(source.table).foreignKeys) {
@@ -151,8 +151,12 @@ for (const [name, source] of Object.entries(analyticsDatasets)) {
   }
 }
 
+function isDatasetName(name: string): name is keyof typeof analyticsDatasets {
+  return Object.hasOwn(analyticsDatasets, name)
+}
+
 export function analyticsDataset(name: string) {
-  if (!Object.hasOwn(analyticsDatasets, name)) {
+  if (!isDatasetName(name)) {
     throw new LegislationError("invalid_request", `Unknown analytics dataset: ${name}`)
   }
 

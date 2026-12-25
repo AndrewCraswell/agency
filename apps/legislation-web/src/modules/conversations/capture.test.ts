@@ -1,5 +1,5 @@
 import type { TextStreamPart, ToolSet } from "ai"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { assertSafeArtifact } from "../evaluations/contracts"
 import { collectChatStream } from "./capture"
 import { redactCredentials } from "./redactCredentials"
@@ -30,7 +30,7 @@ describe("terminal capture precedence", () => {
     }
   } satisfies Chunk)
 
-  function streamOf(chunks: Chunk[], failure?: unknown) {
+  function streamOf(chunks: Chunk[], failure?: Error | { code: string }) {
     let index = 0
 
     return new ReadableStream<Chunk>(

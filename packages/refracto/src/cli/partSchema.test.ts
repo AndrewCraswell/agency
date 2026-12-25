@@ -1,12 +1,17 @@
-import { expect, it } from "vitest"
+import { isPlainObject } from "es-toolkit"
+import { expect, it } from "vite-plus/test"
+import { z } from "zod"
 import type { StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import type { TestRecord } from "../contracts/testRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { hashBytes } from "../hash.ts"
 import { partSchema } from "./partSchema.ts"
 
-const [image, baseline, diffImage] = ["image", "baseline", "difference"].map(hashBytes) as [string, string, string]
+const image = hashBytes("image")
+const baseline = hashBytes("baseline")
+const diffImage = hashBytes("difference")
 const { environment } = createRun([])
+
 const comparison = {
   status: "different",
   differentPixels: 4,
@@ -15,14 +20,17 @@ const comparison = {
   areas: [[0, 0, 2, 2]],
   diffImage
 } as const
+
 const element = {
   ...contrast.elements[0]!,
   contrast: { ratio: 2, required: "4.5:1", foreground: "#aaaaaa", background: "#ffffff" }
 }
+
 const violation = { ...contrast, elements: [element, contrast.elements[1]!], isNew: true }
 
 const ignored = { areas: [[10, 20, 30, 40]], image: hashBytes("without") } as const
 const passes = { "button-name": 6 }
+
 const test: TestRecord = {
   durationMs: 5020,
   renderMs: 12,
@@ -49,16 +57,21 @@ const captured = (visual: VisualResult, record = test): StoryOutcome => ({
   ignored,
   test: record
 })
+
 const resultOf = (outcome: StoryOutcome): StoryResult =>
   createResult({ baseline: { image: baseline, ignored, violations: { "color-contrast": 1 } }, outcome })
+
 const unchanged = resultOf(captured({ status: "unchanged", image, unstable: false }))
-const partOf = (run: object) => ({
+
+const partOf = <Run>(run: Run) => ({
   part: { index: 1, count: 1 },
   plannedKeys: ["button--primary/default"],
   run,
   captures: null
 })
+
 const failure = { reason: "play", message: "No button" } as const
+
 const fullPart = {
   ...partOf({
     ...createRun([
@@ -119,15 +132,17 @@ const fullPart = {
 
 const tooLong = "a".repeat(3000)
 const manySteps = Array.from({ length: 201 }, () => ({ name: "Send", status: "passed" as const, durationMs: 1 }))
+
 const manyRules = Object.fromEntries(
   manySteps.concat(manySteps).map((_step, index) => [`rule-${index}`, { help: "", tags: [] }])
 )
+
 const withTest = (changes: Partial<TestRecord>): StoryResult => ({
   ...unchanged,
   outcome: captured({ status: "unchanged", image, unstable: false }, { ...test, ...changes })
 })
 
-const withIgnored = (changes: object) => ({
+const withIgnored = <Changes>(changes: Changes) => ({
   ...unchanged,
   outcome: { ...unchanged.outcome, ignored: { ...ignored, ...changes } }
 })
@@ -149,8 +164,9 @@ it("drops fields that only another version of Refracto knows, at every depth", (
     "externalAnswers",
     "stories"
   ])
-  const newerPart: unknown = JSON.parse(JSON.stringify(fullPart), (key, value: unknown) =>
-    typeof value === "object" && value !== null && !Array.isArray(value) && !lists.has(key)
+
+  const newerPart: unknown = JSON.parse(JSON.stringify(fullPart), (key: string, value: z.util.JSONType) =>
+    !Array.isArray(value) && isPlainObject(value) && !lists.has(key)
       ? { ...value, fromNewerVersion: { approved: true } }
       : value
   )
@@ -160,9 +176,14 @@ it("drops fields that only another version of Refracto knows, at every depth", (
 })
 
 it.each<[string, object, string]>([
-  ["a review", { review: { reviewer: null, submittedAt: "", note: "", reasons: {} } }, "review"],
+  ["a review", { review: { reviewer: null, submittedAt: "", note: "" } }, "review"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
+  [
+    "a reason to ignore an issue",
+    { results: [{ ...unchanged, ignoreReasons: { "color-contrast": "" } }] },
+    "ignoreReasons"
+  ],
   ["an approval that waits", { results: [{ ...unchanged, heldApprovals: ["image"] }] }, "heldApprovals"],
   [
     "an approval of a failure",

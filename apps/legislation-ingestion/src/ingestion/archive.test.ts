@@ -1,5 +1,5 @@
 import { gzipSync, zipSync } from "fflate"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { decodeArchiveRecords } from "./archive.js"
 
 const encoder = new TextEncoder()

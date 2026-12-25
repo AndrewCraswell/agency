@@ -191,7 +191,9 @@ async function waitForHealth(running, origin) {
       if (response.ok && (await response.json()).status === "ok") {
         return
       }
-    } catch {}
+    } catch {
+      // The listening socket may not be ready yet.
+    }
 
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
@@ -231,7 +233,7 @@ if (role === "web") {
   })
   process.send({ type: "listening", origin: `http://127.0.0.1:${server.address().port}` })
 } else {
-  test("root-coordinated built M to real built W", { timeout: 90_000 }, async (context) => {
+  await test("root-coordinated built M to real built W", { timeout: 90_000 }, async (context) => {
     await access(join(mcpDirectory, "dist/application.mjs"))
     await access(join(webDirectory, "server.js"))
     const requireMcp = createRequire(join(mcpDirectory, "package.json"))
@@ -259,10 +261,10 @@ if (role === "web") {
     const issuerRequests = []
     const fixtures = []
     const children = []
-    let transport
+    const transports = []
     context.after(async () => {
       try {
-        if (transport) {
+        for (const transport of transports) {
           await bounded(transport.close(), 5000, "MCP client did not close")
         }
       } finally {
@@ -427,7 +429,7 @@ if (role === "web") {
       assert.equal(databaseConnections, 0)
     })
 
-    transport = new StreamableHTTPClientTransport(new URL(`${mcpOrigin}/mcp`), {
+    const transport = new StreamableHTTPClientTransport(new URL(`${mcpOrigin}/mcp`), {
       fetch: socketFetch,
       requestInit: {
         headers: {
@@ -440,6 +442,8 @@ if (role === "web") {
         }
       }
     })
+
+    transports.push(transport)
 
     const client = new Client(
       { name: "root-m-to-w-acceptance", version: "1.0.0" },

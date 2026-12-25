@@ -16,21 +16,23 @@ export function createFixtureService(item: EvalCase) {
     entries.set(key, fixture)
   }
 
-  const lookup = (method: string) => async (input: unknown) => {
-    const key = `${method}:${canonicalJson(input)}`
-    const fixture = entries.get(key)
+  const lookup =
+    (method: string) =>
+    async <LookupInput>(input: LookupInput) => {
+      const key = `${method}:${canonicalJson(input)}`
+      const fixture = entries.get(key)
 
-    if (!fixture) {
-      missing.push({ method, input })
-      throw new Error("Frozen-world fixture coverage gap.")
+      if (!fixture) {
+        missing.push({ method, input })
+        throw new Error("Frozen-world fixture coverage gap.")
+      }
+
+      if ("error" in fixture) {
+        throw new LegislationError(fixture.error.category, fixture.error.message)
+      }
+
+      return structuredClone(fixture.output)
     }
-
-    if ("error" in fixture) {
-      throw new LegislationError(fixture.error.category, fixture.error.message)
-    }
-
-    return structuredClone(fixture.output)
-  }
 
   const service: LegislationQueryApi = {
     compareBillVersions: lookup("compareBillVersions"),

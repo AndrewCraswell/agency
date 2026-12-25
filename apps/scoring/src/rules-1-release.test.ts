@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { isDataObject } from "./input.js"
 import { RULES_ONE_RELEASE, validateRulesOneRelease, verifyRulesOneReleaseSourceSnapshot } from "./rules-1-release.js"
 
 function releaseCopy() {
-  return JSON.parse(JSON.stringify(RULES_ONE_RELEASE))
+  return structuredClone(RULES_ONE_RELEASE)
 }
 
 function digestAtReleaseRevision(sourceRevision: string, path: string): string {
@@ -100,6 +100,7 @@ describe("rules-1 release record", () => {
       isDataObject(invalidHandoff.review) &&
       "reviewer" in invalidHandoff.review
     ) {
+      // @ts-expect-error A reviewed release must identify its reviewer.
       invalidHandoff.review.reviewer = null
     }
 
@@ -113,7 +114,8 @@ describe("rules-1 release record", () => {
 it("rejects malformed release arrays and unavailable source readers", () => {
   expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: null })).toThrow(Error)
   expect(() => validateRulesOneRelease({ ...RULES_ONE_RELEASE, verification: [] })).toThrow(Error)
-  expect(() => Reflect.apply(verifyRulesOneReleaseSourceSnapshot, undefined, [RULES_ONE_RELEASE, null])).toThrow(Error)
+  // @ts-expect-error The snapshot digest reader must be callable.
+  expect(() => verifyRulesOneReleaseSourceSnapshot(RULES_ONE_RELEASE, null)).toThrow(Error)
 })
 
 it("requires every milestone and consistent review status", () => {

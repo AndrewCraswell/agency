@@ -155,10 +155,9 @@ export async function inspectLegalDiscoveryManifestCompletion(
     const unexpectedUnits = actualKeys.filter((key) => !expectedKeys.includes(key))
     const exactInventory = missingUnits.length === 0 && unexpectedUnits.length === 0
 
-    const stateCounts = Object.fromEntries(unitStateSchema.options.map((state) => [state, 0])) as Record<
-      z.infer<typeof unitStateSchema>,
-      number
-    >
+    const stateCounts = z
+      .record(unitStateSchema, z.number())
+      .parse(Object.fromEntries(unitStateSchema.options.map((state) => [state, 0])))
 
     for (const unit of units) {
       stateCounts[unit.state] += 1
@@ -166,10 +165,9 @@ export async function inspectLegalDiscoveryManifestCompletion(
 
     const dispatchByUnit = new Map<string, Set<string>>()
 
-    const stageCounts = Object.fromEntries(stages.map((stage) => [stage, 0])) as Record<
-      z.infer<typeof legalDiscoveryStageSchema>,
-      number
-    >
+    const stageCounts = z
+      .record(legalDiscoveryStageSchema, z.number())
+      .parse(Object.fromEntries(stages.map((stage) => [stage, 0])))
 
     let completedDispatches = 0
     let activeDispatches = 0

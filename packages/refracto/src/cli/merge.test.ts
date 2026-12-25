@@ -1,6 +1,6 @@
 import path from "node:path"
 import { PNG } from "pngjs"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { VisualResult } from "../contracts/runRecord.ts"
 import { createExternalFileLog } from "../engine/externalFiles.ts"
@@ -29,10 +29,12 @@ it("reports the parts as one run, and fails until every part is there", async ()
   const card = resultFor("card", { status: "new", image, previous: null })
   const project = await createRunProject()
   const dataDir = path.join(project.directory, ".refracto")
+
   const savePart = async (index: number, result: typeof button) => {
     const part = await startPart(dataDir, { index, count: 2 }, localFolder(path.join(dataDir, "images")))
     await part.save(createRun([result]), [button.key, card.key], null)
   }
+
   await savePart(1, button)
   const incomplete = await project.refracto("merge")
 
@@ -69,6 +71,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   const project = await createRunProject()
   const dataDir = path.join(project.directory, ".refracto")
   const run = createRun([button])
+
   const captures = saveCaptures({
     run,
     conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
@@ -82,12 +85,14 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
     externalFiles: createExternalFileLog(),
     surprising: new Set()
   })
+
   const mergeOnePart = async () => {
     const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
     await part.save(run, [button.key], captures)
 
     return project.refracto("merge")
   }
+
   vi.stubEnv("GITHUB_ACTIONS", undefined)
   onTestFinished(() => void vi.unstubAllEnvs())
 

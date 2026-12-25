@@ -1,4 +1,5 @@
-import { expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { expect, it } from "vite-plus/test"
 import { validateLegalVersionResponse } from "./legal-version-contract"
 
 const versionId = "00000000-0000-4000-8000-000000000001"
@@ -7,7 +8,7 @@ const codeId = "00000000-0000-4000-8000-000000000003"
 const editionId = "00000000-0000-4000-8000-000000000004"
 const observationId = "00000000-0000-4000-8000-000000000005"
 
-const envelope = (data: unknown) => ({
+const envelope = (data: JsonValue) => ({
   data,
   links: { self: `/api/legal/versions/${versionId}` },
   meta: { correlationId: "test", warnings: [] }

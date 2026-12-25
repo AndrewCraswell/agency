@@ -28,7 +28,7 @@ const cursorSchema = z.strictObject({
 
 const maximumPageBytes = 100_000
 
-function fingerprint(value: unknown) {
+function fingerprint<Input>(value: Input) {
   return createHash("sha256").update(JSON.stringify(value)).digest("base64url")
 }
 
@@ -59,7 +59,7 @@ function readCursor(request: z.infer<typeof requestSchema>) {
   }
 }
 
-export function parseDocumentComparisonRequest(input: unknown) {
+export function parseDocumentComparisonRequest<Input>(input: Input) {
   const parsed = requestSchema.safeParse(input)
 
   if (!parsed.success) {

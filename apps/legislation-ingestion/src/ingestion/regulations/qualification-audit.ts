@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { createInterface } from "node:readline"
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import invariant from "tiny-invariant"
 import { z } from "zod"
 import { legalPassageLayoutContract } from "./passage-shapes.js"
@@ -125,7 +126,7 @@ function addReasons(target: Record<string, number>, reasons: Record<string, numb
 }
 
 /** Verifies a terminal offline qualification artifact and every retained per-edition byte stream. */
-export async function auditRegulatoryQualification(inventoryPath: string, requestValue: unknown) {
+export async function auditRegulatoryQualification(inventoryPath: string, requestValue: JsonValue | undefined) {
   const request = requestSchema.parse(requestValue)
   const inventory = inventorySchema.parse(JSON.parse(await readFile(inventoryPath, "utf8")))
   invariant(inventory.implementationHash === request.implementationHash, "qualification_implementation_mismatch")
@@ -155,6 +156,9 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
   invariant(reviews.size === request.sourceReviews.length, "qualification_duplicate_source_review")
   const matchedReviews = new Set<string>()
 
+  const reasons: Record<string, number> = {}
+  const preparation: Record<string, z.infer<typeof modelCountersSchema>> = {}
+
   const totals = {
     editions: 0,
     records: 0,
@@ -168,8 +172,8 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     readerReconstructedRecords: 0,
     classifiedTableBlocks: 0,
     tableCells: 0,
-    reasons: {} as Record<string, number>,
-    preparation: {} as Record<string, z.infer<typeof modelCountersSchema>>
+    reasons,
+    preparation
   }
 
   for (const [index, result] of inventory.results.entries()) {
@@ -302,7 +306,7 @@ export async function auditRegulatoryQualification(inventoryPath: string, reques
     quarantinedSourceGapBlocks,
     unresolvedTableBlocks,
     sourceReconstructionQualified,
-    tableShapeAccounted: unresolvedTableBlocks === 0,
-    tableShapeQualified: totals.blockedTableBlocks === 0
+    tableBlocksAccountedFor: unresolvedTableBlocks === 0,
+    tableBlocksQualified: totals.blockedTableBlocks === 0
   }
 }

@@ -1,3 +1,4 @@
+import { isMember } from "@repo/legislation-core/input"
 import { parseSynchronizationEnvironment, type SynchronizationEnvironment } from "./identities.js"
 import type { ManagedScheduleManifestEntry } from "./reconciliation.js"
 
@@ -21,13 +22,13 @@ export function parseScheduledScraperJurisdictions(value: string | undefined): S
     throw new Error("OPENSTATES_SCRAPER_ENABLED_STATES contains duplicate jurisdictions")
   }
 
-  for (const state of states) {
-    if (!scheduledScraperJurisdictions.includes(state as ScheduledScraperJurisdiction)) {
+  return states.map((state) => {
+    if (!isMember(scheduledScraperJurisdictions, state)) {
       throw new Error(`OPENSTATES_SCRAPER_ENABLED_STATES contains unsupported jurisdiction: ${state}`)
     }
-  }
 
-  return states as ScheduledScraperJurisdiction[]
+    return state
+  })
 }
 
 export function createScraperScheduleManifest(

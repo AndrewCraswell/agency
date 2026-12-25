@@ -376,7 +376,7 @@ function findProofUrls(competitorRows: TrackedObservation[]) {
     }
   }
 
-  return [...counts.entries()].filter(([, count]) => count >= MINIMUM_GROUP_SIZE).map(([url]) => url)
+  return [...counts.entries()].flatMap(([url, count]) => (count >= MINIMUM_GROUP_SIZE ? [url] : []))
 }
 
 function hasEditorialWinner(competitorTopTen: CompetitorPlacement[]) {
@@ -431,10 +431,7 @@ function majorityItemTypes(keywords: string[], byKeyword: Map<string, TrackedObs
     }
   }
 
-  return [...counts.entries()]
-    .filter(([, count]) => count * 2 >= keywords.length)
-    .map(([type]) => type)
-    .sort()
+  return [...counts.entries()].flatMap(([type, count]) => (count * 2 >= keywords.length ? [type] : [])).sort()
 }
 
 function median(values: number[]) {

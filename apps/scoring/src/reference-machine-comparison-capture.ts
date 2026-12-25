@@ -1,3 +1,4 @@
+import { isBoolean, isNumber, isString } from "es-toolkit"
 /**
  * M1-10 reference-machine comparison evidence boundary.
  *
@@ -5,8 +6,7 @@
  * result. This parser deliberately has no path that produces a decision,
  * timing value, threshold, or golden-scenario expectation.
  */
-
-import { isBoolean, isNumber, isString } from "es-toolkit"
+import type { JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { strictExactDataObject, strictDataObject, type StrictDataObject } from "./strict-data-object.js"
 
@@ -301,7 +301,7 @@ function invalid(code: ReferenceCaptureErrorCode, path: string, message: string)
   throw new ReferenceMachineComparisonCaptureError(code, path, message)
 }
 
-function exact(value: unknown, keys: readonly string[], path: string): StrictDataObject {
+function exact(value: JsonValue | undefined, keys: readonly string[], path: string): StrictDataObject {
   try {
     return strictExactDataObject(value, keys, path)
   } catch (error) {
@@ -311,7 +311,7 @@ function exact(value: unknown, keys: readonly string[], path: string): StrictDat
 }
 
 function validateFields(
-  value: unknown,
+  value: JsonValue | undefined,
   required: readonly string[],
   optional: readonly string[],
   path: string
@@ -340,10 +340,10 @@ function validateFields(
 }
 
 function list<T>(
-  value: unknown,
+  value: JsonValue | undefined,
   path: string,
   maximum: number,
-  parser: (value: unknown, path: string) => T,
+  parser: (value: JsonValue | undefined, path: string) => T,
   minimum = 0
 ): T[] {
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) {
@@ -381,7 +381,7 @@ function list<T>(
   return parsed
 }
 
-function stringValue(value: unknown, path: string, maximum: number, minimum = 1): string {
+function stringValue(value: JsonValue | undefined, path: string, maximum: number, minimum = 1): string {
   if (!isString(value) || value.length < minimum || value.length > maximum) {
     invalid("value", path, `must be a string with length ${minimum}..${maximum}`)
   }
@@ -389,11 +389,11 @@ function stringValue(value: unknown, path: string, maximum: number, minimum = 1)
   return value
 }
 
-function nullableString(value: unknown, path: string, maximum: number): string | null {
+function nullableString(value: JsonValue | undefined, path: string, maximum: number): string | null {
   return value === null ? null : stringValue(value, path, maximum)
 }
 
-function identifier(value: unknown, path: string): string {
+function identifier(value: JsonValue | undefined, path: string): string {
   const result = stringValue(value, path, MAX_CAPTURE_ID_LENGTH)
 
   if (!IDENTIFIER.test(result)) {
@@ -403,7 +403,7 @@ function identifier(value: unknown, path: string): string {
   return result
 }
 
-function digest(value: unknown, path: string): ReferenceCaptureDigest {
+function digest(value: JsonValue | undefined, path: string): ReferenceCaptureDigest {
   const result = stringValue(value, path, 71)
 
   if (!DIGEST.test(result)) {
@@ -413,7 +413,7 @@ function digest(value: unknown, path: string): ReferenceCaptureDigest {
   return result
 }
 
-function timestamp(value: unknown, path: string): ReferenceCaptureTimestamp {
+function timestamp(value: JsonValue | undefined, path: string): ReferenceCaptureTimestamp {
   const result = stringValue(value, path, 32)
 
   if (!ISO_UTC_TIMESTAMP.test(result) || !Number.isFinite(Date.parse(result))) {
@@ -423,7 +423,7 @@ function timestamp(value: unknown, path: string): ReferenceCaptureTimestamp {
   return result
 }
 
-function integer(value: unknown, path: string, minimum: number, maximum = MAX_SAFE): number {
+function integer(value: JsonValue | undefined, path: string, minimum: number, maximum = MAX_SAFE): number {
   if (!isNumber(value) || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
     invalid("integer", path, `must be a safe integer in ${minimum}..${maximum}`)
   }
@@ -431,19 +431,21 @@ function integer(value: unknown, path: string, minimum: number, maximum = MAX_SA
   return value
 }
 
-function oneOf<T extends string>(value: unknown, path: string, allowed: readonly T[]): T {
-  if (!isString(value) || !allowed.includes(value as T)) {
+function oneOf<T extends string>(value: JsonValue | undefined, path: string, allowed: readonly T[]): T {
+  const match = allowed.find((candidate) => candidate === value)
+
+  if (match === undefined) {
     invalid("value", path, `must be one of ${allowed.join(", ")}`)
   }
 
-  return value as T
+  return match
 }
 
-function nullableTimestamp(value: unknown, path: string): ReferenceCaptureTimestamp | null {
+function nullableTimestamp(value: JsonValue | undefined, path: string): ReferenceCaptureTimestamp | null {
   return value === null ? null : timestamp(value, path)
 }
 
-function nullableDigest(value: unknown, path: string): ReferenceCaptureDigest | null {
+function nullableDigest(value: JsonValue | undefined, path: string): ReferenceCaptureDigest | null {
   return value === null ? null : digest(value, path)
 }
 
@@ -453,7 +455,7 @@ function unique(values: readonly string[], path: string): void {
   }
 }
 
-function parseSession(value: unknown): ReferenceCaptureSession {
+function parseSession(value: JsonValue | undefined): ReferenceCaptureSession {
   const object = exact(value, ["startedAt", "endedAt", "timeUnit", "clockOrigin", "wallClockUncertaintyUs"], "session")
   const startedAt = timestamp(object.startedAt, "session.startedAt")
   const endedAt = timestamp(object.endedAt, "session.endedAt")
@@ -476,7 +478,7 @@ function parseSession(value: unknown): ReferenceCaptureSession {
   })
 }
 
-function parseScenarioRef(value: unknown): ReferenceCaptureScenarioRef {
+function parseScenarioRef(value: JsonValue | undefined): ReferenceCaptureScenarioRef {
   const object = exact(value, ["scenarioId", "path", "schemaVersion", "contentDigest", "inputIds"], "scenarioRef")
   const inputIds = list(object.inputIds, "scenarioRef.inputIds", MAX_SCENARIO_INPUTS, identifier, 1)
   unique(inputIds, "scenarioRef.inputIds")
@@ -506,7 +508,7 @@ const AUTHORITY_USES: Readonly<Record<ReferenceCaptureAuthority, readonly Refere
   "prior-art": ["comparison-context", "fixture-context", "machine-identity"]
 }
 
-function parseSource(value: unknown, path: string): ReferenceCaptureSourceRef {
+function parseSource(value: JsonValue | undefined, path: string): ReferenceCaptureSourceRef {
   const object = exact(value, ["id", "authority", "document", "contentDigest", "page", "locator", "use"], path)
   const authority = oneOf(object.authority, `${path}.authority`, ["fie", "implementation", "fixture", "prior-art"])
 
@@ -543,7 +545,7 @@ function parseSource(value: unknown, path: string): ReferenceCaptureSourceRef {
   })
 }
 
-function parseFirmware(value: unknown, path: string): ReferenceCaptureFirmware {
+function parseFirmware(value: JsonValue | undefined, path: string): ReferenceCaptureFirmware {
   const object = exact(value, ["identityStatus", "identity", "version", "buildDigest", "identityBasis"], path)
 
   const identityStatus = oneOf(object.identityStatus, `${path}.identityStatus`, [
@@ -576,7 +578,7 @@ function parseFirmware(value: unknown, path: string): ReferenceCaptureFirmware {
   })
 }
 
-function parseMachine(value: unknown, path: string): ReferenceCaptureMachine {
+function parseMachine(value: JsonValue | undefined, path: string): ReferenceCaptureMachine {
   const object = exact(
     value,
     ["id", "role", "manufacturer", "model", "serialNumber", "hardwareRevision", "firmware", "sourceIds"],
@@ -598,7 +600,7 @@ function parseMachine(value: unknown, path: string): ReferenceCaptureMachine {
   })
 }
 
-function parseCalibration(value: unknown, path: string): ReferenceCaptureCalibration {
+function parseCalibration(value: JsonValue | undefined, path: string): ReferenceCaptureCalibration {
   const object = exact(value, ["status", "calibratedAt", "validThrough", "certificateDigest"], path)
   const status = oneOf(object.status, `${path}.status`, ["current", "expired", "unknown", "not-applicable"])
   const calibratedAt = nullableTimestamp(object.calibratedAt, `${path}.calibratedAt`)
@@ -623,7 +625,7 @@ function parseCalibration(value: unknown, path: string): ReferenceCaptureCalibra
   return Object.freeze({ calibratedAt, certificateDigest, status, validThrough })
 }
 
-function parseInstrument(value: unknown, path: string): ReferenceCaptureInstrument {
+function parseInstrument(value: JsonValue | undefined, path: string): ReferenceCaptureInstrument {
   const object = exact(
     value,
     ["id", "kind", "manufacturer", "model", "serialNumber", "firmwareVersion", "calibration"],
@@ -649,7 +651,10 @@ function parseInstrument(value: unknown, path: string): ReferenceCaptureInstrume
   })
 }
 
-function parseMeasurementUncertainty(value: unknown, path: string): ReferenceCaptureMeasurementUncertainty {
+function parseMeasurementUncertainty(
+  value: JsonValue | undefined,
+  path: string
+): ReferenceCaptureMeasurementUncertainty {
   const object = exact(value, ["kind", "value"], path)
   const kind = oneOf(object.kind, `${path}.kind`, ["absolute", "expanded", "unknown"])
   const uncertaintyValue = object.value === null ? null : integer(object.value, `${path}.value`, 0)
@@ -665,7 +670,11 @@ function parseMeasurementUncertainty(value: unknown, path: string): ReferenceCap
   return Object.freeze({ kind, value: uncertaintyValue })
 }
 
-function parseMeasurement(value: unknown, path: string, instruments: ReadonlySet<string>): ReferenceCaptureMeasurement {
+function parseMeasurement(
+  value: JsonValue | undefined,
+  path: string,
+  instruments: ReadonlySet<string>
+): ReferenceCaptureMeasurement {
   const object = exact(value, ["value", "unit", "uncertainty", "instrumentId", "method"], path)
 
   const unit = oneOf(object.unit, `${path}.unit`, [
@@ -698,7 +707,7 @@ function parseMeasurement(value: unknown, path: string, instruments: ReadonlySet
   })
 }
 
-function parseSetup(value: unknown, instruments: ReadonlySet<string>): ReferenceCaptureSetup {
+function parseSetup(value: JsonValue | undefined, instruments: ReadonlySet<string>): ReferenceCaptureSetup {
   const object = exact(
     value,
     ["weapon", "mode", "fixtureId", "lineConnections", "environment", "operatorNotes"],
@@ -724,7 +733,7 @@ function parseSetup(value: unknown, instruments: ReadonlySet<string>): Reference
   })
 }
 
-function parseLineConnection(value: unknown, path: string): ReferenceCaptureLineConnection {
+function parseLineConnection(value: JsonValue | undefined, path: string): ReferenceCaptureLineConnection {
   const object = exact(value, ["id", "logicalLine", "endpoint", "state", "verification"], path)
 
   return Object.freeze({
@@ -737,7 +746,7 @@ function parseLineConnection(value: unknown, path: string): ReferenceCaptureLine
 }
 
 function parseEnvironmentReading(
-  value: unknown,
+  value: JsonValue | undefined,
   path: string,
   instruments: ReadonlySet<string>
 ): ReferenceCaptureEnvironmentReading {
@@ -772,7 +781,7 @@ function optionalNotes(object: StrictDataObject, key: string, path: string, maxi
 }
 
 function parseInput(
-  value: unknown,
+  value: JsonValue | undefined,
   path: string,
   scenarioInputIds: ReadonlySet<string>,
   artifacts: ReadonlySet<string>,
@@ -857,16 +866,18 @@ function parseInput(
   return Object.freeze(parsed)
 }
 
-function parseIndication(value: unknown, path: string): ReferenceCaptureIndication {
+function parseIndication(value: JsonValue | undefined, path: string): ReferenceCaptureIndication {
   const object = exact(value, ["visual", "audible", "latched"], path)
 
   function resolveLatched() {
     if (object.latched === null) {
       return null
     }
+
     if (isBoolean(object.latched)) {
       return object.latched
     }
+
     return invalid("value", `${path}.latched`, "must be boolean or null")
   }
 
@@ -877,7 +888,7 @@ function parseIndication(value: unknown, path: string): ReferenceCaptureIndicati
   })
 }
 
-function parseDecisionRecordRef(value: unknown, path: string): ReferenceCaptureDecisionRecordRef {
+function parseDecisionRecordRef(value: JsonValue | undefined, path: string): ReferenceCaptureDecisionRecordRef {
   const object = exact(value, ["recordId", "schemaVersion", "contentDigest"], path)
 
   if (object.schemaVersion !== 1) {
@@ -892,7 +903,7 @@ function parseDecisionRecordRef(value: unknown, path: string): ReferenceCaptureD
 }
 
 function parseOutput(
-  value: unknown,
+  value: JsonValue | undefined,
   path: string,
   artifacts: ReadonlySet<string>,
   instruments: ReadonlySet<string>,
@@ -999,7 +1010,11 @@ function parseOutput(
   return Object.freeze(parsed)
 }
 
-function parseArtifact(value: unknown, path: string, session: ReferenceCaptureSession): ReferenceCaptureArtifact {
+function parseArtifact(
+  value: JsonValue | undefined,
+  path: string,
+  session: ReferenceCaptureSession
+): ReferenceCaptureArtifact {
   const object = exact(
     value,
     ["id", "kind", "contentDigest", "contentFormat", "byteLength", "capturedAt", "fromUs", "throughUs", "description"],
@@ -1050,7 +1065,7 @@ function parseArtifact(value: unknown, path: string, session: ReferenceCaptureSe
   })
 }
 
-function parseObservationRef(value: unknown, path: string): ReferenceCaptureObservationRef {
+function parseObservationRef(value: JsonValue | undefined, path: string): ReferenceCaptureObservationRef {
   const object = exact(value, ["machineId", "observationId"], path)
 
   return Object.freeze({
@@ -1081,7 +1096,7 @@ function observationThroughUs(atUs: number, uncertaintyUs: number, path: string)
 }
 
 function parseComparison(
-  value: unknown,
+  value: JsonValue | undefined,
   path: string,
   artifacts: ReadonlySet<string>,
   instruments: ReadonlySet<string>
@@ -1149,7 +1164,7 @@ function deepFreeze<T>(value: T): T {
   return Object.freeze(value)
 }
 
-function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
+function parseRoot(value: JsonValue | undefined): ReferenceMachineComparisonCapture {
   const object = validateFields(
     value,
     [
@@ -1383,7 +1398,9 @@ function parseRoot(value: unknown): ReferenceMachineComparisonCapture {
  * authorities, references, and out-of-bounds values are rejected. The return
  * value contains observations only; it cannot be used as a scorer expectation.
  */
-export function parseReferenceMachineComparisonCapture(value: unknown): ReferenceMachineComparisonCapture {
+export function parseReferenceMachineComparisonCapture(
+  value: JsonValue | undefined
+): ReferenceMachineComparisonCapture {
   return parseRoot(value)
 }
 
@@ -1391,7 +1408,9 @@ export function parseReferenceMachineComparisonCapture(value: unknown): Referenc
  * A narrow type guard for callers that need to reject non-record values before
  * handing them to the parser. It intentionally does not validate the record.
  */
-export function isReferenceMachineComparisonCapture(value: unknown): value is ReferenceMachineComparisonCapture {
+export function isReferenceMachineComparisonCapture(
+  value: JsonValue | undefined
+): value is ReferenceMachineComparisonCapture {
   try {
     parseReferenceMachineComparisonCapture(value)
 

@@ -1,9 +1,11 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { requestUrl } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import {
   frMetadataPageSchema,
@@ -39,7 +41,7 @@ afterEach(async () => {
   }
 })
 
-function evidence(url: string, page: unknown): FrPageEvidence {
+function evidence(url: string, page: JsonValue | undefined): FrPageEvidence {
   const body = JSON.stringify(page)
 
   return {
@@ -361,7 +363,7 @@ describe("Federal Register metadata inventories", () => {
       calls++
 
       if (calls === 1) {
-        return Response.json({ count: 2, total_pages: 2, results: [first], next_page_url: nextUrl(String(url), 2) })
+        return Response.json({ count: 2, total_pages: 2, results: [first], next_page_url: nextUrl(requestUrl(url), 2) })
       }
 
       if (calls === 2) {

@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { extractGovInfoCommitteePdfText } from "./committee-pdf-text.js"
 
-const mocks = vi.hoisted(() => ({ getDocument: vi.fn<() => unknown>() }))
+const mocks = vi.hoisted(() => ({
+  getDocument: vi.fn<() => { promise: Promise<{ numPages: number }>; destroy: () => void }>()
+}))
 
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ getDocument: mocks.getDocument }))
 

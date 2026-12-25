@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createRunBinary, parseCommit, runCommand } from "./processes.ts"
 
 const printArguments = ["-p", "JSON.stringify(process.argv.slice(1))"]
@@ -27,6 +27,7 @@ it("reads a commit's ID, who wrote it and its first line", () => {
     "author Ada Kowalski <ada@example.com> 1767225600 +0100",
     "committer Lydia Bauer <lydia@example.com> 1767225600 +0100"
   ].join("\n")
+
   const message = "    Refresh dialog and buttons\n    \n    The corners match the new spec.\n\0"
   const author = { name: "Ada Kowalski", email: "ada@example.com" }
 

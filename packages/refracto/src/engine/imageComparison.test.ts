@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { createComparisonPool } from "./comparisonPool.ts"
 import { compareImages, isEmptyBeyond } from "./imageComparison.ts"
 
@@ -76,17 +76,20 @@ it("boxes changes that are far apart separately, and close ones together", () =>
 })
 
 it("never draws so many boxes that they are hard to look at", () => {
-  const white = createImage(1000, 1000)
+  const spacing = 32
+  const width = spacing * 10
+  const white = createImage(width, width)
   const changed = PNG.sync.read(Buffer.from(white))
 
-  for (let y = 5; y < 1000; y += 100) {
-    for (let x = 5; x < 1000; x += 100) {
-      changed.data[(y * 1000 + x) * 4] = 0
+  for (let y = 5; y < width; y += spacing) {
+    for (let x = 5; x < width; x += spacing) {
+      changed.data[(y * width + x) * 4] = 0
     }
   }
 
   const result = compareImages(white, PNG.sync.write(changed))
 
+  expect(result).toMatchObject({ status: "different", differentPixels: 100 })
   expect(result.status === "different" && result.areas.length).toBeLessThanOrEqual(20)
 })
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { demandTrend, monthName, orderMonths, seasonalPeak } from "./demand-curve"
 
 /** Twelve months of 2025, each carrying whatever the caller supplies for it. */

@@ -64,19 +64,19 @@ function isTransientDatabaseError(cause: unknown): boolean {
     }
 
     seen.add(current)
-    const code = Reflect.get(current, "code")
+    const code = "code" in current ? current.code : undefined
 
     if (isString(code) && transientDatabaseErrorCodes.has(code.toUpperCase())) {
       return true
     }
 
-    const message = Reflect.get(current, "message")
+    const message = "message" in current ? current.message : undefined
 
     if (isString(message) && transientDatabaseErrorMessages.has(message)) {
       return true
     }
 
-    current = Reflect.get(current, "cause")
+    current = "cause" in current ? current.cause : undefined
   }
 
   return false

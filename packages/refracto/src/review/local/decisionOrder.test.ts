@@ -1,5 +1,5 @@
 import { isEqual } from "es-toolkit"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { Decision, RunRecord, Violation } from "../../contracts/runRecord.ts"
 import { saveDecisions } from "../../engine/decisions.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
@@ -9,14 +9,16 @@ import type { ReviewSource } from "../source.ts"
 import { createLocalSource } from "./createLocalSource.ts"
 
 const PARTS = ["card image", "card violations", "icon image"] as const
+
 type Part = (typeof PARTS)[number]
+
 type Decisions = Partial<Record<Part, Decision>>
 
 interface Step {
   name: string
   decisions: Decisions
   isInTerminal: boolean
-  take(project: Project): Promise<unknown>
+  take(project: Project): Promise<RunRecord | void>
 }
 
 interface Expected {
@@ -32,6 +34,7 @@ interface Expected {
 function expectAfter(before: Expected, step: Step): Expected {
   const decisions = { ...before.decisions, ...step.decisions }
   const isAnythingRejected = Object.values(decisions).includes("rejected")
+
   const isSaved = (part: Part) =>
     // Nothing that is rejected or undecided is in the baselines.
     decisions[part] === "accepted" &&
@@ -77,6 +80,8 @@ function createStory(storyId: string, violations: readonly Violation[]) {
 // On the main branch, every violation counts as an open issue, whether or not someone accepted it.
 const run: RunRecord = { ...createRun([createStory("card", [contrast]), createStory("icon", [])]), branch: "cards" }
 
+const reasons = { [contrast.rule]: "The brand needs this color" }
+
 interface Project {
   records: ReturnType<typeof memoryRecords>
   source: ReviewSource
@@ -99,17 +104,33 @@ function openProject(records: Project["records"]): Project {
 }
 
 function decideInTerminal(part: Part, decision: Decision): Step {
-  const [story, kind] = part.split(" ") as [string, "image" | "violations"]
-  const command = decision === "accepted" ? "accept" : "reject"
+  const [story, kind] = part.split(" ")
+
+  if (!story || (kind !== "image" && kind !== "violations")) {
+    throw new Error("Invalid decision part")
+  }
+
+  const { command, choice } = describeCommand(story, kind, decision)
 
   return {
-    name: `refracto ${command} ${story}${kind === "violations" ? " --violations" : ""}`,
+    name: `refracto ${command}`,
     decisions: { [part]: decision },
     isInTerminal: true,
     // The terminal may have read the run long ago, so it gets the run as it was at the start.
-    take: ({ records }) =>
-      saveDecisions(records, run, [{ key: `${story}--default/default`, part: kind, decision }], run)
+    take: ({ records }) => saveDecisions(records, run, [choice], run)
   }
+}
+
+function describeCommand(story: string, part: "image" | "violations", decision: Decision) {
+  const key = `${story}--default/default`
+
+  if (part === "image") {
+    return { command: `${decision === "accepted" ? "accept" : "reject"} ${story}`, choice: { key, part, decision } }
+  }
+
+  return decision === "accepted"
+    ? { command: `ignore ${story}`, choice: { key, part, decision, reasons } }
+    : { command: `reject ${story} --issues`, choice: { key, part, decision } }
 }
 
 function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
@@ -130,13 +151,14 @@ function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
         verdicts: Object.fromEntries(
           Object.entries(verdicts).map(([story, verdict]) => [`${story}--default`, { default: verdict }])
         ),
-        acceptedIssues: { "card--default": { [contrast.rule]: "The brand needs this color" } },
+        acceptedIssues: { "card--default": reasons },
         note: "Please check"
       })
   }
 }
 
 const VERDICTS = ["approved", "rejected"] as const
+
 const steps = [
   ...PARTS.flatMap((part) => (["accepted", "rejected"] as const).map((decision) => decideInTerminal(part, decision))),
   // The app leaves a story out of a review when it is set aside as flaky.
@@ -155,6 +177,7 @@ async function readProject({ records, source }: Project) {
     source.loadComponent("card"),
     source.loadComponent("icon")
   ])
+
   const pictureOf = (component: typeof card) => component?.stories[0]?.pictures["default"]?.url
 
   return {
@@ -176,6 +199,7 @@ function describeExpected({ decisions, saved }: Expected) {
   const cardViolations = saved.includes("card violations")
   const iconImage = saved.includes("icon image")
   const showImage = (isNew: boolean) => (isNew ? newImage : oldImage)
+
   const showComponent = (isNew: boolean, issues: number) => ({
     picture: `/api/pictures/${showImage(isNew)}`,
     versions: isNew ? 1 : 0,
@@ -207,6 +231,7 @@ it("saves what the design says, whatever order people decide in", async () => {
   )
 
   const reached = new Set<string>()
+
   const waiting: { project: Project; expected: Expected; order: readonly string[] }[] = [
     { project: start, expected: { decisions: {}, saved: [] }, order: [] }
   ]

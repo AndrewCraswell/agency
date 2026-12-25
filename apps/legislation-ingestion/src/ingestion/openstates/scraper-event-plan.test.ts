@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { acquireAlaskaEventPlan } from "./scraper-event-plan.js"
 

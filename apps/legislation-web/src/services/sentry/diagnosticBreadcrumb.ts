@@ -15,7 +15,7 @@ export function diagnosticBreadcrumb(
       category: "rostra",
       level: "info",
       message,
-      data: projectSentryMetadata({ ...(correlation.success ? correlation.data : {}), ...data }, {})
+      data: projectSentryMetadata({ ...(correlation.success && correlation.data), ...data }, {})
     })
   } catch {
     if (failures++ < 10) {

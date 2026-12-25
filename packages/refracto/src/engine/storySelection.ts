@@ -63,9 +63,9 @@ export async function selectStories(options: {
   conditions: CaptureConditions
   fingerprints: StoryFingerprints | null
   manifest: BaselineManifest | null
-  readFile(file: string): Promise<Uint8Array | null>
+  readFile(this: void, file: string): Promise<Uint8Array | null>
   /** Asks another host for a file the way the browser did, and returns the hash of the answer. Null without a file. */
-  askAgain(answer: ExternalAnswer): Promise<string | null>
+  askAgain(this: void, answer: ExternalAnswer): Promise<string | null>
 }): Promise<StorySelection> {
   const { plan, modes, since, conditions, fingerprints, manifest, readFile, askAgain } = options
   const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
@@ -100,6 +100,7 @@ export async function selectStories(options: {
       isSame: hashFile(await readFile(file)) === hash
     }))
   )
+
   const changedFile = requested.find(({ isSame }) => !isSame)?.file
 
   if (changedFile !== undefined) {
@@ -117,6 +118,7 @@ export async function selectStories(options: {
       !approved.flaky
     )
   }
+
   const candidates = plan.filter(loadsTheSame)
   const answersTo = ({ key }: StoryIdentity) => since.stories[key]!.externalAnswers
   const same = await findSameAnswers(candidates.flatMap(answersTo), since.externalAnswers, askAgain)
@@ -204,6 +206,7 @@ export function saveCaptures(options: {
           ]
         ]
   })
+
   const files = [...requestedFiles].filter(([file]) => !fingerprints.covers(file))
 
   return {

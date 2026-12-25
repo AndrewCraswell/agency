@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import * as schema from "../database/schema/schema"
 import { readRecordCollection } from "./record-collections"

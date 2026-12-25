@@ -1,6 +1,6 @@
 import type { Page } from "playwright"
 import { PNG } from "pngjs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Stabilizer, StabilizerSettings } from "../../contracts/stabilizer.ts"
 import { createProject, outcomeOf } from "../../fixtures/fakeProject.ts"
 import { openStories } from "../../fixtures/openStories.ts"
@@ -8,7 +8,15 @@ import type { StoryCapture } from "../storyPage.ts"
 import { listStabilizers } from "./list.ts"
 
 /** What a story shows in its picture, or what is left of it on the page afterward. */
-type Look = (page: Page, taken: StoryCapture) => Promise<unknown> | unknown
+type Observation = number[] | (string | boolean)[] | string | number | boolean | null | Observation[]
+
+declare global {
+  var seen: Observation
+  var calls: (boolean | string)[]
+  var isReady: boolean
+}
+
+type Look = (page: Page, taken: StoryCapture) => Observation | Promise<Observation>
 
 interface Check {
   story: string
@@ -29,93 +37,95 @@ function colorAt(x: number, y: number): Look {
 }
 
 /** Reads what the story kept in `seen`. */
-const readSeen: Look = (page) => page.evaluate(() => Reflect.get(globalThis, "seen"))
+const readSeen: Look = (page) => page.evaluate(() => globalThis.seen)
 
 const see = (script: string) => `globalThis.seen = (() => {${script}})()`
 
-const checks: Record<string, Check> = {
-  dates: {
-    story: see(
-      `return [new Date().toISOString(), Date().slice(0, 15), Date.now() - Date.UTC(2026, 0, 1, 12) < 60_000]`
-    ),
-    look: readSeen,
-    expected: ["2026-01-01T12:00:00.000Z", "Thu Jan 01 2026", true]
-  },
-  randomness: {
-    story: see(`return [Math.random(), Math.random()].map((number) => number.toFixed(6))`),
-    look: readSeen,
-    expected: ["0.000008", "0.131538"]
-  },
-  ids: {
-    story: see(`return crypto.randomUUID()`),
-    look: readSeen,
-    expected: "0021c175-8838-4cad-adef-6284d4080d87"
-  },
-  animations: {
-    story: `
+const checks = new Map(
+  Object.entries({
+    dates: {
+      story: see(
+        `return [new Date().toISOString(), Date().slice(0, 15), Date.now() - Date.UTC(2026, 0, 1, 12) < 60_000]`
+      ),
+      look: readSeen,
+      expected: ["2026-01-01T12:00:00.000Z", "Thu Jan 01 2026", true]
+    },
+    randomness: {
+      story: see(`return [Math.random(), Math.random()].map((number) => number.toFixed(6))`),
+      look: readSeen,
+      expected: ["0.000008", "0.131538"]
+    },
+    ids: {
+      story: see(`return crypto.randomUUID()`),
+      look: readSeen,
+      expected: "0021c175-8838-4cad-adef-6284d4080d87"
+    },
+    animations: {
+      story: `
       document.body.style.margin = 0
       root.innerHTML = "<style>@keyframes paint { from { background: red } to { background: lime } }</style><div style='height: 90px; animation: paint 60s both'></div>"`,
-    look: colorAt(20, 20),
-    expected: lime
-  },
-  fonts: {
-    // Refracto waits for requests anyway. A font is ready only later, once the browser has read the file.
-    story: `
+      look: colorAt(20, 20),
+      expected: lime
+    },
+    fonts: {
+      // Refracto waits for requests anyway. A font is ready only later, once the browser has read the file.
+      story: `
       Object.defineProperty(document.fonts, "ready", {
         get: () => new Promise((resolve) => setTimeout(() => {
           document.body.style.background = "lime"
           resolve()
         }, 500))
       })`,
-    look: colorAt(20, 20),
-    expected: lime
-  },
-  images: {
-    story: `
+      look: colorAt(20, 20),
+      expected: lime
+    },
+    images: {
+      story: `
       root.innerHTML = "<div style='height: 4000px'></div><img alt='' loading='lazy'>"
       const image = root.lastChild
       image.src = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'/>")
       ${see(`return getComputedStyle(image).objectPosition`)}`,
-    look: async (page, taken) => [
-      await readSeen(page, taken),
-      await page
-        .locator("img")
-        .evaluate((image: HTMLImageElement) => [getComputedStyle(image).objectPosition, image.loading])
-    ],
-    expected: ["-100000px 0px", ["50% 50%", "eager"]]
-  },
-  videos: {
-    story: `
+      look: async (page, taken) => [
+        await readSeen(page, taken),
+        await page
+          .locator("img")
+          .evaluate((image: HTMLImageElement) => [getComputedStyle(image).objectPosition, image.loading])
+      ],
+      expected: ["-100000px 0px", ["50% 50%", "eager"]]
+    },
+    videos: {
+      story: `
       document.body.style.margin = 0
       root.innerHTML = "<video width='320' height='180' style='display: block' src='missing.webm'></video>"`,
-    look: colorAt(20, 20),
-    expected: [230, 230, 230]
-  },
-  textCursor: {
-    // The cursor blinks, but it always shows right after the field gets focus.
-    story: `
+      look: colorAt(20, 20),
+      expected: [230, 230, 230]
+    },
+    textCursor: {
+      // The cursor blinks, but it always shows right after the field gets focus.
+      story: `
       document.body.style.margin = 0
       root.innerHTML = "<input style='all: unset; display: block; width: 300px; font-size: 100px; caret-color: red'>"
       root.firstChild.focus()
       setInterval(() => { root.firstChild.blur(); root.firstChild.focus() }, 50)`,
-    look: colorAt(0, 60),
-    expected: white
-  },
-  redraw: {
-    story: `
+      look: colorAt(0, 60),
+      expected: white
+    },
+    redraw: {
+      story: `
       globalThis.seen = 0
       const look = () => {
         globalThis.seen ||= Number(getComputedStyle(root).caretColor === "rgba(0, 0, 0, 0)")
         requestAnimationFrame(look)
       }
       look()`,
-    look: async (page, taken) => [
-      await readSeen(page, taken),
-      await page.evaluate(() => getComputedStyle(document.body).caretColor)
-    ],
-    expected: [1, "rgb(0, 0, 0)"]
-  }
-}
+      look: async (page, taken) => [
+        await readSeen(page, taken),
+        await page.evaluate(() => getComputedStyle(document.body).caretColor)
+      ],
+      expected: [1, "rgb(0, 0, 0)"]
+    }
+  } satisfies Record<string, Check>)
+)
 
 const builtIn = Object.keys(listStabilizers())
 
@@ -138,7 +148,7 @@ async function captureWith(stabilizers: StabilizerSettings, { story, look }: Che
 
 describe("the built-in stabilizers", () => {
   it.each(builtIn)("has %s, which works on its own and can be turned off", async (name) => {
-    const check = checks[name]!
+    const check = checks.get(name)!
     const [alone, without] = await Promise.all([captureWith(only(name), check), captureWith({ [name]: false }, check)])
 
     expect(alone).toEqual(check.expected)
@@ -163,7 +173,7 @@ describe("a project's own stabilizer", () => {
               Reflect.set(globalThis, "isReady", true)
             },
             beforePicture: () => {
-              Reflect.get(globalThis, "calls").push(Reflect.get(globalThis, "isReady"))
+              globalThis.calls.push(globalThis.isReady)
               document.querySelector("time")?.remove()
               document.querySelector("div")?.style.setProperty("background", "lime")
             }
@@ -171,11 +181,12 @@ describe("a project's own stabilizer", () => {
         }
       }
     )
+
     const taken = await capture("chart")
 
     expect(colorAt(5, 5)(page, taken)).toEqual(lime)
     // A second entry of `true` would mean that Refracto took its changes for the story's own, and drew the page again.
-    expect(await page.evaluate(() => Reflect.get(globalThis, "calls"))).toEqual(["2026-01-01T12:00:00.000Z", true])
+    expect(await page.evaluate(() => globalThis.calls)).toEqual(["2026-01-01T12:00:00.000Z", true])
   })
 
   it.each([
@@ -220,6 +231,7 @@ describe("a project's own stabilizer", () => {
     const waits: Stabilizer = {
       beforeAccessibilityCheck: () => (document.querySelector("canvas") ? new Promise(() => undefined) : undefined)
     }
+
     const loops: Stabilizer = {
       beforeAccessibilityCheck() {
         while (document.querySelector("canvas")) {
@@ -227,6 +239,7 @@ describe("a project's own stabilizer", () => {
         }
       }
     }
+
     const unfinished = `The stabilizer "map" didn't finish within 3 seconds.`
 
     it.each([
@@ -235,6 +248,7 @@ describe("a project's own stabilizer", () => {
       ["in an endless loop", loops, {}, "The story's page stopped responding."]
     ])("fails only that check %s", async (_when, map, options, message) => {
       const project = await createProject()
+
       const run = await project.run(
         { map: `root.innerHTML = "<canvas></canvas>"`, menu: `root.innerHTML = "<h1>Menu</h1>"` },
         { ...options, stabilizers: { map }, timeoutMs: 3000, workers: 1 }
@@ -254,6 +268,7 @@ describe("a project's own stabilizer", () => {
   it("makes Refracto check accessibility again instead of using an earlier result", async () => {
     const project = await createProject()
     const stories = { story: `root.innerHTML = "<h1>Title</h1>"` }
+
     const isReused = async (stabilizers: StabilizerSettings) => {
       const outcome = outcomeOf(await project.run(stories, { stabilizers }), "story/default")
 
@@ -261,6 +276,7 @@ describe("a project's own stabilizer", () => {
         ? outcome.accessibility.reused
         : null
     }
+
     await project.acceptEverything(await project.run(stories))
 
     expect(await isReused({})).toBe(true)

@@ -1,6 +1,7 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 // @vitest-environment happy-dom
 import { isFunction } from "es-toolkit"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import * as runtime from "./browserTelemetry"
 
 const sdk = vi.hoisted(() => {
@@ -8,7 +9,7 @@ const sdk = vi.hoisted(() => {
 
   return {
     options,
-    distribution: vi.fn<(name: string, value: number, options: unknown) => void>(),
+    distribution: vi.fn<(name: string, value: number, options: JsonValue | undefined) => void>(),
     getClient: () => ({ getOptions: () => options })
   }
 })

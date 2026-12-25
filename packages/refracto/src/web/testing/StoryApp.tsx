@@ -25,6 +25,7 @@ const PATHS = [
   "/settings",
   "/sign-in"
 ]
+
 const StoryContext = createContext<ReactNode>(null)
 
 function StorySlot() {

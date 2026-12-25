@@ -116,7 +116,7 @@ async function run(options: {
   }
 }
 
-async function writeReceipt(file: Awaited<ReturnType<typeof open>>, receipt: unknown) {
+async function writeReceipt<Input>(file: Awaited<ReturnType<typeof open>>, receipt: Input) {
   await file.truncate(0)
   await file.write(`${JSON.stringify(receipt, null, 2)}\n`, 0, "utf8")
   await file.sync()
@@ -126,7 +126,7 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
       throw error
     }
   }

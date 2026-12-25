@@ -1,7 +1,8 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { MockLanguageModelV4 } from "ai/test"
 import invariant from "tiny-invariant"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { runResearchAgent } from "./agent"
 import { compositionInstructions } from "./composition"
@@ -12,7 +13,7 @@ import { createResearchTurn, restoreResearchMemory } from "./researchMemory"
 import type { ResearchSnapshotPersistence } from "./snapshotPersistence.server"
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, operation: () => Result) => operation()
 }))
 
 // Public canonical fields retained in campaign cases 071 and 027; no conversation or telemetry payloads.
@@ -83,7 +84,7 @@ describe("canonical bill identity across research turns", () => {
   it.each(bills)(
     "retains $identifier identity when full result data is omitted from follow-up model input",
     async (bill) => {
-      const saved = new Map<string, unknown>()
+      const saved = new Map<string, JsonValue>()
 
       const persistence: ResearchSnapshotPersistence = {
         save: async (id, value) => {
@@ -220,7 +221,7 @@ describe("canonical bill identity across research turns", () => {
   })
 
   it("retains new version citation titles across research memory without retaining the raw result", async () => {
-    const saved = new Map<string, unknown>()
+    const saved = new Map<string, JsonValue>()
 
     const persistence: ResearchSnapshotPersistence = {
       save: async (id, value) => {

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { hydrateCongressMemberSnapshot } from "./member-details.js"
 
 describe("Congress member detail hydration", () => {
@@ -11,7 +12,7 @@ describe("Congress member detail hydration", () => {
     }
 
     const client = {
-      getMember: vi.fn<(bioguideId: string) => Promise<unknown>>().mockResolvedValue({
+      getMember: vi.fn<(bioguideId: string) => Promise<JsonValue>>().mockResolvedValue({
         bioguideId: "A000014",
         firstName: "Neil",
         lastName: "Abercrombie",

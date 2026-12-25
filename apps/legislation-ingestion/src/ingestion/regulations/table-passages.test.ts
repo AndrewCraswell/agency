@@ -3,12 +3,12 @@ import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { buildLegalTextProjection } from "@repo/legislation-core/legal-text/reader-text"
 import invariant from "tiny-invariant"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { buildLegalPassages } from "./passages.js"
 import { legalTableLayout, legalTableRowCells, legalTableRows } from "./table-passages.js"
 
-const tokenizer = { id: "fixture-codepoints", count: (text: string) => [...text].length }
+const tokenizer = { id: "fixture-codepoints", count: (text: string) => Array.from(text).length }
 
 function fixture(rows: number) {
   const text =
@@ -1240,15 +1240,15 @@ describe("regulatory table passages", () => {
 
   it("preserves real blank publisher layout rows with both tokenizers and retains caption-only failures", async () => {
     const fixtures = z
-      .array(z.object({ shape: z.string(), block: z.object({ text: z.string(), xml: z.string(), tag: z.string() }) }))
+      .array(z.object({ layout: z.string(), block: z.object({ text: z.string(), xml: z.string(), tag: z.string() }) }))
       .parse(JSON.parse(await readFile(new URL("./fixtures/publisher-empty-table-rows.json", import.meta.url), "utf8")))
 
     expect(fixtures).toHaveLength(4)
-    const caption = fixtures.find(({ shape }) => shape === "html_caption_only")
+    const caption = fixtures.find(({ layout }) => layout === "html_caption_only")
     invariant(caption, "caption_fixture_required")
     expect(() => legalTableLayout(caption.block).map(legalTableRows)).toThrow("passage_table_data_rows_required")
 
-    for (const { block: input } of fixtures.filter(({ shape }) => shape !== "html_caption_only")) {
+    for (const { block: input } of fixtures.filter(({ layout }) => layout !== "html_caption_only")) {
       const tables = legalTableLayout(input)
 
       for (const table of tables) {
@@ -1568,9 +1568,11 @@ describe("regulatory table passages", () => {
       })
       expect(passage.inputText).toContain("First\tSecond\tThird\n")
 
-      for (const { value, index } of values
-        .map((value, index) => ({ value, index }))
-        .filter((cell) => cell.index !== longColumn)) {
+      for (const [index, value] of values.entries()) {
+        if (index === longColumn) {
+          continue
+        }
+
         expect(passage.inputText).toContain(`Column ${index + 1}: ${value}`)
       }
 

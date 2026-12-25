@@ -1,6 +1,6 @@
 import { once } from "node:events"
 import { isString } from "es-toolkit"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test"
 import { createDocumentRelayServer } from "./relay-server.js"
 
 describe("approved source document relay", () => {

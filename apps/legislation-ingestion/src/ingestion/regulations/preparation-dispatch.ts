@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import { z } from "zod"
@@ -20,7 +21,7 @@ type Submit = (
 ) => Promise<{ id: string }>
 
 /** Register immutable intent before any remote submission. */
-export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "query">, unparsed: unknown) {
+export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "query">, unparsed: JsonValue | undefined) {
   const input = preparationDispatchSchema.parse(unparsed)
   const { waveId, ...payload } = input
   const id = digest(JSON.stringify([waveId, input.scope.kind, input.scope.id, input.model]))
@@ -44,7 +45,7 @@ export async function registerLegalPreparationDispatch(pool: Pick<pg.Pool, "quer
 }
 
 /** Submission bookkeeping only. Source workers still own canonical leases and completion checkpoints. */
-export async function submitLegalPreparation(pool: pg.Pool, unparsed: unknown, submit: Submit) {
+export async function submitLegalPreparation(pool: pg.Pool, unparsed: JsonValue | undefined, submit: Submit) {
   const { id, payload, payloadHash } = await registerLegalPreparationDispatch(pool, unparsed)
   const token = randomUUID()
 

@@ -5,6 +5,7 @@ import { withSpace } from "../../../testing/withSpace.tsx"
 import { NewConversation } from "./NewConversation.tsx"
 
 const change = sampleChange("checkbox--checked")
+
 const place = {
   changeId: change.id,
   shotId: sampleShot(change.id).id,

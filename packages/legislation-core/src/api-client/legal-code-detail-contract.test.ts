@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { ZodError } from "zod"
 import { validateLegalCodeResponse } from "./legal-codes-contract"
 

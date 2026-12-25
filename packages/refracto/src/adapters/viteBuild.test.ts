@@ -1,6 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { fingerprintViteBuild } from "./viteBuild.ts"
@@ -19,7 +19,7 @@ async function read(buildDir: string | Promise<string>): Promise<StoryFingerprin
 
 /** Lists the stories that have the same fingerprint in both builds. */
 function findSame(before: StoryFingerprints, after: StoryFingerprints): string[] {
-  return [...after.stories].filter(([id, story]) => before.stories.get(id) === story).map(([id]) => id)
+  return [...after.stories].flatMap(([id, story]) => (before.stories.get(id) === story ? [id] : []))
 }
 
 /** Changes a finished build, whose names stay the same. */
@@ -58,6 +58,7 @@ it("changes every story that loads a changed file, directly or through another o
     [`assets/item-${name}.js`]: `import"./list-${name}.js"`,
     [`assets/theme-${name}.css`]: `h1{color:${color}}`
   })
+
   const withMenu = (name?: string) => ({ ...stories, menu: `import("./list-${name ?? "a1b2c3d4"}.js")` })
   const before = await read(createFakeViteStorybook(withMenu(), { files: files("red") }))
   const repainted = await read(createFakeViteStorybook(withMenu(), { files: files("blue") }))
@@ -104,12 +105,14 @@ it("changes every story when two files that nothing seems to load change places"
 
 it("expects a story to ask for its own files, but not for those of another story", async () => {
   const card = 'draw(new URL("card.png",import.meta.url))'
+
   const { expects } = await read(
     createFakeViteStorybook(
       { ...stories, card },
       { files: { "assets/card.png": "", "assets/loose.png": "", "logo.svg": "" } }
     )
   )
+
   const files = ["iframe.html", "assets/card.png", "assets/loose.png", "logo.svg", "assets/missing.png"]
 
   expect(files.filter((file) => expects("card", file))).toEqual(files)

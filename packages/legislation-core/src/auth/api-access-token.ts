@@ -1,6 +1,7 @@
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
+
 const DEFAULT_TIMEOUT_MILLISECONDS = 5_000
 const DEFAULT_REFRESH_EARLY_MILLISECONDS = 60_000
 const MAXIMUM_RESPONSE_BYTES = 65_536

@@ -158,14 +158,14 @@ export const CompetitorDomainInputSchema = z.string().transform((value, context)
  * hostnames are stored in, so the two can be compared directly.
  */
 export function normalizeOwnedDomains(values: string[]) {
-  const normalized = values
-    .map((value) =>
-      value
-        .trim()
-        .toLowerCase()
-        .replace(/^www\./u, "")
-    )
-    .filter(Boolean)
+  const normalized = values.flatMap((value) => {
+    const domain = value
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./u, "")
+
+    return domain ? [domain] : []
+  })
 
   return [...new Set(normalized)].sort()
 }

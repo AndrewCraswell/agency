@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { calibration, cluster, detectorContext, flatMonths } from "../fixtures/clusters"
 import { adequatelyCovered } from "./adequately-covered"
 import { answerableQuestion } from "./answerable-question"

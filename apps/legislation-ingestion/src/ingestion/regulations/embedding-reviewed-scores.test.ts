@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import { buildRegulatoryJudgmentPool } from "./embedding-judgments.js"
 import { scoreReviewedRegulatoryJudgments } from "./embedding-reviewed-scores.js"
 
@@ -9,7 +10,11 @@ const manifest = {
 
 const systems = [{ model: "fixture", queries: [{ queryId: "q", ranked: [{ id: "c" }, { id: "a" }, { id: "b" }] }] }]
 
-function reviewFor(input: unknown = manifest, noAnswer = false, reviewerKind: "automated" | "human" = "automated") {
+function reviewFor(
+  input: JsonValue | undefined = manifest,
+  noAnswer = false,
+  reviewerKind: "automated" | "human" = "automated"
+) {
   const pool = buildRegulatoryJudgmentPool(input, systems, 25)
 
   return {

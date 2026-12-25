@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { eq } from "drizzle-orm"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import type * as ArticleRepository from "./article-repository.server"
 import type { BlogWriterDatabase } from "./database.server"
 import { blogDrafts, blogIdeas, tenantStores } from "./schema.server"
@@ -10,7 +10,7 @@ const isRepositoryDatabaseUnderTest = testDatabaseUrl !== undefined && testDatab
 const describePostgres = isRepositoryDatabaseUnderTest ? describe : describe.skip
 const digest = "c".repeat(64)
 
-describePostgres.sequential("Article repository", () => {
+describePostgres("Article repository", { concurrent: false }, () => {
   const shopDomain = `articles-${randomUUID()}.myshopify.com`
   let database: BlogWriterDatabase
   let databasePool: Awaited<typeof import("./database.server")>["databasePool"]

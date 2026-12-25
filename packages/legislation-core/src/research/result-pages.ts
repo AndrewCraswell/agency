@@ -334,14 +334,16 @@ function preparePartialResult(
 }
 
 function detailPreview(name: string, data: { [key: string]: JSONValue }) {
-  const roots: Record<string, string> = {
-    get_person: "person",
-    get_organization: "organization",
-    get_event: "event",
-    get_supporting_material: "material"
-  }
+  const roots = new Map(
+    Object.entries({
+      get_person: "person",
+      get_organization: "organization",
+      get_event: "event",
+      get_supporting_material: "material"
+    })
+  )
 
-  const rootKey = roots[name]
+  const rootKey = roots.get(name)
   const identity = rootKey ? data[rootKey] : undefined
 
   if (!isRecord(identity) || !isString(identity.id)) {
@@ -355,7 +357,8 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
     input: { collection, recordId: id }
   })
 
-  let continuations: Record<string, JSONValue>
+  let continuations
+
   if (name === "get_person") {
     continuations = {
       terms: collection("person-terms"),
@@ -390,9 +393,11 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
       if (Array.isArray(page)) {
         return page.length
       }
+
       if (isRecord(page) && Array.isArray(page.items)) {
         return page.items.length
       }
+
       return 0
     })
   )
@@ -421,7 +426,7 @@ function detailPreview(name: string, data: { [key: string]: JSONValue }) {
     preview.truncated = truncated
     // These are fresh collection reads, not offsets into the shortened previews.
     preview.continuations = {
-      ...(isRecord(data.continuations) ? data.continuations : {}),
+      ...(isRecord(data.continuations) && data.continuations),
       ...continuations
     }
 
@@ -582,6 +587,7 @@ function prepareContentPage(
   const data = projectDiscoveryRecord(value, name !== "get_bill_text")
 
   let collection
+
   if (name === "get_bill_text" || name === "get_supporting_material") {
     collection = "sections"
   } else if (name === "get_bill_timeline") {
@@ -612,9 +618,11 @@ function prepareContentPage(
     if (preview) {
       return selectResultPage(0, preview.length, preview.candidate, fits, partial, 0)
     }
+
     if (fits(data)) {
       return data
     }
+
     return partial(data)
   }
 

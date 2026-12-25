@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "vitest"
+import { test } from "vite-plus/test"
 import { sentryVerificationConfig, verifySentryCanary } from "./verify-sentry-canary.mjs"
 
 const environment = {
@@ -26,7 +26,7 @@ test("polls recent project events and matches the exact canary tag client-side",
   const requests = []
   await verifySentryCanary(configuration, {
     fetch: async (input, init) => {
-      requests.push({ input: String(input), init })
+      requests.push({ input: input instanceof Request ? input.url : input.toString(), init })
 
       return Response.json(
         requests.length === 1

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import invariant from "tiny-invariant"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { chapterCollisionExample, federalRevisionExample, stateWordingExample } from "./comparisonExamples"
 import capture from "./fixtures/databaseDocuments.json"
 

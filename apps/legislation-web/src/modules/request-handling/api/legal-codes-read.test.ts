@@ -1,9 +1,10 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalCodesReader } from "./legal-codes-read"
 
 const id = "00000000-0000-4000-8000-000000000001"
@@ -43,7 +44,7 @@ function fixture() {
   const reader = createLegalCodesReader(pool, ["org", "other"])
   const read = reader.listCodes
 
-  const page = (input: unknown = {}, userId = "user", organizationId = "org") =>
+  const page = (input: JsonValue | undefined = {}, userId = "user", organizationId = "org") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId } }, () => read(input))
 
   function rows(values: unknown[]) {

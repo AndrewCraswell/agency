@@ -8,7 +8,7 @@ export type EmbeddingTokenizer = { id: string; count: (text: string) => number }
 type Model = EmbeddingRoute["model"]
 
 const tokenizers = new Map<Model, Promise<EmbeddingTokenizer>>()
-const checksum = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex")
+const checksum = (value: string) => createHash("sha256").update(value).digest("hex")
 
 /** Offline, pinned vocabularies. Only token counts are used; original source strings are never decoded or normalized. */
 export async function embeddingTokenizer(model: Model): Promise<EmbeddingTokenizer> {
@@ -31,7 +31,7 @@ async function loadTokenizer(model: Model): Promise<EmbeddingTokenizer> {
     // Node's require loader handles the package JSON without depending on preserved attributes.
     const ranks: unknown = createRequire(import.meta.url)("tiktoken/encoders/cl100k_base.json")
 
-    if (checksum(ranks) !== "49a4e05dea02c8fafbd50cc4725c4aab8f39386c0afedef118e0dfebc2fe523a") {
+    if (checksum(JSON.stringify(ranks)) !== "49a4e05dea02c8fafbd50cc4725c4aab8f39386c0afedef118e0dfebc2fe523a") {
       throw new Error("embedding_tokenizer_checksum_mismatch")
     }
 
@@ -62,8 +62,8 @@ async function loadTokenizer(model: Model): Promise<EmbeddingTokenizer> {
   ])
 
   if (
-    checksum(vocabulary) !== "6440fe8762298f69d122e526da960c3cbf922283f1467c142d614bdaf9b38163" ||
-    checksum(configuration) !== "56a8e94e9ff68361935f33982d907311a4a2ef15d29f75a596d2fefbb5d4a41d"
+    checksum(JSON.stringify(vocabulary)) !== "6440fe8762298f69d122e526da960c3cbf922283f1467c142d614bdaf9b38163" ||
+    checksum(JSON.stringify(configuration)) !== "56a8e94e9ff68361935f33982d907311a4a2ef15d29f75a596d2fefbb5d4a41d"
   ) {
     throw new Error("embedding_tokenizer_checksum_mismatch")
   }

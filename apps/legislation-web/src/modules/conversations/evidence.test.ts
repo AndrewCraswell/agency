@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   citedAnswerSchema,
   evidenceSnapshotSchema,
@@ -26,7 +27,7 @@ describe("conversation evidence", () => {
     const first = { id: "bill:us:119:hr:1", title: "Exact title ".repeat(20000) + "A", text: "Retained provision." }
     const second = { ...first, title: first.title.slice(0, -1) + "B" }
 
-    const project = (value: unknown) =>
+    const project = (value: JsonValue | undefined) =>
       projectResearchEvidence(value, (identity) => createHash("sha256").update(identity).digest("hex"))[0]!
 
     const evidence = project(first)
@@ -222,7 +223,7 @@ function createEvidenceId(identity: string) {
   return `evidence:${createHash("sha256").update(identity).digest("hex")}`
 }
 
-function project(data: unknown) {
+function project(data: JsonValue | undefined) {
   return projectResearchEvidence(data, createEvidenceId)
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { ocrPageRangeRepairPayloadSchema, runOcrPageRangeRepairTask } from "./ocr-page-range-repair-task.js"
 
 describe("OCR page-range repair task", () => {

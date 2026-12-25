@@ -61,8 +61,8 @@ Quick reference:
 - **Lint:** `oxlint` (not eslint) · **Format:** `oxfmt` (not prettier)
 - **Type-check:** TypeScript 7 RC native compiler via `pnpm check:types`
 - **Test:** Vitest via `pnpm test` · **Build:** Vite via `pnpm build`
-- **Package manager:** pnpm `>=11` on Node `>=24` · **Tasks:** Turborepo
-- **Git hooks:** lefthook (pre-commit: `oxlint --fix` + `oxfmt`; pre-push: `check:types`). Don't use `--no-verify`.
+- **Package manager:** pnpm `12` on Node `>=24.11` · **Tasks:** Vite+
+- **Git hooks:** Vite+ runs `vp staged` on commit and checks types and tests on push. Don't use `--no-verify`.
 - **Reuse first:** prefer `@mantine/hooks`, `ts-extras`, `ts-pattern`, and `tiny-invariant` over hand-rolled hooks /
   type helpers; narrow with type guards, not `as`.
 - **Product copy:** never use `·`, `•`, or another dot glyph as a visual separator.
@@ -73,7 +73,7 @@ Verify loop (must be clean before finishing): run **`pnpm verify`** (format, lin
 
 # Agency Monorepo — Project Guidelines
 
-A Turborepo + pnpm monorepo with React 19 and TypeScript applications. UI systems are selected at the app or
+A Vite+ and pnpm monorepo with React 19 and TypeScript applications. UI systems are selected at the app or
 product-surface boundary. Shared config lives in `@repo/*` packages under `packages/`. See [README.md](README.md) for
 setup and the [docs index](docs/README.md) for conventions.
 
@@ -82,8 +82,8 @@ setup and the [docs index](docs/README.md) for conventions.
 - **Lint:** `oxlint` (not eslint) · **Format:** `oxfmt` (not prettier).
 - **Type-check:** `tsc` from a pinned native TypeScript — keep the version aligned across packages.
 - **Test:** Vitest (jsdom unit + Storybook browser tests) · **Bundler/dev server:** Vite · **Workshop:** Storybook.
-- **Package manager:** pnpm (`>=11`) on Node `>=24`, enforced via root `engines` + `engine-strict`.
-- **Task runner:** Turborepo.
+- **Package manager:** pnpm (`12`) on Node `>=24.11`, enforced via root `engines` + `engine-strict`.
+- **Task runner:** Vite+.
 
 ## Build / verify loop
 
@@ -92,12 +92,11 @@ verification suite. Do not run these checks after each small edit. Once the impl
 relevant focused checks, then run the required final verification. If a check exposes related defects, batch the repairs
 before rerunning that check.
 
-Run `pnpm verify` before declaring work done — it must be clean. It runs `check` (oxfmt format + `oxlint` lint and `tsc`
-type-check deferred per-package via Turbo + `knip` once over the whole graph) then `test:coverage`. Formatting is
-global; lint and type-check are per-package; knip is root-only.
+Run `pnpm verify` before declaring work done. Vite+ runs formatting, lint, types, Knip and tests with coverage.
+Lint rejects all errors and warnings. Run `pnpm verify:legislation` for the full Legislation checks.
 
-Git hooks (lefthook): **pre-commit** runs `oxlint --fix` + `oxfmt` on staged files; **pre-push** runs
-`pnpm check:types`. Do not bypass them with `--no-verify` unless the user explicitly authorizes it for a failure wholly
+Vite+ runs `vp staged` before commit and `pnpm check:types` and `pnpm test` before push.
+ Do not bypass them with `--no-verify` unless the user explicitly authorizes it for a failure wholly
 caused by unrelated project work. That exception does not waive focused verification for the files being committed, and
 the commit handoff must record the unrelated blocker and the checks run directly. The scoring-device and prototype-PCB
 workstream currently has that permission for the unrelated legislation dependency-install failure.
@@ -105,7 +104,7 @@ workstream currently has that permission for the unrelated legislation dependenc
 ## Workspace layout
 
 - `apps/` — product applications.
-- **Reusable shared config** (extend these; don't redefine per package): `@repo/oxlint-config`,
+- **Reusable shared config** (extend these; don't redefine per package): `vite.config.ts`,
   `@repo/storybook-config`, `@repo/typescript-config`.
 
 ## Conventions
@@ -138,7 +137,7 @@ needs a human discussion**, not a silent add.
 ## Gotchas
 
 - Hosted on **GitHub** — use GitHub for PRs and issues.
-- oxlint rules live in the shared `@repo/oxlint-config` base; add new rules there so every package benefits.
+- oxlint rules live in the shared `vite.config.ts` base; add new rules there so every package benefits.
 
 ## Principles for development
 

@@ -1,8 +1,7 @@
 import { readdir, readFile, rm } from "node:fs/promises"
 import { createServer, type RequestListener } from "node:http"
-import type { AddressInfo } from "node:net"
 import path from "node:path"
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
@@ -31,11 +30,13 @@ function imageOf(run: RunRecord, key: string): string | null {
 describe("comparing with baselines", () => {
   it("passes an unchanged second run, then reports what changed, appeared, and went away", async () => {
     const project = await createProject()
+
     const stories = {
       same: `root.innerHTML = "<h1>Same</h1>"`,
       edited: `root.innerHTML = "<h1>Before</h1>"`,
       deleted: `root.innerHTML = "<h1>Deleted</h1>"`
     }
+
     const first = await project.run(stories)
 
     expect(summarizeRun(first)).toMatchObject({ passed: false, new: 3 })
@@ -58,6 +59,7 @@ describe("comparing with baselines", () => {
 
   it("captures every mode with its own viewport, color scheme, and globals", async () => {
     const project = await createProject()
+
     const run = await project.run(
       {
         story: `
@@ -85,8 +87,10 @@ describe("comparing with baselines", () => {
     const first = await project.run({ clock: `root.innerHTML = "<h1>9:41</h1>"` })
     await project.acceptEverything(first)
     expect(first.results[0]).not.toHaveProperty("isFlaky")
+
     const mark = (run: RunRecord, isFlaky: boolean) =>
       saveFlakyMark(project.records, run, { storyIds: ["clock"], isFlaky }, run)
+
     const later = { clock: `root.innerHTML = "<h1>9:42</h1>"` }
     await mark(first, true)
     const second = await project.run(later)
@@ -105,8 +109,10 @@ describe("comparing with baselines", () => {
 
   it("tells an unstable story apart from a changed one", async () => {
     const project = await createProject()
+
     const noise = `
       root.innerHTML = "<h1>" + performance.timeOrigin + "</h1>"`
+
     await project.acceptEverything(await project.run({ noise }))
     const run = await project.run({ noise })
 
@@ -125,6 +131,7 @@ describe("comparing with baselines", () => {
 
   it("keeps what a story shows late, and reports when that changes", async () => {
     const project = await createProject()
+
     // The first capture always comes too early, however slow this computer is.
     const opensLate = (list: string) => ({
       search: `
@@ -133,6 +140,7 @@ describe("comparing with baselines", () => {
         root.innerHTML = "<h1>Search</h1>"
         setTimeout(() => root.insertAdjacentHTML("beforeend", ${JSON.stringify(list)}), turn === 0 ? 60_000 : 300)`
     })
+
     const pale = (text: string) => `<p style="color: #ccc">${text}</p>`
     const first = await project.run(opensLate(pale("Ada")))
 
@@ -215,10 +223,12 @@ describe("comparing with baselines", () => {
 
   it("brings back an approved image that is missing, from whichever capture matches it", async () => {
     const project = await createProject()
+
     const approved = {
       same: `root.innerHTML = "<h1>Same</h1>"`,
       input: showInTurn("No focus ring", "No focus ring")
     }
+
     await project.acceptEverything(await project.run(approved))
     const listImages = async () => (await readdir(project.imagesDir, { recursive: true })).toSorted()
     const before = await listImages()
@@ -242,11 +252,13 @@ it("captures a run in parts that join into the same result", async () => {
   await project.acceptEverything(await project.run({ ...stories, removed: `root.innerHTML = "<h1>Old</h1>"` }))
   const whole = await project.run({ ...stories, c: `root.innerHTML = "<h1>C</h1>"` })
   const savedRuns = (await project.records.listRuns(10)).length
+
   // The fourth part has nothing to capture.
   const parts = await Promise.all(
     [1, 2, 3, 4].map(async (index) => {
       const part = { index, count: 4 }
       let plannedKeys: readonly string[] = []
+
       const run = await project.run(
         { ...stories, c: `root.innerHTML = "<h1>C</h1>"` },
         { part, onStart: ({ keys }) => void (plannedKeys = keys) }
@@ -255,6 +267,7 @@ it("captures a run in parts that join into the same result", async () => {
       return { part, plannedKeys, run, captures: null }
     })
   )
+
   const describeResults = ({ results }: typeof whole) =>
     results.map(({ key, outcome }) => [key, outcome.status === "captured" ? outcome.visual : outcome.status])
 
@@ -267,6 +280,7 @@ const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
 
 describe("capturing only what can have changed", () => {
   const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
+
   const stories = {
     button: heading("Button"),
     card: heading("Card"),
@@ -274,7 +288,9 @@ describe("capturing only what can have changed", () => {
     logo: `await fetch("/logo.svg"); ${heading("Logo")}`,
     online: `await fetch("http://localhost:9/font").catch(() => null); ${heading("Online")}`
   }
+
   const files = { "logo.svg": "<svg/>", "unused.svg": "<svg/>" }
+
   const describeResults = (results: RunRecord["results"]) =>
     results.map(({ key, outcome, unchangedSince }) => ({ key, outcome, unchangedSince }))
 
@@ -288,16 +304,20 @@ describe("capturing only what can have changed", () => {
 
   it("leaves out the stories that load the same files, and reports them all", async () => {
     const { project, captures } = await createApprovedProject()
+
     const build = await createFakeViteStorybook(
       { ...stories, card: heading("Bigger card") },
       { files: { ...files, "unused.svg": "<svg><path/></svg>" } }
     )
+
     const whole = await project.run(build)
     const captured: string[] = []
+
     const run = await project.run(build, {
       onlyChangedSince: captures,
       onResult: ({ storyId }) => captured.push(storyId)
     })
+
     const [button, card, logo, online] = describeResults(run.results)
 
     expect(captured.toSorted()).toEqual(["card", "online"])
@@ -317,6 +337,7 @@ describe("capturing only what can have changed", () => {
   it("captures everything after a change to a file that a story asked for", async () => {
     const { project, captures } = await createApprovedProject()
     let plan: RunPlan | undefined
+
     const run = await project.run(
       await createFakeViteStorybook(stories, { files: { ...files, "logo.svg": "<svg><path/></svg>" } }),
       { onlyChangedSince: captures, onStart: (started) => void (plan = started) }
@@ -329,6 +350,7 @@ describe("capturing only what can have changed", () => {
   it("captures everything after a change to the list of stabilizers", async () => {
     const { project, captures } = await createApprovedProject()
     const build = await createFakeViteStorybook(stories, { files })
+
     const planWith = async (stabilizers: StabilizerSettings) => {
       let plan: RunPlan | undefined
       await project.run(build, {
@@ -351,6 +373,7 @@ describe("capturing only what can have changed", () => {
   it("always captures a story that asks for another story's file in a way that its own files don't show", async () => {
     const project = await createProject()
     const show = (address: string) => `root.textContent = await (await fetch(${address})).text()`
+
     const createBuild = (text: string) =>
       createFakeViteStorybook(
         // Without a hash in its name, the file can change while the scripts stay the same.
@@ -361,6 +384,7 @@ describe("capturing only what can have changed", () => {
         },
         { files: { "assets/data.json": text } }
       )
+
     const { run, captures } = await project.runInFull(await createBuild("Before"))
     await project.acceptEverything(run)
     const { results } = await project.run(await createBuild("After"), { onlyChangedSince: captures })
@@ -376,10 +400,12 @@ describe("capturing only what can have changed", () => {
   it("divides only what is left between machines, and joins it into a whole run", async () => {
     const { project, captures } = await createApprovedProject()
     const build = await createFakeViteStorybook({ ...stories, card: heading("Bigger card") }, { files })
+
     const parts = await Promise.all(
       [1, 2].map(async (index) => {
         const part = { index, count: 2 }
         let plannedKeys: readonly string[] = []
+
         const run = await project.run(build, {
           onlyChangedSince: captures,
           part,
@@ -405,7 +431,13 @@ describe("capturing only what can have changed", () => {
     })
     onTestFinished(() => void host.close())
 
-    return `http://127.0.0.1:${(host.address() as AddressInfo).port}`
+    const address = host.address()
+
+    if (!(address instanceof Object)) {
+      throw new Error("Expected a listening TCP server")
+    }
+
+    return `http://127.0.0.1:${address.port}`
   }
 
   /** Shows a picture from another host, or its text if the browser may not use it. */
@@ -417,7 +449,9 @@ describe("capturing only what can have changed", () => {
       const access = { "access-control-allow-origin": headers.origin, "access-control-allow-credentials": "true" }
       response.writeHead(200, { ...access, "content-type": "image/svg+xml", "set-cookie": "member=yes" }).end(PICTURE)
     })
+
     const project = await createProject()
+
     const { captures } = await project.runInFull(
       await createFakeViteStorybook({
         visitor: showPicture(`${host}/public`),
@@ -434,10 +468,12 @@ describe("capturing only what can have changed", () => {
   it("leaves out a story with a picture from another host for as long as the page gets the same one", async () => {
     let picture = PICTURE
     let isAllowed = true
+
     const host = await startHost(({ headers }, response) => {
       const access = isAllowed ? { "access-control-allow-origin": headers.origin } : {}
       response.writeHead(200, { ...access, "content-type": "image/svg+xml", "cache-control": "no-store" }).end(picture)
     })
+
     const project = await createProject()
     const build = await createFakeViteStorybook({ button: heading("Button"), online: showPicture(`${host}/logo.svg`) })
     const { run, captures } = await project.runInFull(build)
@@ -458,6 +494,7 @@ describe("capturing only what can have changed", () => {
 
   it("leaves out stories that share a font from another host, which the browser loads only once", async () => {
     let requests = 0
+
     const host = await startHost((_request, response) => {
       requests += 1
       response
@@ -468,13 +505,16 @@ describe("capturing only what can have changed", () => {
         })
         .end(BOX_FONT)
     })
+
     const url = `${host}/boxes.ttf`
     const style = `<style>@font-face { font-family: Boxes; src: url(${url}) } h1 { font-family: Boxes }</style>`
     const names = ["one", "two", "three", "four", "five", "six"]
     const project = await createProject()
+
     const build = await createFakeViteStorybook(
       Object.fromEntries(names.map((name) => [name, `root.innerHTML = "${style}<h1>${name}</h1>"`]))
     )
+
     const { run, captures } = await project.runInFull(build)
     await project.acceptEverything(run)
 
@@ -514,12 +554,14 @@ describe("stories that fail", () => {
   it("gives a story that failed a second try, and says that it needed one", async () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1>Menu</h1>"`
+
     const failOnce = `
       if (window.name === "") {
         window.name = "tried"
         emit("playFunctionThrewException", new Error("Unable to find the menu"))
       }
       ${show}`
+
     await project.acceptEverything(await project.run({ menu: show }))
     const run = await project.run({ menu: failOnce })
 
@@ -528,6 +570,7 @@ describe("stories that fail", () => {
 
   it("reports each kind of failure and still captures the rest", async () => {
     const project = await createProject()
+
     const run = await project.run(
       {
         fine: `root.innerHTML = "<h1>Fine</h1>"`,

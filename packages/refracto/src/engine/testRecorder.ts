@@ -76,7 +76,9 @@ interface InstrumentedCall {
 /** The part of Storybook that wraps the functions a play function calls. */
 interface Instrumenter {
   getState(storyId: string): { renderPhase?: string }
-  invoke(...parameters: [callback: unknown, object: unknown, call: { id: string }, options: unknown]): unknown
+  invoke(
+    ...parameters: [callback: unknown, object: unknown, call: { id: string }, options: unknown]
+  ): void | Promise<void>
   update(call: InstrumentedCall): void
 }
 
@@ -117,12 +119,16 @@ export function recordTest() {
   let end: number | null = null
   let thrown: CallError | undefined
 
+  function isText(value: RecordedValue): value is string {
+    return value?.constructor === String
+  }
+
   function shorten(value: RecordedValue): RecordedValue {
-    if (typeof value === "string") {
+    if (isText(value)) {
       return value.slice(0, mostText)
     }
 
-    if (typeof value !== "object" || value === null) {
+    if (!(value instanceof Object)) {
       return value
     }
 
@@ -136,7 +142,7 @@ export function recordTest() {
       },
       __function__,
       __regexp__,
-      name: typeof name === "string" || (typeof name === "object" && name?.__regexp__) ? shorten(name) : undefined
+      name: isText(name) || (name instanceof Object && name?.__regexp__) ? shorten(name) : undefined
     }
   }
 
@@ -169,7 +175,8 @@ export function recordTest() {
 
   /** `getState` and `invoke` keep doing what they did. `update` only prepares what Storybook's own panel shows. */
   function adopt(instrumenter: Instrumenter) {
-    const { getState, invoke } = instrumenter
+    const getState = instrumenter.getState.bind(instrumenter)
+    const invoke = instrumenter.invoke.bind(instrumenter)
 
     // It sorts every earlier call again for each new one, which takes 15 seconds for 400 steps.
     instrumenter.update = record
@@ -177,13 +184,13 @@ export function recordTest() {
     instrumenter.invoke = (callback, object, call, options) => {
       startTimes.set(call.id, performance.now())
 
-      return invoke.call(instrumenter, callback, object, call, options)
+      return invoke(callback, object, call, options)
     }
 
     // For a moment after the test, Storybook would make every call throw. A story that forgets an `await` would then stop
     // halfway, and look different from the same story without a recorder.
     instrumenter.getState = (storyId) => {
-      const state = getState.call(instrumenter, storyId)
+      const state = getState(storyId)
 
       return state.renderPhase === "played" ? { ...state, renderPhase: "completing" } : state
     }
@@ -205,8 +212,10 @@ export function recordTest() {
     }
   }
 
-  const toText = (value: unknown) =>
-    typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : null
+  const toText = <Value>(value: Value) =>
+    value?.constructor === String || value?.constructor === Number || value?.constructor === Boolean
+      ? String(value)
+      : null
 
   function readError(): RecordedError | null {
     if (!thrown) {
@@ -251,7 +260,7 @@ export function recordTest() {
         hasEnded: end !== null,
         calls: [...calls.values()].map(({ exception: _exception, ...call }) => call),
         error: readError(),
-        code: String(globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.playFunction ?? "")
+        code: globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.playFunction?.toString() ?? ""
       }
     }
   }

@@ -260,19 +260,10 @@ export async function readOpportunityList(shopDomain: string): Promise<Opportuni
   return {
     importId: latest.importId,
     measuredAt: (latest.completedAt ?? latest.requestedAt).toISOString(),
-    calibration: readCalibration(latest.calibration),
+    calibration: latest.calibration,
     opportunities: listed.filter((entry) => !entry.isSuppressed).map((entry) => entry.row),
     suppressed: listed.filter((entry) => entry.isSuppressed).map((entry) => entry.row)
   }
-}
-
-/** The thresholds the run was judged against, or nothing when it predates them. */
-function readCalibration(stored: Record<string, unknown> | null) {
-  if (stored === null) {
-    return null
-  }
-
-  return stored as unknown as Calibration
 }
 
 /**

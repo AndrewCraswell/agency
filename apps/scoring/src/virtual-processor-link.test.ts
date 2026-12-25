@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { encodeTransportFrame } from "./transport-frame.js"
 import { createVirtualClock } from "./virtual-clock.js"
 import {
@@ -297,28 +297,35 @@ describe("virtual processor link", () => {
     const link = createVirtualProcessorLink()
 
     for (const invalid of invalidValues) {
-      expect(() => link.send("stm32", invalid as Uint8Array)).toThrow(Error)
+      // @ts-expect-error The link accepts only byte arrays.
+      expect(() => link.send("stm32", invalid)).toThrow(Error)
     }
 
-    expect(() => link.send("other" as "stm32", valid)).toThrow(
+    // @ts-expect-error Only processor identities can send.
+    expect(() => link.send("other", valid)).toThrow(
       new TypeError("Virtual processor link endpoint must be stm32 or esp32")
     )
-    expect(() => createVirtualProcessorLink(null as never)).toThrow(
+    // @ts-expect-error Link options cannot be null.
+    expect(() => createVirtualProcessorLink(null)).toThrow(
       new TypeError("Virtual processor link options must be an object")
     )
-    expect(() => createVirtualProcessorLink({ clock: {} as never })).toThrow(
+    // @ts-expect-error Clocks must implement the virtual clock interface.
+    expect(() => createVirtualProcessorLink({ clock: {} })).toThrow(
       new TypeError("Virtual processor link clock must be a virtual clock")
     )
     expect(() => createVirtualProcessorLink({ queueCapacity: -1 })).toThrow(Error)
     expect(() => createVirtualProcessorLink({ queueCapacity: MAX_VIRTUAL_LINK_QUEUE_CAPACITY + 1 })).toThrow(Error)
-    expect(() => createVirtualProcessorLink({ faultScript: "bad" as never })).toThrow(Error)
+    // @ts-expect-error A fault script is a sequence of faults.
+    expect(() => createVirtualProcessorLink({ faultScript: "bad" })).toThrow(Error)
     expect(() =>
       createVirtualProcessorLink({
         faultScript: Array.from({ length: MAX_VIRTUAL_LINK_FAULT_SCRIPT_ENTRIES + 1 }, () => ({ kind: "loss" }))
       })
     ).toThrow(Error)
-    expect(() => createVirtualProcessorLink({ onAttempt: "bad" as never })).toThrow(Error)
-    expect(() => createVirtualProcessorLink({ onDelivery: "bad" as never })).toThrow(Error)
+    // @ts-expect-error The attempt observer must be callable.
+    expect(() => createVirtualProcessorLink({ onAttempt: "bad" })).toThrow(Error)
+    // @ts-expect-error The delivery observer must be callable.
+    expect(() => createVirtualProcessorLink({ onDelivery: "bad" })).toThrow(Error)
 
     const invalidFaults: unknown[] = [
       null,
@@ -332,7 +339,8 @@ describe("virtual processor link", () => {
     ]
 
     for (const fault of invalidFaults) {
-      expect(() => createVirtualProcessorLink({ faultScript: [fault as VirtualLinkFault] })).toThrow(Error)
+      // @ts-expect-error Every scripted fault must follow the fault contract.
+      expect(() => createVirtualProcessorLink({ faultScript: [fault] })).toThrow(Error)
     }
 
     const invalidOffset = createVirtualProcessorLink({

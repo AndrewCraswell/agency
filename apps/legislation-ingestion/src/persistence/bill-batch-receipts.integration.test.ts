@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { upsertBillAggregate, upsertBillAggregates } from "./bill-aggregates.js"
 import { assertBillBatchOwnership, claimBillBatchOwnership, releaseBillBatchOwnership } from "./bill-batch-ownership.js"
 import { reconcileUntouchedDocumentAlias } from "./document-alias-reconciliation.js"
@@ -19,7 +19,7 @@ if (databaseUrl && new URL(databaseUrl).pathname !== "/legislation_test") {
 
 const describePostgres = databaseUrl ? describe : describe.skip
 
-describePostgres.sequential("atomic bill batch receipts", () => {
+describePostgres("atomic bill batch receipts", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 })
   const database = drizzle(pool, { schema })
   const jurisdictionId = "jurisdiction:receipt-test"

@@ -5,8 +5,9 @@ import { isNumber, isString } from "es-toolkit"
  * This module does not read a clock. A caller supplies the revision identity
  * and receives the canonical, deeply frozen table for that identity.
  */
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export type TimingTableRevision = "timing-1"
 
 export type TimingTable = {
@@ -67,11 +68,11 @@ function deepFreeze<const Value>(value: Value): Value {
   return value
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
-function requireExactKeys(value: unknown, keys: readonly string[], path: string): JsonFields {
+function requireExactKeys<Input>(value: Input, keys: readonly string[], path: string): JsonFields {
   if (!isRecord(value)) {
     throw new TypeError(`${path} must be an object`)
   }
@@ -85,7 +86,7 @@ function requireExactKeys(value: unknown, keys: readonly string[], path: string)
   return value
 }
 
-function requireSafeInteger(value: unknown, path: string, unit: "count" | "microsecond"): number {
+function requireSafeInteger(value: JsonValue | undefined, path: string, unit: "count" | "microsecond"): number {
   if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${path} must be a non-negative safe integer ${unit} value`)
   }
@@ -93,7 +94,7 @@ function requireSafeInteger(value: unknown, path: string, unit: "count" | "micro
   return value
 }
 
-function requireWithin(value: unknown, min: number, max: number, path: string): number {
+function requireWithin(value: JsonValue | undefined, min: number, max: number, path: string): number {
   const timing = requireSafeInteger(value, path, "microsecond")
 
   if (timing < min || timing > max) {
@@ -103,7 +104,7 @@ function requireWithin(value: unknown, min: number, max: number, path: string): 
   return timing
 }
 
-function requireExact(value: unknown, expected: number, path: string): void {
+function requireExact(value: JsonValue | undefined, expected: number, path: string): void {
   if (value !== expected) {
     throw new RangeError(`${path} must equal the approved timing-1 value ${expected}`)
   }
@@ -116,7 +117,7 @@ function requireExact(value: unknown, expected: number, path: string): void {
  * released selection is checked. A value merely inside a published tolerance
  * is not a substitute for a new reviewed revision.
  */
-export function validateTimingTable(candidate: unknown): asserts candidate is TimingTable {
+export function validateTimingTable<Input>(candidate: Input): asserts candidate is Input & TimingTable {
   const table = requireExactKeys(candidate, ["epee", "foil", "revision", "sabre"], "Timing table")
 
   if (table.revision !== "timing-1") {
@@ -196,7 +197,7 @@ export function validateTimingTable(candidate: unknown): asserts candidate is Ti
 }
 
 /** Loads the canonical immutable table for a known revision, or fails closed. */
-export function loadTimingTable(revision: unknown): TimingTable {
+export function loadTimingTable(revision: JsonValue | undefined): TimingTable {
   if (!isString(revision)) {
     throw new TypeError("Timing-table revision must be a string")
   }

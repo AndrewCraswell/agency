@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
@@ -9,10 +9,12 @@ const scope: BaselineScope = {
   commit: "abc",
   environment: { id: "windows-chromium-151-aaaa", os: "windows", browser: "chromium", browserVersion: "151" }
 }
+
 const upgraded: BaselineScope = {
   ...scope,
   environment: { ...scope.environment, id: "windows-chromium-152-bbbb", browserVersion: "152" }
 }
+
 const entry = { image: "one", violations: { "color-contrast": 2 } }
 
 function createRun(id: string): RunRecord {
@@ -71,12 +73,14 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
     it("starts each change to a run from what the one before it saved", async () => {
       const store = await createStore()
       await store.saveRun({ ...createRun("2026-01-01"), title: "" })
+
       const add = (letter: string) =>
         store.updateRun("2026-01-01", async (run) => ({ ...run, title: `${run.title}${letter}` }))
+
       const changed = await Promise.all(["a", "b", "c", "d", "e"].map(add))
 
-      expect([...((await store.loadRun("2026-01-01"))?.title ?? "")].toSorted()).toEqual(["a", "b", "c", "d", "e"])
-      expect(changed.map(({ title }) => title?.length).toSorted()).toEqual([1, 2, 3, 4, 5])
+      expect(Array.from((await store.loadRun("2026-01-01"))?.title ?? "").toSorted()).toEqual(["a", "b", "c", "d", "e"])
+      expect(changed.map(({ title }) => title?.length).toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 2, 3, 4, 5])
     })
 
     it("keeps a run as it was when a change fails, and refuses to change one that doesn't exist", async () => {

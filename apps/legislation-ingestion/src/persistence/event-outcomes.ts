@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { eventAgendaItems, eventOutcomeLinks, eventOutcomes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, QueryResult } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { isBoolean, isNumber, isString } from "es-toolkit"
@@ -107,7 +107,7 @@ export async function upsertCanonicalEventOutcomes(
     })
 }
 
-export function normalizeCanonicalEventOutcome(input: unknown): typeof eventOutcomes.$inferInsert {
+export function normalizeCanonicalEventOutcome(input: QueryResult): typeof eventOutcomes.$inferInsert {
   if (!isRecord(input)) {
     throw new LegislationError("invalid_request", "Canonical event outcome must be an object")
   }
@@ -187,7 +187,7 @@ async function assertAgendaAssociations(
   }
 }
 
-function canonicalClassification(value: unknown): "action" | "vote" | "disposition" | "note" {
+function canonicalClassification(value: QueryResult): "action" | "vote" | "disposition" | "note" {
   if (value === "action" || value === "vote" || value === "disposition" || value === "note") {
     return value
   }
@@ -195,7 +195,7 @@ function canonicalClassification(value: unknown): "action" | "vote" | "dispositi
   throw new LegislationError("invalid_request", "classification must be canonical")
 }
 
-function canonicalLinkMethod(value: unknown): "deterministic-id" | "explicit" {
+function canonicalLinkMethod(value: QueryResult): "deterministic-id" | "explicit" {
   if (value === "deterministic-id" || value === "explicit") {
     return value
   }
@@ -223,11 +223,11 @@ function assertTarget(
   throw new LegislationError("invalid_request", "Outcome target must match its canonical classification")
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
-function requiredInputText(value: unknown, name: string): string {
+function requiredInputText(value: QueryResult, name: string): string {
   if (!isString(value) || value.trim().length === 0) {
     throw new LegislationError("invalid_request", `${name} must be non-empty`)
   }
@@ -235,7 +235,7 @@ function requiredInputText(value: unknown, name: string): string {
   return value
 }
 
-function optionalInputText(value: unknown, name: string): string | null {
+function optionalInputText(value: QueryResult, name: string): string | null {
   if (value === undefined || value === null) {
     return null
   }
@@ -243,7 +243,7 @@ function optionalInputText(value: unknown, name: string): string | null {
   return requiredInputText(value, name)
 }
 
-function requiredBoolean(value: unknown, name: string): boolean {
+function requiredBoolean(value: QueryResult, name: string): boolean {
   if (!isBoolean(value)) {
     throw new LegislationError("invalid_request", `${name} must be boolean`)
   }
@@ -251,7 +251,7 @@ function requiredBoolean(value: unknown, name: string): boolean {
   return value
 }
 
-function requiredDate(value: unknown, name: string): Date {
+function requiredDate(value: QueryResult, name: string): Date {
   if (!(value instanceof Date) || Number.isNaN(value.valueOf())) {
     throw new LegislationError("invalid_request", `${name} must be a valid Date`)
   }
@@ -259,7 +259,7 @@ function requiredDate(value: unknown, name: string): Date {
   return value
 }
 
-function requiredIsoDate(value: unknown, name: string): string {
+function requiredIsoDate(value: QueryResult, name: string): string {
   if (!isString(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new LegislationError("invalid_request", `${name} must be an ISO date`)
   }
@@ -273,7 +273,7 @@ function requiredIsoDate(value: unknown, name: string): string {
   return value
 }
 
-function requiredNonnegativeInteger(value: unknown, name: string): number {
+function requiredNonnegativeInteger(value: QueryResult, name: string): number {
   if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0) {
     throw new LegislationError("invalid_request", `${name} must be a non-negative integer`)
   }
@@ -281,7 +281,7 @@ function requiredNonnegativeInteger(value: unknown, name: string): number {
   return value
 }
 
-function optionalDate(value: unknown, name: string): Date | null {
+function optionalDate(value: QueryResult, name: string): Date | null {
   if (value === undefined || value === null) {
     return null
   }

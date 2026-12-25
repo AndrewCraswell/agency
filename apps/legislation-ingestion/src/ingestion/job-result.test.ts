@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createJobCounts, ingestionFailureSummary } from "./job-result.js"
 
 describe("ingestion failure summaries", () => {

@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { pageSchema } from "./envelopes"
 
@@ -49,27 +50,29 @@ export const legalAgenciesResponseSchema = pageSchema.extend({
   data: z.array(legalAgencyDirectoryEntrySchema).max(100)
 })
 
-export function validateLegalAgenciesResponse(value: unknown, request: LegalAgenciesRequest) {
-  const input = legalAgenciesRequestSchema.parse(request)
-  const response = legalAgenciesResponseSchema.parse(value)
-  const query = input.q?.toLocaleLowerCase("en-US")
+export const validateLegalAgenciesResponse = withParsedInput(
+  legalAgenciesResponseSchema,
+  (response, request: LegalAgenciesRequest) => {
+    const input = legalAgenciesRequestSchema.parse(request)
+    const query = input.q?.toLocaleLowerCase("en-US")
 
-  if (
-    response.meta.limit !== input.limit ||
-    response.data.length > input.limit ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null) ||
-    new Set(response.data.map((row) => row.sourceAgencyId)).size !== response.data.length ||
-    response.data.some(
-      (row) =>
-        (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
-        (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
-        (query !== undefined &&
-          ![row.name, ...row.aliases].some((name) => name.toLocaleLowerCase("en-US").includes(query)))
-    )
-  ) {
-    throw new Error("legal_agencies_response_mismatch")
+    if (
+      response.meta.limit !== input.limit ||
+      response.data.length > input.limit ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null) ||
+      new Set(response.data.map((row) => row.sourceAgencyId)).size !== response.data.length ||
+      response.data.some(
+        (row) =>
+          (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
+          (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
+          (query !== undefined &&
+            ![row.name, ...row.aliases].some((name) => name.toLocaleLowerCase("en-US").includes(query)))
+      )
+    ) {
+      throw new Error("legal_agencies_response_mismatch")
+    }
+
+    return response
   }
-
-  return response
-}
+)

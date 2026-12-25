@@ -5,12 +5,21 @@
   "tags": ["-vendored"],
   "workspaces": {
     ".": {
-      "entry": ["turbo/generators/config.ts"],
-      "ignoreDependencies": ["@vitest/expect"]
+      "entry": ["turbo/generators/config.ts", "tools/oxlint/anti-slop/index.ts"],
+      "ignoreDependencies": ["@vitest/expect", "eslint-plugin-storybook"],
+      "ignoreBinaries": ["tsc"]
+    },
+    "apps/outstand": {
+      "entry": [
+        "cloudflare.config.ts!",
+        "tests/capture.mjs",
+        "tests/{recordVisualSample,visual.config}.mjs",
+        "tools/erd.tsx"
+      ],
+      "ignoreDependencies": ["swagger-ui-dist"]
     },
     "apps/scoring": {
-      "entry": ["simulator/src/**/*.test.{ts,tsx}"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
+      "entry": ["simulator/src/**/*.test.{ts,tsx}", "simulator/vite.config.ts", "simulator/src/main.tsx"]
     },
     "apps/legislation-web": {
       "entry": [
@@ -23,15 +32,14 @@
         "scripts/{next,tool,infra-what-if,smoke-dependencies,smoke-deployment,smoke-foundation,smoke-local}.mjs!",
         "scripts/smoke-api.ts!",
         "scripts/webhook-verification-receiver/receiver.mjs!",
-        "tools/**/!(*.test|*-worker).{ts,mjs}!"
+        "tools/**/!(*.test|*-worker).{ts,mjs}!",
+        "scripts/{migrate,migrate-production,query-plan}.ts!"
       ],
-      "ignoreDependencies": ["@repo/oxlint-config", "@swc/helpers"]
+      "ignoreDependencies": ["@swc/helpers"]
     },
     "apps/legislation-ingestion": {
       "entry": [
         "trigger.config.ts!",
-        "scripts/check-api-ingestion-contract.ts!",
-        "scripts/tool.mjs!",
         "src/cli/{main,document-relay}.ts!",
         "src/trigger/tasks/**/!(*.test).ts!",
         "src/ingestion/regulations/workers/*.ts!",
@@ -39,49 +47,24 @@
         "python/{openstates_runner,prepare_openstates,openstates_source_policy,alaska_journal}.py!",
         "python/regulations/parse_xml.py!",
         "tools/**/!(*.test|*-worker).{ts,mjs}!"
-      ],
-      "ignoreDependencies": ["@repo/oxlint-config"]
-    },
-    "apps/legislation-mcp": {
-      "entry": ["src/main.ts!", "scripts/smoke-deployment.mjs!"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
-    },
-    "packages/legislation-core": {
-      "entry": ["scripts/database.ts!", "drizzle.config.ts!"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
-    },
-    "packages/legislation-diffing": {
-      "ignoreDependencies": ["@repo/oxlint-config"]
-    },
-    "packages/refracto": {
-      "entry": [
-        "refracto.config.ts",
-        "src/engine/comparisonThread.ts!",
-        "src/web/**/*.stories.tsx",
-        "src/fixtures/testStorybook/*.{ts,tsx}",
-        ".storybook/{main,preview}.ts{,x}"
-      ],
-      "ignoreDependencies": [
-        "@repo/oxlint-config",
-        "@chromatic-com/storybook",
-        "@storybook/addon-a11y",
-        "@storybook/addon-vitest"
       ]
     },
-    "packages/refracto-cloudflare": {
-      "entry": ["src/worker.ts!"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
+    "apps/legislation-mcp": {
+      "entry": ["src/main.ts!"]
     },
-    "packages/refracto-container": {
-      "entry": ["image/server.mjs!"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
+    "packages/legislation-core": {
+      "entry": [
+        "scripts/database.ts!",
+        "scripts/{query-statistics,reconcile-vote-date,reconcile-vote-order-indexes}.ts!"
+      ]
     },
     "apps/blog-writer": {
       "entry": [
         "app/**/*.stories.tsx",
         ".storybook/{main,preview}.ts{,x}",
         "app/shopify.server.ts",
-        "app/persistence/contracts.server.ts"
+        "app/persistence/contracts.server.ts",
+        "app/persistence/migrate.server.ts!"
       ],
       "ignoreIssues": {
         "app/components/tiptap-icons/**": ["files", "exports", "duplicates"],
@@ -92,7 +75,6 @@
         "app/lib/tiptap-utils.ts": ["files", "exports", "duplicates"]
       },
       "ignoreDependencies": [
-        "@repo/oxlint-config",
         "@axe-core/playwright",
         "@playwright/test",
         "@storybook/addon-a11y",
@@ -110,16 +92,27 @@
       "ignoreBinaries": ["graphql-codegen", "shopify"]
     },
     "packages/scoring-circuit": {
-      "entry": ["src/*.test.{ts,tsx}"],
-      "ignoreDependencies": ["@repo/oxlint-config"]
+      "entry": ["src/*.test.{ts,tsx}", "src/{build,export-pcb,run-electrical-simulations}.ts!"],
+      "ignoreDependencies": ["@tscircuit/runframe"]
     },
     "packages/storybook-config": {
-      "ignoreDependencies": [
-        "@repo/oxlint-config",
-        "@chromatic-com/storybook",
-        "@storybook/addon-a11y",
-        "@storybook/addon-vitest"
-      ]
+      "ignoreDependencies": ["@chromatic-com/storybook", "@storybook/addon-a11y", "@storybook/addon-vitest"]
+    },
+    "packages/refracto": {
+      "entry": [
+        "refracto.config.ts",
+        "src/engine/comparisonThread.ts!",
+        "src/web/**/*.stories.tsx",
+        "src/fixtures/testStorybook/*.{ts,tsx}",
+        ".storybook/{main,preview}.ts{,x}"
+      ],
+      "ignoreDependencies": ["@chromatic-com/storybook", "@storybook/addon-a11y", "@storybook/addon-vitest"]
+    },
+    "packages/refracto-cloudflare": {
+      "entry": ["src/worker.ts!"]
+    },
+    "packages/refracto-container": {
+      "entry": ["image/server.mjs!"]
     }
   }
 }

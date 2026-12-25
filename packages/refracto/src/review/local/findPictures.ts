@@ -23,14 +23,17 @@ export async function findPictures(
   const { before, after } = findLooks(result)
   const ignored = [before, after].flatMap((look) => look?.ignored?.areas ?? [])
   const find = async (look: StoredLook | null) => look && findPicture(look.image)
+
   const findCompared = async (look: StoredLook) => {
     const picture = await findPicture(look.ignored?.image ?? look.image)
 
     // Only lists need a small copy, and they show the whole picture.
     return picture && growPage({ ...omit(picture, ["previewUrl"]), ignored: look.ignored?.areas }, ignored)
   }
+
   const [wholeBefore, wholeAfter] = await Promise.all([find(before), find(after)])
   const whole = { before: wholeBefore, after: wholeAfter }
+
   const compared =
     ignored.length > 0
       ? { before: before && (await findCompared(before)), after: after && (await findCompared(after)) }

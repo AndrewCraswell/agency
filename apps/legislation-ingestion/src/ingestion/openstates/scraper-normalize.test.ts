@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { upsertBillAggregates } from "../../persistence/bill-aggregates.js"
 import { archiveScraperAttempt } from "./scraper-archive.js"
 import { archiveNcBillPlan } from "./scraper-batches.js"

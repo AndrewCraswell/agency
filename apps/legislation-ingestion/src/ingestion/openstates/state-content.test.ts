@@ -1,5 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, expect, it } from "vitest"
+import { afterAll, expect, it } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import { LocalArtifactStore } from "../documents/artifact-store.js"
 import { stateContentScope, stateContentSession } from "./state-content-scope.js"

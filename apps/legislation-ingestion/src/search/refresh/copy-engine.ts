@@ -19,11 +19,12 @@ export type CopyEngine = {
   copy: (request: CopyRequest) => Promise<CopyReceipt>
 }
 
-type SpawnProcess = (
-  command: string,
-  arguments_: readonly string[],
-  environment: NodeJS.ProcessEnv
-) => ChildProcessWithoutNullStreams
+type CopyProcess = Pick<ChildProcessWithoutNullStreams, "stdin" | "stdout" | "stderr" | "kill"> & {
+  once(event: "close", listener: (code: number | null) => void): void
+  once(event: "error", listener: (error: Error) => void): void
+}
+
+type SpawnProcess = (command: string, arguments_: readonly string[], environment: NodeJS.ProcessEnv) => CopyProcess
 
 type CopyLogger = (event: string, details: Readonly<JsonFields>) => void
 
@@ -106,12 +107,7 @@ function bulkLoadStatements(table: string) {
   ]
 }
 
-async function copyTable(
-  left: ChildProcessWithoutNullStreams,
-  right: ChildProcessWithoutNullStreams,
-  table: string,
-  log: CopyLogger
-) {
+async function copyTable(left: CopyProcess, right: CopyProcess, table: string, log: CopyLogger) {
   const started = Date.now()
   let bytes = 0
   let errors = ""
@@ -126,7 +122,7 @@ async function copyTable(
     right.kill()
   }
 
-  const wait = (child: ChildProcessWithoutNullStreams) =>
+  const wait = (child: CopyProcess) =>
     new Promise<number>((resolve) => {
       child.once("error", (error) => {
         fail(error.message)

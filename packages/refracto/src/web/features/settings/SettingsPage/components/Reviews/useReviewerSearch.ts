@@ -17,10 +17,12 @@ export function useReviewerSearch(rule: ReviewRule | undefined) {
   // Once someone is chosen, the list offers everyone again, for people who change their mind.
   const { found, isCurrent, isError, isFetching, refetch } = usePeopleSearch(chosen ? "" : text.trim())
   const groups = found?.groups.map(({ id, name }): FoundReviewer => ({ kind: "group", id, name })) ?? []
+
   const people = (found?.people ?? [])
     .filter(({ canOpenProject }) => canOpenProject)
     .slice(0, MOST_PEOPLE)
     .map(({ id, name }): FoundReviewer => ({ kind: "person", id, name }))
+
   const typed = text.trim().toLowerCase()
 
   return {
@@ -49,7 +51,9 @@ function findReviewer(rule: ReviewRule | undefined): FoundReviewer | null {
       return { kind: "group", id: rule.reviewer.group.id, name: rule.reviewer.group.name }
     case "person":
       return { kind: "person", id: rule.reviewer.person.id, name: rule.reviewer.person.name }
-    default:
+    case undefined:
+    case "added":
+    case "owners":
       return null
   }
 }

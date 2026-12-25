@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import type { PoolConfig } from "pg"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { ZodError } from "zod"
 import {
   continueRegulatoryPassagePreparation,
@@ -6,18 +8,21 @@ import {
 } from "./regulatory-passage-preparation.js"
 
 const mocks = vi.hoisted(() => ({
-  pool: vi.fn<(options: unknown) => void>(),
+  pool: vi.fn<(options: PoolConfig) => void>(),
   end: vi.fn<() => Promise<void>>(),
   query: vi.fn<() => Promise<{ rows: { name: string }[] }>>(),
   prepare: vi.fn<typeof import("../../ingestion/regulations/passage-preparation.js").runLegalPassagePreparationBatch>(),
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
-  trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<
+      (id: string, payload: JsonValue | undefined, options: { idempotencyKey: string }) => Promise<{ id: string }>
+    >()
 }))
 
 vi.mock("pg", () => ({
   default: {
     Pool: class {
-      constructor(options: unknown) {
+      constructor(options: PoolConfig) {
         mocks.pool(options)
       }
       end = mocks.end
@@ -27,7 +32,7 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(value: Task) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))

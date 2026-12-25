@@ -1,9 +1,10 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalAgenciesReader } from "./legal-agencies-read"
 
 const first = {
@@ -41,7 +42,7 @@ function fixture() {
   const query = vi.spyOn(client, "query")
   const reader = createLegalAgenciesReader(pool, ["org", "other"])
 
-  const read = (input: unknown = {}, userId = "user", organizationId = "org") =>
+  const read = (input: JsonValue | undefined = {}, userId = "user", organizationId = "org") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId } }, () => reader(input))
 
   function rows(values: unknown[]) {

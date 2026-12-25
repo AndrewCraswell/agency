@@ -5,7 +5,7 @@ import { createCorrelationDiagnostics, readTelemetryHeaders } from "./telemetryC
 export class SafeTracePropagator extends SentryPropagator {
   private readonly report = createCorrelationDiagnostics()
 
-  override extract(context: Context, carrier: unknown, getter: TextMapGetter): Context {
+  override extract<Carrier>(context: Context, carrier: Carrier, getter: TextMapGetter): Context {
     const parsed = readTelemetryHeaders((name) => getter.get(carrier, name), this.report)
     const safe = new Map<string, string>()
 
@@ -19,7 +19,7 @@ export class SafeTracePropagator extends SentryPropagator {
     })
   }
 
-  override inject(context: Context, carrier: unknown, setter: TextMapSetter): void {
+  override inject<Carrier>(context: Context, carrier: Carrier, setter: TextMapSetter): void {
     const collected = new Map<string, string>()
     super.inject(context, carrier, {
       set: (_carrier, name, value) => {

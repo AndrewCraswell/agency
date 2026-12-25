@@ -1,9 +1,10 @@
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
-import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
+import { isDataObject, requestText } from "@repo/legislation-core/input"
 import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import { close, createLegislationServer } from "../test-http-server"
 import type { AmendmentSearchApi } from "./amendment-search"
 import type { BillSummaryRead, SupportingMaterialDetailRead } from "./canonical-read"
@@ -23,7 +24,7 @@ afterEach(async () => {
   servers.clear()
 })
 
-function jsonResponse(body: unknown, status: number, correlationId?: string): Response {
+function jsonResponse<Body>(body: Body, status: number, correlationId?: string): Response {
   const headers = new Headers({ "content-type": "application/json" })
 
   if (correlationId !== undefined) {
@@ -652,7 +653,7 @@ function fakeFetch() {
 function mutateJson(
   fetchImpl: (input: string | URL, init?: RequestInit) => Promise<Response>,
   path: string,
-  mutate: (body: unknown) => unknown
+  mutate: (body: JsonValue) => JsonValue
 ): (input: string | URL, init?: RequestInit) => Promise<Response> {
   return async (input, init) => {
     const url = new URL(input)
@@ -1529,6 +1530,10 @@ describe("local API smoke harness", () => {
         return body
       }
 
+      if (!isRecord(body)) {
+        throw new Error("Expected a health response object")
+      }
+
       return { ...body, status: "degraded" }
     })
 
@@ -1546,6 +1551,10 @@ describe("local API smoke harness", () => {
     const malformed = mutateJson(fetchImpl, "/ready", (body) => {
       if (!isDataObject(body)) {
         return body
+      }
+
+      if (!isRecord(body)) {
+        throw new Error("Expected a health response object")
       }
 
       return { ...body, status: "unavailable" }
@@ -1662,7 +1671,7 @@ describe("local API smoke harness", () => {
     })
 
     const response = (
-      body: unknown,
+      body: JsonValue | undefined,
       statusCode: number,
       correlationId: string,
       headers: Readonly<Record<string, string>> = {}
@@ -1672,7 +1681,13 @@ describe("local API smoke harness", () => {
         status: statusCode
       })
 
-    const resource = (value: unknown, path: string, correlationId: string, statusCode = 200, location = path) =>
+    const resource = (
+      value: JsonValue | undefined,
+      path: string,
+      correlationId: string,
+      statusCode = 200,
+      location = path
+    ) =>
       response(
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
@@ -1680,7 +1695,7 @@ describe("local API smoke harness", () => {
         { etag: revision, ...(statusCode === 201 && { location }) }
       )
 
-    const page = (values: readonly unknown[], path: string, correlationId: string) =>
+    const page = (values: readonly JsonValue[], path: string, correlationId: string) =>
       response(
         {
           data: values,
@@ -1711,7 +1726,7 @@ describe("local API smoke harness", () => {
       }
 
       if (url.pathname === "/api/subscriptions" && init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as { name: string }
+        const body = z.object({ name: z.string() }).parse(JSON.parse(requestText(init.body)))
         createdName = body.name
 
         return resource(
@@ -1729,7 +1744,7 @@ describe("local API smoke harness", () => {
 
       if (url.pathname === `/api/subscriptions/${encodeURIComponent(id)}` && init?.method === "PATCH") {
         if (headers.get("if-match") === "revision:create") {
-          const body = JSON.parse(String(init.body)) as { name?: unknown }
+          const body = z.object({ name: z.string().optional() }).parse(JSON.parse(requestText(init.body)))
 
           if (isString(body.name) && body.name.endsWith("updated")) {
             if (malformedPatch) {
@@ -1899,7 +1914,7 @@ describe("local API smoke harness", () => {
     })
 
     const response = (
-      body: unknown,
+      body: JsonValue | undefined,
       statusCode: number,
       correlationId: string,
       headers: Readonly<Record<string, string>> = {}
@@ -1909,7 +1924,13 @@ describe("local API smoke harness", () => {
         status: statusCode
       })
 
-    const resource = (value: unknown, path: string, correlationId: string, statusCode = 200, location = path) =>
+    const resource = (
+      value: JsonValue | undefined,
+      path: string,
+      correlationId: string,
+      statusCode = 200,
+      location = path
+    ) =>
       response(
         { data: value, links: { self: path }, meta: { correlationId, warnings: [] } },
         statusCode,
@@ -1917,7 +1938,7 @@ describe("local API smoke harness", () => {
         { etag: revision, ...(statusCode === 201 && { location }) }
       )
 
-    const page = (values: readonly unknown[], path: string, correlationId: string) =>
+    const page = (values: readonly JsonValue[], path: string, correlationId: string) =>
       response(
         {
           data: values,
@@ -1950,7 +1971,7 @@ describe("local API smoke harness", () => {
       }
 
       if (url.pathname === "/api/webhooks" && init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as { name: string; url: string }
+        const body = z.object({ name: z.string(), url: z.string() }).parse(JSON.parse(requestText(init.body)))
 
         if (body.url !== "https://legislation.example.test/health") {
           requestErrors.push("create did not use canonical health target")
@@ -1989,7 +2010,9 @@ describe("local API smoke harness", () => {
       }
 
       if (url.pathname === detailPath && init?.method === "PATCH") {
-        const body = JSON.parse(String(init.body)) as { name?: string; status?: string }
+        const body = z
+          .object({ name: z.string().optional(), status: z.string().optional() })
+          .parse(JSON.parse(requestText(init.body)))
 
         if (body.status === "paused") {
           return response(
@@ -2014,7 +2037,7 @@ describe("local API smoke harness", () => {
           requestErrors.push("rotate did not use patched revision")
         }
 
-        if (JSON.stringify(JSON.parse(String(init.body))) !== JSON.stringify({ overlapSeconds: 0 })) {
+        if (JSON.stringify(JSON.parse(requestText(init.body))) !== JSON.stringify({ overlapSeconds: 0 })) {
           requestErrors.push("rotate did not use zero overlap")
         }
 

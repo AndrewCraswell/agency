@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { parseDocument } from "yaml"
 import { z } from "zod"
 import type { PeopleRepositoryFile } from "./people-repository.js"
@@ -32,7 +33,7 @@ const review = z.strictObject({
 })
 
 /** Scope refresh invalidation to the reviewed jurisdiction and immutable upstream revision. */
-export function peopleRoleReviewDigest(state: string, revision: string, data: unknown = reviewedRoles) {
+export function peopleRoleReviewDigest(state: string, revision: string, data: JsonValue | undefined = reviewedRoles) {
   const selected = z
     .array(review)
     .parse(data)
@@ -48,7 +49,7 @@ export function applyReviewedPeopleRoles(
   file: PeopleRepositoryFile,
   state: string,
   revision: string,
-  data: unknown = reviewedRoles
+  data: JsonValue | undefined = reviewedRoles
 ) {
   const matches = z
     .array(review)

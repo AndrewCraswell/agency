@@ -708,7 +708,8 @@ function billBrowseOrder(
       return [desc(billTable.introducedAt), asc(billTable.id)]
     case "updated-desc":
       return [desc(billTable.updatedAt), asc(billTable.id)]
-    default:
+    case undefined:
+    case "latest-action-desc":
       return [
         desc(sql`coalesce(${latestActionAt}, ${billTable.sourceUpdatedAt}, ${billTable.updatedAt})`),
         asc(billTable.id)
@@ -733,7 +734,8 @@ function eventSearchOrder(sort: EventSearchInput["sort"]): SQL[] {
       return [desc(legislativeEvents.startAt), asc(legislativeEvents.id)]
     case "updated-desc":
       return [desc(legislativeEvents.updatedAt), asc(legislativeEvents.id)]
-    default:
+    case undefined:
+    case "starts-asc":
       return [asc(legislativeEvents.startAt), asc(legislativeEvents.id)]
   }
 }
@@ -761,7 +763,7 @@ export interface AmendmentSearchInput {
   sponsorPersonId?: string
 }
 
-export interface DocumentBackedAmendment {
+export type DocumentBackedAmendment = {
   billId: string
   createdAt: Date
   documentId: string
@@ -780,7 +782,7 @@ type AmendmentSearchItem =
   | (DocumentBackedAmendment & { distance?: number; score?: number })
   | (typeof amendments.$inferSelect & { distance?: number; recordType: "structured"; score?: number })
 
-interface AmendmentSearchResult {
+type AmendmentSearchResult = {
   items: AmendmentSearchItem[]
   nextCursor?: string
   search?: Readonly<{
@@ -881,7 +883,7 @@ export type SupportingMaterialRead = SupportingMaterialRanked & {
   organizationIds: string[]
 }
 
-interface SupportingMaterialSearchResult {
+type SupportingMaterialSearchResult = {
   items: SupportingMaterialRead[]
   nextCursor?: string
   search?: Readonly<{
@@ -963,7 +965,8 @@ function supportingMaterialOrder(sort: SupportingMaterialSearchInput["sort"]): S
       return [asc(supportingMaterials.title), asc(supportingMaterials.id)]
     case "updated-desc":
       return [desc(supportingMaterials.updatedAt), asc(supportingMaterials.id)]
-    default:
+    case undefined:
+    case "document-desc":
       return [desc(supportingMaterials.documentDate), asc(supportingMaterials.id)]
   }
 }

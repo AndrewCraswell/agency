@@ -524,7 +524,7 @@ export function createCompositionStream(
         enqueueSource({ type: "error", errorText: "The response stream ended unexpectedly." }, controller)
       }
     },
-    async cancel(reason: unknown) {
+    async cancel(reason: Error) {
       isCancelled = true
 
       if (!isSourceClosed) {
@@ -751,7 +751,7 @@ export function createCompositionStream(
         reader.releaseLock()
       }
     },
-    async cancel(reason: unknown) {
+    async cancel(reason: Error) {
       isCancelled = true
       reject("Presentation stream cancelled.")
       complete()

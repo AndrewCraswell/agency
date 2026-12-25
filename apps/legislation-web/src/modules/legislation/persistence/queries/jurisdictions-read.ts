@@ -2,7 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { jurisdictions } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import { isDataObject, isMember } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm"
 import { isBoolean, isString } from "es-toolkit"
 
@@ -182,9 +182,7 @@ function isCursor(value: unknown): value is JurisdictionCursor {
     (classification === null ||
       (Array.isArray(classification) &&
         classification.length > 0 &&
-        classification.every((entry) =>
-          (JURISDICTION_CLASSIFICATIONS as readonly string[]).includes(entry as string)
-        ))) &&
+        classification.every((entry) => isMember(JURISDICTION_CLASSIFICATIONS, entry)))) &&
     (value.scope.isActive === null || isBoolean(value.scope.isActive)) &&
     (value.scope.q === null || isNonemptyString(value.scope.q))
   )

@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { pageSchema, resourceSchema } from "./envelopes"
 
@@ -61,23 +62,25 @@ export const legalEditionDetailSchema = legalEditionSchema.extend({
 
 export const legalEditionResponseSchema = resourceSchema.extend({ data: legalEditionDetailSchema })
 
-export function validateLegalEditionResponse(value: unknown, editionId: string) {
-  const id = z.uuid().parse(editionId)
-  const response = legalEditionResponseSchema.parse(value)
+export const validateLegalEditionResponse = withParsedInput(
+  legalEditionResponseSchema,
+  (response, editionId: string) => {
+    const id = z.uuid().parse(editionId)
 
-  if (
-    response.data.id !== id ||
-    (response.data.isCurrent && response.data.sourceId !== "ecfr") ||
-    (response.data.annualVolume === null) !== (response.data.sourceId === "ecfr") ||
-    (response.data.annualVolume !== null &&
-      (response.data.annualVolume.codeId !== response.data.codeId ||
-        response.data.annualVolume.volume > response.data.annualVolume.expectedVolumes))
-  ) {
-    throw new Error("legal_edition_response_mismatch")
+    if (
+      response.data.id !== id ||
+      (response.data.isCurrent && response.data.sourceId !== "ecfr") ||
+      (response.data.annualVolume === null) !== (response.data.sourceId === "ecfr") ||
+      (response.data.annualVolume !== null &&
+        (response.data.annualVolume.codeId !== response.data.codeId ||
+          response.data.annualVolume.volume > response.data.annualVolume.expectedVolumes))
+    ) {
+      throw new Error("legal_edition_response_mismatch")
+    }
+
+    return response
   }
-
-  return response
-}
+)
 
 export const legalProvisionsRequestSchema = z
   .strictObject({
@@ -218,129 +221,131 @@ function validPage(page: z.infer<typeof pageSchema>, count: number, requestedLim
   )
 }
 
-export function validateLegalEditionsResponse(value: unknown, codeId: string, query: LegalEditionsRequest) {
-  const input = legalEditionsRequestSchema.parse(query)
-  const page = legalEditionsResponseSchema.parse(value)
+export const validateLegalEditionsResponse = withParsedInput(
+  legalEditionsResponseSchema,
+  (page, codeId: string, query: LegalEditionsRequest) => {
+    const input = legalEditionsRequestSchema.parse(query)
 
-  if (
-    !validPage(page, page.data.length, input.limit) ||
-    new Set(page.data.map((row) => row.id)).size !== page.data.length ||
-    page.data.some(
-      (row) =>
-        row.codeId !== codeId ||
-        (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
-        (input.issuedFrom !== undefined && (row.issueDate === null || row.issueDate < input.issuedFrom)) ||
-        (input.issuedTo !== undefined && (row.issueDate === null || row.issueDate > input.issuedTo))
-    )
-  ) {
-    throw new Error("legal_editions_response_mismatch")
+    if (
+      !validPage(page, page.data.length, input.limit) ||
+      new Set(page.data.map((row) => row.id)).size !== page.data.length ||
+      page.data.some(
+        (row) =>
+          row.codeId !== codeId ||
+          (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
+          (input.issuedFrom !== undefined && (row.issueDate === null || row.issueDate < input.issuedFrom)) ||
+          (input.issuedTo !== undefined && (row.issueDate === null || row.issueDate > input.issuedTo))
+      )
+    ) {
+      throw new Error("legal_editions_response_mismatch")
+    }
+
+    return page
   }
+)
 
-  return page
-}
+export const validateLegalProvisionsResponse = withParsedInput(
+  legalProvisionsResponseSchema,
+  (page, codeId: string, query: LegalProvisionsRequest) => {
+    const input = legalProvisionsRequestSchema.parse(query)
+    const edition = page.meta.selectedEdition
 
-export function validateLegalProvisionsResponse(value: unknown, codeId: string, query: LegalProvisionsRequest) {
-  const input = legalProvisionsRequestSchema.parse(query)
-  const page = legalProvisionsResponseSchema.parse(value)
-  const edition = page.meta.selectedEdition
+    if (
+      !validPage(page, page.data.length, input.limit) ||
+      edition.codeId !== codeId ||
+      (input.editionId !== undefined && edition.id !== input.editionId) ||
+      new Set(page.data.map((row) => row.id)).size !== page.data.length ||
+      page.data.some(
+        (row, index) =>
+          row.codeId !== codeId ||
+          row.editionId !== edition.id ||
+          (input.traversal === "children" && row.parentId !== (input.parentId ?? null)) ||
+          (input.nodeKind !== undefined && row.nodeKind !== input.nodeKind) ||
+          (index > 0 && row.ordinal <= page.data[index - 1]!.ordinal) ||
+          row.textUrl !== `/api/legal/versions/${row.versionId}/text?editionId=${edition.id}`
+      )
+    ) {
+      throw new Error("legal_provisions_response_mismatch")
+    }
 
-  if (
-    !validPage(page, page.data.length, input.limit) ||
-    edition.codeId !== codeId ||
-    (input.editionId !== undefined && edition.id !== input.editionId) ||
-    new Set(page.data.map((row) => row.id)).size !== page.data.length ||
-    page.data.some(
-      (row, index) =>
-        row.codeId !== codeId ||
-        row.editionId !== edition.id ||
-        (input.traversal === "children" && row.parentId !== (input.parentId ?? null)) ||
-        (input.nodeKind !== undefined && row.nodeKind !== input.nodeKind) ||
-        (index > 0 && row.ordinal <= page.data[index - 1]!.ordinal) ||
-        row.textUrl !== `/api/legal/versions/${row.versionId}/text?editionId=${edition.id}`
-    )
-  ) {
-    throw new Error("legal_provisions_response_mismatch")
+    return page
   }
+)
 
-  return page
-}
+export const validateLegalProvisionResponse = withParsedInput(
+  legalProvisionResponseSchema,
+  (response, provisionId: string, query: LegalProvisionRequest) => {
+    const id = z.uuid().parse(provisionId)
+    const input = legalProvisionRequestSchema.parse(query)
+    const { data } = response
+    const context = data.selectedContext
 
-export function validateLegalProvisionResponse(value: unknown, provisionId: string, query: LegalProvisionRequest) {
-  const id = z.uuid().parse(provisionId)
-  const input = legalProvisionRequestSchema.parse(query)
-  const response = legalProvisionResponseSchema.parse(value)
-  const { data } = response
-  const context = data.selectedContext
+    if (
+      data.id !== id ||
+      data.selectedVersion.provisionId !== id ||
+      data.selectedVersion.codeId !== data.codeId ||
+      (input.versionId !== undefined && data.selectedVersion.id !== input.versionId) ||
+      (input.editionId !== undefined && context?.edition.id !== input.editionId) ||
+      (input.versionId !== undefined && input.editionId === undefined && context !== null) ||
+      (input.versionId === undefined && context === null) ||
+      (context !== null &&
+        (context.edition.codeId !== data.codeId ||
+          context.textUrl !== `/api/legal/versions/${data.selectedVersion.id}/text?editionId=${context.edition.id}`)) ||
+      (data.previewTruncated && data.textPreview.length !== 500)
+    ) {
+      throw new Error("legal_provision_response_mismatch")
+    }
 
-  if (
-    data.id !== id ||
-    data.selectedVersion.provisionId !== id ||
-    data.selectedVersion.codeId !== data.codeId ||
-    (input.versionId !== undefined && data.selectedVersion.id !== input.versionId) ||
-    (input.editionId !== undefined && context?.edition.id !== input.editionId) ||
-    (input.versionId !== undefined && input.editionId === undefined && context !== null) ||
-    (input.versionId === undefined && context === null) ||
-    (context !== null &&
-      (context.edition.codeId !== data.codeId ||
-        context.textUrl !== `/api/legal/versions/${data.selectedVersion.id}/text?editionId=${context.edition.id}`)) ||
-    (data.previewTruncated && data.textPreview.length !== 500)
-  ) {
-    throw new Error("legal_provision_response_mismatch")
+    return response
   }
+)
 
-  return response
-}
+export const validateLegalProvisionVersionsResponse = withParsedInput(
+  legalProvisionVersionsResponseSchema,
+  (page, provisionId: string, query: LegalProvisionVersionsRequest) => {
+    const id = z.uuid().parse(provisionId)
+    const input = legalProvisionVersionsRequestSchema.parse(query)
 
-export function validateLegalProvisionVersionsResponse(
-  value: unknown,
-  provisionId: string,
-  query: LegalProvisionVersionsRequest
-) {
-  const id = z.uuid().parse(provisionId)
-  const input = legalProvisionVersionsRequestSchema.parse(query)
-  const page = legalProvisionVersionsResponseSchema.parse(value)
+    if (
+      !validPage(page, page.data.length, input.limit) ||
+      new Set(page.data.map((row) => row.id)).size !== page.data.length ||
+      page.data.some(
+        (row, index) =>
+          row.provisionId !== id ||
+          row.firstObservedAt > row.lastObservedAt ||
+          (index > 0 &&
+            (row.firstObservedAt > page.data[index - 1]!.firstObservedAt ||
+              (row.firstObservedAt === page.data[index - 1]!.firstObservedAt && row.id <= page.data[index - 1]!.id)))
+      )
+    ) {
+      throw new Error("legal_provision_versions_response_mismatch")
+    }
 
-  if (
-    !validPage(page, page.data.length, input.limit) ||
-    new Set(page.data.map((row) => row.id)).size !== page.data.length ||
-    page.data.some(
-      (row, index) =>
-        row.provisionId !== id ||
-        row.firstObservedAt > row.lastObservedAt ||
-        (index > 0 &&
-          (row.firstObservedAt > page.data[index - 1]!.firstObservedAt ||
-            (row.firstObservedAt === page.data[index - 1]!.firstObservedAt && row.id <= page.data[index - 1]!.id)))
-    )
-  ) {
-    throw new Error("legal_provision_versions_response_mismatch")
+    return page
   }
+)
 
-  return page
-}
+export const validateLegalProvisionEditionsResponse = withParsedInput(
+  legalProvisionEditionsResponseSchema,
+  (page, provisionId: string, query: LegalProvisionEditionsRequest) => {
+    const id = z.uuid().parse(provisionId)
+    const input = legalProvisionEditionsRequestSchema.parse(query)
 
-export function validateLegalProvisionEditionsResponse(
-  value: unknown,
-  provisionId: string,
-  query: LegalProvisionEditionsRequest
-) {
-  const id = z.uuid().parse(provisionId)
-  const input = legalProvisionEditionsRequestSchema.parse(query)
-  const page = legalProvisionEditionsResponseSchema.parse(value)
+    if (
+      !validPage(page, page.data.length, input.limit) ||
+      new Set(page.data.map((row) => row.edition.id)).size !== page.data.length ||
+      page.data.some(
+        (row, index) =>
+          row.provisionId !== id ||
+          (input.versionId !== undefined && row.versionId !== input.versionId) ||
+          (input.sourceId !== undefined && row.edition.sourceId !== input.sourceId) ||
+          (index > 0 && row.edition.id <= page.data[index - 1]!.edition.id) ||
+          row.textUrl !== `/api/legal/versions/${row.versionId}/text?editionId=${row.edition.id}`
+      )
+    ) {
+      throw new Error("legal_provision_editions_response_mismatch")
+    }
 
-  if (
-    !validPage(page, page.data.length, input.limit) ||
-    new Set(page.data.map((row) => row.edition.id)).size !== page.data.length ||
-    page.data.some(
-      (row, index) =>
-        row.provisionId !== id ||
-        (input.versionId !== undefined && row.versionId !== input.versionId) ||
-        (input.sourceId !== undefined && row.edition.sourceId !== input.sourceId) ||
-        (index > 0 && row.edition.id <= page.data[index - 1]!.edition.id) ||
-        row.textUrl !== `/api/legal/versions/${row.versionId}/text?editionId=${row.edition.id}`
-    )
-  ) {
-    throw new Error("legal_provision_editions_response_mismatch")
+    return page
   }
-
-  return page
-}
+)

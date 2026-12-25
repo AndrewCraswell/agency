@@ -9,7 +9,7 @@ const observationSchema = z.strictObject({
 })
 
 /** Dates describe publisher evidence. Neither a folder year nor shared bytes prove legal currency. */
-export function assessAnnualCfrDates(input: unknown) {
+export function assessAnnualCfrDates<Input>(input: Input) {
   const observations = z.array(observationSchema).min(1).max(10000).parse(input)
 
   if (new Set(observations.map((row) => row.unitKey)).size !== observations.length) {

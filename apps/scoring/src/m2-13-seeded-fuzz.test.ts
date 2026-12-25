@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import type { DecisionRecord, DecisionRecordOutcome } from "./decision-record.js"
 import {
   createEventJournal,
@@ -8,6 +9,7 @@ import {
   EVENT_JOURNAL_WRITE_BOUNDARIES,
   VirtualJournalPowerLoss
 } from "./event-journal.js"
+import type { JsonValue } from "./input.js"
 import {
   calculateCrc32c,
   decodeTransportFrame,
@@ -21,18 +23,20 @@ import { createVirtualClock } from "./virtual-clock.js"
 import { createVirtualEsp32 } from "./virtual-esp32.js"
 import { createVirtualProcessorLink, type VirtualLinkAttempt } from "./virtual-processor-link.js"
 
-type SeedFixture = Readonly<{
-  format: string
-  iterationsPerSeed: number
-  maxJournalRecords: number
-  maxPayloadBytes: number
-  reportDigest: string
-  seeds: readonly string[]
-}>
+const seedFixture = z.object({
+  format: z.string(),
+  iterationsPerSeed: z.number().int(),
+  maxJournalRecords: z.number().int(),
+  maxPayloadBytes: z.number().int(),
+  reportDigest: z.string(),
+  seeds: z.array(z.string())
+})
 
-const SEED_FIXTURE = JSON.parse(
-  readFileSync(new URL("../fixtures/m2-13-seed-corpus.json", import.meta.url), "utf8")
-) as SeedFixture
+type SeedFixture = z.infer<typeof seedFixture>
+
+const SEED_FIXTURE = seedFixture.parse(
+  JSON.parse(readFileSync(new URL("../fixtures/m2-13-seed-corpus.json", import.meta.url), "utf8"))
+)
 
 const EXPECTED_FORMAT = "m2-13-seeded-fuzz-v1"
 const MAX_SEED = 0xffff_ffff
@@ -240,7 +244,7 @@ function makeRecord(recordId: string, atUs: number, variant: number): DecisionRe
   }
 }
 
-function payloadFor(record: unknown): Uint8Array {
+function payloadFor(record: JsonValue | undefined): Uint8Array {
   const payload = new TextEncoder().encode(JSON.stringify(record))
 
   if (payload.length > MAX_TRANSPORT_PAYLOAD_BYTES) {
@@ -402,6 +406,7 @@ function runSeed(seed: number, iterations: number): FuzzReport {
     }
 
     let expected
+
     if (action === TRUNCATED_ACTION) {
       expected = "truncated"
     } else if (action === LENGTH_ACTION) {
@@ -479,7 +484,8 @@ function runJournalSeed(
 
     const invalidStorage = createVirtualEventJournalStorage()
     const invalidJournal = createEventJournal({ maxRecords: SEED_FIXTURE.maxJournalRecords, storage: invalidStorage })
-    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration) as DecisionRecord)).toThrow(Error)
+    // @ts-expect-error Corrupted fuzz inputs must fail validation.
+    expect(() => invalidJournal.append(invalidRecord(oldRecord, iteration))).toThrow(Error)
     expect(invalidStorage.writes).toEqual([])
     expect(invalidJournal.records).toEqual([])
   }
@@ -575,7 +581,7 @@ describe("M2-13 bounded seeded protocol and record fuzz", () => {
       truncated: 32,
       version: 32
     })
-    expect(reportDigest(report), JSON.stringify(report)).toBe(SEED_FIXTURE.reportDigest)
+    expect(reportDigest(report)).toBe(SEED_FIXTURE.reportDigest)
   }, 15_000)
 
   it("keeps maximum protocol inputs bounded and rejects over-limit data before decode or use", () => {

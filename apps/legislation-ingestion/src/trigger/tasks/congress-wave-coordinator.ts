@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import { isMember } from "@repo/legislation-core/input"
 import { queue, runs, task, tasks, wait } from "@trigger.dev/sdk"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
@@ -204,9 +205,7 @@ export function firstOtherActiveCongressWave<T extends Readonly<{ id: string; st
   currentRunId: string
 ): T | undefined {
   return candidates.find(
-    (candidate) =>
-      candidate.id !== currentRunId &&
-      activeCongressWaveStatuses.includes(candidate.status as (typeof activeCongressWaveStatuses)[number])
+    (candidate) => candidate.id !== currentRunId && isMember(activeCongressWaveStatuses, candidate.status)
   )
 }
 
@@ -214,7 +213,7 @@ function createBatchChildExecutor(waveRunId: string) {
   const pending: Array<{
     input: Readonly<{ assignment: CongressRequestBudgetAssignment; scope: string }>
     resolve: (value: CongressWaveChildResult) => void
-    reject: (reason?: unknown) => void
+    reject: <Reason>(reason?: Reason) => void
   }> = []
 
   let flush: Promise<void> | undefined

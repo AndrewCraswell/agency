@@ -203,30 +203,32 @@ export const entityPageRequestSchema = z.strictObject({
   page: z.number().int().min(0).max(199)
 })
 
-const tools: Readonly<Record<string, { kind: EntityKind; key: string }>> = {
-  search_bills: { kind: "bill", key: "bill" },
-  get_bill: { kind: "bill", key: "bill" },
-  get_bills: { kind: "bill", key: "bill" },
-  find_related_bills: { kind: "bill", key: "bill" },
-  search_people: { kind: "person", key: "person" },
-  get_person: { kind: "person", key: "person" },
-  search_organizations: { kind: "organization", key: "organization" },
-  get_organization: { kind: "organization", key: "organization" },
-  search_events: { kind: "meeting", key: "event" },
-  get_event: { kind: "meeting", key: "event" },
-  search_votes: { kind: "vote", key: "vote" },
-  get_vote: { kind: "vote", key: "vote" },
-  get_votes: { kind: "vote", key: "vote" },
-  get_bill_votes: { kind: "vote", key: "vote" },
-  search_amendments: { kind: "amendment", key: "amendment" },
-  get_amendment: { kind: "amendment", key: "amendment" },
-  get_amendments: { kind: "amendment", key: "amendment" },
-  search_amendments_for_bills: { kind: "amendment", key: "amendment" },
-  search_bill_text: { kind: "document", key: "document" },
-  get_bill_text: { kind: "document", key: "document" },
-  search_supporting_materials: { kind: "material", key: "material" },
-  get_supporting_material: { kind: "material", key: "material" }
-}
+const tools = new Map(
+  Object.entries({
+    search_bills: { kind: "bill", key: "bill" },
+    get_bill: { kind: "bill", key: "bill" },
+    get_bills: { kind: "bill", key: "bill" },
+    find_related_bills: { kind: "bill", key: "bill" },
+    search_people: { kind: "person", key: "person" },
+    get_person: { kind: "person", key: "person" },
+    search_organizations: { kind: "organization", key: "organization" },
+    get_organization: { kind: "organization", key: "organization" },
+    search_events: { kind: "meeting", key: "event" },
+    get_event: { kind: "meeting", key: "event" },
+    search_votes: { kind: "vote", key: "vote" },
+    get_vote: { kind: "vote", key: "vote" },
+    get_votes: { kind: "vote", key: "vote" },
+    get_bill_votes: { kind: "vote", key: "vote" },
+    search_amendments: { kind: "amendment", key: "amendment" },
+    get_amendment: { kind: "amendment", key: "amendment" },
+    get_amendments: { kind: "amendment", key: "amendment" },
+    search_amendments_for_bills: { kind: "amendment", key: "amendment" },
+    search_bill_text: { kind: "document", key: "document" },
+    get_bill_text: { kind: "document", key: "document" },
+    search_supporting_materials: { kind: "material", key: "material" },
+    get_supporting_material: { kind: "material", key: "material" }
+  } satisfies Record<string, { kind: EntityKind; key: string }>)
+)
 
 const recordSchema = z.record(z.string(), z.unknown())
 
@@ -259,21 +261,23 @@ function text(record: z.infer<typeof recordSchema>, key: string) {
 }
 
 function chamberLabel(record: z.infer<typeof recordSchema>) {
-  const labels: Record<string, string> = {
-    lower: "House",
-    upper: "Senate",
-    unicameral: "Legislature",
-    legislature: "Legislature"
-  }
+  const labels = new Map(
+    Object.entries({
+      lower: "House",
+      upper: "Senate",
+      unicameral: "Legislature",
+      legislature: "Legislature"
+    })
+  )
 
   const chamber = text(record, "chamber")
 
-  return [text(record, "jurisdictionName"), chamber ? (labels[chamber] ?? chamber) : undefined]
+  return [text(record, "jurisdictionName"), chamber ? (labels.get(chamber) ?? chamber) : undefined]
     .filter(Boolean)
     .join(" ")
 }
 
-function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard | undefined {
+function projectCard<Input>(value: Input, kind: EntityKind, key: string): EntityCard | undefined {
   const parsed = recordSchema.safeParse(value)
 
   if (!parsed.success) {
@@ -319,7 +323,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
     }
   }
 
-  const addDate = (id: EntityFactId, value: unknown) => {
+  const addDate = <Value>(id: EntityFactId, value: Value) => {
     const date = z.union([z.iso.date(), z.iso.datetime({ offset: true }), z.date()]).safeParse(value)
 
     if (date.success) {
@@ -331,7 +335,7 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
     }
   }
 
-  const addCount = (id: EntityFactId, value: unknown, detail?: string) => {
+  const addCount = <Value>(id: EntityFactId, value: Value, detail?: string) => {
     const count = z.number().int().nonnegative().safeParse(value)
 
     if (count.success) {
@@ -359,17 +363,19 @@ function projectCard(value: unknown, kind: EntityKind, key: string): EntityCard 
       addText("pages", "Not paginated")
     }
 
-    const formats: Record<string, string> = {
-      "application/pdf": "PDF",
-      "application/xml": "XML",
-      "text/xml": "XML",
-      "text/html": "HTML",
-      "application/xhtml+xml": "HTML",
-      "text/plain": "Text"
-    }
+    const formats = new Map(
+      Object.entries({
+        "application/pdf": "PDF",
+        "application/xml": "XML",
+        "text/xml": "XML",
+        "text/html": "HTML",
+        "application/xhtml+xml": "HTML",
+        "text/plain": "Text"
+      })
+    )
 
     if (contentType) {
-      metadata.push(formats[contentType] ?? contentType)
+      metadata.push(formats.get(contentType) ?? contentType)
     }
 
     addText("status", record.processingStatus === "processed" ? "Text available" : undefined)
@@ -790,8 +796,8 @@ export function formatMeetingWhen(summary: NonNullable<EntityCard["meetingSummar
   }).format(new Date(summary.startAt))
 }
 
-export function projectEntityResult(toolName: string, data: unknown) {
-  const config = tools[toolName]
+export function projectEntityResult<Input>(toolName: string, data: Input) {
+  const config = tools.get(toolName)
 
   if (!config) {
     return undefined

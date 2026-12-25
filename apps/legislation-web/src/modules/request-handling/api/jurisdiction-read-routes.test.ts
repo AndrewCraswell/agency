@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { close, createLegislationServer } from "../test-http-server"
 import type { JurisdictionRead } from "./jurisdiction-read-repository"
 import { createJurisdictionReadApiHandler, type JurisdictionReadApi } from "./jurisdiction-read-routes"

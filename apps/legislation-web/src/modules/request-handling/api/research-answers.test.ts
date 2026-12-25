@@ -1,5 +1,7 @@
 import { createServer } from "node:http"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { requestText } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { OpenRouterRetrievalClient, type ChatCompletionClient } from "../../../services/openrouter/openrouter-retrieval"
 import { createLegislationApiHandler } from "./handlers"
 import {
@@ -71,10 +73,27 @@ async function start(service: ResearchAnswerApi): Promise<string> {
 }
 
 async function startComposed(service: ResearchAnswerApi): Promise<string> {
-  const handler = createLegislationApiHandler({} as never, {
-    apiBaseUrl: "https://api.example.test",
-    researchAnswerApi: service
-  })
+  function unexpectedQuery(): never {
+    throw new Error("Unexpected core query in research request")
+  }
+
+  const handler = createLegislationApiHandler(
+    {
+      getSupportingMaterial: unexpectedQuery,
+      getJurisdiction: unexpectedQuery,
+      getSession: unexpectedQuery,
+      browseBills: unexpectedQuery,
+      searchSupportingMaterials: unexpectedQuery,
+      searchBills: unexpectedQuery,
+      searchSupportingMaterialHits: unexpectedQuery,
+      searchAmendmentHits: unexpectedQuery,
+      searchBillText: unexpectedQuery
+    },
+    {
+      apiBaseUrl: "https://api.example.test",
+      researchAnswerApi: service
+    }
+  )
 
   const server = createServer(async (request, response) => {
     if (!(await handler(request, response))) {
@@ -93,7 +112,7 @@ async function startComposed(service: ResearchAnswerApi): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
-async function post(baseUrl: string, body: unknown) {
+async function post(baseUrl: string, body: JsonValue | undefined) {
   return await fetch(`${baseUrl}/api/research/answers`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
@@ -517,7 +536,7 @@ describe("research answer HTTP API", () => {
       expect(answer.claims[0]?.citationIds).toEqual([citation.id])
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL("https://openrouter.ai/api/v1/chat/completions"))
-      expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      expect(JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
         messages: [
           {
             role: "system",

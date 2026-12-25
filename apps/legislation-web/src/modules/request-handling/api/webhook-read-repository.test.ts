@@ -2,7 +2,7 @@ import { migrateDatabase } from "@repo/legislation-core/database/migrate"
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { SubscriptionRepositoryError } from "./subscription-repository"
 import { PostgresWebhookReadRepository } from "./webhook-read-repository"
 
@@ -10,7 +10,7 @@ const databaseUrl = process.env.LEGISLATION_TEST_DATABASE_URL
 const describePostgres = databaseUrl === undefined ? describe.skip : describe
 const now = new Date("2026-08-24T12:00:00.000Z")
 
-describePostgres.sequential("PostgresWebhookReadRepository", () => {
+describePostgres("PostgresWebhookReadRepository", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 

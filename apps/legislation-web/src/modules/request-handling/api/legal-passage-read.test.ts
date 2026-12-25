@@ -1,8 +1,9 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalPassageReader } from "./legal-passage-read"
 
 const versionId = "00000000-0000-4000-8000-000000000001"
@@ -31,7 +32,7 @@ function fixture() {
   const targetQuery = vi.spyOn(target, "query")
   const reader = createLegalPassageReader(pool, searchPool, ["org"])
 
-  const invoke = (input: unknown, userId = "user", organizationId = "org") =>
+  const invoke = (input: JsonValue | undefined, userId = "user", organizationId = "org") =>
     runWithRequestContext({ correlationId: "test", identity: { userId, organizationId } }, () =>
       reader.listPassages(versionId, input)
     )

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { calculateCrc32c } from "./crc32c.js"
 
 describe("app-internal CRC-32C primitive", () => {

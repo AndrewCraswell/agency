@@ -21,6 +21,7 @@ export function describeIssues(results: readonly StoryResult[]): Issue[] {
       ? [{ mode, message: outcome.accessibility.message }]
       : []
   )
+
   const issues = [
     ...[...findIssues(results).values()].map(describeIssue),
     ...(failedChecks.length > 0 ? [describeFailedCheck(failedChecks)] : [])

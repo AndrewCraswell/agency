@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
@@ -27,7 +28,7 @@ export const regulatoryFrRendition = task({
   maxDuration: 300,
   queue: { name: "regulatory-fr-rendition", concurrencyLimit: 4 },
   retry: { maxAttempts: 4, minTimeoutInMs: 60_000, maxTimeoutInMs: 300_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => continueRegulatoryFrRendition(payload)
+  run: async (payload: JsonValue | undefined) => continueRegulatoryFrRendition(payload)
 })
 
 export const regulatoryFrPublicationFinalize = task({
@@ -35,7 +36,7 @@ export const regulatoryFrPublicationFinalize = task({
   maxDuration: 900,
   queue: { name: "regulatory-source-publication", concurrencyLimit: 2 },
   retry: { maxAttempts: 3, minTimeoutInMs: 60_000, maxTimeoutInMs: 600_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => continueRegulatoryFrPublicationFinalization(payload)
+  run: async (payload: JsonValue | undefined) => continueRegulatoryFrPublicationFinalization(payload)
 })
 
 function databaseUrl() {
@@ -96,7 +97,7 @@ export async function runRegulatoryFrRendition(value: z.input<typeof regulatoryF
   }
 }
 
-export async function continueRegulatoryFrPublicationFinalization(value: unknown) {
+export async function continueRegulatoryFrPublicationFinalization(value: JsonValue | undefined) {
   const result = await runRegulatoryFrPublicationFinalization(value)
   const next = await continueRegulatoryDiscoveryStage("publication", result.payload, result.controllerScope)
 

@@ -10,7 +10,7 @@ const ATTEMPTS = 3
  * request.
  */
 export async function takeScreenshot(
-  page: Page,
+  page: Pick<Page, "screenshot">,
   timeoutMs: number,
   settings: ScreenshotSettings = {},
   part?: Box

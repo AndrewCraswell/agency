@@ -4,7 +4,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { embeddingRouteFor, type EmbeddingRouteProduct } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, eq } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -812,7 +812,7 @@ async function loadEmbeddingCheckpoint(
   return parseEmbeddingCheckpoint(existing?.cursor)
 }
 
-function parseEmbeddingCheckpoint(value: unknown): EmbeddingDrainCheckpoint {
+function parseEmbeddingCheckpoint(value: JsonValue | undefined): EmbeddingDrainCheckpoint {
   if (!isRecord(value) || !("embedding" in value)) {
     return initialEmbeddingCheckpoint
   }
@@ -831,7 +831,7 @@ function parseEmbeddingCheckpoint(value: unknown): EmbeddingDrainCheckpoint {
   }
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 

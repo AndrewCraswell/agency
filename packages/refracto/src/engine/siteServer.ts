@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import path from "node:path"
+import { isString } from "es-toolkit"
 import { contentTypeOf } from "./contentTypes.ts"
 
 export interface SiteServer {
   url: string
   /** Returns every file of the build that a page has asked for, by path. Null for one that isn't there. */
-  readRequestedFiles(): Promise<Map<string, Uint8Array | null>>
+  readRequestedFiles(this: void): Promise<Map<string, Uint8Array | null>>
   close(): Promise<void>
 }
 
@@ -48,6 +49,7 @@ export async function serveSite(
 
     if (!pathname || !body) {
       response.writeHead(404).end()
+
       return
     }
 
@@ -66,7 +68,7 @@ export async function serveSite(
 
   const address = server.address()
 
-  if (!address || typeof address === "string") {
+  if (!address || isString(address)) {
     throw new Error("The web server for the Storybook didn't get a port.")
   }
 

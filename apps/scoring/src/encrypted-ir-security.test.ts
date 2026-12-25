@@ -1,5 +1,5 @@
 import { createDecipheriv } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   IR_AEAD_SUITE,
   IR_AES_256_GCM_NIST_KAT,
@@ -27,6 +27,7 @@ import {
   serializeIrCanonicalAad,
   serializeIrSecureFrame
 } from "./encrypted-ir-security.js"
+import type { JsonFields, JsonValue } from "./input.js"
 
 const pairing = {
   apparatusIdentity: "00112233445566778899aabbccddeeff",
@@ -35,7 +36,7 @@ const pairing = {
   status: "active"
 } as const
 
-function frame(overrides: object = {}) {
+function frame(overrides: JsonFields = {}) {
   return {
     apparatusIdentity: pairing.apparatusIdentity,
     ciphertext: "a1",
@@ -52,7 +53,7 @@ function frame(overrides: object = {}) {
   }
 }
 
-function candidate(overrides: object = {}) {
+function candidate(overrides: JsonFields = {}) {
   const value = frame(overrides)
 
   return {
@@ -241,7 +242,7 @@ describe("RC-03 encrypted IR security contract", () => {
 
   it("fails closed on sparse, accessor-like, out-of-order, or duplicate replay ledger entries", () => {
     const state = freshReplayState()
-    const sparse: unknown[] = []
+    const sparse: JsonValue[] = []
     sparse.length = 1
     expect(calculateIrReplayTransition(pairing, { ...state, remembered: sparse }, candidate())).toMatchObject({
       disposition: "rejected",

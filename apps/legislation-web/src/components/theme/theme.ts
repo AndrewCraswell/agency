@@ -1,10 +1,12 @@
+import type { JsonValue } from "@repo/legislation-core/input"
+
 export type ThemeOverride = "light" | "dark"
 
 export type ThemePreference = ThemeOverride | "system"
 
 export const themeStorageKey = "rostra.theme"
 
-export function parseThemeOverride(value: unknown): ThemeOverride | undefined {
+export function parseThemeOverride(value: JsonValue | undefined): ThemeOverride | undefined {
   if (value === "light" || value === "dark") {
     return value
   }

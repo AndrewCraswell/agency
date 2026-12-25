@@ -3,12 +3,13 @@ import { appendFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
 import pg from "pg"
+import { z } from "zod"
 import { ingestionErrorSummary } from "../../ingestion/errors.js"
 import { replicatePassageDocuments } from "../passage-search-replication.js"
 import { nodePostgresEndpoint } from "./config.js"
 import { type ExternalHook } from "./external-hook.js"
 import { createVerifiedRailwayMaintenance, type RailwayMaintenanceConfig } from "./railway-maintenance.js"
-import { type DeterministicFixtureSeed, type RefreshHooks } from "./refresh.js"
+import { type RefreshHooks } from "./refresh.js"
 
 export const stagingSchemaLeaseScriptPath = fileURLToPath(
   new URL("../../../../../scripts/legislation-staging-schema-lease.mjs", import.meta.url)
@@ -117,7 +118,7 @@ export function createPostgresLockHook(endpoint: string): RefreshHooks["acquireL
 
 export async function assertSchemaLeaseAvailable() {
   const output = await run("node", [stagingSchemaLeaseScriptPath, "--command", "read"])
-  const lease = JSON.parse(output) as { expiresAt?: unknown } | null
+  const lease = z.object({ expiresAt: z.unknown() }).nullable().parse(JSON.parse(output))
 
   if (lease !== null) {
     if (!isString(lease.expiresAt) || !Number.isFinite(Date.parse(lease.expiresAt))) {
@@ -143,7 +144,9 @@ async function withClient<Result>(endpoint: string, operation: (client: pg.Clien
 
 export function createDeterministicFixtureHook(endpoint: string): ExternalHook {
   return async (arguments_) => {
-    const seed = JSON.parse(arguments_[1] ?? "{}") as Partial<DeterministicFixtureSeed>
+    const seed = z
+      .object({ version: z.unknown(), namespace: z.unknown(), generatedAt: z.unknown() })
+      .parse(JSON.parse(arguments_[1] ?? "{}"))
 
     if (
       arguments_[0] !== "seed" ||

@@ -31,8 +31,10 @@ export async function generateStorybook(directory: string, storyCount: number): 
 function storyFile(file: number, count: number): string {
   const kinds = ["Table", "Form", "Card", "Chart"]
   const kind = kinds[file % kinds.length]
+
   const stories = Array.from({ length: count }, (_, index) => {
     const hasPlay = kind === "Form" && index % 3 === 0
+
     const play = hasPlay
       ? `, play: async ({ canvas, userEvent }) => { await userEvent.type(canvas.getByLabelText("Name"), "Ada ${index}") }`
       : ""

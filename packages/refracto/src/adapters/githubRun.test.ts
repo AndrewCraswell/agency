@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { startFakeGithub } from "../fixtures/fakeGithub.ts"
 import { readGithubRun, watchGithubRun } from "./githubRun.ts"
 
@@ -71,11 +71,13 @@ it("takes an earlier attempt's artifact only when this attempt made none", async
   const { artifacts, run, watcher } = await watch()
   artifacts.push({ name: "storybook", created_at: "2026-01-07T11:00:00Z" })
   let isFound = false
+
   const found = watcher.waitForArtifact("storybook").then((result) => {
     isFound = true
 
     return result
   })
+
   await new Promise((resolve) => {
     setTimeout(resolve, 100)
   })

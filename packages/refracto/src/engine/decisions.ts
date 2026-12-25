@@ -1,9 +1,16 @@
 import { isEmptyObject, isEqual, omit } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { Decision, ImageComparison, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
+import type {
+  Decision,
+  IgnoreReasons,
+  ImageComparison,
+  RunRecord,
+  RunReview,
+  StoryResult
+} from "../contracts/runRecord.ts"
 import { countViolations } from "./accessibility.ts"
-import { canReview, hasFailedAccessibility, hasNewFailure, type ReviewPart } from "./gate.ts"
+import { canReview, hasFailedAccessibility, hasNewFailure } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
 import { isOnMain } from "./mainBranch.ts"
 
@@ -12,7 +19,10 @@ const UNKNOWN = "unknown"
 const SHORT_COMMIT = 8
 
 export type ReviewDecision =
-  | { key: string; part: ReviewPart; decision: Decision }
+  | { key: string; part: "image"; decision: Decision }
+  | { key: string; part: "violations"; decision: "rejected" }
+  /** Ignores the new violations. Nobody can do that without a reason, except for those that already have one. */
+  | { key: string; part: "violations"; decision: "accepted"; reasons: IgnoreReasons }
   /** Records how the story fails now, or that it no longer does. */
   | { key: string; part: "failure"; decision: "accepted" }
 
@@ -62,6 +72,7 @@ function changeResults(
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
   const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: changed })
   const results = endsWait ? changed.map((result) => setHeld(result, [])) : changed
+
   const changes = run.results.flatMap((result, index) => {
     const next = results[index]!
 
@@ -91,10 +102,18 @@ function markFlaky(result: StoryResult, isFlaky: boolean): StoryResult {
 }
 
 /** Records one decision. An approval that a review held back for the same part no longer waits. */
-function decidePart(result: StoryResult, { part, decision }: ReviewDecision): StoryResult {
+function decidePart(result: StoryResult, choice: ReviewDecision): StoryResult {
+  const { part, decision } = choice
   const stillHeld = result.heldApprovals?.filter((held) => held !== part) ?? []
+  const decided = setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
 
-  return setHeld({ ...result, decisions: { ...result.decisions, [part]: decision } }, stillHeld)
+  if (choice.part !== "violations") {
+    return decided
+  }
+
+  return choice.decision === "accepted"
+    ? { ...decided, ignoreReasons: { ...result.ignoreReasons, ...choice.reasons } }
+    : omit(decided, ["ignoreReasons"])
 }
 
 function setHeld(result: StoryResult, heldApprovals: NonNullable<StoryResult["heldApprovals"]>): StoryResult {
@@ -146,12 +165,15 @@ export async function saveFlakyMark(
   return records.updateRun(run.id, (latest) =>
     updateApproved(records, latest, (current, baselines) => {
       const approved = [baselines, ...earlier.map(({ entries }) => entries)]
+
       // Nobody has to look at a flaky story, so without an approved image one that never worked would pass.
       const canBeFlaky = ({ key, outcome }: StoryResult) =>
         outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
+
       const marked = current.results.filter(
         (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
       )
+
       const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
 
       if (refused) {
@@ -187,6 +209,7 @@ export async function saveReview(
         decision === "rejected" &&
         latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
     )
+
     const current = takenBack.length > 0 ? await updateApproved(records, latest, decide(takenBack)) : latest
     const reviewed = { ...applyDecisions(current, decisions).run, review }
 
@@ -293,6 +316,7 @@ function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): 
   const released = setHeld(result, [])
   const choices = [null, "accepted"] as const
   const recorded = [{}, { failure: "accepted" }] as const
+
   const isOwn = choices.some((image) =>
     choices.some((violations) =>
       recorded.some((failure) =>

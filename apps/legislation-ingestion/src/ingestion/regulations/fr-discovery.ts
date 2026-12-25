@@ -231,7 +231,7 @@ export function planFrDiscoveryPage(cursorValue: z.input<typeof frDiscoveryCurso
         active: { ...left, offsetMark: "*" },
         pending: [right, ...cursor.pending]
       }),
-      units: [] as LegalDiscoveryUnit[],
+      units: new Array<LegalDiscoveryUnit>(),
       split: true
     }
   }

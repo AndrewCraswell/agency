@@ -20,25 +20,27 @@ export interface StyleChangeRowProps {
   style: StyleChange
 }
 
-const ICONS: Readonly<Record<string, ReactElement>> = {
-  "Border color": <BorderAll20Regular />,
-  "Corner radius": <SquareHint20Regular />,
-  "Fill color": <PaintBucket20Regular />,
-  "Focus outline": <CircleShadow20Regular />,
-  Height: <Ruler20Regular />,
-  "Side padding": <Ruler20Regular />,
-  Text: <TextFont20Regular />,
-  "Text color": <Color20Regular />,
-  "Text size": <TextFontSize20Regular />,
-  Width: <Ruler20Regular />
-}
+const ICONS = new Map(
+  Object.entries({
+    "Border color": <BorderAll20Regular />,
+    "Corner radius": <SquareHint20Regular />,
+    "Fill color": <PaintBucket20Regular />,
+    "Focus outline": <CircleShadow20Regular />,
+    Height: <Ruler20Regular />,
+    "Side padding": <Ruler20Regular />,
+    Text: <TextFont20Regular />,
+    "Text color": <Color20Regular />,
+    "Text size": <TextFontSize20Regular />,
+    Width: <Ruler20Regular />
+  } satisfies Record<string, ReactElement>)
+)
 
 export function StyleChangeRow({ style: { property, from, to, part } }: StyleChangeRowProps) {
   const classes = useStyleChangeRowStyles()
 
   return (
     <div className={classes.row}>
-      <span className={classes.icon}>{ICONS[property] ?? <SquareHint20Regular />}</span>
+      <span className={classes.icon}>{ICONS.get(property) ?? <SquareHint20Regular />}</span>
       <div className={classes.words}>
         <span className={classes.property}>
           <Body1>{property}</Body1>

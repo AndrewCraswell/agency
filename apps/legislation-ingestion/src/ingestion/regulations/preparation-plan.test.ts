@@ -1,6 +1,6 @@
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vite-plus/test"
 import { planLegalPreparationPage } from "./preparation-plan.js"
 
 const mocks = vi.hoisted(() => ({
@@ -75,9 +75,9 @@ function database(options: { rows?: string[]; exhausted?: boolean; conflict?: bo
     return { ...result, command: "SELECT", rowCount: result.rows.length, oid: 0, fields: [] }
   })
   const pool = new pg.Pool()
-  vi.spyOn(pool, "connect").mockImplementation(async () => client)
+  const connect = vi.spyOn(pool, "connect").mockImplementation(async () => client)
 
-  return { pool, query, release }
+  return { connect, pool, query, release }
 }
 
 beforeEach(() => {
@@ -200,7 +200,7 @@ it("rejects a manifest admitted for another model before database access", async
       manifestAdmission: admission()
     })
   ).rejects.toThrow("Model mismatch")
-  expect(db.pool.connect).not.toHaveBeenCalled()
+  expect(db.connect).not.toHaveBeenCalled()
 })
 
 it.each([{ conflict: true }, { search: true }])(
@@ -225,5 +225,5 @@ it("marks a final partial page exhausted and rejects unknown selection fields", 
     await planLegalPreparationPage(db.pool, { ...input, manifestAdmission: admission(ids.slice(0, 3)) })
   ).toMatchObject({ planned: 3, exhausted: true })
   await expect(planLegalPreparationPage(db.pool, { ...input, jurisdiction: "CA" })).rejects.toThrow(Error)
-  expect(db.pool.connect).toHaveBeenCalledOnce()
+  expect(db.connect).toHaveBeenCalledOnce()
 })

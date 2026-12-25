@@ -41,7 +41,7 @@ export const recordResolutionSchema = z
       })
     }
 
-    const allowed: Record<string, readonly string[]> = {
+    const allowed = {
       bill: ["identifier", "jurisdictionId", "sessionId"],
       amendment: ["identifier", "jurisdictionId", "sessionId"],
       person: ["jurisdictionId"],
@@ -50,10 +50,10 @@ export const recordResolutionSchema = z
       vote: ["identifier", "sessionId", "organizationId", "chamber"],
       document: [],
       material: ["jurisdictionId"]
-    }
+    } satisfies Record<typeof input.kind, readonly string[]>
 
     for (const key of ["identifier", "jurisdictionId", "sessionId", "organizationId", "chamber"] as const) {
-      if (input[key] !== undefined && !allowed[input.kind]?.includes(key)) {
+      if (input[key] !== undefined && !allowed[input.kind]?.some((field) => field === key)) {
         context.addIssue({
           code: "custom",
           path: [key],

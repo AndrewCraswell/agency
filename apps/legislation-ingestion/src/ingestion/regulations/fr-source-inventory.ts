@@ -198,7 +198,7 @@ export async function resolveFrSourceNumber(pool: pg.Pool, date: string, number:
 }
 
 /** Fenced registration of identities and source observations only. Existing publication gates remain mandatory. */
-export async function registerFrSourceInventory(pool: pg.Pool, lease: RegulatoryLease, metadataInput: unknown) {
+export async function registerFrSourceInventory<Input>(pool: pg.Pool, lease: RegulatoryLease, metadataInput: Input) {
   const metadata = await replayFrMetadata(metadataInput)
 
   return withLease(pool, lease, async (client, generation) => {

@@ -28,10 +28,6 @@ const observationSchema = z.object({
 
 export type CommitteeDirectoryObservation = z.infer<typeof observationSchema>
 
-export function readDirectoryObservation(value: unknown): CommitteeDirectoryObservation | undefined {
-  if (value === undefined) {
-    return undefined
-  }
+const optionalObservation = observationSchema.optional()
 
-  return observationSchema.parse(value)
-}
+export const readDirectoryObservation = optionalObservation.parse.bind(optionalObservation)

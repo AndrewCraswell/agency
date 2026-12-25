@@ -1,4 +1,5 @@
-import { expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { expect, it } from "vite-plus/test"
 import { stringify } from "yaml"
 import { regulatoryDependencyFingerprint } from "./dependency-fingerprint.js"
 
@@ -27,7 +28,7 @@ function fixture() {
   }
 }
 
-const fingerprint = (value: unknown) =>
+const fingerprint = (value: JsonValue | undefined) =>
   regulatoryDependencyFingerprint(stringify(value), "apps/legislation", ["parser"])
 
 it("ignores unrelated frontend and workspace updates while binding the cyclic transitive/peer/optional closure", () => {
@@ -72,12 +73,14 @@ it("is stable across mapping order and YAML formatting", () => {
 
 it("reads the workspace's document when pnpm writes its own version before it", () => {
   const lock = fixture()
+
   const packageManager = {
     lockfileVersion: "9.0",
     importers: { ".": { packageManagerDependencies: { pnpm: { specifier: "12.10.1", version: "12.10.1" } } } },
     packages: { "pnpm@12.10.1": { resolution: { integrity: "pnpm-integrity" } } },
     snapshots: { "pnpm@12.10.1": {} }
   }
+
   const read = (first: string) =>
     regulatoryDependencyFingerprint(`---\n${first}\n---\n${stringify(lock)}`, "apps/legislation", ["parser"])
 

@@ -30,7 +30,7 @@ export async function planAdaptiveTurn(options: {
   previous: readonly AdaptiveDecision[]
   exchange: number
   signal?: AbortSignal
-  record?: (event: string, value: unknown) => void | Promise<void>
+  record?: <Payload>(event: string, value: Payload) => void | Promise<void>
 }) {
   const input = redactCredentials({
     objective: options.scenario.objective,

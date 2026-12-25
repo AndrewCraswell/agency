@@ -1,5 +1,5 @@
 import { zipSync } from "fflate"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import {
   archivePeopleRepositoryRevision,
@@ -41,7 +41,7 @@ class MemoryStore implements ArtifactStore {
 describe("Open States people source acquisition", () => {
   it("resolves the exact main-branch revision", async () => {
     const fetcher = async () => Response.json({ object: { sha: revision } })
-    await expect(resolvePeopleRepositoryRevision(fetcher as typeof fetch)).resolves.toBe(revision)
+    await expect(resolvePeopleRepositoryRevision(fetcher)).resolves.toBe(revision)
   })
 
   it("downloads only supported Alaska and North Carolina source files", async () => {
@@ -53,7 +53,7 @@ describe("Open States people source acquisition", () => {
     })
 
     const fetcher = async () => new Response(archive, { status: 200 })
-    await expect(downloadPeopleRepositoryRevision(revision, fetcher as typeof fetch)).resolves.toEqual([
+    await expect(downloadPeopleRepositoryRevision(revision, fetcher)).resolves.toEqual([
       { path: "data/ak/legislature/a.yml", content: "id: person-a" },
       { path: "data/nc/committees/c.yaml", content: "id: committee-c" }
     ])

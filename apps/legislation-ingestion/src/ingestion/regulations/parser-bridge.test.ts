@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 import { gunzipSync } from "node:zlib"
 import { acquisitionUnitSchema, digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser-contract"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { parseRegulatoryArtifact, resolveRegulatoryParserPath, validateRegulatoryOutput } from "./parser-bridge.js"
 
@@ -46,7 +46,9 @@ async function fixtureInput(name: string) {
 async function records(directory: string) {
   const result = []
 
-  for (const name of (await readdir(directory)).filter((name) => name.endsWith(".ndjson")).sort()) {
+  for (const name of (await readdir(directory))
+    .filter((name) => name.endsWith(".ndjson"))
+    .sort((a, b) => String(a).localeCompare(String(b)))) {
     for (const line of (await readFile(join(directory, name), "utf8")).trimEnd().split("\n")) {
       result.push(regulatoryRecordSchema.parse(JSON.parse(line)))
     }
@@ -168,11 +170,15 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
       // Every native section occurrence in the original must still be present exactly once,
       // either as a current record block or as retained future text, including repeated citations.
       const sectionNumbers = (value: string) =>
-        [...value.matchAll(/<SECTNO(?:\s[^>]*)?>([\s\S]*?)<\/SECTNO>/g)].map((match) => match[1]).sort()
+        [...value.matchAll(/<SECTNO(?:\s[^>]*)?>([\s\S]*?)<\/SECTNO>/g)]
+          .map((match) => match[1])
+          .sort((a, b) => String(a).localeCompare(String(b)))
 
-      expect(parsed.flatMap((row) => row.blocks.flatMap((block) => sectionNumbers(block.xml))).sort()).toEqual(
-        sectionNumbers(xml.toString("utf8"))
-      )
+      expect(
+        parsed
+          .flatMap((row) => row.blocks.flatMap((block) => sectionNumbers(block.xml)))
+          .sort((a, b) => String(a).localeCompare(String(b)))
+      ).toEqual(sectionNumbers(xml.toString("utf8")))
     }
   )
   it("keeps unreviewed annual bytes quarantinable and rejects a false reviewed hash", { timeout: 30_000 }, async () => {
@@ -306,7 +312,11 @@ describe("federal streaming parser and bridge", { timeout: 30_000 }, () => {
     const result = await parseRegulatoryArtifact(await fixtureInput("fr-2024-01-02-excerpt.xml"))
     const rows = await records(result.directory)
     expect(rows).toHaveLength(3)
-    expect(rows.map((row) => row.publicationKind).sort()).toEqual(["final_rule", "notice", "proposed_rule"])
+    expect(rows.map((row) => row.publicationKind).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      "final_rule",
+      "notice",
+      "proposed_rule"
+    ])
     const correction = rows.find((row) => row.nativeId === "C1-2023-27742")
     expect(correction?.text).toContain("February 1, 2024")
     expect(correction?.text).toContain("2023-27742")

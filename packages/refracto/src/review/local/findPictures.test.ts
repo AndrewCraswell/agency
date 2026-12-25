@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { IgnoredElements } from "../../contracts/ignoredElements.ts"
 import type { StoryResult } from "../../contracts/runRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
@@ -92,6 +92,7 @@ it("can compare a story in a fresh clone, where only the picture without the ign
 
 it("compares with the picture from before a browser upgrade in the same way", async () => {
   const { environment } = createRun([])
+
   const upgraded = createResult({
     baseline: null,
     outcome: {

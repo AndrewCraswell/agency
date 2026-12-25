@@ -1,6 +1,6 @@
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { preparationDispatchSchema, submitLegalPreparation } from "./preparation-dispatch.js"
 import { recoverLegalPreparationPage } from "./preparation-recovery.js"
 

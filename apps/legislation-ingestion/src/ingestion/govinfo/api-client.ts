@@ -65,7 +65,14 @@ export class GovInfoApiClient {
       throw new Error("GovInfo API discovery scope is invalid")
     }
 
-    const requestedTypes = new Set(billTypes.map((value) => value.trim().toLowerCase()).filter(Boolean))
+    const requestedTypes = new Set(
+      billTypes.flatMap((value) => {
+        const name = value.trim().toLowerCase()
+
+        return name ? [name] : []
+      })
+    )
+
     const packages = new Map<string, GovInfoBillStatusPackage>()
     const seenOffsetMarks = new Set<string>()
     let offsetMark = "*"

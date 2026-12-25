@@ -1,8 +1,9 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createResult } from "../../fixtures/results.ts"
 import { describeNotCaptured } from "./describeNotCaptured.ts"
 
 const commit = "7de85d5aa0c1"
+
 const story = (title: string, name: string, changes: Parameters<typeof createResult>[0] = {}) => {
   const storyId = `${title}--${name}`.toLowerCase()
 
@@ -11,6 +12,7 @@ const story = (title: string, name: string, changes: Parameters<typeof createRes
 
 it("groups the stories that no mode captured by component", () => {
   const partly = story("Menu", "Open", { unchangedSince: commit })
+
   const results = [
     story("Card", "Small", { unchangedSince: commit }),
     story("Button", "Primary", { unchangedSince: commit }),

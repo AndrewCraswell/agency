@@ -1,8 +1,9 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalCoverageReader } from "./legal-coverage-read"
 
 const codeId = "00000000-0000-4000-8000-000000000001"
@@ -116,7 +117,7 @@ function fixture(searchEnabled = true) {
 
   const reader = createLegalCoverageReader(sourcePool, searchEnabled ? targetPool : undefined, ["org"])
 
-  const read = (input: unknown = {}, organizationId = "org", userId = "user") =>
+  const read = (input: JsonValue | undefined = {}, organizationId = "org", userId = "user") =>
     runWithRequestContext({ correlationId: "test", identity: { organizationId, userId } }, () => reader(input))
 
   return { read, sourceQuery, targetQuery }
@@ -141,7 +142,7 @@ it("reports canonical, lexical and partial semantic readiness independently", as
     }
   })
   const editionCall = sourceQuery.mock.calls.find((call) => String(call[0]).includes("count(m.provision_id)"))
-  expect((editionCall?.[1] as unknown[] | undefined)?.at(-1)).toEqual([editionId])
+  expect(editionCall).toHaveProperty("1", expect.arrayContaining([[editionId]]))
 })
 
 it("reports search stages as unsupported when the isolated search service is disabled", async () => {

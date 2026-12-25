@@ -17,10 +17,15 @@ export function useSave() {
   const notify = useNotify()
   const report = use(SaveSpotContext)
 
-  return (problemTitle: string, request: () => Promise<unknown>) => save(problemTitle, request, { notify, report })
+  return <Result>(problemTitle: string, request: () => Promise<Result>) =>
+    save(problemTitle, request, { notify, report })
 }
 
-async function save(problemTitle: string, request: () => Promise<unknown>, messengers: Messengers): Promise<boolean> {
+async function save<Result>(
+  problemTitle: string,
+  request: () => Promise<Result>,
+  messengers: Messengers
+): Promise<boolean> {
   try {
     await request()
 

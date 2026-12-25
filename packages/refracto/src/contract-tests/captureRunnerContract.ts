@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
 
@@ -8,6 +8,7 @@ export function testCaptureRunner(name: string, runner: CaptureRunner): void {
     it("gives each worker a browser that can open pages, and closes them all", async () => {
       const session = await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS })
       const browsers = await Promise.all([session.connect(), session.connect(), session.connect()])
+
       const titles = await Promise.all(
         browsers.map(async (browser, index) => {
           const page = await browser.newPage()
@@ -16,6 +17,7 @@ export function testCaptureRunner(name: string, runner: CaptureRunner): void {
           return page.title()
         })
       )
+
       await session.close()
 
       expect(titles).toEqual(["Worker 0", "Worker 1", "Worker 2"])
@@ -39,6 +41,7 @@ export function testCaptureRunner(name: string, runner: CaptureRunner): void {
         await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS }),
         await runner.open({ browser: "chromium", launchArgs: CHROMIUM_LAUNCH_ARGS })
       ] as const
+
       await Promise.all(sessions.map((session) => session.close()))
 
       expect(sessions[0].rendererId).toBe(sessions[1].rendererId)

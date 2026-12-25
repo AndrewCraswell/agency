@@ -86,7 +86,7 @@ async function send(path: string, init: RequestInit) {
   return { cost, results: task.result ?? [] }
 }
 
-async function post(path: string, body: unknown) {
+async function post<Input>(path: string, body: Input) {
   return send(path, { method: "POST", body: JSON.stringify(body) })
 }
 

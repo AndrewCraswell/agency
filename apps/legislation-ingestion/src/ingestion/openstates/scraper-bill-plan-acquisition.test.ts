@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { assertScraperBillBatchScope, planWaBillBatches, readScraperBillPlan } from "./scraper-batches.js"
 import { acquireStateBillPlan } from "./scraper-bill-plan-acquisition.js"
@@ -63,7 +64,7 @@ describe("acquireStateBillPlan", () => {
 
     const request = vi.fn<typeof fetch>(
       async (input) =>
-        new Response(String(input).endsWith("2025") ? first : second, { headers: { "content-type": "text/xml" } })
+        new Response(requestUrl(input).endsWith("2025") ? first : second, { headers: { "content-type": "text/xml" } })
     )
 
     const result = await acquireStateBillPlan(store, "wa", { fetch: request, refreshDate: "2026-09-19" })
@@ -138,7 +139,7 @@ describe("acquireStateBillPlan", () => {
 
     const request = vi.fn<typeof fetch>(
       async (input) =>
-        new Response(String(input).endsWith("/H") ? feed("H1") : feed("S2"), {
+        new Response(requestUrl(input).endsWith("/H") ? feed("H1") : feed("S2"), {
           headers: { "content-type": "application/rss+xml" }
         })
     )

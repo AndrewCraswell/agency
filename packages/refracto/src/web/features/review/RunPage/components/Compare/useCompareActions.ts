@@ -57,6 +57,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
   function advance(title: string, { undo, waiting }: Decided, body?: string) {
     if (waiting.length === 0) {
       onFinished()
+
       return
     }
 
@@ -123,6 +124,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     const restored = takeBackRejections(unmarked)
     const isMarked = (other: Screenshot) => unmarked.some(({ id }) => id === other.change.id)
     const stillWaits = (other: Screenshot) => !canBeFlaky(other.shot) || review.newIssuesIn(other).length > 0
+
     const undo = () => {
       restored?.undo()
       void review.markFlaky(unmarked, false)
@@ -147,10 +149,12 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
 
     const restored = isFlaky ? null : takeBackRejections([change])
+
     const undecided = change.shots.filter(
       (other) =>
         other.toDecide !== null && !canBeFlaky(other) && review.verdictOfShot({ change, shot: other }) !== "approved"
     )
+
     const undo = () => {
       restored?.undo()
       void review.markFlaky([change], isFlaky)

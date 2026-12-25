@@ -24,7 +24,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
 import invariant from "tiny-invariant"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { assessAnnualCfrEdition } from "./annual-cfr-edition.js"
 import { readAnnualCfrSourceObservation } from "./annual-cfr-observations.js"
@@ -196,7 +196,7 @@ async function input(options: { date?: string; body?: string; fixture?: string }
 
 const suite = databaseUrl === undefined ? describe.skip : describe
 
-suite.sequential("regulatory edition storage on real PostgreSQL", () => {
+suite("regulatory edition storage on real PostgreSQL", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 10_000 })
   beforeAll(async () => {
     invariant(
@@ -310,7 +310,10 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
           replicateLegalPassageGeneration(pool, target, request)
         ])
 
-        expect(results.map((result) => result.reused).sort()).toEqual([false, true])
+        expect(results.map((result) => result.reused).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+          false,
+          true
+        ])
         expect(results[0].passages).toBe(1)
         const searchRequest = { ...request, query: "Original" }
         expect(await searchCopiedLegalPassages(pool, target, { ...searchRequest, query: "CFR" })).toHaveLength(1)
@@ -1586,7 +1589,7 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
       materializeLegalPassages(pool, request)
     ])
 
-    expect(results.map((result) => result.reused).sort()).toEqual([false, true])
+    expect(results.map((result) => result.reused).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([false, true])
     expect(results[0]?.generationId).toBe(results[1]?.generationId)
     const generationId = z.string().parse(results[0]?.generationId)
     expect(await searchLegalPassages(pool, { scope, generationId, query: "Original" })).toHaveLength(1)
@@ -3366,8 +3369,8 @@ suite.sequential("regulatory edition storage on real PostgreSQL", () => {
     expect(
       versions.rows.every((row) => row.heading === "" && row.input_contract === "fr-html-publication-2026-09-14")
     ).toBe(true)
-    expect(versions.rows.map((row) => row.body).sort()).toEqual(
-      data.publications.map((row) => row.textVersion.text).sort()
+    expect(versions.rows.map((row) => row.body).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      data.publications.map((row) => row.textVersion.text).sort((a, b) => Number(a > b) - Number(a < b))
     )
     expect(
       (

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { fixtureList } from "@repo/legislation-core/testing/fixture-data"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   canonicalFoundationRecordSchema,
   isJurisdictionFoundationComplete,

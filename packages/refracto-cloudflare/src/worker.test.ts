@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import worker from "./worker.ts"
 
@@ -32,6 +32,7 @@ it("signs people in on one address, and shows Storybooks on the other", async ()
 it("can show each run's Storybook on an address of its own", async () => {
   vi.resetModules()
   const { default: newWorker } = await import("./worker.ts")
+
   const answer = await newWorker.fetch(new Request("https://2026-01-07t12-00-00-000z.storybooks.example/?a=1"), {
     ...settings,
     STORYBOOK_ADDRESS: "https://*.storybooks.example",

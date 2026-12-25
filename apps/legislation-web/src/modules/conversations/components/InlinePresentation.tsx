@@ -215,9 +215,7 @@ function QuoteContent({
         {excerpt}
         <div className={styles.sourceLine}>
           {marker} {evidence.title}
-          {[evidence.versionLabel, evidence.locator].filter(Boolean).map((value) => (
-            <div key={value}>{value}</div>
-          ))}
+          {[evidence.versionLabel, evidence.locator].map((value) => (value ? <div key={value}>{value}</div> : null))}
         </div>
         <div className={styles.plainActions}>{actions}</div>
       </section>

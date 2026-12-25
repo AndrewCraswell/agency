@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   createDocumentHostLimiterForTest,
   cooldownForDocumentHost,
   minimumStartIntervalForDocumentHost,
   normalizedDocumentHost,
   slotsForDocumentHost,
+  type DocumentHostLimiterEvent,
   type DocumentHostLeaseRepository
 } from "./host-limiter.js"
 
@@ -97,7 +98,7 @@ describe("durable document host limiter", () => {
   })
 
   it("bounds host-slot waiting and exposes the timeout to telemetry", async () => {
-    const onEvent = vi.fn<(event: unknown) => void>()
+    const onEvent = vi.fn<(event: DocumentHostLimiterEvent) => void>()
 
     const limiter = createDocumentHostLimiterForTest(
       {
@@ -117,7 +118,7 @@ describe("durable document host limiter", () => {
   it("renews a held slot and does not let release failure hide a completed download", async () => {
     vi.useFakeTimers()
     const renew = vi.fn<() => Promise<boolean>>(async () => true)
-    const onEvent = vi.fn<(event: unknown) => void>()
+    const onEvent = vi.fn<(event: DocumentHostLimiterEvent) => void>()
 
     const limiter = createDocumentHostLimiterForTest(
       {

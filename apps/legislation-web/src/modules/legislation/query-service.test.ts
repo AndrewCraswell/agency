@@ -9,7 +9,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { isNumber, isString } from "es-toolkit"
 import pg from "pg"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import type { DatabaseQueryObserver } from "../../services/sentry/databaseQueryTelemetry"
 import type { RankedPassageSearch } from "../search/ranked-passage-search"
@@ -49,7 +49,8 @@ const database = drizzle(pool, { schema })
 
 vi.mock("./analytics-telemetry", () => ({
   createAnalyticsTelemetry: () => ({
-    observe: async (_name: string, _metadata: unknown, operation: () => Promise<unknown>) => operation(),
+    observe: async <Metadata, Result>(_name: string, _metadata: Metadata, operation: () => Promise<Result>) =>
+      operation(),
     shutdown: async () => undefined
   })
 }))

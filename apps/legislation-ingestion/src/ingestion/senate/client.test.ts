@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { SenateClient } from "./client.js"
 
@@ -13,7 +14,7 @@ const directory = `<?xml version="1.0"?><senators>
 describe("Senate client", () => {
   it("discovers ordered official vote URLs and maps LIS IDs to Bioguide IDs", async () => {
     const fetcher = vi.fn<typeof fetch>(async (input) => {
-      const url = String(input)
+      const url = requestUrl(input)
 
       if (url.endsWith("vote_menu_119_1.xml")) {
         return new Response(menu, { headers: { "content-type": "text/xml" } })

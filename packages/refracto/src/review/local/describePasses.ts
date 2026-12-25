@@ -11,6 +11,7 @@ export function describePasses(run: RunRecord, results: readonly StoryResult[]):
   const checks = results.flatMap(({ outcome }) =>
     outcome.status === "captured" && outcome.accessibility.status === "checked" ? [outcome.accessibility] : []
   )
+
   const lists = checks.flatMap(({ passes }) => (passes ? [passes] : []))
 
   if (lists.length === 0) {

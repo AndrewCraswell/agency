@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import * as routing from "@repo/legislation-core/embeddings/embedding-routing"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { searchExecution, type SearchProduct } from "./search-execution"
 
 const products = [

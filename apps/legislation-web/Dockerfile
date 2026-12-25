@@ -16,7 +16,7 @@ WORKDIR /workspace
 # Railway retains the repository root as the build context because the app
 # extends shared workspace configuration and uses the committed lockfile.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY packages/oxlint-config ./packages/oxlint-config
+COPY vite.config.ts ./
 COPY packages/storybook-config ./packages/storybook-config
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/legislation-core ./packages/legislation-core

@@ -1,9 +1,11 @@
+type RequestHeaders = { "x-correlation-id": string; "content-type"?: string }
+
 import { spawn, type ChildProcess } from "node:child_process"
 import { createRequire } from "node:module"
 import { createServer } from "node:net"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 
 const packageDirectory = join(dirname(fileURLToPath(import.meta.url)), "..")
 const packageRequire = createRequire(join(packageDirectory, "package.json"))
@@ -324,7 +326,7 @@ afterAll(async () => {
   }
 })
 
-describe.sequential("built Next.js API Route Handler acceptance", () => {
+describe("built Next.js API Route Handler acceptance", { concurrent: false }, () => {
   it.each(batchRoutes)(
     "routes the documented POST /batch handler before the dynamic %s route",
     async ({ pathname }) => {
@@ -722,7 +724,7 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
     async (route) => {
       expect.hasAssertions()
       const correlationId = `router-meeting-calendar-${route.name}`
-      const headers: Record<string, string> = { "x-correlation-id": correlationId }
+      const headers: RequestHeaders = { "x-correlation-id": correlationId }
 
       if (route.body !== undefined) {
         headers["content-type"] = "application/json"
@@ -762,7 +764,7 @@ describe.sequential("built Next.js API Route Handler acceptance", () => {
     async (route) => {
       expect.hasAssertions()
       const correlationId = `router-meeting-calendar-trailing-${route.name}`
-      const headers: Record<string, string> = { "x-correlation-id": correlationId }
+      const headers: RequestHeaders = { "x-correlation-id": correlationId }
 
       if (route.body !== undefined) {
         headers["content-type"] = "application/json"
@@ -1229,7 +1231,7 @@ function captureDiagnostics(child: ChildProcess): () => string {
 
 async function waitForReady(): Promise<void> {
   const deadline = Date.now() + startupTimeoutMs
-  let lastError: unknown
+  let lastError: Error | undefined
 
   while (Date.now() < deadline) {
     if (nextServer?.exitCode !== null) {
@@ -1245,7 +1247,7 @@ async function waitForReady(): Promise<void> {
 
       lastError = new Error(`/health returned ${response.status}`)
     } catch (error) {
-      lastError = error
+      lastError = error instanceof Error ? error : new Error("Unexpected failure", { cause: error })
     }
 
     await delay(100)

@@ -29,6 +29,7 @@ const PLACES = [
   { left: "79%", top: "15%", width: 220, rotation: 4 },
   { left: "95%", top: "70%", width: 190, rotation: 5 }
 ]
+
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" })
 
 /** The change that clears the most, with where it shows up. */

@@ -1,4 +1,5 @@
 import { isString } from "es-toolkit"
+import type { JsonValue } from "./input.js"
 import { loadTimingTable, validateTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 
 export type TimingBoundaryWeapon = "epee" | "foil" | "sabre"
@@ -194,7 +195,7 @@ export function generateTimingBoundaryVectors(
 }
 
 /** Loads the table selected by an approved golden-scenario rule identity. */
-export function loadTimingTableForRuleRevision(ruleRevision: unknown): TimingTable {
+export function loadTimingTableForRuleRevision(ruleRevision: JsonValue | undefined): TimingTable {
   if (!isString(ruleRevision)) {
     throw new RangeError("unknown-rule-revision")
   }

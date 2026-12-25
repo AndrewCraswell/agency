@@ -15,6 +15,7 @@ export async function createRunProject(run?: RunRecord) {
   const directory = await createTemporaryFolder()
   await writeFile(path.join(directory, "package.json"), `{ "name": "shop" }`)
   await mkdir(path.join(directory, ".refracto"))
+
   const records = localFiles({
     baselines: path.join(directory, ".refracto", "baselines"),
     runs: path.join(directory, ".refracto", "runs")

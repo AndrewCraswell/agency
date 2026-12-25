@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import type { TaskStub, TriggerTask } from "./task-stub.js"
 
 const mocks = vi.hoisted(() => ({

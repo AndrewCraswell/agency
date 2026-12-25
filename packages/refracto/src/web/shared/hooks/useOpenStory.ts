@@ -34,29 +34,32 @@ export function useOpenStory(runId?: string) {
   return {
     /** Why the Storybook can't be opened, or null when it can. */
     storybookProblem: !storybook || storybook.state === "ready" ? null : STORYBOOK_PROBLEMS[storybook.state],
-    openStorybook(storyId?: string) {
+    openStorybook(this: void, storyId?: string) {
       if (!storybook) {
         return
       }
 
       if (storybook.state !== "ready") {
         notify({ title: STORYBOOK_PROBLEMS[storybook.state], intent: "info" })
+
         return
       }
 
       const page = storyId ? `?path=/story/${encodeURIComponent(storyId)}` : ""
       window.open(`${storybook.url}/${page}`, "_blank", "noopener")
     },
-    openEditor(file: string | null) {
+    openEditor(this: void, file: string | null) {
       const scheme = EDITOR_SCHEMES[editor]
 
       if (!scheme) {
         notify({ title: remainingFeatures.editorOnTheWeb, intent: "info" })
+
         return
       }
 
       if (!file) {
         notify({ title: "Refracto doesn’t know which file this is in", intent: "info" })
+
         return
       }
 

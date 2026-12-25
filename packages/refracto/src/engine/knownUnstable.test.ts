@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { markKnownUnstable } from "./knownUnstable.ts"

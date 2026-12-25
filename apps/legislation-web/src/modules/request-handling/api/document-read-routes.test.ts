@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { close, createLegislationServer } from "../test-http-server"
 import { createDocumentReadApiHandler, type DocumentReadApi } from "./document-read-routes"
 
@@ -323,12 +323,12 @@ describe("document read API handler", () => {
   it("fails closed when a document projection is incomplete", async () => {
     const baseUrl = await startServer({
       ...service(),
-      getDocumentDetail: async (id) => ({
-        ...document(id),
-        ocrStatus: "not-canonical" as never,
-        sectionCount: 1,
-        textCharacterCount: 9
-      })
+      getDocumentDetail: async (id) => {
+        const detail = { ...document(id), sectionCount: 1, textCharacterCount: 9 } // @ts-expect-error Simulate a corrupt status returned from storage.
+        detail.ocrStatus = "not-canonical"
+
+        return detail
+      }
     })
 
     const response = await fetch(`${baseUrl}/api/documents/document%3A1`)

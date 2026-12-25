@@ -13,17 +13,16 @@
     "@storybook/addon-a11y": "10.4.6",
     "@storybook/addon-vitest": "10.4.6",
     "@storybook/react-vite": "10.4.6",
-    "es-toolkit": "1.53.0",
+    "es-toolkit": "1.54.0",
     "storybook": "10.4.6"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
-    "@repo/oxlint-config": "workspace:*",
-    "oxlint": "^1.72.0",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   },
   "scripts": {
-    "lint": "oxlint --max-warnings=0",
+    "lint": "vp lint --type-aware --max-warnings=0",
     "check:types": "tsc --noEmit",
     "check:unused": "knip --directory ../.. --workspace packages/storybook-config"
   },

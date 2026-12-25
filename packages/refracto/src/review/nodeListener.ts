@@ -17,6 +17,7 @@ export async function answerReviewRequest(
 
   if (!isLocalHost(headers.host) || (isWrite && !isSameSite(headers))) {
     outgoing.writeHead(403).end()
+
     return
   }
 
@@ -24,10 +25,11 @@ export async function answerReviewRequest(
 
   if (body === null) {
     outgoing.writeHead(413).end()
+
     return
   }
 
-  const request = new Request(`http://${headers.host}${url}`, { method, ...(body ? { body } : {}) })
+  const request = new Request(`http://${headers.host}${url}`, { method, body })
   const response = await handleReviewRequest(source, request)
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
   outgoing.end(new Uint8Array(await response.arrayBuffer()))
@@ -48,7 +50,7 @@ async function readBody(incoming: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
   let size = 0
 
-  for await (const chunk of incoming as AsyncIterable<Buffer>) {
+  for await (const chunk of incoming) {
     size += chunk.byteLength
 
     if (size > MOST_BYTES) {

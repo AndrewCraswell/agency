@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright"
 import { PNG } from "pngjs"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { localFolder } from "../../../adapters/localFolder.ts"
 import { createProject } from "../../../fixtures/fakeProject.ts"
@@ -36,13 +36,11 @@ const findCutButtons = (page: Page) => () =>
   page.getByRole("region", { name: "Review", exact: true }).evaluate((bar) => {
     const area = bar.parentElement!.getBoundingClientRect()
 
-    return [...bar.querySelectorAll("button")]
-      .filter((button) => {
-        const { left, right, bottom } = button.getBoundingClientRect()
+    return [...bar.querySelectorAll("button")].flatMap((button) => {
+      const { left, right, bottom } = button.getBoundingClientRect()
 
-        return left < area.left || right > area.right || bottom > area.bottom
-      })
-      .map((button) => button.textContent)
+      return left < area.left || right > area.right || bottom > area.bottom ? [button.textContent] : []
+    })
   })
 
 const countRowsOfBar = (page: Page) =>
@@ -316,12 +314,14 @@ describe("reviewing a run", () => {
 
   it("is done with a mode where only an issue is new once someone ignores that issue", async () => {
     const [issue] = (await createDemoSource().loadRun("1042"))!.changes.find(({ id }) => id === "button--form")!.issues
+
     const { page } = await openApp("/runs/1041", {
       source: withChange("menu--focus", ({ shots }) => ({
         issues: [{ ...issue!, states: { [shots[0]!.id]: "new" as const }, boxes: { [shots[0]!.id]: [] } }],
         shots: shots.map((shot) => ({ ...shot, isChanged: false, toDecide: "issues" as const }))
       }))(createDemoSource())
     })
+
     await page.getByRole("list", { name: "Needs attention" }).getByText("Menu").click()
     await waitForPictures(page)
     await expect.poll(() => approveOf(page).getAttribute("aria-disabled")).toBe("true")
@@ -338,6 +338,7 @@ describe("reviewing a run", () => {
   it("keeps the decisions and says why the review can’t be sent", async () => {
     const reason =
       "This run is from the branch new-avatars, but main is checked out. Switch to new-avatars, then try again."
+
     const { page } = await openApp("/runs/1041", {
       source: {
         submitReview: async () => {
@@ -502,7 +503,9 @@ describe("a story that nobody can approve", () => {
     const details = page.getByText("TypeError: Cannot read properties of undefined")
     await details.waitFor()
 
-    expect(await details.evaluate((element) => (element as HTMLElement).innerText.split("\n"))).toHaveLength(2)
+    expect(
+      await details.evaluate((element) => element instanceof HTMLElement && element.innerText.split("\n"))
+    ).toHaveLength(2)
     expect(await page.getByText(/tests? failed/i).count()).toBe(0)
   })
 })
@@ -560,6 +563,7 @@ describe("a flaky story", () => {
     async function openFlakyRun() {
       const submitReview = vi.fn<ReviewSource["submitReview"]>(async () => undefined)
       const demo = createDemoSource()
+
       const { page } = await openApp("/runs/1041/dialog--focus", {
         source: {
           ...demo,
@@ -572,6 +576,7 @@ describe("a flaky story", () => {
           }
         }
       })
+
       await waitForPictures(page)
 
       return { page, submitReview }
@@ -640,6 +645,7 @@ describe("a flaky story", () => {
       status: "changed",
       shots: shots.map((shot) => ({ ...shot, before: null, isNew: true, hasFailed: true, toDecide: "picture" }))
     }))
+
     const { page } = await openApp("/runs/1041/dialog--focus", { source: failsFirst(createDemoSource()) })
     await waitForPictures(page)
 
@@ -667,6 +673,7 @@ describe("a story that already fails on main", () => {
 
     return openApp(url, { source: { ...demo, ...withKnownFailure(demo) } })
   }
+
   const knownOf = (page: Page) => page.getByRole("list", { name: "Already failing on main" })
 
   it("is shown apart, and needs no decision before the review is sent", async () => {
@@ -692,10 +699,12 @@ describe("a story that already fails on main", () => {
 
 it("opens a story in the Storybook of its own run, and says so when that one is gone", async () => {
   const demo = createDemoSource()
+
   const { page, goTo } = await openApp("/runs/1041/dialog--focus", {
     source: {
       async loadRun(id) {
         const run = await demo.loadRun(id)
+
         const storybook: RunStorybook =
           id === "1041" ? { state: "ready", url: "/storybooks/1041" } : { state: "replaced" }
 
@@ -703,6 +712,7 @@ it("opens a story in the Storybook of its own run, and says so when that one is 
       }
     }
   })
+
   const link = page.getByRole("menuitem", { name: "Open in Storybook" })
   const openMenu = () => page.getByRole("button", { name: "More for this story" }).click()
   await waitForPictures(page)
@@ -763,9 +773,11 @@ describe("comparing two pictures", () => {
     const { page } = await openApp("/runs/1042/button--primary")
     await waitForPictures(page)
     await page.getByRole("button", { name: "Magnifier (M)" }).click()
+
     const { x, y, width, height } = (await stageOf(page)
       .getByRole("img", { name: /after$/ })
       .boundingBox())!
+
     await page.mouse.move(x + width / 4, y + height / 2)
     const lenses = page.locator("[data-custom=magnifier]")
     const widthInLens = async () => (await lenses.last().locator("img").boundingBox())!.width
@@ -838,6 +850,7 @@ describe("a story with an ignored element", () => {
     const project = await createProject()
     await project.acceptEverything(await project.run({ office: before }))
     const run = await project.run({ office: after })
+
     const source = createLocalSource({
       project: run.project,
       projectDir: project.imagesDir,
@@ -848,6 +861,7 @@ describe("a story with an ignored element", () => {
       me: { name: "Kat Larsson", email: "kat@example.com" },
       findStorybook: async () => ({ state: "missing" })
     })
+
     const { page } = await openApp(`/runs/${run.id}/office`, { source })
     await waitForPictures(page)
 
@@ -916,8 +930,12 @@ async function countMarked(page: Page, firstRow = 0): Promise<number> {
   return stageOf(page)
     .locator("canvas")
     .evaluate((canvas, top) => {
-      const { width, height } = canvas as HTMLCanvasElement
-      const { data } = (canvas as HTMLCanvasElement).getContext("2d")!.getImageData(0, top, width, height - top)
+      if (!(canvas instanceof HTMLCanvasElement)) {
+        throw new Error("Expected a canvas")
+      }
+
+      const { width, height } = canvas
+      const { data } = canvas.getContext("2d")!.getImageData(0, top, width, height - top)
       let count = 0
 
       for (let index = 0; index < data.length; index += 4) {

@@ -1,15 +1,15 @@
 import { runInNewContext } from "node:vm"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { identifySettings } from "./captureSettings.ts"
 import { prepareStabilizers, writeFunction, type PageStabilizers } from "./pageStabilizers.ts"
 import { listStabilizers } from "./stabilizers/list.ts"
 
 describe("writeFunction", () => {
   const { method, asyncMethod } = {
-    method() {
+    method(this: void) {
       return "called"
     },
-    async asyncMethod() {
+    async asyncMethod(this: void) {
       return "called"
     }
   }
@@ -29,7 +29,7 @@ describe("writeFunction", () => {
   })
 
   it("refuses a function without code of its own", () => {
-    expect(writeFunction(method.bind(null))).toBeNull()
+    expect(writeFunction(method.bind(undefined))).toBeNull()
   })
 })
 
@@ -43,6 +43,7 @@ describe("prepareStabilizers", () => {
 
   it("names a stabilizer only while it runs, also when it fails", async () => {
     const builtInOff = Object.fromEntries(Object.keys(listStabilizers()).map((name): [string, false] => [name, false]))
+
     const { script } = prepareStabilizers({
       ...builtInOff,
       clock: {
@@ -50,7 +51,12 @@ describe("prepareStabilizers", () => {
         beforePicture: () => new Promise(() => undefined)
       }
     })
-    const page: { __REFRACTO_STABILIZERS__?: PageStabilizers } = {}
+
+    interface TestPage {
+      __REFRACTO_STABILIZERS__?: PageStabilizers
+    }
+
+    const page: TestPage = {}
     runInNewContext(script, page)
     const stabilizers = page.__REFRACTO_STABILIZERS__!
 
@@ -65,8 +71,10 @@ describe("prepareStabilizers", () => {
 it("tells two lists of stabilizers apart, and recognizes the same one", async () => {
   const identify = (stabilizers: Parameters<typeof prepareStabilizers>[0]) =>
     identifySettings({ accessibility: true, stabilizers, timeoutMs: 30_000 })
+
   const hide = { beforePicture: () => document.querySelector("time")?.remove() }
   const hideMore = { beforePicture: () => document.querySelector("time, .ad")?.remove() }
+
   const lists = [
     {},
     { fonts: false },

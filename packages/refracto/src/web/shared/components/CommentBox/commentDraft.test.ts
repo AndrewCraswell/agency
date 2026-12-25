@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { addGuest, EMPTY_COMMENT, findGuests, setInvited } from "./commentDraft.ts"
 
 const isaac = { id: "isaac", name: "Isaac Fielder", email: "isaac.fielder@contoso.com" }

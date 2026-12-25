@@ -19,6 +19,7 @@ export const ids: Stabilizer = {
 
       return array
     }
+
     crypto.randomUUID = () => {
       const digits = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
         byte.toString(16).padStart(2, "0")

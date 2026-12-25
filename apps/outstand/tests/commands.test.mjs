@@ -235,6 +235,7 @@ await test("slots are atomic and local publishing resolves each destination inde
     })
 
   const published = state.document.accounts.find((item) => item.id === targets[1].destinationId)
+
   const done = await awaitPublication(request, immediate.location, {
     tick: processDeliveries,
     projected: async () => {
@@ -244,6 +245,7 @@ await test("slots are atomic and local publishing resolves each destination inde
       return item.delivery?.[published.platform]?.status === "Published"
     }
   })
+
   assert.equal((await (await request(scheduled.location)).json()).deliveries[0].state, "pending")
   assert.equal((await request(done.deliveries[0].attempts, "POST", undefined, "again")).status, 409)
   assert.equal((await request(done.deliveries[0].attempts + "/absent")).status, 404)

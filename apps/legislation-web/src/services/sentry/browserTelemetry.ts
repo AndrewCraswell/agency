@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { getClient, metrics } from "@sentry/nextjs"
 import { createBrowserWebVitals } from "./browserWebVitals"
 import { readPayloadField, sentryPayloadFields } from "./sentryPayloadFields"
@@ -84,6 +85,6 @@ export function initializeBrowserWebVitals() {
   return dispose
 }
 
-export function reportBrowserWebVital(metric: unknown) {
+export function reportBrowserWebVital(metric: JsonValue | undefined) {
   reporter?.receive(metric)
 }

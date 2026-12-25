@@ -2,10 +2,12 @@ import { useState } from "react"
 import type { Point, Size } from "./Stage.utils.ts"
 
 const LARGEST_LENS = 264
+
 /** The share of a small pane that the lens can take. */
 const PANE_SHARE = 0.7
 const START_ENLARGEMENT = 2.5
 const LEAST_ENLARGEMENT = 1.25
+
 /** A whole page is shown far below its own size. The lens shows it at least this large. */
 const SMALLEST_SCALE = 1.5
 const LARGEST_SCALE = 16
@@ -26,8 +28,10 @@ export interface Lens {
 export function useLens(paneScale: number): Lens {
   const [point, setPoint] = useState<Point | null>(null)
   const [enlargement, setEnlargement] = useState(START_ENLARGEMENT)
+
   const limit = (scale: number) =>
     Math.min(LARGEST_SCALE, Math.max(SMALLEST_SCALE, paneScale * LEAST_ENLARGEMENT, scale))
+
   const scale = limit(paneScale * enlargement)
 
   return {

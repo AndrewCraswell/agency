@@ -372,13 +372,23 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
 
     const sponsorships = [...uniqueSponsors.values()]
 
-    const official = isNc
-      ? `https://www.ncleg.gov/BillLookUp/2025/${emitted[index]}`
-      : isWa
-        ? "https://app.leg.wa.gov/billsummary/?BillNumber=" +
+    const officialBillUrl = () => {
+      if (isNc) {
+        return `https://www.ncleg.gov/BillLookUp/2025/${emitted[index]}`
+      }
+
+      if (isWa) {
+        return (
+          "https://app.leg.wa.gov/billsummary/?BillNumber=" +
           bill.identifier.split(" ")[1] +
           "&Year=2025&Initiative=false"
-        : `https://www.akleg.gov/basis/Bill/Detail/34?Root=${emitted[index]}`
+        )
+      }
+
+      return `https://www.akleg.gov/basis/Bill/Detail/34?Root=${emitted[index]}`
+    }
+
+    const official = officialBillUrl()
 
     if (!bill.sources.some((entry) => entry.url === official)) {
       throw new Error("NC bill source identity mismatch")
@@ -393,18 +403,24 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
 
         const urls = vote.sources
           .map((entry) => entry.url)
-          .filter((url) =>
-            wa
-              ? url === wa.sourceUrl
-              : isNc
-                ? /^https:\/\/www\.ncleg\.gov\/Legislation\/Votes\/RollCallVoteTranscript\/2025\/[HS]\/[1-9][0-9]*$/.test(
-                    url
-                  )
-                : new URL(url).origin === "https://www.akleg.gov" &&
-                  new URL(url).pathname === "/basis/Journal/Pages/34" &&
-                  new URL(url).searchParams.get("Bill") === bill.identifier &&
-                  /^[0-9]+$/.test(new URL(url).searchParams.get("Page") ?? "")
-          )
+          .filter((url) => {
+            if (wa) {
+              return url === wa.sourceUrl
+            }
+
+            if (isNc) {
+              return /^https:\/\/www\.ncleg\.gov\/Legislation\/Votes\/RollCallVoteTranscript\/2025\/[HS]\/[1-9][0-9]*$/.test(
+                url
+              )
+            }
+
+            return (
+              new URL(url).origin === "https://www.akleg.gov" &&
+              new URL(url).pathname === "/basis/Journal/Pages/34" &&
+              new URL(url).searchParams.get("Bill") === bill.identifier &&
+              /^[0-9]+$/.test(new URL(url).searchParams.get("Page") ?? "")
+            )
+          })
 
         const officialVoteUrl = urls[0]
 
@@ -420,6 +436,7 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           .trim()
 
         let identity
+
         if (wa) {
           identity = wa.identity
         } else if (isNc) {
@@ -454,9 +471,11 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
           if (wa) {
             return wa.result
           }
+
           if (isNc) {
             return vote.result
           }
+
           return explicitAlaskaOutcome(vote.motion_text)
         }
 
@@ -483,9 +502,11 @@ function normalizeBills(input: NcBillInput, hasVerifiedClock: boolean, jurisdict
       if (isNc) {
         return "North Carolina"
       }
+
       if (isWa) {
         return "Washington"
       }
+
       return "Alaska"
     }
 

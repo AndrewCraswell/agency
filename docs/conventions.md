@@ -2,19 +2,15 @@
 
 The agent-facing project summary lives in [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) and
 links here. These conventions apply to all TypeScript/React code in the monorepo. Many are enforced by `oxlint` (see
-[`packages/oxlint-config/base.json`](../packages/oxlint-config/base.json)).
+[`vite.config.ts`](../vite.config.ts)).
 
 ## Quality gates
 
-- **Run the gate required by the owning workspace before finishing.** Root `pnpm verify` currently delegates to the
-  five-package legislation gate: scoped types, lint, unused-code analysis, coverage, Python tests, database tests, and
-  built acceptance. It does not run formatting or verify unrelated workspaces.
-- **Run `pnpm check:format` for formatting** and use the relevant workspace scripts when changing code outside the
-  legislation packages.
+- Run `pnpm verify` for workspace formatting, lint, types, unused code and tests with coverage.
+- Run `pnpm check:lint` to check all workspaces with type-aware lint. Any warning or error fails the check.
 - **New code ships with co-located tests** and must keep the relevant app or package's Vitest coverage thresholds
   green.
-- Git hooks (lefthook) run `oxlint --fix` + `oxfmt` on commit and `check:types` on push. Don't bypass with
-  `--no-verify`.
+- Vite+ formats and lints staged files on commit. It checks types and runs tests on push. Follow the repository’s hook policy.
 
 ## TypeScript & type helpers
 
@@ -37,7 +33,7 @@ React Compiler), product-level UI-system selection and styling, and the state/er
 - **Prefer named exports** — they keep renames consistent.
 - **Avoid barrel files** (`index.ts` that only re-exports), except a single leaf folder re-exporting its own
   component/resource.
-- **Consume shared config via workspace packages** (`@repo/*`); extend the shared oxlint/Storybook/TS configs rather
+- **Consume shared config via workspace packages** (`@repo/*`); extend the root lint config and shared Storybook and TS configs rather
   than redefining rules per package.
 - **Prefer path/package aliases over deep relative paths** (`../../../`).
 
@@ -45,7 +41,7 @@ Legislation's [workspace boundaries](../apps/legislation-web/docs/engineering/ar
 are web, ingestion, MCP and core. Apps consume explicit `@repo/legislation-core` exports, never sibling app source;
 core imports no app. MCP calls web over HTTPS. Web owns explicit migration releases and delegates to core's single
 migration implementation. The [legislation gate](../apps/legislation-web/docs/operations/testing.md#full-verification)
-is `pnpm verify:legislation`; root `pnpm verify` currently delegates to the same gate.
+is `pnpm verify:legislation`.
 
 ## Logging
 

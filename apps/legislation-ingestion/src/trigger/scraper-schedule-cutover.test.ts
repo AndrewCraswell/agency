@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { RemoteSynchronizationSchedule } from "./reconciliation.js"
 import { isLegacyAlaskaOrNorthCarolinaApiSchedule, isManagedScraperSchedule } from "./scraper-schedule-cutover.js"
 

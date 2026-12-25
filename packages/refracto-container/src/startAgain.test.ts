@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { connectWhenReady, ContainerStoppedError, startAgain } from "./startAgain.ts"
 
 const refused = () => Promise.reject(new Error("connect ECONNREFUSED 127.0.0.1:4567"))

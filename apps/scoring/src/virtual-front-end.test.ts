@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   advanceVirtualFrontEnd,
   advanceVirtualFrontEndCycle,
@@ -384,7 +384,8 @@ describe("virtual front-end", () => {
     expect(() =>
       advanceVirtualFrontEnd(
         createVirtualFrontEndState(),
-        frame({ relations: [relation({ id: "bad-state", state: "shorted" as never })] })
+        // @ts-expect-error Shorted is not a valid relation state.
+        frame({ relations: [relation({ id: "bad-state", state: "shorted" })] })
       )
     ).toThrow(new RangeError("Virtual front-end readings must use a declared relation state"))
     expect(() =>
@@ -406,14 +407,15 @@ describe("virtual front-end", () => {
     ).toThrow(new RangeError("Safe inactive virtual front-end phases cannot drive excitation"))
 
     for (const phase of [
-      { ...activeEpeePhase, id: "unknown" as never },
-      { ...activeEpeePhase, side: "centre" as never },
-      { ...activeEpeePhase, status: "unknown" as never },
-      { ...activeEpeePhase, safeInactive: "yes" as never },
-      { ...activeEpeePhase, excitation: { owner: "unknown", state: "active" } as never },
-      { ...activeEpeePhase, excitation: { owner: "left.A", state: "inactive" } as never },
-      { ...activeEpeePhase, excitation: { owner: null, state: "unknown" } as never }
+      { ...activeEpeePhase, id: "unknown" },
+      { ...activeEpeePhase, side: "centre" },
+      { ...activeEpeePhase, status: "unknown" },
+      { ...activeEpeePhase, safeInactive: "yes" },
+      { ...activeEpeePhase, excitation: { owner: "unknown", state: "active" } },
+      { ...activeEpeePhase, excitation: { owner: "left.A", state: "inactive" } },
+      { ...activeEpeePhase, excitation: { owner: null, state: "unknown" } }
     ]) {
+      // @ts-expect-error Reject malformed excitation phases.
       expect(() => advanceVirtualFrontEnd(createVirtualFrontEndState(), frame({ phase }))).toThrow(Error)
     }
 
@@ -433,7 +435,8 @@ describe("virtual front-end", () => {
     ).toThrow(new RangeError("Virtual front-end resistance intervals must remain safe integers"))
 
     for (const invalidRelation of [
-      relation({ faultCode: "unknown" as never, id: "unknown-fault" }),
+      // @ts-expect-error Fault codes form a closed set.
+      relation({ faultCode: "unknown", id: "unknown-fault" }),
       relation({ faultCode: null, id: "cross-no-fault", state: "crossLine" }),
       relation({ faultCode: null, id: "range-no-fault", state: "outOfRange" }),
       relation({ faultCode: "cross-line", id: "ground-wrong-fault", state: "grounded" }),
@@ -545,7 +548,7 @@ describe("virtual front-end", () => {
         frame({
           phase: {
             ...activeEpeePhase,
-            excitation: { owner: `${side}.A` as "left.A" | "right.A", state: "active" },
+            excitation: { owner: `${side}.A` as const, state: "active" },
             side
           },
           relations: [relation({ endpoints: endpoint, id: `${side}-tip` })]
@@ -579,7 +582,8 @@ describe("virtual front-end", () => {
     expect(() =>
       advanceVirtualFrontEnd(
         createVirtualFrontEndState(),
-        frame({ relations: [relation({ endpoints: ["LEFT_WEAPON_A" as never, "LEFT_WEAPON_B" as never], id: "net" })] })
+        // @ts-expect-error Schematic labels cannot replace canonical endpoint names.
+        frame({ relations: [relation({ endpoints: ["LEFT_WEAPON_A", "LEFT_WEAPON_B"], id: "net" })] })
       )
     ).toThrow(RangeError)
   })
@@ -754,7 +758,7 @@ describe("virtual front-end", () => {
 
     const settled = advanceVirtualFrontEndCycle(selected, { ...base, atUs: 3, source: "left.A", stage: "settle" }).state
     const reading = relation({ id: "tip", provenance: { observedAtUs: 4, sourceId: "fixture" } })
-    const sparse = [] as VirtualFrontEndRelationInput[]
+    const sparse: VirtualFrontEndRelationInput[] = []
     sparse.length = 1
     expect(() =>
       advanceVirtualFrontEndCycle(settled, { ...base, atUs: 4, relations: sparse, source: "left.A", stage: "observe" })
@@ -852,6 +856,7 @@ it("rejects malformed cycle stages, sources and relation graphs", () => {
     null,
     [null],
     [{ ...relation({ id: "relation" }), endpoints: [] }],
+    [{ ...relation({ id: "relation" }), state: "invalid" }],
     [{ ...relation({ id: "relation" }), provenance: null }]
   ]) {
     expect(() => advanceVirtualFrontEndCycle(createVirtualFrontEndCycleState(), { ...observation, relations })).toThrow(
@@ -930,9 +935,7 @@ it("resolves opposing conductors and piste paths from the right-hand perspective
 
     current = result.state
 
-    if (stage === "observe") {
-      expect(result.receipt.status).toBe("observed")
-    }
+    expect(result.receipt.status === "observed").toBe(stage === "observe")
   }
 })
 
@@ -969,17 +972,14 @@ it("resolves opposing conductors and piste paths from the left-hand perspective"
 
     current = result.state
 
-    if (stage === "observe") {
-      expect(result.receipt.status).toBe("observed")
-    }
+    expect(result.receipt.status === "observed").toBe(stage === "observe")
   }
 })
 
 it("validates excitation owners and preserves inactive phases", () => {
   const invalid = { ...frame(), phase: { ...activeEpeePhase, excitation: { state: "active", owner: "unknown" } } }
-  expect(() => Reflect.apply(advanceVirtualFrontEnd, undefined, [createVirtualFrontEndState(), invalid])).toThrow(
-    /declared conductor/
-  )
+  // @ts-expect-error Excitation must name a known conductor.
+  expect(() => advanceVirtualFrontEnd(createVirtualFrontEndState(), invalid)).toThrow(/declared conductor/)
   const inactive = { ...activeEpeePhase, excitation: { state: "inactive" as const, owner: null }, safeInactive: true }
   expect(
     advanceVirtualFrontEnd(createVirtualFrontEndState(), frame({ phase: inactive })).current?.phase.excitation

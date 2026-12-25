@@ -1,5 +1,6 @@
 import path from "node:path"
-import { afterAll } from "vitest"
+import { isString } from "es-toolkit"
+import { afterAll } from "vite-plus/test"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
@@ -8,7 +9,6 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import { applyDecisions } from "../engine/decisions.ts"
-import { needsReview } from "../engine/gate.ts"
 import { runStorybook, type RunOptions } from "../engine/run.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
@@ -65,7 +65,7 @@ export async function createProject() {
           | "onStart"
         >
       > & {
-        onClose?(): void
+        onClose?(this: void): void
       } = {}
     ) {
       return runStorybook({
@@ -75,7 +75,7 @@ export async function createProject() {
         title: null,
         author: null,
         projectDir: directory,
-        buildDir: typeof build === "string" ? build : await createFakeStorybook(build),
+        buildDir: isString(build) ? build : await createFakeStorybook(build),
         modes: desktop,
         workers: 2,
         timeoutMs: 10_000,
@@ -103,12 +103,12 @@ export async function createProject() {
     async acceptEverything(run: RunRecord) {
       const { changes } = applyDecisions(
         run,
-        run.results.flatMap((result) =>
-          (["image", "violations"] as const)
-            .filter((part) => needsReview(result, part))
-            .map((part) => ({ key: result.key, part, decision: "accepted" }))
-        )
+        run.results.flatMap(({ key }) => [
+          { key, part: "image", decision: "accepted" },
+          { key, part: "violations", decision: "accepted", reasons: {} }
+        ])
       )
+
       const { project, branch, commit, environment } = run
       await records.updateBaselines({ project, branch, commit, environment }, changes)
     }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
+import { get } from "es-toolkit/compat"
 /**
  * M2-08 virtual event journal.
  *
@@ -9,7 +10,7 @@ import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
  */
 import { calculateCrc32c } from "./crc32c.js"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
-import type { JsonFields } from "./input.js"
+import type { JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const DEFAULT_EVENT_JOURNAL_MAX_RECORDS = 32
@@ -107,7 +108,7 @@ function assertBoundedRecordCount(value: unknown, description: string): asserts 
   }
 }
 
-function assertOptions(value: unknown): asserts value is EventJournalOptions {
+function assertOptions<Input>(value: Input): asserts value is Input & EventJournalOptions {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Event journal options must be a plain object")
   }
@@ -137,8 +138,6 @@ function assertStorage(value: unknown): asserts value is EventJournalStorage {
     throw new TypeError("Event journal storage must be an object")
   }
 
-  const storage = value as JsonFields
-
   for (const method of [
     "readCommitted",
     "writeCommitMarker",
@@ -146,7 +145,7 @@ function assertStorage(value: unknown): asserts value is EventJournalStorage {
     "writePreparedIntegrity",
     "writePreparedRecords"
   ]) {
-    if (!isFunction(storage[method])) {
+    if (!isFunction(get(value, method))) {
       throw new TypeError(`Event journal storage requires ${method}`)
     }
   }
@@ -164,7 +163,7 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-function cloneRecord(value: unknown): DecisionRecord {
+function cloneRecord(value: JsonValue | undefined): DecisionRecord {
   return deepFreeze(structuredClone(parseDecisionRecord(value)))
 }
 
@@ -187,7 +186,7 @@ function consumeCanonicalText(context: CanonicalContext, text: string): string {
   return text
 }
 
-function canonicalValue(value: unknown, context: CanonicalContext): string {
+function canonicalValue(value: JsonValue | undefined, context: CanonicalContext): string {
   context.entries += 1
 
   /* v8 ignore next -- container preflight bounds ordinary canonical input before this defensive nested-value guard. */
@@ -255,7 +254,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
   const keys = Reflect.ownKeys(value)
 
   /* v8 ignore next -- cloneRecord does not preserve symbol keys. */
-  if (keys.some((key) => !isString(key))) {
+  if (!keys.every(isString)) {
     throw new TypeError("Virtual journal records must use string keys")
   }
 
@@ -268,7 +267,7 @@ function canonicalValue(value: unknown, context: CanonicalContext): string {
   consumeCanonicalText(context, "{")
   const entries: string[] = []
 
-  for (const key of keys.sort()) {
+  for (const key of keys.sort((a, b) => Number(a > b) - Number(a < b))) {
     /* v8 ignore start -- parseDecisionRecord and the 32-record/8-reference limits bound the cloned data tree before canonicalization. */
     if (!isString(key) || key.length > MAX_CANONICAL_STRING_LENGTH) {
       throw new RangeError(`Virtual journal keys cannot exceed ${MAX_CANONICAL_STRING_LENGTH} characters`)
@@ -465,6 +464,7 @@ function recover(storage: EventJournalStorage, maxRecords: number) {
     }
   } catch (error) {
     let reason: "capacity" | "crc" | "digest" | "structure"
+
     if (error instanceof RangeError && error.message === "capacity") {
       reason = "capacity"
     } else if (error instanceof RangeError && error.message === "crc") {

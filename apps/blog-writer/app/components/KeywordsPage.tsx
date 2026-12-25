@@ -52,47 +52,55 @@ function points(value: number) {
  * The names the scoring code uses are the names of the ideas, not the names a merchant would reach for. "Reachability"
  * and "proof" are precise and mean nothing at a glance, so the popover asks the question each part settles instead.
  */
-const COMPONENT_LABELS: Record<string, string> = {
-  demand: "How many people search for it",
-  reachability: "Whether an article can win it",
-  proof: "Whether articles already win it",
-  relevance: "How close it is to what you sell",
-  distance: "How close you already are",
-  ai_overview: "AI answer above the results"
-}
+const COMPONENT_LABELS = new Map(
+  Object.entries({
+    demand: "How many people search for it",
+    reachability: "Whether an article can win it",
+    proof: "Whether articles already win it",
+    relevance: "How close it is to what you sell",
+    distance: "How close you already are",
+    ai_overview: "AI answer above the results"
+  })
+)
 
 /** What each rule found, said as the reason a row is on the list rather than as the rule's own name. */
-const FIELD_LABELS: Record<string, string> = {
-  adequately_covered: "Already covered",
-  answerable_question: "Question to answer",
-  cannibalization: "Two pages competing",
-  competitor_gap: "Competitor gap",
-  decay: "Losing ground",
-  partial_cluster: "Half the set",
-  product_page_territory: "Shop page territory",
-  rising_demand: "Rising demand",
-  seasonal_lead_time: "Season coming",
-  striking_distance: "Nearly there",
-  weak_hold: "Weak hold",
-  out_of_reach: "Out of reach",
-  uncovered_catalogue: "Nothing written yet"
-}
+const FIELD_LABELS = new Map(
+  Object.entries({
+    adequately_covered: "Already covered",
+    answerable_question: "Question to answer",
+    cannibalization: "Two pages competing",
+    competitor_gap: "Competitor gap",
+    decay: "Losing ground",
+    partial_cluster: "Half the set",
+    product_page_territory: "Shop page territory",
+    rising_demand: "Rising demand",
+    seasonal_lead_time: "Season coming",
+    striking_distance: "Nearly there",
+    weak_hold: "Weak hold",
+    out_of_reach: "Out of reach",
+    uncovered_catalogue: "Nothing written yet"
+  })
+)
 
-const VERDICT_LABELS: Record<string, string> = {
-  new_article: "Write a new article",
-  refresh: "Refresh an article",
-  schedule: "Write it before the season",
-  no_action: "Leave it alone"
-}
+const VERDICT_LABELS = new Map(
+  Object.entries({
+    new_article: "Write a new article",
+    refresh: "Refresh an article",
+    schedule: "Write it before the season",
+    no_action: "Leave it alone"
+  })
+)
 
 type Tone = "neutral" | "info" | "caution" | "success" | "warning" | "critical"
 
-const VERDICT_TONES: Record<string, Tone> = {
-  new_article: "success",
-  refresh: "info",
-  schedule: "caution",
-  no_action: "neutral"
-}
+const VERDICT_TONES = new Map(
+  Object.entries({
+    new_article: "success",
+    refresh: "info",
+    schedule: "caution",
+    no_action: "neutral"
+  } satisfies Record<string, Tone>)
+)
 
 /** Turns a rule name we have no label for into something readable rather than showing the identifier. */
 function humanize(name: string) {
@@ -102,15 +110,15 @@ function humanize(name: string) {
 }
 
 function fieldLabel(detector: string) {
-  return FIELD_LABELS[detector] ?? humanize(detector)
+  return FIELD_LABELS.get(detector) ?? humanize(detector)
 }
 
 function componentLabel(name: string) {
-  return COMPONENT_LABELS[name] ?? humanize(name)
+  return COMPONENT_LABELS.get(name) ?? humanize(name)
 }
 
 function verdictLabel(verdict: string) {
-  return VERDICT_LABELS[verdict] ?? humanize(verdict)
+  return VERDICT_LABELS.get(verdict) ?? humanize(verdict)
 }
 
 function formatDifficulty(difficulty: number | null) {
@@ -203,7 +211,7 @@ function Recommendation({ row }: { row: OpportunityRow }) {
   return (
     <s-stack direction="block" gap="small-400">
       <s-stack direction="inline">
-        <s-badge tone={VERDICT_TONES[row.verdict] ?? "neutral"}>{verdictLabel(row.verdict)}</s-badge>
+        <s-badge tone={VERDICT_TONES.get(row.verdict) ?? "neutral"}>{verdictLabel(row.verdict)}</s-badge>
       </s-stack>
       {row.scope === null ? null : <s-text color="subdued">{row.scope}</s-text>}
       <s-button commandFor={popoverId} type="button" variant="tertiary">
@@ -363,8 +371,8 @@ export function KeywordsPage(props: KeywordsPageProps) {
   // Generating takes the better part of a minute, so the row that asked for it carries the spinner and every other
   // row stays usable rather than the whole list going flat while one subject is worked on.
   const running = navigation.formData
-  const runningClusterId = running === undefined ? null : String(running.get("clusterId"))
-  const runningIntent = running === undefined ? null : String(running.get("intent"))
+  const runningClusterId = running?.get("clusterId") ?? null
+  const runningIntent = running?.get("intent") ?? null
   const [view, setView] = useState<View>("worthWriting")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(0)

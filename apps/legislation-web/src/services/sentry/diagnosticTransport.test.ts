@@ -1,5 +1,5 @@
 import { createTransport, type BaseTransportOptions, type Envelope, type TransportRequestExecutor } from "@sentry/core"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { diagnosticEnvironment } from "./diagnosticSettings"
 import { diagnosticTransport } from "./diagnosticTransport"
 import { sentryOptions } from "./sentryOptions"

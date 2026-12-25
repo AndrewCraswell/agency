@@ -1,5 +1,5 @@
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { inspectLegalPassagePreparation } from "./passage-inspection.js"
 

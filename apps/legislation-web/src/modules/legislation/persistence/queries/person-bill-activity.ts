@@ -2,7 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { billActions, billSponsors, bills, people } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNotNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -293,7 +293,7 @@ function decodeCursor(
   return { id: parsed.id, latestObservedAt: parsed.latestObservedAt, scope: expectedScope, version: 1 }
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -301,7 +301,7 @@ function isText(value: unknown): value is string {
   return isString(value) && value.length > 0
 }
 
-function sameScope(value: unknown, expected: BillActivityCursorScope): boolean {
+function sameScope(value: JsonValue | undefined, expected: BillActivityCursorScope): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 

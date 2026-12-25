@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { logger, tasks } from "@trigger.dev/sdk"
 import { loadConfig } from "../../config/config.js"
 import { executeGovInfoCurrentSynchronization } from "../../ingestion/govinfo/sync.js"
@@ -16,7 +17,7 @@ import {
 import type { SynchronizationWorkerDispatchIntent } from "./worker-contract.js"
 
 interface SynchronizationTaskDependencies {
-  dispatchRecurringBillDocuments?: (dispatch: RecurringBillDocumentDispatch) => Promise<unknown>
+  dispatchRecurringBillDocuments?: (dispatch: RecurringBillDocumentDispatch) => Promise<JsonValue>
 }
 
 export async function executeSynchronizationTask(

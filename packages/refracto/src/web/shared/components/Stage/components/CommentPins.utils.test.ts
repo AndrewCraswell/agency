@@ -1,13 +1,15 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { sampleConversation } from "../../../../testing/samples.ts"
 import { findPart, groupPins, spanArea } from "./CommentPins.utils.ts"
 
 const size = { width: 400, height: 200 }
+
 const at = (id: string, x: number, y: number) => ({
   ...sampleConversation("t1"),
   id,
   place: { changeId: "", shotId: "", x, y, area: null, part: null }
 })
+
 const idsOf = (groups: ReturnType<typeof groupPins>) =>
   groups.map((group) => group.map(({ conversation }) => conversation.id))
 
@@ -37,8 +39,8 @@ it("names the smallest part under the pointer", () => {
     { name: "Close button", box: [360, 10, 30, 30] as const }
   ]
 
-  expect(findPart(parts as never, { x: 0.93, y: 0.1 }, size)?.name).toBe("Close button")
-  expect(findPart(parts as never, { x: 0.1, y: 0.9 }, size)?.name).toBe("Dialog")
+  expect(findPart(parts, { x: 0.93, y: 0.1 }, size)?.name).toBe("Close button")
+  expect(findPart(parts, { x: 0.1, y: 0.9 }, size)?.name).toBe("Dialog")
   expect(findPart([], { x: 0.1, y: 0.9 }, size)).toBeNull()
 })
 

@@ -6,6 +6,7 @@ export function signInProblem({ searchParams, origin }: URL): Response {
   const [status, title, text] = GITHUB_IS_SILENT.has(searchParams.get("error") ?? "")
     ? [503, "GitHub isn’t answering", "We couldn’t finish signing you in."]
     : [400, "You’re not signed in yet", "Your sign-in with GitHub was interrupted."]
+
   const address = escapeHtml(findPage(searchParams.get("page") ?? "/", origin))
 
   return new Response(

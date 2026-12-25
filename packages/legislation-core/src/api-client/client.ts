@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { analyticsQuerySchema, type AnalyticsQuery } from "@repo/legislation-core/research/analytics-contract"
 import { isFunction } from "es-toolkit"
 import { z } from "zod"
@@ -1147,15 +1147,13 @@ async function readJson(response: Response) {
   }
 
   try {
-    const body: unknown = await response.json()
-
-    return body
+    return z.json().parse(await response.json())
   } catch {
     throw new LegislationApiProtocolError("The API response contained invalid JSON")
   }
 }
 
-function parseEnvelope<Schema extends z.ZodType>(schema: Schema, payload: unknown): z.output<Schema> {
+function parseEnvelope<Schema extends z.ZodType>(schema: Schema, payload: JsonValue): z.output<Schema> {
   const result = schema.safeParse(payload)
 
   if (!result.success) {
@@ -1165,7 +1163,7 @@ function parseEnvelope<Schema extends z.ZodType>(schema: Schema, payload: unknow
   return result.data
 }
 
-function assertCorrelation(response: Response, payload: unknown, expected: string): void {
+function assertCorrelation(response: Response, payload: JsonValue, expected: string): void {
   const header = response.headers.get("x-correlation-id")
 
   if (header !== expected) {

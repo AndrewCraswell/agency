@@ -14,7 +14,7 @@ export function recordedMessageTime(message: UIMessage) {
   return metadata.success ? metadata.data.createdAt : undefined
 }
 
-export function acknowledgeMessage(messages: UIMessage[], input: unknown) {
+export function acknowledgeMessage<Input>(messages: UIMessage[], input: Input) {
   const acknowledgement = messageAcknowledgementSchema.safeParse(input)
 
   if (!acknowledgement.success) {
@@ -30,7 +30,7 @@ export function acknowledgeMessage(messages: UIMessage[], input: unknown) {
 
     return {
       ...message,
-      metadata: { ...(metadata.success ? metadata.data : {}), createdAt: acknowledgement.data.acceptedAt }
+      metadata: { ...(metadata.success && metadata.data), createdAt: acknowledgement.data.acceptedAt }
     }
   })
 }

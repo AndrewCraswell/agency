@@ -1,5 +1,5 @@
 import { startInactiveSpan } from "@sentry/core"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { diagnosticBreadcrumb } from "../../services/sentry/diagnosticBreadcrumb"
 import { createConversationDiagnostics } from "./conversationDiagnostics"
 

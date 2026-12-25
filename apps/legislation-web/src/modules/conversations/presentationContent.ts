@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { billProgressSchema, projectBillProgress } from "./billProgress"
 import { displayText } from "./displayText"
@@ -102,9 +103,11 @@ export function contentOptions(content: PresentationContent) {
       versionLabel: content.evidence.versionLabel,
       locator: content.evidence.locator,
       contentState: content.evidence.content.state,
-      ...(content.evidence.content.state === "available" && content.evidence.content.truncated
-        ? { passageTruncated: true, totalCharacters: content.evidence.content.totalCharacters }
-        : {})
+      ...(content.evidence.content.state === "available" &&
+        content.evidence.content.truncated && {
+          passageTruncated: true,
+          totalCharacters: content.evidence.content.totalCharacters
+        })
     }),
     ...(content.kind === "record-status" && { recordId: content.recordId, state: content.state })
   }
@@ -112,7 +115,7 @@ export function contentOptions(content: PresentationContent) {
 
 export function projectPresentationContents(
   tool: string,
-  data: unknown,
+  data: JsonValue | undefined,
   evidence: EvidenceSnapshot[],
   page?: EntityPage
 ): PresentationContent[] {

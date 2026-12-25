@@ -1,7 +1,8 @@
 import { applyPatch } from "diff"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   compareDocuments,
+  parseComparisonOptions,
   DEFAULT_COMPARISON_LIMITS,
   DocumentDiffError,
   type ComparisonDocument,
@@ -85,7 +86,7 @@ function expectExactInputs(result: DocumentComparison, left: string, right: stri
   }
 }
 
-function expectDiffError(run: () => unknown, code: DocumentDiffErrorCode) {
+function expectDiffError(run: () => void, code: DocumentDiffErrorCode) {
   let failure: unknown
 
   try {
@@ -567,7 +568,7 @@ describe("comparison input validation", () => {
     { ...valid, unexpected: true }
   ])("rejects malformed runtime input %#", (value) => {
     expect.hasAssertions()
-    expectDiffError(() => Reflect.apply(compareDocuments, undefined, [value]), "invalid_input")
+    expectDiffError(() => parseComparisonOptions(value), "invalid_input")
   })
 
   it.each<keyof ComparisonLimits>(["maxDocumentCharacters", "maxBlocks", "maxTokens", "maxEditDistance", "timeoutMs"])(
@@ -576,10 +577,7 @@ describe("comparison input validation", () => {
       expect.hasAssertions()
 
       for (const value of [-1, 0.5, Infinity, NaN, "10", DEFAULT_COMPARISON_LIMITS[key] + 1]) {
-        expectDiffError(
-          () => Reflect.apply(compareDocuments, undefined, [{ ...valid, limits: { [key]: value } }]),
-          "invalid_input"
-        )
+        expectDiffError(() => parseComparisonOptions({ ...valid, limits: { [key]: value } }), "invalid_input")
       }
     }
   )

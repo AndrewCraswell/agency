@@ -7,7 +7,7 @@ import {
   personId
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { XMLParser } from "fast-xml-parser"
@@ -15,24 +15,27 @@ import { z } from "zod"
 import { outgoingRelationProvenance } from "../relation-provenance.js"
 
 const collection = <T extends z.ZodType>(item: T) =>
-  z.preprocess((value) => {
-    if (isString(value)) {
-      return undefined
-    }
+  z.preprocess(
+    (value) => {
+      if (isString(value)) {
+        return undefined
+      }
 
-    if (!isDataObject(value) || !("item" in value) || !Array.isArray(value.item)) {
-      return value
-    }
+      if (!isDataObject(value) || !("item" in value) || !Array.isArray(value.item)) {
+        return value
+      }
 
-    return {
-      ...value,
-      item: value.item.flatMap((candidate) => {
-        const parsed = item.safeParse(candidate)
+      return {
+        ...value,
+        item: value.item.flatMap((candidate) => {
+          const parsed = item.safeParse(candidate)
 
-        return parsed.success ? [parsed.data] : []
-      })
-    }
-  }, z.object({ item: z.array(item).default([]) }).optional())
+          return parsed.success ? [parsed.data] : []
+        })
+      }
+    },
+    z.object({ item: z.array(item).default([]) }).optional()
+  )
 
 const optionalString = z.preprocess(
   (value) => (isString(value) && value.trim().length === 0 ? undefined : value),
@@ -68,12 +71,14 @@ const relationshipDetailsSchema = z.union([
     .passthrough()
 ])
 
-function normalizeBillFieldNames(value: unknown) {
-  if (!isDataObject(value) || Array.isArray(value)) {
+function normalizeBillFieldNames(value: JsonValue | undefined) {
+  const parsed = z.record(z.string(), z.json().optional()).safeParse(value)
+
+  if (!parsed.success) {
     return value
   }
 
-  const bill = value as JsonFields
+  const bill = parsed.data
 
   return {
     ...bill,
@@ -283,7 +288,7 @@ function embeddedDocuments(
           sourceUrl: url.href,
           title: version.type,
           versionCode
-        } as GovInfoDocumentInput
+        } satisfies GovInfoDocumentInput
       ]
     })
 

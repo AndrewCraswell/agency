@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeOpenStatesBill } from "./normalize.js"
 
 const chamber = { id: "ocd-organization/lower", classification: "lower", name: "House" }

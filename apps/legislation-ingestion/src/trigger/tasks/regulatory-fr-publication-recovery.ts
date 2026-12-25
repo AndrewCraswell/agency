@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
@@ -13,7 +14,7 @@ export const regulatoryFrPublicationRecovery = task({
   maxDuration: 300,
   queue: { name: "regulatory-fr-publication-recovery", concurrencyLimit: 1 },
   retry: { maxAttempts: 3, minTimeoutInMs: 60_000, maxTimeoutInMs: 180_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => runRegulatoryFrPublicationRecovery(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryFrPublicationRecovery(payload)
 })
 
 /** Manual bounded recovery only. No source or recovery schedule is registered. */

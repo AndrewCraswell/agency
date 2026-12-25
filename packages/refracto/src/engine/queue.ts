@@ -10,7 +10,7 @@ export interface QueueWorker<Item, Result> {
 export async function runQueue<Item, Result>(options: {
   items: readonly Item[]
   workers: number
-  startWorker(): Promise<QueueWorker<Item, Result>>
+  startWorker(this: void): Promise<QueueWorker<Item, Result>>
 }): Promise<Result[]> {
   const { items, startWorker } = options
   const results: Result[] = []

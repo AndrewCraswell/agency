@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { OpportunityRow } from "../persistence/opportunity-repository.server"
 import { KeywordsPage } from "./KeywordsPage"
 import type { KeywordsPageProps } from "./KeywordsPage"

@@ -52,7 +52,9 @@ export function linkTelemetryTraces(langfuseTraceId: string | undefined) {
     langfuse_trace_id: langfuseTraceId
   }
 
-  const validated: { sentry_trace_id?: string; langfuse_trace_id?: string } = {}
+  type TraceIds = { sentry_trace_id?: string; langfuse_trace_id?: string }
+
+  const validated: TraceIds = {}
 
   for (const key of ["sentry_trace_id", "langfuse_trace_id"] as const) {
     const parsed = telemetryCorrelationSchema.shape[key].safeParse(traces[key])

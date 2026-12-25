@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { isDatabaseAvailable, isDatabaseReady } from "../readiness"
 import * as schema from "./schema"
 
@@ -20,7 +20,7 @@ if (databaseUrl !== undefined) {
   }
 }
 
-describePostgres.sequential("legislation PostgreSQL schema", () => {
+describePostgres("legislation PostgreSQL schema", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 

@@ -1,5 +1,6 @@
 import type { ExperimentParams } from "@langfuse/client"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { requestText, requestUrl } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { digest } from "./contracts"
 import { createEvalLangfuse } from "./langfuse"
 import { smokeDataset } from "./smoke"
@@ -64,7 +65,7 @@ describe("hosted evaluation datasets", () => {
     const result = await createEvalLangfuse(environment).loadDataset(smokeDataset.name)
     expect(result.dataset.cases).toEqual([item])
     expect(result.synced.ids).toEqual({ [item.id]: "item-1" })
-    expect(String(fetcher.mock.calls[0]?.[0])).toContain("version=")
+    expect(requestUrl(fetcher.mock.calls[0]?.[0])).toContain("version=")
   })
 
   it("rejects modified evidence rather than trusting stale hashes", async () => {
@@ -91,7 +92,7 @@ describe("hosted evaluation datasets", () => {
     await createEvalLangfuse(environment).syncDataset(smokeDataset.name, [
       { ...item, turnCriteria: [{ turn: 0, criteria: ["Greet briefly"] }] }
     ])
-    const body = JSON.parse(String(fetcher.mock.calls[2]?.[1]?.body))
+    const body = JSON.parse(requestText(fetcher.mock.calls[2]?.[1]?.body))
     expect(JSON.parse(body.metadata.fixturesJson)).toEqual(item.fixtures)
     expect(body.expectedOutput.turnCriteria).toEqual([{ turn: 0, criteria: ["Greet briefly"] }])
   })
@@ -174,8 +175,8 @@ describe("frozen experiment publication", () => {
       })
     )
     expect(fetcher).toHaveBeenCalledOnce()
-    expect(String(fetcher.mock.calls[0]?.[0])).toBe("https://example.test/api/public/scores")
-    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
+    expect(requestUrl(fetcher.mock.calls[0]?.[0])).toBe("https://example.test/api/public/scores")
+    expect(JSON.parse(requestText(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
       id: digest({ traceId: upload.traceId, name: "correctness" }),
       traceId: "publication-trace",
       observationId: "publication-observation",

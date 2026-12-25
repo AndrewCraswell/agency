@@ -1,6 +1,7 @@
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import { createPinnedWebhookVerificationTransport } from "./webhook-challenge-transport"
 import { resolvePublicWebhookUrl } from "./webhook-security"
 
@@ -19,7 +20,7 @@ describe("pinned webhook verification transport", () => {
       expect(input.hostname).toBe("hooks.example.test")
       expect(input.port).toBe(443)
       expect(input.headers["legislation-signature"]).toMatch(/^v1;kid=webhook-key:1;sig=/)
-      const body = JSON.parse(input.body) as { challenge: string }
+      const body = z.object({ challenge: z.string() }).parse(JSON.parse(input.body))
 
       return { body: JSON.stringify({ challenge: body.challenge }), statusCode: 204 }
     })
@@ -76,7 +77,7 @@ function challengeFromBody(body: string): string {
     throw new Error("Expected a verification challenge object")
   }
 
-  const challenge = Reflect.get(parsed, "challenge")
+  const challenge = "challenge" in parsed ? parsed.challenge : undefined
 
   if (!isString(challenge)) {
     throw new Error("Expected a string verification challenge")

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   advanceEpeeResistanceScoring,
   createEpeeResistanceScoringState,
@@ -242,12 +242,9 @@ describe("epée resistance scoring", () => {
     const state = replay([sample(0, contact)])
     const decision = state.decisions[0]
 
-    expect(decision?.disposition).toBe(disposition)
-    expect(decision).toMatchObject({ atUs: 0, side: "left" })
+    const expected = { atUs: 0, side: "left", disposition }
 
-    if (decision?.disposition !== "line-fault") {
-      expect(decision).toMatchObject({ subject })
-    }
+    expect(decision).toMatchObject(disposition === "line-fault" ? expected : { ...expected, subject })
 
     expect(state.left.candidateSinceUs).toBeNull()
   })

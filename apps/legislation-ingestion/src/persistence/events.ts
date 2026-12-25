@@ -357,13 +357,13 @@ async function prepareEventSnapshots(
   const [persistedSessions, persistedOrganizations] = await Promise.all([
     sessionIds.length === 0
       ? []
-      : await database
+      : database
           .select({ id: legislativeSessions.id, jurisdictionId: legislativeSessions.jurisdictionId })
           .from(legislativeSessions)
           .where(inArray(legislativeSessions.id, sessionIds)),
     organizationIds.length === 0
       ? []
-      : await database
+      : database
           .select({ id: organizations.id, jurisdictionId: organizations.jurisdictionId })
           .from(organizations)
           .where(inArray(organizations.id, organizationIds))

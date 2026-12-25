@@ -1,5 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { AmendmentSummary } from "../../../request-handling/api/canonical-projection"
 import { decodeAmendmentContinuationCursor } from "./amendment-reads"
 import { billDetailAmendmentPage, MAX_BILL_VOTE_LIMIT, parseBillVoteLimit } from "./bill-detail-read"

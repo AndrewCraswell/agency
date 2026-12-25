@@ -36,6 +36,7 @@ export function memoryRecords(
 
         return next
       })
+
       lastChange = changed.catch(() => null)
 
       return changed

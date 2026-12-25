@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleDocumentResourceRequest } = vi.hoisted(() => ({
   handleDocumentResourceRequest: vi.fn<(request: Request) => Promise<Response>>()
@@ -25,8 +25,6 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
-
-type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const routes: readonly [string, RouteModule, string][] = [
   ["collection", collection, "https://legislation.test/api/supporting-materials?limit=1"],
@@ -68,7 +66,7 @@ describe("document resource supporting-material route handlers", () => {
       for (const method of unsupportedMethods) {
         const correlationId = `unsupported-${method.toLowerCase()}`
         const request = new Request(url, { headers: { "x-correlation-id": correlationId }, method })
-        const response = await route[method as UnsupportedMethod](request)
+        const response = await route[method](request)
 
         expect(response.status).toBe(404)
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")

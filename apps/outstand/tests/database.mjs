@@ -9,7 +9,12 @@ export function database() {
     const stmt = sql.prepare(query)
 
     return {
-      bind: (...values) => prepare(query, values),
+      // D1 accepts ArrayBuffer for blobs. Node SQLite binds the corresponding byte view.
+      bind: (...values) =>
+        prepare(
+          query,
+          values.map((value) => (value instanceof ArrayBuffer ? new Uint8Array(value) : value))
+        ),
       run: () => ({ meta: stmt.run(...args) }),
       all: () => ({ results: stmt.all(...args) }),
       raw() {

@@ -85,7 +85,7 @@ function projectPage(page: OrganizationBillReadPage, apiBaseUrl: string) {
   return { ...page, items: page.items.map((item) => projectBillSummaryRead(billSummaryRead(item), apiBaseUrl)) }
 }
 
-function billSummaryRead(value: unknown): import("./canonical-read").BillSummaryRead {
+function billSummaryRead<Input>(value: Input): import("./canonical-read").BillSummaryRead {
   if (!isBillSummaryRead(value)) {
     throw new LegislationError(
       "unprocessable",
@@ -96,7 +96,7 @@ function billSummaryRead(value: unknown): import("./canonical-read").BillSummary
   return value
 }
 
-function isBillSummaryRead(value: unknown): value is import("./canonical-read").BillSummaryRead {
+function isBillSummaryRead<Input>(value: Input): value is Input & import("./canonical-read").BillSummaryRead {
   if (!isRecord(value)) {
     return false
   }
@@ -236,7 +236,7 @@ function queryText(url: URL, name: string, maximum: number): string | undefined 
   return value
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

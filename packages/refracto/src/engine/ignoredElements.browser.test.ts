@@ -1,5 +1,13 @@
+declare global {
+  interface Window {
+    noticed: number
+    noticedEvents: string[]
+    countLeftovers: () => number
+  }
+}
+
 import { chromium, type Browser, type Page } from "playwright"
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test"
 import { readPngSize } from "../pngSize.ts"
 import { captureWithoutIgnored } from "./ignoredElements.ts"
 import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS } from "./renderingProfile.ts"
@@ -250,14 +258,13 @@ describe("hiding marked elements", () => {
         const before = await takeScreenshot(page, 10_000)
         const hidden = (await capture(page))!.image
 
-        expect(
-          await page.evaluate(() => [Reflect.get(window, "noticed"), Reflect.get(window, "countLeftovers")()])
-        ).toEqual([0, 0])
+        expect(await page.evaluate(() => [window.noticed, window.countLeftovers()])).toEqual([0, 0])
         expect(Buffer.compare(await takeScreenshot(page, 10_000), before)).toBe(0)
 
         return { before, hidden }
       })
     )
+
     const rest = show("").includes("At ") ? "<p>At </p>" : ""
 
     expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)
@@ -271,6 +278,7 @@ describe("a marked element that makes the page larger", () => {
   const text = (lines: number) => "<p>Seattle</p>".repeat(lines)
   const log = (lines: number) => `<div data-refracto-ignore>${text(lines)}</div>`
   const space = (height: number) => `<div style="height: ${height}px"></div>`
+
   const beside = (...columns: string[]) =>
     `<div style="display: flex">${columns.map((column) => `<div>${column}</div>`).join("")}</div>`
 
@@ -327,8 +335,8 @@ describe("a marked element that makes the page larger", () => {
       <div id="box" style="height: 200px; overflow: auto">${text(3)}${log(20)}</div>
       <div data-refracto-ignore><input>${text(40)}</div>
       <script>
-        window.noticed = []
-        const notice = (name) => () => { window.noticed.push(name) }
+        window.noticedEvents = []
+        const notice = (name) => () => { window.noticedEvents.push(name) }
         const marked = document.querySelectorAll("[data-refracto-ignore]")
         document.querySelector("input").focus()
         document.querySelector("#box").scrollTop = 300
@@ -346,17 +354,21 @@ describe("a marked element that makes the page larger", () => {
         }, 300)
       </script>`
     )
+
     const readPlace = () =>
       page.evaluate(() => [scrollY, document.querySelector("#box")!.scrollTop, document.activeElement?.tagName])
+
     await page.waitForTimeout(500)
-    await page.evaluate(() => Reflect.set(window, "noticed", []))
+    await page.evaluate(() => {
+      window.noticedEvents = []
+    })
     const before = { place: await readPlace(), picture: await takeScreenshot(page, 10_000) }
     const hidden = (await capture(page))!.image
     await page.waitForTimeout(200)
 
     expect(before.place).toEqual([500, 300, "INPUT"])
     expect(await readPlace()).toEqual(before.place)
-    expect(await page.evaluate(() => Reflect.get(window, "noticed"))).toEqual([])
+    expect(await page.evaluate(() => window.noticedEvents)).toEqual([])
     expect(Buffer.compare(await takeScreenshot(page, 10_000), before.picture)).toBe(0)
     expect(readPngSize(hidden)!.height).toBeLessThan(readPngSize(before.picture)!.height)
   })

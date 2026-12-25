@@ -120,7 +120,7 @@ export type ScannedShopifyResource = {
   locale: string
   description: string
   content: string
-  metadata: Record<string, unknown>
+  metadata: Record<string, z.util.JSONType>
   isPublished: boolean
   isAvailable: boolean
   contentHash: string
@@ -184,7 +184,7 @@ const queries: Record<ConnectionName, string> = {
     }`
 }
 
-function hashRepresentation(value: Record<string, unknown>) {
+function hashRepresentation<Value>(value: Value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex")
 }
 

@@ -23,10 +23,13 @@ const { rules } = await source.loadReviewSettings()
 export const sampleTeam = await source.listTeam()
 export const sampleComponents = await source.listComponents()
 export const reviewRun = await findRun("1042")
+
 /** 156 changes, with many reviewers. */
 export const crowdedRun = await findRun("1050", createDemoSource({ isCrowded: true }))
+
 /** Six changes that many screenshots share. */
 export const wideRun = await findRun("1039")
+
 /** Its card ignores the day it was updated. */
 const textRun = await findRun("1043")
 

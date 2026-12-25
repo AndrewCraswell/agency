@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto"
 import type { LookupAddress } from "node:dns"
 import { request as httpsRequest } from "node:https"
-import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { signWebhookPayload, type ApprovedWebhookDestination } from "./webhook-security"
 
@@ -79,12 +78,13 @@ export function createPinnedWebhookVerificationTransport(
   }
 }
 
-function isExactChallengeResponse(value: unknown, challenge: string): boolean {
+function isExactChallengeResponse<Input>(value: Input, challenge: string): boolean {
   return (
     isDataObject(value) &&
     !Array.isArray(value) &&
     Object.keys(value).length === 1 &&
-    (value as JsonFields).challenge === challenge
+    "challenge" in value &&
+    value.challenge === challenge
   )
 }
 

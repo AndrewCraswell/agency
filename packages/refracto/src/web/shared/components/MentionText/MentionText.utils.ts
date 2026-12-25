@@ -19,6 +19,7 @@ export interface MentioningText {
 /** Splits a message into its words and the names in it. Two people with the same name are told apart by their order. */
 export function splitMentions(text: string, mentions: readonly Mention[]): TextPart[] {
   const names = findNames(text, mentions)
+
   const words = (start: number, end: number): TextPart[] =>
     start < end ? [{ text: text.slice(start, end), mention: null }] : []
 
@@ -67,13 +68,16 @@ export function followMentions(
 ): Mention[] {
   const after = text.slice(caret)
   const unchangedEnd = before.text.endsWith(after) ? after.length : 0
+
   const unchangedStart = countSameStart(
     before.text.slice(0, before.text.length - unchangedEnd),
     text.slice(0, text.length - unchangedEnd)
   )
+
   const shift = before.text.length - text.length
   const oldNames = new Map(findNames(before.text, before.mentions).map(({ start, index }) => [start, index]))
   const everyone = picked ? [...before.mentions, picked.mention] : before.mentions
+
   const findOldIndex = ({ start, end }: PlacedName) => {
     if (end <= unchangedStart) {
       return oldNames.get(start)
@@ -81,11 +85,13 @@ export function followMentions(
 
     return start >= text.length - unchangedEnd ? oldNames.get(start + shift) : undefined
   }
+
   const names = findNames(text, everyone).map((name) => ({
     name: everyone[name.index]?.name,
     isPicked: name.start === picked?.start,
     oldIndex: findOldIndex(name)
   }))
+
   const kept = new Set(names.map(({ oldIndex }) => oldIndex))
   const gone = before.mentions.filter((_, index) => !kept.has(index))
 
@@ -95,6 +101,7 @@ export function followMentions(
     }
 
     const returning = gone.findIndex((mention) => mention.name === name)
+
     const [mention] =
       oldIndex === undefined && returning !== -1
         ? gone.splice(returning, 1)
@@ -127,7 +134,7 @@ export function keepMentioned(text: string, mentions: readonly Mention[]): Menti
 /** Why someone is a good person to ask: what they own, first of all in this run, or what they do. */
 export function describeSomeone(
   { id, owns, job, group }: Someone,
-  run?: Pick<RunDetails, "author" | "changes">
+  run?: Pick<RunDetails, "author"> & { changes: readonly { title: string }[] }
 ): string {
   if (run?.author?.id === id) {
     return "Made this run"

@@ -1,14 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { createResult, createRun, passedSummary } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { describeRun, githubActions } from "./githubActions.ts"
 
 const github = githubActions()
 
-async function readEvent(
-  event: object,
+async function readEvent<Event>(
+  event: Event,
   names: { GITHUB_EVENT_NAME: string; GITHUB_REF_NAME: string; GITHUB_SHA: string }
 ) {
   const file = path.join(await createTemporaryFolder(), "event.json")
@@ -43,7 +43,7 @@ describe("readChange", () => {
   })
 
   it("names the change that an earlier workflow tested, and not the main branch that this one runs on", async () => {
-    const readAfter = (origin: object | null) =>
+    const readAfter = <Origin>(origin: Origin | null) =>
       readEvent(
         {
           repository: { full_name: "shop/web" },
@@ -60,6 +60,7 @@ describe("readChange", () => {
         },
         { GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF_NAME: "main", GITHUB_SHA: "newest" }
       )
+
     const ownedBy = (login: string) => ({ full_name: `${login}/web`, owner: { login } })
 
     expect(await readAfter(ownedBy("shop"))).toEqual({ branch: "main", commit: "abc" })
@@ -80,6 +81,7 @@ describe("readChange", () => {
 
 it("counts flaky stories in the summary, and lists none of them as changed or failed", () => {
   const failed = { status: "failed", reason: "play", message: "", image: null, content: null } as const
+
   const markdown = describeRun(createRun([createResult({ isFlaky: true, outcome: failed })]), {
     ...passedSummary,
     unchanged: 0,

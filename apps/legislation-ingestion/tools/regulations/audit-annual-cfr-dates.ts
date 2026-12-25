@@ -20,7 +20,7 @@ const { values } = parseArgs({
   }
 })
 
-const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+const path = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(path(values.manifest), "utf8")))
 const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))
 const observations = []

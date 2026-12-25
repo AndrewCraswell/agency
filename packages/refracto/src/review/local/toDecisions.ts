@@ -1,6 +1,7 @@
-import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { pick } from "es-toolkit"
+import type { IgnoreReasons, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
-import { canReview, hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "../../engine/gate.ts"
+import { hasFailedAccessibility, hasNewFailure, listNewViolations, needsReview } from "../../engine/gate.ts"
 import type { ReviewSubmission } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -27,7 +28,7 @@ export async function toDecisions(
       .map(({ result }) => checkApproval(result, acceptedIssues[result.storyId] ?? {}, findPicture))
   )
 
-  // A picture that nobody has to approve needs no verdict once its new issues are all accepted, and isn't approved with
+  // A picture that nobody has to approve needs no verdict once its new issues are all ignored, and isn't approved with
   // them. That is one that looks the same, or a flaky one.
   const settled = run.results.filter((result) => {
     const accepted = acceptedIssues[result.storyId]
@@ -40,11 +41,19 @@ export async function toDecisions(
     )
   })
 
+  const ignoreIssues = (result: StoryResult) => ignoreNewViolations(result, acceptedIssues[result.storyId] ?? {})
+
+  // Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have.
   return [
-    ...decided.flatMap(({ verdict, result }) =>
-      decide(result, ["image", "violations"], verdict === "approved" ? "accepted" : "rejected")
+    ...decided.flatMap(({ verdict, result }): ReviewDecision[] =>
+      verdict === "approved"
+        ? [{ key: result.key, part: "image", decision: "accepted" }, ignoreIssues(result)]
+        : [
+            { key: result.key, part: "image", decision: "rejected" },
+            { key: result.key, part: "violations", decision: "rejected" }
+          ]
     ),
-    ...settled.flatMap((result) => decide(result, ["violations"], "accepted"))
+    ...settled.map(ignoreIssues)
   ]
 }
 
@@ -58,12 +67,11 @@ function findResult(run: RunRecord, storyId: string, mode: string): StoryResult 
   return result
 }
 
-function decide(
-  result: StoryResult,
-  parts: readonly ReviewPart[],
-  decision: ReviewDecision["decision"]
-): ReviewDecision[] {
-  return parts.filter((part) => canReview(result, part)).map((part) => ({ key: result.key, part, decision }))
+/** The app gives one reason for all modes of a story, so this leaves out the rules that aren't new in this mode. */
+function ignoreNewViolations(result: StoryResult, reasons: IgnoreReasons): ReviewDecision {
+  const rules = listNewViolations(result).map(({ rule }) => rule)
+
+  return { key: result.key, part: "violations", decision: "accepted", reasons: pick(reasons, rules) }
 }
 
 function hasOpenIssue(result: StoryResult, accepted: Readonly<Record<string, string>>): boolean {

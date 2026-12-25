@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { projectMeetingParticipantRead, type MeetingParticipantProjectionRead } from "./meeting-participant-projection"
 
 function read(): MeetingParticipantProjectionRead {

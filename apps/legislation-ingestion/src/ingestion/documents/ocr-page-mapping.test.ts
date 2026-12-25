@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { segmentLegalText } from "./extract.js"
 import { mapOcrPagesToDocumentSections } from "./ocr-page-mapping.js"
 

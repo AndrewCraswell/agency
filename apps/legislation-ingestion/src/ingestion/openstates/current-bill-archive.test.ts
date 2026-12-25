@@ -1,5 +1,5 @@
 import type { JsonFields } from "@repo/legislation-core/input"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { SourceStore, StoredSource } from "../source-store.js"
 import { retainOpenStatesBillPage } from "./current-bill-archive.js"
 

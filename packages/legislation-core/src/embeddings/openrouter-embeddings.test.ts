@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import { EMBEDDING_ROUTES } from "./embedding-routing"
 import { embeddingTokenizer } from "./embedding-tokenizer"
 import {
@@ -145,7 +146,7 @@ describe("OpenRouter embedding client", () => {
       model: EMBEDDING_MODEL,
       totalTokens: 3
     })
-    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
+    const request = JSON.parse(z.string().parse(fetchMock.mock.calls[0]?.[1]?.body))
     expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL("https://openrouter.ai/api/v1/embeddings"))
     expect(request).toMatchObject({
       dimensions: 1536,
@@ -169,7 +170,7 @@ describe("OpenRouter embedding client", () => {
     const requests: Array<{ input: string[] }> = []
 
     const fetchMock = vi.fn<typeof fetch>().mockImplementationOnce(async (_input, init) => {
-      requests.push(JSON.parse(String(init?.body)) as { input: string[] })
+      requests.push(z.object({ input: z.array(z.string()) }).parse(JSON.parse(z.string().parse(init?.body))))
 
       return new Response(
         JSON.stringify({ error: { message: "Invalid 'input[1]': maximum input length is 8192 tokens." } }),
@@ -193,7 +194,7 @@ describe("OpenRouter embedding client", () => {
     const client = new OpenRouterEmbeddingClient({
       apiKey: "test",
       fetch: async (_url, init) => {
-        sent.push(String(init?.body))
+        sent.push(z.string().parse(init?.body))
 
         if (sent.length === 1) {
           inputs.splice(0, 1, "changed", "another input")
@@ -225,8 +226,8 @@ describe("OpenRouter embedding client", () => {
     await expect(client.embed(["bill text"])).resolves.toMatchObject({ model: voyage.model })
     await expect(client.embed(["bill query"], "query")).resolves.toMatchObject({ model: voyage.model })
 
-    const documentRequest = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
-    const queryRequest = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))
+    const documentRequest = JSON.parse(z.string().parse(fetchMock.mock.calls[0]?.[1]?.body))
+    const queryRequest = JSON.parse(z.string().parse(fetchMock.mock.calls[1]?.[1]?.body))
     expect(documentRequest).toMatchObject({ input_type: "document", model: voyage.model })
     expect(documentRequest).not.toHaveProperty("dimensions")
     expect(queryRequest).toMatchObject({ input_type: "query", model: voyage.model })

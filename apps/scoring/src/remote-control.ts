@@ -1,7 +1,8 @@
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
+import { parseGuarded } from "./input.js"
 /** RC-02 logical remote-command and bout-event contracts; not a crypto or reducer implementation. */
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 
 export const REMOTE_CONTROL_SCHEMA_VERSION = 1
@@ -335,7 +336,7 @@ const CAUSES = {
   "score.clear.supervisor": ["score.clear"]
 } as const satisfies Record<RemoteCommandKey, readonly Exclude<BoutStateEventCause, "command.rejected">[]>
 
-function record(value: unknown): value is JsonFields {
+function record<Input>(value: Input): value is Input & JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -365,7 +366,7 @@ function id(value: unknown): value is string {
   return isString(value) && value.length > 0 && value.length <= ID_MAX && value === value.trim()
 }
 
-function authority(value: unknown): value is ControllerAuthority {
+export function isControllerAuthority(value: unknown): value is ControllerAuthority {
   return (
     record(value) &&
     keys(value, ["authorityRevision", "controllerId", "kind", "permission"]) &&
@@ -376,7 +377,7 @@ function authority(value: unknown): value is ControllerAuthority {
   )
 }
 
-function sourceIdentity(value: unknown): value is SourceCommandIdentity {
+export function isSourceCommandIdentity(value: unknown): value is SourceCommandIdentity {
   return (
     record(value) &&
     keys(value, ["apparatusId", "commandId", "controllerId", "counter", "remoteId"]) &&
@@ -421,7 +422,7 @@ function competitionFormatAuthority(value: unknown): value is CompetitionFormatA
   )
 }
 
-function side(value: unknown): boolean {
+function side(value: JsonValue | undefined): boolean {
   return (
     record(value) &&
     keys(value, ["pCard", "redCardCount", "score", "yellowCard"]) &&
@@ -459,7 +460,7 @@ export function isBoutWorkflowSnapshot(value: unknown): value is BoutWorkflowSna
       "weapon"
     ]) ||
     !id(value.apparatusId) ||
-    !authority(value.authority) ||
+    !isControllerAuthority(value.authority) ||
     !oneOf(value.autoRearm, ["manual", "one-second", "three-seconds", "five-seconds"]) ||
     !id(value.boutId) ||
     !integer(value.boutRevision) ||
@@ -467,7 +468,7 @@ export function isBoutWorkflowSnapshot(value: unknown): value is BoutWorkflowSna
     !id(value.timingConfigurationRevision) ||
     !oneOf(value.weapon, ["epee", "foil", "sabre"]) ||
     !oneOf(value.sourceCommandDisposition, ["accepted", "rejected"]) ||
-    !sourceIdentity(value.sourceCommandIdentity) ||
+    !isSourceCommandIdentity(value.sourceCommandIdentity) ||
     (value.stm32RecordId !== null && !id(value.stm32RecordId)) ||
     value.sourceCommandIdentity.apparatusId !== value.apparatusId ||
     (value.sourceCommandDisposition === "rejected" && value.stm32RecordId !== null)
@@ -535,7 +536,7 @@ function permitted(command: RemoteCommandKey, controller: ControllerAuthority): 
   )
 }
 
-function payload(command: RemoteCommandKey, value: unknown): boolean {
+function payload(command: RemoteCommandKey, value: JsonValue | undefined): boolean {
   if (!record(value)) {
     return false
   }
@@ -555,7 +556,7 @@ function payload(command: RemoteCommandKey, value: unknown): boolean {
   }
 
   if (command === "controller.authority.transfer") {
-    return keys(value, ["nextAuthority"]) && authority(value.nextAuthority)
+    return keys(value, ["nextAuthority"]) && isControllerAuthority(value.nextAuthority)
   }
 
   if (command === "priority.assign.supervisor") {
@@ -609,7 +610,7 @@ export function isRemoteCommand(value: unknown): value is RemoteCommand {
     ]) &&
     value.schemaVersion === REMOTE_CONTROL_SCHEMA_VERSION &&
     id(value.apparatusId) &&
-    authority(value.authority) &&
+    isControllerAuthority(value.authority) &&
     oneOf(value.command, REMOTE_COMMAND_KEYS) &&
     id(value.commandId) &&
     integer(value.counter) &&
@@ -621,13 +622,7 @@ export function isRemoteCommand(value: unknown): value is RemoteCommand {
   )
 }
 
-export function parseRemoteCommand(value: unknown): RemoteCommand {
-  if (!isRemoteCommand(value)) {
-    throw new TypeError("Unsupported or invalid remote command")
-  }
-
-  return value
-}
+export const parseRemoteCommand = parseGuarded(isRemoteCommand, "Unsupported or invalid remote command")
 
 function matches(snapshotValue: BoutWorkflowSnapshot, command: RemoteCommand): boolean {
   const source = snapshotValue.sourceCommandIdentity
@@ -690,18 +685,9 @@ export function isBoutStateEvent(value: unknown): value is BoutStateEvent {
 }
 
 /** Rejects incomplete or incompatible persisted snapshot shapes before a load can begin. */
-export function parseBoutWorkflowSnapshot(value: unknown): BoutWorkflowSnapshot {
-  if (!isBoutWorkflowSnapshot(value)) {
-    throw new TypeError("Unsupported or invalid bout workflow snapshot")
-  }
+export const parseBoutWorkflowSnapshot = parseGuarded(
+  isBoutWorkflowSnapshot,
+  "Unsupported or invalid bout workflow snapshot"
+)
 
-  return value
-}
-
-export function parseBoutStateEvent(value: unknown): BoutStateEvent {
-  if (!isBoutStateEvent(value)) {
-    throw new TypeError("Unsupported or invalid bout state event")
-  }
-
-  return value
-}
+export const parseBoutStateEvent = parseGuarded(isBoutStateEvent, "Unsupported or invalid bout state event")

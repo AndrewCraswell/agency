@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { pageSchema, resourceSchema } from "./envelopes"
 import { legalSelectedTextContextSchema } from "./legal-text-contract"
@@ -70,32 +71,36 @@ function matchesSelection(
   )
 }
 
-export function validateLegalPassagesResponse(value: unknown, versionId: string, request: LegalPassagesRequest) {
-  const idValue = id.parse(versionId)
-  const input = legalPassagesRequestSchema.parse(request)
-  const response = legalPassagesResponseSchema.parse(value)
+export const validateLegalPassagesResponse = withParsedInput(
+  legalPassagesResponseSchema,
+  (response, versionId: string, request: LegalPassagesRequest) => {
+    const idValue = id.parse(versionId)
+    const input = legalPassagesRequestSchema.parse(request)
 
-  if (
-    response.data.length > input.limit ||
-    response.data.some((passage) => !matchesSelection(passage, idValue, input)) ||
-    response.data.some((passage, index) => index > 0 && passage.ordinal <= response.data[index - 1]!.ordinal) ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null)
-  ) {
-    throw new Error("legal_passages_response_mismatch")
+    if (
+      response.data.length > input.limit ||
+      response.data.some((passage) => !matchesSelection(passage, idValue, input)) ||
+      response.data.some((passage, index) => index > 0 && passage.ordinal <= response.data[index - 1]!.ordinal) ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null)
+    ) {
+      throw new Error("legal_passages_response_mismatch")
+    }
+
+    return response
   }
+)
 
-  return response
-}
+export const validateLegalPassageResponse = withParsedInput(
+  legalPassageResponseSchema,
+  (response, passageId: string, request: LegalPassageRequest) => {
+    const passage = hash.parse(passageId)
+    const input = legalPassageRequestSchema.parse(request)
 
-export function validateLegalPassageResponse(value: unknown, passageId: string, request: LegalPassageRequest) {
-  const passage = hash.parse(passageId)
-  const input = legalPassageRequestSchema.parse(request)
-  const response = legalPassageResponseSchema.parse(value)
+    if (response.data.id !== passage || !matchesSelection(response.data, response.data.versionId, input)) {
+      throw new Error("legal_passage_response_mismatch")
+    }
 
-  if (response.data.id !== passage || !matchesSelection(response.data, response.data.versionId, input)) {
-    throw new Error("legal_passage_response_mismatch")
+    return response
   }
-
-  return response
-}
+)
