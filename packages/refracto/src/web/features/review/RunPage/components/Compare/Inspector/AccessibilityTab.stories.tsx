@@ -40,7 +40,7 @@ export const EverySectionOpen: Story = {
   args: { newIssues: [], reasonOf: () => "Fix is planned" },
   play: async ({ canvas, userEvent }) => {
     for (const name of [/^Ignored/, /^Already on main/, /^Passed/]) {
-      await userEvent.click(canvas.getByRole("button", { name }))
+      await userEvent.click(await canvas.findByRole("button", { name }))
     }
   }
 }
